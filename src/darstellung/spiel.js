@@ -10,6 +10,7 @@ import * as Inv from "../logik/inventar.js";
 import * as Weg from "../logik/wegfindung.js";
 import * as Kampf from "../logik/kampf.js";
 import { folgeKamera } from "../logik/kamera.js";
+import * as Spr from "./sprites.js";
 
 const SPEICHER = "skaldenfeld-spielstand";
 const TEMPO_KACHELN = 3.0;             // Bewegungstempo in Kacheln pro Sekunde
@@ -296,8 +297,7 @@ function ankunft() {
 }
 
 // ===== ZEICHNEN =====
-const BODEN = { 0: "#5b7a3a", 1: "#4a6b30", 2: "#6b6b73", 3: "#2f6076", 4: "#8f7f5e" };
-const BODEN_KANTE = { 0: "#48632e", 1: "#3a5626", 2: "#54545c", 3: "#264e60", 4: "#75664a" };
+const BODEN_SPR = { 0: Spr.grasTile, 1: Spr.grasTile, 2: Spr.felsTile, 3: Spr.wasserTile, 4: Spr.wegTile };
 
 function raute(cx, cy, fill, stroke) {
   ctx.beginPath();
@@ -310,12 +310,19 @@ function raute(cx, cy, fill, stroke) {
   if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
 }
 
+// Pixel-Sprite crisp einfügen, unten-mittig auf (cx, unten) verankert.
+function blit(spr, cx, unten, worldH) {
+  if (!spr || !spr.height) return;
+  const dw = worldH * spr.width / spr.height;
+  ctx.drawImage(spr, Math.round(cx - dw / 2), Math.round(unten - worldH), Math.round(dw), Math.round(worldH));
+}
+
 function zeichneBoden() {
   for (let y = 0; y < karte.hoehe; y++) {
     for (let x = 0; x < karte.breite; x++) {
-      const t = karte.terrain[y][x];
+      const s = BODEN_SPR[karte.terrain[y][x]] ?? Spr.grasTile;
       const p = iso(x, y);
-      raute(p.x, p.y, BODEN[t] ?? "#000", BODEN_KANTE[t] ?? "#000");
+      ctx.drawImage(s, p.x - HW, p.y - HH, TW, TH);
     }
   }
 }
@@ -394,8 +401,8 @@ function zeichneObjekt(o, jetzt) {
 function zeichneFigur() {
   const p = iso(figur.fx, figur.fy);
   ctx.save(); ctx.globalAlpha = .3; ctx.fillStyle = "#000";
-  ctx.beginPath(); ctx.ellipse(p.x, p.y, 10, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  emoji("🧑‍🌾", p.x, p.y + 4, 30, 14);
+  ctx.beginPath(); ctx.ellipse(p.x, p.y + 6, 10, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  blit(Spr.spHeld, p.x, p.y + 10, 32);
 }
 
 // Alle stehenden Objekte tiefensortiert zeichnen (hinten zuerst).
@@ -405,18 +412,18 @@ function zeichneWelt(jetzt) {
     for (let x = 0; x < karte.breite; x++) {
       const t = karte.terrain[y][x];
       if (knotenAuf(x, y) || objektAuf(x, y)) continue; // Boden bleibt, Objekt zeichnet extra
-      if (t === 1) ents.push({ d: x + y, f: () => { const p = iso(x, y); emoji("🌲", p.x, p.y + 2, 28, 12); } });
-      if (t === 2) ents.push({ d: x + y, f: () => { const p = iso(x, y); emoji("⛰️", p.x, p.y + 2, 30, 8); } });
+      if (t === 1) ents.push({ d: x + y, f: () => { const p = iso(x, y); blit(Spr.spBaum, p.x, p.y + 8, 40); } });
+      if (t === 2) ents.push({ d: x + y, f: () => { const p = iso(x, y); blit(Spr.spFels, p.x, p.y + 9, 24); } });
     }
   }
   for (const k of karte.knoten) {
-    const def = ressourcen.knoten[k.typ];
     ents.push({ d: k.x + k.y, f: () => {
       const p = iso(k.x, k.y);
-      emoji(def?.icon ?? "❓", p.x, p.y + 2, 28, 12);
+      if (k.typ === "espe") blit(Spr.spLaubbaum, p.x, p.y + 8, 36);
+      else blit(Spr.spErz, p.x, p.y + 9, 22);
       if (abbau && abbau.knoten === k) {
         const anteil = Math.min(1, (jetzt - abbau.start) / abbau.dauer);
-        ring(p.x, p.y - 20, 14, anteil, "#68c258");
+        ring(p.x, p.y - 22, 14, anteil, "#68c258");
       }
     } });
   }
@@ -492,6 +499,7 @@ function schleife(jetzt) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cv.width, cv.height);
   // Welt mit Kamera zeichnen (Skalierung + Versatz, dazu Geräte-Pixeldichte)
+  ctx.imageSmoothingEnabled = false; // Pixel bleiben scharf beim Hochskalieren
   ctx.setTransform(kam.scale * dpr, 0, 0, kam.scale * dpr, kam.ox * dpr, kam.oy * dpr);
   zeichneBoden();
   zeichneWelt(jetzt);

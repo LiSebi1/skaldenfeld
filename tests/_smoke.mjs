@@ -25,7 +25,11 @@ function el() {
   };
 }
 
-globalThis.document = { getElementById: () => el(), querySelector: () => el() };
+globalThis.document = {
+  getElementById: () => el(),
+  querySelector: () => el(),
+  createElement: () => ({ width: 0, height: 0, getContext: () => ctxStub }),
+};
 globalThis.window = { addEventListener() {}, innerWidth: 1280, innerHeight: 800, devicePixelRatio: 2 };
 globalThis.performance = { now: () => 0 };
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };

@@ -14,11 +14,13 @@ Nur selbst erstellte oder eindeutig lizenzfreie Assets verwenden.
 
 | Asset | Herkunft | Lizenz |
 |---|---|---|
-| Emoji (🌲 ⛏️ 🗡️ …) | System-/Browser-Emoji (Platzhalter) | Vom jeweiligen Betriebssystem gestellt – **nur Platzhalter** im Prototyp |
-| Karten-/UI-Farben | selbst gewählt | eigen |
+| Pixel-Sprites (Bodenkacheln, Baum, Laubbaum, Fels, Erz, Held) | **selbst erstellt** in `src/darstellung/sprites.js` (im Code gezeichnet) | eigen / CC0 |
+| Karten-/UI-Farben, nordische Palette | selbst gewählt | eigen |
+| Emoji (Gegner, Schmiedefeuer, UI-Icons) | System-/Browser-Emoji (Platzhalter) | vom Betriebssystem gestellt – **noch Platzhalter** |
 
 ## To-do vor Veröffentlichung
 
-- Emoji sind nur Platzhalter (Darstellung variiert je nach Gerät). Vor Release durch
-  eigene oder CC0-Pixelart ersetzen (z. B. Kenney.nl – Lizenz dann hier eintragen).
+- Restliche Emoji (Gegner, einige UI-Icons) noch durch eigene Sprites ersetzen.
+- Gebäude sind aktuell im Code gezeichnete Iso-Körper (eigen) – bei Bedarf zu
+  detaillierteren Pixel-Sprites ausbauen.
 - Jede neue Grafik/Musik/Ton hier mit Quelle und Lizenz dokumentieren.
