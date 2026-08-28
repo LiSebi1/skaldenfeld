@@ -177,6 +177,21 @@ function knotenZustand(k) {
 }
 function knotenVerfuegbar(k) { const e = knotenZustand(k); return !e.ab && e.rest > 0; }
 
+// Ungefähre Bildhöhe der Gebäude (fürs Antippen der hohen Silhouette).
+const OBJ_HOEHE = { schmiede: 64, haus: 58, markt: 46, brunnen: 54 };
+// Gebäude unter einem Weltpunkt finden – testet die ganze gezeichnete Fläche, nicht nur das Bodenfeld.
+function objektUnterPunkt(wx, wy) {
+  let treffer = null, besteY = -Infinity;
+  for (const o of karte.objekte ?? []) {
+    const b = iso(o.x, o.y);
+    const H = OBJ_HOEHE[o.typ] ?? 40;
+    if (wx >= b.x - 36 && wx <= b.x + 36 && wy >= b.y - H && wy <= b.y + HH + 4) {
+      if (b.y > besteY) { treffer = o; besteY = b.y; }   // vorderstes Gebäude gewinnt
+    }
+  }
+  return treffer;
+}
+
 function log(text, klasse = "") {
   logZeilen.unshift({ text, klasse });
   if (logZeilen.length > 40) logZeilen.pop();
@@ -215,12 +230,13 @@ cv.addEventListener("click", (e) => {
   const rect = cv.getBoundingClientRect();
   const cssX = e.clientX - rect.left, cssY = e.clientY - rect.top;
   // Bildschirm -> Weltkoordinaten (Kamera rückwärts), dann -> Kachel.
-  const t = zuTile((cssX - kam.ox) / kam.scale, (cssY - kam.oy) / kam.scale);
+  const wx = (cssX - kam.ox) / kam.scale, wy = (cssY - kam.oy) / kam.scale;
+  const t = zuTile(wx, wy);
 
   abbau = null;
   const g = gegnerAuf(t.x, t.y);
   const k = knotenAuf(t.x, t.y);
-  const o = objektAuf(t.x, t.y);
+  const o = objektUnterPunkt(wx, wy);   // testet die ganze Gebäude-Silhouette
 
   if (g) {
     geheZuUndDann(t.x, t.y, { art: "kampf", gegner: g });
@@ -242,24 +258,26 @@ const menuBtn = document.getElementById("menu");
 const seiteEl = document.getElementById("seite");
 if (menuBtn && seiteEl) menuBtn.addEventListener("click", () => seiteEl.classList.toggle("offen"));
 
-// Bottom-Sheet am Handy: Griff antippen oder runterziehen zum Schließen.
+// Bottom-Sheet am Handy: über das ganze Panel runterziehen (wenn oben) zum Schließen.
 const griff = document.querySelector(".griff");
 if (griff && seiteEl) {
-  let startY = null;
-  griff.addEventListener("touchstart", (e) => { startY = e.touches[0].clientY; seiteEl.style.transition = "none"; }, { passive: true });
-  griff.addEventListener("touchmove", (e) => {
-    if (startY == null) return;
-    const dy = Math.max(0, e.touches[0].clientY - startY);
-    seiteEl.style.transform = `translateY(${dy}px)`;
-  }, { passive: true });
-  griff.addEventListener("touchend", (e) => {
-    if (startY == null) return;
-    const dy = e.changedTouches[0].clientY - startY;
-    seiteEl.style.transition = ""; seiteEl.style.transform = "";
-    if (dy > 50) seiteEl.classList.remove("offen");   // weit genug gezogen -> schließen
-    startY = null;
-  });
   griff.addEventListener("click", () => seiteEl.classList.remove("offen"));
+  let sy = null;
+  seiteEl.addEventListener("touchstart", (e) => {
+    if (seiteEl.scrollTop <= 0) { sy = e.touches[0].clientY; seiteEl.style.transition = "none"; } else sy = null;
+  }, { passive: true });
+  seiteEl.addEventListener("touchmove", (e) => {
+    if (sy == null) return;
+    const dy = e.touches[0].clientY - sy;
+    if (dy > 0) { e.preventDefault(); seiteEl.style.transform = `translateY(${dy}px)`; }
+  }, { passive: false });
+  seiteEl.addEventListener("touchend", (e) => {
+    if (sy == null) return;
+    const dy = e.changedTouches[0].clientY - sy;
+    seiteEl.style.transition = ""; seiteEl.style.transform = "";
+    if (dy > 70) seiteEl.classList.remove("offen");
+    sy = null;
+  }, { passive: true });
 }
 
 document.getElementById("reset").addEventListener("click", () => {
