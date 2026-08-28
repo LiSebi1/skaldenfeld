@@ -446,7 +446,7 @@ function zeichneWelt(jetzt) {
     ents.push({ d: k.x + k.y, f: () => {
       const p = iso(k.x, k.y);
       if (k.typ === "espe") G.baumLaub(ctx, p.x, p.y);
-      else G.erzAder(ctx, p.x, p.y);
+      else G.erzAder(ctx, p.x, p.y, k.typ);
       if (abbau && abbau.knoten === k) {
         const anteil = Math.min(1, (jetzt - abbau.start) / abbau.dauer);
         ring(p.x, p.y - 22, 14, anteil, "#68c258");
@@ -457,7 +457,11 @@ function zeichneWelt(jetzt) {
   for (const g of karte.gegner ?? []) {
     if (kampf && kampf.gegnerFeld === g) continue;
     const mdef = monsterDef.monster[g.typ];
-    ents.push({ d: g.x + g.y, f: () => { const p = iso(g.x, g.y); emoji(mdef?.icon ?? "❓", p.x, p.y + 2, 26, 10); } });
+    ents.push({ d: g.x + g.y, f: () => {
+      const p = iso(g.x, g.y);
+      if (typeof G[g.typ] === "function") G[g.typ](ctx, p.x, p.y);   // gezeichneter Gegner (z. B. frostkriecher)
+      else emoji(mdef?.icon ?? "❓", p.x, p.y + 2, 26, 10);
+    } });
   }
   ents.push({ d: figur.fx + figur.fy + 0.01, f: zeichneFigur });
 

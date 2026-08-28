@@ -1,9 +1,12 @@
 // Detaillierte, im Code gezeichnete Iso-Grafik (eigen/CC0). Zeichnet direkt in den
 // (kamera-transformierten) Kontext in Weltkoordinaten. Kachel = 64×32.
+//
+// Drop-in-Ersatz für src/darstellung/grafik.js — gleiche Export-Namen wie bisher,
+// zusätzlich: frostkriecher(), lichtschein(), erzAder(ctx,cx,cy,typ).
 
 const HW = 32, HH = 16;
 
-// deterministischer "Zufall" pro Kachel (stabil über Frames)
+// deterministischer "Zufall" pro Ort (stabil über Frames)
 function h(x, y, s = 0) {
   const v = Math.sin(x * 12.9898 + y * 78.233 + s * 37.719) * 43758.5453;
   return v - Math.floor(v);
@@ -15,246 +18,387 @@ function diamant(ctx, cx, cy) {
   ctx.lineTo(cx, cy + HH); ctx.lineTo(cx - HW, cy); ctx.closePath();
 }
 
-function schatten(ctx, cx, cy, rx = 14, ry = 7) {
-  ctx.save(); ctx.globalAlpha = 0.28; ctx.fillStyle = "#000";
+function schatten(ctx, cx, cy, rx = 14, ry = 7, alpha = 0.4) {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = "#0d1009";
   ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
 }
 
-// ---------- Bodenkacheln ----------
-const BODEN = {
-  0: ["#6ea043", "#4e7430"], 1: ["#6ea043", "#4e7430"],
-  2: ["#7f7f88", "#565660"], 3: ["#3d84a6", "#215063"], 4: ["#c6ac78", "#9a8153"],
-};
-export function bodenKachel(ctx, typ, cx, cy, x, y) {
-  const [c1, c2] = BODEN[typ] ?? BODEN[0];
-  const g = ctx.createLinearGradient(cx, cy - HH, cx, cy + HH);
-  g.addColorStop(0, c1); g.addColorStop(1, c2);
-  diamant(ctx, cx, cy); ctx.fillStyle = g; ctx.fill();
-  ctx.strokeStyle = "rgba(0,0,0,.18)"; ctx.lineWidth = 1; ctx.stroke();
-
-  if (typ === 0 || typ === 1) {              // Gras: Büschel + gelegentlich Blume
-    ctx.strokeStyle = "rgba(30,60,20,.55)"; ctx.lineWidth = 1;
-    for (let i = 0; i < 3; i++) {
-      const gx = cx + (h(x, y, i) - 0.5) * 42, gy = cy + (h(x, y, i + 9) - 0.5) * 18;
-      ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx - 1.6, gy - 3.2);
-      ctx.moveTo(gx, gy); ctx.lineTo(gx + 1.6, gy - 3.2); ctx.stroke();
-    }
-    if (h(x, y, 3) > 0.82) {
-      const bx = cx + (h(x, y, 5) - 0.5) * 30, by = cy + (h(x, y, 6) - 0.5) * 12;
-      ctx.fillStyle = h(x, y, 7) > 0.5 ? "#e8d24a" : "#e6e0ea";
-      ctx.beginPath(); ctx.arc(bx, by, 1.6, 0, 7); ctx.fill();
-    }
-  } else if (typ === 4) {                     // Weg: Kopfstein
-    for (let i = 0; i < 4; i++) {
-      const sx = cx + (h(x, y, i) - 0.5) * 40, sy = cy + (h(x, y, i + 4) - 0.5) * 16;
-      ctx.fillStyle = h(x, y, i) > 0.5 ? "#b09a68" : "#ab945f";
-      ctx.beginPath(); ctx.ellipse(sx, sy, 3.4, 1.9, 0, 0, 7); ctx.fill();
-      ctx.strokeStyle = "rgba(90,72,40,.4)"; ctx.stroke();
-    }
-  } else if (typ === 3) {                     // Wasser: Wellen
-    ctx.strokeStyle = "rgba(180,225,240,.35)"; ctx.lineWidth = 1.4;
-    for (let i = 0; i < 2; i++) {
-      const wy = cy + (i - 0.5) * 8;
-      ctx.beginPath(); ctx.moveTo(cx - 12, wy);
-      ctx.quadraticCurveTo(cx - 4, wy - 2.2, cx + 4, wy);
-      ctx.quadraticCurveTo(cx + 10, wy + 2.2, cx + 14, wy); ctx.stroke();
-    }
-  } else if (typ === 2) {                     // Fels-Boden: Risse
-    ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(cx - 8, cy - 3); ctx.lineTo(cx + 2, cy + 1);
-    ctx.lineTo(cx + 9, cy - 2); ctx.stroke();
-  }
-}
-
-// ---------- Vegetation / Ressourcen ----------
-export function baumPinie(ctx, cx, cy) {
-  schatten(ctx, cx, cy + 8, 12, 5);
-  ctx.fillStyle = "#6b4a2c"; ctx.fillRect(cx - 2, cy - 2, 4, 12);   // Stamm
-  ctx.fillStyle = "#5a3c22"; ctx.fillRect(cx - 2, cy - 2, 1.5, 12);
-  const tier = (ty, hw, hh) => {
-    const g = ctx.createLinearGradient(cx - hw, ty - hh, cx + hw, ty);
-    g.addColorStop(0, "#7bb356"); g.addColorStop(0.5, "#4f8a34"); g.addColorStop(1, "#356324");
-    ctx.beginPath(); ctx.moveTo(cx, ty - hh);
-    ctx.quadraticCurveTo(cx - hw, ty - hh * 0.2, cx - hw, ty);
-    ctx.lineTo(cx + hw, ty); ctx.quadraticCurveTo(cx + hw, ty - hh * 0.2, cx, ty - hh); ctx.closePath();
-    ctx.fillStyle = g; ctx.fill();
-    ctx.strokeStyle = "rgba(20,45,15,.5)"; ctx.lineWidth = 1; ctx.stroke();
-  };
-  tier(cy - 2, 13, 16); tier(cy - 12, 11, 15); tier(cy - 22, 8, 14);
-  ctx.fillStyle = "rgba(190,230,160,.5)";                          // Licht oben links
-  ctx.beginPath(); ctx.ellipse(cx - 3, cy - 30, 2.5, 3.5, 0, 0, 7); ctx.fill();
-}
-
-export function baumLaub(ctx, cx, cy) {
-  schatten(ctx, cx, cy + 8, 12, 5);
-  ctx.fillStyle = "#6b4a2c"; ctx.fillRect(cx - 2.5, cy - 4, 5, 14);
-  ctx.fillStyle = "#5a3c22"; ctx.fillRect(cx - 2.5, cy - 4, 2, 14);
-  const cyy = cy - 16, r = 15;
-  const g = ctx.createRadialGradient(cx - 5, cyy - 5, 2, cx, cyy, r);
-  g.addColorStop(0, "#8ec766"); g.addColorStop(0.6, "#5ea23c"); g.addColorStop(1, "#3f7a2a");
-  ctx.fillStyle = g;
-  for (const [ox, oy, rr] of [[0, 0, r], [-8, 3, 9], [8, 2, 9], [0, -8, 9]]) {
-    ctx.beginPath(); ctx.arc(cx + ox, cyy + oy, rr, 0, 7); ctx.fill();
-  }
-  ctx.strokeStyle = "rgba(30,60,20,.4)"; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.arc(cx, cyy, r, 0, 7); ctx.stroke();
-}
-
-export function felsBrocken(ctx, cx, cy) {
-  schatten(ctx, cx, cy + 7, 13, 6);
-  const pts = [[-11, 2], [-7, -7], [1, -10], [9, -6], [12, 2], [4, 6], [-5, 6]];
-  ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(cx + p[0], cy + p[1]) : ctx.moveTo(cx + p[0], cy + p[1])); ctx.closePath();
-  const g = ctx.createLinearGradient(cx, cy - 10, cx, cy + 6);
-  g.addColorStop(0, "#9a9aa4"); g.addColorStop(1, "#5c5c66"); ctx.fillStyle = g; ctx.fill();
-  ctx.strokeStyle = "#3f3f47"; ctx.lineWidth = 1.2; ctx.stroke();
-  ctx.strokeStyle = "rgba(255,255,255,.25)"; ctx.beginPath();
-  ctx.moveTo(cx - 6, cy - 6); ctx.lineTo(cx + 1, cy - 9); ctx.lineTo(cx + 7, cy - 6); ctx.stroke();
-}
-
-export function erzAder(ctx, cx, cy) {
-  schatten(ctx, cx, cy + 6, 12, 5);
-  const pts = [[-10, 2], [-6, -6], [2, -8], [9, -4], [10, 3], [2, 6], [-6, 5]];
-  ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(cx + p[0], cy + p[1]) : ctx.moveTo(cx + p[0], cy + p[1])); ctx.closePath();
-  const g = ctx.createLinearGradient(cx, cy - 8, cx, cy + 6);
-  g.addColorStop(0, "#8f8f99"); g.addColorStop(1, "#55555f"); ctx.fillStyle = g; ctx.fill();
-  ctx.strokeStyle = "#3a3a42"; ctx.lineWidth = 1.2; ctx.stroke();
-  for (const [ox, oy] of [[-4, -2], [3, 0], [6, 2], [-1, 3]]) {   // Kupferadern
-    ctx.fillStyle = "#d07b38"; ctx.beginPath(); ctx.arc(cx + ox, cy + oy, 1.7, 0, 7); ctx.fill();
-    ctx.fillStyle = "#f0a860"; ctx.beginPath(); ctx.arc(cx + ox - 0.4, cy + oy - 0.4, 0.7, 0, 7); ctx.fill();
-  }
-}
-
-export function held(ctx, cx, cy) {
-  schatten(ctx, cx, cy + 7, 9, 4);
-  const B = cy + 6;                       // Fußlinie
-  ctx.fillStyle = "#3f342c"; ctx.fillRect(cx - 4, B - 6, 3, 6); ctx.fillRect(cx + 1, B - 6, 3, 6); // Beine
-  ctx.fillStyle = "#2a2018"; ctx.fillRect(cx - 4, B - 1, 3, 2); ctx.fillRect(cx + 1, B - 1, 3, 2);  // Stiefel
-  const g = ctx.createLinearGradient(cx - 6, B - 16, cx + 6, B - 6);
-  g.addColorStop(0, "#8aa046"); g.addColorStop(1, "#5c722a");
-  ctx.fillStyle = g; ctx.fillRect(cx - 5, B - 16, 10, 10);                 // Tunika
-  ctx.fillStyle = "#5a3f28"; ctx.fillRect(cx - 5, B - 8, 10, 1.5);         // Gürtel
-  ctx.fillStyle = "#6c8036"; ctx.fillRect(cx - 7, B - 15, 2, 8); ctx.fillRect(cx + 5, B - 15, 2, 8); // Arme
-  ctx.fillStyle = "#e6b98d"; ctx.fillRect(cx - 3, B - 22, 6, 6);           // Gesicht
-  ctx.fillStyle = "#6e4326"; ctx.fillRect(cx - 3, B - 18, 6, 2);           // Bart
-  const hg = ctx.createLinearGradient(cx, B - 26, cx, B - 20);
-  hg.addColorStop(0, "#cfd3da"); hg.addColorStop(1, "#9aa0a9");
-  ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(cx, B - 22, 4, Math.PI, 0); ctx.fill(); // Helm
-  ctx.fillStyle = "#8b909a"; ctx.fillRect(cx - 4, B - 22, 8, 1.4);         // Helmrand
-  ctx.fillStyle = "#e7dcc0"; ctx.fillRect(cx - 6, B - 24, 2.5, 1.4); ctx.fillRect(cx + 3.5, B - 24, 2.5, 1.4); // Hörner
-}
-
-// ---------- Gebäude ----------
-// Punkt auf einer Wand-Quad-Fläche (u: Breite 0..1, v: Höhe 0..1).
-function wandP(q, u, v) {
-  const bx = q.gA.x + (q.gB.x - q.gA.x) * u, by = q.gA.y + (q.gB.y - q.gA.y) * u;
-  const tx = q.tA.x + (q.tB.x - q.tA.x) * u, ty = q.tA.y + (q.tB.y - q.tA.y) * u;
-  return { x: bx + (tx - bx) * v, y: by + (ty - by) * v };
-}
-function poly(ctx, pts, fill, stroke) {
-  ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath();
+// Polygon aus Punktepaaren, relativ zu (cx,cy)
+function poly(ctx, cx, cy, pts, fill, stroke, lw = 1) {
+  ctx.beginPath();
+  pts.forEach((p, i) => (i ? ctx.lineTo(cx + p[0], cy + p[1]) : ctx.moveTo(cx + p[0], cy + p[1])));
+  ctx.closePath();
   if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
 }
-function fensterUndTuer(ctx, q, mitTuer) {
-  poly(ctx, [wandP(q, .18, .35), wandP(q, .4, .35), wandP(q, .4, .72), wandP(q, .18, .72)], "#3a4c58", "#20140c");
-  poly(ctx, [wandP(q, .22, .4), wandP(q, .36, .4), wandP(q, .36, .66), wandP(q, .22, .66)], "#9fc0d0", null);
-  if (mitTuer) poly(ctx, [wandP(q, .58, 0), wandP(q, .8, 0), wandP(q, .8, .62), wandP(q, .58, .62)], "#5a3c22", "#20140c");
-  else poly(ctx, [wandP(q, .6, .35), wandP(q, .82, .35), wandP(q, .82, .72), wandP(q, .6, .72)], "#3a4c58", "#20140c");
-}
-function balken(ctx, q, farbe) {                       // Fachwerk-Balken
-  ctx.strokeStyle = farbe; ctx.lineWidth = 2;
-  for (const u of [0.02, 0.5, 0.98]) { const a = wandP(q, u, 0), b = wandP(q, u, 1); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
-  for (const v of [0.02, 0.98]) { const a = wandP(q, 0, v), b = wandP(q, 1, v); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
-  const a = wandP(q, 0, 0), b = wandP(q, 0.5, 1); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+function linie(ctx, cx, cy, pts, farbe, lw = 1.2, alpha = 1) {
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.strokeStyle = farbe; ctx.lineWidth = lw; ctx.lineCap = "round";
+  ctx.beginPath();
+  pts.forEach((p, i) => (i ? ctx.lineTo(cx + p[0], cy + p[1]) : ctx.moveTo(cx + p[0], cy + p[1])));
+  ctx.stroke(); ctx.restore();
 }
 
-function gebaeudeKoerper(ctx, cx, cy, hoehe) {
-  const gT = { x: cx, y: cy - HH }, gR = { x: cx + HW, y: cy }, gB = { x: cx, y: cy + HH }, gL = { x: cx - HW, y: cy };
-  const tT = { x: gT.x, y: gT.y - hoehe }, tR = { x: gR.x, y: gR.y - hoehe }, tB = { x: gB.x, y: gB.y - hoehe }, tL = { x: gL.x, y: gL.y - hoehe };
-  return {
-    links: { gA: gL, gB: gB, tA: tL, tB: tB },
-    rechts: { gA: gB, gB: gR, tA: tB, tB: tR },
-    tT, tR, tB, tL, gB,
-  };
-}
-function dach(ctx, k, dachH, farbe, dunkel) {
-  const apex = { x: (k.tL.x + k.tR.x) / 2, y: k.tB.y - dachH };
-  poly(ctx, [k.tL, k.tB, apex], farbe, "rgba(0,0,0,.4)");
-  poly(ctx, [k.tB, k.tR, apex], dunkel, "rgba(0,0,0,.4)");
-  poly(ctx, [k.tT, k.tL, apex], dunkel, "rgba(0,0,0,.35)");   // Rückseite
-  ctx.strokeStyle = "rgba(0,0,0,.28)"; ctx.lineWidth = 1;     // Schindeln
-  for (const t of [0.3, 0.55, 0.8]) {
-    let a = { x: k.tL.x + (apex.x - k.tL.x) * t, y: k.tL.y + (apex.y - k.tL.y) * t };
-    let b = { x: k.tB.x + (apex.x - k.tB.x) * t, y: k.tB.y + (apex.y - k.tB.y) * t };
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-    a = { x: k.tB.x + (apex.x - k.tB.x) * t, y: k.tB.y + (apex.y - k.tB.y) * t };
-    b = { x: k.tR.x + (apex.x - k.tR.x) * t, y: k.tR.y + (apex.y - k.tR.y) * t };
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+// ---------- Bodenkacheln ----------
+const GRAS    = ["#6d7a44", "#66723f", "#74814b"];
+const WALD    = ["#4f5c33", "#556138", "#485430"];
+const WEG     = ["#7e7053", "#877957", "#75684d"];
+const STEINIG = ["#5c6349", "#646b4f", "#555c45"];
+
+export function bodenKachel(ctx, typ, cx, cy, x, y) {
+  const r = h(x, y, 1);
+  const i = Math.floor(r * 3);
+
+  if (typ === 3) {                                   // ---- Wasser: abgesenkt ----
+    diamant(ctx, cx, cy); ctx.fillStyle = "#0c1b24"; ctx.fill();
+    const s = 5;
+    ctx.save(); ctx.translate(0, s);
+    const g = ctx.createLinearGradient(cx, cy - HH, cx, cy + HH);
+    g.addColorStop(0, "#3a748f"); g.addColorStop(1, "#1e3d51");
+    diamant(ctx, cx, cy); ctx.fillStyle = g; ctx.fill();
+    ctx.restore();
+    // Wellenkamm, leicht atmend
+    const t = (Date.now() / 1000 + r * 6) % 4;
+    const a = 0.18 + Math.abs(Math.sin(t * Math.PI / 2)) * 0.3;
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.strokeStyle = "#bfe4f2"; ctx.lineWidth = 1.6; ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx - 15, cy + s);
+    ctx.quadraticCurveTo(cx - 8, cy + s - 5, cx - 1, cy + s);
+    ctx.quadraticCurveTo(cx + 6, cy + s + 5, cx + 13, cy + s);
+    ctx.stroke(); ctx.restore();
+    return;
+  }
+
+  const pal = typ === 1 ? WALD : typ === 4 ? WEG : typ === 2 ? STEINIG : GRAS;
+  diamant(ctx, cx, cy); ctx.fillStyle = pal[i]; ctx.fill();
+
+  if (typ === 4) {                                   // ---- Weg: Kopfstein ----
+    const n = r > 0.5 ? 2 : 1;
+    for (let k = 0; k < n; k++) {
+      const a = h(x, y, 20 + k), b = h(x, y, 40 + k);
+      ctx.save(); ctx.globalAlpha = 0.55;
+      ctx.fillStyle = b > 0.5 ? "#94866a" : "#6d6047";
+      ctx.beginPath();
+      ctx.ellipse(cx + (a - 0.5) * 34, cy + (b - 0.5) * 16, 4 + a * 4, 2 + b * 2, 0, 0, 7);
+      ctx.fill(); ctx.restore();
+    }
+  } else if (typ === 0 && r > 0.68) {                // ---- Gras: Büschel ----
+    const a = h(x, y, 60);
+    const gx = cx + (a - 0.5) * 26, gy = cy + (h(x, y, 61) - 0.5) * 12;
+    ctx.save(); ctx.globalAlpha = 0.8;
+    ctx.strokeStyle = a > 0.85 ? "#9aa860" : "#8a9a57"; ctx.lineWidth = 1.5; ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(gx - 4, gy + 3); ctx.quadraticCurveTo(gx - 2, gy - 4, gx, gy - 5);
+    ctx.moveTo(gx, gy + 3);     ctx.quadraticCurveTo(gx, gy - 3, gx + 3, gy - 6);
+    ctx.moveTo(gx + 5, gy + 2); ctx.quadraticCurveTo(gx + 6, gy - 4, gx + 8, gy - 5);
+    ctx.stroke(); ctx.restore();
   }
 }
-function rauch(ctx, cx, cy, jetzt) {
-  ctx.save();
-  for (let i = 0; i < 4; i++) {
-    const t = ((jetzt / 950) + i * 0.25) % 1;
-    ctx.globalAlpha = (1 - t) * 0.4; ctx.fillStyle = "#ccc6ba";
-    ctx.beginPath(); ctx.arc(cx + Math.sin(t * 6 + i) * 4, cy - t * 34, 3 + t * 5, 0, 7); ctx.fill();
+
+// ---------- Fels ----------
+// Ein einzelner kantiger Brocken mit Licht-/Schattenfacette.
+function felsBlock(ctx, bx, by, w, ht, kalt, mitSchnee) {
+  const hb = w * 0.42;
+  const cU = kalt ? "#5c6360" : "#655f56";
+  const cH = kalt ? "#878f8a" : "#8b8377";
+  const cD = kalt ? "#454c4a" : "#4b453d";
+
+  schatten(ctx, bx, by + 2, w * 1.06, w * 0.42, 0.38);
+  poly(ctx, bx, by, [[-w, 0], [-w * .62, -ht * .72], [-w * .16, -ht], [w * .5, -ht * .82],
+                     [w, -ht * .16], [w * .58, hb], [-w * .42, hb]], cU);
+  poly(ctx, bx, by, [[-w, 0], [-w * .62, -ht * .72], [-w * .16, -ht], [w * .06, hb * .2], [-w * .42, hb]], cD);
+  poly(ctx, bx, by, [[-w * .16, -ht], [w * .5, -ht * .82], [w, -ht * .16], [w * .58, hb], [w * .06, hb * .2]], cH);
+  linie(ctx, bx, by, [[-w * .16, -ht], [w * .5, -ht * .82]], "#a7ada6", 1.2, 0.55);
+  linie(ctx, bx, by, [[-w * .32, -ht * .58], [-w * .06, -ht * .38], [w * .12, -ht * .64]], "#2f3532", 1.2, 0.75);
+  // Flechte
+  ctx.save(); ctx.globalAlpha = 0.38; ctx.strokeStyle = "#7d8c4e"; ctx.lineWidth = 2.2; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(bx - w * .55, by - ht * .2);
+  ctx.quadraticCurveTo(bx - w * .35, by - ht * .34, bx - w * .13, by - ht * .22);
+  ctx.stroke(); ctx.restore();
+
+  if (mitSchnee) {
+    ctx.save(); ctx.globalAlpha = 0.72;
+    poly(ctx, bx, by, [[-w * .16, -ht], [w * .5, -ht * .82], [w * .2, -ht * .58], [-w * .36, -ht * .7]], "#dfe9ec");
+    ctx.restore();
   }
+}
+
+// Felsformation einer Kachel: 1–3 Brocken auf Steingrund (kein erhöhtes Plateau).
+export function felsBrocken(ctx, cx, cy) {
+  const r = h(cx, cy, 1);
+  const anz = r > 0.70 ? 3 : r > 0.34 ? 2 : 1;
+  const teile = [];
+  for (let i = 0; i < anz; i++) {
+    const a = h(cx, cy, 100 + i), b = h(cx, cy, 130 + i), d = h(cx, cy, 160 + i);
+    teile.push({
+      w: (i === 0 ? 17 : 10) + a * 9,
+      ht: (i === 0 ? 26 : 14) + b * (i === 0 ? 20 : 11),
+      bx: cx + (a - 0.5) * (i === 0 ? 14 : 34),
+      by: cy + (b - 0.5) * 10 + (i === 0 ? 2 : 5),
+      kalt: d > 0.55,
+      schnee: b > 0.62 && i === 0,
+    });
+  }
+  teile.sort((p, q) => p.by - q.by);                 // hintere Brocken zuerst
+  for (const t of teile) felsBlock(ctx, t.bx, t.by, t.w, t.ht, t.kalt, t.schnee);
+}
+
+// ---------- Vegetation ----------
+// Nadelbaum (Waldkulisse)
+export function baumPinie(ctx, cx, cy) {
+  const a = h(cx, cy, 70), b = h(cx, cy, 90);
+  const s = 0.72 + a * 0.36;
+  const px = cx + (a - 0.5) * 24, py = cy + (b - 0.5) * 12;
+  const c1 = b > 0.5 ? "#33482c" : "#2c4027";
+  const c2 = b > 0.5 ? "#435c36" : "#3b5230";
+
+  ctx.save(); ctx.translate(px, py); ctx.scale(s, s);
+  schatten(ctx, 1, 3, 13, 6, 0.42);
+  poly(ctx, 0, 0, [[-2.4, 4], [2.4, 4], [1.6, -13], [-1.6, -13]], "#3c2b1c");
+  poly(ctx, 0, 0, [[0, -50], [10, -27], [5, -27], [13, -13], [-13, -13], [-5, -27], [-10, -27]], c1);
+  poly(ctx, 0, 0, [[0, -50], [10, -27], [5, -27], [13, -13], [0, -13]], c2);
+  ctx.save(); ctx.globalAlpha = 0.5;
+  poly(ctx, 0, 0, [[0, -50], [4, -38], [0, -36]], "#8fa877");
+  ctx.restore();
   ctx.restore();
 }
 
-export function haus(ctx, cx, cy) {
-  schatten(ctx, cx, cy + 6, 30, 12);
-  const k = gebaeudeKoerper(ctx, cx, cy, 30);
-  poly(ctx, [k.links.gA, k.links.gB, k.links.tB, k.links.tA], "#c9b48c", "#20140c");
-  poly(ctx, [k.rechts.gA, k.rechts.gB, k.rechts.tB, k.rechts.tA], "#ad986f", "#20140c");
-  fensterUndTuer(ctx, k.links, false);
-  fensterUndTuer(ctx, k.rechts, true);
-  balken(ctx, k.links, "#6b4a2c"); balken(ctx, k.rechts, "#5a3c22");
-  dach(ctx, k, 20, "#a8452f", "#7e3122");
-  const cxk = cx - 10;                                       // Kamin
-  poly(ctx, [{ x: cxk, y: k.tL.y - 6 }, { x: cxk + 6, y: k.tL.y - 3 }, { x: cxk + 6, y: k.tL.y - 15 }, { x: cxk, y: k.tL.y - 18 }], "#8a8a92", "#20140c");
+// Espe (abbaubarer Holzknoten) — helle Rinde, goldenes Laub
+export function baumLaub(ctx, cx, cy) {
+  // weicher Interaktions-Schein
+  const puls = 0.16 + Math.abs(Math.sin(Date.now() / 1700)) * 0.1;
+  const sg = ctx.createRadialGradient(cx, cy - 34, 2, cx, cy - 34, 26);
+  sg.addColorStop(0, `rgba(230,188,82,${puls})`); sg.addColorStop(1, "rgba(230,188,82,0)");
+  ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(cx, cy - 34, 26, 0, 7); ctx.fill();
+
+  schatten(ctx, cx + 2, cy + 4, 17, 8, 0.42);
+  poly(ctx, cx, cy, [[-3, 5], [3, 5], [2, -26], [-2, -26]], "#ddd6c6");
+  poly(ctx, cx, cy, [[1, 5], [3, 5], [2, -26], [1, -26]], "#a89f8d");
+  linie(ctx, cx, cy, [[-2, -6], [1, -6]], "#3a352c", 1.5);
+  linie(ctx, cx, cy, [[-2, -15], [0.5, -15]], "#3a352c", 1.5);
+  linie(ctx, cx, cy, [[-2, -22], [-11, -29]], "#c4bcaa", 2);
+  linie(ctx, cx, cy, [[2, -26], [11, -32]], "#c4bcaa", 2);
+
+  const krone = (ox, oy, rx, ry, farbe) => {
+    ctx.fillStyle = farbe; ctx.beginPath();
+    ctx.ellipse(cx + ox, cy + oy, rx, ry, 0, 0, 7); ctx.fill();
+  };
+  krone(-9, -33, 12, 10, "#c8922f");
+  krone(9, -35, 12, 10, "#b8801f");
+  const lg = ctx.createLinearGradient(cx - 14, cy - 54, cx + 6, cy - 32);
+  lg.addColorStop(0, "#f0c463"); lg.addColorStop(1, "#b87c26");
+  krone(0, -43, 14, 11, lg);
+  ctx.save(); ctx.globalAlpha = 0.8; krone(-5, -46, 6, 4.5, "#f5d585"); ctx.restore();
 }
 
-export function schmiede(ctx, cx, cy, jetzt) {
-  schatten(ctx, cx, cy + 6, 30, 12);
-  const k = gebaeudeKoerper(ctx, cx, cy, 26);
-  poly(ctx, [k.links.gA, k.links.gB, k.links.tB, k.links.tA], "#8f8f98", "#20140c");
-  poly(ctx, [k.rechts.gA, k.rechts.gB, k.rechts.tB, k.rechts.tA], "#73737c", "#20140c");
-  ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.lineWidth = 1;    // Steinfugen
-  for (const v of [0.33, 0.66]) { const a = wandP(k.links, 0, v), b = wandP(k.links, 1, v); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); const c = wandP(k.rechts, 0, v), d = wandP(k.rechts, 1, v); ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke(); }
-  // offene Front mit Esse
-  poly(ctx, [wandP(k.rechts, .25, 0), wandP(k.rechts, .75, 0), wandP(k.rechts, .75, .6), wandP(k.rechts, .25, .6)], "#241a12", "#20140c");
-  const fg = ctx.createRadialGradient(cx + 10, cy - 4, 1, cx + 10, cy - 4, 9);
-  fg.addColorStop(0, "#ffd25a"); fg.addColorStop(0.6, "#f0872c"); fg.addColorStop(1, "rgba(240,135,44,0)");
-  ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(cx + 10, cy - 4, 9, 0, 7); ctx.fill();
-  ctx.fillStyle = "#2a2a30"; ctx.fillRect(cx + 6, cy - 2, 9, 3); ctx.fillRect(cx + 9, cy - 5, 3, 3); // Amboss
-  dach(ctx, k, 16, "#4a3a30", "#382a22");
-  rauch(ctx, cx + 6, cy - 24, jetzt);
+// Erzader — typ: "kupferader" | "zinnader" | "eisenader"
+export function erzAder(ctx, cx, cy, typ = "kupferader") {
+  const K = {
+    kupferader: ["#3f9e78", "#c8702f"],
+    zinnader:   ["#b9c6cc", "#8d9aa1"],
+    eisenader:  ["#a5583c", "#6f3c2a"],
+  }[typ] ?? ["#3f9e78", "#c8702f"];
+  const [c1, c2] = K;
+
+  const puls = 0.12 + Math.abs(Math.sin(Date.now() / 1900)) * 0.08;
+  const sg = ctx.createRadialGradient(cx, cy - 12, 2, cx, cy - 12, 24);
+  sg.addColorStop(0, c1); sg.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.save(); ctx.globalAlpha = puls; ctx.fillStyle = sg;
+  ctx.beginPath(); ctx.arc(cx, cy - 12, 24, 0, 7); ctx.fill(); ctx.restore();
+
+  schatten(ctx, cx + 2, cy + 5, 21, 9, 0.45);
+  poly(ctx, cx, cy, [[-19, 3], [-13, -14], [-2, -20], [12, -16], [19, -1], [8, 6], [-8, 7]], "#6b736d");
+  poly(ctx, cx, cy, [[-2, -20], [12, -16], [19, -1], [4, -4]], "#565e59");
+  poly(ctx, cx, cy, [[-19, 3], [-13, -14], [-2, -20], [4, -4], [-8, 7]], "#7c847d");
+  linie(ctx, cx, cy, [[-9, -9], [-3, -3]], "#4a514c", 1.4);
+  linie(ctx, cx, cy, [[6, -12], [9, -5]], "#4a514c", 1.4);
+
+  poly(ctx, cx, cy, [[-6, -6], [-2, -18], [2, -5]], c1);
+  poly(ctx, cx, cy, [[-2, -18], [2, -5], [4, -13]], c2);
+  poly(ctx, cx, cy, [[6, -4], [10, -14], [13, -3]], c1);
+  poly(ctx, cx, cy, [[10, -14], [13, -3], [14, -9]], c2);
+  ctx.save(); ctx.globalAlpha = 0.85;
+  poly(ctx, cx, cy, [[-14, -1], [-11, -9], [-8, 0]], c2);
+  ctx.restore();
+  ctx.fillStyle = "rgba(255,246,221,.9)";
+  ctx.beginPath(); ctx.arc(cx - 1, cy - 14, 1.7, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx + 11, cy - 10, 1.2, 0, 7); ctx.fill();
+}
+
+// ---------- Held ----------
+export function held(ctx, cx, cy) {
+  schatten(ctx, cx, cy + 3, 12, 6, 0.45);
+  poly(ctx, cx, cy, [[-7, 2], [-3, 3], [-3, -10], [-7, -10]], "#33251a");
+  poly(ctx, cx, cy, [[3, 3], [7, 2], [7, -10], [3, -10]], "#33251a");
+  ctx.beginPath();                                     // Umhang/Tunika
+  ctx.moveTo(cx - 9, cy - 10);
+  ctx.quadraticCurveTo(cx, cy - 16, cx + 9, cy - 10);
+  ctx.lineTo(cx + 7, cy - 26); ctx.quadraticCurveTo(cx, cy - 30, cx - 7, cy - 26);
+  ctx.closePath(); ctx.fillStyle = "#6b4a2c"; ctx.fill();
+  poly(ctx, cx, cy, [[-8, -26], [8, -26], [7, -32], [-7, -32]], "#8a6a3a");
+  ctx.fillStyle = "#e0b487"; ctx.beginPath(); ctx.arc(cx, cy - 30, 6.5, 0, 7); ctx.fill();
+  ctx.fillStyle = "#9a8256"; ctx.beginPath();
+  ctx.moveTo(cx - 6.5, cy - 32); ctx.quadraticCurveTo(cx, cy - 39, cx + 6.5, cy - 32);
+  ctx.quadraticCurveTo(cx, cy - 36, cx - 6.5, cy - 32); ctx.fill();
+  linie(ctx, cx, cy, [[11, -30], [14, -4]], "#6d5a3a", 2.6);   // Speerschaft
+  poly(ctx, cx, cy, [[9, -32], [17, -30], [13, -24]], "#b9c2c6");
+}
+
+// ---------- Gegner ----------
+export function frostkriecher(ctx, cx, cy) {
+  schatten(ctx, cx, cy + 4, 20, 9, 0.45);
+  const puls = 0.14 + Math.abs(Math.sin(Date.now() / 1400)) * 0.2;
+  ctx.save(); ctx.globalAlpha = puls; ctx.fillStyle = "#7fb4d4";
+  ctx.beginPath(); ctx.arc(cx, cy - 12, 24, 0, 7); ctx.fill(); ctx.restore();
+
+  ctx.strokeStyle = "#5f93b3"; ctx.lineWidth = 2.4; ctx.lineCap = "round";
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + 14 * s, cy - 2); ctx.quadraticCurveTo(cx + 20 * s, cy + 4, cx + 24 * s, cy + 2);
+    ctx.moveTo(cx + 9 * s, cy - 4); ctx.quadraticCurveTo(cx + 13 * s, cy + 4, cx + 18 * s, cy + 5);
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#4d7d99"; ctx.beginPath(); ctx.ellipse(cx, cy - 10, 16, 11, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#8fc6de"; ctx.beginPath(); ctx.ellipse(cx - 2, cy - 13, 13, 8, 0, 0, 7); ctx.fill();
+  poly(ctx, cx, cy, [[-9, -19], [-6, -30], [-2, -19]], "#cdeaf6");
+  poly(ctx, cx, cy, [[2, -20], [7, -33], [11, -18]], "#e4f4fb");
+  poly(ctx, cx, cy, [[-16, -14], [-22, -22], [-13, -19]], "#bfe4f2");
+  ctx.fillStyle = "#0e1c24";
+  ctx.beginPath(); ctx.arc(cx - 6, cy - 12, 2.4, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx + 4, cy - 13, 2.4, 0, 7); ctx.fill();
+  ctx.fillStyle = "#eaf7ff";
+  ctx.beginPath(); ctx.arc(cx - 5.4, cy - 12.8, 0.8, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx + 4.6, cy - 13.8, 0.8, 0, 7); ctx.fill();
+}
+
+// ---------- Gebäude ----------
+export function haus(ctx, cx, cy) {
+  schatten(ctx, cx + 3, cy + 12, 32, 14, 0.45);
+  poly(ctx, cx, cy, [[-26, 0], [0, 14], [0, -14], [-26, -28]], "#3a2b1e");
+  poly(ctx, cx, cy, [[26, 0], [0, 14], [0, -14], [26, -28]], "#4d3927");
+  linie(ctx, cx, cy, [[-26, -6], [0, 8]], "#2b2016", 1.2, 0.7);
+  linie(ctx, cx, cy, [[-26, -14], [0, 0]], "#2b2016", 1.2, 0.7);
+  linie(ctx, cx, cy, [[26, -6], [0, 8]], "#3b2b1c", 1.2, 0.7);
+  linie(ctx, cx, cy, [[26, -14], [0, 0]], "#3b2b1c", 1.2, 0.7);
+  poly(ctx, cx, cy, [[-16, -3], [-7, 2], [-7, -11], [-16, -16]], "#241a12");   // Tür
+  const flack = 0.75 + Math.abs(Math.sin(Date.now() / 2000)) * 0.25;
+  ctx.save(); ctx.globalAlpha = flack;
+  poly(ctx, cx, cy, [[8, -6], [16, -10], [16, -20], [8, -16]], "#f0a848");     // Fenster
+  ctx.restore();
+  poly(ctx, cx, cy, [[-30, -28], [0, -12], [0, -58]], "#4a5f34");              // Grassodendach
+  poly(ctx, cx, cy, [[30, -28], [0, -12], [0, -58]], "#5d7442");
+  linie(ctx, cx, cy, [[0, -58], [0, -12]], "#7c9459", 1.6, 0.55);
+  linie(ctx, cx, cy, [[-30, -28], [0, -12], [30, -28]], "#2e3a22", 2);
+}
+
+export function schmiede(ctx, cx, cy, jetzt = Date.now()) {
+  schatten(ctx, cx + 4, cy + 14, 40, 17, 0.5);
+  const g = ctx.createRadialGradient(cx, cy - 20, 4, cx, cy - 20, 34);
+  g.addColorStop(0, "rgba(255,185,92,.5)"); g.addColorStop(0.6, "rgba(240,135,44,.24)");
+  g.addColorStop(1, "rgba(240,135,44,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy - 20, 34, 0, 7); ctx.fill();
+
+  poly(ctx, cx, cy, [[-32, 2], [0, 19], [0, -13], [-32, -30]], "#4b4740");
+  poly(ctx, cx, cy, [[32, 2], [0, 19], [0, -13], [32, -30]], "#5c574e");
+  linie(ctx, cx, cy, [[-32, -8], [0, 9]], "#3a372f", 1.3, 0.8);
+  linie(ctx, cx, cy, [[-32, -19], [0, -2]], "#3a372f", 1.3, 0.8);
+  linie(ctx, cx, cy, [[32, -8], [0, 9]], "#48443c", 1.3, 0.8);
+  linie(ctx, cx, cy, [[32, -19], [0, -2]], "#48443c", 1.3, 0.8);
+
+  poly(ctx, cx, cy, [[-22, -2], [-4, 8], [-4, -8], [-22, -18]], "#1a1410");    // Essenöffnung
+  const glut = 0.6 + Math.abs(Math.sin(jetzt / 1300)) * 0.4;
+  ctx.save(); ctx.globalAlpha = glut;
+  poly(ctx, cx, cy, [[-20, -3], [-6, 5], [-6, -4], [-20, -12]], "#f0872c");
+  ctx.restore();
+
+  poly(ctx, cx, cy, [[-36, -30], [0, -12], [0, -62]], "#33302a");              // Dach
+  poly(ctx, cx, cy, [[36, -30], [0, -12], [0, -62]], "#413d35");
+  linie(ctx, cx, cy, [[-36, -30], [0, -12], [36, -30]], "#211f1a", 2);
+  poly(ctx, cx, cy, [[14, -44], [22, -48], [22, -68], [14, -64]], "#5a544a");  // Kamin
+  poly(ctx, cx, cy, [[14, -64], [22, -68], [18, -70], [10, -66]], "#6d665a");
+
+  for (let i = 0; i < 4; i++) {                                                // Funken
+    const t = ((jetzt / 1100) + i * 0.25) % 1;
+    ctx.save(); ctx.globalAlpha = (1 - t) * 0.7;
+    ctx.fillStyle = i % 2 ? "#ffb95c" : "#f0872c";
+    ctx.beginPath();
+    ctx.arc(cx + 16 + Math.sin(t * 6 + i) * 3, cy - 70 - t * 26, 3.4 - t * 2.2, 0, 7);
+    ctx.fill(); ctx.restore();
+  }
+  poly(ctx, cx + 30, cy + 10, [[-9, 0], [9, 0], [6, -5], [-6, -5]], "#4a4a4a"); // Amboss
+  poly(ctx, cx + 30, cy + 10, [[-4, -5], [4, -5], [3, -11], [-3, -11]], "#5c5c5c");
+  poly(ctx, cx + 30, cy + 10, [[-11, -11], [7, -11], [11, -15], [-7, -15]], "#6e6e6e");
 }
 
 export function markt(ctx, cx, cy) {
-  schatten(ctx, cx, cy + 5, 26, 10);
-  ctx.fillStyle = "#7a5638"; ctx.fillRect(cx - 16, cy - 6, 32, 8);      // Theke
-  ctx.fillStyle = "#5f4326"; ctx.fillRect(cx - 16, cy + 1, 32, 2);
-  ctx.strokeStyle = "#4a3320"; ctx.lineWidth = 2;                        // Pfosten
-  ctx.beginPath(); ctx.moveTo(cx - 15, cy - 6); ctx.lineTo(cx - 15, cy - 26); ctx.moveTo(cx + 15, cy - 6); ctx.lineTo(cx + 15, cy - 26); ctx.stroke();
-  for (let i = 0; i < 6; i++) {                                          // gestreifte Plane
-    ctx.fillStyle = i % 2 ? "#c85a4a" : "#efe6d6";
-    ctx.beginPath(); ctx.moveTo(cx - 18 + i * 6, cy - 24); ctx.lineTo(cx - 18 + (i + 1) * 6, cy - 24);
-    ctx.lineTo(cx - 15 + (i + 1) * 6, cy - 28); ctx.lineTo(cx - 15 + i * 6, cy - 28); ctx.closePath(); ctx.fill();
-  }
-  for (const [ox, c] of [[-9, "#c0392b"], [-2, "#e08a2c"], [6, "#8a5a2a"]]) { // Waren
-    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(cx + ox, cy - 8, 2.4, 0, 7); ctx.fill();
-  }
+  schatten(ctx, cx + 2, cy + 10, 32, 14, 0.45);
+  poly(ctx, cx, cy, [[-26, -2], [0, 11], [26, -2], [0, -15]], "#4a3524");       // Theke
+  poly(ctx, cx, cy, [[-26, -2], [0, 11], [0, 6], [-26, -7]], "#33241a");
+  poly(ctx, cx, cy, [[26, -2], [0, 11], [0, 6], [26, -7]], "#3d2c1f");
+  linie(ctx, cx, cy, [[-24, -4], [-24, -34]], "#5a422c", 3);
+  linie(ctx, cx, cy, [[24, -4], [24, -34]], "#5a422c", 3);
+  poly(ctx, cx, cy, [[-30, -34], [0, -20], [30, -34], [0, -46]], "#8f3b32");    // Plane
+  poly(ctx, cx, cy, [[-30, -34], [0, -20], [0, -46]], "#a8483c");
+  ctx.save(); ctx.globalAlpha = 0.85;
+  linie(ctx, cx, cy, [[-19, -39], [-9, -25]], "#e8dcc2", 4);
+  linie(ctx, cx, cy, [[-8, -43], [2, -30]], "#e8dcc2", 4);
+  linie(ctx, cx, cy, [[3, -46], [13, -33]], "#e8dcc2", 4);
+  ctx.restore();
+  linie(ctx, cx, cy, [[-30, -34], [0, -20], [30, -34]], "#5c241e", 1.6);
+  poly(ctx, cx - 9, cy - 4, [[-8, 0], [0, 4], [8, 0], [0, -4]], "#7a5a3a");     // Kiste
+  poly(ctx, cx - 9, cy - 4, [[-8, 0], [0, 4], [0, -3], [-8, -7]], "#5e4529");
+  poly(ctx, cx - 9, cy - 4, [[8, 0], [0, 4], [0, -3], [8, -7]], "#6d5031");
+  ctx.fillStyle = "#c8922f"; ctx.beginPath(); ctx.ellipse(cx + 10, cy - 2, 7, 4, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#e6bc52"; ctx.beginPath(); ctx.ellipse(cx + 10, cy - 4, 7, 4, 0, 0, 7); ctx.fill();
 }
 
 export function brunnen(ctx, cx, cy) {
-  schatten(ctx, cx, cy + 5, 16, 7);
-  ctx.fillStyle = "#7f7f88"; ctx.beginPath(); ctx.ellipse(cx, cy, 12, 7, 0, 0, 7); ctx.fill();
-  ctx.strokeStyle = "#54545c"; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = "#2f6a86"; ctx.beginPath(); ctx.ellipse(cx, cy, 8, 4.5, 0, 0, 7); ctx.fill();  // Wasser
-  ctx.fillStyle = "#4f93b0"; ctx.beginPath(); ctx.ellipse(cx - 2, cy - 1, 3, 1.6, 0, 0, 7); ctx.fill();
-  ctx.strokeStyle = "#5a3c22"; ctx.lineWidth = 2;                        // Pfosten + Dach
-  ctx.beginPath(); ctx.moveTo(cx - 9, cy - 2); ctx.lineTo(cx - 9, cy - 18); ctx.moveTo(cx + 9, cy - 2); ctx.lineTo(cx + 9, cy - 18); ctx.stroke();
-  poly(ctx, [{ x: cx - 12, y: cy - 16 }, { x: cx, y: cy - 24 }, { x: cx + 12, y: cy - 16 }], "#a8452f", "#20140c");
+  schatten(ctx, cx + 2, cy + 8, 26, 12, 0.45);
+  ctx.fillStyle = "#6a655c"; ctx.beginPath(); ctx.ellipse(cx, cy, 22, 11, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#5b564e"; ctx.fillRect(cx - 22, cy - 8, 44, 8);
+  ctx.fillStyle = "#7d7768"; ctx.beginPath(); ctx.ellipse(cx, cy - 8, 22, 11, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#1c2f38"; ctx.beginPath(); ctx.ellipse(cx, cy - 8, 15, 7.5, 0, 0, 7); ctx.fill();
+  ctx.save(); ctx.globalAlpha = 0.55; ctx.fillStyle = "#4f8ba6";
+  ctx.beginPath(); ctx.ellipse(cx - 3, cy - 9, 7, 3, 0, 0, 7); ctx.fill(); ctx.restore();
+  poly(ctx, cx, cy, [[-15, -12], [-13, -44], [-10, -44], [-12, -12]], "#4a3524");
+  poly(ctx, cx, cy, [[13, -12], [11, -44], [14, -44], [16, -12]], "#5a422c");
+  poly(ctx, cx, cy, [[-20, -44], [1, -34], [22, -44], [1, -56]], "#4a5f34");
+  poly(ctx, cx, cy, [[1, -34], [22, -44], [1, -56]], "#5d7442");
+  poly(ctx, cx, cy, [[-2, -40], [4, -40], [4, -32], [-2, -32]], "#3c2b1c");
+  linie(ctx, cx, cy, [[1, -34], [1, -26]], "#8a7a5e", 1.4);
 }
+
+// ---------- Nachtbeleuchtung ----------
+// Weicher, verlaufender Lichtschein über der Nachtabdunklung.
+// Aufruf NACH dem Abdunkeln, mit ctx.globalCompositeOperation = "screen".
+const LICHT = {
+  haus:     { x: 4,  y: -20, r: 48, r2: 62, c: [255, 199, 130] },
+  schmiede: { x: -4, y: -22, r: 72, r2: 92, c: [255, 176, 100] },
+  markt:    { x: 0,  y: -26, r: 44, r2: 56, c: [255, 199, 130] },
+  brunnen:  { x: 0,  y: -30, r: 36, r2: 48, c: [255, 199, 130] },
+};
+export function lichtschein(ctx, cx, cy, typ, stark = false) {
+  const L = LICHT[typ]; if (!L) return;
+  const r = stark ? L.r2 : L.r;
+  const [R, G, B] = L.c;
+  const atem = 0.85 + Math.abs(Math.sin(Date.now() / 3200)) * 0.15;
+  const g = ctx.createRadialGradient(cx + L.x, cy + L.y, 1, cx + L.x, cy + L.y, r);
+  g.addColorStop(0.00, `rgba(${R},${G},${B},${0.30 * atem})`);
+  g.addColorStop(0.32, `rgba(${R},${G},${B},${0.16 * atem})`);
+  g.addColorStop(0.66, `rgba(${R},${G},${B},${0.06 * atem})`);
+  g.addColorStop(1.00, `rgba(${R},${G},${B},0)`);
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(cx + L.x, cy + L.y, r, 0, 7); ctx.fill();
+  ctx.restore();
+}
+
+// Nachtstimmung über die ganze Szene (in Bildschirmkoordinaten aufrufen).
+export const NACHT = {
+  morgen:     "rgba(255,214,160,0.05)",
+  mittag:     "rgba(0,0,0,0)",
+  daemmerung: "rgba(90,46,20,0.14)",
+  nacht:      "rgba(16,30,52,0.44)",
+};
