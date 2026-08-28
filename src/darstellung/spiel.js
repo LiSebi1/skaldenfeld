@@ -10,7 +10,7 @@ import * as Inv from "../logik/inventar.js";
 import * as Weg from "../logik/wegfindung.js";
 import * as Kampf from "../logik/kampf.js";
 import { folgeKamera } from "../logik/kamera.js";
-import * as Spr from "./sprites.js";
+import * as G from "./grafik.js";
 
 const SPEICHER = "skaldenfeld-spielstand";
 const TEMPO_KACHELN = 3.0;             // Bewegungstempo in Kacheln pro Sekunde
@@ -22,7 +22,8 @@ function zeigeFehler(text) {
   console.error(text);
 }
 window.addEventListener("unhandledrejection", (e) => zeigeFehler(e.reason?.message ?? String(e.reason)));
-window.addEventListener("error", (e) => zeigeFehler(e.message));
+// Nur eigene Fehler zeigen – Browser-Erweiterungen (andere Dateien) ignorieren.
+window.addEventListener("error", (e) => { if (!e.filename || e.filename.includes("/src/")) zeigeFehler(e.message); });
 
 // --- Daten laden ---
 async function ladeJson(pfad) {
@@ -297,64 +298,13 @@ function ankunft() {
 }
 
 // ===== ZEICHNEN =====
-const BODEN_SPR = { 0: Spr.grasTile, 1: Spr.grasTile, 2: Spr.felsTile, 3: Spr.wasserTile, 4: Spr.wegTile };
-
-function raute(cx, cy, fill, stroke) {
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - HH);
-  ctx.lineTo(cx + HW, cy);
-  ctx.lineTo(cx, cy + HH);
-  ctx.lineTo(cx - HW, cy);
-  ctx.closePath();
-  ctx.fillStyle = fill; ctx.fill();
-  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
-}
-
-// Pixel-Sprite crisp einfügen, unten-mittig auf (cx, unten) verankert.
-function blit(spr, cx, unten, worldH) {
-  if (!spr || !spr.height) return;
-  const dw = worldH * spr.width / spr.height;
-  ctx.drawImage(spr, Math.round(cx - dw / 2), Math.round(unten - worldH), Math.round(dw), Math.round(worldH));
-}
-
 function zeichneBoden() {
   for (let y = 0; y < karte.hoehe; y++) {
     for (let x = 0; x < karte.breite; x++) {
-      const s = BODEN_SPR[karte.terrain[y][x]] ?? Spr.grasTile;
       const p = iso(x, y);
-      ctx.drawImage(s, p.x - HW, p.y - HH, TW, TH);
+      G.bodenKachel(ctx, karte.terrain[y][x], p.x, p.y, x, y);
     }
   }
-}
-
-// Isometrischer Quader mit Satteldach – Platzhalter für ein Gebäude.
-function isoGebaeude(cx, cy, h, wandL, wandR, dach, dachH) {
-  const gTop = { x: cx, y: cy - HH }, gRight = { x: cx + HW, y: cy },
-        gBot = { x: cx, y: cy + HH }, gLeft = { x: cx - HW, y: cy };
-  const tTop = { x: gTop.x, y: gTop.y - h }, tRight = { x: gRight.x, y: gRight.y - h },
-        tBot = { x: gBot.x, y: gBot.y - h }, tLeft = { x: gLeft.x, y: gLeft.y - h };
-  const poly = (pts, f) => { ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
-    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); ctx.closePath();
-    ctx.fillStyle = f; ctx.fill(); ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = 1; ctx.stroke(); };
-  // Bodenschatten
-  ctx.save(); ctx.globalAlpha = .25; raute(cx, cy + 4, "#000", null); ctx.restore();
-  poly([gLeft, gBot, tBot, tLeft], wandL);            // linke Wand
-  poly([gBot, gRight, tRight, tBot], wandR);           // rechte Wand
-  if (dachH > 0) {
-    const apex = { x: cx, y: cy - h - dachH };
-    poly([tLeft, tBot, apex], dach);                   // Dach vorn-links
-    poly([tBot, tRight, apex], shade(dach, -18));      // Dach vorn-rechts
-    poly([tTop, tLeft, apex], shade(dach, 12));        // Dach hinten (leicht sichtbar)
-  } else {
-    poly([tTop, tRight, tBot, tLeft], dach);           // flaches Dach/Plane
-  }
-}
-function shade(hex, d) {
-  const n = parseInt(hex.slice(1), 16);
-  const r = Math.max(0, Math.min(255, (n >> 16) + d));
-  const g = Math.max(0, Math.min(255, ((n >> 8) & 255) + d));
-  const b = Math.max(0, Math.min(255, (n & 255) + d));
-  return `rgb(${r},${g},${b})`;
 }
 
 function emoji(z, cx, cy, groesse, lift = 0) {
@@ -370,39 +320,17 @@ function ring(cx, cy, r, anteil, farbe) {
   ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + anteil * Math.PI * 2); ctx.stroke();
   ctx.restore();
 }
-function rauch(cx, cy, jetzt) {
-  ctx.save();
-  for (let i = 0; i < 4; i++) {
-    const t = ((jetzt / 900) + i * 0.25) % 1;
-    ctx.globalAlpha = (1 - t) * 0.4;
-    ctx.fillStyle = "#c9c2b6";
-    ctx.beginPath(); ctx.arc(cx + Math.sin(t * 6 + i) * 4, cy - t * 34, 4 + t * 5, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.restore();
-}
-
 function zeichneObjekt(o, jetzt) {
   const p = iso(o.x, o.y);
-  if (o.typ === "haus") {
-    isoGebaeude(p.x, p.y, 30, "#b8a079", "#93794f", "#8a4a34", 20);
-  } else if (o.typ === "schmiede") {
-    isoGebaeude(p.x, p.y, 26, "#8a8a92", "#6d6d76", "#3a2f2a", 16);
-    rauch(p.x + 8, p.y - 40, jetzt);
-    emoji("🔥", p.x - 2, p.y - 8, 16);
-  } else if (o.typ === "markt") {
-    isoGebaeude(p.x, p.y, 12, "#7a5a3a", "#5f4630", "#c85a4a", 0);
-    emoji("🧺", p.x, p.y - 6, 16);
-  } else if (o.typ === "brunnen") {
-    isoGebaeude(p.x, p.y, 10, "#8a8a92", "#6d6d76", "#2f6076", 0);
-    emoji("💧", p.x, p.y - 8, 14);
-  }
+  if (o.typ === "haus") G.haus(ctx, p.x, p.y);
+  else if (o.typ === "schmiede") G.schmiede(ctx, p.x, p.y, jetzt);
+  else if (o.typ === "markt") G.markt(ctx, p.x, p.y);
+  else if (o.typ === "brunnen") G.brunnen(ctx, p.x, p.y);
 }
 
 function zeichneFigur() {
   const p = iso(figur.fx, figur.fy);
-  ctx.save(); ctx.globalAlpha = .3; ctx.fillStyle = "#000";
-  ctx.beginPath(); ctx.ellipse(p.x, p.y + 6, 10, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  blit(Spr.spHeld, p.x, p.y + 10, 32);
+  G.held(ctx, p.x, p.y);
 }
 
 // Alle stehenden Objekte tiefensortiert zeichnen (hinten zuerst).
@@ -412,15 +340,15 @@ function zeichneWelt(jetzt) {
     for (let x = 0; x < karte.breite; x++) {
       const t = karte.terrain[y][x];
       if (knotenAuf(x, y) || objektAuf(x, y)) continue; // Boden bleibt, Objekt zeichnet extra
-      if (t === 1) ents.push({ d: x + y, f: () => { const p = iso(x, y); blit(Spr.spBaum, p.x, p.y + 8, 40); } });
-      if (t === 2) ents.push({ d: x + y, f: () => { const p = iso(x, y); blit(Spr.spFels, p.x, p.y + 9, 24); } });
+      if (t === 1) ents.push({ d: x + y, f: () => { const p = iso(x, y); G.baumPinie(ctx, p.x, p.y); } });
+      if (t === 2) ents.push({ d: x + y, f: () => { const p = iso(x, y); G.felsBrocken(ctx, p.x, p.y); } });
     }
   }
   for (const k of karte.knoten) {
     ents.push({ d: k.x + k.y, f: () => {
       const p = iso(k.x, k.y);
-      if (k.typ === "espe") blit(Spr.spLaubbaum, p.x, p.y + 8, 36);
-      else blit(Spr.spErz, p.x, p.y + 9, 22);
+      if (k.typ === "espe") G.baumLaub(ctx, p.x, p.y);
+      else G.erzAder(ctx, p.x, p.y);
       if (abbau && abbau.knoten === k) {
         const anteil = Math.min(1, (jetzt - abbau.start) / abbau.dauer);
         ring(p.x, p.y - 22, 14, anteil, "#68c258");
@@ -499,7 +427,6 @@ function schleife(jetzt) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cv.width, cv.height);
   // Welt mit Kamera zeichnen (Skalierung + Versatz, dazu Geräte-Pixeldichte)
-  ctx.imageSmoothingEnabled = false; // Pixel bleiben scharf beim Hochskalieren
   ctx.setTransform(kam.scale * dpr, 0, 0, kam.scale * dpr, kam.ox * dpr, kam.oy * dpr);
   zeichneBoden();
   zeichneWelt(jetzt);

@@ -14,7 +14,7 @@ Nur selbst erstellte oder eindeutig lizenzfreie Assets verwenden.
 
 | Asset | Herkunft | Lizenz |
 |---|---|---|
-| Pixel-Sprites (Bodenkacheln, Baum, Laubbaum, Fels, Erz, Held) | **selbst erstellt** in `src/darstellung/sprites.js` (im Code gezeichnet) | eigen / CC0 |
+| Iso-Grafik (Bodenkacheln, Bäume, Fels, Erz, Held, Gebäude) | **selbst erstellt** in `src/darstellung/grafik.js` (im Code gezeichnet, mit Details/Schatten) | eigen / CC0 |
 | Karten-/UI-Farben, nordische Palette | selbst gewählt | eigen |
 | Emoji (Gegner, Schmiedefeuer, UI-Icons) | System-/Browser-Emoji (Platzhalter) | vom Betriebssystem gestellt – **noch Platzhalter** |
 

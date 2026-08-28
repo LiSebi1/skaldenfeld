@@ -9,6 +9,7 @@ const wurzel = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ctxStub = new Proxy({}, {
   get: (_t, k) => {
     if (["width", "height", "font", "fillStyle", "strokeStyle", "globalAlpha", "lineWidth", "textAlign", "textBaseline"].includes(k)) return 0;
+    if (k === "createLinearGradient" || k === "createRadialGradient") return () => ({ addColorStop() {} });
     return () => {};
   },
   set: () => true,
