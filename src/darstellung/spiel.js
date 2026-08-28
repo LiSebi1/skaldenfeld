@@ -9,14 +9,29 @@ import { erfahrungGeben } from "../logik/skills.js";
 import * as Inv from "../logik/inventar.js";
 import * as Weg from "../logik/wegfindung.js";
 import * as Kampf from "../logik/kampf.js";
+import { fitKamera } from "../logik/kamera.js";
 
 const SPEICHER = "skaldenfeld-spielstand";
 const TEMPO_KACHELN = 3.0;             // Bewegungstempo in Kacheln pro Sekunde
 
+// --- Fehler sichtbar machen (statt stiller schwarzer Fläche) ---
+function zeigeFehler(text) {
+  const h = document.querySelector(".hinweis");
+  if (h) { h.textContent = "⚠ " + text; h.style.color = "#ff9d3c"; h.style.fontWeight = "800"; }
+  console.error(text);
+}
+window.addEventListener("unhandledrejection", (e) => zeigeFehler(e.reason?.message ?? String(e.reason)));
+window.addEventListener("error", (e) => zeigeFehler(e.message));
+
 // --- Daten laden ---
 async function ladeJson(pfad) {
-  const r = await fetch(pfad);
-  if (!r.ok) throw new Error(`Konnte ${pfad} nicht laden`);
+  let r;
+  try {
+    r = await fetch(pfad);
+  } catch {
+    throw new Error(`Daten (${pfad}) nicht ladbar. Bitte die Seite über den Server öffnen: 'npm start' und dann http://localhost:8137 – nicht die Datei direkt doppelklicken.`);
+  }
+  if (!r.ok) throw new Error(`${pfad}: HTTP ${r.status}`);
   return r.json();
 }
 const [karte, ressourcen, gegenstaende, skillsDef, monsterDef] = await Promise.all([
@@ -59,11 +74,28 @@ const spielerTile = gespeichert?.tile ?? { ...karte.start };
 // Gesperrte Felder (Gebäude) für die Wegfindung.
 const gesperrt = new Set((karte.objekte ?? []).map((o) => `${o.x},${o.y}`));
 
-// --- Canvas ---
+// --- Canvas + Vollbild-Kamera ---
 const cv = document.getElementById("karte");
 const ctx = cv.getContext("2d");
-cv.width = (karte.breite + karte.hoehe) * HW;
-cv.height = (karte.breite + karte.hoehe) * HH + originY + 48;
+const OBEN = originY, UNTEN = 28;
+const MAP_W = (karte.breite + karte.hoehe) * HW;              // Weltbreite in Pixeln
+const MAP_H = (karte.breite + karte.hoehe) * HH + OBEN + UNTEN; // Welthöhe in Pixeln
+const kam = { scale: 1, ox: 0, oy: 0 };
+let dpr = 1;
+
+function passeGroesseAn() {
+  const w = window.innerWidth, h = window.innerHeight;
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(w * dpr);
+  cv.height = Math.round(h * dpr);
+  cv.style.width = w + "px";
+  cv.style.height = h + "px";
+  const k = fitKamera(w, h, MAP_W, MAP_H, 6);
+  kam.scale = k.scale; kam.ox = k.offsetX; kam.oy = k.offsetY;
+}
+window.addEventListener("resize", passeGroesseAn);
+window.addEventListener("orientationchange", passeGroesseAn);
+passeGroesseAn();
 
 // --- Figur (Position in Bruchteil-Kacheln für flüssige Iso-Bewegung) ---
 const figur = { fx: spielerTile.x, fy: spielerTile.y, pfad: [], pending: null };
@@ -103,8 +135,9 @@ function laufeZu(ziel) {
 cv.addEventListener("click", (e) => {
   if (kampf) return;
   const rect = cv.getBoundingClientRect();
-  const skala = cv.width / rect.width;
-  const t = zuTile((e.clientX - rect.left) * skala, (e.clientY - rect.top) * skala);
+  const cssX = e.clientX - rect.left, cssY = e.clientY - rect.top;
+  // Bildschirm -> Weltkoordinaten (Kamera rückwärts), dann -> Kachel.
+  const t = zuTile((cssX - kam.ox) / kam.scale, (cssY - kam.oy) / kam.scale);
 
   abbau = null;
   const g = gegnerAuf(t.x, t.y);
@@ -125,6 +158,10 @@ cv.addEventListener("click", (e) => {
     laufeZu({ x: t.x, y: t.y });
   }
 });
+
+const menuBtn = document.getElementById("menu");
+const seiteEl = document.getElementById("seite");
+if (menuBtn && seiteEl) menuBtn.addEventListener("click", () => seiteEl.classList.toggle("offen"));
 
 document.getElementById("reset").addEventListener("click", () => {
   if (confirm("Spielstand wirklich löschen und neu beginnen?")) {
@@ -359,12 +396,13 @@ function zeichneWelt(jetzt) {
 
 // --- Kampf-Overlay (2D, unabhängig von der Iso-Karte) ---
 function zeichneKampf(jetzt) {
+  const lw = cv.width / dpr, lh = cv.height / dpr; // logische Bildschirmgröße
   kampf.stoss = Math.max(0, kampf.stoss - 0.06);
   const versatz = kampf.stoss * 14;
-  ctx.fillStyle = "rgba(10,8,6,.75)"; ctx.fillRect(0, 0, cv.width, cv.height);
-  const gy = cv.height / 2;
-  const sx = cv.width * 0.32 + (kampf.stossWer === "spieler" ? versatz : 0);
-  const gx = cv.width * 0.68 - (kampf.stossWer === "gegner" ? versatz : 0);
+  ctx.fillStyle = "rgba(10,8,6,.82)"; ctx.fillRect(0, 0, lw, lh);
+  const gy = lh / 2;
+  const sx = lw * 0.32 + (kampf.stossWer === "spieler" ? versatz : 0);
+  const gx = lw * 0.68 - (kampf.stossWer === "gegner" ? versatz : 0);
   kaempfer("🧑‍🌾", sx, gy, kampf.spieler_hp, kampf.spieler_max, "Du", "#e05a4a");
   kaempfer(kampf.gegner.icon ?? "👹", gx, gy, kampf.gegner_hp, kampf.gegner_max, kampf.gegner.name, "#e05a4a");
   if (kampf.stoss > 0.5 && kampf.stossWer) {
@@ -411,10 +449,15 @@ function schleife(jetzt) {
   const dt = Math.min(0.05, (jetzt - letzte) / 1000);
   letzte = jetzt;
   aktualisiere(dt, jetzt);
+  // Ganzen Puffer leeren
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cv.width, cv.height);
+  // Welt mit Kamera zeichnen (Skalierung + Versatz, dazu Geräte-Pixeldichte)
+  ctx.setTransform(kam.scale * dpr, 0, 0, kam.scale * dpr, kam.ox * dpr, kam.oy * dpr);
   zeichneBoden();
   zeichneWelt(jetzt);
-  if (kampf) zeichneKampf(jetzt);
+  // Kampf-Overlay im Bildschirmraum (nur Pixeldichte)
+  if (kampf) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); zeichneKampf(jetzt); }
   requestAnimationFrame(schleife);
 }
 

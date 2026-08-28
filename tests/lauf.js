@@ -9,6 +9,7 @@ await import("./skills.test.js");
 await import("./schmieden.test.js");
 await import("./kampf.test.js");
 await import("./wegfindung.test.js");
+await import("./kamera.test.js");
 await import("./spielerdaten.test.js");
 
 bericht();
