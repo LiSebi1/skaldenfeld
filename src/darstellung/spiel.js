@@ -9,6 +9,7 @@ import { erfahrungGeben } from "../logik/skills.js";
 import * as Inv from "../logik/inventar.js";
 import * as Weg from "../logik/wegfindung.js";
 import * as Kampf from "../logik/kampf.js";
+import * as Schmiede from "../logik/schmieden.js";
 import { folgeKamera } from "../logik/kamera.js";
 import * as G from "./grafik.js";
 
@@ -36,13 +37,17 @@ async function ladeJson(pfad) {
   if (!r.ok) throw new Error(`${pfad}: HTTP ${r.status}`);
   return r.json();
 }
-const [karte, ressourcen, gegenstaende, skillsDef, monsterDef] = await Promise.all([
+const [karte, ressourcen, gegenstaende, skillsDef, monsterDef, rezepteDef] = await Promise.all([
   ladeJson("./src/daten/karte.json"),
   ladeJson("./src/daten/ressourcen.json"),
   ladeJson("./src/daten/gegenstaende.json"),
   ladeJson("./src/daten/skills.json"),
   ladeJson("./src/daten/monster.json"),
+  ladeJson("./src/daten/rezepte.json"),
 ]);
+
+// Farben nach Seltenheit (fürs Schmiede-Fenster / Tooltips).
+const SELTENHEIT = { gewoehnlich: "#b3aa98", selten: "#4fa3e6", episch: "#b768e6", legendaer: "#ff8c2a" };
 
 // --- Isometrische Maße ---
 const TW = 64, TH = 32;            // Kachelbreite/-höhe (2:1-Diamant)
@@ -210,6 +215,99 @@ document.getElementById("reset").addEventListener("click", () => {
   }
 });
 
+// --- Schmiede-Fenster ---
+const schmiedeEl = document.getElementById("schmiede");
+let aktivesRezept = Object.keys(rezepteDef.rezepte)[0];
+
+function oeffneSchmiede() {
+  schmiedeEl.hidden = false;
+  zeichneSchmiede();
+}
+function schliesseSchmiede() { schmiedeEl.hidden = true; }
+document.getElementById("schmiedeZu").addEventListener("click", schliesseSchmiede);
+
+function zeichneSchmiede() {
+  const rez = rezepteDef.rezepte;
+  // Rezeptliste
+  document.getElementById("rezeptListe").innerHTML = Object.entries(rez).map(([id, r]) => {
+    const erg = gegenstaende[r.ergebnis] ?? {};
+    const reqLv = r.bedingungen?.schmieden ?? 1;
+    const gesperrt = spieler.skillLevel("schmieden") < reqLv;
+    return `<div class="rez ${id === aktivesRezept ? "aktiv" : ""} ${gesperrt ? "gesperrt" : ""}" data-rez="${id}">
+      <div class="ric">${erg.icon ?? "❔"}</div>
+      <div><div class="nm">${r.name}</div><div class="lv">Schmieden Lv. ${reqLv}</div></div></div>`;
+  }).join("");
+
+  const r = rez[aktivesRezept];
+  const erg = gegenstaende[r.ergebnis] ?? {};
+  const rc = SELTENHEIT[erg.seltenheit] ?? SELTENHEIT.gewoehnlich;
+
+  // Zutaten
+  document.getElementById("zutatenReihe").innerHTML = Object.entries(r.zutaten ?? {}).map(([id, n]) => {
+    const d = gegenstaende[id] ?? {};
+    const hat = Inv.menge(spieler.inventar, id);
+    const ok = hat >= n;
+    return `<div class="zutat"><div class="box">${d.icon ?? "❔"}
+      <span class="mark ${ok ? "ok" : "no"}">${ok ? "✓" : "✕"}</span></div>
+      <div class="txt">${d.name ?? id}<br><span class="req">${hat}/${n}</span></div></div>`;
+  }).join("");
+
+  // Ergebnis-Karte
+  const attackZeile = erg.attribute?.angriff
+    ? `<div class="erg-stat"><div><div class="lbl">Angriff</div><div class="val">+${erg.attribute.angriff}</div></div></div>` : "";
+  document.getElementById("ergebnisKarte").innerHTML = `
+    <div class="erg-kopf">
+      <div class="erg-ic" style="border-color:${rc}">${erg.icon ?? "❔"}</div>
+      <div><div class="erg-nm" style="color:${rc}">${erg.name ?? r.ergebnis}${(r.menge ?? 1) > 1 ? " ×" + r.menge : ""}</div>
+      <div class="erg-typ">${erg.art ?? ""} · ${erg.seltenheit ?? ""}</div></div>
+    </div>
+    ${attackZeile}
+    ${erg.flavour ? `<div class="erg-flavor">„${erg.flavour}"</div>` : ""}`;
+
+  // Knopf + Notiz
+  const check = Schmiede.pruefen(spieler, r, gegenstaende);
+  const btn = document.getElementById("schmiedeBtn");
+  const notiz = document.getElementById("schmiedeNotiz");
+  btn.disabled = !check.ok;
+  btn.style.opacity = check.ok ? "1" : ".5";
+  if (check.ok) notiz.textContent = `Gibt +${r.erfahrung ?? 0} Schmieden-XP`, notiz.className = "notiz";
+  else if (check.grund === "level") notiz.textContent = `Braucht Schmieden Lv. ${check.benoetigt}`, notiz.className = "notiz no";
+  else notiz.textContent = `Zutat fehlt: ${gegenstaende[check.zutat]?.name ?? check.zutat} (${check.vorhanden}/${check.benoetigt})`, notiz.className = "notiz no";
+}
+
+document.getElementById("rezeptListe").addEventListener("click", (e) => {
+  const el = e.target.closest(".rez");
+  if (el) { aktivesRezept = el.dataset.rez; zeichneSchmiede(); }
+});
+document.getElementById("schmiedeBtn").addEventListener("click", () => {
+  const r = rezepteDef.rezepte[aktivesRezept];
+  const res = Schmiede.herstellen(spieler, r, gegenstaende);
+  if (!res.ok) { zeichneSchmiede(); return; }
+  const erg = gegenstaende[r.ergebnis] ?? {};
+  log(`🔨 ${res.menge}× ${erg.name ?? r.ergebnis} geschmiedet (+${r.erfahrung ?? 0} Schmieden-XP)`, "gut");
+  if (res.skill_ereignis.aufgestiegen) log(`⬆ Schmieden ist jetzt Stufe ${res.skill_ereignis.level_nachher}!`, "auf");
+  speichern();
+  zeichneSchmiede();
+  zeichnePanel();
+});
+
+// --- Ausrüsten (Waffe an-/ablegen per Klick im Beutel) ---
+function ausruesten(id) {
+  const d = gegenstaende[id];
+  if (!d || d.art !== "waffe") return;
+  if (spieler.skillLevel("kampf") < (d.level_anforderung?.kampf ?? 1)) {
+    log(`${d.name}: braucht Kampf ${d.level_anforderung.kampf}.`); return;
+  }
+  if (spieler.ausruestung.waffe === id) { spieler.ausruestung.waffe = null; log(`${d.name} abgelegt.`); }
+  else { spieler.ausruestung.waffe = id; log(`⚔ ${d.name} ausgerüstet (+${d.attribute?.angriff ?? 0} Angriff)`, "auf"); }
+  speichern();
+  zeichnePanel();
+}
+document.getElementById("inventar").addEventListener("click", (e) => {
+  const slot = e.target.closest(".slot");
+  if (slot && slot.dataset.id) ausruesten(slot.dataset.id);
+});
+
 // --- Abbau ---
 function starteAbbau(knoten) {
   const def = ressourcen.knoten[knoten.typ];
@@ -290,7 +388,7 @@ function ankunft() {
   if (p.art === "abbau") starteAbbau(p.knoten);
   else if (p.art === "kampf") starteKampf(p.gegner);
   else if (p.art === "objekt") {
-    if (p.objekt.typ === "schmiede") log("⚒ Die Schmiede von Espenhain – hier entsteht bald dein Handwerk.", "auf");
+    if (p.objekt.typ === "schmiede") oeffneSchmiede();
     else if (p.objekt.typ === "brunnen") log("💧 Der Dorfbrunnen. Frisches Wasser aus den Bergen.");
     else if (p.objekt.typ === "markt") log("🧺 Ein Marktstand. Handel kommt später.");
     else log("🏠 Ein Haus von Espenhain.");
@@ -409,7 +507,10 @@ function zeichnePanel() {
   document.getElementById("inventar").innerHTML = slots.map((e) => {
     if (!e) return `<div class="slot leer"></div>`;
     const d = gegenstaende[e.id] ?? {};
-    return `<div class="slot" title="${d.name ?? e.id}">${d.icon ?? "❔"}<span class="mng">${e.menge}</span></div>`;
+    const waffe = d.art === "waffe";
+    const angelegt = spieler.ausruestung.waffe === e.id;
+    const titel = waffe ? `${d.name} – tippen zum ${angelegt ? "Ablegen" : "Ausrüsten"}` : (d.name ?? e.id);
+    return `<div class="slot ${waffe ? "waffe" : ""} ${angelegt ? "angelegt" : ""}" title="${titel}" data-id="${e.id}">${d.icon ?? "❔"}<span class="mng">${e.menge > 1 ? e.menge : ""}</span>${angelegt ? '<span class="an">✓</span>' : ""}</div>`;
   }).join("");
 
   document.getElementById("log").innerHTML =

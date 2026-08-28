@@ -78,6 +78,9 @@
     border:2px solid #0b0908;border-radius:8px;position:relative;display:flex;align-items:center;justify-content:center;font-size:20px}
   .slot .mng{position:absolute;right:3px;bottom:2px;font-size:10px;font-weight:900;color:var(--text);text-shadow:0 1px 2px #000}
   .slot.leer{opacity:.35}
+  .slot.waffe{cursor:pointer}
+  .slot.angelegt{border-color:var(--gold);box-shadow:0 0 8px rgba(230,188,82,.55)}
+  .slot .an{position:absolute;top:2px;left:3px;font-size:9px;color:var(--gold);font-weight:900}
 
   .log{padding:10px 15px;font-size:11px;color:var(--text-dim);max-height:130px;overflow:auto}
   .log div{margin-bottom:3px;line-height:1.35}
@@ -96,6 +99,57 @@
       border-radius:14px;transform:none;box-shadow:0 18px 44px rgba(0,0,0,.6)}
     .griff{display:none}
   }
+
+  /* Schmiede-Fenster (Modal) */
+  .modal{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
+    background:rgba(8,6,4,.72);backdrop-filter:blur(2px);padding:12px}
+  .modal[hidden]{display:none}
+  .modal-box{width:100%;max-width:760px;max-height:92dvh;display:flex;flex-direction:column;overflow:hidden;
+    background:linear-gradient(180deg,#3a2a1e,#2a1e16 12%,#1c1410);border:3px solid var(--panel-edge);
+    border-radius:14px;box-shadow:0 18px 44px rgba(0,0,0,.65)}
+  .modal-head{display:flex;align-items:center;gap:11px;padding:12px 15px;
+    background:linear-gradient(180deg,#4a3524,#2a1d13);border-bottom:2px solid var(--panel-edge)}
+  .modal-head .ic{width:34px;height:34px;flex:none;display:flex;align-items:center;justify-content:center;font-size:19px;
+    background:radial-gradient(circle at 50% 32%,#5a4026,#241811);border:2px solid #0e0a07;border-radius:8px}
+  .modal-head h2{font-family:'Jersey 15',sans-serif;font-weight:400;font-size:22px;color:var(--gold)}
+  .modal-head .sub{font-size:11px;color:var(--text-dim)}
+  .modal-head .x{margin-left:auto;width:34px;height:34px;border:2px solid #0e0a07;border-radius:8px;
+    background:#2a1d13;color:var(--text-dim);font-size:15px;cursor:pointer}
+  .modal-body{display:grid;grid-template-columns:1fr;overflow:auto}
+  @media(min-width:620px){.modal-body{grid-template-columns:240px 1fr}}
+  .rezepte{padding:10px;border-bottom:1px solid #3a2a1e;overflow:auto}
+  @media(min-width:620px){.rezepte{border-bottom:none;border-right:1px solid #3a2a1e}}
+  .rez{display:flex;align-items:center;gap:9px;padding:8px;border-radius:9px;cursor:pointer;margin-bottom:5px;border:2px solid transparent}
+  .rez:hover{background:rgba(255,255,255,.04)}
+  .rez.aktiv{background:rgba(240,135,44,.14);border-color:#5a4026}
+  .rez.gesperrt{opacity:.5}
+  .rez .ric{width:30px;height:30px;flex:none;display:flex;align-items:center;justify-content:center;font-size:17px;
+    background:#241811;border:2px solid #0e0a07;border-radius:7px}
+  .rez .nm{font-size:12px;font-weight:800}
+  .rez .lv{font-size:10px;color:var(--text-dim)}
+  .werkbank{padding:14px;display:flex;flex-direction:column;gap:12px}
+  .zutaten{display:flex;flex-wrap:wrap;gap:10px}
+  .zutat{text-align:center;width:66px}
+  .zutat .box{position:relative;height:52px;border-radius:9px;font-size:24px;
+    background:radial-gradient(circle at 50% 30%,#2a1d13,#171009);border:2px solid #0e0a07;
+    display:flex;align-items:center;justify-content:center}
+  .zutat .mark{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;font-size:11px;
+    display:flex;align-items:center;justify-content:center;color:#12100b;font-weight:900}
+  .zutat .mark.ok{background:var(--xp)} .zutat .mark.no{background:#e0574a}
+  .zutat .txt{font-size:10px;margin-top:3px;line-height:1.2}
+  .zutat .req{color:var(--text-dim);font-weight:800}
+  .ergebnis{background:rgba(0,0,0,.25);border:2px solid #0e0a07;border-radius:11px;padding:12px}
+  .erg-kopf{display:flex;align-items:center;gap:11px;margin-bottom:6px}
+  .erg-ic{width:48px;height:48px;flex:none;display:flex;align-items:center;justify-content:center;font-size:28px;
+    background:#241811;border:2px solid #5a4026;border-radius:10px}
+  .erg-nm{font-size:16px;font-weight:900}
+  .erg-typ{font-size:11px;color:var(--text-dim)}
+  .erg-stat{display:flex;gap:18px;margin:4px 0}
+  .erg-stat .lbl{font-size:10px;color:var(--text-dim);text-transform:uppercase;font-weight:800}
+  .erg-stat .val{font-size:18px;font-weight:900;color:var(--ember-bright)}
+  .erg-flavor{font-size:11px;font-style:italic;color:var(--text-dim);margin-top:6px}
+  .notiz{font-size:11px;color:var(--text-dim);text-align:center;min-height:14px}
+  .notiz.no{color:#e0574a;font-weight:800}
 </style>
 </head>
 <body>
@@ -115,7 +169,27 @@
     <button class="knopf" id="reset">Neu beginnen</button>
   </div>
 
-  <div class="hinweis" id="hinweis">Tipp auf ein Feld: die Figur läuft hin. Auf 🌲/🪨 tippen: abbauen. Zoom: Mausrad oder zwei Finger.</div>
+  <div class="hinweis" id="hinweis">Tipp auf ein Feld: die Figur läuft hin. Auf 🌲/🪨 tippen: abbauen. Auf die Schmiede ⚒️ tippen: schmieden. Zoom: Mausrad oder zwei Finger.</div>
+
+  <!-- Schmiede-Fenster -->
+  <div class="modal" id="schmiede" hidden>
+    <div class="modal-box">
+      <div class="modal-head">
+        <div class="ic">⚒️</div>
+        <div><h2>Schmiede</h2><div class="sub">Wähle ein Rezept und schlag es aus.</div></div>
+        <button class="x" id="schmiedeZu">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="rezepte" id="rezeptListe"></div>
+        <div class="werkbank">
+          <div class="zutaten" id="zutatenReihe"></div>
+          <div class="ergebnis" id="ergebnisKarte"></div>
+          <button class="knopf" id="schmiedeBtn">Schmieden</button>
+          <div class="notiz" id="schmiedeNotiz"></div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script type="module" src="./src/darstellung/spiel.js"></script>
 </body>
