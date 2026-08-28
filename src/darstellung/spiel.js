@@ -505,13 +505,6 @@ function stumpf(cx, cy) {
   ctx.fillStyle = "#8a6a3a"; ctx.beginPath(); ctx.ellipse(cx, cy - 2, 6, 3, 0, 0, 7); ctx.fill();
   ctx.strokeStyle = "#5a3c22"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy - 2, 2.3, 0, 7); ctx.stroke();
 }
-function geroell(cx, cy) {
-  ctx.save(); ctx.globalAlpha = .32; ctx.fillStyle = "#0d1009";
-  ctx.beginPath(); ctx.ellipse(cx, cy + 3, 9, 4, 0, 0, 7); ctx.fill(); ctx.restore();
-  ctx.fillStyle = "#5c5c66";
-  for (const [ox, oy, r] of [[-4, 1, 3], [3, 2, 3.6], [0, -1, 2.6]]) { ctx.beginPath(); ctx.arc(cx + ox, cy + oy, r, 0, 7); ctx.fill(); }
-  ctx.fillStyle = "#727280"; ctx.beginPath(); ctx.arc(cx - 4, cy, 1.4, 0, 7); ctx.fill();
-}
 function ring(cx, cy, r, anteil, farbe) {
   ctx.save(); ctx.lineWidth = 4;
   ctx.strokeStyle = "rgba(0,0,0,.5)";
@@ -548,10 +541,10 @@ function zeichneWelt(jetzt) {
     ents.push({ d: k.x + k.y, f: () => {
       const p = iso(k.x, k.y);
       const z = knotenZustand(k);
-      if (z.ab) {                                   // erschöpft: Stumpf/Geröll + Respawn-Ring
-        if (k.typ === "espe") stumpf(p.x, p.y); else geroell(p.x, p.y);
+      if (z.ab) {                                   // erschöpft + Respawn-Ring
         const anteil = z.dauer ? 1 - Math.max(0, z.ab - Date.now()) / z.dauer : 0;
-        ring(p.x, p.y - 4, 10, anteil, "#7fb4d4");
+        if (k.typ === "espe") { stumpf(p.x, p.y); ring(p.x, p.y - 4, 10, anteil, "#7fb4d4"); }
+        else { G.erzAder(ctx, p.x, p.y, k.typ, false); ring(p.x, p.y - 12, 11, anteil, "#7fb4d4"); } // Fels bleibt, Erz weg
       } else {
         if (k.typ === "espe") G.baumLaub(ctx, p.x, p.y); else G.erzAder(ctx, p.x, p.y, k.typ);
         if (abbau && abbau.knoten === k) {

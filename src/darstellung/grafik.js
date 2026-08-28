@@ -192,8 +192,9 @@ export function baumLaub(ctx, cx, cy) {
   ctx.save(); ctx.globalAlpha = 0.8; krone(-5, -46, 6, 4.5, "#f5d585"); ctx.restore();
 }
 
-// Erzader — typ: "kupferader" | "zinnader" | "eisenader"
-export function erzAder(ctx, cx, cy, typ = "kupferader") {
+// Erzader — typ: "kupferader" | "zinnader" | "eisenader".
+// mitErz=false zeichnet nur den nackten Fels (abgebaut, Erz verschwunden).
+export function erzAder(ctx, cx, cy, typ = "kupferader", mitErz = true) {
   const K = {
     kupferader: ["#3f9e78", "#c8702f"],
     zinnader:   ["#b9c6cc", "#8d9aa1"],
@@ -201,12 +202,15 @@ export function erzAder(ctx, cx, cy, typ = "kupferader") {
   }[typ] ?? ["#3f9e78", "#c8702f"];
   const [c1, c2] = K;
 
-  const puls = 0.12 + Math.abs(Math.sin(Date.now() / 1900)) * 0.08;
-  const sg = ctx.createRadialGradient(cx, cy - 12, 2, cx, cy - 12, 24);
-  sg.addColorStop(0, c1); sg.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.save(); ctx.globalAlpha = puls; ctx.fillStyle = sg;
-  ctx.beginPath(); ctx.arc(cx, cy - 12, 24, 0, 7); ctx.fill(); ctx.restore();
+  if (mitErz) {                                 // sanftes Leuchten der Ader
+    const puls = 0.12 + Math.abs(Math.sin(Date.now() / 1900)) * 0.08;
+    const sg = ctx.createRadialGradient(cx, cy - 12, 2, cx, cy - 12, 24);
+    sg.addColorStop(0, c1); sg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.save(); ctx.globalAlpha = puls; ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.arc(cx, cy - 12, 24, 0, 7); ctx.fill(); ctx.restore();
+  }
 
+  // ---- nackter Fels (bleibt immer stehen) ----
   schatten(ctx, cx + 2, cy + 5, 21, 9, 0.45);
   poly(ctx, cx, cy, [[-19, 3], [-13, -14], [-2, -20], [12, -16], [19, -1], [8, 6], [-8, 7]], "#6b736d");
   poly(ctx, cx, cy, [[-2, -20], [12, -16], [19, -1], [4, -4]], "#565e59");
@@ -214,6 +218,9 @@ export function erzAder(ctx, cx, cy, typ = "kupferader") {
   linie(ctx, cx, cy, [[-9, -9], [-3, -3]], "#4a514c", 1.4);
   linie(ctx, cx, cy, [[6, -12], [9, -5]], "#4a514c", 1.4);
 
+  if (!mitErz) return;                          // abgebaut: keine Erzadern zeichnen
+
+  // ---- Erzadern (verschwinden beim Abbau) ----
   poly(ctx, cx, cy, [[-6, -6], [-2, -18], [2, -5]], c1);
   poly(ctx, cx, cy, [[-2, -18], [2, -5], [4, -13]], c2);
   poly(ctx, cx, cy, [[6, -4], [10, -14], [13, -3]], c1);
