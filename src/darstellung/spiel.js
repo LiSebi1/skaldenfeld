@@ -87,11 +87,18 @@ const ctx = cv.getContext("2d");
 const OBEN = originY, UNTEN = 28;
 const MAP_W = (karte.breite + karte.hoehe) * HW;              // Weltbreite in Pixeln
 const MAP_H = (karte.breite + karte.hoehe) * HH + OBEN + UNTEN; // Welthöhe in Pixeln
-const ZOOM_STD = 1.5, ZOOM_MIN = 0.6, ZOOM_MAX = 3.2;   // Zoom-Grenzen
+const ZOOM_MIN = 0.6, ZOOM_MAX = 3.2;                   // Zoom-Grenzen
 const ZOOM_SPEICHER = "skaldenfeld-zoom";
+// Basis-Zoom je nach Bildschirmbreite: Handy weiter raus, Desktop näher.
+function standardZoom() {
+  const w = window.innerWidth;
+  if (w < 500) return 1.0;    // Handy
+  if (w < 900) return 1.25;   // Tablet
+  return 1.5;                 // Desktop
+}
 let zoom = (() => {
   const z = parseFloat(localStorage.getItem(ZOOM_SPEICHER));
-  return z >= ZOOM_MIN && z <= ZOOM_MAX ? z : ZOOM_STD;
+  return z >= ZOOM_MIN && z <= ZOOM_MAX ? z : standardZoom();
 })();
 function setzeZoom(z) {
   zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
