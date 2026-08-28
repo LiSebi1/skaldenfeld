@@ -9,7 +9,7 @@ import { erfahrungGeben } from "../logik/skills.js";
 import * as Inv from "../logik/inventar.js";
 import * as Weg from "../logik/wegfindung.js";
 import * as Kampf from "../logik/kampf.js";
-import { fitKamera } from "../logik/kamera.js";
+import { folgeKamera } from "../logik/kamera.js";
 
 const SPEICHER = "skaldenfeld-spielstand";
 const TEMPO_KACHELN = 3.0;             // Bewegungstempo in Kacheln pro Sekunde
@@ -80,22 +80,60 @@ const ctx = cv.getContext("2d");
 const OBEN = originY, UNTEN = 28;
 const MAP_W = (karte.breite + karte.hoehe) * HW;              // Weltbreite in Pixeln
 const MAP_H = (karte.breite + karte.hoehe) * HH + OBEN + UNTEN; // Welthöhe in Pixeln
-const kam = { scale: 1, ox: 0, oy: 0 };
-let dpr = 1;
+const ZOOM_STD = 1.5, ZOOM_MIN = 0.6, ZOOM_MAX = 3.2;   // Zoom-Grenzen
+const ZOOM_SPEICHER = "skaldenfeld-zoom";
+let zoom = (() => {
+  const z = parseFloat(localStorage.getItem(ZOOM_SPEICHER));
+  return z >= ZOOM_MIN && z <= ZOOM_MAX ? z : ZOOM_STD;
+})();
+function setzeZoom(z) {
+  zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
+  localStorage.setItem(ZOOM_SPEICHER, zoom.toFixed(3)); // fürs nächste Mal merken
+}
+const kam = { scale: zoom, ox: 0, oy: 0 };
+let dpr = 1, vw = 0, vh = 0;
 
 function passeGroesseAn() {
-  const w = window.innerWidth, h = window.innerHeight;
+  vw = window.innerWidth; vh = window.innerHeight;
   dpr = Math.min(2, window.devicePixelRatio || 1);
-  cv.width = Math.round(w * dpr);
-  cv.height = Math.round(h * dpr);
-  cv.style.width = w + "px";
-  cv.style.height = h + "px";
-  const k = fitKamera(w, h, MAP_W, MAP_H, 6);
-  kam.scale = k.scale; kam.ox = k.offsetX; kam.oy = k.offsetY;
+  cv.width = Math.round(vw * dpr);
+  cv.height = Math.round(vh * dpr);
+  cv.style.width = vw + "px";
+  cv.style.height = vh + "px";
 }
 window.addEventListener("resize", passeGroesseAn);
 window.addEventListener("orientationchange", passeGroesseAn);
 passeGroesseAn();
+
+// Kamera folgt der Figur; an den Kartenrändern wird das Scrollen gestoppt.
+function aktualisiereKamera() {
+  const ziel = iso(figur.fx, figur.fy);
+  const k = folgeKamera(vw, vh, MAP_W, MAP_H, ziel, zoom);
+  kam.scale = k.scale; kam.ox = k.offsetX; kam.oy = k.offsetY;
+}
+
+// Zoom per Mausrad (Desktop)
+cv.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  setzeZoom(zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12));
+}, { passive: false });
+
+// Zoom per Pinch (zwei Finger, mobil)
+let pinchStart = 0, pinchZoom = zoom;
+function fingerAbstand(t) {
+  const dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY;
+  return Math.hypot(dx, dy);
+}
+cv.addEventListener("touchstart", (e) => {
+  if (e.touches.length === 2) { pinchStart = fingerAbstand(e.touches); pinchZoom = zoom; }
+}, { passive: false });
+cv.addEventListener("touchmove", (e) => {
+  if (e.touches.length === 2 && pinchStart > 0) {
+    e.preventDefault();
+    setzeZoom(pinchZoom * (fingerAbstand(e.touches) / pinchStart));
+  }
+}, { passive: false });
+cv.addEventListener("touchend", (e) => { if (e.touches.length < 2) pinchStart = 0; });
 
 // --- Figur (Position in Bruchteil-Kacheln für flüssige Iso-Bewegung) ---
 const figur = { fx: spielerTile.x, fy: spielerTile.y, pfad: [], pending: null };
@@ -449,6 +487,7 @@ function schleife(jetzt) {
   const dt = Math.min(0.05, (jetzt - letzte) / 1000);
   letzte = jetzt;
   aktualisiere(dt, jetzt);
+  aktualisiereKamera();
   // Ganzen Puffer leeren
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cv.width, cv.height);
