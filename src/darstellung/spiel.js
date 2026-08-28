@@ -558,16 +558,20 @@ function stumpf(cx, cy) {
   ctx.fillStyle = "#8a6a3a"; ctx.beginPath(); ctx.ellipse(cx, cy - 2, 6, 3, 0, 0, 7); ctx.fill();
   ctx.strokeStyle = "#5a3c22"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy - 2, 2.3, 0, 7); ctx.stroke();
 }
-// Interaktions-"Blase" unter anklickbaren Objekten (dezent pulsierend).
+// Interaktions-"Blase": aufweitende, verblassende Bake (wie im Design) + ruhiger Basisring.
 function blase(cx, cy, rx = 18, ry = 9, farbe = "#e6bc52") {
-  const puls = 0.5 + Math.abs(Math.sin(Date.now() / 1200)) * 0.5;
+  const T = 1700;
+  const t = ((Date.now() / T) + (cx + cy) * 0.0006) % 1;   // Versatz je Ort -> nicht alle synchron
   ctx.save();
-  ctx.globalAlpha = 0.08 + puls * 0.05;
-  ctx.fillStyle = farbe;
+  // ruhiger Basisring + leichter Bodenschein
+  ctx.globalAlpha = 0.12; ctx.fillStyle = farbe;
   ctx.beginPath(); ctx.ellipse(cx, cy + 2, rx, ry, 0, 0, 7); ctx.fill();
-  ctx.globalAlpha = 0.30 + puls * 0.22;
-  ctx.strokeStyle = farbe; ctx.lineWidth = 1.6;
+  ctx.globalAlpha = 0.3; ctx.strokeStyle = farbe; ctx.lineWidth = 1.6;
   ctx.beginPath(); ctx.ellipse(cx, cy + 2, rx, ry, 0, 0, 7); ctx.stroke();
+  // expandierende Bake
+  const s = 1 + t * 0.7;
+  ctx.globalAlpha = (1 - t) * 0.55; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(cx, cy + 2, rx * s, ry * s, 0, 0, 7); ctx.stroke();
   ctx.restore();
 }
 function ring(cx, cy, r, anteil, farbe) {
