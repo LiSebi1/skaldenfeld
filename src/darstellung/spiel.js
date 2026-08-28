@@ -395,6 +395,64 @@ function ankunft() {
   }
 }
 
+// ===== TAG-NACHT-ZYKLUS =====
+const TAG_MS = 300000;   // Länge eines Spieltags in ms (5 Minuten)
+// Stützpunkte: [phase 0..1, [r,g,b,a]] – dazwischen wird weich interpoliert.
+const HIMMEL = [
+  [0.00, [10, 20, 44, 0.52]],   // Mitternacht
+  [0.20, [30, 40, 72, 0.34]],   // vor Sonnenaufgang
+  [0.25, [255, 170, 110, 0.16]],// Sonnenaufgang (warm)
+  [0.33, [0, 0, 0, 0]],         // Morgen -> Tag
+  [0.66, [0, 0, 0, 0]],         // Tag
+  [0.74, [255, 140, 70, 0.18]], // Sonnenuntergang (warm)
+  [0.82, [42, 44, 88, 0.34]],   // Abenddämmerung
+  [1.00, [10, 20, 44, 0.52]],   // wieder Mitternacht
+];
+const subEl = document.querySelector(".titel .sub");
+let letztePhase = "";
+
+function tagPhase() { return (Date.now() % TAG_MS) / TAG_MS; }
+function himmelFarbe(p) {
+  for (let i = 0; i < HIMMEL.length - 1; i++) {
+    const [p0, c0] = HIMMEL[i], [p1, c1] = HIMMEL[i + 1];
+    if (p >= p0 && p <= p1) {
+      const t = (p - p0) / (p1 - p0 || 1);
+      return c0.map((v, k) => v + (c1[k] - v) * t);
+    }
+  }
+  return [0, 0, 0, 0];
+}
+function phaseName(p) {
+  if (p < 0.22 || p >= 0.86) return "Nacht 🌙";
+  if (p < 0.30) return "Morgen 🌅";
+  if (p < 0.70) return "Tag ☀️";
+  if (p < 0.80) return "Abend 🌇";
+  return "Dämmerung 🌆";
+}
+
+// Himmel-Tönung (Bildschirmraum) + warme Gebäudelichter (Weltraum).
+function zeichneTagNacht() {
+  const p = tagPhase();
+  const [r, g, b, a] = himmelFarbe(p);
+  if (a > 0.01) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = `rgba(${r | 0},${g | 0},${b | 0},${a})`;
+    ctx.fillRect(0, 0, cv.width / dpr, cv.height / dpr);
+  }
+  const glut = Math.max(0, Math.cos(p * Math.PI * 2)); // 1 = tiefe Nacht, 0 = Mittag
+  if (glut > 0.12) {
+    ctx.setTransform(kam.scale * dpr, 0, 0, kam.scale * dpr, kam.ox * dpr, kam.oy * dpr);
+    ctx.save(); ctx.globalAlpha = Math.min(1, glut * 1.25);
+    for (const o of karte.objekte ?? []) {
+      const q = iso(o.x, o.y);
+      G.lichtschein(ctx, q.x, q.y, o.typ, glut > 0.6);
+    }
+    ctx.restore();
+  }
+  const name = phaseName(p);
+  if (subEl && name !== letztePhase) { subEl.textContent = "Skaldenfeld · " + name; letztePhase = name; }
+}
+
 // ===== ZEICHNEN =====
 function zeichneBoden() {
   for (let y = 0; y < karte.hoehe; y++) {
@@ -535,6 +593,7 @@ function schleife(jetzt) {
   ctx.setTransform(kam.scale * dpr, 0, 0, kam.scale * dpr, kam.ox * dpr, kam.oy * dpr);
   zeichneBoden();
   zeichneWelt(jetzt);
+  zeichneTagNacht();
   // Kampf-Overlay im Bildschirmraum (nur Pixeldichte)
   if (kampf) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); zeichneKampf(jetzt); }
   requestAnimationFrame(schleife);
