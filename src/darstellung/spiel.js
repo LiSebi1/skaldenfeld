@@ -78,8 +78,11 @@ const gespeichert = laden();
 const spieler = SpielerDaten.fromJSON(gespeichert?.spieler);
 const spielerTile = gespeichert?.tile ?? { ...karte.start };
 
-// Gesperrte Felder (Gebäude) für die Wegfindung.
-const gesperrt = new Set((karte.objekte ?? []).map((o) => `${o.x},${o.y}`));
+// Gesperrte Felder (Gebäude + Rohstoffknoten) für die Wegfindung – man läuft drumherum.
+const gesperrt = new Set([
+  ...(karte.objekte ?? []).map((o) => `${o.x},${o.y}`),
+  ...(karte.knoten ?? []).map((k) => `${k.x},${k.y}`),
+]);
 
 // --- Canvas + Vollbild-Kamera ---
 const cv = document.getElementById("karte");
@@ -197,6 +200,14 @@ function laufeZu(ziel) {
   figur.pfad = w.slice(1);
   return true;
 }
+// Zu einem Objekt/Knoten laufen und danach die Aktion auslösen.
+// Steht die Figur schon daneben (leerer Weg), startet die Aktion sofort.
+function geheZuUndDann(zx, zy, pending) {
+  const anlauf = anlaufFeld(zx, zy);
+  if (!anlauf || !laufeZu(anlauf)) return;
+  figur.pending = pending;
+  if (figur.pfad.length === 0) ankunft();
+}
 
 // --- Eingabe ---
 cv.addEventListener("click", (e) => {
@@ -212,18 +223,15 @@ cv.addEventListener("click", (e) => {
   const o = objektAuf(t.x, t.y);
 
   if (g) {
-    const a = anlaufFeld(t.x, t.y);
-    if (a && laufeZu(a)) figur.pending = { art: "kampf", gegner: g };
+    geheZuUndDann(t.x, t.y, { art: "kampf", gegner: g });
   } else if (k) {
     if (!knotenVerfuegbar(k)) {
       log(`${ressourcen.knoten[k.typ]?.name ?? "Vorkommen"} ist erschöpft – kommt bald wieder.`);
     } else {
-      const a = anlaufFeld(t.x, t.y);
-      if (a && laufeZu(a)) figur.pending = { art: "abbau", knoten: k };
+      geheZuUndDann(t.x, t.y, { art: "abbau", knoten: k });
     }
   } else if (o) {
-    const a = anlaufFeld(t.x, t.y);
-    if (a && laufeZu(a)) figur.pending = { art: "objekt", objekt: o };
+    geheZuUndDann(t.x, t.y, { art: "objekt", objekt: o });
   } else if (Weg.begehbar(karte.terrain, t.x, t.y, gesperrt)) {
     figur.pending = null;
     laufeZu({ x: t.x, y: t.y });
