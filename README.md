@@ -18,6 +18,22 @@ Dann im Browser `http://localhost:8137` öffnen.
 (Direkt die `index.html` per Doppelklick zu öffnen funktioniert **nicht**, weil der
 Browser die JSON-Daten dann aus Sicherheitsgründen nicht lädt – daher der Mini-Server.)
 
+Am einfachsten: **`start.bat` doppelklicken** – startet den Server und stellt den
+externen Zugriff sicher. Fenster offen lassen = Spiel läuft.
+
+## Externer Zugriff (von überall)
+
+Über **Tailscale Funnel** ist das Spiel öffentlich erreichbar unter:
+
+> **https://desktop-rabg6j8.taila43477.ts.net:10000**
+
+- Funktioniert von jedem Gerät/Netz (Handy mobil, Freunde …), gültiges HTTPS.
+- Voraussetzung: Dieser PC ist an und `start.bat` läuft (Server auf 8137).
+- **Achtung:** Das ist **öffentlich im Internet, ohne Login** – jeder mit der URL
+  kann spielen. Für einen Prototyp ok (keine Geheimnisse; Spielstände liegen nur
+  lokal im Browser des Spielers).
+- Abschalten: `tailscale funnel --https=10000 off`
+
 ## Testen
 
 ```bash
