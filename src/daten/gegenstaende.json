@@ -1,0 +1,28 @@
+{
+  "_hinweis": "Stammdaten aller Gegenstände (Item-Definitionen). Seltenheit: gewoehnlich | selten | episch | legendaer.",
+  "gegenstaende": {
+    "holz":        { "name": "Holz",        "icon": "🪵", "art": "rohstoff", "seltenheit": "gewoehnlich", "stapelbar": true },
+    "kupfererz":   { "name": "Kupfererz",   "icon": "🟤", "art": "rohstoff", "seltenheit": "gewoehnlich", "stapelbar": true },
+    "zinnerz":     { "name": "Zinnerz",     "icon": "⚪", "art": "rohstoff", "seltenheit": "gewoehnlich", "stapelbar": true },
+    "eisenerz":    { "name": "Eisenerz",    "icon": "⚫", "art": "rohstoff", "seltenheit": "gewoehnlich", "stapelbar": true },
+    "kupferbarren":{ "name": "Kupferbarren","icon": "🟫", "art": "barren",   "seltenheit": "gewoehnlich", "stapelbar": true },
+    "bronzebarren":{ "name": "Bronzebarren","icon": "🟧", "art": "barren",   "seltenheit": "gewoehnlich", "stapelbar": true },
+    "eisenbarren": { "name": "Eisenbarren", "icon": "⬛", "art": "barren",   "seltenheit": "gewoehnlich", "stapelbar": true },
+
+    "kupferschwert": {
+      "name": "Kupferschwert", "icon": "🗡️", "art": "waffe", "seltenheit": "gewoehnlich", "stapelbar": false,
+      "level_anforderung": { "kampf": 1 }, "attribute": { "angriff": 4 },
+      "flavour": "Weich, aber besser als bloße Fäuste."
+    },
+    "bronzeschwert": {
+      "name": "Bronzeschwert", "icon": "🗡️", "art": "waffe", "seltenheit": "gewoehnlich", "stapelbar": false,
+      "level_anforderung": { "kampf": 5 }, "attribute": { "angriff": 8 },
+      "flavour": "Die erste Klinge, die einen Schlag aushält."
+    },
+    "eisenschwert": {
+      "name": "Eisenschwert", "icon": "⚔️", "art": "waffe", "seltenheit": "selten", "stapelbar": false,
+      "level_anforderung": { "kampf": 15 }, "attribute": { "angriff": 16 },
+      "flavour": "Kalt, gerade, verlässlich."
+    }
+  }
+}

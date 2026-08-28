@@ -1,0 +1,11 @@
+{
+  "name": "skaldenfeld",
+  "version": "0.1.0",
+  "description": "Skaldenfeld – nordisches 2D-Skill-RPG (Web, JSON-getrieben).",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node tests/lauf.js",
+    "start": "node tests/statischer-server.js"
+  }
+}

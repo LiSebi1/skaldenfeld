@@ -1,0 +1,54 @@
+// Regel 2 aus dem Briefing (Kap. 8): ALLE Spielerdaten leben in EINEM
+// serialisierbaren Objekt – nicht verteilt in der Spiellogik. So kann später
+// ein Server dahinter, ohne alles umzuschreiben.
+
+import { levelAusErfahrung } from "./levelkurve.js";
+
+export class SpielerDaten {
+  constructor() {
+    // skills: { "bergbau": { erfahrung: 4300 } }  -> Level wird berechnet, nicht gespeichert.
+    this.skills = {};
+    // inventar: [ { id: "holz", menge: 12 }, { id: "kupferschwert", menge: 1 } ]
+    this.inventar = [];
+    // position: aktueller Ort-Schlüssel aus der Kartendatei.
+    this.position = "espenhain";
+    // quests: { "abenteuer_aschwolf": { aktiver_schritt: 4, zaehler: { erkunde: 2 } } }
+    this.quests = {};
+    // ausruestung: { waffe: "kupferschwert" }
+    this.ausruestung = {};
+  }
+
+  // Aktuelles Level eines Skills (aus der Erfahrung abgeleitet).
+  skillLevel(skillId) {
+    const s = this.skills[skillId];
+    return s ? levelAusErfahrung(s.erfahrung) : 1;
+  }
+
+  skillErfahrung(skillId) {
+    const s = this.skills[skillId];
+    return s ? s.erfahrung : 0;
+  }
+
+  // --- Serialisierung: ein sauberes JSON-Objekt rein und raus. ---
+
+  toJSON() {
+    return {
+      skills: this.skills,
+      inventar: this.inventar,
+      position: this.position,
+      quests: this.quests,
+      ausruestung: this.ausruestung,
+    };
+  }
+
+  static fromJSON(obj) {
+    const s = new SpielerDaten();
+    if (!obj) return s;
+    s.skills = obj.skills ?? {};
+    s.inventar = obj.inventar ?? [];
+    s.position = obj.position ?? "espenhain";
+    s.quests = obj.quests ?? {};
+    s.ausruestung = obj.ausruestung ?? {};
+    return s;
+  }
+}

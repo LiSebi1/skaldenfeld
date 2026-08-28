@@ -1,0 +1,13 @@
+{
+  "_hinweis": "Materialstufen aus dem Briefing (Kap. 5). Basisnamen generisch, ab Stufe 5 nordisch-eigen.",
+  "stufen": [
+    { "stufe": 1, "erz": "kupfer",    "name": "Kupfer",     "bergbau_ab": 1,  "schmieden_ab": 1 },
+    { "stufe": 2, "erz": "bronze",    "name": "Bronze",     "bergbau_ab": 5,  "schmieden_ab": 5,  "zutaten": ["kupfer", "zinn"] },
+    { "stufe": 3, "erz": "eisen",     "name": "Eisen",      "bergbau_ab": 15, "schmieden_ab": 15 },
+    { "stufe": 4, "erz": "stahl",     "name": "Stahl",      "bergbau_ab": 30, "schmieden_ab": 30 },
+    { "stufe": 5, "erz": "froststahl","name": "Froststahl", "bergbau_ab": 45, "schmieden_ab": 45 },
+    { "stufe": 6, "erz": "glutstahl", "name": "Glutstahl",  "bergbau_ab": 60, "schmieden_ab": 60 },
+    { "stufe": 7, "erz": "nachterz",  "name": "Nachterz",   "bergbau_ab": 75, "schmieden_ab": 75 },
+    { "stufe": 8, "erz": "sternerz",  "name": "Sternerz",   "bergbau_ab": 90, "schmieden_ab": 90 }
+  ]
+}

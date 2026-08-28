@@ -1,0 +1,41 @@
+{
+  "_hinweis": "Datengetriebene Schmiederezepte (Briefing Kap. 6). Bedingungen werden beim Herstellen geprüft.",
+  "rezepte": {
+    "kupferbarren": {
+      "name": "Kupferbarren", "ergebnis": "kupferbarren", "menge": 1,
+      "bedingungen": { "schmieden": 1 },
+      "zutaten": { "kupfererz": 2 },
+      "erfahrung": 12
+    },
+    "bronzebarren": {
+      "name": "Bronzebarren", "ergebnis": "bronzebarren", "menge": 1,
+      "bedingungen": { "schmieden": 5 },
+      "zutaten": { "kupfererz": 1, "zinnerz": 1 },
+      "erfahrung": 20
+    },
+    "eisenbarren": {
+      "name": "Eisenbarren", "ergebnis": "eisenbarren", "menge": 1,
+      "bedingungen": { "schmieden": 15 },
+      "zutaten": { "eisenerz": 2 },
+      "erfahrung": 40
+    },
+    "kupferschwert": {
+      "name": "Kupferschwert", "ergebnis": "kupferschwert", "menge": 1,
+      "bedingungen": { "schmieden": 2 },
+      "zutaten": { "kupferbarren": 2, "holz": 1 },
+      "erfahrung": 25
+    },
+    "bronzeschwert": {
+      "name": "Bronzeschwert", "ergebnis": "bronzeschwert", "menge": 1,
+      "bedingungen": { "schmieden": 6 },
+      "zutaten": { "bronzebarren": 2, "holz": 1 },
+      "erfahrung": 45
+    },
+    "eisenschwert": {
+      "name": "Eisenschwert", "ergebnis": "eisenschwert", "menge": 1,
+      "bedingungen": { "schmieden": 16 },
+      "zutaten": { "eisenbarren": 3, "holz": 1 },
+      "erfahrung": 90
+    }
+  }
+}

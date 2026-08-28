@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skaldenfeld — Charakter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --wood-dark:#161311;--wood:#221b17;--wood-light:#31261f;--panel-edge:#0b0908;
+    --frost:#7fb4d4;--frost-deep:#2c4a5e;
+    --ember:#f0872c;--ember-bright:#ff9d3c;--gold:#e6bc52;
+    --xp:#6fcf5f;--xp-track:#12271a;
+    --text:#f0e7d6;--text-dim:#a99a82;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:'Nunito',sans-serif;
+    background:radial-gradient(130% 100% at 50% -10%, #2f4553 0%, #1d1a16 42%, #100d0b 100%);
+    min-height:100vh;display:flex;align-items:flex-start;justify-content:center;
+    padding:18px;color:var(--text);-webkit-font-smoothing:antialiased;
+  }
+  .panel{
+    width:100%;max-width:440px;
+    background:linear-gradient(180deg,var(--wood-light),var(--wood) 14%,var(--wood-dark));
+    border:3px solid var(--panel-edge);border-radius:14px;
+    box-shadow:0 0 0 2px #3a4d57, 0 18px 44px rgba(0,0,0,.65), inset 0 2px 0 rgba(180,210,230,.12);
+    overflow:hidden;
+  }
+
+  /* Held-Banner */
+  .hero{
+    padding:16px;display:flex;gap:14px;align-items:center;
+    background:
+      radial-gradient(90% 130% at 15% 0%, rgba(127,180,212,.14), transparent 55%),
+      linear-gradient(180deg,#2b3a42,#1a1512);
+    border-bottom:2px solid var(--panel-edge);position:relative;
+  }
+  .portrait{
+    width:76px;height:76px;flex:none;border-radius:12px;
+    display:flex;align-items:center;justify-content:center;font-size:40px;
+    background:radial-gradient(circle at 50% 32%, #3d4f58, #171009);
+    border:2px solid #100d0b;
+    box-shadow:inset 0 2px 5px rgba(180,210,230,.28), 0 0 14px rgba(127,180,212,.18);
+    position:relative;
+  }
+  .portrait .medal{
+    position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);
+    background:linear-gradient(180deg,#f4d47a,var(--gold));color:#3a2a08;
+    font-family:'Jersey 15',sans-serif;font-size:15px;line-height:1;
+    padding:3px 9px 2px;border-radius:9px;border:2px solid #7a5c14;
+    box-shadow:0 2px 5px rgba(0,0,0,.4);white-space:nowrap;
+  }
+  .hero-info{flex:1;min-width:0}
+  .hero-name{font-family:'Jersey 15',sans-serif;font-size:27px;font-weight:400;color:var(--gold);line-height:1;text-shadow:0 2px 0 #12100b}
+  .hero-title{font-size:12.5px;font-style:italic;color:var(--frost);margin-top:3px}
+  .hero-title::before{content:"❝ "}
+  .hero-title::after{content:" ❞"}
+
+  .bars{margin-top:9px;display:flex;flex-direction:column;gap:5px}
+  .bar{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:800}
+  .bar .lbl{width:14px;text-align:center}
+  .bar .track{flex:1;height:11px;border-radius:6px;background:#0e0b08;border:1px solid #000;overflow:hidden;position:relative}
+  .bar .fill{height:100%;border-radius:5px}
+  .bar .num{width:64px;text-align:right;color:var(--text-dim)}
+  .hp .fill{background:linear-gradient(90deg,#c0392b,#e05a4a)}
+  .en .fill{background:linear-gradient(90deg,#2c6fae,#4a9fe0)}
+
+  /* Fähigkeiten */
+  .sect{padding:14px 16px 4px;display:flex;align-items:center;gap:8px}
+  .sect h2{font-family:'Jersey 15',sans-serif;font-size:18px;font-weight:400;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px}
+  .sect .line{flex:1;height:1px;background:linear-gradient(90deg,#3a2c1e,transparent)}
+  .sect .tot{font-size:12px;font-weight:800;color:var(--gold)}
+
+  .skills{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px 16px 16px}
+  @media(max-width:380px){.skills{grid-template-columns:1fr}}
+  .skill{
+    background:linear-gradient(180deg,#2a221b,#16110c);
+    border:2px solid #0d0a08;border-radius:10px;padding:9px 10px;
+    cursor:pointer;transition:transform .06s, border-color .1s;
+  }
+  .skill:hover{transform:translateY(-2px);border-color:var(--frost-deep)}
+  .skill.max{border-color:var(--gold)}
+  .skill-top{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+  .skill-ic{width:30px;height:30px;flex:none;border-radius:7px;
+    display:flex;align-items:center;justify-content:center;font-size:16px;
+    background:#100b06;border:1px solid #000}
+  .skill-nm{font-size:13px;font-weight:800;line-height:1.05;flex:1;min-width:0}
+  .skill-lv{font-family:'Jersey 15',sans-serif;font-size:20px;color:var(--gold);line-height:1}
+  .skill-lv small{font-size:9px;color:var(--text-dim);font-weight:700;display:block;text-align:right;font-family:'Nunito'}
+  .xp-track{height:8px;border-radius:5px;background:var(--xp-track);border:1px solid #000;overflow:hidden}
+  .xp-fill{height:100%;background:linear-gradient(90deg,#4a9d3a,var(--xp));border-radius:4px}
+  .xp-num{font-size:9.5px;color:var(--text-dim);margin-top:3px;text-align:right;font-weight:700}
+  .skill.max .xp-num{color:var(--gold)}
+  .skill.locked{opacity:.45}
+  .skill.locked .skill-nm::after{content:" 🔒";font-size:11px}
+
+  .foot{padding:0 16px 15px;font-size:11px;color:var(--text-dim);font-style:italic;text-align:center}
+</style>
+</head>
+<body>
+  <div class="panel">
+    <!-- Held -->
+    <div class="hero">
+      <div class="portrait">🧔‍♂️<div class="medal" id="totLvl">Gesamt 229</div></div>
+      <div class="hero-info">
+        <div class="hero-name">Dein Skalde</div>
+        <div class="hero-title" id="sagaTitle">Der den Winter überstand</div>
+        <div class="bars">
+          <div class="bar hp"><span class="lbl">❤</span>
+            <div class="track"><div class="fill" style="width:100%"></div></div>
+            <span class="num">230/230</span></div>
+          <div class="bar en"><span class="lbl">✦</span>
+            <div class="track"><div class="fill" style="width:100%"></div></div>
+            <span class="num">350/350</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sect"><h2>Fähigkeiten</h2><div class="line"></div><span class="tot" id="tot2"></span></div>
+    <div class="skills" id="skills"></div>
+
+    <div class="foot">Tippe eine Fähigkeit für Details · Erfahrung nach Formel 100 × Stufe¹·⁸</div>
+  </div>
+
+<script>
+/* Fähigkeiten — Startvier zuerst, dann Erweiterung. frac = Fortschritt zur nächsten Stufe */
+const skills = [
+  {ic:"⚔️", nm:"Kampf",       lv:40, frac:.62},
+  {ic:"🔨", nm:"Schmieden",   lv:42, frac:.30},
+  {ic:"⛏️", nm:"Bergbau",     lv:40, frac:.45},
+  {ic:"🪓", nm:"Holzfällen",  lv:33, frac:.80},
+  {ic:"🍲", nm:"Kochen",      lv:21, frac:.55},
+  {ic:"🎣", nm:"Fischen",     lv:18, frac:.20},
+  {ic:"🪚", nm:"Zimmerei",    lv:15, frac:.10},
+  {ic:"🏹", nm:"Jagd",        lv:12, frac:.90},
+  {ic:"⚗️", nm:"Alchemie",    lv:8,  frac:.35},
+  {ic:"🛡️", nm:"Verteidigung",lv:0,  frac:0, locked:true, req:"ab Kampf Stufe 15"},
+];
+const MAXLV = 99;
+const xpFor = lv => Math.floor(100 * Math.pow(lv, 1.8));
+const fmt = n => n.toLocaleString('de-DE');
+
+let total = 0;
+const wrap = document.getElementById('skills');
+skills.forEach(s=>{
+  total += s.lv;
+  const isMax = s.lv >= MAXLV;
+  const el = document.createElement('div');
+  el.className = 'skill' + (s.locked?' locked':'') + (isMax?' max':'');
+
+  let xpLine, fillW;
+  if(s.locked){ xpLine = s.req; fillW = 0; }
+  else if(isMax){ xpLine = 'gemeistert'; fillW = 100; }
+  else {
+    const nextXP = xpFor(s.lv+1);
+    const curXP = Math.floor(nextXP * s.frac);
+    xpLine = `${fmt(curXP)} / ${fmt(nextXP)} EP`;
+    fillW = Math.round(s.frac*100);
+  }
+
+  el.innerHTML = `
+    <div class="skill-top">
+      <div class="skill-ic">${s.ic}</div>
+      <div class="skill-nm">${s.nm}</div>
+      <div class="skill-lv">${s.locked?'–':s.lv}<small>Stufe</small></div>
+    </div>
+    <div class="xp-track"><div class="xp-fill" style="width:${fillW}%"></div></div>
+    <div class="xp-num">${xpLine}</div>`;
+  wrap.appendChild(el);
+});
+
+document.getElementById('totLvl').textContent = 'Gesamt ' + total;
+document.getElementById('tot2').textContent = 'Gesamtstufe ' + total;
+</script>
+</body>
+</html>

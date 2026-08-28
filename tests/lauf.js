@@ -1,0 +1,14 @@
+// Sammel-Testlauf: importiert alle Testdateien und gibt am Ende den Bericht aus.
+import { bericht } from "./pruef.js";
+
+console.log("Skaldenfeld – Testlauf\n");
+
+await import("./levelkurve.test.js");
+await import("./inventar.test.js");
+await import("./skills.test.js");
+await import("./schmieden.test.js");
+await import("./kampf.test.js");
+await import("./wegfindung.test.js");
+await import("./spielerdaten.test.js");
+
+bericht();

@@ -1,0 +1,13 @@
+# Betriebssystem
+.DS_Store
+Thumbs.db
+
+# Node (aktuell keine Abhängigkeiten, aber falls später)
+node_modules/
+
+# Editor
+.vscode/
+.idea/
+
+# Referenz-Archiv (Mockups liegen bereits entpackt in referenz/)
+referenz/Skaldenfeld.zip

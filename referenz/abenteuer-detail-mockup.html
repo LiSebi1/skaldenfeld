@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skaldenfeld — Abenteuer-Details</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --wood-dark:#161311;--wood:#221b17;--wood-light:#31261f;--panel-edge:#0b0908;
+    --frost:#7fb4d4;--frost-deep:#2c4a5e;
+    --ember:#f0872c;--ember-bright:#ff9d3c;--gold:#e6bc52;
+    --done:#68c258;--active:#ff9d3c;--todo:#5a4a38;
+    --schwer:#f0872c;
+    --text:#f0e7d6;--text-dim:#a99a82;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:'Nunito',sans-serif;
+    background:radial-gradient(130% 100% at 50% -10%, #2f4553 0%, #1d1a16 42%, #100d0b 100%);
+    min-height:100vh;display:flex;align-items:flex-start;justify-content:center;
+    padding:18px;color:var(--text);-webkit-font-smoothing:antialiased;
+  }
+  .panel{
+    width:100%;max-width:460px;
+    background:linear-gradient(180deg,var(--wood-light),var(--wood) 10%,var(--wood-dark));
+    border:3px solid var(--panel-edge);border-radius:14px;
+    box-shadow:0 0 0 2px #3a4d57, 0 18px 44px rgba(0,0,0,.65), inset 0 2px 0 rgba(180,210,230,.12);
+    overflow:hidden;
+  }
+  .head{display:flex;align-items:center;gap:11px;padding:13px 16px;
+    background:linear-gradient(180deg,#2b3a42,#1a1512);border-bottom:2px solid var(--panel-edge)}
+  .back{width:30px;height:30px;flex:none;display:flex;align-items:center;justify-content:center;
+    background:#2a221b;border:2px solid #100d0b;border-radius:8px;color:var(--text-dim);cursor:pointer;font-size:15px}
+  .head-ic{width:36px;height:36px;flex:none;border-radius:8px;display:flex;align-items:center;justify-content:center;
+    font-size:19px;background:#100b06;border:2px solid var(--schwer)}
+  .head h1{font-family:'Jersey 15',sans-serif;font-size:22px;font-weight:400;line-height:1}
+  .head .sub{font-size:11px;color:var(--text-dim);margin-top:2px}
+  .badge{margin-left:auto;font-size:9.5px;font-weight:900;letter-spacing:.5px;text-transform:uppercase;
+    padding:4px 9px;border-radius:6px;color:#12100b;background:var(--schwer);white-space:nowrap}
+
+  .intro{padding:13px 16px;font-size:12.5px;font-style:italic;line-height:1.5;color:#cbbfa8;
+    background:linear-gradient(180deg,rgba(127,180,212,.06),transparent);border-bottom:1px solid #2a2018}
+  .intro::before{content:"\201C ";color:var(--frost);font-size:16px}
+  .intro::after{content:" \201D";color:var(--frost);font-size:16px}
+
+  .prog-head{display:flex;align-items:center;gap:8px;padding:12px 16px 4px}
+  .prog-head h2{font-family:'Jersey 15',sans-serif;font-size:16px;font-weight:400;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px}
+  .prog-head .line{flex:1;height:1px;background:linear-gradient(90deg,#3a2c1e,transparent)}
+  .prog-head .cnt{font-size:12px;font-weight:800;color:var(--gold)}
+
+  .steps{padding:6px 16px 8px}
+  .step{display:flex;gap:12px;position:relative}
+  .rail{display:flex;flex-direction:column;align-items:center;flex:none;width:34px}
+  .node{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;
+    font-size:15px;border:2px solid #000;z-index:2;position:relative}
+  .connector{width:3px;flex:1;background:var(--todo);margin:2px 0;min-height:16px}
+  .step:last-child .connector{display:none}
+  .step.done .node{background:var(--done);border-color:var(--done)}
+  .step.done .connector{background:var(--done)}
+  .step.active .node{background:var(--active);border-color:var(--active);
+    box-shadow:0 0 0 3px rgba(255,157,60,.25), 0 0 14px rgba(255,157,60,.5);animation:pulse 1.8s infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 3px rgba(255,157,60,.25),0 0 12px rgba(255,157,60,.4)}50%{box-shadow:0 0 0 5px rgba(255,157,60,.12),0 0 18px rgba(255,157,60,.6)}}
+  .step.veiled .node{background:#1c1610;border-color:#2e2419;color:#5a4f40}
+  .step.veiled .connector{background:repeating-linear-gradient(180deg,#2e2419 0 4px,transparent 4px 8px)}
+
+  .body{flex:1;min-width:0;padding-bottom:14px}
+  .step-type{font-size:9px;font-weight:900;letter-spacing:1px;text-transform:uppercase;color:var(--text-dim)}
+  .step.active .step-type{color:var(--active)}
+  .step-title{font-size:14px;font-weight:800;line-height:1.25;margin-top:1px}
+  .step.done .step-title{color:var(--text-dim)}
+  .step-where{font-size:11.5px;color:var(--frost);margin-top:3px}
+  .step-obj{font-size:11.5px;color:var(--text-dim);margin-top:3px}
+  .step-obj b{color:var(--gold)}
+
+  .dialog{margin-top:8px;background:#1a140e;border:1px solid #3a2c1e;border-left:3px solid var(--frost);
+    border-radius:8px;padding:8px 11px;display:flex;gap:9px;align-items:flex-start}
+  .npc-face{width:30px;height:30px;flex:none;border-radius:7px;display:flex;align-items:center;justify-content:center;
+    font-size:16px;background:#0f0a06;border:1px solid #000}
+  .npc-name{font-size:10.5px;font-weight:800;color:var(--frost)}
+  .npc-line{font-size:12px;font-style:italic;color:#d8ccb4;line-height:1.35;margin-top:2px}
+
+  .step-cta{margin-top:10px;padding:10px 14px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;
+    font-family:'Jersey 15',sans-serif;font-size:17px;letter-spacing:.5px;color:#2a1607;
+    background:linear-gradient(180deg,#ffc061,var(--ember) 55%,#d5701c);border:2px solid #7a3d10;
+    box-shadow:0 3px 0 #7a3d10, inset 0 2px 0 rgba(255,255,255,.3)}
+
+  /* verdeckter nächster Schritt */
+  .veiled .step-title{color:#6a5f4e;font-style:italic;font-weight:700}
+  .veiled-hint{font-size:11px;color:#6a5f4e;font-style:italic}
+
+  .reward-foot{margin:4px 16px 16px;background:linear-gradient(180deg,#2a2115,#16110c);
+    border:2px solid #4a3a1e;border-radius:11px;padding:12px 14px}
+  .reward-foot h3{font-family:'Jersey 15',sans-serif;font-size:15px;font-weight:400;color:var(--gold);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px}
+  .reward-foot .note{font-size:10.5px;color:var(--text-dim);margin-bottom:9px;font-style:italic}
+  .reward-row{display:flex;gap:8px;flex-wrap:wrap}
+  .reward{display:flex;align-items:center;gap:7px;background:#1c150f;border:2px solid var(--rc);border-radius:8px;padding:6px 10px 6px 7px}
+  .reward .ri{width:26px;height:26px;flex:none;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;background:#0f0a06;border:1px solid var(--rc)}
+  .reward .rt{font-size:11px;line-height:1.15}
+  .reward .rt b{display:block;font-size:9px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--rl)}
+  .reward.hidden-r{filter:grayscale(1);opacity:.6}
+  .reward.hidden-r .rt span{color:#6a5f4e}
+</style>
+</head>
+<body>
+  <div class="panel">
+    <div class="head">
+      <div class="back">&#8249;</div>
+      <div class="head-ic">&#128058;</div>
+      <div>
+        <h1>Die Jagd auf den Aschwolf</h1>
+        <div class="sub">Aschfjord &#183; K&#252;ste</div>
+      </div>
+      <span class="badge">Schwer</span>
+    </div>
+
+    <div class="intro" id="intro"></div>
+
+    <div class="prog-head"><h2>Deine Saga</h2><div class="line"></div><span class="cnt" id="cnt"></span></div>
+    <div class="steps" id="steps"></div>
+
+    <div class="reward-foot">
+      <h3>Belohnungen</h3>
+      <div class="note">Was genau winkt, zeigt sich erst am Ende der Saga.</div>
+      <div class="reward-row" id="rewards"></div>
+    </div>
+  </div>
+
+<script>
+const intro = "Ein Aschwolf rei\u00DFt das Vieh von Aschfjord. Die Halle ruft nach einem, der die Bestie stellt \u2014 und ihren Zahn zur\u00FCckbringt.";
+document.getElementById('intro').textContent = intro;
+
+const TYPE = {
+  reise:{ic:"\uD83E\uDDED", label:"Reise", cta:"Zum Ziel reisen"},
+  sprich:{ic:"\uD83D\uDCAC", label:"Gespr\u00E4ch", cta:"Sprechen"},
+  sammle:{ic:"\uD83E\uDEB5", label:"Sammeln", cta:"Sammeln"},
+  schmiede:{ic:"\uD83D\uDD28", label:"Schmieden", cta:"Zur Schmiede"},
+  erkunde:{ic:"\uD83D\uDD0D", label:"Erkunden", cta:"Erkunden"},
+  besiege:{ic:"\u2694\uFE0F", label:"Kampf", cta:"K\u00E4mpfen"},
+  boss:{ic:"\uD83D\uDC3A", label:"Bosskampf", cta:"Den Aschwolf stellen"},
+  liefere:{ic:"\uD83C\uDF81", label:"\u00DCbergabe", cta:"\u00DCbergeben"},
+};
+
+/* Voller Verlauf im Datenmodell — im UI werden kommende Schritte VERDECKT */
+const allSteps = [
+  {type:"sprich", state:"done", title:"H\u00F6re die Klage der Hirtin", where:"Halle von Espenhain",
+   npc:{face:"\uD83D\uDC69\u200D\uD83C\uDF3E", name:"Hirtin Sigrun", line:"Drei N\u00E4chte, drei gerissene Ziegen. Der Aschwolf kennt keine Furcht mehr."}},
+  {type:"reise", state:"done", title:"Reise nach Aschfjord", where:"Aschfjord \u00B7 K\u00FCste", obj:"Wegzeit: 2 Tageslichter"},
+  {type:"sprich", state:"done", title:"Frage den J\u00E4ger nach der F\u00E4hrte", where:"Aschfjord \u00B7 Anleger",
+   npc:{face:"\uD83E\uDDD4", name:"J\u00E4ger Halvar", line:"Roh gehst du da nicht hin \u2014 sein Fell trotzt Eisen."}},
+  {type:"schmiede", state:"done", title:"Schmiede eine Froststahl-Waffe", where:"Schmiede \u00B7 Aschfjord", obj:"Froststahl-Axt geschmiedet \u2713"},
+  {type:"erkunde", state:"active", title:"Folge der F\u00E4hrte durchs Aschfeld", where:"Aschfeld",
+   obj:"Spuren gefunden: <b>2 / 3</b>", cta:true},
+  {type:"besiege", state:"todo", title:"Schlag dich durch das Rudel"},
+  {type:"boss", state:"todo", title:"Stelle den Aschwolf"},
+  {type:"liefere", state:"todo", title:"Bring den Aschzahn zur\u00FCck"},
+];
+
+/* Verdecken: erledigte + aktiven Schritt voll zeigen, danach nur EINEN verdeckten Teaser */
+const doneAndActive = [];
+let firstTodoShown = false;
+const view = [];
+allSteps.forEach(s=>{
+  if(s.state==='done' || s.state==='active'){ view.push(s); }
+  else if(!firstTodoShown){ view.push({veiled:true}); firstTodoShown=true; }
+});
+
+const doneCount = allSteps.filter(s=>s.state==='done').length;
+document.getElementById('cnt').textContent = doneCount + ' erledigt';
+
+const wrap = document.getElementById('steps');
+view.forEach(s=>{
+  const el = document.createElement('div');
+  if(s.veiled){
+    el.className = 'step veiled';
+    el.innerHTML = `
+      <div class="rail"><div class="node">\u00B7\u00B7\u00B7</div><div class="connector"></div></div>
+      <div class="body">
+        <div class="step-type">Ungewiss</div>
+        <div class="step-title">Die Saga geht weiter \u2026</div>
+        <div class="veiled-hint">Was als N\u00E4chstes kommt, offenbart sich, wenn du diesen Schritt vollendest.</div>
+      </div>`;
+    wrap.appendChild(el);
+    return;
+  }
+  const t = TYPE[s.type];
+  el.className = 'step ' + s.state;
+  el.innerHTML = `
+    <div class="rail">
+      <div class="node">${s.state==='done'?'\u2713':t.ic}</div>
+      <div class="connector"></div>
+    </div>
+    <div class="body">
+      <div class="step-type">${t.label}</div>
+      <div class="step-title">${s.title}</div>
+      ${s.where?`<div class="step-where">\uD83D\uDCCD ${s.where}</div>`:''}
+      ${s.obj?`<div class="step-obj">${s.obj}</div>`:''}
+      ${s.npc?`<div class="dialog">
+        <div class="npc-face">${s.npc.face}</div>
+        <div><div class="npc-name">${s.npc.name}</div><div class="npc-line">\u201E${s.npc.line}\u201C</div></div>
+      </div>`:''}
+      ${s.cta?`<div class="step-cta">${t.ic} ${t.cta}</div>`:''}
+    </div>`;
+  wrap.appendChild(el);
+});
+
+/* Belohnungen: eine bekannt (Motivation), Rest verdeckt */
+const rewards = [
+  {ic:"\u2694\uFE0F", nm:"F\u00E4higkeit: Glutschlag", rar:"epic", hidden:false},
+  {ic:"\u2753", nm:"??? Artefakt", rar:"legendary", hidden:true},
+];
+const RAR = {epic:{c:"#5a3080", l:"#b768e6", lab:"F\u00E4higkeit"}, legendary:{c:"#7a4310", l:"#ff8c2a", lab:"Artefakt"}};
+const rw = document.getElementById('rewards');
+rewards.forEach(r=>{
+  const rr = RAR[r.rar];
+  const el = document.createElement('div');
+  el.className='reward'+(r.hidden?' hidden-r':'');
+  el.style.setProperty('--rc', rr.c);
+  el.style.setProperty('--rl', rr.l);
+  el.innerHTML = `<span class="ri">${r.ic}</span><span class="rt"><b>${rr.lab}</b><span>${r.nm}</span></span>`;
+  rw.appendChild(el);
+});
+</script>
+</body>
+</html>

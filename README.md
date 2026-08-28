@@ -1,0 +1,61 @@
+# Skaldenfeld
+
+Ein nordisches 2D-Skill-RPG: Ein einzelner Charakter steigert durch **Sammeln,
+Handwerk und Kampf** seine Fähigkeiten, stellt bessere Ausrüstung her und schaltet
+neue Gebiete frei. Vorbild fürs Gefühl: RuneScape.
+
+**Technik:** Web-nativ (HTML + Canvas + ES-Module, kein Build-Tool, keine
+Abhängigkeiten). Läuft in jedem Browser – Desktop, Handy, später als PWA/App
+verpackbar. Daten sind JSON-getrieben, Logik und Darstellung strikt getrennt.
+
+## Starten
+
+```bash
+npm start        # startet einen lokalen Server auf http://localhost:8137
+```
+
+Dann im Browser `http://localhost:8137` öffnen.
+(Direkt die `index.html` per Doppelklick zu öffnen funktioniert **nicht**, weil der
+Browser die JSON-Daten dann aus Sicherheitsgründen nicht lädt – daher der Mini-Server.)
+
+## Testen
+
+```bash
+npm test         # führt alle Logik-Tests headless aus (kein Browser nötig)
+```
+
+## Aufbau (Architektur-Regeln aus dem Briefing)
+
+```
+src/
+  logik/         reine Spiellogik – kennt KEINE Darstellung, voll testbar
+    levelkurve.js    Erfahrungskurve
+    spielerdaten.js  EIN serialisierbares Spieler-Objekt (Regel 2)
+    inventar.js      Stapeln, Hinzufügen, Entfernen
+    skills.js        Erfahrung geben + Levelaufstieg
+    schmieden.js     datengetriebenes Herstellen
+    kampf.js         rundenbasierter Kampf
+    wegfindung.js    A*-Pfadsuche auf der Kachelkarte
+  darstellung/   Canvas, Bewegung, UI – nutzt nur /logik und /daten
+    spiel.js
+  daten/         JSON: Karte, Ressourcen, Gegenstände, Rezepte, Material, Monster, Skills
+tests/           headless-Tests + Mini-Webserver
+referenz/        ursprüngliches Briefing + HTML-Mockups
+```
+
+**Regel 1:** Logik weiß nichts über Canvas/Sprites → späterer Wechsel der Grafik
+(z. B. auf eine Engine) bleibt möglich.
+**Regel 2:** Alle Spielerdaten leben in `SpielerDaten` → später serverfähig für Multiplayer.
+
+## Aktueller Stand (Prototyp)
+
+- Begehbare Kachelkarte (Espenhain) mit A*-Bewegung per Mausklick
+- Rohstoffknoten abbauen → Rohstoff + Erfahrung, automatische Wiederholung
+- Live-Anzeige: Fähigkeiten mit Level & Fortschrittsbalken, Inventar, Saga-Log
+- Rundenbasierter Kampf mit Animation (Stoß, Trefferblitz, HP-Balken)
+- Speichern/Laden über den Browser (localStorage)
+
+## Nächste Schritte
+
+Siehe `referenz/spiel-projekt-briefing.md` – u. a. Schmiedefenster-UI, Weltkarte
+mit Quest-Bake, Abenteuer/Quests (datengetrieben), weitere Gebiete.

@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skaldenfeld — Weltkarte</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --wood-dark:#161311;--wood:#221b17;--wood-light:#31261f;--panel-edge:#0b0908;
+    --frost:#7fb4d4;--frost-deep:#2c4a5e;
+    --ember:#f0872c;--ember-bright:#ff9d3c;--gold:#e6bc52;
+    --visited:#9aa886;--current:#7fb4d4;--locked:#5a5148;--goal:#ff9d3c;
+    --text:#f0e7d6;--text-dim:#a99a82;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:'Nunito',sans-serif;
+    background:radial-gradient(130% 100% at 50% -10%, #2f4553 0%, #1d1a16 42%, #100d0b 100%);
+    min-height:100vh;display:flex;align-items:flex-start;justify-content:center;
+    padding:18px;color:var(--text);-webkit-font-smoothing:antialiased;
+  }
+  .panel{
+    width:100%;max-width:460px;
+    background:linear-gradient(180deg,var(--wood-light),var(--wood) 8%,var(--wood-dark));
+    border:3px solid var(--panel-edge);border-radius:14px;
+    box-shadow:0 0 0 2px #3a4d57, 0 18px 44px rgba(0,0,0,.65), inset 0 2px 0 rgba(180,210,230,.12);
+    overflow:hidden;
+  }
+  .head{display:flex;align-items:center;gap:11px;padding:13px 16px;
+    background:linear-gradient(180deg,#2b3a42,#1a1512);border-bottom:2px solid var(--panel-edge)}
+  .head .ic{width:34px;height:34px;flex:none;display:flex;align-items:center;justify-content:center;font-size:19px;
+    background:radial-gradient(circle at 50% 32%, #3d4f58, #1c1611);border:2px solid #100d0b;border-radius:8px}
+  .head h1{font-family:'Jersey 15',sans-serif;font-size:26px;font-weight:400;color:var(--gold);text-shadow:0 2px 0 #12100b;line-height:1}
+  .head .sub{font-size:11px;color:var(--text-dim);margin-top:2px}
+
+  .goal-bar{display:flex;align-items:center;gap:10px;padding:11px 16px;
+    background:linear-gradient(90deg,rgba(255,157,60,.14),rgba(255,157,60,.03));border-bottom:1px solid #3a2c1e}
+  .goal-bar .pin{width:26px;height:26px;flex:none;border-radius:50%;background:var(--goal);
+    display:flex;align-items:center;justify-content:center;font-size:14px;color:#2a1607;box-shadow:0 0 12px rgba(255,157,60,.6)}
+  .goal-bar .txt{flex:1;min-width:0}
+  .goal-bar .lbl{font-size:9.5px;font-weight:900;letter-spacing:1px;text-transform:uppercase;color:var(--goal)}
+  .goal-bar .obj{font-size:13px;font-weight:800;line-height:1.2}
+  .goal-bar .where{font-size:11px;color:var(--frost)}
+
+  .mapwrap{padding:8px}
+  svg{width:100%;height:auto;display:block;border-radius:10px}
+
+  .legend{display:flex;gap:13px;flex-wrap:wrap;justify-content:center;padding:2px 16px 14px;font-size:10.5px;color:var(--text-dim)}
+  .legend span{display:inline-flex;align-items:center;gap:5px;font-weight:700}
+  .legend .d{width:10px;height:10px;border-radius:50%;display:inline-block}
+
+  .region-label{font-family:'Jersey 15',sans-serif;font-size:16px;fill:var(--text)}
+  .region-sub{font-size:8.5px;fill:var(--text-dim);font-weight:700;font-family:'Nunito'}
+  .glyph{dominant-baseline:central;text-anchor:middle}
+  .node-circle{stroke:#0b0908;stroke-width:2}
+
+  @keyframes beacon{0%,100%{r:22;opacity:.35}50%{r:34;opacity:0}}
+  @keyframes marchDash{to{stroke-dashoffset:-16}}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+  .route{stroke:var(--goal);stroke-width:3.2;fill:none;stroke-dasharray:2 6;stroke-linecap:round;
+    animation:marchDash 1s linear infinite;filter:drop-shadow(0 0 4px rgba(255,157,60,.6))}
+  .beacon-ring{fill:var(--goal);animation:beacon 1.9s ease-out infinite}
+  .goal-flag{animation:bob 1.6s ease-in-out infinite;transform-origin:center}
+  .path-faint{stroke:#4a3f33;stroke-width:2.5;fill:none;stroke-dasharray:1 5;stroke-linecap:round;opacity:.6}
+  .you-ring{fill:none;stroke:var(--current);stroke-width:2.5;opacity:.85}
+</style>
+</head>
+<body>
+  <div class="panel">
+    <div class="head">
+      <div class="ic">&#128506;&#65039;</div>
+      <div>
+        <h1>Weltkarte</h1>
+        <div class="sub">Skaldenfeld &#183; deine Reise</div>
+      </div>
+    </div>
+
+    <div class="goal-bar">
+      <div class="pin">&#9873;</div>
+      <div class="txt">
+        <div class="lbl">Aktuelles Ziel</div>
+        <div class="obj">Folge der F&#228;hrte durchs Aschfeld</div>
+        <div class="where">&#128205; Aschfeld &#183; nahe Aschfjord</div>
+      </div>
+    </div>
+
+    <div class="mapwrap">
+      <svg viewBox="0 0 400 560" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Weltkarte von Skaldenfeld">
+        <defs>
+          <radialGradient id="sea" cx="50%" cy="30%" r="90%">
+            <stop offset="0%" stop-color="#26363f"/><stop offset="100%" stop-color="#111a1f"/>
+          </radialGradient>
+          <linearGradient id="land" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#33301f"/><stop offset="55%" stop-color="#2a2a1d"/><stop offset="100%" stop-color="#20211a"/>
+          </linearGradient>
+          <linearGradient id="mount" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#5a6152"/><stop offset="100%" stop-color="#3a4236"/>
+          </linearGradient>
+        </defs>
+
+        <!-- Meer -->
+        <rect x="0" y="0" width="400" height="560" fill="url(#sea)"/>
+        <!-- Wellenlinien -->
+        <g stroke="#33474f" stroke-width="1.4" fill="none" opacity=".5" stroke-linecap="round">
+          <path d="M28 60 q10 -6 20 0 t20 0"/><path d="M330 90 q10 -6 20 0 t20 0"/>
+          <path d="M40 500 q10 -6 20 0 t20 0"/><path d="M320 470 q10 -6 20 0 t20 0"/>
+          <path d="M350 300 q10 -6 20 0 t20 0"/>
+        </g>
+        <!-- Langschiff auf See -->
+        <g transform="translate(346,410) scale(0.9)" opacity=".8">
+          <path d="M-16 6 q16 10 32 0 l-4 -6 -24 0 z" fill="#2c2016" stroke="#12100b"/>
+          <path d="M0 6 L0 -14" stroke="#4a3a26" stroke-width="2"/>
+          <path d="M0 -12 l12 4 -12 6 z" fill="#7a5a3a"/>
+        </g>
+
+        <!-- Landmasse mit Fjorden/Buchten -->
+        <path d="M70 150
+                 Q95 95 150 90 Q185 55 235 78 Q300 60 330 120
+                 Q372 150 350 210 Q380 250 340 300
+                 L360 320 L332 340 Q352 400 300 430
+                 Q305 500 210 500 Q120 512 92 430
+                 Q40 405 62 340 Q30 270 66 220 Q48 178 70 150 Z"
+              fill="url(#land)" stroke="#46543f" stroke-width="2.5"/>
+        <!-- Küstenschatten -->
+        <path d="M70 150 Q95 95 150 90 Q185 55 235 78 Q300 60 330 120 Q372 150 350 210"
+              fill="none" stroke="#586a4e" stroke-width="1.5" opacity=".5"/>
+
+        <!-- Wälder (Baumcluster) -->
+        <g class="glyph" font-size="16" opacity=".85">
+          <text x="150" y="330">&#127794;</text><text x="172" y="342">&#127794;</text>
+          <text x="132" y="345">&#127795;</text><text x="190" y="330">&#127795;</text>
+          <text x="248" y="410">&#127794;</text><text x="228" y="420">&#127795;</text>
+        </g>
+        <!-- Bergkette Frosttal / Sternwacht -->
+        <g>
+          <path d="M92 205 l20 -34 20 34 z" fill="url(#mount)" stroke="#2b3228" stroke-width="1"/>
+          <path d="M120 210 l24 -42 24 42 z" fill="url(#mount)" stroke="#2b3228" stroke-width="1"/>
+          <path d="M132 168 l12 -22 12 22 z" fill="#e9eef0" opacity=".85"/>
+          <path d="M186 120 l22 -40 22 40 z" fill="url(#mount)" stroke="#2b3228" stroke-width="1"/>
+          <path d="M198 96 l10 -18 10 18 z" fill="#e9eef0" opacity=".9"/>
+        </g>
+        <!-- Vulkan Aschfjord -->
+        <g>
+          <path d="M300 210 l22 -30 22 30 z" fill="#4a382e" stroke="#2a1d16" stroke-width="1"/>
+          <path d="M316 182 q6 -10 12 0 q-6 6 -12 0z" fill="#f0872c" opacity=".85"/>
+          <circle cx="322" cy="176" r="3" fill="#ff9d3c"/>
+        </g>
+        <!-- Fluss von den Bergen zur Bucht -->
+        <path d="M140 200 Q160 260 150 300 Q140 350 175 385 Q200 410 250 415"
+              fill="none" stroke="#4a7488" stroke-width="3" opacity=".6" stroke-linecap="round"/>
+
+        <!-- ==== Wegnetz (bekannt) ==== -->
+        <path class="path-faint" d="M200 450 Q150 350 128 250"/>
+        <path class="path-faint" d="M200 450 Q265 380 300 300"/>
+        <path class="path-faint" d="M128 250 Q210 250 300 300"/>
+        <path class="path-faint" d="M200 450 Q140 440 100 415"/>
+
+        <!-- ==== aktive Route: Aschfjord -> Aschfeld ==== -->
+        <path class="route" d="M300 300 Q332 250 336 205"/>
+        <!-- Wegpunkte -->
+        <circle cx="316" cy="272" r="2.4" fill="var(--goal)"/>
+        <circle cx="330" cy="238" r="2.4" fill="var(--goal)"/>
+
+        <!-- ==== ORTE ==== -->
+        <!-- Sternwacht (gesperrt) -->
+        <g>
+          <circle class="node-circle" cx="208" cy="130" r="17" fill="#2a2620" stroke-dasharray="3 3" stroke="var(--locked)"/>
+          <text x="208" y="130" class="glyph" font-size="17" opacity=".65">&#128274;</text>
+          <text x="208" y="162" text-anchor="middle" class="region-label" opacity=".65">Sternwacht</text>
+          <text x="208" y="174" text-anchor="middle" class="region-sub">ab Kampf 60</text>
+        </g>
+        <!-- Frosttal (besucht) -->
+        <g>
+          <circle class="node-circle" cx="128" cy="250" r="19" fill="#33403a" stroke="var(--visited)"/>
+          <text x="128" y="250" class="glyph" font-size="18">&#9935;&#65039;</text>
+          <text x="128" y="283" text-anchor="middle" class="region-label">Frosttal</text>
+          <text x="128" y="295" text-anchor="middle" class="region-sub">Bergbau &#183; besucht</text>
+        </g>
+        <!-- Nachtfels (gesperrt) -->
+        <g>
+          <circle class="node-circle" cx="100" cy="415" r="17" fill="#2a2620" stroke-dasharray="3 3" stroke="var(--locked)"/>
+          <text x="100" y="415" class="glyph" font-size="17" opacity=".65">&#128274;</text>
+          <text x="100" y="447" text-anchor="middle" class="region-label" opacity=".65">Nachtfels</text>
+          <text x="100" y="459" text-anchor="middle" class="region-sub">Endgame-H&#246;hlen</text>
+        </g>
+        <!-- Espenhain / Halle (Heimat) -->
+        <g>
+          <circle class="node-circle" cx="200" cy="450" r="21" fill="#3a3a2a" stroke="var(--gold)"/>
+          <text x="200" y="450" class="glyph" font-size="19">&#127963;&#65039;</text>
+          <text x="200" y="485" text-anchor="middle" class="region-label">Espenhain</text>
+          <text x="200" y="497" text-anchor="middle" class="region-sub">Halle &#183; Heimat</text>
+        </g>
+        <!-- Aschfjord (aktuelle Region) -->
+        <g>
+          <circle class="you-ring" cx="300" cy="300" r="27"/>
+          <circle class="node-circle" cx="300" cy="300" r="19" fill="#3a2f26" stroke="var(--current)"/>
+          <text x="300" y="300" class="glyph" font-size="18">&#9875;</text>
+          <text x="300" y="333" text-anchor="middle" class="region-label">Aschfjord</text>
+          <text x="300" y="345" text-anchor="middle" class="region-sub" fill="var(--current)">du bist hier</text>
+        </g>
+        <!-- Ziel: Aschfeld -->
+        <g>
+          <circle class="beacon-ring" cx="336" cy="205" r="22"/>
+          <g class="goal-flag">
+            <circle cx="336" cy="205" r="16" fill="var(--goal)" stroke="#0b0908" stroke-width="2"/>
+            <text x="336" y="205" class="glyph" font-size="17">&#9873;</text>
+          </g>
+          <text x="336" y="176" text-anchor="middle" class="region-label" fill="var(--goal)">Aschfeld</text>
+        </g>
+
+        <!-- Kompass -->
+        <g transform="translate(52,70)">
+          <circle r="22" fill="#1c1610" stroke="#4a3a26" stroke-width="2"/>
+          <path d="M0 -17 L5 0 L0 4 L-5 0 Z" fill="var(--gold)"/>
+          <path d="M0 17 L5 0 L0 -4 L-5 0 Z" fill="#6a5a3a"/>
+          <text x="0" y="-26" text-anchor="middle" class="region-sub" fill="var(--gold)">N</text>
+        </g>
+
+        <!-- Zierrahmen-Ecken -->
+        <g stroke="#4a3a26" stroke-width="2" fill="none" opacity=".7">
+          <path d="M10 26 L10 10 L26 10"/><path d="M390 26 L390 10 L374 10"/>
+          <path d="M10 534 L10 550 L26 550"/><path d="M390 534 L390 550 L374 550"/>
+        </g>
+      </svg>
+    </div>
+
+    <div class="legend">
+      <span><i class="d" style="background:var(--gold)"></i>Heimat</span>
+      <span><i class="d" style="background:var(--visited)"></i>Besucht</span>
+      <span><i class="d" style="background:var(--current)"></i>Du bist hier</span>
+      <span><i class="d" style="background:var(--goal)"></i>Ziel</span>
+      <span><i class="d" style="background:var(--locked)"></i>Gesperrt</span>
+    </div>
+  </div>
+</body>
+</html>

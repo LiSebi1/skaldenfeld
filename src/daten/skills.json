@@ -1,0 +1,9 @@
+{
+  "_hinweis": "Startversion: nur diese vier Skills (Briefing Kap. 4).",
+  "skills": [
+    { "id": "holzfaellen", "name": "Holzfällen", "art": "sammeln",     "icon": "🪓", "beschreibung": "Liefert Holz." },
+    { "id": "bergbau",     "name": "Bergbau",    "art": "sammeln",     "icon": "⛏️", "beschreibung": "Liefert Erz." },
+    { "id": "schmieden",   "name": "Schmieden",  "art": "verarbeiten", "icon": "🔨", "beschreibung": "Erz wird zu Waffen und Rüstung." },
+    { "id": "kampf",       "name": "Kampf",      "art": "kampf",       "icon": "⚔️", "beschreibung": "Verbraucht Ausrüstung, liefert Beute und Erfahrung." }
+  ]
+}
