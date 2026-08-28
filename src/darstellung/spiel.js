@@ -541,10 +541,9 @@ function zeichneWelt(jetzt) {
     ents.push({ d: k.x + k.y, f: () => {
       const p = iso(k.x, k.y);
       const z = knotenZustand(k);
-      if (z.ab) {                                   // erschöpft + Respawn-Ring
-        const anteil = z.dauer ? 1 - Math.max(0, z.ab - Date.now()) / z.dauer : 0;
-        if (k.typ === "espe") { stumpf(p.x, p.y); ring(p.x, p.y - 4, 10, anteil, "#7fb4d4"); }
-        else { G.erzAder(ctx, p.x, p.y, k.typ, false); ring(p.x, p.y - 12, 11, anteil, "#7fb4d4"); } // Fels bleibt, Erz weg
+      if (z.ab) {                                   // erschöpft: Erz weg, Ader kehrt nach Ablauf von selbst zurück
+        if (k.typ === "espe") stumpf(p.x, p.y);
+        else G.erzAder(ctx, p.x, p.y, k.typ, false); // Fels bleibt, Erz weg
       } else {
         if (k.typ === "espe") G.baumLaub(ctx, p.x, p.y); else G.erzAder(ctx, p.x, p.y, k.typ);
         if (abbau && abbau.knoten === k) {
