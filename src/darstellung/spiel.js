@@ -1,6 +1,7 @@
-// Darstellungsschicht: Canvas-Karte, Figurbewegung (A*), Abbau und Kampf.
-// Nutzt ausschließlich die reine Logik aus /logik und die Daten aus /daten.
-// Regel 1 (Briefing): hier lebt ALLE Darstellung, die Logik weiß nichts davon.
+// Darstellungsschicht: ISOMETRISCHE Karte (3/4-Ansicht wie die Stilreferenz),
+// Figurbewegung (A*), Abbau und rundenbasierter Kampf.
+// Nutzt ausschließlich reine Logik aus /logik und Daten aus /daten (Briefing-Regel 1).
+// Grafik sind Platzhalter (Formen/Emoji) – später durch isometrisches Pixelart-Pack ersetzbar.
 
 import { SpielerDaten } from "../logik/spielerdaten.js";
 import { fortschritt } from "../logik/levelkurve.js";
@@ -10,7 +11,7 @@ import * as Weg from "../logik/wegfindung.js";
 import * as Kampf from "../logik/kampf.js";
 
 const SPEICHER = "skaldenfeld-spielstand";
-const TEMPO = 150; // Pixel pro Sekunde
+const TEMPO_KACHELN = 3.0;             // Bewegungstempo in Kacheln pro Sekunde
 
 // --- Daten laden ---
 async function ladeJson(pfad) {
@@ -18,7 +19,6 @@ async function ladeJson(pfad) {
   if (!r.ok) throw new Error(`Konnte ${pfad} nicht laden`);
   return r.json();
 }
-
 const [karte, ressourcen, gegenstaende, skillsDef, monsterDef] = await Promise.all([
   ladeJson("./src/daten/karte.json"),
   ladeJson("./src/daten/ressourcen.json"),
@@ -27,46 +27,53 @@ const [karte, ressourcen, gegenstaende, skillsDef, monsterDef] = await Promise.a
   ladeJson("./src/daten/monster.json"),
 ]);
 
-const KACHEL = karte.kachel;
+// --- Isometrische Maße ---
+const TW = 64, TH = 32;            // Kachelbreite/-höhe (2:1-Diamant)
+const HW = TW / 2, HH = TH / 2;
+const originX = karte.hoehe * HW;  // damit die linkeste Kachel ins Bild passt
+const originY = 72;                // Kopfraum für hohe Gebäude
+
+// tile -> Bildschirm (Mittelpunkt der Boden-Raute)
+function iso(tx, ty) {
+  return { x: originX + (tx - ty) * HW, y: originY + (tx + ty) * HH };
+}
+// Bildschirm -> tile (gerundet)
+function zuTile(mx, my) {
+  const a = (mx - originX) / HW;
+  const b = (my - originY) / HH;
+  return { x: Math.round((a + b) / 2), y: Math.round((b - a) / 2) };
+}
 
 // --- Spielstand ---
 function laden() {
-  try {
-    const roh = localStorage.getItem(SPEICHER);
-    if (!roh) return null;
-    return JSON.parse(roh);
-  } catch { return null; }
+  try { const r = localStorage.getItem(SPEICHER); return r ? JSON.parse(r) : null; }
+  catch { return null; }
 }
 function speichern() {
-  const stand = { spieler: spieler.toJSON(), tile: { ...spielerTile } };
-  localStorage.setItem(SPEICHER, JSON.stringify(stand));
+  localStorage.setItem(SPEICHER, JSON.stringify({ spieler: spieler.toJSON(), tile: { ...spielerTile } }));
 }
-
 const gespeichert = laden();
 const spieler = SpielerDaten.fromJSON(gespeichert?.spieler);
 const spielerTile = gespeichert?.tile ?? { ...karte.start };
 
+// Gesperrte Felder (Gebäude) für die Wegfindung.
+const gesperrt = new Set((karte.objekte ?? []).map((o) => `${o.x},${o.y}`));
+
 // --- Canvas ---
 const cv = document.getElementById("karte");
 const ctx = cv.getContext("2d");
-cv.width = karte.breite * KACHEL;
-cv.height = karte.hoehe * KACHEL;
+cv.width = (karte.breite + karte.hoehe) * HW;
+cv.height = (karte.breite + karte.hoehe) * HH + originY + 48;
 
-// --- Figurzustand ---
-const figur = {
-  px: spielerTile.x * KACHEL + KACHEL / 2,
-  py: spielerTile.y * KACHEL + KACHEL / 2,
-  pfad: [],          // Liste kommender Kachel-Wegpunkte
-  pending: null,     // was nach Ankunft passiert: {art:'abbau'|'kampf', ...}
-};
-let abbau = null;    // {knoten, tx, ty, start, dauer}
-let kampf = null;    // Kampfzustand + Animationsfelder
+// --- Figur (Position in Bruchteil-Kacheln für flüssige Iso-Bewegung) ---
+const figur = { fx: spielerTile.x, fy: spielerTile.y, pfad: [], pending: null };
+let abbau = null;   // {knoten, def, start, dauer}
+let kampf = null;
 const logZeilen = [];
 
-// --- Hilfen ---
-const mitte = (t) => t * KACHEL + KACHEL / 2;
 const knotenAuf = (x, y) => karte.knoten.find((k) => k.x === x && k.y === y);
 const gegnerAuf = (x, y) => (karte.gegner ?? []).find((g) => g.x === x && g.y === y);
+const objektAuf = (x, y) => (karte.objekte ?? []).find((o) => o.x === x && o.y === y);
 
 function log(text, klasse = "") {
   logZeilen.unshift({ text, klasse });
@@ -74,46 +81,48 @@ function log(text, klasse = "") {
   zeichnePanel();
 }
 
-// Nächstes begehbares Nachbarfeld eines Ziels, das für die Figur erreichbar ist.
+// Nächstes erreichbare Nachbarfeld eines Ziels (zum Davorstellen).
 function anlaufFeld(zx, zy) {
   const kandidaten = [{ x: zx, y: zy }, { x: zx + 1, y: zy }, { x: zx - 1, y: zy }, { x: zx, y: zy + 1 }, { x: zx, y: zy - 1 }];
-  let bestes = null, besteLaenge = Infinity;
+  let bestes = null, best = Infinity;
   for (const k of kandidaten) {
-    if (!Weg.begehbar(karte.terrain, k.x, k.y)) continue;
-    const w = Weg.findeWeg(karte.terrain, spielerTile, k);
-    if (w.length > 0 && w.length < besteLaenge) { bestes = k; besteLaenge = w.length; }
+    if (!Weg.begehbar(karte.terrain, k.x, k.y, gesperrt)) continue;
+    const w = Weg.findeWeg(karte.terrain, spielerTile, k, gesperrt);
+    if (w.length > 0 && w.length < best) { bestes = k; best = w.length; }
   }
   return bestes;
 }
-
 function laufeZu(ziel) {
-  const w = Weg.findeWeg(karte.terrain, spielerTile, ziel);
+  const w = Weg.findeWeg(karte.terrain, spielerTile, ziel, gesperrt);
   if (w.length === 0) return false;
-  figur.pfad = w.slice(1); // erstes Feld ist der aktuelle Standort
+  figur.pfad = w.slice(1);
   return true;
 }
 
 // --- Eingabe ---
 cv.addEventListener("click", (e) => {
-  if (kampf) return; // während des Kampfes keine Bewegung
+  if (kampf) return;
   const rect = cv.getBoundingClientRect();
   const skala = cv.width / rect.width;
-  const tx = Math.floor(((e.clientX - rect.left) * skala) / KACHEL);
-  const ty = Math.floor(((e.clientY - rect.top) * skala) / KACHEL);
+  const t = zuTile((e.clientX - rect.left) * skala, (e.clientY - rect.top) * skala);
 
   abbau = null;
-  const g = gegnerAuf(tx, ty);
-  const k = knotenAuf(tx, ty);
+  const g = gegnerAuf(t.x, t.y);
+  const k = knotenAuf(t.x, t.y);
+  const o = objektAuf(t.x, t.y);
 
   if (g) {
-    const anlauf = anlaufFeld(tx, ty);
-    if (anlauf && laufeZu(anlauf)) figur.pending = { art: "kampf", gegner: g };
+    const a = anlaufFeld(t.x, t.y);
+    if (a && laufeZu(a)) figur.pending = { art: "kampf", gegner: g };
   } else if (k) {
-    const anlauf = anlaufFeld(tx, ty);
-    if (anlauf && laufeZu(anlauf)) figur.pending = { art: "abbau", knoten: k };
-  } else if (Weg.begehbar(karte.terrain, tx, ty)) {
+    const a = anlaufFeld(t.x, t.y);
+    if (a && laufeZu(a)) figur.pending = { art: "abbau", knoten: k };
+  } else if (o) {
+    const a = anlaufFeld(t.x, t.y);
+    if (a && laufeZu(a)) figur.pending = { art: "objekt", objekt: o };
+  } else if (Weg.begehbar(karte.terrain, t.x, t.y, gesperrt)) {
     figur.pending = null;
-    laufeZu({ x: tx, y: ty });
+    laufeZu({ x: t.x, y: t.y });
   }
 });
 
@@ -124,13 +133,12 @@ document.getElementById("reset").addEventListener("click", () => {
   }
 });
 
-// --- Abbau starten/abschließen ---
+// --- Abbau ---
 function starteAbbau(knoten) {
   const def = ressourcen.knoten[knoten.typ];
   if (!def) return;
   if (spieler.skillLevel(def.skill) < def.skill_ab) {
     log(`${def.name}: braucht ${def.skill} ${def.skill_ab}.`);
-    figur.pending = null;
     return;
   }
   abbau = { knoten, def, start: performance.now(), dauer: def.dauer_ms };
@@ -143,8 +151,7 @@ function schliesseAbbauAb() {
   log(`+${def.menge} ${gdef.name ?? def.ertrag}, +${def.erfahrung} ${def.skill}-XP`, "gut");
   if (e.aufgestiegen) log(`⬆ ${def.skill} ist jetzt Stufe ${e.level_nachher}!`, "auf");
   speichern();
-  // Automatisch weiter abbauen (Kernschleife), bis der Spieler wegklickt.
-  abbau = { ...abbau, start: performance.now() };
+  abbau = { ...abbau, start: performance.now() }; // automatisch weiter abbauen
 }
 
 // --- Kampf ---
@@ -154,19 +161,17 @@ function starteKampf(gegnerFeld) {
   kampf = Kampf.neuerKampf(spieler, mdef, gegenstaende);
   kampf.gegnerFeld = gegnerFeld;
   kampf.naechsteRunde = performance.now() + 700;
-  kampf.stoss = 0;      // Animations-Ausschlag
-  kampf.stossWer = null;
+  kampf.stoss = 0; kampf.stossWer = null;
   log(`⚔ Ein ${mdef.name} stellt sich dir!`, "auf");
 }
 function kampfSchritt(jetzt) {
   if (jetzt < kampf.naechsteRunde) return;
-  const vorherGegnerHp = kampf.gegner_hp;
+  const vorher = kampf.gegner_hp;
   Kampf.angreifen(kampf);
   const letzte = kampf.log[kampf.log.length - 1];
   kampf.stoss = 1;
-  kampf.stossWer = kampf.gegner_hp < vorherGegnerHp && letzte?.wer === "spieler" ? "spieler" : letzte?.wer;
+  kampf.stossWer = kampf.gegner_hp < vorher && letzte?.wer === "spieler" ? "spieler" : letzte?.wer;
   kampf.naechsteRunde = jetzt + 700;
-
   if (kampf.vorbei) {
     if (kampf.sieg) {
       const b = Kampf.beuteVergeben(spieler, kampf.gegner, gegenstaende);
@@ -174,165 +179,223 @@ function kampfSchritt(jetzt) {
       for (const t of b.beute) log(`  Beute: +${t.menge} ${gegenstaende[t.id]?.name ?? t.id}`, "gut");
       if (b.skill_ereignis.aufgestiegen) log(`⬆ Kampf ist jetzt Stufe ${b.skill_ereignis.level_nachher}!`, "auf");
     } else {
-      log(`💀 Du wurdest bezwungen. Ruh dich in Espenhain aus.`);
+      log("💀 Du wurdest bezwungen. Ruh dich in Espenhain aus.");
     }
     speichern();
     setTimeout(() => { kampf = null; zeichnePanel(); }, 1100);
   }
 }
 
-// --- Aktualisierung (dt in Sekunden) ---
+// --- Aktualisierung ---
 function aktualisiere(dt, jetzt) {
   if (kampf) { kampfSchritt(jetzt); return; }
-
-  // Bewegung entlang des Pfades
   if (figur.pfad.length > 0) {
-    const ziel = figur.pfad[0];
-    const zx = mitte(ziel.x), zy = mitte(ziel.y);
-    const dx = zx - figur.px, dy = zy - figur.py;
+    const z = figur.pfad[0];
+    const dx = z.x - figur.fx, dy = z.y - figur.fy;
     const dist = Math.hypot(dx, dy);
-    const schritt = TEMPO * dt;
+    const schritt = TEMPO_KACHELN * dt;
     if (dist <= schritt) {
-      figur.px = zx; figur.py = zy;
-      spielerTile.x = ziel.x; spielerTile.y = ziel.y;
+      figur.fx = z.x; figur.fy = z.y;
+      spielerTile.x = z.x; spielerTile.y = z.y;
       figur.pfad.shift();
       if (figur.pfad.length === 0) ankunft();
     } else {
-      figur.px += (dx / dist) * schritt;
-      figur.py += (dy / dist) * schritt;
+      figur.fx += (dx / dist) * schritt;
+      figur.fy += (dy / dist) * schritt;
     }
     return;
   }
-
-  // Am Ziel: laufender Abbau?
   if (abbau && jetzt - abbau.start >= abbau.dauer) schliesseAbbauAb();
 }
-
 function ankunft() {
-  if (!figur.pending) return;
-  const p = figur.pending;
-  figur.pending = null;
+  const p = figur.pending; figur.pending = null;
+  if (!p) return;
   if (p.art === "abbau") starteAbbau(p.knoten);
   else if (p.art === "kampf") starteKampf(p.gegner);
+  else if (p.art === "objekt") {
+    if (p.objekt.typ === "schmiede") log("⚒ Die Schmiede von Espenhain – hier entsteht bald dein Handwerk.", "auf");
+    else if (p.objekt.typ === "brunnen") log("💧 Der Dorfbrunnen. Frisches Wasser aus den Bergen.");
+    else if (p.objekt.typ === "markt") log("🧺 Ein Marktstand. Handel kommt später.");
+    else log("🏠 Ein Haus von Espenhain.");
+  }
 }
 
-// --- Zeichnen der Karte ---
-const FARBE = { 0: "#3a4a2a", 1: "#2f4024", 2: "#4a4a52", 3: "#274a5e" };
-function zeichneKarte(jetzt) {
+// ===== ZEICHNEN =====
+const BODEN = { 0: "#5b7a3a", 1: "#4a6b30", 2: "#6b6b73", 3: "#2f6076", 4: "#8f7f5e" };
+const BODEN_KANTE = { 0: "#48632e", 1: "#3a5626", 2: "#54545c", 3: "#264e60", 4: "#75664a" };
+
+function raute(cx, cy, fill, stroke) {
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - HH);
+  ctx.lineTo(cx + HW, cy);
+  ctx.lineTo(cx, cy + HH);
+  ctx.lineTo(cx - HW, cy);
+  ctx.closePath();
+  ctx.fillStyle = fill; ctx.fill();
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+}
+
+function zeichneBoden() {
   for (let y = 0; y < karte.hoehe; y++) {
     for (let x = 0; x < karte.breite; x++) {
       const t = karte.terrain[y][x];
-      ctx.fillStyle = FARBE[t] ?? "#000";
-      ctx.fillRect(x * KACHEL, y * KACHEL, KACHEL, KACHEL);
-      ctx.strokeStyle = "rgba(0,0,0,.18)";
-      ctx.strokeRect(x * KACHEL + .5, y * KACHEL + .5, KACHEL, KACHEL);
-      if (t === 1) zeichneEmoji("🌲", x, y, 26, .9);
-      if (t === 2) zeichneEmoji("⛰️", x, y, 24, .8);
+      const p = iso(x, y);
+      raute(p.x, p.y, BODEN[t] ?? "#000", BODEN_KANTE[t] ?? "#000");
     }
   }
-  // Rohstoffknoten
-  for (const k of karte.knoten) {
-    const def = ressourcen.knoten[k.typ];
-    zeichneEmoji(def?.icon ?? "❓", k.x, k.y, 26, 1);
-  }
-  // Gegner
-  for (const g of karte.gegner ?? []) {
-    if (kampf && kampf.gegnerFeld === g) continue;
-    const mdef = monsterDef.monster[g.typ];
-    zeichneEmoji(mdef?.icon ?? "❓", g.x, g.y, 26, 1);
-  }
-  // laufender Abbau: Fortschrittsring am Knoten
-  if (abbau) {
-    const anteil = Math.min(1, (jetzt - abbau.start) / abbau.dauer);
-    ring(mitte(abbau.knoten.x), mitte(abbau.knoten.y) - 4, 16, anteil, "#68c258");
-  }
 }
 
-function zeichneEmoji(z, tx, ty, groesse, alpha = 1) {
-  ctx.save();
-  ctx.globalAlpha = alpha;
+// Isometrischer Quader mit Satteldach – Platzhalter für ein Gebäude.
+function isoGebaeude(cx, cy, h, wandL, wandR, dach, dachH) {
+  const gTop = { x: cx, y: cy - HH }, gRight = { x: cx + HW, y: cy },
+        gBot = { x: cx, y: cy + HH }, gLeft = { x: cx - HW, y: cy };
+  const tTop = { x: gTop.x, y: gTop.y - h }, tRight = { x: gRight.x, y: gRight.y - h },
+        tBot = { x: gBot.x, y: gBot.y - h }, tLeft = { x: gLeft.x, y: gLeft.y - h };
+  const poly = (pts, f) => { ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); ctx.closePath();
+    ctx.fillStyle = f; ctx.fill(); ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = 1; ctx.stroke(); };
+  // Bodenschatten
+  ctx.save(); ctx.globalAlpha = .25; raute(cx, cy + 4, "#000", null); ctx.restore();
+  poly([gLeft, gBot, tBot, tLeft], wandL);            // linke Wand
+  poly([gBot, gRight, tRight, tBot], wandR);           // rechte Wand
+  if (dachH > 0) {
+    const apex = { x: cx, y: cy - h - dachH };
+    poly([tLeft, tBot, apex], dach);                   // Dach vorn-links
+    poly([tBot, tRight, apex], shade(dach, -18));      // Dach vorn-rechts
+    poly([tTop, tLeft, apex], shade(dach, 12));        // Dach hinten (leicht sichtbar)
+  } else {
+    poly([tTop, tRight, tBot, tLeft], dach);           // flaches Dach/Plane
+  }
+}
+function shade(hex, d) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.max(0, Math.min(255, (n >> 16) + d));
+  const g = Math.max(0, Math.min(255, ((n >> 8) & 255) + d));
+  const b = Math.max(0, Math.min(255, (n & 255) + d));
+  return `rgb(${r},${g},${b})`;
+}
+
+function emoji(z, cx, cy, groesse, lift = 0) {
   ctx.font = `${groesse}px serif`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(z, mitte(tx), mitte(ty) + 1);
-  ctx.restore();
+  ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  ctx.fillText(z, cx, cy - lift);
 }
-
 function ring(cx, cy, r, anteil, farbe) {
-  ctx.save();
-  ctx.lineWidth = 4;
+  ctx.save(); ctx.lineWidth = 4;
   ctx.strokeStyle = "rgba(0,0,0,.5)";
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
   ctx.strokeStyle = farbe;
   ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + anteil * Math.PI * 2); ctx.stroke();
   ctx.restore();
 }
-
-function zeichneFigur() {
-  // Schatten
-  ctx.fillStyle = "rgba(0,0,0,.35)";
-  ctx.beginPath(); ctx.ellipse(figur.px, figur.py + 12, 12, 5, 0, 0, Math.PI * 2); ctx.fill();
-  // Körper
-  ctx.font = "28px serif";
-  ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.fillText("🧑‍🌾", figur.px, figur.py);
+function rauch(cx, cy, jetzt) {
+  ctx.save();
+  for (let i = 0; i < 4; i++) {
+    const t = ((jetzt / 900) + i * 0.25) % 1;
+    ctx.globalAlpha = (1 - t) * 0.4;
+    ctx.fillStyle = "#c9c2b6";
+    ctx.beginPath(); ctx.arc(cx + Math.sin(t * 6 + i) * 4, cy - t * 34, 4 + t * 5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
 }
 
+function zeichneObjekt(o, jetzt) {
+  const p = iso(o.x, o.y);
+  if (o.typ === "haus") {
+    isoGebaeude(p.x, p.y, 30, "#b8a079", "#93794f", "#8a4a34", 20);
+  } else if (o.typ === "schmiede") {
+    isoGebaeude(p.x, p.y, 26, "#8a8a92", "#6d6d76", "#3a2f2a", 16);
+    rauch(p.x + 8, p.y - 40, jetzt);
+    emoji("🔥", p.x - 2, p.y - 8, 16);
+  } else if (o.typ === "markt") {
+    isoGebaeude(p.x, p.y, 12, "#7a5a3a", "#5f4630", "#c85a4a", 0);
+    emoji("🧺", p.x, p.y - 6, 16);
+  } else if (o.typ === "brunnen") {
+    isoGebaeude(p.x, p.y, 10, "#8a8a92", "#6d6d76", "#2f6076", 0);
+    emoji("💧", p.x, p.y - 8, 14);
+  }
+}
+
+function zeichneFigur() {
+  const p = iso(figur.fx, figur.fy);
+  ctx.save(); ctx.globalAlpha = .3; ctx.fillStyle = "#000";
+  ctx.beginPath(); ctx.ellipse(p.x, p.y, 10, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  emoji("🧑‍🌾", p.x, p.y + 4, 30, 14);
+}
+
+// Alle stehenden Objekte tiefensortiert zeichnen (hinten zuerst).
+function zeichneWelt(jetzt) {
+  const ents = [];
+  for (let y = 0; y < karte.hoehe; y++) {
+    for (let x = 0; x < karte.breite; x++) {
+      const t = karte.terrain[y][x];
+      if (knotenAuf(x, y) || objektAuf(x, y)) continue; // Boden bleibt, Objekt zeichnet extra
+      if (t === 1) ents.push({ d: x + y, f: () => { const p = iso(x, y); emoji("🌲", p.x, p.y + 2, 28, 12); } });
+      if (t === 2) ents.push({ d: x + y, f: () => { const p = iso(x, y); emoji("⛰️", p.x, p.y + 2, 30, 8); } });
+    }
+  }
+  for (const k of karte.knoten) {
+    const def = ressourcen.knoten[k.typ];
+    ents.push({ d: k.x + k.y, f: () => {
+      const p = iso(k.x, k.y);
+      emoji(def?.icon ?? "❓", p.x, p.y + 2, 28, 12);
+      if (abbau && abbau.knoten === k) {
+        const anteil = Math.min(1, (jetzt - abbau.start) / abbau.dauer);
+        ring(p.x, p.y - 20, 14, anteil, "#68c258");
+      }
+    } });
+  }
+  for (const o of karte.objekte ?? []) ents.push({ d: o.x + o.y, f: () => zeichneObjekt(o, jetzt) });
+  for (const g of karte.gegner ?? []) {
+    if (kampf && kampf.gegnerFeld === g) continue;
+    const mdef = monsterDef.monster[g.typ];
+    ents.push({ d: g.x + g.y, f: () => { const p = iso(g.x, g.y); emoji(mdef?.icon ?? "❓", p.x, p.y + 2, 26, 10); } });
+  }
+  ents.push({ d: figur.fx + figur.fy + 0.01, f: zeichneFigur });
+
+  ents.sort((a, b) => a.d - b.d);
+  for (const e of ents) e.f();
+}
+
+// --- Kampf-Overlay (2D, unabhängig von der Iso-Karte) ---
 function zeichneKampf(jetzt) {
-  // abklingender Stoß
   kampf.stoss = Math.max(0, kampf.stoss - 0.06);
   const versatz = kampf.stoss * 14;
-  ctx.fillStyle = "rgba(10,8,6,.72)";
-  ctx.fillRect(0, 0, cv.width, cv.height);
-
+  ctx.fillStyle = "rgba(10,8,6,.75)"; ctx.fillRect(0, 0, cv.width, cv.height);
   const gy = cv.height / 2;
-  const sx = cv.width * 0.30 + (kampf.stossWer === "spieler" ? versatz : 0);
-  const gx = cv.width * 0.70 - (kampf.stossWer === "gegner" ? versatz : 0);
-
-  // Spieler
-  zeichneKaempfer("🧑‍🌾", sx, gy, kampf.spieler_hp, kampf.spieler_max, "Du", "#e05a4a");
-  // Gegner
-  zeichneKaempfer(kampf.gegner.icon ?? "👹", gx, gy, kampf.gegner_hp, kampf.gegner_max, kampf.gegner.name, "#e05a4a");
-
-  // Trefferblitz
+  const sx = cv.width * 0.32 + (kampf.stossWer === "spieler" ? versatz : 0);
+  const gx = cv.width * 0.68 - (kampf.stossWer === "gegner" ? versatz : 0);
+  kaempfer("🧑‍🌾", sx, gy, kampf.spieler_hp, kampf.spieler_max, "Du", "#e05a4a");
+  kaempfer(kampf.gegner.icon ?? "👹", gx, gy, kampf.gegner_hp, kampf.gegner_max, kampf.gegner.name, "#e05a4a");
   if (kampf.stoss > 0.5 && kampf.stossWer) {
     const tx = kampf.stossWer === "spieler" ? gx : sx;
     ctx.fillStyle = `rgba(255,157,60,${kampf.stoss})`;
-    zeichneEmojiAbs("💥", tx, gy - 30, 26);
+    emoji("💥", tx, gy - 24, 30);
   }
 }
-function zeichneKaempfer(icon, x, y, hp, max, name, farbe) {
-  zeichneEmojiAbs(icon, x, y, 54);
-  const bw = 90, bh = 9, bx = x - bw / 2, by = y - 52;
+function kaempfer(icon, x, y, hp, max, name, farbe) {
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = "54px serif"; ctx.fillText(icon, x, y);
+  const bw = 100, bh = 10, bx = x - bw / 2, by = y - 56;
   ctx.fillStyle = "#100d0b"; ctx.fillRect(bx, by, bw, bh);
   ctx.fillStyle = farbe; ctx.fillRect(bx, by, bw * Math.max(0, hp / max), bh);
   ctx.strokeStyle = "#000"; ctx.strokeRect(bx + .5, by + .5, bw, bh);
-  ctx.fillStyle = "#f0e7d6"; ctx.font = "bold 12px Nunito"; ctx.textAlign = "center";
-  ctx.fillText(`${name}  ${Math.max(0, hp)}/${max}`, x, by - 6);
-}
-function zeichneEmojiAbs(z, x, y, groesse) {
-  ctx.font = `${groesse}px serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.fillText(z, x, y);
+  ctx.fillStyle = "#f0e7d6"; ctx.font = "bold 12px Nunito";
+  ctx.fillText(`${name}  ${Math.max(0, hp)}/${max}`, x, by - 8);
 }
 
-// --- Panel (Skills, Inventar, Log) ---
+// --- Panel ---
 function zeichnePanel() {
-  const skillsEl = document.getElementById("skills");
-  skillsEl.innerHTML = skillsDef.skills.map((s) => {
+  document.getElementById("skills").innerHTML = skillsDef.skills.map((s) => {
     const f = fortschritt(spieler.skillErfahrung(s.id));
-    const prozent = Math.round(f.anteil * 100);
-    return `<div class="skill">
-      <div class="sic">${s.icon}</div>
-      <div class="body">
-        <div class="zeile"><span>${s.name}</span><span class="lv">Stufe ${f.level}</span></div>
-        <div class="bar"><i style="width:${prozent}%"></i></div>
-      </div></div>`;
+    return `<div class="skill"><div class="sic">${s.icon}</div><div class="body">
+      <div class="zeile"><span>${s.name}</span><span class="lv">Stufe ${f.level}</span></div>
+      <div class="bar"><i style="width:${Math.round(f.anteil * 100)}%"></i></div></div></div>`;
   }).join("");
 
-  const invEl = document.getElementById("inventar");
   const slots = [...spieler.inventar];
   while (slots.length < 8) slots.push(null);
-  invEl.innerHTML = slots.map((e) => {
+  document.getElementById("inventar").innerHTML = slots.map((e) => {
     if (!e) return `<div class="slot leer"></div>`;
     const d = gegenstaende[e.id] ?? {};
     return `<div class="slot" title="${d.name ?? e.id}">${d.icon ?? "❔"}<span class="mng">${e.menge}</span></div>`;
@@ -349,8 +412,8 @@ function schleife(jetzt) {
   letzte = jetzt;
   aktualisiere(dt, jetzt);
   ctx.clearRect(0, 0, cv.width, cv.height);
-  zeichneKarte(jetzt);
-  zeichneFigur();
+  zeichneBoden();
+  zeichneWelt(jetzt);
   if (kampf) zeichneKampf(jetzt);
   requestAnimationFrame(schleife);
 }

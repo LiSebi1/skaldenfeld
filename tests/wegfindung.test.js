@@ -36,3 +36,15 @@ test("Kein Weg auf ein gesperrtes Zielfeld", () => {
 test("Ziel = Start liefert einen Ein-Feld-Pfad", () => {
   gleich(findeWeg(terrain, { x: 2, y: 2 }, { x: 2, y: 2 }), [{ x: 2, y: 2 }]);
 });
+
+test("Weg/Pflaster (4) ist begehbar", () => {
+  const t = [[0, 4, 0]];
+  wahr(begehbar(t, 1, 0));
+});
+
+test("gesperrte Felder (z. B. Gebäude) blockieren den Weg", () => {
+  const frei = [[0, 0, 0]];
+  const gesperrt = new Set(["1,0"]);
+  gleich(findeWeg(frei, { x: 0, y: 0 }, { x: 2, y: 0 }, gesperrt), []); // Mauer in der Mitte
+  wahr(!begehbar(frei, 1, 0, gesperrt));
+});

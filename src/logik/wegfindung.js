@@ -1,16 +1,20 @@
 // A*-Wegfindung auf der Kachelkarte. Reine Logik, kennt keine Darstellung.
 // Begehbar sind nur Gras (0) und Wald (1); Fels (2) und Wasser (3) sind gesperrt.
 
-export function begehbar(terrain, x, y) {
+// Begehbar sind Gras (0), Wald (1) und Weg/Pflaster (4). gesperrt ist ein optionales
+// Set mit "x,y"-Schlüsseln (z. B. Felder, auf denen ein Gebäude steht).
+export function begehbar(terrain, x, y, gesperrt = null) {
   if (y < 0 || y >= terrain.length) return false;
   if (x < 0 || x >= terrain[y].length) return false;
-  return terrain[y][x] === 0 || terrain[y][x] === 1;
+  if (gesperrt && gesperrt.has(`${x},${y}`)) return false;
+  const t = terrain[y][x];
+  return t === 0 || t === 1 || t === 4;
 }
 
 // Findet den kürzesten Pfad von {x,y} start zu ziel (4er-Nachbarschaft).
 // Liefert eine Liste von Feldern inkl. Start und Ziel, oder [] wenn kein Weg existiert.
-export function findeWeg(terrain, start, ziel) {
-  if (!begehbar(terrain, ziel.x, ziel.y)) return [];
+export function findeWeg(terrain, start, ziel, gesperrt = null) {
+  if (!begehbar(terrain, ziel.x, ziel.y, gesperrt)) return [];
   if (start.x === ziel.x && start.y === ziel.y) return [{ ...start }];
 
   const key = (x, y) => `${x},${y}`;
@@ -40,7 +44,7 @@ export function findeWeg(terrain, start, ziel) {
 
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = akt.x + dx, ny = akt.y + dy;
-      if (!begehbar(terrain, nx, ny)) continue;
+      if (!begehbar(terrain, nx, ny, gesperrt)) continue;
       const g = akt.g + 1;
       const nk = key(nx, ny);
       if (bestesG.has(nk) && bestesG.get(nk) <= g) continue;
