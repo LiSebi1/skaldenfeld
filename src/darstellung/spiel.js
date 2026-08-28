@@ -242,6 +242,26 @@ const menuBtn = document.getElementById("menu");
 const seiteEl = document.getElementById("seite");
 if (menuBtn && seiteEl) menuBtn.addEventListener("click", () => seiteEl.classList.toggle("offen"));
 
+// Bottom-Sheet am Handy: Griff antippen oder runterziehen zum Schließen.
+const griff = document.querySelector(".griff");
+if (griff && seiteEl) {
+  let startY = null;
+  griff.addEventListener("touchstart", (e) => { startY = e.touches[0].clientY; seiteEl.style.transition = "none"; }, { passive: true });
+  griff.addEventListener("touchmove", (e) => {
+    if (startY == null) return;
+    const dy = Math.max(0, e.touches[0].clientY - startY);
+    seiteEl.style.transform = `translateY(${dy}px)`;
+  }, { passive: true });
+  griff.addEventListener("touchend", (e) => {
+    if (startY == null) return;
+    const dy = e.changedTouches[0].clientY - startY;
+    seiteEl.style.transition = ""; seiteEl.style.transform = "";
+    if (dy > 50) seiteEl.classList.remove("offen");   // weit genug gezogen -> schließen
+    startY = null;
+  });
+  griff.addEventListener("click", () => seiteEl.classList.remove("offen"));
+}
+
 document.getElementById("reset").addEventListener("click", () => {
   if (confirm("Spielstand wirklich löschen und neu beginnen?")) {
     localStorage.removeItem(SPEICHER);
