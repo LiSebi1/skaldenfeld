@@ -25,4 +25,14 @@ test("fromJSON mit leerem Objekt liefert sinnvolle Standardwerte", () => {
   const s = SpielerDaten.fromJSON(null);
   gleich(s.position, "espenhain");
   wahr(Array.isArray(s.inventar));
+  gleich(s.knoten, {});
+});
+
+test("Knoten-Abbaustand (rest/respawn) wird mitgespeichert", () => {
+  const s = new SpielerDaten();
+  s.knoten["10,11"] = { rest: 0, ab: 1234567, dauer: 30000 };
+  s.knoten["8,3"] = { rest: 3 };
+  const zurueck = SpielerDaten.fromJSON(JSON.parse(JSON.stringify(s.toJSON())));
+  gleich(zurueck.knoten["10,11"], { rest: 0, ab: 1234567, dauer: 30000 });
+  gleich(zurueck.knoten["8,3"].rest, 3);
 });

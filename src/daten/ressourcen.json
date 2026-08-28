@@ -1,21 +1,25 @@
 {
-  "_hinweis": "Rohstoffknoten in der Welt. Anklicken -> Timer -> Ertrag + Erfahrung im passenden Skill.",
+  "_hinweis": "Rohstoffknoten. Anklicken -> Timer -> Ertrag + XP. vorkommen = wie oft abbaubar bis erschöpft; respawn_ms = Wartezeit bis wieder da (mit etwas Zufall). Schwächer/häufiger = kürzerer respawn.",
   "knoten": {
     "espe": {
       "name": "Espe", "icon": "🌳", "skill": "holzfaellen", "skill_ab": 1,
-      "dauer_ms": 3000, "ertrag": "holz", "menge": 1, "erfahrung": 15
+      "dauer_ms": 3000, "ertrag": "holz", "menge": 1, "erfahrung": 15,
+      "vorkommen": 5, "respawn_ms": 8000
     },
     "kupferader": {
       "name": "Kupferader", "icon": "🪨", "skill": "bergbau", "skill_ab": 1,
-      "dauer_ms": 3000, "ertrag": "kupfererz", "menge": 1, "erfahrung": 18
+      "dauer_ms": 3000, "ertrag": "kupfererz", "menge": 1, "erfahrung": 18,
+      "vorkommen": 5, "respawn_ms": 12000
     },
     "zinnader": {
       "name": "Zinnader", "icon": "🪨", "skill": "bergbau", "skill_ab": 5,
-      "dauer_ms": 3500, "ertrag": "zinnerz", "menge": 1, "erfahrung": 22
+      "dauer_ms": 3500, "ertrag": "zinnerz", "menge": 1, "erfahrung": 22,
+      "vorkommen": 4, "respawn_ms": 20000
     },
     "eisenader": {
       "name": "Eisenader", "icon": "⛰️", "skill": "bergbau", "skill_ab": 15,
-      "dauer_ms": 4500, "ertrag": "eisenerz", "menge": 1, "erfahrung": 35
+      "dauer_ms": 4500, "ertrag": "eisenerz", "menge": 1, "erfahrung": 35,
+      "vorkommen": 3, "respawn_ms": 35000
     }
   }
 }

@@ -16,6 +16,9 @@ export class SpielerDaten {
     this.quests = {};
     // ausruestung: { waffe: "kupferschwert" }
     this.ausruestung = {};
+    // knoten: veränderlicher Abbau-/Respawn-Stand je Knoten, z.B.
+    // { "10,11": { rest: 3 } }  oder erschöpft: { "10,11": { ab: <ms>, dauer: <ms> } }
+    this.knoten = {};
   }
 
   // Aktuelles Level eines Skills (aus der Erfahrung abgeleitet).
@@ -38,6 +41,7 @@ export class SpielerDaten {
       position: this.position,
       quests: this.quests,
       ausruestung: this.ausruestung,
+      knoten: this.knoten,
     };
   }
 
@@ -49,6 +53,7 @@ export class SpielerDaten {
     s.position = obj.position ?? "espenhain";
     s.quests = obj.quests ?? {};
     s.ausruestung = obj.ausruestung ?? {};
+    s.knoten = obj.knoten ?? {};
     return s;
   }
 }

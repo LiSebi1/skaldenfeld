@@ -152,6 +152,21 @@ const knotenAuf = (x, y) => karte.knoten.find((k) => k.x === x && k.y === y);
 const gegnerAuf = (x, y) => (karte.gegner ?? []).find((g) => g.x === x && g.y === y);
 const objektAuf = (x, y) => (karte.objekte ?? []).find((o) => o.x === x && o.y === y);
 
+// --- Knoten-Abbau/Respawn ---
+const kkey = (k) => `${k.x},${k.y}`;
+function respawnMs(def) { return Math.round((def.respawn_ms ?? 15000) * (0.8 + Math.random() * 0.4)); }
+// Liefert den (veränderlichen) Zustand eines Knotens; setzt bei abgelaufenem Respawn zurück.
+function knotenZustand(k) {
+  const def = ressourcen.knoten[k.typ];
+  const max = def?.vorkommen ?? 3;
+  const key = kkey(k);
+  let e = spieler.knoten[key];
+  if (!e) { e = { rest: max }; spieler.knoten[key] = e; }
+  if (e.ab && Date.now() >= e.ab) { delete e.ab; delete e.dauer; e.rest = max; speichern(); }
+  return e;
+}
+function knotenVerfuegbar(k) { const e = knotenZustand(k); return !e.ab && e.rest > 0; }
+
 function log(text, klasse = "") {
   logZeilen.unshift({ text, klasse });
   if (logZeilen.length > 40) logZeilen.pop();
@@ -193,8 +208,12 @@ cv.addEventListener("click", (e) => {
     const a = anlaufFeld(t.x, t.y);
     if (a && laufeZu(a)) figur.pending = { art: "kampf", gegner: g };
   } else if (k) {
-    const a = anlaufFeld(t.x, t.y);
-    if (a && laufeZu(a)) figur.pending = { art: "abbau", knoten: k };
+    if (!knotenVerfuegbar(k)) {
+      log(`${ressourcen.knoten[k.typ]?.name ?? "Vorkommen"} ist erschöpft – kommt bald wieder.`);
+    } else {
+      const a = anlaufFeld(t.x, t.y);
+      if (a && laufeZu(a)) figur.pending = { art: "abbau", knoten: k };
+    }
   } else if (o) {
     const a = anlaufFeld(t.x, t.y);
     if (a && laufeZu(a)) figur.pending = { art: "objekt", objekt: o };
@@ -316,17 +335,28 @@ function starteAbbau(knoten) {
     log(`${def.name}: braucht ${def.skill} ${def.skill_ab}.`);
     return;
   }
+  if (!knotenVerfuegbar(knoten)) { log(`${def.name} ist erschöpft – kommt bald wieder.`); return; }
   abbau = { knoten, def, start: performance.now(), dauer: def.dauer_ms };
 }
 function schliesseAbbauAb() {
-  const { def } = abbau;
+  const { def, knoten } = abbau;
   const gdef = gegenstaende[def.ertrag] ?? {};
   Inv.hinzufuegen(spieler.inventar, def.ertrag, def.menge, gdef.stapelbar ?? true);
   const e = erfahrungGeben(spieler, def.skill, def.erfahrung);
   log(`+${def.menge} ${gdef.name ?? def.ertrag}, +${def.erfahrung} ${def.skill}-XP`, "gut");
   if (e.aufgestiegen) log(`⬆ ${def.skill} ist jetzt Stufe ${e.level_nachher}!`, "auf");
+
+  const z = knotenZustand(knoten);
+  z.rest -= 1;
+  if (z.rest <= 0) {                         // erschöpft -> Respawn planen, Abbau stoppen
+    const d = respawnMs(def);
+    z.rest = 0; z.ab = Date.now() + d; z.dauer = d;
+    abbau = null;
+    log(`${def.name} ist abgebaut – kommt in ~${Math.round(d / 1000)}s wieder.`);
+  } else {
+    abbau = { ...abbau, start: performance.now() }; // automatisch weiter abbauen
+  }
   speichern();
-  abbau = { ...abbau, start: performance.now() }; // automatisch weiter abbauen
 }
 
 // --- Kampf ---
@@ -468,6 +498,20 @@ function emoji(z, cx, cy, groesse, lift = 0) {
   ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
   ctx.fillText(z, cx, cy - lift);
 }
+function stumpf(cx, cy) {
+  ctx.save(); ctx.globalAlpha = .32; ctx.fillStyle = "#0d1009";
+  ctx.beginPath(); ctx.ellipse(cx, cy + 3, 8, 4, 0, 0, 7); ctx.fill(); ctx.restore();
+  ctx.fillStyle = "#5a3c22"; ctx.beginPath(); ctx.ellipse(cx, cy, 6, 3, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#8a6a3a"; ctx.beginPath(); ctx.ellipse(cx, cy - 2, 6, 3, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = "#5a3c22"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy - 2, 2.3, 0, 7); ctx.stroke();
+}
+function geroell(cx, cy) {
+  ctx.save(); ctx.globalAlpha = .32; ctx.fillStyle = "#0d1009";
+  ctx.beginPath(); ctx.ellipse(cx, cy + 3, 9, 4, 0, 0, 7); ctx.fill(); ctx.restore();
+  ctx.fillStyle = "#5c5c66";
+  for (const [ox, oy, r] of [[-4, 1, 3], [3, 2, 3.6], [0, -1, 2.6]]) { ctx.beginPath(); ctx.arc(cx + ox, cy + oy, r, 0, 7); ctx.fill(); }
+  ctx.fillStyle = "#727280"; ctx.beginPath(); ctx.arc(cx - 4, cy, 1.4, 0, 7); ctx.fill();
+}
 function ring(cx, cy, r, anteil, farbe) {
   ctx.save(); ctx.lineWidth = 4;
   ctx.strokeStyle = "rgba(0,0,0,.5)";
@@ -503,11 +547,17 @@ function zeichneWelt(jetzt) {
   for (const k of karte.knoten) {
     ents.push({ d: k.x + k.y, f: () => {
       const p = iso(k.x, k.y);
-      if (k.typ === "espe") G.baumLaub(ctx, p.x, p.y);
-      else G.erzAder(ctx, p.x, p.y, k.typ);
-      if (abbau && abbau.knoten === k) {
-        const anteil = Math.min(1, (jetzt - abbau.start) / abbau.dauer);
-        ring(p.x, p.y - 22, 14, anteil, "#68c258");
+      const z = knotenZustand(k);
+      if (z.ab) {                                   // erschöpft: Stumpf/Geröll + Respawn-Ring
+        if (k.typ === "espe") stumpf(p.x, p.y); else geroell(p.x, p.y);
+        const anteil = z.dauer ? 1 - Math.max(0, z.ab - Date.now()) / z.dauer : 0;
+        ring(p.x, p.y - 4, 10, anteil, "#7fb4d4");
+      } else {
+        if (k.typ === "espe") G.baumLaub(ctx, p.x, p.y); else G.erzAder(ctx, p.x, p.y, k.typ);
+        if (abbau && abbau.knoten === k) {
+          const anteil = Math.min(1, (jetzt - abbau.start) / abbau.dauer);
+          ring(p.x, p.y - 22, 14, anteil, "#68c258");
+        }
       }
     } });
   }
