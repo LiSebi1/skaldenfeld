@@ -558,6 +558,18 @@ function stumpf(cx, cy) {
   ctx.fillStyle = "#8a6a3a"; ctx.beginPath(); ctx.ellipse(cx, cy - 2, 6, 3, 0, 0, 7); ctx.fill();
   ctx.strokeStyle = "#5a3c22"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy - 2, 2.3, 0, 7); ctx.stroke();
 }
+// Interaktions-"Blase" unter anklickbaren Objekten (dezent pulsierend).
+function blase(cx, cy, rx = 18, ry = 9, farbe = "#e6bc52") {
+  const puls = 0.5 + Math.abs(Math.sin(Date.now() / 1200)) * 0.5;
+  ctx.save();
+  ctx.globalAlpha = 0.08 + puls * 0.05;
+  ctx.fillStyle = farbe;
+  ctx.beginPath(); ctx.ellipse(cx, cy + 2, rx, ry, 0, 0, 7); ctx.fill();
+  ctx.globalAlpha = 0.30 + puls * 0.22;
+  ctx.strokeStyle = farbe; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.ellipse(cx, cy + 2, rx, ry, 0, 0, 7); ctx.stroke();
+  ctx.restore();
+}
 function ring(cx, cy, r, anteil, farbe) {
   ctx.save(); ctx.lineWidth = 4;
   ctx.strokeStyle = "rgba(0,0,0,.5)";
@@ -598,6 +610,7 @@ function zeichneWelt(jetzt) {
         if (k.typ === "espe") stumpf(p.x, p.y);
         else G.erzAder(ctx, p.x, p.y, k.typ, false); // Fels bleibt, Erz weg
       } else {
+        blase(p.x, p.y);                            // anklickbar
         if (k.typ === "espe") G.baumLaub(ctx, p.x, p.y); else G.erzAder(ctx, p.x, p.y, k.typ);
         if (abbau && abbau.knoten === k) {
           const anteil = Math.min(1, (jetzt - abbau.start) / abbau.dauer);
@@ -606,12 +619,13 @@ function zeichneWelt(jetzt) {
       }
     } });
   }
-  for (const o of karte.objekte ?? []) ents.push({ d: o.x + o.y, f: () => zeichneObjekt(o, jetzt) });
+  for (const o of karte.objekte ?? []) ents.push({ d: o.x + o.y, f: () => { const p = iso(o.x, o.y); blase(p.x, p.y, 24, 12); zeichneObjekt(o, jetzt); } });
   for (const g of karte.gegner ?? []) {
     if (kampf && kampf.gegnerFeld === g) continue;
     const mdef = monsterDef.monster[g.typ];
     ents.push({ d: g.x + g.y, f: () => {
       const p = iso(g.x, g.y);
+      blase(p.x, p.y, 18, 9, "#e05a4a");                             // Gegner: rötliche Blase
       if (typeof G[g.typ] === "function") G[g.typ](ctx, p.x, p.y);   // gezeichneter Gegner (z. B. frostkriecher)
       else emoji(mdef?.icon ?? "❓", p.x, p.y + 2, 26, 10);
     } });
