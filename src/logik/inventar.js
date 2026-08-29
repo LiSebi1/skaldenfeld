@@ -13,6 +13,19 @@ export function hatMenge(inventar, id, benoetigt) {
   return menge(inventar, id) >= benoetigt;
 }
 
+// Anzahl belegter Plätze (jeder Eintrag = ein Platz).
+export function belegteSlots(inventar) { return inventar.length; }
+
+// Passt anzahl Stück (unter Kapazität) noch rein? Stapelbares in einen vorhandenen
+// Stapel geht immer; sonst braucht jedes Stück (bei nicht-stapelbar) einen Platz.
+export function kannHinzufuegen(inventar, id, stapelbar, kapazitaet, anzahl = 1) {
+  if (stapelbar) {
+    if (inventar.some((e) => e.id === id)) return true;
+    return inventar.length < kapazitaet;
+  }
+  return inventar.length + anzahl <= kapazitaet;
+}
+
 // Fügt anzahl Stück hinzu. stapelbar=true bündelt in einen Eintrag.
 export function hinzufuegen(inventar, id, anzahl = 1, stapelbar = true) {
   if (anzahl <= 0) return inventar;

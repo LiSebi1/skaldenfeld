@@ -69,15 +69,20 @@ export function angreifen(zustand, rng = Math.random) {
 }
 
 // Nach dem Sieg: Erfahrung und Beute vergeben. rng entscheidet über Beute-Chancen.
-export function beuteVergeben(spieler, monster, gegenstaende, rng = Math.random) {
+// kapazitaet begrenzt den Beutel; passt ein Drop nicht mehr rein, entfällt er.
+export function beuteVergeben(spieler, monster, gegenstaende, rng = Math.random, kapazitaet = Infinity) {
   const skill_ereignis = erfahrungGeben(spieler, "kampf", monster.erfahrung ?? 0);
   const erhalten = [];
+  let voll = false;
   for (const drop of monster.beute ?? []) {
     if (rng() <= (drop.chance ?? 1)) {
       const def = gegenstaende[drop.id] ?? {};
-      Inv.hinzufuegen(spieler.inventar, drop.id, drop.menge ?? 1, def.stapelbar ?? true);
-      erhalten.push({ id: drop.id, menge: drop.menge ?? 1 });
+      const stap = def.stapelbar ?? true;
+      const anz = drop.menge ?? 1;
+      if (!Inv.kannHinzufuegen(spieler.inventar, drop.id, stap, kapazitaet, anz)) { voll = true; continue; }
+      Inv.hinzufuegen(spieler.inventar, drop.id, anz, stap);
+      erhalten.push({ id: drop.id, menge: anz });
     }
   }
-  return { skill_ereignis, beute: erhalten };
+  return { skill_ereignis, beute: erhalten, voll };
 }

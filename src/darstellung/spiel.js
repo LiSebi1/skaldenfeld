@@ -16,6 +16,7 @@ import * as G from "./grafik.js";
 
 const SPEICHER = "skaldenfeld-spielstand";
 const TEMPO_KACHELN = 3.0;             // Bewegungstempo in Kacheln pro Sekunde
+const BEUTEL_KAP = 24;                 // Beutel-Plätze (Rohstoffe stapeln nicht)
 
 // --- Fehler sichtbar machen (statt stiller schwarzer Fläche) ---
 function zeigeFehler(text) {
@@ -459,7 +460,13 @@ function starteAbbau(knoten) {
 function schliesseAbbauAb() {
   const { def, knoten } = abbau;
   const gdef = gegenstaende[def.ertrag] ?? {};
-  Inv.hinzufuegen(spieler.inventar, def.ertrag, def.menge, gdef.stapelbar ?? true);
+  const stap = gdef.stapelbar ?? true;
+  if (!Inv.kannHinzufuegen(spieler.inventar, def.ertrag, stap, BEUTEL_KAP, def.menge)) {
+    log("🎒 Dein Beutel ist voll – lade erst ab, bevor du weiter sammelst.");
+    abbau = null;                        // Abbau stoppen, Knoten nicht verbrauchen
+    return;
+  }
+  Inv.hinzufuegen(spieler.inventar, def.ertrag, def.menge, stap);
   const e = erfahrungGeben(spieler, def.skill, def.erfahrung);
   log(`+${def.menge} ${gdef.name ?? def.ertrag}, +${def.erfahrung} ${def.skill}-XP`, "gut");
   if (e.aufgestiegen) log(`⬆ ${def.skill} ist jetzt Stufe ${e.level_nachher}!`, "auf");
@@ -498,9 +505,10 @@ function kampfSchritt(jetzt) {
   kampf.naechsteRunde = jetzt + 700;
   if (kampf.vorbei) {
     if (kampf.sieg) {
-      const b = Kampf.beuteVergeben(spieler, kampf.gegner, gegenstaende);
+      const b = Kampf.beuteVergeben(spieler, kampf.gegner, gegenstaende, Math.random, BEUTEL_KAP);
       log(`🏆 ${kampf.gegner.name} besiegt! +${kampf.gegner.erfahrung} Kampf-XP`, "gut");
       for (const t of b.beute) log(`  Beute: +${t.menge} ${gegenstaende[t.id]?.name ?? t.id}`, "gut");
+      if (b.voll) log("🎒 Beutel voll – etwas Beute ging verloren.");
       if (b.skill_ereignis.aufgestiegen) log(`⬆ Kampf ist jetzt Stufe ${b.skill_ereignis.level_nachher}!`, "auf");
       if (kampf.gegnerFeld) meldeAuftrag("besiege", kampf.gegnerFeld.typ, 1);
     } else {
@@ -743,8 +751,10 @@ function zeichnePanel() {
       <div class="bar"><i style="width:${Math.round(f.anteil * 100)}%"></i></div></div></div>`;
   }).join("");
 
-  const slots = [...spieler.inventar];
-  while (slots.length < 8) slots.push(null);
+  const zahl = document.getElementById("beutelzahl");
+  if (zahl) zahl.textContent = `${spieler.inventar.length}/${BEUTEL_KAP}`;
+  const slots = spieler.inventar.slice(0, BEUTEL_KAP);
+  while (slots.length < BEUTEL_KAP) slots.push(null);
   document.getElementById("inventar").innerHTML = slots.map((e) => {
     if (!e) return `<div class="slot leer"></div>`;
     const d = gegenstaende[e.id] ?? {};
