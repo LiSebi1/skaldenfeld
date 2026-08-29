@@ -54,6 +54,23 @@ const [karte, ressourcen, gegenstaende, skillsDef, monsterDef, rezepteDef, auftr
 // Farben nach Seltenheit (fürs Schmiede-Fenster / Tooltips).
 const SELTENHEIT = { gewoehnlich: "#b3aa98", selten: "#4fa3e6", episch: "#b768e6", legendaer: "#ff8c2a" };
 
+// Metallpalette (dunkel / farbe / hell) aus dem Design-Handoff.
+const MATERIAL = {
+  kupfer: ["#8a4718", "#c8702f", "#e89a52"], bronze: ["#7a5620", "#b5883c", "#dcb45f"],
+  eisen: ["#5e646a", "#9aa0a6", "#c3c9ce"], stahl: ["#6f7c86", "#b8c4cc", "#e6eff5"],
+  froststahl: ["#3f7590", "#7ec0d8", "#cdeaf4"], glutstahl: ["#9c4310", "#f0872c", "#ffc061"],
+  nachterz: ["#3d2c58", "#8a6ab8", "#c0a4e2"], sternerz: ["#9a8730", "#e6d98a", "#fff6cc"],
+};
+// 1:1 Barren-Icon (viewBox -14 -12 28 24) aus dem Handoff.
+function barrenSvg(metall, px) {
+  const [d, f, h] = MATERIAL[metall] ?? MATERIAL.kupfer;
+  return `<svg viewBox="-14 -12 28 24" width="${px}" height="${px}" style="display:block">
+    <path d="M-11 3 L-7 -3 L7 -3 L11 3 Z" fill="${d}"/>
+    <path d="M-7 -3 L-4 -7 L10 -7 L7 -3 Z" fill="${f}"/>
+    <path d="M-4 -7 L10 -7 L10 -3 L7 -3 Z" fill="${h}" opacity=".92"/>
+    <path d="M-6 1 L-3 -1 L5 -1 L3 1 Z" fill="${h}" opacity=".45"/></svg>`;
+}
+
 // --- Isometrische Maße ---
 const TW = 64, TH = 32;            // Kachelbreite/-höhe (2:1-Diamant)
 const HW = TW / 2, HH = TH / 2;
@@ -429,7 +446,7 @@ function ofenStatik() {
     const erg = gegenstaende[r.ergebnis] ?? {};
     const gesperrt = spieler.skillLevel("schmelzen") < (r.bedingungen?.schmelzen ?? 1);
     return `<div class="rez ${id === ofen.sel ? "aktiv" : ""} ${gesperrt ? "gesperrt" : ""}" data-rez="${id}">
-      <div class="ric">${erg.icon ?? "❔"}</div>
+      <div class="ric">${barrenSvg(r.metall, 24)}</div>
       <div><div class="nm">${r.name}</div><div class="lv">Stufe ${r.bedingungen?.schmelzen ?? 1} · ${r.temp} °C</div></div></div>`;
   }).join("");
 
@@ -442,7 +459,7 @@ function ofenStatik() {
       <div class="txt">${d.name ?? k}<br><span class="req">${hat}/${n * menge}</span></div></div>`;
   }).join("");
   document.getElementById("ofenErgebnis").innerHTML = `
-    <div class="erg-kopf"><div class="erg-ic" style="border-color:${rc}">${erg.icon ?? "❔"}</div>
+    <div class="erg-kopf"><div class="erg-ic" style="border-color:${rc}">${barrenSvg(r.metall, 40)}</div>
       <div><div class="erg-nm" style="color:${rc}">${erg.name}</div><div class="erg-typ">Barren · ${erg.seltenheit ?? ""}</div></div></div>
     <div class="zutaten">${zut}</div>`;
   document.getElementById("ofenMenge").textContent = menge;
@@ -499,7 +516,7 @@ function ofenTick() {
 function ofenRenderDyn() {
   const r = ofenRezept();
   ofenCtx.clearRect(0, 0, 180, 150);
-  G.schmelzofen(ofenCtx, 90, 122, Date.now(), { glut: ofen.glut, temp: ofen.temp, lauf: !!ofen.lauf });
+  G.zeichneSchachtofen(ofenCtx, 90, 112, 1.05, { glut: ofen.glut, temp: ofen.temp, lauf: !!ofen.lauf, jetzt: Date.now() });
   const spanne = 2200 - 700;
   document.getElementById("ofenHitze").style.width = Math.max(0, Math.min(1, (ofen.temp - 700) / spanne)) * 100 + "%";
   const heiss = ofen.temp >= r.temp;

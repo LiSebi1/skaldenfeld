@@ -384,6 +384,93 @@ export function schmelzofen(ctx, cx, cy, jetzt = Date.now(), opts = null) {
   }
 }
 
+// ===== 1:1-Port des Schachtofen-SVG aus dem Design-Handoff =====
+// viewBox "-46 -100 92 132", Objekt-lokale Koordinaten. Pixelgleich per Path2D.
+function _fp(ctx, d, fill, alpha) {
+  const p = new Path2D(d);
+  if (alpha != null) { ctx.save(); ctx.globalAlpha = alpha; }
+  ctx.fillStyle = fill; ctx.fill(p);
+  if (alpha != null) ctx.restore();
+}
+function _sp(ctx, d, stroke, w, alpha) {
+  const p = new Path2D(d);
+  ctx.save(); if (alpha != null) ctx.globalAlpha = alpha;
+  ctx.strokeStyle = stroke; ctx.lineWidth = w; ctx.lineCap = "butt"; ctx.stroke(p); ctx.restore();
+}
+function _funke(ctx, x, y, r, col, dur, delay, jetzt, gAlpha, baseOp) {
+  const t = ((((jetzt / 1000) - delay) / dur) % 1 + 1) % 1;
+  const op = Math.sin(t * Math.PI) * (baseOp ?? 1) * gAlpha;
+  if (op <= 0.001) return;
+  const dx = t * 4, dy = -t * 28, sc = 1 - t * 0.65;
+  ctx.save(); ctx.globalAlpha = op; ctx.fillStyle = col;
+  ctx.beginPath(); ctx.arc(x + dx, y + dy, Math.max(0.1, r * sc), 0, 7); ctx.fill(); ctx.restore();
+}
+
+export function zeichneSchachtofen(ctx, cx, cy, scale, opts) {
+  const glut = Math.max(0, Math.min(100, opts.glut));
+  const temp = opts.temp, lauf = !!opts.lauf, jetzt = opts.jetzt ?? Date.now();
+  const mundFarbe = temp > 1500 ? "#ffd88a" : temp > 1100 ? "#ffb95c" : "#c2611f";
+  const mundDeck = 0.34 + Math.min(1, glut / 70) * 0.62;
+  const scheinFarbe = temp > 1500 ? "#ffb95c" : "#f0872c";
+  const scheinDeck = 0.18 + Math.min(1, glut / 80) * 0.82;
+  const funkenDeck = glut > 30 ? 1 : 0.15;
+  const pulseH = 0.5 + Math.abs(Math.sin(jetzt / 1600)) * 0.45;     // sf-hitze
+  const pulseG = 0.55 + Math.abs(Math.sin(jetzt / 1100)) * 0.45;    // sf-glut2
+
+  ctx.save();
+  ctx.translate(cx, cy); ctx.scale(scale, scale);
+
+  ctx.save(); ctx.globalAlpha = 0.45; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.ellipse(3, 20, 38, 12, 0, 0, 7); ctx.fill(); ctx.restore(); // Schatten
+  // Glutaura (Radialgradient, cx0 cy-16 r44)
+  const g = ctx.createRadialGradient(0, -16, 0, 0, -16, 44);
+  g.addColorStop(0, scheinFarbe + "80"); g.addColorStop(0.55, scheinFarbe + "2e"); g.addColorStop(1, scheinFarbe + "00");
+  ctx.save(); ctx.globalAlpha = scheinDeck * pulseH; ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, -16, 44, 0, 7); ctx.fill(); ctx.restore();
+
+  _fp(ctx, "M-28 6 L0 22 L0 -8 L-28 -24 Z", "#4a453c");
+  _fp(ctx, "M28 6 L0 22 L0 -8 L28 -24 Z", "#5b554a");
+  _sp(ctx, "M-28 -4 L0 12 M-28 -14 L0 2", "#3a352e", 1.3, 0.8);
+  _sp(ctx, "M28 -4 L0 12 M28 -14 L0 2", "#48433b", 1.3, 0.8);
+  _fp(ctx, "M-20 2 L-6 10 L-6 -2 L-20 -10 Z", "#17120e");
+  _fp(ctx, "M-18 1 L-8 7 L-8 -1 L-18 -7 Z", mundFarbe, mundDeck * pulseG);
+  _fp(ctx, "M-14 -24 L0 -16 L0 -66 L-11 -72 Z", "#3f3a32");
+  _fp(ctx, "M14 -24 L0 -16 L0 -66 L11 -72 Z", "#4e483e");
+  _sp(ctx, "M-14 -24 L0 -16 L14 -24", "#2a261f", 1.6);
+  _fp(ctx, "M-11 -72 L0 -66 L11 -72 L0 -78 Z", "#6a6357");
+  // Schachtmündung (ellipse cx0 cy-72 rx8 ry3.4)
+  ctx.save(); ctx.globalAlpha = mundDeck * pulseG; ctx.fillStyle = mundFarbe;
+  ctx.beginPath(); ctx.ellipse(0, -72, 8, 3.4, 0, 0, 7); ctx.fill(); ctx.restore();
+  // Grundfunken
+  _funke(ctx, 1, -76, 5, "#f0872c", 2.4, 0, jetzt, funkenDeck, 0.45);
+  _funke(ctx, -2, -76, 3.4, "#ffb95c", 3.1, 0.7, jetzt, funkenDeck, 0.55);
+  // Gussfunken (nur im Lauf)
+  if (lauf) {
+    _funke(ctx, -16, -2, 2.4, "#ffd88a", 1.1, 0, jetzt, 1, 1);
+    _funke(ctx, -12, -5, 1.8, "#ffb95c", 1.4, 0.3, jetzt, 1, 1);
+    _funke(ctx, -20, 1, 1.5, "#f0872c", 1.7, 0.6, jetzt, 1, 1);
+    _funke(ctx, 0, -73, 3, "#ffd88a", 1.3, 0.15, jetzt, 1, 1);
+    _funke(ctx, 5, -73, 2, "#ffb95c", 1.6, 0.5, jetzt, 1, 1);
+    _funke(ctx, -5, -73, 2.2, "#f0872c", 1.9, 0.8, jetzt, 1, 1);
+    ctx.save(); ctx.globalAlpha = 0.35 * pulseG; ctx.fillStyle = "#ffd88a";
+    ctx.beginPath(); ctx.ellipse(-14, -1, 9, 4, 0, 0, 7); ctx.fill(); ctx.restore();
+  }
+  // Kohlehaufen
+  ctx.save(); ctx.translate(-31, 12);
+  ctx.save(); ctx.globalAlpha = 0.38; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.ellipse(0, 2, 11, 4, 0, 0, 7); ctx.fill(); ctx.restore();
+  _fp(ctx, "M-9 1 L-5 -6 L2 -7 L8 -2 L5 3 L-4 4 Z", "#221f1e");
+  _fp(ctx, "M-5 -6 L2 -7 L3 -2 L-3 -1 Z", "#3a3634");
+  _sp(ctx, "M-2 -4 l2 2", "#f0872c", 1.3, 0.8);
+  ctx.restore();
+  // Blasebalg-Attrappe
+  ctx.save(); ctx.translate(30, 4);
+  _fp(ctx, "M-10 0 L2 -5 L10 0 L2 6 Z", "#6b4a2c");
+  _fp(ctx, "M-10 0 L2 -5 L2 -1 L-10 4 Z", "#8a6a3a");
+  _fp(ctx, "M10 0 L14 1 L14 3 L10 2 Z", "#4a453c");
+  ctx.restore();
+
+  ctx.restore();
+}
+
 export function markt(ctx, cx, cy) {
   schatten(ctx, cx + 2, cy + 10, 32, 14, 0.45);
   poly(ctx, cx, cy, [[-26, -2], [0, 11], [26, -2], [0, -15]], "#4a3524");       // Theke
