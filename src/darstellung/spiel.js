@@ -467,7 +467,7 @@ const zahlDe = (n) => Math.round(n).toLocaleString("de-DE");
 function zeitText(sek) { const s = Math.max(0, Math.ceil(sek)); return s >= 60 ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") + " min" : s + " s"; }
 
 function oeffneSchmelzofen() {
-  ofen = { temp: 940, glut: 18, sel: Object.keys(schmelzDef.rezepte)[0], menge: null, lauf: null, timer: null };
+  ofen = { temp: 940, glut: 18, sel: Object.keys(schmelzDef.rezepte)[0], menge: null, lauf: null, timer: null, unterTab: "ofen" };
   document.getElementById("schmelzofen").hidden = false;
   ofenRender();
   ofen.timer = setInterval(ofenTick, 120);
@@ -486,7 +486,7 @@ function ofenMengeWert() { const max = Math.max(1, ofenMaxMenge()); return Math.
 
 // Ofen-SVG 1:1 (Pfade aus dem Handoff), mit IDs für Live-Updates.
 function ofFurnace(sf, mf, md, sd, fd, ld) {
-  return `<svg viewBox="-46 -100 92 132" style="width:132px;height:auto;display:block">
+  return `<svg viewBox="-46 -100 92 132" style="width:100%;height:auto;display:block">
     <defs><radialGradient id="sfOfenGlut" cx="50%" cy="50%" r="50%">
       <stop id="ofStop0" offset="0%" stop-color="${sf}" stop-opacity=".5"/><stop id="ofStop1" offset="55%" stop-color="${sf}" stop-opacity=".18"/><stop id="ofStop2" offset="100%" stop-color="${sf}" stop-opacity="0"/>
     </radialGradient></defs>
@@ -523,8 +523,38 @@ function ofenRender() {
   const lvOk = skill >= r.bedingungen.schmelzen;
   const kohle = Inv.menge(spieler.inventar, "kohle");
   const vw = window.innerWidth, vh = window.innerHeight;
-  const breit = vw >= 1060, schmal = vh < 800, winzig = vh < 660;
-  ofen._sig = `${breit}|${schmal}|${winzig}`;
+  const handy = vw < 720, tablet = vw >= 720 && vw < 1060, eng = handy || tablet, breit = !eng;
+  const kompakt = eng && vh < 980, schmal = eng && vh < 800, winzig = vh < 660;
+  const stapelWerte = !tablet;
+  const unterTab = ofen.unterTab ?? "ofen";
+  const zeigeOfenTeil = !kompakt || unterTab === "ofen";
+  const zeigeGuss = !kompakt || unterTab === "guss";
+  const kompakteHitze = eng && zeigeOfenTeil;
+  const zeigeSteuerung = !kompakt || zeigeOfenTeil;
+  ofen._sig = `${handy}|${tablet}|${kompakt}|${schmal}|${winzig}|${unterTab}`;
+
+  // Stil-Strings 1:1 aus dem Handoff
+  const koerperStil = "flex:1;min-height:0;" + (breit ? "display:grid;grid-template-columns:230px minmax(0,1fr) minmax(300px,340px)" : "display:flex;flex-direction:column;" + (kompakt ? "overflow:hidden" : "overflow-y:auto;overflow-x:hidden"));
+  const listeStil = breit
+    ? "min-height:0;overflow-y:auto;overflow-x:hidden;background:linear-gradient(180deg,#20160f,#180f0a);border-right:2px solid #0e0a07;padding:10px 9px 12px;display:flex;flex-direction:column;gap:4px"
+    : "flex:none;background:linear-gradient(180deg,#20160f,#180f0a);border-bottom:2px solid #0e0a07;padding:8px 11px 9px;display:flex;flex-direction:column;gap:4px";
+  const gruppeStil = breit ? "display:flex;flex-direction:column;gap:4px" : "display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:#5a482e #16100a";
+  const eintragStil = breit ? "width:100%;box-sizing:border-box" : "flex:none;white-space:nowrap;scroll-snap-align:start";
+  const mitteStil = (breit ? "min-height:0;overflow-y:auto;overflow-x:hidden;" : kompakt ? "flex:" + (zeigeOfenTeil ? "1 1 auto" : "none") + ";min-height:0;overflow:hidden;" : "flex:none;") + "display:flex;flex-direction:column;padding:" + (schmal ? "8px 12px 9px" : handy ? "10px 12px 12px" : "13px 16px 14px");
+  const rechtsStil = (breit ? "min-height:0;overflow-y:auto;overflow-x:hidden;" : kompakt ? "flex:" + (zeigeGuss ? "1 1 auto" : "none") + ";min-height:0;overflow-y:auto;overflow-x:hidden;" : "flex:none;") + "padding:" + (handy ? "0 12px 14px" : "13px 15px 14px") + (breit ? ";border-left:2px solid #0e0a07;background:linear-gradient(180deg,#20160f,#180f0a)" : "");
+  const scrollStil = (!zeigeOfenTeil ? "flex:none;height:0;overflow:hidden;" : (breit || kompakt) ? "flex:1 1 auto;min-height:" + (winzig ? "34px" : schmal ? "108px" : "130px") + ";overflow-y:auto;overflow-x:hidden;" : "flex:none;") + "display:flex;flex-direction:column";
+  const werkbankStil = "flex:none;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:" + (handy ? "9px" : "13px") + ";margin-bottom:11px";
+  const pfeilStil = "display:flex;align-items:center;flex:none;" + (handy ? "transform:rotate(90deg)" : "");
+  const slotG = schmal ? 50 : kompakt ? 56 : 66;
+  const ergSlotG = schmal ? 56 : kompakt ? 62 : 82;
+  const ofenGrafikW = breit ? 128 : schmal ? 78 : kompakt ? 92 : 116;
+  const stepG = winzig ? 28 : 34, stepF = winzig ? 19 : 22, knopfPad = winzig ? 9 : 12, knopfFont = winzig ? 19 : 22, knopfAbstand = winzig ? 7 : 10;
+  const unterLeisteStil = "flex:none;display:flex;gap:4px;padding:3px;margin-bottom:" + (winzig ? "7px" : "10px") + ";border-radius:999px;background:rgba(12,11,8,.6);border:1px solid #33291c";
+  const unterPad = winzig ? "5px 10px" : "7px 10px";
+  const schmalPanelStil = "flex:none;background:linear-gradient(180deg,#241913,#160e09);border:2px solid #0d0805;border-radius:12px;padding:" + (winzig ? "7px 10px" : "9px 11px") + ";display:flex;flex-direction:column;gap:" + (winzig ? "5px" : "7px");
+  const hitzePanelStil = "flex:none;background:linear-gradient(180deg,#241913,#160e09);border:2px solid #0d0805;border-radius:13px;padding:" + (kompakt ? "10px 12px" : "13px 15px") + ";position:relative;overflow:hidden";
+  const mengeReiheStil = "flex:none;display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:8px";
+  const hinweisStil = "flex:none;text-align:center;font-weight:800;font-size:" + (winzig ? "10.5px" : "11.5px") + ";margin-top:8px;min-height:15px;color:#8f8069";
 
   const liste = Object.entries(schmelzDef.rezepte).map(([id, x]) => {
     const active = id === ofen.sel, lock = skill < x.bedingungen.schmelzen;
@@ -533,68 +563,68 @@ function ofenRender() {
     const rand = active ? "#f0872c" : "#120c08";
     const sh = active ? "0 0 0 1px rgba(240,135,44,.55),0 0 13px rgba(240,135,44,.45)" : "none";
     const tf = active ? mh : "#e8ddc9";
-    return `<div data-rez="${id}" style="display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:9px;cursor:pointer;background:${bg};border:2px solid ${rand};box-shadow:${sh};opacity:${lock ? .48 : 1};box-sizing:border-box;width:100%">
+    return `<div data-rez="${id}" style="display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:9px;cursor:pointer;background:${bg};border:2px solid ${rand};box-shadow:${sh};opacity:${lock ? .48 : 1};${eintragStil}">
       <div style="width:32px;height:32px;flex:none;border-radius:7px;background:#181009;border:1px solid #0c0805;display:flex;align-items:center;justify-content:center">${barrenSvg(x.metall, 24)}</div>
-      <div style="min-width:0;flex:1"><div style="font-size:13px;font-weight:800;line-height:1.15;color:${tf}">${x.name}</div><div style="font-size:10.5px;color:#8f8069;font-weight:700">Stufe ${x.bedingungen.schmelzen} · ${zahlDe(x.temp)} °C</div></div>
+      <div style="min-width:0;flex:1"><div style="font-size:13px;font-weight:800;line-height:1.15;color:${tf}">${x.name}</div>${winzig ? "" : `<div style="font-size:10.5px;color:#8f8069;font-weight:700">Stufe ${x.bedingungen.schmelzen} · ${zahlDe(x.temp)} °C</div>`}</div>
       <span id="ofmark-${id}" style="font-size:10px;font-weight:900;flex:none;color:#5f93b3">kalt</span></div>`;
   }).join("");
 
   const zutEintraege = Object.entries(r.zutaten);
   const zutaten = zutEintraege.map(([k, n], i) => {
     const d = gegenstaende[k] ?? {}; const hat = Inv.menge(spieler.inventar, k); const need = n * menge; const ok = hat >= need;
-    const slot = `<div style="width:66px;text-align:center;position:relative">
-      <div style="width:66px;height:66px;border-radius:11px;background:radial-gradient(circle at 50% 30%,#34251a,#191009);border:2px solid ${ok ? "#3a2c1e" : "#6a2c24"};display:flex;align-items:center;justify-content:center;position:relative;box-shadow:inset 0 2px 5px rgba(0,0,0,.55)">
-        ${itemSvg(k, 40) ?? d.icon ?? ""}
+    const ic = Math.round(slotG * 0.6);
+    const slot = `<div style="width:${slotG}px;text-align:center;position:relative">
+      <div style="width:${slotG}px;height:${slotG}px;border-radius:11px;background:radial-gradient(circle at 50% 30%,#34251a,#191009);border:2px solid ${ok ? "#3a2c1e" : "#6a2c24"};display:flex;align-items:center;justify-content:center;position:relative;box-shadow:inset 0 2px 5px rgba(0,0,0,.55)">
+        ${itemSvg(k, ic) ?? d.icon ?? ""}
         <span style="position:absolute;bottom:3px;right:6px;font-size:11px;font-weight:900;color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000">${hat}</span>
         <span style="position:absolute;top:-7px;right:-7px;width:21px;height:21px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff;border:2px solid #0e0906;background:${ok ? "#68c258" : "#e0574a"}">${ok ? "✓" : "✕"}</span>
       </div>
       <div style="font-size:10.5px;color:#b6a488;margin-top:5px;font-weight:700;line-height:1.15">${d.name ?? k}<br><span style="color:${ok ? "#68c258" : "#e0574a"}">${hat}/${need}</span></div></div>`;
     const plus = i < zutEintraege.length - 1 ? `<div style="font-size:22px;color:#f0872c;font-weight:900;line-height:1;padding-top:20px">+</div>` : "";
-    return slot + plus;
+    return `<div style="display:flex;align-items:flex-start;gap:9px">${slot}${plus}</div>`;
   }).join("");
 
-  const resultSlot = `<div style="width:82px;flex:none;text-align:center">
-    <div style="width:82px;height:82px;border-radius:13px;background:radial-gradient(circle at 50% 28%,#3a2a1a,#17100a);border:2px solid ${mFarbe};display:flex;align-items:center;justify-content:center;position:relative;box-shadow:0 0 18px ${schein},inset 0 2px 5px rgba(0,0,0,.5)">
+  const resultSlot = `<div style="width:${ergSlotG}px;flex:none;text-align:center">
+    <div style="width:${ergSlotG}px;height:${ergSlotG}px;border-radius:13px;background:radial-gradient(circle at 50% 28%,#3a2a1a,#17100a);border:2px solid ${mFarbe};display:flex;align-items:center;justify-content:center;position:relative;box-shadow:0 0 18px ${schein},inset 0 2px 5px rgba(0,0,0,.5)">
       <div style="position:absolute;inset:0;border-radius:13px;background:radial-gradient(circle at 50% 46%,${schein},transparent 68%);animation:sf-glut 2.6s ease-in-out infinite"></div>
-      <div style="animation:sf-schweben 3.4s ease-in-out infinite;position:relative">${barrenSvg(r.metall, 44)}</div></div>
+      <div style="animation:sf-schweben 3.4s ease-in-out infinite;position:relative">${barrenSvg(r.metall, Math.round(ergSlotG * 0.54))}</div></div>
     <div style="font-size:10.5px;color:#b6a488;margin-top:5px;font-weight:800">Barren · <span id="ofBestand">${Inv.menge(spieler.inventar, r.ergebnis)}</span></div></div>`;
 
-  const sceneFull = `<div class="ofscene">
-    <div style="display:flex;align-items:flex-start;gap:9px">${zutaten}</div>
-    <div style="flex:none">${PFEIL}</div>
-    <div style="width:132px;flex:none;text-align:center"><div id="ofSzene">${ofFurnace(mFarbe, "#c2611f", 0.34, 0.18, 0.15, 0)}</div>${schmal ? "" : `<div style="font-size:10.5px;color:#b6a488;margin-top:4px;font-weight:800">Schachtofen</div>`}</div>
-    <div style="flex:none">${PFEIL}</div>${resultSlot}</div>`;
+  const kette = `<div style="${werkbankStil}"><div style="display:flex;align-items:flex-start;flex-wrap:wrap;gap:9px;justify-content:center">${zutaten}</div>
+    <div style="${pfeilStil}">${PFEIL}</div>
+    <div style="flex:none;text-align:center;width:${ofenGrafikW}px"><div id="ofSzene">${ofFurnace(mFarbe, "#c2611f", 0.34, 0.18, 0.15, 0)}</div>${schmal ? "" : `<div style="font-size:10.5px;color:#b6a488;margin-top:4px;font-weight:800">Schachtofen</div>`}</div>
+    <div style="${pfeilStil}">${PFEIL}</div>${resultSlot}</div>`;
 
-  const sceneMini = `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:11px">
+  const sceneMini = `<div style="flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 0 6px">
     ${zutEintraege.map(([k, n]) => { const d = gegenstaende[k] ?? {}; const hat = Inv.menge(spieler.inventar, k); const need = n * menge; const ok = hat >= need;
-      return `<div style="display:flex;align-items:center;gap:5px;padding:4px 7px;border-radius:8px;background:#1e1610;border:1px solid ${ok ? "#3a2c1e" : "#6a2c24"};font-size:11px;font-weight:700">${itemSvg(k, 20) ?? ""}<span>${d.name ?? k}</span><span style="color:${ok ? "#68c258" : "#e0574a"};font-weight:800">${hat}/${need} ${ok ? "✓" : "✕"}</span></div>`; }).join("")}
-    <div style="display:flex;align-items:center;gap:5px;padding:4px 7px;border-radius:8px;background:#1a120b;border:1px solid ${mFarbe};font-size:11px;font-weight:700">${barrenSvg(r.metall, 20)}<span>${r.name} · <span id="ofBestand">${Inv.menge(spieler.inventar, r.ergebnis)}</span></span></div></div>`;
+      return `<div style="display:flex;align-items:center;gap:5px;padding:3px 8px;border-radius:8px;background:#1e1610;border:1px solid ${ok ? "#3a2c1e" : "#6a2c24"}"><div style="width:20px;height:20px;display:flex;align-items:center;justify-content:center">${itemSvg(k, 20) ?? ""}</div><span style="font-size:11px;font-weight:800;color:#f2e6cf">${d.name ?? k}</span><span style="font-size:11px;font-weight:900;color:${ok ? "#68c258" : "#e0574a"}">${hat}/${need}</span><span style="font-size:11px;font-weight:900;color:${ok ? "#68c258" : "#e0574a"}">${ok ? "✓" : "✕"}</span></div>`; }).join("")}
+    <div style="display:flex;align-items:center;gap:6px;min-width:0;padding:3px 8px;border-radius:8px;background:#1a120b;border:1px solid ${mFarbe}">${barrenSvg(r.metall, 20)}<span style="font-size:11px;font-weight:800;color:#f2e6cf">${r.name} · <span id="ofBestand">${Inv.menge(spieler.inventar, r.ergebnis)}</span></span></div></div>`;
 
-  const bigHeat = `<div class="ofpanel">
+  const bigHeat = `<div style="${hitzePanelStil}">
     <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px"><span style="${LBL}">Ofenhitze</span><span id="ofHitzeVal" style="${BIG};font-size:23px;color:#ffb95c">–</span></div>
     <div style="position:relative;height:16px;border-radius:8px;background:#100b07;border:1px solid #0a0705;box-shadow:inset 0 2px 4px rgba(0,0,0,.6)"><div id="ofHitzeFill" style="position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:linear-gradient(90deg,#7a3d10,#f0872c 62%,#ffd88a);box-shadow:0 0 12px rgba(240,135,44,.5);width:0"></div><div id="ofMarker" style="position:absolute;top:-5px;bottom:-5px;width:3px;border-radius:2px;background:#e0574a;box-shadow:0 0 6px rgba(0,0,0,.7);left:0"></div></div>
     <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:10.5px;font-weight:700;color:#8f8069"><span>700 °C</span><span id="ofBedarf" style="font-weight:800">–</span><span>2.200 °C</span></div>
     <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:13px 0 6px"><span style="${LBL}">Glutbett</span><span id="ofGlutTrend" style="font-size:11.5px;font-weight:800;color:#e6bc52">–</span></div>
     <div style="position:relative;height:10px;border-radius:5px;background:#100b07;border:1px solid #0a0705;box-shadow:inset 0 2px 4px rgba(0,0,0,.6)"><div id="ofGlutFill" style="position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:linear-gradient(90deg,#2b2726,#7a3d10 45%,#f0872c);width:0"></div></div>
-    <div style="display:flex;margin-top:12px">${KOHLE_BTN("ofKohleBtn")}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:9px;margin-top:13px">${KOHLE_BTN("ofKohleBtn")}</div>
     <div style="font-size:10.5px;color:#8f8069;font-weight:700;margin-top:8px;line-height:1.4">Ein Wurf = 3 Holzkohle = +33 Glut. Das Glutbett brennt langsam ab — beim Schmelzen schneller.</div></div>`;
 
-  const compactHeat = `<div class="ofcbar">
-    <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:6px"><span id="ofcVal" style="${BIG};font-size:21px;color:#ffb95c">–</span><span id="ofcBedarf" style="font-size:11px;font-weight:800;color:#e0574a">–</span><span id="ofcGlut" style="font-size:11px;font-weight:800;color:#e6bc52">–</span></div>
-    <div style="position:relative;height:12px;border-radius:6px;background:#100b07;border:1px solid #0a0705;box-shadow:inset 0 2px 4px rgba(0,0,0,.6)"><div id="ofcFill" style="position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:linear-gradient(90deg,#7a3d10,#f0872c 62%,#ffd88a);box-shadow:0 0 12px rgba(240,135,44,.5);width:0"></div><div id="ofcMarker" style="position:absolute;top:-4px;bottom:-4px;width:3px;border-radius:2px;background:#e0574a;left:0"></div></div>
-    <div style="display:flex;margin-top:8px">${KOHLE_BTN("ofcKohleBtn")}</div></div>`;
+  const compactHeat = `<div style="${schmalPanelStil}">
+    <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap"><span id="ofcVal" style="${BIG};font-size:21px;color:#ffb95c">–</span><span id="ofcBedarf" style="font-size:10.5px;font-weight:800;color:#e0574a">–</span><span id="ofcGlut" style="font-size:10.5px;font-weight:800;color:#e6bc52">–</span></div>
+    <div style="position:relative;height:12px;border-radius:6px;background:#100b07;border:1px solid #0a0705;box-shadow:inset 0 2px 4px rgba(0,0,0,.6)"><div id="ofcFill" style="position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:linear-gradient(90deg,#7a3d10,#f0872c 62%,#ffd88a);width:0"></div><div id="ofcMarker" style="position:absolute;top:-4px;bottom:-4px;width:3px;border-radius:2px;background:#e0574a;left:0"></div></div>
+    ${KOHLE_BTN("ofcKohleBtn")}</div>`;
 
   const werte = (stapel) => stapel
     ? `<div style="margin-bottom:11px">
         <div style="display:flex;justify-content:space-between;align-items:baseline;padding:3px 0"><span style="${LBL}">Ausbeute</span><span style="${BIG};font-size:23px;color:#ff9d3c">${r.ausbeute}</span></div>
         <div style="display:flex;justify-content:space-between;align-items:baseline;padding:3px 0"><span style="${LBL}">Schmelzdauer</span><span style="${BIG};font-size:23px;color:#efc04a">${r.dauer_s} s</span></div>
         <div style="display:flex;justify-content:space-between;align-items:baseline;padding:3px 0"><span style="${LBL}">Erfahrung</span><span style="${BIG};font-size:23px;color:#68c258">${r.erfahrung}</span></div></div>`
-    : `<div class="ofwerte" style="margin-bottom:11px">
+    : `<div style="display:flex;gap:12px;margin-bottom:11px">
         <div style="display:flex;flex-direction:column;flex:1"><span style="${LBL}">Ausbeute</span><span style="${BIG};font-size:27px;color:#ff9d3c">${r.ausbeute}</span></div>
         <div style="display:flex;flex-direction:column;flex:1;align-items:center"><span style="${LBL}">Schmelzdauer</span><span style="${BIG};font-size:27px;color:#efc04a">${r.dauer_s} s</span></div>
         <div style="display:flex;flex-direction:column;flex:1;align-items:flex-end"><span style="${LBL}">Erfahrung</span><span style="${BIG};font-size:27px;color:#68c258">${r.erfahrung}</span></div></div>`;
 
-  const resultCard = (stapel) => `<div class="ofpanel" style="padding:15px 17px">
+  const resultCard = (stapel) => `<div style="background:linear-gradient(180deg,#241913,#160e09);border:2px solid #0d0805;border-radius:13px;padding:15px 17px;position:relative;overflow:hidden">
     <div style="position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 80% at 90% 0%,${schein},transparent 62%)"></div>
     <div style="display:flex;align-items:center;gap:13px;margin-bottom:11px;position:relative">
       <div style="width:56px;height:56px;flex:none;border-radius:10px;background:#120b06;border:2px solid ${mFarbe};display:flex;align-items:center;justify-content:center;box-shadow:0 0 13px ${schein}">${barrenSvg(r.metall, 40)}</div>
@@ -607,24 +637,28 @@ function ofenRender() {
     ${r.effekt ? `<div style="background:rgba(255,140,42,.08);border:1px solid rgba(255,140,42,.32);border-radius:9px;padding:9px 11px;margin-bottom:9px"><div style="font-size:10px;font-weight:900;letter-spacing:1.1px;color:#ff8c2a;text-transform:uppercase;margin-bottom:3px">${r.effekt[0]}</div><div style="font-size:12px;line-height:1.4;color:#f2e6cf">${r.effekt[1]}</div></div>` : ""}
     <div style="font-size:11.5px;font-style:italic;color:#9a8a70;line-height:1.45">„${r.spruch}"</div></div>`;
 
-  const mengeRun = `<div class="ofmengreihe">
+  const mengeRun = `<div style="${mengeReiheStil}">
       <span style="${LBL};flex:none">Menge</span>
       <div style="display:flex;align-items:center;border:2px solid #14100b;border-radius:10px;overflow:hidden;flex:none;background:#241d18">
-        <button data-act="minus" style="width:34px;height:34px;border:0;background:transparent;color:#efc04a;${BIG};font-size:22px;cursor:pointer">–</button>
-        <div style="min-width:54px;text-align:center;${BIG};font-size:22px;color:#f2e6cf">${menge}</div>
-        <button data-act="plus" style="width:34px;height:34px;border:0;background:transparent;color:#efc04a;${BIG};font-size:22px;cursor:pointer">+</button></div>
-      <button data-act="max" style="height:34px;padding:0 12px;border-radius:9px;border:1px solid #4a3a26;background:rgba(230,188,82,.10);color:#e6bc52;font-family:'Nunito',sans-serif;font-size:11.5px;font-weight:900;cursor:pointer;flex:none">Max ${maxM}</button>
+        <button data-act="minus" style="width:${stepG}px;height:${stepG}px;border:0;background:transparent;color:#efc04a;${BIG};font-size:${stepF}px;cursor:pointer">–</button>
+        <div style="min-width:50px;text-align:center;${BIG};font-size:${stepF}px;color:#f2e6cf">${menge}</div>
+        <button data-act="plus" style="width:${stepG}px;height:${stepG}px;border:0;background:transparent;color:#efc04a;${BIG};font-size:${stepF}px;cursor:pointer">+</button></div>
+      <button data-act="max" style="height:${stepG}px;padding:0 12px;border-radius:9px;border:1px solid #4a3a26;background:rgba(230,188,82,.10);color:#e6bc52;font-family:'Nunito',sans-serif;font-size:11.5px;font-weight:900;cursor:pointer;flex:none">Max ${maxM}</button>
       <span style="font-size:10.5px;font-weight:700;color:#8f8069;line-height:1.35;flex:1;min-width:140px">Ergibt ${menge} × ${r.name} · ${zeitText(menge * r.dauer_s)} · +${menge * r.erfahrung} EP</span></div>
-    <button id="ofRunBtn" data-act="start" style="position:relative;overflow:hidden;width:100%;margin-top:12px;padding:13px;${BIG};font-size:23px;font-weight:400;letter-spacing:1px;border-radius:11px;cursor:pointer;color:#2a1607;background:linear-gradient(180deg,#ffc061,#f0872c 55%,#d5701c);border:2px solid #7a3d10;box-shadow:0 3px 0 #7a3d10,0 6px 15px rgba(240,135,44,.4),inset 0 2px 0 rgba(255,255,255,.3)">
+    <button id="ofRunBtn" data-act="start" style="position:relative;overflow:hidden;flex:none;width:100%;margin-top:${knopfAbstand}px;padding:${knopfPad}px;${BIG};font-size:${knopfFont}px;font-weight:400;letter-spacing:1px;border-radius:11px;cursor:pointer;color:#2a1607;background:linear-gradient(180deg,#ffc061,#f0872c 55%,#d5701c);border:2px solid #7a3d10;box-shadow:0 3px 0 #7a3d10,0 6px 15px rgba(240,135,44,.4),inset 0 2px 0 rgba(255,255,255,.3)">
       <span id="ofRunFort" style="position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#ffb95c,#f0872c);opacity:.55;width:0"></span><span id="ofRunLbl" style="position:relative">Einschmelzen · ${menge}×</span></button>
-    <div id="ofHinweis" style="text-align:center;font-size:11.5px;font-weight:800;margin-top:8px;min-height:15px;color:#8f8069"></div>`;
+    <div id="ofHinweis" style="${hinweisStil}"></div>`;
+
+  const unterLeiste = `<div style="${unterLeisteStil}">
+    <button data-utab="ofen" style="flex:1;padding:${unterPad};border:0;border-radius:999px;cursor:pointer;font-family:'Nunito',sans-serif;font-size:11.5px;font-weight:800;background:${unterTab === "ofen" ? "linear-gradient(180deg,#4a3a26,#33281a)" : "transparent"};color:${unterTab === "ofen" ? "#f0e7d6" : "#8f8069"}">Ofen &amp; Guss</button>
+    <button data-utab="guss" style="flex:1;padding:${unterPad};border:0;border-radius:999px;cursor:pointer;font-family:'Nunito',sans-serif;font-size:11.5px;font-weight:800;background:${unterTab === "guss" ? "linear-gradient(180deg,#4a3a26,#33281a)" : "transparent"};color:${unterTab === "guss" ? "#f0e7d6" : "#8f8069"}">Barren-Info</button></div>`;
 
   const hinweisBox = `<div style="margin-top:11px;padding:9px 10px;border-radius:9px;background:rgba(230,188,82,.06);border:1px solid #3a2c1e;font-size:10.5px;line-height:1.45;color:#a99a82">Barren wandern von hier in die Schmiede, wo sie zu Waffen ausgeschlagen werden.</div>`;
 
   const kopf = `<div class="ofhead">
     <div style="width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 34%,#55402c,#2a1d13);border:2px solid #12100c;border-radius:9px;box-shadow:inset 0 2px 3px rgba(255,200,140,.25)">
       <svg width="24" height="24" viewBox="-12 -14 24 28"><path d="M-9 8 L9 8 L7 11 L-7 11 Z" fill="#4a453c"/><path d="M-8 8 L-6 -6 L6 -6 L8 8 Z" fill="#5b554a"/><path d="M-5 -6 L-4 -12 L4 -12 L5 -6 Z" fill="#3f3a32"/><path d="M-4 6 L-3 -2 L3 -2 L4 6 Z" fill="#f0872c" style="animation:sf-glut2 2.4s ease-in-out infinite"/><ellipse cx="0" cy="-12" rx="4.6" ry="1.8" fill="#ffb95c" opacity=".85"/></svg></div>
-    <div style="flex:1;min-width:0"><h1>Schmelzofen</h1>${schmal ? "" : `<div style="font-size:11.5px;color:#b6a488;margin-top:3px">Espenhain · Kohle nachlegen, Hitze halten, Barren gießen</div>`}</div>
+    <div style="flex:1;min-width:${handy ? 120 : 180}px"><h1 style="font-size:${handy ? 23 : 27}px">Schmelzofen</h1>${schmal ? "" : `<div style="font-size:11.5px;color:#b6a488;margin-top:3px">Espenhain · Kohle nachlegen, Hitze halten, Barren gießen</div>`}</div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end">
       <div style="display:flex;align-items:center;gap:6px;padding:6px 11px;background:rgba(34,31,30,.6);border:1px solid #3a332c;border-radius:999px;font-size:11.5px;font-weight:800;color:#d8cdb8"><svg width="13" height="13" viewBox="-8 -8 16 16"><path d="M-6 2 L-3 -5 L2 -6 L6 -1 L4 4 L-2 6 Z" fill="#2b2726"/><path d="M-3 -5 L2 -6 L3 -1 L-1 0 Z" fill="#454140"/><path d="M-1 -3 L1 -1" stroke="#f0872c" stroke-width="1.4" stroke-linecap="round" opacity=".8"/></svg><span id="ofKohleChip">${kohle}</span> Holzkohle</div>
       <div style="display:flex;align-items:center;gap:6px;padding:6px 11px;background:rgba(240,135,44,.10);border:1px solid #5a3a1e;border-radius:999px;font-size:11.5px;font-weight:800;color:#f0872c">Schmelzen ${skill}</div>
@@ -632,22 +666,17 @@ function ofenRender() {
 
   const tabs = `<div class="oftabbar"><div class="oftab an">Ofen</div><div class="oftab aus" data-act="lager">Lager <span class="z">Stapel</span></div></div>`;
 
-  let body;
-  if (breit) {
-    body = `<div class="ofbody"><div class="ofgrid3">
-      <div class="ofg-liste"><div style="font-family:'Jersey 15',sans-serif;font-size:16px;color:#b6a488;text-transform:uppercase;letter-spacing:1.2px;padding:2px 4px 6px">Schmelzgänge</div>${liste}${hinweisBox}</div>
-      <div class="ofg-mitte"><div class="ofm-scroll">${winzig ? sceneMini : sceneFull}${bigHeat}</div><div class="ofm-fuss">${mengeRun}</div></div>
-      <div class="ofg-erg">${resultCard(true)}</div>
-    </div></div>`;
-  } else {
-    body = `<div class="ofbody"><div class="ofcol1">
-      <div class="ofc-liste">${liste}</div>
-      <div class="ofc-scroll">${winzig ? sceneMini : sceneFull}${resultCard(false)}</div>
-      <div class="ofc-fuss">${compactHeat}${mengeRun}</div>
-    </div></div>`;
-  }
+  const listeSpalte = `<div style="${listeStil}">${breit ? `<div style="font-family:'Jersey 15',sans-serif;font-size:16px;color:#b6a488;text-transform:uppercase;letter-spacing:1.2px;padding:4px 6px 6px">Schmelzgänge</div>` : ""}<div style="${gruppeStil}">${liste}</div>${breit ? hinweisBox : ""}</div>`;
 
-  ofenWin.innerHTML = kopf + tabs + body;
+  const mitte = `<div style="${mitteStil}">
+    ${kompakt ? unterLeiste : ""}
+    <div style="${scrollStil}">${zeigeOfenTeil ? (winzig ? sceneMini : kette) + (breit ? bigHeat : "") : ""}</div>
+    ${kompakteHitze ? compactHeat : ""}
+    ${zeigeSteuerung ? mengeRun : ""}</div>`;
+
+  const rechts = `<div style="${rechtsStil}">${zeigeGuss ? resultCard(stapelWerte) : ""}</div>`;
+
+  ofenWin.innerHTML = kopf + tabs + `<div class="ofbody"><div style="${koerperStil}">${listeSpalte}${mitte}${rechts}</div></div>`;
   ofenUpdate();
 }
 
@@ -765,6 +794,8 @@ ofenWin.addEventListener("click", (e) => {
   if (!ofen) return;
   const rezel = e.target.closest("[data-rez]");
   if (rezel) { ofen.sel = rezel.dataset.rez; ofen.menge = null; ofenRender(); return; }
+  const utab = e.target.closest("[data-utab]");
+  if (utab) { ofen.unterTab = utab.dataset.utab; ofenRender(); return; }
   const act = e.target.closest("[data-act]")?.dataset.act;
   if (!act) return;
   if (act === "zu") schliesseSchmelzofen();
@@ -778,8 +809,11 @@ ofenWin.addEventListener("click", (e) => {
 // Layout neu aufbauen, wenn sich die Fenster-Groesse in eine andere Stufe aendert.
 window.addEventListener("resize", () => {
   if (!ofen) return;
-  const breit = window.innerWidth >= 1060, schmal = window.innerHeight < 800, winzig = window.innerHeight < 660;
-  if (`${breit}|${schmal}|${winzig}` !== ofen._sig) ofenRender();
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const handy = vw < 720, tablet = vw >= 720 && vw < 1060, eng = handy || tablet;
+  const kompakt = eng && vh < 980, schmal = eng && vh < 800, winzig = vh < 660;
+  const sig = `${handy}|${tablet}|${kompakt}|${schmal}|${winzig}|${ofen.unterTab ?? "ofen"}`;
+  if (sig !== ofen._sig) ofenRender();
 });
 
 // --- Aufträge der Halle (Tagesaufträge) ---
