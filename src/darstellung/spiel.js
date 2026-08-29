@@ -4,7 +4,7 @@
 // Grafik sind Platzhalter (Formen/Emoji) – später durch isometrisches Pixelart-Pack ersetzbar.
 
 import { SpielerDaten } from "../logik/spielerdaten.js";
-import { fortschritt } from "../logik/levelkurve.js";
+import { fortschritt, gesamtErfahrungFuerLevel } from "../logik/levelkurve.js";
 import { erfahrungGeben } from "../logik/skills.js";
 import * as Inv from "../logik/inventar.js";
 import * as Weg from "../logik/wegfindung.js";
@@ -17,7 +17,7 @@ import * as G from "./grafik.js";
 
 const SPEICHER = "skaldenfeld-spielstand";
 const TEMPO_KACHELN = 3.0;             // Bewegungstempo in Kacheln pro Sekunde
-const BEUTEL_KAP = 24;                 // Beutel-Plätze (Rohstoffe stapeln nicht)
+let BEUTEL_KAP = 24;                   // Beutel-Plätze (Rohstoffe stapeln nicht; Testbenutzer bekommt mehr)
 
 // --- Fehler sichtbar machen (statt stiller schwarzer Fläche) ---
 function zeigeFehler(text) {
@@ -1476,6 +1476,88 @@ function schleife(jetzt) {
   if (kampf) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); zeichneKampf(jetzt); }
   requestAnimationFrame(schleife);
 }
+
+// --- Test-/Einstellungsmenü (nur für den Testbenutzer) ---
+let istTest = false;
+try { const p = JSON.parse(localStorage.getItem("skaldenfeld-profil") || "null"); istTest = !!(p && p.test); } catch { }
+if (istTest) BEUTEL_KAP = 999;
+
+const testKnopf = document.createElement("button");
+testKnopf.textContent = "🔧 Test";
+testKnopf.style.cssText = "position:fixed;z-index:30;top:calc(10px + var(--sat));left:50%;transform:translateX(-50%);padding:7px 12px;border-radius:10px;border:2px solid #7a3d10;background:linear-gradient(180deg,#4a3a26,#33281a);color:#efc04a;font-family:'Nunito',sans-serif;font-weight:800;font-size:12px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.5)";
+testKnopf.hidden = !istTest;
+document.body.appendChild(testKnopf);
+
+const testModal = document.createElement("div");
+testModal.className = "modal"; testModal.hidden = true;
+document.body.appendChild(testModal);
+function zeichneTestmenu() {
+  const skillsOpt = skillsDef.skills.map((s) => `<option value="${s.id}">${s.name}</option>`).join("");
+  testModal.innerHTML = `<div style="width:100%;max-width:420px;max-height:92dvh;overflow:auto;background:linear-gradient(180deg,#3a2a1e,#2a1e16 12%,#1c1410);border:3px solid #0e0a07;border-radius:14px;box-shadow:0 18px 44px rgba(0,0,0,.65);padding:16px 18px">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span style="font-family:'Jersey 15',sans-serif;font-size:22px;color:#efc04a">🔧 Testmenü</span><button data-t="zu" style="margin-left:auto;width:30px;height:30px;border:2px solid #1a0e08;border-radius:8px;background:#2a1d13;color:#a99a82;cursor:pointer">✕</button></div>
+    <div style="font-size:11px;color:#a99a82;margin-bottom:12px">Nur für den Testbenutzer. Beutel-Kapazität ist hier auf 999 gesetzt.</div>
+
+    <div style="font-size:10px;font-weight:900;letter-spacing:1px;color:#b6a488;text-transform:uppercase;margin-bottom:6px">Fähigkeiten</div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px"><input id="t-lvl" type="number" min="1" max="99" value="50" style="width:70px;padding:7px;border-radius:8px;border:2px solid #14100b;background:#241d18;color:#f2e6cf;font-weight:800"><button data-t="skills" style="flex:1;padding:8px;border-radius:8px;border:none;background:var(--ember);color:#2a1607;font-weight:800;cursor:pointer">Alle Skills auf Level setzen</button></div>
+
+    <div style="font-size:10px;font-weight:900;letter-spacing:1px;color:#b6a488;text-transform:uppercase;margin-bottom:6px">Gegenstände geben</div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+      <select id="t-item" style="flex:1;padding:7px;border-radius:8px;border:2px solid #14100b;background:#241d18;color:#f2e6cf;font-weight:700">
+        <option value="holz">Espenholz</option><option value="kohle">Holzkohle</option>
+        <option value="kupfererz">Kupfererz</option><option value="zinnerz">Zinnerz</option><option value="eisenerz">Eisenerz</option>
+        <option value="nachtsplitter">Nachtsplitter</option><option value="sternensplitter">Sternensplitter</option>
+        <option value="kupferbarren">Kupferbarren</option><option value="bronzebarren">Bronzebarren</option><option value="eisenbarren">Eisenbarren</option>
+        <option value="stahlbarren">Stahlbarren</option><option value="froststahlbarren">Froststahlbarren</option><option value="glutstahlbarren">Glutstahlbarren</option>
+        <option value="nachterzbarren">Nachterzbarren</option><option value="sternerzbarren">Sternerzbarren</option>
+      </select>
+      <input id="t-anz" type="number" min="1" value="50" style="width:70px;padding:7px;border-radius:8px;border:2px solid #14100b;background:#241d18;color:#f2e6cf;font-weight:800">
+      <button data-t="give" style="padding:8px 12px;border-radius:8px;border:none;background:var(--ember);color:#2a1607;font-weight:800;cursor:pointer">Geben</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+      <button data-t="alleErze" style="flex:1;min-width:120px;padding:8px;border-radius:8px;border:1px solid #4a3a26;background:rgba(230,188,82,.1);color:#e6bc52;font-weight:800;cursor:pointer">+50 je Erz &amp; Barren</button>
+      <button data-t="kohle" style="flex:1;min-width:120px;padding:8px;border-radius:8px;border:1px solid #4a3a26;background:rgba(230,188,82,.1);color:#e6bc52;font-weight:800;cursor:pointer">+200 Holzkohle</button>
+    </div>
+
+    <div style="font-size:10px;font-weight:900;letter-spacing:1px;color:#b6a488;text-transform:uppercase;margin-bottom:6px">Silber</div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px"><input id="t-silber" type="number" value="10000" style="flex:1;padding:7px;border-radius:8px;border:2px solid #14100b;background:#241d18;color:#f2e6cf;font-weight:800"><button data-t="silber" style="padding:8px 12px;border-radius:8px;border:none;background:var(--ember);color:#2a1607;font-weight:800;cursor:pointer">Setzen</button></div>
+
+    <button data-t="reset" style="width:100%;padding:9px;border-radius:8px;border:1px solid #6a2c24;background:rgba(224,87,74,.12);color:#e0574a;font-weight:800;cursor:pointer">Spielstand löschen &amp; neu laden</button>
+  </div>`;
+}
+testKnopf.addEventListener("click", () => { testModal.hidden = false; zeichneTestmenu(); });
+testModal.addEventListener("click", (e) => {
+  if (e.target === testModal) { testModal.hidden = true; return; }
+  const t = e.target.closest("[data-t]")?.dataset.t;
+  if (!t) return;
+  if (t === "zu") { testModal.hidden = true; return; }
+  if (t === "skills") {
+    const lvl = Math.max(1, Math.min(99, +document.getElementById("t-lvl").value || 1));
+    for (const s of skillsDef.skills) spieler.skills[s.id] = { erfahrung: gesamtErfahrungFuerLevel(lvl) };
+    log(`🔧 Alle Fähigkeiten auf Stufe ${lvl} gesetzt.`, "auf");
+  } else if (t === "give") {
+    const id = document.getElementById("t-item").value, n = Math.max(1, +document.getElementById("t-anz").value || 1);
+    Inv.hinzufuegen(spieler.inventar, id, n, gegenstaende[id]?.stapelbar ?? false);
+    log(`🔧 +${n} ${gegenstaende[id]?.name ?? id}`, "auf");
+  } else if (t === "alleErze") {
+    for (const id of ["kupfererz", "zinnerz", "eisenerz", "nachtsplitter", "sternensplitter", "kupferbarren", "bronzebarren", "eisenbarren", "stahlbarren", "froststahlbarren", "glutstahlbarren", "nachterzbarren", "sternerzbarren", "holz"])
+      Inv.hinzufuegen(spieler.inventar, id, 50, gegenstaende[id]?.stapelbar ?? false);
+    log("🔧 +50 je Erz, Barren und Holz.", "auf");
+  } else if (t === "kohle") {
+    Inv.hinzufuegen(spieler.inventar, "kohle", 200, true); log("🔧 +200 Holzkohle.", "auf");
+  } else if (t === "silber") {
+    spieler.silber = Math.max(0, +document.getElementById("t-silber").value || 0); log(`🔧 Silber = ${spieler.silber}.`, "auf");
+  } else if (t === "reset") {
+    if (confirm("Spielstand wirklich löschen?")) { localStorage.removeItem(SPEICHER); location.reload(); }
+    return;
+  }
+  speichern(); zeichnePanel();
+});
+window.addEventListener("skaldenfeld:eingeloggt", (e) => {
+  istTest = !!e.detail?.test;
+  if (istTest) BEUTEL_KAP = 999;
+  testKnopf.hidden = !istTest;
+  zeichnePanel();
+});
 
 document.getElementById("ortsname").textContent = karte.name;
 if (!gespeichert) Inv.hinzufuegen(spieler.inventar, "kohle", 30, true);   // Startvorrat Holzkohle

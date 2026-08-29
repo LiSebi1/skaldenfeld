@@ -17,9 +17,11 @@ const ctxStub = new Proxy({}, {
 
 function el() {
   return {
-    innerHTML: "", textContent: "", style: {},
+    innerHTML: "", textContent: "", value: "", hidden: false, className: "", style: { cssText: "" },
+    dataset: {},
     classList: { toggle() {}, add() {}, remove() {} },
-    addEventListener() {},
+    addEventListener() {}, appendChild() {}, remove() {}, setAttribute() {},
+    querySelector: () => el(), querySelectorAll: () => [],
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 300 }),
     getContext: () => ctxStub,
     width: 0, height: 0,
@@ -30,7 +32,8 @@ globalThis.document = {
   getElementById: () => el(),
   querySelector: () => el(),
   querySelectorAll: () => [],
-  createElement: () => ({ width: 0, height: 0, getContext: () => ctxStub }),
+  createElement: () => el(),
+  body: el(), head: el(),
 };
 globalThis.window = { addEventListener() {}, innerWidth: 1280, innerHeight: 800, devicePixelRatio: 2 };
 globalThis.performance = { now: () => 0 };
