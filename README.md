@@ -40,6 +40,21 @@ externen Zugriff sicher. Fenster offen lassen = Spiel läuft.
 npm test         # führt alle Logik-Tests headless aus (kein Browser nötig)
 ```
 
+## Geräte-Support (bei JEDER Änderung prüfen)
+
+Skaldenfeld muss auf **allen** Formaten laufen. Checkliste vor „fertig":
+
+- [ ] **Handy hoch** (iPhone/Android): Karte füllt den Bildschirm, Panel als Bottom-Sheet
+      (scrollbar, runterziehen schließt), Touch-Ziele groß genug.
+- [ ] **Handy quer** & **Tablet** (iPad hoch/quer): Layout bricht nicht, Panel lesbar.
+- [ ] **Desktop** (Win/Mac/Linux): Panel als rechte Spalte, Maus **und** Touch bedacht.
+- [ ] Kamera-/Layout-Tests grün: `npm test` (deckt 9 Gerätegrößen ab, `tests/kamera.test.js`).
+- [ ] Safe-Area/Notch beachtet (`env(safe-area-inset-*)`, `dvh` statt `vh`).
+- [ ] Kein Feature nur für einen Formfaktor; Eingabe per Maus **und** Finger möglich.
+
+Hinweis: Pixel/Touch-Gefühl lässt sich nicht headless prüfen – nach UI-Änderungen
+kurz real auf iPhone **und** iPad gegentesten.
+
 ## Aufbau (Architektur-Regeln aus dem Briefing)
 
 ```
