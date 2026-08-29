@@ -92,7 +92,19 @@ function erzSvg(metall, px) {
     <path d="M-3 -1 L-1 -6 L1 0 Z" fill="${f}"/>
     <path d="M-1 -6 L1 0 L3 -4 Z" fill="${h}"/></svg>`;
 }
+// 1:1 Klingen-Icon (viewBox -13 -15 26 30) aus dem Handoff.
+function klingeSvg(metall, px) {
+  const [d, f, h] = MATERIAL[metall] ?? MATERIAL.kupfer;
+  return `<svg viewBox="-13 -15 26 30" width="${px}" height="${px}" style="display:block">
+    <path d="M-1.5 5 L1.5 5 L1.5 12 L-1.5 12 Z" fill="#6d5a3a"/>
+    <circle cx="0" cy="12.4" r="1.6" fill="#8a6a2a"/>
+    <path d="M-5.4 3 L5.4 3 L5.4 5.8 L-5.4 5.8 Z" fill="#8a6a2a"/>
+    <path d="M-2.8 2.6 L2.8 2.6 L1.5 -9.5 L0 -13.4 L-1.5 -9.5 Z" fill="${f}"/>
+    <path d="M-2.8 2.6 L0 2.6 L0 -13.4 L-1.5 -9.5 Z" fill="${h}"/>
+    <path d="M0 1.4 L0 -10.5" stroke="${d}" stroke-width=".8" opacity=".8"/></svg>`;
+}
 const ERZ_METALL = { kupfererz: "kupfer", zinnerz: "stahl", eisenerz: "eisen", nachtsplitter: "nachterz", sternensplitter: "sternerz" };
+const WAFFE_METALL = { kupferschwert: "kupfer", bronzeschwert: "bronze", eisenschwert: "eisen", stahlschwert: "stahl", froststahlschwert: "froststahl", glutstahlschwert: "glutstahl" };
 const BARREN_METALL = { kupferbarren: "kupfer", bronzebarren: "bronze", eisenbarren: "eisen", stahlbarren: "stahl", froststahlbarren: "froststahl", glutstahlbarren: "glutstahl", nachterzbarren: "nachterz", sternerzbarren: "sternerz" };
 // Liefert das 1:1-SVG-Icon eines Gegenstands oder null (dann Emoji-Fallback).
 function itemSvg(id, px) {
@@ -100,6 +112,7 @@ function itemSvg(id, px) {
   if (id === "holz") return holzSvg(px);
   if (ERZ_METALL[id]) return erzSvg(ERZ_METALL[id], px);
   if (BARREN_METALL[id]) return barrenSvg(BARREN_METALL[id], px);
+  if (WAFFE_METALL[id]) return klingeSvg(WAFFE_METALL[id], px);
   return null;
 }
 
@@ -370,7 +383,7 @@ function zeichneSchmiede() {
     const reqLv = r.bedingungen?.schmieden ?? 1;
     const gesperrt = spieler.skillLevel("schmieden") < reqLv;
     return `<div class="rez ${id === aktivesRezept ? "aktiv" : ""} ${gesperrt ? "gesperrt" : ""}" data-rez="${id}">
-      <div class="ric">${erg.icon ?? "❔"}</div>
+      <div class="ric">${itemSvg(r.ergebnis, 24) ?? erg.icon ?? "❔"}</div>
       <div><div class="nm">${r.name}</div><div class="lv">Schmieden Lv. ${reqLv}</div></div></div>`;
   }).join("");
 
@@ -383,7 +396,7 @@ function zeichneSchmiede() {
     const d = gegenstaende[id] ?? {};
     const hat = Inv.menge(spieler.inventar, id);
     const ok = hat >= n;
-    return `<div class="zutat"><div class="box">${d.icon ?? "❔"}
+    return `<div class="zutat"><div class="box">${itemSvg(id, 26) ?? d.icon ?? "❔"}
       <span class="mark ${ok ? "ok" : "no"}">${ok ? "✓" : "✕"}</span></div>
       <div class="txt">${d.name ?? id}<br><span class="req">${hat}/${n}</span></div></div>`;
   }).join("");
@@ -393,7 +406,7 @@ function zeichneSchmiede() {
     ? `<div class="erg-stat"><div><div class="lbl">Angriff</div><div class="val">+${erg.attribute.angriff}</div></div></div>` : "";
   document.getElementById("ergebnisKarte").innerHTML = `
     <div class="erg-kopf">
-      <div class="erg-ic" style="border-color:${rc}">${erg.icon ?? "❔"}</div>
+      <div class="erg-ic" style="border-color:${rc}">${itemSvg(r.ergebnis, 40) ?? erg.icon ?? "❔"}</div>
       <div><div class="erg-nm" style="color:${rc}">${erg.name ?? r.ergebnis}${(r.menge ?? 1) > 1 ? " ×" + r.menge : ""}</div>
       <div class="erg-typ">${erg.art ?? ""} · ${erg.seltenheit ?? ""}</div></div>
     </div>
