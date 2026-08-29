@@ -213,7 +213,7 @@
   @keyframes sf-glut{0%,100%{opacity:.34}50%{opacity:.8}}
   @keyframes sf-schweben{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
   @keyframes sf-funken{0%{opacity:0;transform:translate(0,0) scale(1)}30%{opacity:1}100%{opacity:0;transform:translate(4px,-28px) scale(.35)}}
-  #schmelzofen{padding:12px;align-items:stretch}
+  #schmelzofen,#schmiede{padding:12px;align-items:stretch}
   .ofwin{width:100%;max-width:1040px;height:calc(100dvh - 24px);min-height:400px;margin:0 auto;display:flex;flex-direction:column;overflow:hidden;
     background:linear-gradient(180deg,#3a2a1e,#2a1e16 12%,#1c1410);border:3px solid #0e0a07;border-radius:16px;
     box-shadow:0 0 0 2px #4a3524,0 20px 46px rgba(0,0,0,.62),inset 0 2px 0 rgba(255,220,170,.12)}
@@ -284,25 +284,8 @@
 
   <div class="hinweis" id="hinweis">Tipp auf ein Feld: die Figur läuft hin. Auf 🌲/🪨 tippen: abbauen. Auf die Schmiede ⚒️ tippen: schmieden. Zoom: Mausrad oder zwei Finger.</div>
 
-  <!-- Schmiede-Fenster -->
-  <div class="modal" id="schmiede" hidden>
-    <div class="modal-box">
-      <div class="modal-head">
-        <div class="ic">⚒️</div>
-        <div><h2>Schmiede</h2><div class="sub">Wähle ein Rezept und schlag es aus.</div></div>
-        <button class="x" id="schmiedeZu">✕</button>
-      </div>
-      <div class="modal-body">
-        <div class="rezepte" id="rezeptListe"></div>
-        <div class="werkbank">
-          <div class="zutaten" id="zutatenReihe"></div>
-          <div class="ergebnis" id="ergebnisKarte"></div>
-          <button class="knopf" id="schmiedeBtn">Schmieden</button>
-          <div class="notiz" id="schmiedeNotiz"></div>
-        </div>
-      </div>
-    </div>
-  </div>
+  <!-- Schmiede-Fenster (Inhalt wird per JS 1:1 aufgebaut) -->
+  <div class="modal" id="schmiede" hidden><div class="ofwin" id="schmiedewin"></div></div>
 
   <!-- Schmelzofen-Fenster (Inhalt wird per JS 1:1 aufgebaut) -->
   <div class="modal" id="schmelzofen" hidden><div class="ofwin" id="ofenwin"></div></div>

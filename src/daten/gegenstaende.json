@@ -32,6 +32,21 @@
       "name": "Eisenschwert", "icon": "⚔️", "art": "waffe", "seltenheit": "selten", "stapelbar": false,
       "level_anforderung": { "kampf": 15 }, "attribute": { "angriff": 16 },
       "flavour": "Kalt, gerade, verlässlich."
+    },
+    "stahlschwert": {
+      "name": "Stahlschwert", "icon": "⚔️", "art": "waffe", "seltenheit": "selten", "stapelbar": false,
+      "level_anforderung": { "kampf": 30 }, "attribute": { "angriff": 28 },
+      "flavour": "Sie verzeiht dir keinen schlechten Winkel."
+    },
+    "froststahlschwert": {
+      "name": "Froststahlklinge", "icon": "🗡️", "art": "waffe", "seltenheit": "episch", "stapelbar": false,
+      "level_anforderung": { "kampf": 45 }, "attribute": { "angriff": 46 },
+      "flavour": "Sie schneidet die Luft, bevor sie das Fleisch erreicht."
+    },
+    "glutstahlschwert": {
+      "name": "Glutklinge", "icon": "🗡️", "art": "waffe", "seltenheit": "legendaer", "stapelbar": false,
+      "level_anforderung": { "kampf": 60 }, "attribute": { "angriff": 72 },
+      "flavour": "Im Drachenfeuer geschmiedet — sie brennt mit endlosem Hunger."
     }
   }
 }

@@ -1,23 +1,38 @@
 {
-  "_hinweis": "Schmiede-Rezepte: nur Waffen (Barren kommen aus dem Schmelzofen). Bedingungen werden beim Herstellen geprüft.",
+  "_hinweis": "Schmiede-Rezepte (Barren + Holz -> Waffe), 1:1 aus dem Design-Handoff. temp = Esse-Hitze °C, dauer_s = Sekunden/Stück. Barren kommen aus dem Schmelzofen.",
   "rezepte": {
-    "kupferschwert": {
-      "name": "Kupferschwert", "ergebnis": "kupferschwert", "menge": 1,
-      "bedingungen": { "schmieden": 2 },
-      "zutaten": { "kupferbarren": 2, "holz": 1 },
-      "erfahrung": 25
-    },
-    "bronzeschwert": {
-      "name": "Bronzeschwert", "ergebnis": "bronzeschwert", "menge": 1,
-      "bedingungen": { "schmieden": 6 },
-      "zutaten": { "bronzebarren": 2, "holz": 1 },
-      "erfahrung": 45
-    },
-    "eisenschwert": {
-      "name": "Eisenschwert", "ergebnis": "eisenschwert", "menge": 1,
-      "bedingungen": { "schmieden": 16 },
-      "zutaten": { "eisenbarren": 3, "holz": 1 },
-      "erfahrung": 90
-    }
+    "kupferschwert": { "name": "Kupferschwert", "metall": "kupfer", "ergebnis": "kupferschwert", "menge": 1,
+      "bedingungen": { "schmieden": 2 }, "zutaten": { "kupferbarren": 2, "holz": 1 }, "temp": 900, "dauer_s": 6, "erfahrung": 25,
+      "typ": "Gewöhnliches Schwert", "angriff": "34", "ausruestungswert": "120",
+      "attrs": [["Angriff", "+34"], ["Angriffstempo", "+3 %"]],
+      "spruch": "Ein schlichtes Blatt. Jeder Held fängt hier an." },
+    "bronzeschwert": { "name": "Bronzeschwert", "metall": "bronze", "ergebnis": "bronzeschwert", "menge": 1,
+      "bedingungen": { "schmieden": 6 }, "zutaten": { "bronzebarren": 2, "holz": 1 }, "temp": 960, "dauer_s": 8, "erfahrung": 45,
+      "typ": "Gewöhnliches Schwert", "angriff": "72", "ausruestungswert": "310",
+      "attrs": [["Angriff", "+72"], ["Blockchance", "+4 %"]],
+      "spruch": "Härter als Kupfer, günstiger als Eisen — ein ehrlicher Stahl vor dem Stahl." },
+    "eisenschwert": { "name": "Eisenschwert", "metall": "eisen", "ergebnis": "eisenschwert", "menge": 1,
+      "bedingungen": { "schmieden": 16 }, "zutaten": { "eisenbarren": 3, "holz": 1 }, "temp": 1250, "dauer_s": 11, "erfahrung": 90,
+      "typ": "Seltenes Schwert", "angriff": "186", "ausruestungswert": "640",
+      "attrs": [["Angriff", "+186"], ["Kritische Rate", "+6 %"], ["Rüstungsdurchschlag", "+8 %"]],
+      "spruch": "Verlässlich im Regen, verlässlich im Blut." },
+    "stahlschwert": { "name": "Stahlschwert", "metall": "stahl", "ergebnis": "stahlschwert", "menge": 1,
+      "bedingungen": { "schmieden": 31 }, "zutaten": { "stahlbarren": 3, "holz": 1 }, "temp": 1350, "dauer_s": 14, "erfahrung": 180,
+      "typ": "Seltenes Schwert", "angriff": "352", "ausruestungswert": "1.180",
+      "attrs": [["Angriff", "+352"], ["Kritische Rate", "+7 %"], ["Rüstungsdurchschlag", "+12 %"]],
+      "effekt": ["Gefaltet", "Achtfach gefaltet — jede Lage nimmt dem Blatt eine Schwachstelle."],
+      "spruch": "Sie verzeiht dir keinen schlechten Winkel." },
+    "froststahlschwert": { "name": "Froststahlklinge", "metall": "froststahl", "ergebnis": "froststahlschwert", "menge": 1,
+      "bedingungen": { "schmieden": 46 }, "zutaten": { "froststahlbarren": 3, "holz": 2 }, "temp": 1460, "dauer_s": 18, "erfahrung": 360,
+      "typ": "Episches Schwert", "angriff": "648", "ausruestungswert": "2.240",
+      "attrs": [["Angriff", "+648"], ["Frostschaden", "+180"], ["Kritische Rate", "+9 %"], ["Verlangsamung", "+14 %"]],
+      "effekt": ["Epischer Effekt", "Treffer verlangsamen den Gegner um 25 % für 3 Sekunden. Stapelt bis dreifach."],
+      "spruch": "Sie schneidet die Luft, bevor sie das Fleisch erreicht." },
+    "glutstahlschwert": { "name": "Glutklinge", "metall": "glutstahl", "ergebnis": "glutstahlschwert", "menge": 1,
+      "bedingungen": { "schmieden": 61 }, "zutaten": { "glutstahlbarren": 2, "holz": 3 }, "temp": 1580, "dauer_s": 24, "erfahrung": 720,
+      "typ": "Legendäres Schwert", "angriff": "1.236", "ausruestungswert": "3.850",
+      "attrs": [["Angriff", "+620"], ["Feuerschaden", "+220"], ["Kritische Rate", "+12,5 %"], ["Kritischer Schaden", "+45 %"], ["Rüstung ignorieren", "+15 %"]],
+      "effekt": ["Legendärer Effekt", "Angriffe haben 15 % Chance, einen Glutstoß zu entfesseln, der 150 % Feuerschaden an Gegnern in der Nähe verursacht."],
+      "spruch": "Im Drachenfeuer geschmiedet — sie brennt mit endlosem Hunger." }
   }
 }
