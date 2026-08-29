@@ -30,7 +30,8 @@
     { "typ": "zinnader",   "x": 13, "y": 10 }
   ],
   "objekte": [
-    { "typ": "schmiede", "x": 7,  "y": 7 },
+    { "typ": "schmiede",   "x": 7,  "y": 7 },
+    { "typ": "schmelzofen","x": 11, "y": 7 },
     { "typ": "brunnen",  "x": 9,  "y": 7 },
     { "typ": "markt",    "x": 10, "y": 6 },
     { "typ": "markt",    "x": 6,  "y": 8 },

@@ -338,6 +338,52 @@ export function schmiede(ctx, cx, cy, jetzt = Date.now()) {
   poly(ctx, cx + 30, cy + 10, [[-11, -11], [7, -11], [11, -15], [-7, -15]], "#6e6e6e");
 }
 
+// Schmelzofen (Schachtofen). opts.glut/temp/lauf steuern die Live-Glut (für das Fenster);
+// ohne opts ein ruhiges Standardglühen (für die Karte).
+export function schmelzofen(ctx, cx, cy, jetzt = Date.now(), opts = null) {
+  const glut = opts ? Math.max(0, Math.min(100, opts.glut)) : 42;
+  const heiss = opts ? opts.temp : 1200;
+  const lauf = opts ? opts.lauf : false;
+  const mundFarbe = heiss > 1500 ? "#ffd88a" : heiss > 1100 ? "#ffb95c" : "#c2611f";
+  const mundA = 0.34 + Math.min(1, glut / 70) * 0.62;
+  const auraA = 0.18 + Math.min(1, glut / 80) * 0.82;
+
+  schatten(ctx, cx, cy + 8, 30, 13, 0.5);
+  // Glutaura
+  const ag = ctx.createRadialGradient(cx, cy - 16, 3, cx, cy - 16, 34);
+  ag.addColorStop(0, "#ffb95c"); ag.addColorStop(0.6, "rgba(240,135,44,.5)"); ag.addColorStop(1, "rgba(240,135,44,0)");
+  ctx.save(); ctx.globalAlpha = auraA * 0.6; ctx.fillStyle = ag;
+  ctx.beginPath(); ctx.arc(cx, cy - 16, 34, 0, 7); ctx.fill(); ctx.restore();
+  // Iso-Sockel
+  poly(ctx, cx, cy, [[-26, 0], [0, 13], [0, -12], [-26, -25]], "#4a453c");
+  poly(ctx, cx, cy, [[26, 0], [0, 13], [0, -12], [26, -25]], "#5b554a");
+  linie(ctx, cx, cy, [[-26, -6], [0, 7]], "#3a352e", 1.2, 0.7);
+  linie(ctx, cx, cy, [[26, -6], [0, 7]], "#48433b", 1.2, 0.7);
+  // Mundloch mit Glut
+  poly(ctx, cx, cy, [[-14, -3], [-2, 3], [-2, -9], [-14, -15]], "#17120e");
+  ctx.save(); ctx.globalAlpha = mundA;
+  poly(ctx, cx, cy, [[-13, -4], [-3, 1], [-3, -8], [-13, -13]], mundFarbe);
+  ctx.restore();
+  // Schacht
+  poly(ctx, cx, cy, [[-16, -24], [0, -16], [0, -52]], "#3f3a32");
+  poly(ctx, cx, cy, [[16, -24], [0, -16], [0, -52]], "#4e483e");
+  linie(ctx, cx, cy, [[0, -52], [0, -16]], "#2a261f", 1.4, 0.6);
+  poly(ctx, cx, cy, [[-14, -50], [0, -44], [14, -50], [0, -56]], "#6a6357"); // Krone
+  // Mündungsglut
+  ctx.save(); ctx.globalAlpha = Math.min(1, 0.5 + glut / 120); ctx.fillStyle = "#ffb95c";
+  ctx.beginPath(); ctx.ellipse(cx, cy - 51, 7, 3, 0, 0, 7); ctx.fill(); ctx.restore();
+  // Funken (bei Glut oder Lauf)
+  if (glut > 30 || lauf) {
+    const anz = lauf ? 6 : 2;
+    for (let i = 0; i < anz; i++) {
+      const t = ((jetzt / 1100) + i * 0.22) % 1;
+      ctx.save(); ctx.globalAlpha = (1 - t) * (lauf ? 0.85 : 0.5);
+      ctx.fillStyle = i % 2 ? "#ffd88a" : "#f0872c";
+      ctx.beginPath(); ctx.arc(cx + (i - anz / 2) * 3 + Math.sin(t * 6 + i) * 3, cy - 54 - t * 26, 3 - t * 2, 0, 7); ctx.fill(); ctx.restore();
+    }
+  }
+}
+
 export function markt(ctx, cx, cy) {
   schatten(ctx, cx + 2, cy + 10, 32, 14, 0.45);
   poly(ctx, cx, cy, [[-26, -2], [0, 11], [26, -2], [0, -15]], "#4a3524");       // Theke

@@ -11,6 +11,7 @@ import * as Weg from "../logik/wegfindung.js";
 import * as Kampf from "../logik/kampf.js";
 import * as Schmiede from "../logik/schmieden.js";
 import * as Auftraege from "../logik/auftraege.js";
+import * as Hitze from "../logik/hitze.js";
 import { folgeKamera } from "../logik/kamera.js";
 import * as G from "./grafik.js";
 
@@ -39,7 +40,7 @@ async function ladeJson(pfad) {
   if (!r.ok) throw new Error(`${pfad}: HTTP ${r.status}`);
   return r.json();
 }
-const [karte, ressourcen, gegenstaende, skillsDef, monsterDef, rezepteDef, auftragConfig] = await Promise.all([
+const [karte, ressourcen, gegenstaende, skillsDef, monsterDef, rezepteDef, auftragConfig, schmelzDef] = await Promise.all([
   ladeJson("./src/daten/karte.json"),
   ladeJson("./src/daten/ressourcen.json"),
   ladeJson("./src/daten/gegenstaende.json"),
@@ -47,6 +48,7 @@ const [karte, ressourcen, gegenstaende, skillsDef, monsterDef, rezepteDef, auftr
   ladeJson("./src/daten/monster.json"),
   ladeJson("./src/daten/rezepte.json"),
   ladeJson("./src/daten/auftraege.json"),
+  ladeJson("./src/daten/schmelzen.json"),
 ]);
 
 // Farben nach Seltenheit (fürs Schmiede-Fenster / Tooltips).
@@ -181,7 +183,7 @@ function knotenZustand(k) {
 function knotenVerfuegbar(k) { const e = knotenZustand(k); return !e.ab && e.rest > 0; }
 
 // Ungefähre Bildhöhe der Gebäude (fürs Antippen der hohen Silhouette).
-const OBJ_HOEHE = { schmiede: 64, haus: 58, markt: 46, brunnen: 54 };
+const OBJ_HOEHE = { schmiede: 64, schmelzofen: 64, haus: 58, markt: 46, brunnen: 54 };
 // Gebäude unter einem Weltpunkt finden – testet die ganze gezeichnete Fläche, nicht nur das Bodenfeld.
 function objektUnterPunkt(wx, wy) {
   let treffer = null, besteY = -Infinity;
@@ -394,6 +396,154 @@ document.getElementById("inventar").addEventListener("click", (e) => {
   if (slot && slot.dataset.id) ausruesten(slot.dataset.id);
 });
 
+// --- Schmelzofen (Echtzeit-Hitze) ---
+const ofenEl = document.getElementById("schmelzofen");
+const ofenCanvas = document.getElementById("ofenCanvas");
+const ofenCtx = ofenCanvas.getContext("2d");
+const OFEN_P = { tMin: 700, tMax: 2200, faktor: 15 };
+let ofen = null;
+
+function oeffneSchmelzofen() {
+  ofen = { temp: 940, glut: 18, sel: Object.keys(schmelzDef.rezepte)[0], menge: null, lauf: null, timer: null };
+  ofenEl.hidden = false;
+  ofenStatik();
+  ofen.timer = setInterval(ofenTick, 120);
+}
+function schliesseSchmelzofen() {
+  if (ofen?.timer) clearInterval(ofen.timer);
+  ofen = null; ofenEl.hidden = true;
+}
+document.getElementById("ofenZu").addEventListener("click", schliesseSchmelzofen);
+
+const ofenRezept = () => schmelzDef.rezepte[ofen.sel];
+function ofenMaxMenge() {
+  const r = ofenRezept(); let m = 99;
+  for (const [k, n] of Object.entries(r.zutaten)) m = Math.min(m, Math.floor(Inv.menge(spieler.inventar, k) / n));
+  return Math.max(0, m);
+}
+function ofenMengeWert() { const max = Math.max(1, ofenMaxMenge()); return Math.max(1, Math.min(ofen.menge ?? max, max)); }
+
+function ofenStatik() {
+  const R = schmelzDef.rezepte;
+  document.getElementById("ofenListe").innerHTML = Object.entries(R).map(([id, r]) => {
+    const erg = gegenstaende[r.ergebnis] ?? {};
+    const gesperrt = spieler.skillLevel("schmelzen") < (r.bedingungen?.schmelzen ?? 1);
+    return `<div class="rez ${id === ofen.sel ? "aktiv" : ""} ${gesperrt ? "gesperrt" : ""}" data-rez="${id}">
+      <div class="ric">${erg.icon ?? "❔"}</div>
+      <div><div class="nm">${r.name}</div><div class="lv">Stufe ${r.bedingungen?.schmelzen ?? 1} · ${r.temp} °C</div></div></div>`;
+  }).join("");
+
+  const r = ofenRezept(); const erg = gegenstaende[r.ergebnis] ?? {};
+  const rc = SELTENHEIT[erg.seltenheit] ?? SELTENHEIT.gewoehnlich;
+  const menge = ofenMengeWert();
+  const zut = Object.entries(r.zutaten).map(([k, n]) => {
+    const d = gegenstaende[k] ?? {}; const hat = Inv.menge(spieler.inventar, k); const ok = hat >= n * menge;
+    return `<div class="zutat"><div class="box">${d.icon ?? "❔"}<span class="mark ${ok ? "ok" : "no"}">${ok ? "✓" : "✕"}</span></div>
+      <div class="txt">${d.name ?? k}<br><span class="req">${hat}/${n * menge}</span></div></div>`;
+  }).join("");
+  document.getElementById("ofenErgebnis").innerHTML = `
+    <div class="erg-kopf"><div class="erg-ic" style="border-color:${rc}">${erg.icon ?? "❔"}</div>
+      <div><div class="erg-nm" style="color:${rc}">${erg.name}</div><div class="erg-typ">Barren · ${erg.seltenheit ?? ""}</div></div></div>
+    <div class="zutaten">${zut}</div>`;
+  document.getElementById("ofenMenge").textContent = menge;
+  document.getElementById("ofenGesamt").textContent = `Ergibt ${menge} × ${erg.name} · ${menge * r.dauer_s} s · +${menge * r.erfahrung} EP`;
+}
+
+function ofenProduziere(r) {
+  const gdef = gegenstaende[r.ergebnis] ?? {}; const stap = gdef.stapelbar ?? true;
+  if (!Inv.kannHinzufuegen(spieler.inventar, r.ergebnis, stap, BEUTEL_KAP, r.menge)) {
+    log("🎒 Beutel voll – Schmelzen gestoppt."); ofen.lauf = null; ofenStatik(); return false;
+  }
+  Inv.hinzufuegen(spieler.inventar, r.ergebnis, r.menge, stap);
+  const e = erfahrungGeben(spieler, "schmelzen", r.erfahrung);
+  if (e.aufgestiegen) log(`⬆ Schmelzen ist jetzt Stufe ${e.level_nachher}!`, "auf");
+  meldeAuftrag("schmelze", r.ergebnis, r.menge);
+  speichern(); zeichnePanel();
+  return true;
+}
+function ofenStartLauf() {
+  if (!ofen || ofen.lauf) return;
+  const r = ofenRezept(); const menge = ofenMengeWert();
+  if (spieler.skillLevel("schmelzen") < (r.bedingungen?.schmelzen ?? 1)) return;
+  for (const [k, n] of Object.entries(r.zutaten)) if (Inv.menge(spieler.inventar, k) < n * menge) return;
+  if (ofen.temp < r.temp) return;
+  for (const [k, n] of Object.entries(r.zutaten)) Inv.entfernen(spieler.inventar, k, n * menge);
+  ofen.lauf = { id: ofen.sel, rest: r.dauer_s, dauer: r.dauer_s, gesamt: menge, fertig: 0 };
+  speichern(); zeichnePanel(); ofenStatik();
+}
+function ofenKohle() {
+  if (!ofen) return;
+  const kohle = Inv.menge(spieler.inventar, "kohle");
+  const weg = Hitze.kohleEinwerfen(ofen, kohle, 3);
+  if (weg > 0) { Inv.entfernen(spieler.inventar, "kohle", weg); speichern(); zeichnePanel(); }
+}
+
+function ofenTick() {
+  if (!ofen) return;
+  Hitze.hitzeTick(ofen, { ...OFEN_P, laeuft: !!ofen.lauf, abkuehlTempo: 1 });
+  if (ofen.lauf) {
+    const lr = schmelzDef.rezepte[ofen.lauf.id];
+    if (ofen.temp >= lr.temp) {
+      ofen.lauf.rest -= Hitze.TAKT;
+      if (ofen.lauf.rest <= 0) {
+        if (ofenProduziere(lr)) {
+          ofen.lauf.fertig++;
+          if (ofen.lauf.fertig >= ofen.lauf.gesamt) { log(`✅ ${ofen.lauf.gesamt}× ${gegenstaende[lr.ergebnis]?.name} gegossen.`, "gut"); ofen.lauf = null; ofenStatik(); }
+          else ofen.lauf.rest = ofen.lauf.dauer;
+        }
+      }
+    }
+  }
+  ofenRenderDyn();
+}
+function ofenRenderDyn() {
+  const r = ofenRezept();
+  ofenCtx.clearRect(0, 0, 180, 150);
+  G.schmelzofen(ofenCtx, 90, 122, Date.now(), { glut: ofen.glut, temp: ofen.temp, lauf: !!ofen.lauf });
+  const spanne = 2200 - 700;
+  document.getElementById("ofenHitze").style.width = Math.max(0, Math.min(1, (ofen.temp - 700) / spanne)) * 100 + "%";
+  const heiss = ofen.temp >= r.temp;
+  const mk = document.getElementById("ofenMarker");
+  mk.style.left = `calc(${Math.max(0, Math.min(1, (r.temp - 700) / spanne)) * 100}% - 1.5px)`;
+  mk.style.background = heiss ? "#68c258" : "#e0574a";
+  const bd = document.getElementById("ofenBedarf"); bd.textContent = `benötigt ${r.temp} °C`; bd.style.color = heiss ? "#68c258" : "#e0574a";
+  document.getElementById("ofenGlut").style.width = ofen.glut + "%";
+  const ziel = Hitze.zielHitze(ofen.glut, OFEN_P.tMin, OFEN_P.tMax, OFEN_P.faktor);
+  document.getElementById("ofenGtext").textContent = `${Math.round(ofen.glut)} % · ${Hitze.trend(ofen.temp, ziel)}`;
+  const kohle = Inv.menge(spieler.inventar, "kohle");
+  document.getElementById("ofenKohle").textContent = `⚫ ${kohle}`;
+  document.getElementById("ofenKohleBtn").disabled = kohle < 3;
+
+  const btn = document.getElementById("ofenStart"), lbl = document.getElementById("ofenStartLbl"), fort = document.getElementById("ofenFort");
+  if (ofen.lauf) {
+    const lr = schmelzDef.rezepte[ofen.lauf.id];
+    const restZeit = ofen.lauf.rest + (ofen.lauf.gesamt - ofen.lauf.fertig - 1) * ofen.lauf.dauer;
+    lbl.textContent = ofen.temp >= lr.temp ? `Schmilzt · ${ofen.lauf.fertig + 1}/${ofen.lauf.gesamt} · noch ${Math.ceil(restZeit)} s` : `Wartet auf Hitze · ${ofen.lauf.fertig + 1}/${ofen.lauf.gesamt}`;
+    fort.style.width = (ofen.lauf.fertig + (1 - ofen.lauf.rest / ofen.lauf.dauer)) / ofen.lauf.gesamt * 100 + "%";
+    btn.disabled = true;
+  } else {
+    fort.style.width = "0%";
+    const menge = ofenMengeWert();
+    const levelok = spieler.skillLevel("schmelzen") >= (r.bedingungen?.schmelzen ?? 1);
+    let zutok = true; for (const [k, n] of Object.entries(r.zutaten)) if (Inv.menge(spieler.inventar, k) < n * menge) zutok = false;
+    if (!levelok) { lbl.textContent = "Stufe zu niedrig"; btn.disabled = true; }
+    else if (!zutok) { lbl.textContent = "Zutaten fehlen"; btn.disabled = true; }
+    else if (ofen.temp < r.temp) { lbl.textContent = "Ofen zu kalt"; btn.disabled = true; }
+    else { lbl.textContent = `Einschmelzen · ${menge}×`; btn.disabled = false; }
+  }
+}
+
+document.getElementById("ofenListe").addEventListener("click", (e) => {
+  const el = e.target.closest(".rez"); if (el && ofen) { ofen.sel = el.dataset.rez; ofen.menge = null; ofenStatik(); }
+});
+document.querySelector("#schmelzofen .menge-reihe").addEventListener("click", (e) => {
+  const s = e.target.closest("[data-step]"); if (!s || !ofen) return;
+  ofen.menge = Math.max(1, Math.min(ofenMengeWert() + (+s.dataset.step), Math.max(1, ofenMaxMenge()))); ofenStatik();
+});
+document.getElementById("ofenMax").addEventListener("click", () => { if (ofen) { ofen.menge = Math.max(1, ofenMaxMenge()); ofenStatik(); } });
+document.getElementById("ofenKohleBtn").addEventListener("click", ofenKohle);
+document.getElementById("ofenStart").addEventListener("click", ofenStartLauf);
+
 // --- Aufträge der Halle (Tagesaufträge) ---
 function heute() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
 function sichereAuftraege() {
@@ -547,6 +697,7 @@ function ankunft() {
   else if (p.art === "kampf") starteKampf(p.gegner);
   else if (p.art === "objekt") {
     if (p.objekt.typ === "schmiede") oeffneSchmiede();
+    else if (p.objekt.typ === "schmelzofen") oeffneSchmelzofen();
     else if (p.objekt.typ === "brunnen") log("💧 Der Dorfbrunnen. Frisches Wasser aus den Bergen.");
     else if (p.objekt.typ === "markt") log("🧺 Ein Marktstand. Handel kommt später.");
     else log("🏠 Ein Haus von Espenhain.");
@@ -661,6 +812,7 @@ function zeichneObjekt(o, jetzt) {
   const p = iso(o.x, o.y);
   if (o.typ === "haus") G.haus(ctx, p.x, p.y);
   else if (o.typ === "schmiede") G.schmiede(ctx, p.x, p.y, jetzt);
+  else if (o.typ === "schmelzofen") G.schmelzofen(ctx, p.x, p.y, jetzt);
   else if (o.typ === "markt") G.markt(ctx, p.x, p.y);
   else if (o.typ === "brunnen") G.brunnen(ctx, p.x, p.y);
 }
@@ -791,6 +943,7 @@ function schleife(jetzt) {
 }
 
 document.getElementById("ortsname").textContent = karte.name;
+if (!gespeichert) Inv.hinzufuegen(spieler.inventar, "kohle", 30, true);   // Startvorrat Holzkohle
 sichereAuftraege();
 log("Willkommen in Espenhain. Deine Saga beginnt.", "auf");
 zeichnePanel();

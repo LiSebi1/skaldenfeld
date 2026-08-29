@@ -8,6 +8,15 @@
     "kupferbarren":{ "name": "Kupferbarren","icon": "🟫", "art": "barren",   "seltenheit": "gewoehnlich", "stapelbar": true },
     "bronzebarren":{ "name": "Bronzebarren","icon": "🟧", "art": "barren",   "seltenheit": "gewoehnlich", "stapelbar": true },
     "eisenbarren": { "name": "Eisenbarren", "icon": "⬛", "art": "barren",   "seltenheit": "gewoehnlich", "stapelbar": true },
+    "stahlbarren":      { "name": "Stahlbarren",      "icon": "⬜", "art": "barren", "seltenheit": "selten",     "stapelbar": true },
+    "froststahlbarren": { "name": "Froststahlbarren", "icon": "🟦", "art": "barren", "seltenheit": "selten",     "stapelbar": true },
+    "glutstahlbarren":  { "name": "Glutstahlbarren",  "icon": "🟧", "art": "barren", "seltenheit": "episch",     "stapelbar": true },
+    "nachterzbarren":   { "name": "Nachterzbarren",   "icon": "🟪", "art": "barren", "seltenheit": "episch",     "stapelbar": true },
+    "sternerzbarren":   { "name": "Sternerzbarren",   "icon": "🟨", "art": "barren", "seltenheit": "legendaer",  "stapelbar": true },
+
+    "kohle":          { "name": "Holzkohle",       "icon": "⚫", "art": "material", "seltenheit": "gewoehnlich", "stapelbar": true },
+    "nachtsplitter":  { "name": "Nachtsplitter",   "icon": "🟣", "art": "rohstoff", "seltenheit": "episch",     "stapelbar": false },
+    "sternensplitter":{ "name": "Sternensplitter", "icon": "⭐", "art": "rohstoff", "seltenheit": "legendaer",  "stapelbar": false },
 
     "kupferschwert": {
       "name": "Kupferschwert", "icon": "🗡️", "art": "waffe", "seltenheit": "gewoehnlich", "stapelbar": false,

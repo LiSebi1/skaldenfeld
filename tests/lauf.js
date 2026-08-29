@@ -11,6 +11,7 @@ await import("./kampf.test.js");
 await import("./wegfindung.test.js");
 await import("./kamera.test.js");
 await import("./auftraege.test.js");
+await import("./hitze.test.js");
 await import("./spielerdaten.test.js");
 
 bericht();

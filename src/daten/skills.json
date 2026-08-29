@@ -3,7 +3,8 @@
   "skills": [
     { "id": "holzfaellen", "name": "Holzfällen", "art": "sammeln",     "icon": "🪓", "beschreibung": "Liefert Holz." },
     { "id": "bergbau",     "name": "Bergbau",    "art": "sammeln",     "icon": "⛏️", "beschreibung": "Liefert Erz." },
-    { "id": "schmieden",   "name": "Schmieden",  "art": "verarbeiten", "icon": "🔨", "beschreibung": "Erz wird zu Waffen und Rüstung." },
+    { "id": "schmelzen",   "name": "Schmelzen",  "art": "verarbeiten", "icon": "🔥", "beschreibung": "Erz wird im Schmelzofen zu Barren." },
+    { "id": "schmieden",   "name": "Schmieden",  "art": "verarbeiten", "icon": "🔨", "beschreibung": "Barren werden zu Waffen und Rüstung." },
     { "id": "kampf",       "name": "Kampf",      "art": "kampf",       "icon": "⚔️", "beschreibung": "Verbraucht Ausrüstung, liefert Beute und Erfahrung." }
   ]
 }

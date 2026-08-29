@@ -175,6 +175,37 @@
   .erg-flavor{font-size:11px;font-style:italic;color:var(--text-dim);margin-top:6px}
   .notiz{font-size:11px;color:var(--text-dim);text-align:center;min-height:14px}
   .notiz.no{color:#e0574a;font-weight:800}
+
+  /* Schmelzofen */
+  .ofen-szene{display:flex;justify-content:center;background:radial-gradient(120% 90% at 50% 10%,#241a12,#140d09);
+    border:2px solid #0e0a07;border-radius:11px;padding:6px;margin-bottom:6px}
+  .ofen-szene canvas{width:180px;height:150px}
+  .hitze{margin-bottom:4px}
+  .hbar{position:relative;height:16px;border-radius:8px;background:#100b07;border:1px solid #0a0705;overflow:visible}
+  .hbar>i{display:block;height:100%;border-radius:8px;width:0;
+    background:linear-gradient(90deg,#7a3d10,#f0872c 62%,#ffd88a);box-shadow:0 0 12px rgba(240,135,44,.5)}
+  .hbar .marker{position:absolute;top:-5px;bottom:-5px;width:3px;background:#68c258;border-radius:2px}
+  .hwerte{display:flex;justify-content:space-between;font-size:10px;font-weight:800;color:#8f8069;margin:6px 0 8px}
+  .hwerte .bedarf{color:#68c258}
+  .gbar{height:10px;border-radius:5px;background:#100b07;overflow:hidden;border:1px solid #0a0705}
+  .gbar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2b2726,#7a3d10 45%,#f0872c)}
+  .gtext{font-size:10px;font-weight:700;color:#8f8069;margin:3px 0 2px}
+  .knopf.kohle{background:#2a1d13;color:#e6bc52;box-shadow:0 2px 0 #14100b;border:1px solid #4a3a26;margin:0 0 6px}
+  .knopf.kohle:hover{background:#3a2a1a}
+  .knopf.kohle:disabled{background:#241d18;color:#7a6f60;cursor:not-allowed;box-shadow:none}
+  .menge-reihe{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:8px 0}
+  .mlabel{font-size:10px;font-weight:900;letter-spacing:1px;color:#8f8069}
+  .stepper{display:flex;align-items:center;border:2px solid #14100b;border-radius:10px;overflow:hidden;background:#241d18}
+  .stepper button{width:32px;height:32px;border:none;background:none;color:#efc04a;font-size:18px;cursor:pointer;font-family:'Jersey 15',sans-serif}
+  .stepper button:hover{background:rgba(239,192,74,.16)}
+  .stepper span{min-width:30px;text-align:center;font-family:'Jersey 15',sans-serif;font-size:20px;color:#f2e6cf}
+  .maxbtn{border:1px solid #4a3a26;border-radius:10px;background:rgba(230,188,82,.10);color:#e6bc52;
+    font-family:'Nunito';font-weight:800;font-size:11px;padding:7px 11px;cursor:pointer}
+  .gesamt{font-size:10.5px;font-weight:700;color:#8f8069;flex:1;min-width:120px}
+  .knopf.gross{position:relative;overflow:hidden;font-family:'Jersey 15',sans-serif;font-size:20px;padding:12px;margin:0}
+  .knopf.gross .fort{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#ffb95c,#f0872c);opacity:.5;width:0}
+  .knopf.gross span.lbl{position:relative;z-index:1}
+  .knopf.gross:disabled{background:linear-gradient(180deg,#4a4038,#332b25);color:#8a7d6c;box-shadow:none;cursor:not-allowed}
 </style>
 </head>
 <body>
@@ -225,6 +256,40 @@
           <div class="ergebnis" id="ergebnisKarte"></div>
           <button class="knopf" id="schmiedeBtn">Schmieden</button>
           <div class="notiz" id="schmiedeNotiz"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Schmelzofen-Fenster -->
+  <div class="modal" id="schmelzofen" hidden>
+    <div class="modal-box">
+      <div class="modal-head">
+        <div class="ic">🔥</div>
+        <div><h2>Schmelzofen</h2><div class="sub">Kohle nachlegen, Hitze halten, Barren gießen.</div></div>
+        <span class="silber" id="ofenKohle">⚫ 0</span>
+        <button class="x" id="ofenZu">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="rezepte" id="ofenListe"></div>
+        <div class="werkbank">
+          <div class="ofen-szene"><canvas id="ofenCanvas" width="180" height="150"></canvas></div>
+          <div class="hitze">
+            <div class="hbar"><i id="ofenHitze"></i><span class="marker" id="ofenMarker"></span></div>
+            <div class="hwerte"><span>700 °C</span><span class="bedarf" id="ofenBedarf">–</span><span>2200 °C</span></div>
+            <div class="gbar"><i id="ofenGlut"></i></div>
+            <div class="gtext" id="ofenGtext">Glutbett</div>
+          </div>
+          <button class="knopf kohle" id="ofenKohleBtn">Kohle einwerfen (3)</button>
+          <div class="ergebnis" id="ofenErgebnis"></div>
+          <div class="menge-reihe">
+            <span class="mlabel">MENGE</span>
+            <div class="stepper"><button data-step="-1">–</button><span id="ofenMenge">1</span><button data-step="1">+</button></div>
+            <button class="maxbtn" id="ofenMax">Max</button>
+            <span class="gesamt" id="ofenGesamt"></span>
+          </div>
+          <button class="knopf gross" id="ofenStart"><span class="fort" id="ofenFort"></span><span class="lbl" id="ofenStartLbl">Einschmelzen</span></button>
+          <div class="notiz" id="ofenNotiz"></div>
         </div>
       </div>
     </div>

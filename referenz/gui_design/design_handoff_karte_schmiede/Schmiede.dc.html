@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="crossorigin" />
+<link href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+<style>
+  body { margin: 0; background: #0d0b09; }
+  a { color: #e6bc52; }
+  a:hover { color: #ff9d3c; }
+  @keyframes sf-glut { 0%,100% { opacity: .34; } 50% { opacity: .8; } }
+  @keyframes sf-glut2 { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+  @keyframes sf-funke { 0% { transform: translate(0,0) scale(1); opacity: .9; } 100% { transform: translate(var(--fx),-26px) scale(.2); opacity: 0; } }
+  @keyframes sf-schweben { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  @keyframes sf-blasen { 0%,100% { transform: scale(1); } 50% { transform: scale(.94); } }
+  @keyframes sf-hammer { 0%,100% { transform: rotate(0deg); } 45% { transform: rotate(-24deg); } 60% { transform: rotate(6deg); } }
+</style>
+</helmet>
+
+<div style="{{ seiteStil }}">
+
+  <div style="display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(12,11,8,.72);border:1px solid #33291c;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)">
+    <sc-for list="{{ geraete }}" as="g" hint-placeholder-count="3">
+      <button onClick="{{ g.waehlen }}" style="display:flex;align-items:center;gap:7px;padding:7px 14px;border-radius:999px;border:0;cursor:pointer;font-family:'Nunito',sans-serif;font-size:11.5px;font-weight:800;letter-spacing:.04em;background:{{ g.bg }};color:{{ g.farbe }};box-shadow:{{ g.schein }}">{{ g.name }}<span style="font-size:10px;font-weight:700;opacity:.62">{{ g.masse }}</span></button>
+    </sc-for>
+  </div>
+
+  <div style="{{ inhaltStil }}">
+
+  <div style="{{ fensterStil }}">
+
+    <div style="{{ kopfStil }}">
+      <div style="width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 34%,#55402c,#2a1d13);border:2px solid #12100c;border-radius:9px;box-shadow:inset 0 2px 3px rgba(255,200,140,.25)">
+        <svg width="24" height="24" viewBox="-12 -12 24 24"><path d="M-9 6 L9 6 L6 9 L-6 9 Z" fill="#4b4f52" /><path d="M-3 -1 L3 -1 L2 6 L-2 6 Z" fill="#6b7175" /><path d="M-10 -6 L10 -6 L8 -1 L-8 -1 Z" fill="#9aa0a6" /><path d="M-10 -6 L0 -6 L0 -1 L-8 -1 Z" fill="#c3c9ce" /></svg>
+      </div>
+      <div style="{{ kopfInfoStil }}">
+        <h1 style="{{ titelStil }}">Schmiede</h1>
+        <div style="font-size:11.5px;color:#b6a488;margin-top:3px">Espenhain · Esse anheizen, Barren ausschlagen</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+        <div style="display:flex;align-items:center;gap:6px;padding:6px 11px;background:rgba(239,192,74,.10);border:1px solid #4a3a26;border-radius:999px;font-size:11.5px;font-weight:800;color:#efc04a">
+          <svg width="13" height="13" viewBox="-8 -8 16 16"><circle cx="0" cy="0" r="7" fill="#c9a24a" /><circle cx="-1" cy="-1" r="5.4" fill="#efc04a" /><path d="M-2 -3 L2 -3 L2 3 L-2 3 Z" fill="#8a6a2a" opacity=".55" /></svg>
+          {{ gold }}
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;padding:6px 11px;background:rgba(34,31,30,.6);border:1px solid #3a332c;border-radius:999px;font-size:11.5px;font-weight:800;color:#d8cdb8">
+          <svg width="13" height="13" viewBox="-8 -8 16 16"><path d="M-6 2 L-3 -5 L2 -6 L6 -1 L4 4 L-2 6 Z" fill="#2b2726" /><path d="M-3 -5 L2 -6 L3 -1 L-1 0 Z" fill="#454140" /><path d="M-1 -3 L1 -1" stroke="#f0872c" stroke-width="1.4" stroke-linecap="round" opacity=".8" /></svg>
+          {{ kohle }}
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;padding:6px 11px;background:rgba(240,135,44,.10);border:1px solid #5a3a1e;border-radius:999px;font-size:11.5px;font-weight:800;color:#f0872c">Schmieden {{ skillSchmieden }}</div>
+        <button onClick="{{ dummy }}" style="width:31px;height:31px;flex:none;display:flex;align-items:center;justify-content:center;background:#4a2a1e;border:2px solid #1a0e08;border-radius:8px;color:#f0d0b0;font-weight:800;font-size:14px;cursor:pointer;font-family:'Nunito',sans-serif" style-hover="background:#5c3324">✕</button>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:5px;padding:10px 13px 0;background:linear-gradient(180deg,#241a12,#1e150f)">
+      <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="2">
+        <button onClick="{{ t.waehlen }}" style="display:flex;align-items:center;gap:8px;padding:9px 17px;border-radius:10px 10px 0 0;border:2px solid {{ t.rand }};border-bottom:0;cursor:pointer;font-family:'Jersey 15',sans-serif;font-size:19px;line-height:1;background:{{ t.bg }};color:{{ t.farbe }}">{{ t.name }}<span style="font-family:'Nunito',sans-serif;font-size:10px;font-weight:800;opacity:.72">{{ t.zusatz }}</span></button>
+      </sc-for>
+    </div>
+
+    <sc-if value="{{ zeigeWerk }}" hint-placeholder-val="{{ true }}">
+    <div style="{{ koerperStil }}">
+
+      <div style="{{ listeStil }}">
+        <div style="font-family:'Jersey 15',sans-serif;font-size:16px;color:#b6a488;text-transform:uppercase;letter-spacing:1.2px;padding:4px 6px 6px">Waffen</div>
+        <div style="{{ gruppeStil }}">
+        <sc-for list="{{ waffenListe }}" as="r" hint-placeholder-count="6">
+          <div onClick="{{ r.waehlen }}" style="display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:9px;cursor:pointer;background:{{ r.bg }};border:2px solid {{ r.rand }};box-shadow:{{ r.schein }};opacity:{{ r.deck }};{{ eintragStil }}">
+            <div style="width:32px;height:32px;flex:none;border-radius:7px;background:#181009;border:1px solid #0c0805;display:flex;align-items:center;justify-content:center">
+              <svg width="24" height="24" viewBox="-12 -14 24 28"><path d="M-1.4 5 L1.4 5 L1.4 11 L-1.4 11 Z" fill="#6d5a3a" /><path d="M-5 3 L5 3 L5 5.6 L-5 5.6 Z" fill="#8a6a2a" /><path d="M-2.6 2.6 L2.6 2.6 L1.4 -9 L0 -12.5 L-1.4 -9 Z" fill="{{ r.mFarbe }}" /><path d="M-2.6 2.6 L0 2.6 L0 -12.5 L-1.4 -9 Z" fill="{{ r.mHell }}" /></svg>
+            </div>
+            <div style="min-width:0;flex:1">
+              <div style="font-size:13px;font-weight:800;line-height:1.15;color:{{ r.textFarbe }}">{{ r.name }}</div>
+              <div style="font-size:10.5px;color:#8f8069;font-weight:700">Lv. {{ r.lv }} · {{ r.tempKurz }}</div>
+            </div>
+            <span style="font-size:10px;font-weight:900;flex:none;color:{{ r.hitzeFarbe }}">{{ r.hitzeMarke }}</span>
+          </div>
+        </sc-for>
+        </div>
+        <div style="margin-top:11px;padding:9px 10px;border-radius:9px;background:rgba(230,188,82,.06);border:1px solid #3a2c1e;font-size:10.5px;line-height:1.45;color:#a99a82">Barren werden nicht hier gemacht — sie kommen aus dem <a href="./Schmelzofen.dc.html">Schmelzofen</a>.</div>
+      </div>
+
+      <div style="{{ bankStil }}">
+
+        <div style="{{ werkbankStil }}">
+          <div style="{{ zutatenReiheStil }}">
+            <sc-for list="{{ zutaten }}" as="z" hint-placeholder-count="2">
+              <div style="display:flex;align-items:flex-start;gap:9px">
+                <div style="width:66px;text-align:center;position:relative">
+                  <div style="width:66px;height:66px;border-radius:11px;background:radial-gradient(circle at 50% 30%,#34251a,#191009);border:2px solid {{ z.slotRand }};display:flex;align-items:center;justify-content:center;position:relative;box-shadow:inset 0 2px 5px rgba(0,0,0,.55)">
+                    <sc-if value="{{ z.istBarren }}" hint-placeholder-val="{{ true }}">
+                      <svg width="40" height="40" viewBox="-14 -12 28 24"><path d="M-11 3 L-7 -3 L7 -3 L11 3 Z" fill="{{ z.mDunkel }}" /><path d="M-7 -3 L-4 -7 L10 -7 L7 -3 Z" fill="{{ z.mFarbe }}" /><path d="M-4 -7 L10 -7 L10 -3 L7 -3 Z" fill="{{ z.mHell }}" opacity=".9" /><path d="M-6 1 L-3 -1 L5 -1 L3 1 Z" fill="{{ z.mHell }}" opacity=".45" /></svg>
+                    </sc-if>
+                    <sc-if value="{{ z.istHolz }}" hint-placeholder-val="{{ false }}">
+                      <svg width="40" height="40" viewBox="-14 -14 28 28">
+                        <path d="M-12 -6 L4 -9 L12 -3 L-4 0 Z" fill="#7a5a34" />
+                        <path d="M-4 0 L12 -3 L12 5 L-4 8 Z" fill="#5e442a" />
+                        <path d="M-12 -6 L-4 0 L-4 8 L-12 2 Z" fill="#8a6a3e" />
+                        <ellipse cx="8" cy="1" rx="3.2" ry="3.6" fill="#d8b478" />
+                        <ellipse cx="8" cy="1" rx="2" ry="2.3" fill="#a9854e" />
+                        <path d="M-9 -3 L1 -5 M-9 0 L1 -2" stroke="#5e442a" stroke-width="1" opacity=".7" />
+                      </svg>
+                    </sc-if>
+                    <span style="position:absolute;bottom:3px;right:6px;font-size:11px;font-weight:900;color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000">{{ z.hat }}</span>
+                    <span style="position:absolute;top:-7px;right:-7px;width:21px;height:21px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff;border:2px solid #0e0906;background:{{ z.markeFarbe }}">{{ z.marke }}</span>
+                  </div>
+                  <div style="font-size:10.5px;color:#b6a488;margin-top:5px;font-weight:700;line-height:1.15">{{ z.name }}<br /><span style="color:{{ z.mengeFarbe }}">{{ z.menge }}</span></div>
+                </div>
+                <sc-if value="{{ z.plus }}" hint-placeholder-val="{{ false }}">
+                  <div style="font-size:22px;color:#f0872c;font-weight:900;line-height:1;padding-top:20px">+</div>
+                </sc-if>
+              </div>
+            </sc-for>
+          </div>
+
+          <div style="{{ pfeilStil }}">
+            <svg width="28" height="16" viewBox="0 0 28 16"><path d="M0 8 L19 8" stroke="#efc04a" stroke-width="2.6" stroke-linecap="round" /><path d="M16 2 L26 8 L16 14 Z" fill="#efc04a" /></svg>
+          </div>
+
+          <div style="width:128px;flex:none;text-align:center">
+            <svg viewBox="-46 -78 92 110" style="width:128px;height:auto;display:block">
+              <defs>
+                <radialGradient id="sfEsseGlut" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="{{ esseScheinFarbe }}" stop-opacity=".5" />
+                  <stop offset="55%" stop-color="{{ esseScheinFarbe }}" stop-opacity=".18" />
+                  <stop offset="100%" stop-color="{{ esseScheinFarbe }}" stop-opacity="0" />
+                </radialGradient>
+              </defs>
+              <ellipse cx="2" cy="22" rx="38" ry="11" fill="#000" opacity=".45" />
+              <circle cx="-4" cy="-14" r="40" fill="url(#sfEsseGlut)" opacity="{{ esseScheinDeck }}" style="animation:sf-glut2 3.4s ease-in-out infinite" />
+              <path d="M-30 8 L-26 -14 L-4 -14 L0 8 Z" fill="#3b352d" />
+              <path d="M-30 8 L0 8 L0 16 L-30 16 Z" fill="#2d2822" />
+              <ellipse cx="-15" cy="-14" rx="11" ry="4.6" fill="#17120e" />
+              <ellipse cx="-15" cy="-15" rx="8.6" ry="3.4" fill="{{ esseMundFarbe }}" opacity="{{ esseMundDeck }}" style="animation:sf-glut2 2.2s ease-in-out infinite" />
+              <g opacity="{{ funkenDeck }}">
+                <circle cx="-13" cy="-19" r="3.4" fill="#ffb95c" opacity=".6" style="animation:sf-glut 2.1s ease-in-out infinite" />
+                <circle cx="-18" cy="-22" r="2.2" fill="#f0872c" opacity=".5" style="animation:sf-glut 2.9s ease-in-out .5s infinite" />
+              </g>
+              <path d="M-26 -14 L-4 -14 L-2 -22 L-28 -22 Z" fill="#4b4740" />
+              <g transform="translate(20,4)">
+                <path d="M-14 12 L14 12 L10 18 L-10 18 Z" fill="#3f4245" />
+                <path d="M-5 12 L5 12 L4 2 L-4 2 Z" fill="#6b7175" />
+                <path d="M-15 -4 L13 -4 L10 2 L-12 2 Z" fill="#9aa0a6" />
+                <path d="M-15 -4 L0 -4 L0 2 L-12 2 Z" fill="#c3c9ce" />
+                <ellipse cx="-2" cy="-6" rx="7" ry="2.4" fill="{{ werkstueckFarbe }}" opacity="{{ werkstueckDeck }}" />
+              </g>
+              <g transform="translate(30,-24)">
+                <path d="M-2 0 L2 0 L1 22 L-1 22 Z" fill="#6d5a3a" />
+                <path d="M-9 -6 L9 -6 L9 0 L-9 0 Z" fill="#5c5c5c" />
+                <path d="M-9 -6 L0 -6 L0 0 L-9 0 Z" fill="#7a7a7a" />
+              </g>
+            </svg>
+            <div style="font-size:10.5px;color:#b6a488;margin-top:4px;font-weight:800">Esse & Amboss</div>
+          </div>
+
+          <div style="{{ pfeilStil }}">
+            <svg width="28" height="16" viewBox="0 0 28 16"><path d="M0 8 L19 8" stroke="#efc04a" stroke-width="2.6" stroke-linecap="round" /><path d="M16 2 L26 8 L16 14 Z" fill="#efc04a" /></svg>
+          </div>
+
+          <div style="width:82px;flex:none;text-align:center">
+            <div style="width:82px;height:82px;border-radius:13px;background:radial-gradient(circle at 50% 28%,#3a2a1a,#17100a);border:2px solid {{ ergebnisFarbe }};display:flex;align-items:center;justify-content:center;position:relative;box-shadow:0 0 18px {{ ergebnisSchein }},inset 0 2px 5px rgba(0,0,0,.5)">
+              <div style="position:absolute;inset:0;border-radius:13px;background:radial-gradient(circle at 50% 46%,{{ ergebnisSchein }},transparent 68%);animation:sf-glut 2.6s ease-in-out infinite"></div>
+              <div style="animation:sf-schweben 3.4s ease-in-out infinite;position:relative">{{ ergebnisIkon }}</div>
+            </div>
+            <div style="font-size:10.5px;color:#b6a488;margin-top:5px;font-weight:800">Ergebnis</div>
+          </div>
+        </div>
+
+        <div style="background:linear-gradient(180deg,#241913,#160e09);border:2px solid #0d0805;border-radius:13px;padding:13px 15px;margin-bottom:13px;position:relative;overflow:hidden">
+          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px">
+            <span style="font-size:10px;font-weight:900;letter-spacing:1.1px;color:#b6a488;text-transform:uppercase">Essehitze</span>
+            <span style="font-family:'Jersey 15',sans-serif;font-size:23px;line-height:1;color:{{ hitzeFarbe }}">{{ hitzeText }}</span>
+          </div>
+          <div style="position:relative;height:16px;border-radius:8px;background:#100b07;border:1px solid #0a0705;box-shadow:inset 0 2px 4px rgba(0,0,0,.6)">
+            <div style="position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:linear-gradient(90deg,#7a3d10,#f0872c 62%,#ffd88a);box-shadow:0 0 12px rgba(240,135,44,.5);width:{{ hitzeBreite }}"></div>
+            <div style="position:absolute;top:-5px;bottom:-5px;width:3px;border-radius:2px;background:{{ bedarfFarbe }};box-shadow:0 0 6px rgba(0,0,0,.7);left:{{ bedarfLinks }}"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:10.5px;font-weight:700;color:#8f8069">
+            <span>600 °C</span>
+            <span style="color:{{ bedarfFarbe }};font-weight:800">{{ bedarfText }}</span>
+            <span>1.800 °C</span>
+          </div>
+
+          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:13px 0 6px">
+            <span style="font-size:10px;font-weight:900;letter-spacing:1.1px;color:#b6a488;text-transform:uppercase">Glutbett</span>
+            <span style="font-size:11.5px;font-weight:800;color:{{ glutFarbe }}">{{ glutText }} · {{ trendText }}</span>
+          </div>
+          <div style="position:relative;height:10px;border-radius:5px;background:#100b07;border:1px solid #0a0705;box-shadow:inset 0 2px 4px rgba(0,0,0,.6)">
+            <div style="position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:linear-gradient(90deg,#2b2726,#7a3d10 45%,#f0872c);width:{{ glutBreite }}"></div>
+          </div>
+
+          <div style="{{ steuerungStil }}">
+            <button onClick="{{ kohleRein }}" style="flex:1;min-width:180px;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 12px;border-radius:10px;cursor:{{ kohleCursor }};font-family:'Nunito',sans-serif;font-size:12.5px;font-weight:800;color:{{ kohleText }};background:{{ kohleBg }};border:2px solid {{ kohleRand }};box-shadow:0 2px 0 {{ kohleRand }}">
+              <svg width="17" height="17" viewBox="-8 -8 16 16"><path d="M-6 2 L-3 -5 L2 -6 L6 -1 L4 4 L-2 6 Z" fill="#221f1e" /><path d="M-3 -5 L2 -6 L3 -1 L-1 0 Z" fill="#454140" /><path d="M-1 -3 L1 -1" stroke="#f0872c" stroke-width="1.6" stroke-linecap="round" /></svg>
+              Kohle einwerfen · {{ wurfMenge }}
+            </button>
+          </div>
+          <div style="font-size:10.5px;color:#8f8069;font-weight:700;margin-top:8px;line-height:1.4">{{ esseNotiz }}</div>
+        </div>
+
+        <div style="background:linear-gradient(180deg,#241913,#160e09);border:2px solid #0d0805;border-radius:13px;padding:15px 17px;position:relative;overflow:hidden">
+          <div style="position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 80% at 90% 0%,{{ ergebnisSchein }},transparent 62%)"></div>
+          <div style="display:flex;align-items:center;gap:13px;margin-bottom:11px;position:relative">
+            <div style="width:56px;height:56px;flex:none;border-radius:10px;background:#120b06;border:2px solid {{ ergebnisFarbe }};display:flex;align-items:center;justify-content:center;box-shadow:0 0 13px {{ ergebnisSchein }}">{{ ergebnisIkonGross }}</div>
+            <div style="min-width:0">
+              <div style="font-family:'Jersey 15',sans-serif;font-size:25px;font-weight:400;line-height:1;text-shadow:0 2px 0 #1a0f06;color:{{ ergebnisFarbe }}">{{ ergName }}</div>
+              <div style="font-size:12px;font-weight:700;color:#b6a488;margin-top:4px">{{ ergTyp }}</div>
+              <div style="font-size:12px;font-weight:800;margin-top:2px;color:{{ lvFarbe }}">{{ lvText }}</div>
+            </div>
+          </div>
+
+          <div style="{{ werteStil }}">
+            <div style="display:flex;flex-direction:column">
+              <span style="font-size:10px;font-weight:900;letter-spacing:1.1px;color:#b6a488;text-transform:uppercase">{{ wert1Label }}</span>
+              <span style="font-family:'Jersey 15',sans-serif;font-size:27px;color:#ff9d3c;line-height:1">{{ wert1 }}</span>
+            </div>
+            <div style="display:flex;flex-direction:column;{{ mitteAusr }}">
+              <span style="font-size:10px;font-weight:900;letter-spacing:1.1px;color:#b6a488;text-transform:uppercase">Schmiedezeit</span>
+              <span style="font-family:'Jersey 15',sans-serif;font-size:27px;color:#efc04a;line-height:1">{{ dauer }}</span>
+            </div>
+            <div style="{{ wert2Stil }}">
+              <span style="font-size:10px;font-weight:900;letter-spacing:1.1px;color:#b6a488;text-transform:uppercase">{{ wert2Label }}</span>
+              <span style="font-family:'Jersey 15',sans-serif;font-size:27px;color:#efc04a;line-height:1">{{ wert2 }}</span>
+            </div>
+          </div>
+
+          <div style="margin-bottom:11px;position:relative">
+            <div style="font-size:10px;font-weight:900;letter-spacing:1.1px;color:#efc04a;text-transform:uppercase;margin-bottom:5px">Eigenschaften</div>
+            <sc-for list="{{ attribute }}" as="a" hint-placeholder-count="3">
+              <div style="display:flex;justify-content:space-between;font-size:13px;padding:2px 0">
+                <span style="color:#b6a488;font-weight:600">{{ a.k }}</span>
+                <span style="color:#68c258;font-weight:800">{{ a.v }}</span>
+              </div>
+            </sc-for>
+          </div>
+
+          <sc-if value="{{ hatEffekt }}" hint-placeholder-val="{{ false }}">
+            <div style="background:rgba(255,140,42,.08);border:1px solid rgba(255,140,42,.32);border-radius:9px;padding:9px 11px;margin-bottom:9px;position:relative">
+              <div style="font-size:10px;font-weight:900;letter-spacing:1.1px;color:#ff8c2a;text-transform:uppercase;margin-bottom:3px">{{ effektTitel }}</div>
+              <div style="font-size:12px;line-height:1.4;color:#f2e6cf">{{ effektText }}</div>
+            </div>
+          </sc-if>
+
+          <div style="font-size:11.5px;font-style:italic;color:#9a8a70;line-height:1.45;position:relative">„{{ spruch }}"</div>
+        </div>
+
+
+        <div style="{{ mengeReiheStil }}">
+          <span style="font-size:10px;font-weight:900;letter-spacing:1.1px;color:#b6a488;text-transform:uppercase;flex:none">Menge</span>
+          <div style="display:flex;align-items:center;border:2px solid #14100b;border-radius:10px;overflow:hidden;flex:none;background:#241d18">
+            <button onClick="{{ mengeMinus }}" style="width:34px;height:34px;border:0;background:transparent;color:#efc04a;font-family:'Jersey 15',sans-serif;font-size:22px;line-height:1;cursor:pointer" style-hover="background:rgba(239,192,74,.16)">–</button>
+            <div style="min-width:54px;text-align:center;font-family:'Jersey 15',sans-serif;font-size:22px;color:#f2e6cf;line-height:1">{{ mengeText }}</div>
+            <button onClick="{{ mengePlus }}" style="width:34px;height:34px;border:0;background:transparent;color:#efc04a;font-family:'Jersey 15',sans-serif;font-size:22px;line-height:1;cursor:pointer" style-hover="background:rgba(239,192,74,.16)">+</button>
+          </div>
+          <button onClick="{{ mengeMax }}" style="height:34px;padding:0 12px;border-radius:9px;border:1px solid #4a3a26;background:rgba(230,188,82,.10);color:#e6bc52;font-family:'Nunito',sans-serif;font-size:11.5px;font-weight:900;cursor:pointer;flex:none" style-hover="background:rgba(230,188,82,.22)">Max {{ maxText }}</button>
+          <span style="font-size:10.5px;font-weight:700;color:#8f8069;line-height:1.35;flex:1;min-width:140px">{{ gesamtText }}</span>
+        </div>
+        <button onClick="{{ schmieden }}" style="position:relative;overflow:hidden;width:100%;margin-top:12px;padding:13px;font-family:'Jersey 15',sans-serif;font-size:23px;font-weight:400;letter-spacing:1px;border-radius:11px;cursor:{{ knopfCursor }};color:{{ knopfText }};background:{{ knopfBg }};border:2px solid {{ knopfRand }};box-shadow:0 3px 0 {{ knopfRand }},{{ knopfSchein }},inset 0 2px 0 rgba(255,255,255,.3)">
+          <span style="position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#ffb95c,#f0872c);opacity:.55;width:{{ fortschrittBreite }}"></span>
+          <span style="position:relative">{{ knopfLabel }}</span>
+        </button>
+        <div style="text-align:center;font-size:11.5px;font-weight:800;margin-top:8px;min-height:15px;color:{{ hinweisFarbe }}">{{ hinweis }}</div>
+      </div>
+    </div>
+    </sc-if>
+
+    <sc-if value="{{ zeigeLager }}" hint-placeholder-val="{{ false }}">
+    <div style="width:100%;box-sizing:border-box;{{ lagerAussenStil }}">
+    <div style="display:flex;align-items:baseline;gap:11px;flex-wrap:wrap;margin-bottom:13px">
+      <h2 style="font-family:'Jersey 15',sans-serif;font-size:25px;font-weight:400;color:#efc04a;margin:0">Lager der Schmiede</h2>
+      <span style="font-size:11.5px;color:#b6a488">Gemeinsamer Bestand mit dem Schmelzofen — was hier liegt, liegt auch dort</span>
+    </div>
+    <div style="{{ lagerGitterStil }}">
+
+      <div style="background:linear-gradient(180deg,#241913,#160e09);border:2px solid #0d0805;border-radius:13px;padding:12px 13px">
+        <div style="display:flex;align-items:baseline;justify-content:space-between;gap:9px;margin-bottom:9px">
+          <span style="font-family:'Jersey 15',sans-serif;font-size:19px;color:#f2e6cf;line-height:1">Rucksack</span>
+          <span style="font-size:10.5px;font-weight:800;color:{{ rucksackFarbe }}">{{ rucksackZahl }}</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:5px">
+          <sc-for list="{{ rucksack }}" as="p" hint-placeholder-count="5">
+            <div style="display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:9px;background:#1e1610;border:1px solid #120c08">
+              <div style="width:28px;height:28px;flex:none;border-radius:6px;background:#140e08;display:flex;align-items:center;justify-content:center">{{ p.ikon }}</div>
+              <div style="flex:1;min-width:0">
+                <div style="font-size:12px;font-weight:800;line-height:1.2;color:#f2e6cf">{{ p.name }}</div>
+                <div style="font-size:10px;font-weight:700;color:#8f8069">{{ p.gruppe }}</div>
+              </div>
+              <span style="font-family:'Jersey 15',sans-serif;font-size:19px;color:#efc04a;line-height:1;flex:none">{{ p.menge }}</span>
+              <div style="display:flex;gap:4px;flex:none">
+                <button onClick="{{ p.eins }}" style="width:30px;height:26px;border-radius:7px;border:1px solid #4a3a26;background:rgba(230,188,82,.10);color:#e6bc52;font-family:'Nunito',sans-serif;font-size:11px;font-weight:900;cursor:pointer" style-hover="background:rgba(230,188,82,.22)">1</button>
+                <button onClick="{{ p.alles }}" style="height:26px;padding:0 8px;border-radius:7px;border:1px solid #4a3a26;background:rgba(230,188,82,.10);color:#e6bc52;font-family:'Nunito',sans-serif;font-size:11px;font-weight:900;cursor:pointer" style-hover="background:rgba(230,188,82,.22)">Alles ›</button>
+              </div>
+            </div>
+          </sc-for>
+          <sc-if value="{{ rucksackLeer }}" hint-placeholder-val="{{ false }}">
+            <div style="padding:14px 10px;text-align:center;font-size:11.5px;color:#8f8069;border:1px dashed #3a3128;border-radius:9px">Rucksack ist leer.</div>
+          </sc-if>
+        </div>
+      </div>
+
+      <div style="background:linear-gradient(180deg,#20160f,#150e09);border:2px solid #0d0805;border-radius:13px;padding:12px 13px">
+        <div style="display:flex;align-items:baseline;justify-content:space-between;gap:9px;margin-bottom:9px">
+          <span style="font-family:'Jersey 15',sans-serif;font-size:19px;color:#f2e6cf;line-height:1">Lager</span>
+          <span style="font-size:10.5px;font-weight:800;color:{{ lagerFarbe }}">{{ lagerZahl }}</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:5px">
+          <sc-for list="{{ lager }}" as="p" hint-placeholder-count="5">
+            <div style="display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:9px;background:#1a130d;border:1px solid #120c08">
+              <div style="display:flex;gap:4px;flex:none">
+                <button onClick="{{ p.alles }}" style="height:26px;padding:0 8px;border-radius:7px;border:1px solid #4a3a26;background:rgba(230,188,82,.10);color:#e6bc52;font-family:'Nunito',sans-serif;font-size:11px;font-weight:900;cursor:pointer" style-hover="background:rgba(230,188,82,.22)">‹ Alles</button>
+                <button onClick="{{ p.eins }}" style="width:30px;height:26px;border-radius:7px;border:1px solid #4a3a26;background:rgba(230,188,82,.10);color:#e6bc52;font-family:'Nunito',sans-serif;font-size:11px;font-weight:900;cursor:pointer" style-hover="background:rgba(230,188,82,.22)">1</button>
+              </div>
+              <span style="font-family:'Jersey 15',sans-serif;font-size:19px;color:#efc04a;line-height:1;flex:none">{{ p.menge }}</span>
+              <div style="flex:1;min-width:0;text-align:right">
+                <div style="font-size:12px;font-weight:800;line-height:1.2;color:#f2e6cf">{{ p.name }}</div>
+                <div style="font-size:10px;font-weight:700;color:#8f8069">{{ p.gruppe }}</div>
+              </div>
+              <div style="width:28px;height:28px;flex:none;border-radius:6px;background:#140e08;display:flex;align-items:center;justify-content:center">{{ p.ikon }}</div>
+            </div>
+          </sc-for>
+          <sc-if value="{{ lagerLeer }}" hint-placeholder-val="{{ true }}">
+            <div style="padding:14px 10px;text-align:center;font-size:11.5px;color:#8f8069;border:1px dashed #3a3128;border-radius:9px">Lager ist leer — lege links etwas ein.</div>
+          </sc-if>
+        </div>
+      </div>
+
+    </div>
+  </div>
+  </div>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1180,&quot;height&quot;:1500},&quot;schmiedenStufe&quot;:{&quot;editor&quot;:&quot;range&quot;,&quot;default&quot;:62,&quot;min&quot;:1,&quot;max&quot;:99,&quot;step&quot;:1,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Spieler&quot;},&quot;kohleProWurf&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:3,&quot;min&quot;:1,&quot;max&quot;:8,&quot;step&quot;:1,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Esse&quot;},&quot;abkuehlTempo&quot;:{&quot;editor&quot;:&quot;range&quot;,&quot;default&quot;:1,&quot;min&quot;:0.4,&quot;max&quot;:2.5,&quot;step&quot;:0.1,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Esse&quot;},&quot;vorrat&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;Record&lt;string, number&gt;&quot;,&quot;section&quot;:&quot;Spieler&quot;}}">
+const METALL = {
+  kupfer:     { name: "Kupfer",     stufe: 1, lv: 1,  dunkel: "#8a4718", farbe: "#c8702f", hell: "#e89a52" },
+  bronze:     { name: "Bronze",     stufe: 2, lv: 5,  dunkel: "#7a5620", farbe: "#b5883c", hell: "#dcb45f" },
+  eisen:      { name: "Eisen",      stufe: 3, lv: 15, dunkel: "#5e646a", farbe: "#9aa0a6", hell: "#c3c9ce" },
+  stahl:      { name: "Stahl",      stufe: 4, lv: 30, dunkel: "#6f7c86", farbe: "#b8c4cc", hell: "#e6eff5" },
+  froststahl: { name: "Froststahl", stufe: 5, lv: 45, dunkel: "#3f7590", farbe: "#7ec0d8", hell: "#cdeaf4" },
+  glutstahl:  { name: "Glutstahl",  stufe: 6, lv: 60, dunkel: "#9c4310", farbe: "#f0872c", hell: "#ffc061" },
+  nachterz:   { name: "Nachterz",   stufe: 7, lv: 75, dunkel: "#3d2c58", farbe: "#8a6ab8", hell: "#c0a4e2" },
+  sternerz:   { name: "Sternerz",   stufe: 8, lv: 90, dunkel: "#9a8730", farbe: "#e6d98a", hell: "#fff6cc" }
+};
+
+const DINGE = {
+  kupfererz:       { name: "Kupfererz",       gruppe: "Erz",      form: "erz",    m: "kupfer" },
+  zinnerz:         { name: "Zinnerz",         gruppe: "Erz",      form: "erz",    m: "stahl" },
+  eisenerz:        { name: "Eisenerz",        gruppe: "Erz",      form: "erz",    m: "eisen" },
+  nachtsplitter:   { name: "Nachtsplitter",   gruppe: "Erz",      form: "erz",    m: "nachterz" },
+  sternensplitter: { name: "Sternensplitter", gruppe: "Erz",      form: "erz",    m: "sternerz" },
+  kohle:           { name: "Holzkohle",       gruppe: "Material", form: "kohle",  m: "eisen" },
+  holz:            { name: "Espenholz",       gruppe: "Material", form: "holz",   m: "bronze" },
+  kupferbarren:     { name: "Kupferbarren",     gruppe: "Barren", form: "barren", m: "kupfer" },
+  bronzebarren:     { name: "Bronzebarren",     gruppe: "Barren", form: "barren", m: "bronze" },
+  eisenbarren:      { name: "Eisenbarren",      gruppe: "Barren", form: "barren", m: "eisen" },
+  stahlbarren:      { name: "Stahlbarren",      gruppe: "Barren", form: "barren", m: "stahl" },
+  froststahlbarren: { name: "Froststahlbarren", gruppe: "Barren", form: "barren", m: "froststahl" },
+  glutstahlbarren:  { name: "Glutstahlbarren",  gruppe: "Barren", form: "barren", m: "glutstahl" },
+  nachterzbarren:   { name: "Nachterzbarren",   gruppe: "Barren", form: "barren", m: "nachterz" },
+  sternerzbarren:   { name: "Sternerzbarren",   gruppe: "Barren", form: "barren", m: "sternerz" },
+  kupferschwert:     { name: "Kupferschwert",    gruppe: "Waffe", form: "waffe", m: "kupfer" },
+  bronzeschwert:     { name: "Bronzeschwert",    gruppe: "Waffe", form: "waffe", m: "bronze" },
+  eisenschwert:      { name: "Eisenschwert",     gruppe: "Waffe", form: "waffe", m: "eisen" },
+  stahlschwert:      { name: "Stahlschwert",     gruppe: "Waffe", form: "waffe", m: "stahl" },
+  froststahlschwert: { name: "Froststahlklinge", gruppe: "Waffe", form: "waffe", m: "froststahl" },
+  glutstahlschwert:  { name: "Glutklinge",       gruppe: "Waffe", form: "waffe", m: "glutstahl" }
+};
+const REIHE = Object.keys(DINGE);
+
+function zutatInfo(k) {
+  return DINGE[k] || { name: k, gruppe: "Material", form: "barren", m: "eisen" };
+}
+
+const REZEPTE = [
+  { id: "kupferschwert", metall: "kupfer", name: "Kupferschwert", lv: 2, temp: 900, dauer: 6,
+    zutaten: [["kupferbarren", 2], ["holz", 1]], erg: { name: "Kupferschwert", typ: "Gewöhnliches Schwert",
+      w1: ["Angriff", "34"], w2: ["Ausrüstungswert", "120"],
+      attrs: [["Angriff", "+34"], ["Angriffstempo", "+3 %"]],
+      spruch: "Ein schlichtes Blatt. Jeder Held fängt hier an." } },
+  { id: "bronzeschwert", metall: "bronze", name: "Bronzeschwert", lv: 6, temp: 960, dauer: 8,
+    zutaten: [["bronzebarren", 2], ["holz", 1]], erg: { name: "Bronzeschwert", typ: "Gewöhnliches Schwert",
+      w1: ["Angriff", "72"], w2: ["Ausrüstungswert", "310"],
+      attrs: [["Angriff", "+72"], ["Blockchance", "+4 %"]],
+      spruch: "Härter als Kupfer, günstiger als Eisen — ein ehrlicher Stahl vor dem Stahl." } },
+  { id: "eisenschwert", metall: "eisen", name: "Eisenschwert", lv: 16, temp: 1250, dauer: 11,
+    zutaten: [["eisenbarren", 3], ["holz", 1]], erg: { name: "Eisenschwert", typ: "Seltenes Schwert",
+      w1: ["Angriff", "186"], w2: ["Ausrüstungswert", "640"],
+      attrs: [["Angriff", "+186"], ["Kritische Rate", "+6 %"], ["Rüstungsdurchschlag", "+8 %"]],
+      spruch: "Verlässlich im Regen, verlässlich im Blut." } },
+  { id: "stahlschwert", metall: "stahl", name: "Stahlschwert", lv: 31, temp: 1350, dauer: 14,
+    zutaten: [["stahlbarren", 3], ["holz", 1]], erg: { name: "Stahlschwert", typ: "Seltenes Schwert",
+      w1: ["Angriff", "352"], w2: ["Ausrüstungswert", "1.180"],
+      attrs: [["Angriff", "+352"], ["Kritische Rate", "+7 %"], ["Rüstungsdurchschlag", "+12 %"]],
+      effekt: ["Gefaltet", "Achtfach gefaltet — jede Lage nimmt dem Blatt eine Schwachstelle."],
+      spruch: "Sie verzeiht dir keinen schlechten Winkel." } },
+  { id: "froststahlschwert", metall: "froststahl", name: "Froststahlklinge", lv: 46, temp: 1460, dauer: 18,
+    zutaten: [["froststahlbarren", 3], ["holz", 2]], erg: { name: "Froststahlklinge", typ: "Episches Schwert",
+      w1: ["Angriff", "648"], w2: ["Ausrüstungswert", "2.240"],
+      attrs: [["Angriff", "+648"], ["Frostschaden", "+180"], ["Kritische Rate", "+9 %"], ["Verlangsamung", "+14 %"]],
+      effekt: ["Epischer Effekt", "Treffer verlangsamen den Gegner um 25 % für 3 Sekunden. Stapelt bis dreifach."],
+      spruch: "Sie schneidet die Luft, bevor sie das Fleisch erreicht." } },
+  { id: "glutstahlschwert", metall: "glutstahl", name: "Glutklinge", lv: 61, temp: 1580, dauer: 24,
+    zutaten: [["glutstahlbarren", 2], ["holz", 3]], erg: { name: "Glutklinge", typ: "Legendäres Schwert",
+      w1: ["Angriff", "1.236"], w2: ["Ausrüstungswert", "3.850"],
+      attrs: [["Angriff", "+620"], ["Feuerschaden", "+220"], ["Kritische Rate", "+12,5 %"], ["Kritischer Schaden", "+45 %"], ["Rüstung ignorieren", "+15 %"]],
+      effekt: ["Legendärer Effekt", "Angriffe haben 15 % Chance, einen Glutstoß zu entfesseln, der 150 % Feuerschaden an Gegnern in der Nähe verursacht."],
+      spruch: "Im Drachenfeuer geschmiedet — sie brennt mit endlosem Hunger." } }
+];
+
+const el = React.createElement;
+const zahl = (n) => Math.round(n).toLocaleString("de-DE");
+function zeitText(sek) {
+  const s = Math.max(0, Math.ceil(sek));
+  return s >= 60 ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") + " min" : s + " s";
+}
+
+
+const T_MIN = 600, T_MAX = 1800;
+const TAKT = 0.12;
+const GLUT_PRO_KOHLE = 11;
+const INV_KEY = "skaldenfeld.inventar.v1";
+const LAGER_KEY = "skaldenfeld.lager.v1";
+const RUCKSACK_STAPEL = 16, LAGER_STAPEL = 40;
+
+const START_INV = {
+  holz: 120, kupfererz: 90, zinnerz: 40, eisenerz: 121, kohle: 46,
+  nachtsplitter: 7, sternensplitter: 2,
+  kupferbarren: 18, bronzebarren: 9, eisenbarren: 12, stahlbarren: 5,
+  froststahlbarren: 3, glutstahlbarren: 0, nachterzbarren: 0, sternerzbarren: 0
+};
+const START_LAGER = { eisenerz: 240, kohle: 180, holz: 60, eisenbarren: 24 };
+
+function laden(key, standard) {
+  try {
+    const t = typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
+    if (t) return { ...standard, ...JSON.parse(t) };
+  } catch (e) {}
+  return { ...standard };
+}
+function sichern(key, wert) {
+  try { if (typeof localStorage !== "undefined") localStorage.setItem(key, JSON.stringify(wert)); } catch (e) {}
+}
+const stapel = (b) => REIHE.filter(k => (b[k] || 0) > 0).length;
+
+class Component extends DCLogic {
+  state = {
+    geraet: "desktop", tab: "werk", sel: "glutstahlschwert", meldung: null,
+    vw: typeof window !== "undefined" ? window.innerWidth : 1200,
+    inv: laden(INV_KEY, { ...START_INV, ...(this.props.vorrat || {}) }),
+    lager: laden(LAGER_KEY, START_LAGER),
+    temp: 780, glut: 16,
+    menge: null,                // null = Vorschlag (Maximum aus dem Vorrat)
+    lauf: null
+  };
+
+  componentDidMount() {
+    this._mess = () => this.setState({ vw: window.innerWidth });
+    window.addEventListener("resize", this._mess);
+    this._invAlt = this.state.inv;
+    this._lagerAlt = this.state.lager;
+    this._uhr = setInterval(() => this.tick(), TAKT * 1000);
+  }
+  componentWillUnmount() {
+    window.removeEventListener("resize", this._mess);
+    clearInterval(this._uhr);
+  }
+  componentDidUpdate() {
+    if (this._invAlt !== this.state.inv) { this._invAlt = this.state.inv; sichern(INV_KEY, this.state.inv); }
+    if (this._lagerAlt !== this.state.lager) { this._lagerAlt = this.state.lager; sichern(LAGER_KEY, this.state.lager); }
+  }
+
+  zielHitze(glut) {
+    return Math.min(T_MAX, T_MIN + glut * 12);
+  }
+
+  tick() {
+    const tempo = this.props.abkuehlTempo ?? 1;
+    this.setState(s => {
+      const schmiedet = !!s.lauf;
+      const ziel = this.zielHitze(s.glut);
+      const brand = (0.26 + (schmiedet ? 0.5 : 0)) * tempo;
+      const glut = Math.max(0, s.glut - brand * TAKT);
+      const rate = ziel > s.temp ? 0.075 : (schmiedet ? 0.010 : 0.0035) * tempo;
+      let temp = s.temp + (ziel - s.temp) * rate * (TAKT / 0.12);
+      if (Math.abs(temp - ziel) < 1) temp = ziel;
+
+      let lauf = s.lauf, inv = s.inv, meldung = s.meldung;
+      if (lauf) {
+        const r = REZEPTE.find(x => x.id === lauf.id);
+        if (s.temp >= r.temp) {
+          let rest = lauf.rest - TAKT, fertig = lauf.fertig;
+          if (rest <= 0) {
+            fertig += 1;
+            inv = { ...inv, [r.id]: (inv[r.id] || 0) + 1 };
+            if (fertig >= lauf.gesamt) {
+              meldung = "✓ " + fertig + "× " + r.erg.name + " geschmiedet — Esse kühlt aus.";
+              lauf = null;
+            } else {
+              lauf = { id: lauf.id, rest: r.dauer, gesamt: lauf.gesamt, fertig };
+            }
+          } else {
+            lauf = { id: lauf.id, rest, gesamt: lauf.gesamt, fertig };
+          }
+        }
+      }
+      return { glut, temp, lauf, inv, meldung };
+    });
+  }
+
+  kohleEinwerfen() {
+    const n = this.props.kohleProWurf ?? 3;
+    this.setState(s => {
+      if ((s.inv.kohle || 0) < n) return {};
+      return {
+        inv: { ...s.inv, kohle: s.inv.kohle - n },
+        glut: Math.min(100, s.glut + n * GLUT_PRO_KOHLE),
+        meldung: null
+      };
+    });
+  }
+
+  starten(r, anzahl) {
+    this.setState(s => {
+      const inv = { ...s.inv };
+      r.zutaten.forEach(([k, n]) => { inv[k] = (inv[k] || 0) - n * anzahl; });
+      return { inv, lauf: { id: r.id, rest: r.dauer, gesamt: anzahl, fertig: 0 }, meldung: null };
+    });
+  }
+
+  mengeSetzen(n, max) {
+    this.setState({ menge: Math.max(1, Math.min(max, n)), meldung: null });
+  }
+
+
+  bewegen(k, menge, einlagern) {
+    this.setState(s => {
+      const von = einlagern ? s.inv : s.lager;
+      const nach = einlagern ? s.lager : s.inv;
+      const da = von[k] || 0;
+      if (da <= 0) return {};
+      const n = Math.min(menge, da);
+      if (!(nach[k] > 0) && stapel(nach) >= (einlagern ? LAGER_STAPEL : RUCKSACK_STAPEL)) {
+        return { meldung: einlagern ? "Lager ist voll." : "Rucksack ist voll." };
+      }
+      const neuVon = { ...von, [k]: da - n };
+      const neuNach = { ...nach, [k]: (nach[k] || 0) + n };
+      return einlagern ? { inv: neuVon, lager: neuNach, meldung: null } : { lager: neuVon, inv: neuNach, meldung: null };
+    });
+  }
+
+  simBreite() {
+    const g = this.state.geraet;
+    if (g === "handy") return 390;
+    if (g === "tablet") return 834;
+    return typeof window !== "undefined" ? window.innerWidth : this.state.vw;
+  }
+
+  geraeteReiter() {
+    const G = [["handy", "Handy", "390"], ["tablet", "Tablet", "834"], ["desktop", "Desktop", "voll"]];
+    return G.map(([id, name, masse]) => {
+      const an = this.state.geraet === id;
+      return {
+        name, masse, waehlen: () => this.setState({ geraet: id }),
+        bg: an ? "linear-gradient(180deg,#4a3a26,#33281a)" : "transparent",
+        farbe: an ? "#f0e7d6" : "#8f8069",
+        schein: an ? "0 0 0 1px #6b5636, 0 2px 6px rgba(0,0,0,.45)" : "none"
+      };
+    });
+  }
+
+  barren(m, groesse) {
+    const M = METALL[m];
+    return el("svg", { width: groesse, height: groesse, viewBox: "-14 -12 28 24" },
+      el("path", { d: "M-11 3 L-7 -3 L7 -3 L11 3 Z", fill: M.dunkel }),
+      el("path", { d: "M-7 -3 L-4 -7 L10 -7 L7 -3 Z", fill: M.farbe }),
+      el("path", { d: "M-4 -7 L10 -7 L10 -3 L7 -3 Z", fill: M.hell, opacity: .92 }),
+      el("path", { d: "M-6 1 L-3 -1 L5 -1 L3 1 Z", fill: M.hell, opacity: .45 }));
+  }
+
+  klinge(m, groesse) {
+    const M = METALL[m];
+    return el("svg", { width: groesse, height: groesse, viewBox: "-13 -15 26 30" },
+      el("path", { d: "M-1.5 5 L1.5 5 L1.5 12 L-1.5 12 Z", fill: "#6d5a3a" }),
+      el("circle", { cx: 0, cy: 12.4, r: 1.6, fill: "#8a6a2a" }),
+      el("path", { d: "M-5.4 3 L5.4 3 L5.4 5.8 L-5.4 5.8 Z", fill: "#8a6a2a" }),
+      el("path", { d: "M-2.8 2.6 L2.8 2.6 L1.5 -9.5 L0 -13.4 L-1.5 -9.5 Z", fill: M.farbe }),
+      el("path", { d: "M-2.8 2.6 L0 2.6 L0 -13.4 L-1.5 -9.5 Z", fill: M.hell }),
+      el("path", { d: "M0 1.4 L0 -10.5", stroke: M.dunkel, strokeWidth: .8, opacity: .8 }));
+  }
+
+  kleinIkon(k) {
+    const d = DINGE[k], M = METALL[d.m];
+    if (d.form === "barren") return this.barren(d.m, 22);
+    if (d.form === "waffe") return this.klinge(d.m, 22);
+    if (d.form === "kohle") return el("svg", { width: 22, height: 22, viewBox: "-9 -9 18 18" },
+      el("path", { d: "M-7 1 L-4 -6 L2 -7 L7 -2 L5 4 L-3 6 Z", fill: "#221f1e" }),
+      el("path", { d: "M-4 -6 L2 -7 L3 -2 L-3 -1 Z", fill: "#3a3634" }),
+      el("path", { d: "M-1 -3 L1 -1", stroke: "#f0872c", strokeWidth: 1.3, strokeLinecap: "round", opacity: .8 }));
+    if (d.form === "holz") return el("svg", { width: 22, height: 22, viewBox: "-10 -10 20 20" },
+      el("path", { d: "M-9 -4 L3 -6 L9 -2 L-3 0 Z", fill: "#7a5a34" }),
+      el("path", { d: "M-3 0 L9 -2 L9 4 L-3 6 Z", fill: "#5e442a" }),
+      el("path", { d: "M-9 -4 L-3 0 L-3 6 L-9 2 Z", fill: "#8a6a3e" }),
+      el("ellipse", { cx: 6, cy: 1, rx: 2.2, ry: 2.6, fill: "#d8b478" }));
+    return el("svg", { width: 22, height: 22, viewBox: "-10 -9 20 18" },
+      el("path", { d: "M-8 2 L-6 -4 L-1 -7 L5 -6 L8 -1 L4 5 L-4 6 Z", fill: "#6b736d" }),
+      el("path", { d: "M-1 -7 L5 -6 L8 -1 L1 -1 Z", fill: "#565e59" }),
+      el("path", { d: "M-3 -1 L-1 -6 L1 0 Z", fill: M.farbe }),
+      el("path", { d: "M-1 -6 L1 0 L3 -4 Z", fill: M.hell }));
+  }
+
+  renderVals() {
+    const inv = this.state.inv, lagerB = this.state.lager;
+    const skill = this.props.schmiedenStufe ?? 62;
+    const wurf = this.props.kohleProWurf ?? 3;
+    const temp = this.state.temp, glut = this.state.glut;
+    const lauf = this.state.lauf;
+    const r = REZEPTE.find(x => x.id === this.state.sel) || REZEPTE[0];
+    const M = METALL[r.metall];
+    const laufRez = lauf ? REZEPTE.find(x => x.id === lauf.id) : null;
+
+    const spanne = (t) => Math.max(0, Math.min(100, (t - T_MIN) / (T_MAX - T_MIN) * 100));
+    const ziel = this.zielHitze(glut);
+    const steigt = ziel - temp > 6, faellt = temp - ziel > 6;
+
+    const eintrag = (x) => {
+      const aktiv = x.id === r.id;
+      const gesperrt = skill < x.lv;
+      const heiss = temp >= x.temp;
+      const XM = METALL[x.metall];
+      return {
+        id: x.id, name: x.name, lv: x.lv,
+        tempKurz: zahl(x.temp) + " °C",
+        hitzeMarke: heiss ? "heiß" : "kalt",
+        hitzeFarbe: heiss ? "#f0872c" : "#5f93b3",
+        mFarbe: XM.farbe, mHell: XM.hell, mDunkel: XM.dunkel,
+        textFarbe: aktiv ? XM.hell : "#f2e6cf",
+        bg: aktiv ? "linear-gradient(180deg,#4a3524,#3a2717)" : "#2a1d14",
+        rand: aktiv ? "#f0872c" : "#120c08",
+        schein: aktiv ? "0 0 0 1px rgba(240,135,44,.55),0 0 13px rgba(240,135,44,.45)" : "none",
+        deck: gesperrt ? .48 : 1,
+        waehlen: () => this.setState({ sel: x.id, menge: null, meldung: null })
+      };
+    };
+
+    // Vorschlagsmenge = was der Vorrat maximal hergibt
+    const maxMenge = Math.min(99, ...r.zutaten.map(([k, n]) => Math.floor((inv[k] || 0) / n)));
+    const menge = Math.max(1, Math.min(Math.max(1, maxMenge), this.state.menge ?? Math.max(1, maxMenge)));
+
+    let alleDa = true;
+    const zutaten = r.zutaten.map(([k, b], i) => {
+      const n = b * menge;
+      const info = zutatInfo(k);
+      const hat = inv[k] || 0, ok = hat >= n;
+      if (!ok) alleDa = false;
+      const ZM = METALL[info.m];
+      return {
+        name: info.name, hat, menge: hat + " / " + n,
+        istBarren: info.form === "barren" || info.form === "erz",
+        istHolz: info.form === "holz",
+        mFarbe: ZM.farbe, mHell: ZM.hell, mDunkel: ZM.dunkel,
+        slotRand: ok ? "#0e0906" : "#e0574a",
+        marke: ok ? "✓" : "✕", markeFarbe: ok ? "#68c258" : "#e0574a",
+        mengeFarbe: ok ? "#8a7a60" : "#e0574a",
+        plus: i < r.zutaten.length - 1
+      };
+    });
+
+    const stufeOk = skill >= r.lv;
+    const heissGenug = temp >= r.temp;
+    const machbar = alleDa && stufeOk && heissGenug && !lauf;
+    const fehlt = r.zutaten.filter(([k, n]) => (inv[k] || 0) < n * menge).map(([k]) => zutatInfo(k).name).join(", ");
+    const stockt = lauf && laufRez && temp < laufRez.temp;
+
+    const vw = this.simBreite();
+    const handy = vw < 720, tablet = vw >= 720 && vw < 1060;
+    const eng = handy || tablet;
+    const kohleGenug = (inv.kohle || 0) >= wurf;
+    const m = this.state.meldung;
+    const fortschritt = lauf && laufRez
+      ? ((lauf.fertig + (1 - lauf.rest / laufRez.dauer)) / lauf.gesamt) * 100 : 0;
+    const restZeit = lauf && laufRez
+      ? lauf.rest + (lauf.gesamt - lauf.fertig - 1) * laufRez.dauer : 0;
+
+    const seite = (b, einlagern) => REIHE.filter(k => (b[k] || 0) > 0).map(k => ({
+      name: DINGE[k].name, gruppe: DINGE[k].gruppe, menge: zahl(b[k]),
+      ikon: this.kleinIkon(k),
+      eins: () => this.bewegen(k, 1, einlagern),
+      alles: () => this.bewegen(k, b[k], einlagern)
+    }));
+
+    return {
+      gold: "5.502", kohle: zahl(inv.kohle || 0), skillSchmieden: skill, dummy: () => {},
+      geraete: this.geraeteReiter(),
+      inhaltStil: (this.state.geraet === "desktop" ? "width:100%;max-width:1080px" : "width:" + vw + "px;max-width:100%")
+        + ";display:flex;flex-direction:column;align-items:center;gap:" + (handy ? "22px" : "30px"),
+
+      seiteStil: handy ? "min-height:100vh;background:radial-gradient(150% 95% at 50% -12%,#4a3524 0%,#2b1d13 42%,#14100c 100%);font-family:'Nunito',sans-serif;color:#f2e6cf;padding:16px 0 28px;display:flex;flex-direction:column;align-items:center;gap:16px"
+        : "min-height:100vh;background:radial-gradient(130% 95% at 50% -12%,#4a3524 0%,#2b1d13 42%,#14100c 100%);font-family:'Nunito',sans-serif;color:#f2e6cf;padding:18px 20px 40px;display:flex;flex-direction:column;align-items:center;gap:16px",
+      fensterStil: handy
+        ? "width:100%;border:0;border-bottom:3px solid #0e0a07;background:linear-gradient(180deg,#3a2a1e,#2a1e16 12%,#1c1410);overflow:hidden"
+        : "width:100%;border:3px solid #0e0a07;border-radius:15px;background:linear-gradient(180deg,#3a2a1e,#2a1e16 12%,#1c1410);box-shadow:0 0 0 2px #4a3524,0 20px 46px rgba(0,0,0,.62),inset 0 2px 0 rgba(255,220,170,.12);overflow:hidden",
+      kopfStil: "display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:" + (handy ? "11px 13px" : "14px 18px") + ";background:linear-gradient(180deg,#3a2a1e,#241a12);border-bottom:2px solid #0e0a07",
+      titelStil: "font-family:'Jersey 15',sans-serif;font-size:" + (handy ? "25px" : "30px") + ";font-weight:400;color:#efc04a;text-shadow:0 2px 0 #1a120b,0 0 14px rgba(239,192,74,.22);line-height:1;margin:0",
+      kopfInfoStil: "flex:1;min-width:" + (handy ? "120px" : "180px"),
+      koerperStil: eng ? "display:block" : "display:grid;grid-template-columns:236px 1fr",
+      listeStil: eng
+        ? "background:linear-gradient(180deg,#20160f,#180f0a);border-bottom:2px solid #0e0a07;padding:9px 11px 11px;display:flex;flex-direction:column;gap:4px"
+        : "background:linear-gradient(180deg,#20160f,#180f0a);border-right:2px solid #0e0a07;padding:11px 10px 14px;display:flex;flex-direction:column;gap:4px",
+      gruppeStil: eng
+        ? "display:flex;gap:8px;overflow-x:auto;padding-bottom:5px;scrollbar-width:thin;scrollbar-color:#5a482e #16100a"
+        : "display:flex;flex-direction:column;gap:4px",
+      eintragStil: eng ? "min-width:186px;flex:none" : "width:100%",
+      bankStil: handy ? "padding:14px 13px 18px" : "padding:18px 20px 20px",
+      werkbankStil: "display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:" + (handy ? "9px" : "13px") + ";margin-bottom:14px",
+      zutatenReiheStil: "display:flex;align-items:flex-start;flex-wrap:wrap;gap:9px;justify-content:center",
+      pfeilStil: "display:flex;align-items:center;flex:none;" + (handy ? "transform:rotate(90deg)" : ""),
+      steuerungStil: "display:flex;flex-wrap:wrap;gap:9px;margin-top:13px",
+      werteStil: handy
+        ? "display:flex;flex-direction:column;gap:8px;padding:9px 0;border-top:1px solid #3a2a1c;border-bottom:1px solid #3a2a1c;margin-bottom:10px;position:relative"
+        : "display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;border-top:1px solid #3a2a1c;border-bottom:1px solid #3a2a1c;margin-bottom:10px;position:relative",
+      mitteAusr: handy ? "text-align:left" : "text-align:center",
+      wert2Stil: handy ? "display:flex;flex-direction:column;text-align:left" : "display:flex;flex-direction:column;text-align:right",
+      zeigeWerk: this.state.tab === "werk",
+      zeigeLager: this.state.tab === "lager",
+      tabs: [["werk", "Werkbank", ""], ["lager", "Lager", stapel(lagerB) + " Stapel"]].map(([id, name, zusatz]) => {
+        const an = this.state.tab === id;
+        return {
+          name, zusatz, waehlen: () => this.setState({ tab: id }),
+          bg: an ? "linear-gradient(180deg,#3a2a1e,#2a1e16)" : "rgba(18,12,8,.55)",
+          rand: an ? "#0e0a07" : "#221913",
+          farbe: an ? "#efc04a" : "#8f8069"
+        };
+      }),
+      lagerAussenStil: handy ? "padding:14px 13px 18px" : "padding:18px 20px 22px",
+      lagerGitterStil: (handy || vw < 900)
+        ? "display:flex;flex-direction:column;gap:11px"
+        : "display:grid;grid-template-columns:1fr 1fr;gap:13px",
+
+      waffenListe: REZEPTE.map(eintrag),
+      zutaten,
+
+      hitzeText: zahl(temp) + " °C",
+      hitzeFarbe: heissGenug ? "#ffb95c" : "#7fb4d4",
+      hitzeBreite: spanne(temp).toFixed(1) + "%",
+      bedarfLinks: "calc(" + spanne(r.temp).toFixed(1) + "% - 1.5px)",
+      bedarfText: "benötigt " + zahl(r.temp) + " °C",
+      bedarfFarbe: heissGenug ? "#68c258" : "#e0574a",
+      glutText: Math.round(glut) + " %",
+      glutBreite: Math.max(0, Math.min(100, glut)).toFixed(1) + "%",
+      glutFarbe: glut > 55 ? "#f0872c" : glut > 18 ? "#e6bc52" : "#e0574a",
+      trendText: steigt ? "Hitze steigt" : faellt ? "kühlt ab" : "hält",
+      esseNotiz: "Ein Wurf = " + wurf + " Holzkohle = +" + wurf * GLUT_PRO_KOHLE + " Glut. Zielhitze bei diesem Glutbett: "
+        + zahl(ziel) + " °C. Das Glutbett brennt langsam ab — beim Schmieden schneller.",
+
+      kohleRein: kohleGenug ? () => this.kohleEinwerfen() : () => {},
+      wurfMenge: wurf,
+      kohleBg: kohleGenug ? "linear-gradient(180deg,#4a3a2a,#33261a)" : "#241d18",
+      kohleRand: kohleGenug ? "#14100b" : "#1a1611",
+      kohleText: kohleGenug ? "#f2e6cf" : "#7a6f60",
+      kohleCursor: kohleGenug ? "pointer" : "not-allowed",
+      esseMundFarbe: temp > 1300 ? "#ffd88a" : temp > 950 ? "#ffb95c" : "#c2611f",
+      esseMundDeck: (0.34 + Math.min(1, glut / 70) * 0.62).toFixed(2),
+      esseScheinFarbe: temp > 1300 ? "#ffb95c" : "#f0872c",
+      esseScheinDeck: (0.18 + Math.min(1, glut / 80) * 0.82).toFixed(2),
+      funkenDeck: glut > 30 ? 1 : 0.15,
+      werkstueckFarbe: lauf ? (temp > 1300 ? "#ffd88a" : "#f0872c") : METALL[r.metall].farbe,
+      werkstueckDeck: lauf ? 0.95 : 0.35,
+
+      ergebnisIkon: this.klinge(r.metall, 52),
+      ergebnisIkonGross: this.klinge(r.metall, 36),
+      ergebnisFarbe: M.farbe, ergebnisSchein: M.farbe + "59",
+      ergName: r.erg.name, ergTyp: r.erg.typ,
+      lvText: "Schmieden Lv. " + r.lv + (stufeOk ? " ✓" : " benötigt"),
+      lvFarbe: stufeOk ? "#68c258" : "#e0574a",
+      wert1Label: r.erg.w1[0], wert1: r.erg.w1[1],
+      wert2Label: r.erg.w2[0], wert2: r.erg.w2[1],
+      dauer: r.dauer + " s",
+      attribute: r.erg.attrs.map(([k, v]) => ({ k, v })),
+      hatEffekt: !!r.erg.effekt,
+      effektTitel: r.erg.effekt ? r.erg.effekt[0] : "",
+      effektText: r.erg.effekt ? r.erg.effekt[1] : "",
+      spruch: r.erg.spruch,
+
+      mengeReiheStil: "display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:14px",
+      mengeText: lauf ? lauf.gesamt : menge,
+      maxText: Math.max(0, maxMenge) + "×",
+      gesamtText: "Ergibt " + zahl(menge) + " × " + r.erg.name + " · " + zahl(menge * r.dauer) + " s Schmiedezeit",
+      mengeMinus: lauf ? () => {} : () => this.mengeSetzen(menge - 1, Math.max(1, maxMenge)),
+      mengePlus: lauf ? () => {} : () => this.mengeSetzen(menge + 1, Math.max(1, maxMenge)),
+      mengeMax: lauf ? () => {} : () => this.mengeSetzen(Math.max(1, maxMenge), Math.max(1, maxMenge)),
+
+      fortschrittBreite: fortschritt.toFixed(1) + "%",
+      knopfLabel: lauf
+        ? (stockt
+            ? "Wartet auf Hitze · " + (lauf.fertig + 1) + "/" + lauf.gesamt
+            : "Schmiedet · " + (lauf.fertig + 1) + "/" + lauf.gesamt + " · noch " + zeitText(restZeit))
+        : machbar ? "Schmieden · " + menge + "×"
+        : !stufeOk ? "Stufe zu niedrig"
+        : !alleDa ? "Zutaten fehlen"
+        : "Esse zu kalt",
+      knopfBg: (machbar || lauf) ? "linear-gradient(180deg,#ffc061,#f0872c 55%,#d5701c)" : "linear-gradient(180deg,#4a4038,#332b25)",
+      knopfRand: (machbar || lauf) ? "#7a3d10" : "#1c1712",
+      knopfText: (machbar || lauf) ? "#2a1607" : "#8a7d6c",
+      knopfSchein: machbar ? "0 6px 15px rgba(240,135,44,.4)" : "none",
+      knopfCursor: machbar ? "pointer" : lauf ? "progress" : "not-allowed",
+      schmieden: machbar ? () => this.starten(r, menge) : () => {},
+      hinweis: lauf
+        ? (stockt ? "Die Esse ist unter " + zahl(laufRez.temp) + " °C gefallen — Kohle nachwerfen!" : "Hitze halten, bis das Stück fertig ist.")
+        : m || (machbar ? "" : !stufeOk ? "Du brauchst Schmieden Stufe " + r.lv + "."
+          : !alleDa ? "Es fehlt: " + fehlt
+          : "Es fehlen " + zahl(r.temp - temp) + " °C — Kohle einwerfen."),
+      hinweisFarbe: lauf ? (stockt ? "#e0574a" : "#efc04a") : (m ? "#68c258" : "#e0574a"),
+
+      rucksack: seite(inv, true),
+      lager: seite(lagerB, false),
+      rucksackLeer: stapel(inv) === 0,
+      lagerLeer: stapel(lagerB) === 0,
+      rucksackZahl: stapel(inv) + " / " + RUCKSACK_STAPEL + " Stapel",
+      lagerZahl: stapel(lagerB) + " / " + LAGER_STAPEL + " Stapel",
+      rucksackFarbe: stapel(inv) >= RUCKSACK_STAPEL ? "#e0574a" : "#8f8069",
+      lagerFarbe: stapel(lagerB) >= LAGER_STAPEL ? "#e0574a" : "#8f8069"
+    };
+  }
+}
+
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "_hinweis": "Schmelzofen-Rezepte (Erz -> Barren). temp = benötigte Hitze in °C, dauer_s = Sekunden je Stück, erfahrung = Schmelzen-EP. Nur im Schmelzofen herstellbar.",
+  "rezepte": {
+    "kupferbarren":     { "name": "Kupferbarren",     "metall": "kupfer",     "ergebnis": "kupferbarren",     "menge": 1, "bedingungen": { "schmelzen": 1 },  "zutaten": { "kupfererz": 2 },                       "temp": 1085, "dauer_s": 4,  "erfahrung": 12 },
+    "bronzebarren":     { "name": "Bronzebarren",     "metall": "bronze",     "ergebnis": "bronzebarren",     "menge": 1, "bedingungen": { "schmelzen": 5 },  "zutaten": { "kupfererz": 1, "zinnerz": 1 },          "temp": 950,  "dauer_s": 5,  "erfahrung": 20 },
+    "eisenbarren":      { "name": "Eisenbarren",      "metall": "eisen",      "ergebnis": "eisenbarren",      "menge": 1, "bedingungen": { "schmelzen": 15 }, "zutaten": { "eisenerz": 2 },                        "temp": 1538, "dauer_s": 7,  "erfahrung": 40 },
+    "stahlbarren":      { "name": "Stahlbarren",      "metall": "stahl",      "ergebnis": "stahlbarren",      "menge": 1, "bedingungen": { "schmelzen": 30 }, "zutaten": { "eisenbarren": 2 },                     "temp": 1620, "dauer_s": 10, "erfahrung": 95 },
+    "froststahlbarren": { "name": "Froststahlbarren", "metall": "froststahl", "ergebnis": "froststahlbarren", "menge": 1, "bedingungen": { "schmelzen": 45 }, "zutaten": { "stahlbarren": 2, "eisenerz": 12 },      "temp": 1710, "dauer_s": 14, "erfahrung": 180 },
+    "glutstahlbarren":  { "name": "Glutstahlbarren",  "metall": "glutstahl",  "ergebnis": "glutstahlbarren",  "menge": 1, "bedingungen": { "schmelzen": 60 }, "zutaten": { "stahlbarren": 3 },                     "temp": 1840, "dauer_s": 18, "erfahrung": 320 },
+    "nachterzbarren":   { "name": "Nachterzbarren",   "metall": "nachterz",   "ergebnis": "nachterzbarren",   "menge": 1, "bedingungen": { "schmelzen": 75 }, "zutaten": { "glutstahlbarren": 2, "nachtsplitter": 6 }, "temp": 1960, "dauer_s": 24, "erfahrung": 560 },
+    "sternerzbarren":   { "name": "Sternerzbarren",   "metall": "sternerz",   "ergebnis": "sternerzbarren",   "menge": 1, "bedingungen": { "schmelzen": 90 }, "zutaten": { "nachterzbarren": 2, "sternensplitter": 4 }, "temp": 2100, "dauer_s": 32, "erfahrung": 900 }
+  }
+}
