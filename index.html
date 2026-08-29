@@ -83,6 +83,17 @@
   .slot.angelegt{border-color:var(--gold);box-shadow:0 0 8px rgba(230,188,82,.55)}
   .slot .an{position:absolute;top:2px;left:3px;font-size:9px;color:var(--gold);font-weight:900}
 
+  .silber{float:right;color:var(--gold);font-weight:800;font-size:11px;font-family:'Nunito';text-transform:none}
+  .auftrag{margin-bottom:10px}
+  .azeile{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;font-weight:800;margin-bottom:4px}
+  .aname{flex:1;min-width:0}
+  .fort{color:var(--text-dim);font-weight:800;white-space:nowrap}
+  .fertig{color:var(--xp);font-weight:800;white-space:nowrap}
+  .mini{border:none;border-radius:6px;padding:3px 9px;font-family:'Nunito';font-weight:800;font-size:10px;
+    color:#2a1607;background:var(--gold);cursor:pointer;white-space:nowrap}
+  .mini:hover{background:#f0d072}
+  .bar.gold>i{background:linear-gradient(90deg,var(--ember),var(--gold))}
+
   .log{padding:10px 15px;font-size:11px;color:var(--text-dim);max-height:130px;overflow:auto}
   .log div{margin-bottom:3px;line-height:1.35}
   .log .auf{color:var(--gold);font-weight:800}
@@ -166,6 +177,7 @@
     <div class="griff"></div>
     <div class="abschnitt"><h2>Fähigkeiten</h2><div id="skills"></div></div>
     <div class="abschnitt"><h2>Beutel</h2><div class="inv" id="inventar"></div></div>
+    <div class="abschnitt"><h2>Aufträge der Halle <span class="silber" id="silber">🪙 0</span></h2><div id="auftraege"></div></div>
     <div class="abschnitt"><h2>Saga-Log</h2><div class="log" id="log"></div></div>
     <button class="knopf" id="reset">Neu beginnen</button>
   </div>

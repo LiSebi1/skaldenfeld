@@ -19,6 +19,9 @@ export class SpielerDaten {
     // knoten: veränderlicher Abbau-/Respawn-Stand je Knoten, z.B.
     // { "10,11": { rest: 3 } }  oder erschöpft: { "10,11": { ab: <ms>, dauer: <ms> } }
     this.knoten = {};
+    // silber: Währung; tagesauftraege: { tag: "2026-8-29", liste: [...] }
+    this.silber = 0;
+    this.tagesauftraege = { tag: null, liste: [] };
   }
 
   // Aktuelles Level eines Skills (aus der Erfahrung abgeleitet).
@@ -42,6 +45,8 @@ export class SpielerDaten {
       quests: this.quests,
       ausruestung: this.ausruestung,
       knoten: this.knoten,
+      silber: this.silber,
+      tagesauftraege: this.tagesauftraege,
     };
   }
 
@@ -54,6 +59,8 @@ export class SpielerDaten {
     s.quests = obj.quests ?? {};
     s.ausruestung = obj.ausruestung ?? {};
     s.knoten = obj.knoten ?? {};
+    s.silber = obj.silber ?? 0;
+    s.tagesauftraege = obj.tagesauftraege ?? { tag: null, liste: [] };
     return s;
   }
 }

@@ -10,6 +10,7 @@ import * as Inv from "../logik/inventar.js";
 import * as Weg from "../logik/wegfindung.js";
 import * as Kampf from "../logik/kampf.js";
 import * as Schmiede from "../logik/schmieden.js";
+import * as Auftraege from "../logik/auftraege.js";
 import { folgeKamera } from "../logik/kamera.js";
 import * as G from "./grafik.js";
 
@@ -37,13 +38,14 @@ async function ladeJson(pfad) {
   if (!r.ok) throw new Error(`${pfad}: HTTP ${r.status}`);
   return r.json();
 }
-const [karte, ressourcen, gegenstaende, skillsDef, monsterDef, rezepteDef] = await Promise.all([
+const [karte, ressourcen, gegenstaende, skillsDef, monsterDef, rezepteDef, auftragConfig] = await Promise.all([
   ladeJson("./src/daten/karte.json"),
   ladeJson("./src/daten/ressourcen.json"),
   ladeJson("./src/daten/gegenstaende.json"),
   ladeJson("./src/daten/skills.json"),
   ladeJson("./src/daten/monster.json"),
   ladeJson("./src/daten/rezepte.json"),
+  ladeJson("./src/daten/auftraege.json"),
 ]);
 
 // Farben nach Seltenheit (fürs Schmiede-Fenster / Tooltips).
@@ -358,6 +360,7 @@ document.getElementById("schmiedeBtn").addEventListener("click", () => {
   const erg = gegenstaende[r.ergebnis] ?? {};
   log(`🔨 ${res.menge}× ${erg.name ?? r.ergebnis} geschmiedet (+${r.erfahrung ?? 0} Schmieden-XP)`, "gut");
   if (res.skill_ereignis.aufgestiegen) log(`⬆ Schmieden ist jetzt Stufe ${res.skill_ereignis.level_nachher}!`, "auf");
+  meldeAuftrag("schmiede", r.ergebnis, res.menge);
   speichern();
   zeichneSchmiede();
   zeichnePanel();
@@ -380,6 +383,54 @@ document.getElementById("inventar").addEventListener("click", (e) => {
   if (slot && slot.dataset.id) ausruesten(slot.dataset.id);
 });
 
+// --- Aufträge der Halle (Tagesaufträge) ---
+function heute() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
+function sichereAuftraege() {
+  const t = heute();
+  if (spieler.tagesauftraege.tag !== t) {
+    spieler.tagesauftraege = { tag: t, liste: Auftraege.erzeugeAuftraege(t, auftragConfig) };
+    speichern();
+  }
+}
+function meldeAuftrag(typ, objekt, menge = 1) {
+  const fertig = Auftraege.fortschrittMelden(spieler.tagesauftraege.liste, typ, objekt, menge);
+  for (const a of fertig) log(`✅ Auftrag erfüllt: „${a.name}" – Belohnung abholen!`, "auf");
+  if (fertig.length) speichern();
+  zeichneAuftraege();
+}
+function holeBelohnung(i) {
+  const a = spieler.tagesauftraege.liste[i];
+  if (!a || !a.erledigt || a.abgeholt) return;
+  a.abgeholt = true;
+  spieler.silber += a.belohnung.silber;
+  let txt = `🪙 +${a.belohnung.silber} Silber`;
+  if (a.belohnung.skill && a.belohnung.xp) {
+    const e = erfahrungGeben(spieler, a.belohnung.skill, a.belohnung.xp);
+    txt += `, +${a.belohnung.xp} ${a.belohnung.skill}-XP`;
+    if (e.aufgestiegen) txt += ` (Stufe ${e.level_nachher}!)`;
+  }
+  log(`Auftrag „${a.name}" abgeschlossen — ${txt}`, "auf");
+  speichern(); zeichnePanel();
+}
+function zeichneAuftraege() {
+  const el = document.getElementById("auftraege"); if (!el) return;
+  const s = document.getElementById("silber"); if (s) s.textContent = `🪙 ${spieler.silber}`;
+  el.innerHTML = (spieler.tagesauftraege.liste ?? []).map((a, i) => {
+    const prozent = Math.round(Math.min(1, a.fortschritt / a.ziel) * 100);
+    const rechts = a.abgeholt
+      ? `<span class="fertig">✓ abgeholt</span>`
+      : a.erledigt
+        ? `<button class="mini" data-auftrag="${i}">Abholen 🪙${a.belohnung.silber}</button>`
+        : `<span class="fort">${a.fortschritt}/${a.ziel}</span>`;
+    return `<div class="auftrag"><div class="azeile"><span class="aname">${a.name}</span>${rechts}</div>
+      <div class="bar gold"><i style="width:${prozent}%"></i></div></div>`;
+  }).join("");
+}
+document.getElementById("auftraege").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-auftrag]");
+  if (b) holeBelohnung(+b.dataset.auftrag);
+});
+
 // --- Abbau ---
 function starteAbbau(knoten) {
   const def = ressourcen.knoten[knoten.typ];
@@ -398,6 +449,7 @@ function schliesseAbbauAb() {
   const e = erfahrungGeben(spieler, def.skill, def.erfahrung);
   log(`+${def.menge} ${gdef.name ?? def.ertrag}, +${def.erfahrung} ${def.skill}-XP`, "gut");
   if (e.aufgestiegen) log(`⬆ ${def.skill} ist jetzt Stufe ${e.level_nachher}!`, "auf");
+  meldeAuftrag("sammle", def.ertrag, def.menge);
 
   const z = knotenZustand(knoten);
   z.rest -= 1;
@@ -436,6 +488,7 @@ function kampfSchritt(jetzt) {
       log(`🏆 ${kampf.gegner.name} besiegt! +${kampf.gegner.erfahrung} Kampf-XP`, "gut");
       for (const t of b.beute) log(`  Beute: +${t.menge} ${gegenstaende[t.id]?.name ?? t.id}`, "gut");
       if (b.skill_ereignis.aufgestiegen) log(`⬆ Kampf ist jetzt Stufe ${b.skill_ereignis.level_nachher}!`, "auf");
+      if (kampf.gegnerFeld) meldeAuftrag("besiege", kampf.gegnerFeld.typ, 1);
     } else {
       log("💀 Du wurdest bezwungen. Ruh dich in Espenhain aus.");
     }
@@ -689,6 +742,8 @@ function zeichnePanel() {
 
   document.getElementById("log").innerHTML =
     logZeilen.map((z) => `<div class="${z.klasse}">${z.text}</div>`).join("");
+
+  zeichneAuftraege();
 }
 
 // --- Hauptschleife ---
@@ -712,6 +767,7 @@ function schleife(jetzt) {
 }
 
 document.getElementById("ortsname").textContent = karte.name;
+sichereAuftraege();
 log("Willkommen in Espenhain. Deine Saga beginnt.", "auf");
 zeichnePanel();
 requestAnimationFrame(schleife);

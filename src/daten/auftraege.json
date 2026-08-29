@@ -1,0 +1,11 @@
+{
+  "_hinweis": "Bausteine für die täglichen 'Aufträge der Halle'. Der Generator zieht daraus deterministisch anhand des Datums. silber_pro/xp_pro werden mit dem Ziel multipliziert.",
+  "anzahl": 3,
+  "vorlagen": [
+    { "typ": "sammle",   "objekt": "holz",         "name": "Holz für die Halle",      "min": 8, "max": 20, "silber_pro": 2, "skill": "holzfaellen", "xp_pro": 3 },
+    { "typ": "sammle",   "objekt": "kupfererz",    "name": "Kupfer schürfen",         "min": 6, "max": 16, "silber_pro": 3, "skill": "bergbau",     "xp_pro": 4 },
+    { "typ": "sammle",   "objekt": "zinnerz",      "name": "Zinn aus den Adern",      "min": 5, "max": 12, "silber_pro": 4, "skill": "bergbau",     "xp_pro": 5 },
+    { "typ": "schmiede", "objekt": "kupferbarren", "name": "Barren für den Schmied",  "min": 3, "max": 8,  "silber_pro": 6, "skill": "schmieden",   "xp_pro": 8 },
+    { "typ": "besiege",  "objekt": "frostkriecher","name": "Frostkriecher vertreiben","min": 2, "max": 6,  "silber_pro": 10, "skill": "kampf",      "xp_pro": 10 }
+  ]
+}
