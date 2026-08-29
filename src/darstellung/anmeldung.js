@@ -198,7 +198,7 @@ function starteLaden() {
 function betrete() {
   localStorage.setItem("skaldenfeld-profil", JSON.stringify({ konto: S.aktKonto.konto, test: !!S.aktKonto.test, merken: S.merken }));
   clearInterval(ladeTimer); clearInterval(cycleTimer);
-  root.hidden = true;
+  root.style.display = "none";   // hidden-Attribut würde vom inline display:flex überschrieben
   window.dispatchEvent(new CustomEvent("skaldenfeld:eingeloggt", { detail: { test: !!S.aktKonto.test, konto: S.aktKonto.konto } }));
 }
 
@@ -230,7 +230,7 @@ function aufbau() {
     else if (act === "vergessen") { S.modus = "vergessen"; S.meldung = null; zeichneKarte(); }
     else if (act === "absenden") absenden();
   });
-  window.addEventListener("resize", () => { if (!root.hidden) { aufbauNeu(); } });
+  window.addEventListener("resize", () => { if (root.style.display !== "none") { aufbauNeu(); } });
 }
 let aufbauLock = false;
 function aufbauNeu() { if (aufbauLock) return; aufbauLock = true; requestAnimationFrame(() => { aufbauLock = false; const vw = window.innerWidth < 760; root.querySelector("#an-buehne"); zeichneKarte(); }); }
@@ -238,10 +238,9 @@ function aufbauNeu() { if (aufbauLock) return; aufbauLock = true; requestAnimati
 // ---- Start: Auto-Login bei "Angemeldet bleiben" ----
 const profil = JSON.parse(localStorage.getItem("skaldenfeld-profil") || "null");
 if (profil && profil.merken) {
-  root.hidden = true;
+  root.style.display = "none";
   window.dispatchEvent(new CustomEvent("skaldenfeld:eingeloggt", { detail: { test: !!profil.test, konto: profil.konto } }));
 } else {
-  root.hidden = false;
   aufbau();
   startCycle();
 }
