@@ -623,13 +623,12 @@ function zeichneWelt(jetzt) {
       }
     } });
   }
-  for (const o of karte.objekte ?? []) ents.push({ d: o.x + o.y, f: () => { const p = iso(o.x, o.y); blase(p.x, p.y, 24, 12); zeichneObjekt(o, jetzt); } });
+  for (const o of karte.objekte ?? []) ents.push({ d: o.x + o.y, f: () => zeichneObjekt(o, jetzt) });
   for (const g of karte.gegner ?? []) {
     if (kampf && kampf.gegnerFeld === g) continue;
     const mdef = monsterDef.monster[g.typ];
     ents.push({ d: g.x + g.y, f: () => {
       const p = iso(g.x, g.y);
-      blase(p.x, p.y, 18, 9, "#e05a4a");                             // Gegner: rötliche Blase
       if (typeof G[g.typ] === "function") G[g.typ](ctx, p.x, p.y);   // gezeichneter Gegner (z. B. frostkriecher)
       else emoji(mdef?.icon ?? "❓", p.x, p.y + 2, 26, 10);
     } });
