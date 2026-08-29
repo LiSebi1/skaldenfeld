@@ -70,6 +70,38 @@ function barrenSvg(metall, px) {
     <path d="M-4 -7 L10 -7 L10 -3 L7 -3 Z" fill="${h}" opacity=".92"/>
     <path d="M-6 1 L-3 -1 L5 -1 L3 1 Z" fill="${h}" opacity=".45"/></svg>`;
 }
+// 1:1 Item-Icons (Kohle/Holz/Erz) aus dem Handoff.
+function kohleSvg(px) {
+  return `<svg viewBox="-9 -9 18 18" width="${px}" height="${px}" style="display:block">
+    <path d="M-7 1 L-4 -6 L2 -7 L7 -2 L5 4 L-3 6 Z" fill="#221f1e"/>
+    <path d="M-4 -6 L2 -7 L3 -2 L-3 -1 Z" fill="#3a3634"/>
+    <path d="M-1 -3 L1 -1" stroke="#f0872c" stroke-width="1.3" stroke-linecap="round" opacity=".8"/></svg>`;
+}
+function holzSvg(px) {
+  return `<svg viewBox="-10 -10 20 20" width="${px}" height="${px}" style="display:block">
+    <path d="M-9 -4 L3 -6 L9 -2 L-3 0 Z" fill="#7a5a34"/>
+    <path d="M-3 0 L9 -2 L9 4 L-3 6 Z" fill="#5e442a"/>
+    <path d="M-9 -4 L-3 0 L-3 6 L-9 2 Z" fill="#8a6a3e"/>
+    <ellipse cx="6" cy="1" rx="2.2" ry="2.6" fill="#d8b478"/></svg>`;
+}
+function erzSvg(metall, px) {
+  const [, f, h] = MATERIAL[metall] ?? MATERIAL.kupfer;
+  return `<svg viewBox="-10 -9 20 18" width="${px}" height="${px}" style="display:block">
+    <path d="M-8 2 L-6 -4 L-1 -7 L5 -6 L8 -1 L4 5 L-4 6 Z" fill="#6b736d"/>
+    <path d="M-1 -7 L5 -6 L8 -1 L1 -1 Z" fill="#565e59"/>
+    <path d="M-3 -1 L-1 -6 L1 0 Z" fill="${f}"/>
+    <path d="M-1 -6 L1 0 L3 -4 Z" fill="${h}"/></svg>`;
+}
+const ERZ_METALL = { kupfererz: "kupfer", zinnerz: "stahl", eisenerz: "eisen", nachtsplitter: "nachterz", sternensplitter: "sternerz" };
+const BARREN_METALL = { kupferbarren: "kupfer", bronzebarren: "bronze", eisenbarren: "eisen", stahlbarren: "stahl", froststahlbarren: "froststahl", glutstahlbarren: "glutstahl", nachterzbarren: "nachterz", sternerzbarren: "sternerz" };
+// Liefert das 1:1-SVG-Icon eines Gegenstands oder null (dann Emoji-Fallback).
+function itemSvg(id, px) {
+  if (id === "kohle") return kohleSvg(px);
+  if (id === "holz") return holzSvg(px);
+  if (ERZ_METALL[id]) return erzSvg(ERZ_METALL[id], px);
+  if (BARREN_METALL[id]) return barrenSvg(BARREN_METALL[id], px);
+  return null;
+}
 
 // --- Isometrische Maße ---
 const TW = 64, TH = 32;            // Kachelbreite/-höhe (2:1-Diamant)
@@ -455,7 +487,7 @@ function ofenStatik() {
   const menge = ofenMengeWert();
   const zut = Object.entries(r.zutaten).map(([k, n]) => {
     const d = gegenstaende[k] ?? {}; const hat = Inv.menge(spieler.inventar, k); const ok = hat >= n * menge;
-    return `<div class="zutat"><div class="box">${d.icon ?? "❔"}<span class="mark ${ok ? "ok" : "no"}">${ok ? "✓" : "✕"}</span></div>
+    return `<div class="zutat"><div class="box">${itemSvg(k, 26) ?? d.icon ?? "❔"}<span class="mark ${ok ? "ok" : "no"}">${ok ? "✓" : "✕"}</span></div>
       <div class="txt">${d.name ?? k}<br><span class="req">${hat}/${n * menge}</span></div></div>`;
   }).join("");
   document.getElementById("ofenErgebnis").innerHTML = `
@@ -930,7 +962,8 @@ function zeichnePanel() {
     const waffe = d.art === "waffe";
     const angelegt = spieler.ausruestung.waffe === e.id;
     const titel = waffe ? `${d.name} – tippen zum ${angelegt ? "Ablegen" : "Ausrüsten"}` : (d.name ?? e.id);
-    return `<div class="slot ${waffe ? "waffe" : ""} ${angelegt ? "angelegt" : ""}" title="${titel}" data-id="${e.id}">${d.icon ?? "❔"}<span class="mng">${e.menge > 1 ? e.menge : ""}</span>${angelegt ? '<span class="an">✓</span>' : ""}</div>`;
+    const ikon = itemSvg(e.id, 26) ?? d.icon ?? "❔";
+    return `<div class="slot ${waffe ? "waffe" : ""} ${angelegt ? "angelegt" : ""}" title="${titel}" data-id="${e.id}">${ikon}<span class="mng">${e.menge > 1 ? e.menge : ""}</span>${angelegt ? '<span class="an">✓</span>' : ""}</div>`;
   }).join("");
 
   document.getElementById("log").innerHTML =
