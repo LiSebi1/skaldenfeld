@@ -260,13 +260,23 @@ const menuBtn = document.getElementById("menu");
 const seiteEl = document.getElementById("seite");
 if (menuBtn && seiteEl) menuBtn.addEventListener("click", () => seiteEl.classList.toggle("offen"));
 
+// Tabs unten: zwischen Held / Aufträge / Saga umschalten.
+const tabInhalt = document.getElementById("tabinhalt");
+const tabButtons = document.querySelectorAll(".tab");
+function zeigeTab(name) {
+  tabButtons.forEach((t) => t.classList.toggle("aktiv", t.dataset.tab === name));
+  document.querySelectorAll(".pane").forEach((p) => { p.hidden = p.dataset.pane !== name; });
+  if (tabInhalt) tabInhalt.scrollTop = 0;
+}
+tabButtons.forEach((t) => t.addEventListener("click", () => zeigeTab(t.dataset.tab)));
+
 // Bottom-Sheet am Handy: über das ganze Panel runterziehen (wenn oben) zum Schließen.
 const griff = document.querySelector(".griff");
 if (griff && seiteEl) {
   griff.addEventListener("click", () => seiteEl.classList.remove("offen"));
   let sy = null;
   seiteEl.addEventListener("touchstart", (e) => {
-    if (seiteEl.scrollTop <= 0) { sy = e.touches[0].clientY; seiteEl.style.transition = "none"; } else sy = null;
+    if ((tabInhalt?.scrollTop ?? 0) <= 0) { sy = e.touches[0].clientY; seiteEl.style.transition = "none"; } else sy = null;
   }, { passive: true });
   seiteEl.addEventListener("touchmove", (e) => {
     if (sy == null) return;
@@ -425,6 +435,10 @@ function zeichneAuftraege() {
     return `<div class="auftrag"><div class="azeile"><span class="aname">${a.name}</span>${rechts}</div>
       <div class="bar gold"><i style="width:${prozent}%"></i></div></div>`;
   }).join("");
+  // Roter Punkt am Aufträge-Tab, wenn etwas abzuholen ist.
+  const abholbar = (spieler.tagesauftraege.liste ?? []).some((a) => a.erledigt && !a.abgeholt);
+  const at = document.querySelector('.tab[data-tab="auftraege"]');
+  if (at) at.classList.toggle("neu", abholbar);
 }
 document.getElementById("auftraege").addEventListener("click", (e) => {
   const b = e.target.closest("[data-auftrag]");

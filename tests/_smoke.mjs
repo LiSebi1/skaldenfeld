@@ -29,6 +29,7 @@ function el() {
 globalThis.document = {
   getElementById: () => el(),
   querySelector: () => el(),
+  querySelectorAll: () => [],
   createElement: () => ({ width: 0, height: 0, getContext: () => ctxStub }),
 };
 globalThis.window = { addEventListener() {}, innerWidth: 1280, innerHeight: 800, devicePixelRatio: 2 };

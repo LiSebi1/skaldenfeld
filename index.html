@@ -49,15 +49,27 @@
     background:rgba(16,13,11,.72);border:1px solid #2a2119;border-radius:9px;backdrop-filter:blur(3px)}
 
   /* Seitenpanel */
-  .seite{position:fixed;z-index:15;overflow:auto;
+  .seite{position:fixed;z-index:15;overflow:hidden;display:flex;flex-direction:column;
     background:linear-gradient(180deg,var(--wood-light),var(--wood) 8%,var(--wood-dark));
     border:3px solid var(--panel-edge);
     box-shadow:0 -10px 34px rgba(0,0,0,.6);
     /* mobil: Bottom-Sheet */
     left:0;right:0;bottom:0;border-radius:16px 16px 0 0;
-    max-height:min(60dvh,520px);padding-bottom:var(--sab);
+    max-height:min(72dvh,640px);
     transform:translateY(100%);transition:transform .28s ease}
   .seite.offen{transform:translateY(0)}
+  .tabinhalt{flex:1;min-height:0;overflow:auto}
+  .pane[hidden]{display:none}
+  .tabs{display:flex;flex:none;border-top:2px solid var(--panel-edge);
+    background:linear-gradient(180deg,#241b14,#1a1310);padding-bottom:var(--sab)}
+  .tab{position:relative;flex:1;padding:9px 4px 8px;border:none;background:none;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;gap:2px;
+    font-family:'Nunito';font-weight:800;font-size:10.5px;color:var(--text-dim);
+    border-top:3px solid transparent}
+  .tab .ti{font-size:17px;line-height:1}
+  .tab.aktiv{color:var(--gold);border-top-color:var(--gold);background:rgba(240,135,44,.08)}
+  .tab.neu::after{content:"";position:absolute;top:6px;left:calc(50% + 14px);
+    width:8px;height:8px;border-radius:50%;background:#e05a4a;box-shadow:0 0 0 2px #1a1310}
   .griff{width:80px;height:5px;padding:11px 0;background:#4a3f33;background-clip:content-box;
     border-radius:3px;margin:2px auto 0;touch-action:none;cursor:grab}
 
@@ -176,11 +188,24 @@
 
   <div class="seite" id="seite">
     <div class="griff"></div>
-    <div class="abschnitt"><h2>Fähigkeiten</h2><div id="skills"></div></div>
-    <div class="abschnitt"><h2>Beutel</h2><div class="inv" id="inventar"></div></div>
-    <div class="abschnitt"><h2>Aufträge der Halle <span class="silber" id="silber">🪙 0</span></h2><div id="auftraege"></div></div>
-    <div class="abschnitt"><h2>Saga-Log</h2><div class="log" id="log"></div></div>
-    <button class="knopf" id="reset">Neu beginnen</button>
+    <div class="tabinhalt" id="tabinhalt">
+      <div class="pane" data-pane="held">
+        <div class="abschnitt"><h2>Fähigkeiten</h2><div id="skills"></div></div>
+        <div class="abschnitt"><h2>Beutel</h2><div class="inv" id="inventar"></div></div>
+        <button class="knopf" id="reset">Neu beginnen</button>
+      </div>
+      <div class="pane" data-pane="auftraege" hidden>
+        <div class="abschnitt"><h2>Aufträge der Halle <span class="silber" id="silber">🪙 0</span></h2><div id="auftraege"></div></div>
+      </div>
+      <div class="pane" data-pane="saga" hidden>
+        <div class="abschnitt"><h2>Saga-Log</h2><div class="log" id="log"></div></div>
+      </div>
+    </div>
+    <div class="tabs" id="tabs">
+      <button class="tab aktiv" data-tab="held"><span class="ti">🧑</span>Held</button>
+      <button class="tab" data-tab="auftraege"><span class="ti">📜</span>Aufträge</button>
+      <button class="tab" data-tab="saga"><span class="ti">📖</span>Saga</button>
+    </div>
   </div>
 
   <div class="hinweis" id="hinweis">Tipp auf ein Feld: die Figur läuft hin. Auf 🌲/🪨 tippen: abbauen. Auf die Schmiede ⚒️ tippen: schmieden. Zoom: Mausrad oder zwei Finger.</div>
