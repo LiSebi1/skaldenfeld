@@ -213,21 +213,40 @@
   @keyframes sf-glut{0%,100%{opacity:.34}50%{opacity:.8}}
   @keyframes sf-schweben{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
   @keyframes sf-funken{0%{opacity:0;transform:translate(0,0) scale(1)}30%{opacity:1}100%{opacity:0;transform:translate(4px,-28px) scale(.35)}}
-  .ofwin{width:100%;max-width:1040px;max-height:95dvh;display:flex;flex-direction:column;overflow:hidden;
+  #schmelzofen{padding:12px;align-items:stretch}
+  .ofwin{width:100%;max-width:1040px;height:calc(100dvh - 24px);min-height:400px;margin:0 auto;display:flex;flex-direction:column;overflow:hidden;
     background:linear-gradient(180deg,#3a2a1e,#2a1e16 12%,#1c1410);border:3px solid #0e0a07;border-radius:16px;
     box-shadow:0 0 0 2px #4a3524,0 20px 46px rgba(0,0,0,.62),inset 0 2px 0 rgba(255,220,170,.12)}
-  .ofhead{display:flex;align-items:center;gap:12px;padding:14px 18px;background:linear-gradient(180deg,#3a2a1e,#241a12);border-bottom:2px solid #0e0a07}
-  .ofhead h1{font-family:'Jersey 15',sans-serif;font-size:29px;font-weight:400;color:#efc04a;text-shadow:0 2px 0 #1a0f06;line-height:1}
-  .ofbody{overflow:auto;padding:16px 18px calc(20px + var(--sab))}
-  .ofkoerper{display:grid;grid-template-columns:1fr;gap:14px}
-  @media(min-width:900px){.ofkoerper{grid-template-columns:248px 1fr;gap:16px}}
-  .ofgruppe{display:flex;flex-direction:column;gap:4px}
-  @media(max-width:899px){.ofgruppe{flex-direction:row;overflow-x:auto;gap:8px;padding-bottom:4px}.ofgruppe>div{min-width:186px}}
-  .ofscene{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:13px}
+  .ofhead{display:flex;align-items:center;gap:12px;padding:10px 16px;background:linear-gradient(180deg,#3a2a1e,#241a12);border-bottom:2px solid #0e0a07;flex:none}
+  .ofhead h1{font-family:'Jersey 15',sans-serif;font-size:27px;font-weight:400;color:#efc04a;text-shadow:0 2px 0 #1a0f06;line-height:1}
+  .oftabbar{display:flex;gap:5px;padding:7px 12px 0;background:linear-gradient(180deg,#241a12,#1e150f);flex:none}
+  .oftab{padding:8px 16px;border-radius:10px 10px 0 0;border:2px solid;border-bottom:0;cursor:pointer;font-family:'Jersey 15',sans-serif;font-size:17px;line-height:1;display:flex;align-items:center;gap:7px}
+  .oftab .z{font-family:'Nunito',sans-serif;font-size:10px;font-weight:800;opacity:.72}
+  .oftab.an{background:linear-gradient(180deg,#3a2a1e,#2a1e16);border-color:#0e0a07;color:#efc04a}
+  .oftab.aus{background:rgba(18,12,8,.55);border-color:#221913;color:#8f8069}
+  .ofbody{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+  /* Desktop: drei Spalten */
+  .ofgrid3{display:grid;grid-template-columns:230px minmax(0,1fr) minmax(300px,340px);flex:1;min-height:0}
+  .ofg-liste{overflow:auto;padding:12px;border-right:2px solid #0e0a07;min-height:0}
+  .ofg-mitte{display:flex;flex-direction:column;min-height:0}
+  .ofm-scroll{flex:1;min-height:0;overflow:auto;padding:14px}
+  .ofm-fuss{flex:none;padding:10px 14px 14px;border-top:2px solid #0e0a07;background:linear-gradient(180deg,#241a12,#1c1410)}
+  .ofg-erg{overflow:auto;padding:14px;border-left:2px solid #0e0a07;background:linear-gradient(180deg,#20160f,#180f0a);min-height:0}
+  /* Kompakt: eine Spalte, feste Fusszeile */
+  .ofcol1{display:flex;flex-direction:column;flex:1;min-height:0}
+  .ofc-liste{flex:none;display:flex;gap:8px;overflow-x:auto;padding:8px 10px 6px;scroll-snap-type:x proximity}
+  .ofc-liste>div{flex:none;white-space:nowrap;scroll-snap-align:start}
+  .ofc-scroll{flex:1;min-height:0;overflow:auto;padding:10px 12px}
+  .ofc-fuss{flex:none;padding:9px 12px calc(12px + var(--sab));border-top:2px solid #0e0a07;background:linear-gradient(180deg,#241a12,#1c1410)}
   .ofpanel{background:linear-gradient(180deg,#241913,#160e09);border:2px solid #0d0805;border-radius:13px;padding:13px 15px;margin-bottom:13px;position:relative;overflow:hidden}
-  .ofmengreihe{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:2px}
+  .ofscene{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:13px}
+  .ofmengreihe{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
   .ofwerte{display:flex;gap:12px}
-  @media(max-width:560px){.ofwerte{flex-direction:column;gap:6px}.ofwerte>div{align-items:flex-start !important;text-align:left !important}}
+  .ofwerte.stapel{flex-direction:column;gap:6px}
+  .ofwerte.stapel>div{align-items:flex-start !important;text-align:left}
+  /* kompakte Hitzeleiste */
+  .ofcbar{background:linear-gradient(180deg,#241913,#160e09);border:2px solid #0d0805;border-radius:12px;padding:9px 11px;margin-bottom:9px}
+  .ofchip{display:flex;flex-direction:column;gap:2px}
   .ofmodal-x{width:31px;height:31px;flex:none;display:flex;align-items:center;justify-content:center;background:#4a2a1e;border:2px solid #1a0e08;border-radius:8px;color:#f0d0b0;font-weight:800;font-size:14px;cursor:pointer;font-family:'Nunito',sans-serif}
   .ofmodal-x:hover{background:#5c3324}
 </style>

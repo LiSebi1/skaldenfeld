@@ -26,11 +26,13 @@
 
 <div style="{{ seiteStil }}">
 
-  <div style="display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(12,11,8,.72);border:1px solid #33291c;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)">
+  <sc-if value="{{ zeigeGeraete }}" hint-placeholder-val="{{ true }}">
+  <div style="flex:none;display:flex;gap:4px;padding:3px;border-radius:999px;background:rgba(12,11,8,.72);border:1px solid #33291c;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)">
     <sc-for list="{{ geraete }}" as="g" hint-placeholder-count="3">
       <button onClick="{{ g.waehlen }}" style="display:flex;align-items:center;gap:7px;padding:7px 14px;border-radius:999px;border:0;cursor:pointer;font-family:'Nunito',sans-serif;font-size:11.5px;font-weight:800;letter-spacing:.04em;background:{{ g.bg }};color:{{ g.farbe }};box-shadow:{{ g.schein }}">{{ g.name }}<span style="font-size:10px;font-weight:700;opacity:.62">{{ g.masse }}</span></button>
     </sc-for>
   </div>
+  </sc-if>
 
   <div style="{{ inhaltStil }}">
 
@@ -42,7 +44,9 @@
       </div>
       <div style="{{ kopfInfoStil }}">
         <h1 style="{{ titelStil }}">Schmelzofen</h1>
-        <div style="font-size:11.5px;color:#b6a488;margin-top:3px">Espenhain · Kohle nachlegen, Hitze halten, Barren gießen</div>
+        <sc-if value="{{ zeigeUntertitel }}" hint-placeholder-val="{{ true }}">
+          <div style="font-size:11.5px;color:#b6a488;margin-top:3px">Espenhain · Kohle nachlegen, Hitze halten, Barren gießen</div>
+        </sc-if>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end">
         <div style="display:flex;align-items:center;gap:6px;padding:6px 11px;background:rgba(34,31,30,.6);border:1px solid #3a332c;border-radius:999px;font-size:11.5px;font-weight:800;color:#d8cdb8">
@@ -54,9 +58,9 @@
       </div>
     </div>
 
-    <div style="display:flex;gap:5px;padding:10px 13px 0;background:linear-gradient(180deg,#241a12,#1e150f)">
-      <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="2">
-        <button onClick="{{ t.waehlen }}" style="display:flex;align-items:center;gap:8px;padding:9px 17px;border-radius:10px 10px 0 0;border:2px solid {{ t.rand }};border-bottom:0;cursor:pointer;font-family:'Jersey 15',sans-serif;font-size:19px;line-height:1;background:{{ t.bg }};color:{{ t.farbe }}">{{ t.name }}<span style="font-family:'Nunito',sans-serif;font-size:10px;font-weight:800;opacity:.72">{{ t.zusatz }}</span></button>
+    <div style="flex:none;display:flex;gap:5px;padding:7px 12px 0;background:linear-gradient(180deg,#241a12,#1e150f)">
+      <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="3">
+        <button onClick="{{ t.waehlen }}" style="display:flex;align-items:center;gap:7px;padding:7px 14px;border-radius:10px 10px 0 0;border:2px solid {{ t.rand }};border-bottom:0;cursor:pointer;font-family:'Jersey 15',sans-serif;font-size:17px;line-height:1;background:{{ t.bg }};color:{{ t.farbe }}">{{ t.name }}<span style="font-family:'Nunito',sans-serif;font-size:10px;font-weight:800;opacity:.72">{{ t.zusatz }}</span></button>
       </sc-for>
     </div>
 
@@ -64,7 +68,9 @@
     <div style="{{ koerperStil }}">
 
       <div style="{{ listeStil }}">
-        <div style="font-family:'Jersey 15',sans-serif;font-size:16px;color:#b6a488;text-transform:uppercase;letter-spacing:1.2px;padding:4px 6px 6px">Schmelzgänge</div>
+        <sc-if value="{{ breit }}" hint-placeholder-val="{{ true }}">
+          <div style="font-family:'Jersey 15',sans-serif;font-size:16px;color:#b6a488;text-transform:uppercase;letter-spacing:1.2px;padding:4px 6px 6px">Schmelzgänge</div>
+        </sc-if>
         <div style="{{ gruppeStil }}">
         <sc-for list="{{ rezepte }}" as="r" hint-placeholder-count="8">
           <div onClick="{{ r.waehlen }}" style="display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:9px;cursor:pointer;background:{{ r.bg }};border:2px solid {{ r.rand }};box-shadow:{{ r.schein }};opacity:{{ r.deck }};{{ eintragStil }}">
@@ -73,23 +79,55 @@
             </div>
             <div style="min-width:0;flex:1">
               <div style="font-size:13px;font-weight:800;line-height:1.15;color:{{ r.textFarbe }}">{{ r.name }}</div>
-              <div style="font-size:10.5px;color:#8f8069;font-weight:700">Stufe {{ r.stufe }} · {{ r.tempKurz }}</div>
+              <sc-if value="{{ zeigeRezeptZeile }}" hint-placeholder-val="{{ true }}">
+                <div style="font-size:10.5px;color:#8f8069;font-weight:700">Stufe {{ r.stufe }} · {{ r.tempKurz }}</div>
+              </sc-if>
             </div>
             <span style="font-size:10px;font-weight:900;flex:none;color:{{ r.hitzeFarbe }}">{{ r.hitzeMarke }}</span>
           </div>
         </sc-for>
         </div>
-        <div style="margin-top:11px;padding:9px 10px;border-radius:9px;background:rgba(230,188,82,.06);border:1px solid #3a2c1e;font-size:10.5px;line-height:1.45;color:#a99a82">Barren wandern von hier in die <a href="./Schmiede.dc.html">Schmiede</a>, wo sie zu Waffen ausgeschlagen werden.</div>
+        <sc-if value="{{ breit }}" hint-placeholder-val="{{ true }}">
+          <div style="margin-top:11px;padding:9px 10px;border-radius:9px;background:rgba(230,188,82,.06);border:1px solid #3a2c1e;font-size:10.5px;line-height:1.45;color:#a99a82">Barren wandern von hier in die <a href="./Schmiede.dc.html">Schmiede</a>, wo sie zu Waffen ausgeschlagen werden.</div>
+        </sc-if>
       </div>
 
-      <div style="{{ bankStil }}">
+      <div style="{{ mitteStil }}">
 
+        <sc-if value="{{ kompakt }}" hint-placeholder-val="{{ false }}">
+          <div style="{{ unterLeisteStil }}">
+            <sc-for list="{{ unterTabs }}" as="u" hint-placeholder-count="2">
+              <button onClick="{{ u.waehlen }}" style="flex:1;padding:{{ unterPad }};border:0;border-radius:999px;cursor:pointer;font-family:'Nunito',sans-serif;font-size:11.5px;font-weight:800;background:{{ u.bg }};color:{{ u.farbe }}">{{ u.name }}</button>
+            </sc-for>
+          </div>
+        </sc-if>
+
+        <div style="{{ scrollStil }}">
+        <sc-if value="{{ zeigeOfenTeil }}" hint-placeholder-val="{{ true }}">
+        <sc-if value="{{ winzig }}" hint-placeholder-val="{{ false }}">
+          <div style="flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 0 6px">
+            <sc-for list="{{ zutaten }}" as="z" hint-placeholder-count="2">
+              <div style="display:flex;align-items:center;gap:5px;padding:3px 8px;border-radius:8px;background:#1e1610;border:1px solid {{ z.slotRand }}">
+                <div style="width:20px;height:20px;display:flex;align-items:center;justify-content:center">{{ z.ikon }}</div>
+                <span style="font-size:11px;font-weight:800;color:#f2e6cf">{{ z.name }}</span>
+                <span style="font-size:11px;font-weight:900;color:{{ z.mengeFarbe }}">{{ z.menge }}</span>
+                <span style="font-size:11px;font-weight:900;color:{{ z.markeFarbe }}">{{ z.marke }}</span>
+              </div>
+            </sc-for>
+            <div style="display:flex;align-items:center;gap:6px;min-width:0;padding:3px 8px;border-radius:8px;background:#1a120b;border:1px solid {{ ergebnisFarbe }}">
+              <div style="width:20px;height:20px;display:flex;align-items:center;justify-content:center">{{ ergebnisIkonMini }}</div>
+              <span style="font-size:11px;font-weight:800;color:{{ ergebnisFarbe }}">{{ ergName }} · {{ ergVorrat }}</span>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ zeigeWerkbank }}" hint-placeholder-val="{{ true }}">
         <div style="{{ werkbankStil }}">
           <div style="{{ zutatenReiheStil }}">
             <sc-for list="{{ zutaten }}" as="z" hint-placeholder-count="2">
               <div style="display:flex;align-items:flex-start;gap:9px">
-                <div style="width:66px;text-align:center;position:relative">
-                  <div style="width:66px;height:66px;border-radius:11px;background:radial-gradient(circle at 50% 30%,#34251a,#191009);border:2px solid {{ z.slotRand }};display:flex;align-items:center;justify-content:center;position:relative;box-shadow:inset 0 2px 5px rgba(0,0,0,.55)">
+                <div style="width:{{ slotGroesse }};text-align:center;position:relative">
+                  <div style="width:{{ slotGroesse }};height:{{ slotGroesse }};border-radius:11px;background:radial-gradient(circle at 50% 30%,#34251a,#191009);border:2px solid {{ z.slotRand }};display:flex;align-items:center;justify-content:center;position:relative;box-shadow:inset 0 2px 5px rgba(0,0,0,.55)">
                     <sc-if value="{{ z.istBarren }}" hint-placeholder-val="{{ true }}">
                       <svg width="40" height="40" viewBox="-14 -12 28 24"><path d="M-11 3 L-7 -3 L7 -3 L11 3 Z" fill="{{ z.mDunkel }}" /><path d="M-7 -3 L-4 -7 L10 -7 L7 -3 Z" fill="{{ z.mFarbe }}" /><path d="M-4 -7 L10 -7 L10 -3 L7 -3 Z" fill="{{ z.mHell }}" opacity=".9" /><path d="M-6 1 L-3 -1 L5 -1 L3 1 Z" fill="{{ z.mHell }}" opacity=".45" /></svg>
                     </sc-if>
@@ -131,8 +169,9 @@
             <svg width="28" height="16" viewBox="0 0 28 16"><path d="M0 8 L19 8" stroke="#efc04a" stroke-width="2.6" stroke-linecap="round" /><path d="M16 2 L26 8 L16 14 Z" fill="#efc04a" /></svg>
           </div>
 
-          <div style="width:132px;flex:none;text-align:center">
-            <svg viewBox="-46 -100 92 132" style="width:132px;height:auto;display:block">
+          <sc-if value="{{ zeigeOfenGrafik }}" hint-placeholder-val="{{ true }}">
+          <div style="{{ ofenGrafikStil }}">
+            <svg viewBox="-46 -100 92 132" style="width:100%;height:auto;display:block">
               <defs>
                 <radialGradient id="sfOfenGlut" cx="50%" cy="50%" r="50%">
                   <stop offset="0%" stop-color="{{ ofenScheinFarbe }}" stop-opacity=".5" />
@@ -178,23 +217,29 @@
                 <path d="M10 0 L14 1 L14 3 L10 2 Z" fill="#4a453c" />
               </g>
             </svg>
-            <div style="font-size:10.5px;color:#b6a488;margin-top:4px;font-weight:800">Schachtofen</div>
+            <sc-if value="{{ zeigeUntertitel }}" hint-placeholder-val="{{ true }}">
+              <div style="font-size:10.5px;color:#b6a488;margin-top:4px;font-weight:800">Schachtofen</div>
+            </sc-if>
           </div>
 
           <div style="{{ pfeilStil }}">
             <svg width="28" height="16" viewBox="0 0 28 16"><path d="M0 8 L19 8" stroke="#efc04a" stroke-width="2.6" stroke-linecap="round" /><path d="M16 2 L26 8 L16 14 Z" fill="#efc04a" /></svg>
           </div>
+          </sc-if>
 
-          <div style="width:82px;flex:none;text-align:center">
-            <div style="width:82px;height:82px;border-radius:13px;background:radial-gradient(circle at 50% 28%,#3a2a1a,#17100a);border:2px solid {{ ergebnisFarbe }};display:flex;align-items:center;justify-content:center;position:relative;box-shadow:0 0 18px {{ ergebnisSchein }},inset 0 2px 5px rgba(0,0,0,.5)">
+          <div style="width:{{ ergSlotGroesse }};flex:none;text-align:center">
+            <div style="width:{{ ergSlotGroesse }};height:{{ ergSlotGroesse }};border-radius:13px;background:radial-gradient(circle at 50% 28%,#3a2a1a,#17100a);border:2px solid {{ ergebnisFarbe }};display:flex;align-items:center;justify-content:center;position:relative;box-shadow:0 0 18px {{ ergebnisSchein }},inset 0 2px 5px rgba(0,0,0,.5)">
               <div style="position:absolute;inset:0;border-radius:13px;background:radial-gradient(circle at 50% 46%,{{ ergebnisSchein }},transparent 68%);animation:sf-glut 2.6s ease-in-out infinite"></div>
               <div style="animation:sf-schweben 3.4s ease-in-out infinite;position:relative">{{ ergebnisIkon }}</div>
             </div>
             <div style="font-size:10.5px;color:#b6a488;margin-top:5px;font-weight:800">Barren · {{ ergVorrat }}</div>
           </div>
         </div>
+        </sc-if>
 
-        <div style="background:linear-gradient(180deg,#241913,#160e09);border:2px solid #0d0805;border-radius:13px;padding:13px 15px;margin-bottom:13px;position:relative;overflow:hidden">
+
+        <sc-if value="{{ zeigeVollHitze }}" hint-placeholder-val="{{ true }}">
+        <div style="{{ hitzePanelStil }}">
           <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px">
             <span style="font-size:10px;font-weight:900;letter-spacing:1.1px;color:#b6a488;text-transform:uppercase">Ofenhitze</span>
             <span style="font-family:'Jersey 15',sans-serif;font-size:23px;line-height:1;color:{{ hitzeFarbe }}">{{ hitzeText }}</span>
@@ -223,9 +268,53 @@
               Kohle einwerfen · {{ wurfMenge }}
             </button>
           </div>
-          <div style="font-size:10.5px;color:#8f8069;font-weight:700;margin-top:8px;line-height:1.4">{{ ofenNotiz }}</div>
+          <sc-if value="{{ breit }}" hint-placeholder-val="{{ true }}">
+            <div style="font-size:10.5px;color:#8f8069;font-weight:700;margin-top:8px;line-height:1.4">{{ ofenNotiz }}</div>
+          </sc-if>
+        </div>
+        </sc-if>
+        </sc-if>
         </div>
 
+        <sc-if value="{{ kompakteHitze }}" hint-placeholder-val="{{ false }}">
+          <div style="{{ schmalPanelStil }}">
+            <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap">
+              <span style="font-family:'Jersey 15',sans-serif;font-size:21px;line-height:1;color:{{ hitzeFarbe }}">{{ hitzeText }}</span>
+              <span style="font-size:10.5px;font-weight:800;color:{{ bedarfFarbe }}">{{ bedarfText }}</span>
+              <span style="font-size:10.5px;font-weight:800;color:{{ glutFarbe }}">Glut {{ glutText }} · {{ trendText }}</span>
+            </div>
+            <div style="position:relative;height:12px;border-radius:6px;background:#100b07;border:1px solid #0a0705;box-shadow:inset 0 2px 4px rgba(0,0,0,.6)">
+              <div style="position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:linear-gradient(90deg,#7a3d10,#f0872c 62%,#ffd88a);width:{{ hitzeBreite }}"></div>
+              <div style="position:absolute;top:-4px;bottom:-4px;width:3px;border-radius:2px;background:{{ bedarfFarbe }};left:{{ bedarfLinks }}"></div>
+            </div>
+            <button onClick="{{ kohleRein }}" style="display:flex;align-items:center;justify-content:center;gap:7px;padding:{{ kohlePad }};border-radius:9px;cursor:{{ kohleCursor }};font-family:'Nunito',sans-serif;font-size:12px;font-weight:800;color:{{ kohleText }};background:{{ kohleBg }};border:2px solid {{ kohleRand }}">
+              <svg width="15" height="15" viewBox="-8 -8 16 16"><path d="M-6 2 L-3 -5 L2 -6 L6 -1 L4 4 L-2 6 Z" fill="#221f1e" /><path d="M-3 -5 L2 -6 L3 -1 L-1 0 Z" fill="#454140" /><path d="M-1 -3 L1 -1" stroke="#f0872c" stroke-width="1.6" stroke-linecap="round" /></svg>
+              Kohle einwerfen · {{ wurfMenge }}
+            </button>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ zeigeSteuerung }}" hint-placeholder-val="{{ true }}">
+        <div style="{{ mengeReiheStil }}">
+          <span style="font-size:10px;font-weight:900;letter-spacing:1.1px;color:#b6a488;text-transform:uppercase;flex:none">Menge</span>
+          <div style="display:flex;align-items:center;border:2px solid #14100b;border-radius:10px;overflow:hidden;flex:none;background:#241d18">
+            <button onClick="{{ mengeMinus }}" style="width:{{ stepGroesse }};height:{{ stepGroesse }};border:0;background:transparent;color:#efc04a;font-family:'Jersey 15',sans-serif;font-size:{{ stepFont }};line-height:1;cursor:pointer" style-hover="background:rgba(239,192,74,.16)">–</button>
+            <div style="min-width:50px;text-align:center;font-family:'Jersey 15',sans-serif;font-size:{{ stepFont }};color:#f2e6cf;line-height:1">{{ mengeText }}</div>
+            <button onClick="{{ mengePlus }}" style="width:{{ stepGroesse }};height:{{ stepGroesse }};border:0;background:transparent;color:#efc04a;font-family:'Jersey 15',sans-serif;font-size:{{ stepFont }};line-height:1;cursor:pointer" style-hover="background:rgba(239,192,74,.16)">+</button>
+          </div>
+          <button onClick="{{ mengeMax }}" style="height:{{ stepGroesse }};padding:0 12px;border-radius:9px;border:1px solid #4a3a26;background:rgba(230,188,82,.10);color:#e6bc52;font-family:'Nunito',sans-serif;font-size:11.5px;font-weight:900;cursor:pointer;flex:none" style-hover="background:rgba(230,188,82,.22)">Max {{ maxText }}</button>
+          <span style="font-size:10.5px;font-weight:700;color:#8f8069;line-height:1.35;flex:1;min-width:140px">{{ gesamtText }}</span>
+        </div>
+        <button onClick="{{ schmelzen }}" style="position:relative;overflow:hidden;flex:none;width:100%;margin-top:{{ knopfAbstand }};padding:{{ knopfPad }};font-family:'Jersey 15',sans-serif;font-size:{{ knopfFont }};font-weight:400;letter-spacing:1px;border-radius:11px;cursor:{{ knopfCursor }};color:{{ knopfText }};background:{{ knopfBg }};border:2px solid {{ knopfRand }};box-shadow:0 3px 0 {{ knopfRand }},{{ knopfSchein }},inset 0 2px 0 rgba(255,255,255,.3)">
+          <span style="position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#ffb95c,#f0872c);opacity:.55;width:{{ fortschrittBreite }}"></span>
+          <span style="position:relative">{{ knopfLabel }}</span>
+        </button>
+        <div style="{{ hinweisStil }}">{{ hinweis }}</div>
+        </sc-if>
+      </div>
+
+      <div style="{{ rechtsStil }}">
+      <sc-if value="{{ zeigeGuss }}" hint-placeholder-val="{{ true }}">
         <div style="background:linear-gradient(180deg,#241913,#160e09);border:2px solid #0d0805;border-radius:13px;padding:15px 17px;position:relative;overflow:hidden">
           <div style="position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 80% at 90% 0%,{{ ergebnisSchein }},transparent 62%)"></div>
           <div style="display:flex;align-items:center;gap:13px;margin-bottom:11px;position:relative">
@@ -273,21 +362,7 @@
         </div>
 
 
-        <div style="{{ mengeReiheStil }}">
-          <span style="font-size:10px;font-weight:900;letter-spacing:1.1px;color:#b6a488;text-transform:uppercase;flex:none">Menge</span>
-          <div style="display:flex;align-items:center;border:2px solid #14100b;border-radius:10px;overflow:hidden;flex:none;background:#241d18">
-            <button onClick="{{ mengeMinus }}" style="width:34px;height:34px;border:0;background:transparent;color:#efc04a;font-family:'Jersey 15',sans-serif;font-size:22px;line-height:1;cursor:pointer" style-hover="background:rgba(239,192,74,.16)">–</button>
-            <div style="min-width:54px;text-align:center;font-family:'Jersey 15',sans-serif;font-size:22px;color:#f2e6cf;line-height:1">{{ mengeText }}</div>
-            <button onClick="{{ mengePlus }}" style="width:34px;height:34px;border:0;background:transparent;color:#efc04a;font-family:'Jersey 15',sans-serif;font-size:22px;line-height:1;cursor:pointer" style-hover="background:rgba(239,192,74,.16)">+</button>
-          </div>
-          <button onClick="{{ mengeMax }}" style="height:34px;padding:0 12px;border-radius:9px;border:1px solid #4a3a26;background:rgba(230,188,82,.10);color:#e6bc52;font-family:'Nunito',sans-serif;font-size:11.5px;font-weight:900;cursor:pointer;flex:none" style-hover="background:rgba(230,188,82,.22)">Max {{ maxText }}</button>
-          <span style="font-size:10.5px;font-weight:700;color:#8f8069;line-height:1.35;flex:1;min-width:140px">{{ gesamtText }}</span>
-        </div>
-        <button onClick="{{ schmelzen }}" style="position:relative;overflow:hidden;width:100%;margin-top:12px;padding:13px;font-family:'Jersey 15',sans-serif;font-size:23px;font-weight:400;letter-spacing:1px;border-radius:11px;cursor:{{ knopfCursor }};color:{{ knopfText }};background:{{ knopfBg }};border:2px solid {{ knopfRand }};box-shadow:0 3px 0 {{ knopfRand }},{{ knopfSchein }},inset 0 2px 0 rgba(255,255,255,.3)">
-          <span style="position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#ffb95c,#f0872c);opacity:.55;width:{{ fortschrittBreite }}"></span>
-          <span style="position:relative">{{ knopfLabel }}</span>
-        </button>
-        <div style="text-align:center;font-size:11.5px;font-weight:800;margin-top:8px;min-height:15px;color:{{ hinweisFarbe }}">{{ hinweis }}</div>
+      </sc-if>
       </div>
     </div>
     </sc-if>
@@ -353,6 +428,7 @@
       </div>
 
     </div>
+    <div style="text-align:center;font-size:11.5px;font-weight:800;margin-top:12px;min-height:15px;color:{{ lagerMeldungFarbe }}">{{ lagerMeldung }}</div>
   </div>
     </sc-if>
   </div>
@@ -391,7 +467,7 @@
 </div>
 
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1180,&quot;height&quot;:1400},&quot;schmelzenStufe&quot;:{&quot;editor&quot;:&quot;range&quot;,&quot;default&quot;:58,&quot;min&quot;:1,&quot;max&quot;:99,&quot;step&quot;:1,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Spieler&quot;},&quot;kohleProWurf&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:3,&quot;min&quot;:1,&quot;max&quot;:8,&quot;step&quot;:1,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Ofen&quot;},&quot;abkuehlTempo&quot;:{&quot;editor&quot;:&quot;range&quot;,&quot;default&quot;:1,&quot;min&quot;:0.4,&quot;max&quot;:2.5,&quot;step&quot;:0.1,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Ofen&quot;},&quot;vorrat&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;Record&lt;string, number&gt;&quot;,&quot;section&quot;:&quot;Spieler&quot;}}">
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1280,&quot;height&quot;:800},&quot;schmelzenStufe&quot;:{&quot;editor&quot;:&quot;range&quot;,&quot;default&quot;:58,&quot;min&quot;:1,&quot;max&quot;:99,&quot;step&quot;:1,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Spieler&quot;},&quot;kohleProWurf&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:3,&quot;min&quot;:1,&quot;max&quot;:8,&quot;step&quot;:1,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Ofen&quot;},&quot;abkuehlTempo&quot;:{&quot;editor&quot;:&quot;range&quot;,&quot;default&quot;:1,&quot;min&quot;:0.4,&quot;max&quot;:2.5,&quot;step&quot;:0.1,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Ofen&quot;},&quot;vorrat&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;Record&lt;string, number&gt;&quot;,&quot;section&quot;:&quot;Spieler&quot;}}">
 const METALL = {
   kupfer:     { name: "Kupfer",     stufe: 1, lv: 1,  dunkel: "#8a4718", farbe: "#c8702f", hell: "#e89a52" },
   bronze:     { name: "Bronze",     stufe: 2, lv: 5,  dunkel: "#7a5620", farbe: "#b5883c", hell: "#dcb45f" },
@@ -493,17 +569,18 @@ function zeitText(sek) {
 const T_MIN = 700, T_MAX = 2200;
 const TAKT = 0.12;              // Sekunden pro Tick
 const GLUT_PRO_KOHLE = 11;      // Glutbett-Punkte je Stück Holzkohle
-const INV_KEY = "skaldenfeld.inventar.v1";
-const LAGER_KEY = "skaldenfeld.lager.v1";
-const RUCKSACK_STAPEL = 16, LAGER_STAPEL = 40;
+const INV_KEY = "skaldenfeld.inventar.v2";
+const LAGER_KEY = "skaldenfeld.lager.v2";
+const RUCKSACK_PLAETZE = 24, LAGER_STAPEL = 40;   // Rucksack: ein Platz je Stück, nicht stapelbar
 
 const START = {
-  holz: 120, kupfererz: 90, zinnerz: 40, eisenerz: 121, kohle: 46,
-  nachtsplitter: 7, sternensplitter: 2,
-  kupferbarren: 18, bronzebarren: 9, eisenbarren: 12, stahlbarren: 5,
-  froststahlbarren: 3, glutstahlbarren: 0, nachterzbarren: 0, sternerzbarren: 0
+  kohle: 4, holz: 2, eisenerz: 2, kupfererz: 1, kupferbarren: 1, eisenbarren: 2
 };
-const START_LAGER = { eisenerz: 240, kohle: 180, holz: 60, eisenbarren: 24 };
+const START_LAGER = {
+  eisenerz: 240, kohle: 180, holz: 120, kupfererz: 90, zinnerz: 40,
+  nachtsplitter: 7, sternensplitter: 2,
+  kupferbarren: 18, bronzebarren: 9, eisenbarren: 24, stahlbarren: 5, froststahlbarren: 3
+};
 
 function laden(key, standard) {
   try {
@@ -516,11 +593,14 @@ function sichern(key, wert) {
   try { if (typeof localStorage !== "undefined") localStorage.setItem(key, JSON.stringify(wert)); } catch (e) {}
 }
 const stapel = (b) => REIHE.filter(k => (b[k] || 0) > 0).length;
+const stuecke = (b) => REIHE.reduce((n, k) => n + Math.max(0, b[k] || 0), 0);
 
 class Component extends DCLogic {
   state = {
     geraet: "desktop", tab: "werk", sel: "glutstahlbarren", meldung: null,
+    unterTab: "ofen",
     vw: typeof window !== "undefined" ? window.innerWidth : 1200,
+    vh: typeof window !== "undefined" ? window.innerHeight : 900,
     inv: laden(INV_KEY, { ...START, ...(this.props.vorrat || {}) }),
     lager: laden(LAGER_KEY, START_LAGER),
     temp: 940, glut: 18,
@@ -529,7 +609,7 @@ class Component extends DCLogic {
   };
 
   componentDidMount() {
-    this._mess = () => this.setState({ vw: window.innerWidth });
+    this._mess = () => this.setState({ vw: window.innerWidth, vh: window.innerHeight });
     window.addEventListener("resize", this._mess);
     this._invAlt = this.state.inv;
     this._lagerAlt = this.state.lager;
@@ -550,9 +630,13 @@ class Component extends DCLogic {
       const nach = einlagern ? s.lager : s.inv;
       const da = von[k] || 0;
       if (da <= 0) return {};
-      const n = Math.min(menge, da);
-      if (!(nach[k] > 0) && stapel(nach) >= (einlagern ? LAGER_STAPEL : RUCKSACK_STAPEL)) {
-        return { meldung: einlagern ? "Lager ist voll." : "Rucksack ist voll." };
+      let n = Math.min(menge, da);
+      if (einlagern) {
+        if (!(nach[k] > 0) && stapel(nach) >= LAGER_STAPEL) return { meldung: "Lager ist voll." };
+      } else {
+        const frei = RUCKSACK_PLAETZE - stuecke(nach);
+        if (frei <= 0) return { meldung: "Rucksack ist voll — 24 Plätze, nicht stapelbar." };
+        n = Math.min(n, frei);
       }
       const neuVon = { ...von, [k]: da - n };
       const neuNach = { ...nach, [k]: (nach[k] || 0) + n };
@@ -712,7 +796,11 @@ class Component extends DCLogic {
     };
 
     // Vorschlagsmenge = was der Vorrat maximal hergibt
-    const maxMenge = Math.min(99, ...r.zutaten.map(([k, n]) => Math.floor((inv[k] || 0) / n)));
+    const freiePlaetze = Math.max(0, RUCKSACK_PLAETZE - stuecke(inv));
+    const netto = 1 - r.zutaten.reduce((n, [, b]) => n + b, 0);   // Zuwachs an Stücken je Durchgang
+    const platzMax = netto > 0 ? Math.floor(freiePlaetze / netto) : 99;
+    const materialMax = Math.min(99, ...r.zutaten.map(([k, n]) => Math.floor((inv[k] || 0) / n)));
+    const maxMenge = Math.min(materialMax, platzMax);
     const menge = Math.max(1, Math.min(Math.max(1, maxMenge), this.state.menge ?? Math.max(1, maxMenge)));
 
     let alleDa = true;
@@ -723,7 +811,7 @@ class Component extends DCLogic {
       if (!ok) alleDa = false;
       const ZM = METALL[info.m];
       return {
-        name: info.name, hat, menge: hat + " / " + n,
+        name: info.name, hat, menge: hat + " / " + n, ikon: this.kleinIkon(k),
         istBarren: info.form === "barren",
         istErz: info.form === "erz",
         istKohle: info.form === "kohle",
@@ -743,8 +831,19 @@ class Component extends DCLogic {
     const stockt = lauf && laufRez && temp < laufRez.temp;
 
     const vw = this.simBreite();
-    const handy = vw < 720, tablet = vw >= 720 && vw < 1100;
+    const vh = this.state.vh;
+    const handy = vw < 720, tablet = vw >= 720 && vw < 1060;
+    const stapelWerte = !tablet;
     const eng = handy || tablet;
+    const breit = !eng;
+    const simuliert = this.state.geraet !== "desktop";
+    const kompakt = eng && vh < 980;
+    const schmal = eng && vh < 800;
+    const winzig = vh < 660;
+    const zeigeGeraete = this.state.vw >= 760 && vh >= 700;
+    const unterTab = this.state.unterTab;
+    const zeigeOfenTeil = !kompakt || unterTab === "ofen";
+    const zeigeGuss = !kompakt || unterTab === "guss";
     const kohleGenug = (inv.kohle || 0) >= wurf;
 
     const seite = (b, einlagern) => REIHE.filter(k => (b[k] || 0) > 0).map(k => ({
@@ -763,36 +862,81 @@ class Component extends DCLogic {
     return {
       kohle: zahl(inv.kohle || 0), skillSchmelzen: skill, dummy: () => {},
       geraete: this.geraeteReiter(),
-      inhaltStil: (this.state.geraet === "desktop" ? "width:100%;max-width:1080px" : "width:" + vw + "px;max-width:100%")
-        + ";display:flex;flex-direction:column;align-items:center;gap:" + (handy ? "22px" : "30px"),
+      inhaltStil: (simuliert ? "width:" + vw + "px;max-width:100%" : "width:100%;max-width:1400px")
+        + ";display:flex;flex-direction:column;align-items:center;gap:" + (handy ? "18px" : "26px"),
 
-      seiteStil: handy ? "min-height:100vh;background:radial-gradient(150% 95% at 50% -12%,#4a3524 0%,#2b1d13 42%,#14100c 100%);font-family:'Nunito',sans-serif;color:#f2e6cf;padding:16px 0 28px;display:flex;flex-direction:column;align-items:center;gap:16px"
-        : "min-height:100vh;background:radial-gradient(130% 95% at 50% -12%,#4a3524 0%,#2b1d13 42%,#14100c 100%);font-family:'Nunito',sans-serif;color:#f2e6cf;padding:18px 20px 40px;display:flex;flex-direction:column;align-items:center;gap:16px",
-      fensterStil: handy
-        ? "width:100%;border:0;border-bottom:3px solid #0e0a07;background:linear-gradient(180deg,#3a2a1e,#2a1e16 12%,#1c1410);overflow:hidden"
-        : "width:100%;border:3px solid #0e0a07;border-radius:15px;background:linear-gradient(180deg,#3a2a1e,#2a1e16 12%,#1c1410);box-shadow:0 0 0 2px #4a3524,0 20px 46px rgba(0,0,0,.62),inset 0 2px 0 rgba(255,220,170,.12);overflow:hidden",
-      kopfStil: "display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:" + (handy ? "11px 13px" : "14px 18px") + ";background:linear-gradient(180deg,#3a2a1e,#241a12);border-bottom:2px solid #0e0a07",
-      titelStil: "font-family:'Jersey 15',sans-serif;font-size:" + (handy ? "25px" : "30px") + ";font-weight:400;color:#efc04a;text-shadow:0 2px 0 #1a120b,0 0 14px rgba(239,192,74,.22);line-height:1;margin:0",
+      seiteStil: "min-height:100dvh;box-sizing:border-box;overflow-x:hidden;background:radial-gradient(140% 95% at 50% -12%,#4a3524 0%,#2b1d13 42%,#14100c 100%);font-family:'Nunito',sans-serif;color:#f2e6cf;padding:"
+        + (handy ? "7px 0 22px" : "10px 14px 30px")
+        + ";display:flex;flex-direction:column;align-items:center;gap:7px",
+      fensterStil: "height:calc(100dvh - " + ((handy ? 7 : 10) + (zeigeGeraete ? 51 : 0) + 12) + "px);min-height:400px;display:flex;flex-direction:column;width:100%;box-sizing:border-box;" + (handy
+        ? "border:0;border-top:2px solid #0e0a07;background:linear-gradient(180deg,#3a2a1e,#2a1e16 12%,#1c1410);overflow:hidden"
+        : "border:3px solid #0e0a07;border-radius:15px;background:linear-gradient(180deg,#3a2a1e,#2a1e16 12%,#1c1410);box-shadow:0 0 0 2px #4a3524,0 16px 38px rgba(0,0,0,.62),inset 0 2px 0 rgba(255,220,170,.12);overflow:hidden"),
+      kopfStil: "flex:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:" + (handy ? "8px 12px" : "10px 16px") + ";background:linear-gradient(180deg,#3a2a1e,#241a12);border-bottom:2px solid #0e0a07",
+      titelStil: "font-family:'Jersey 15',sans-serif;font-size:" + (handy ? "23px" : "27px") + ";font-weight:400;color:#efc04a;text-shadow:0 2px 0 #1a120b,0 0 14px rgba(239,192,74,.22);line-height:1;margin:0",
       kopfInfoStil: "flex:1;min-width:" + (handy ? "120px" : "180px"),
-      koerperStil: eng ? "display:block" : "display:grid;grid-template-columns:248px 1fr",
-      listeStil: eng
-        ? "background:linear-gradient(180deg,#20160f,#180f0a);border-bottom:2px solid #0e0a07;padding:9px 11px 11px;display:flex;flex-direction:column;gap:4px"
-        : "background:linear-gradient(180deg,#20160f,#180f0a);border-right:2px solid #0e0a07;padding:11px 10px 14px;display:flex;flex-direction:column;gap:4px",
-      gruppeStil: eng
-        ? "display:flex;gap:8px;overflow-x:auto;padding-bottom:5px;scrollbar-width:thin;scrollbar-color:#5a482e #16100a"
-        : "display:flex;flex-direction:column;gap:4px",
-      eintragStil: eng ? "min-width:186px;flex:none" : "width:100%",
-      bankStil: handy ? "padding:14px 13px 18px" : "padding:18px 20px 20px",
-      werkbankStil: "display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:" + (handy ? "9px" : "13px") + ";margin-bottom:14px",
+      koerperStil: "flex:1;min-height:0;" + (breit
+        ? "display:grid;grid-template-columns:230px minmax(0,1fr) minmax(300px,340px)"
+        : "display:flex;flex-direction:column;" + (kompakt ? "overflow:hidden" : "overflow-y:auto;overflow-x:hidden")),
+      listeStil: breit
+        ? "min-height:0;overflow-y:auto;overflow-x:hidden;background:linear-gradient(180deg,#20160f,#180f0a);border-right:2px solid #0e0a07;padding:10px 9px 12px;display:flex;flex-direction:column;gap:4px"
+        : "flex:none;background:linear-gradient(180deg,#20160f,#180f0a);border-bottom:2px solid #0e0a07;padding:8px 11px 9px;display:flex;flex-direction:column;gap:4px",
+      gruppeStil: breit
+        ? "display:flex;flex-direction:column;gap:4px"
+        : "display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:#5a482e #16100a",
+      eintragStil: breit ? "width:100%;box-sizing:border-box" : "flex:none;white-space:nowrap;scroll-snap-align:start",
+      mitteStil: (breit ? "min-height:0;overflow-y:auto;overflow-x:hidden;" : kompakt
+          ? "flex:" + (zeigeOfenTeil ? "1 1 auto" : "none") + ";min-height:0;overflow:hidden;"
+          : "flex:none;")
+        + "display:flex;flex-direction:column;padding:" + (schmal ? "8px 12px 9px" : handy ? "10px 12px 12px" : "13px 16px 14px"),
+      rechtsStil: (breit ? "min-height:0;overflow-y:auto;overflow-x:hidden;" : kompakt
+          ? "flex:" + (zeigeGuss ? "1 1 auto" : "none") + ";min-height:0;overflow-y:auto;overflow-x:hidden;"
+          : "flex:none;")
+        + "padding:" + (handy ? "0 12px 14px" : "13px 15px 14px")
+        + (breit ? ";border-left:2px solid #0e0a07;background:linear-gradient(180deg,#20160f,#180f0a)" : ""),
+      kompakt, zeigeOfenTeil, zeigeGuss, breit,
+      unterTabs: [["ofen", "Ofen & Guss"], ["guss", "Barren-Info"]].map(([id, name]) => {
+        const an = unterTab === id;
+        return {
+          name, waehlen: () => this.setState({ unterTab: id }),
+          bg: an ? "linear-gradient(180deg,#4a3a26,#33281a)" : "transparent",
+          farbe: an ? "#f0e7d6" : "#8f8069"
+        };
+      }),
+      ofenGrafikStil: "flex:none;text-align:center;width:" + (breit ? "128px" : schmal ? "78px" : kompakt ? "92px" : "116px"),
+      stepGroesse: winzig ? "28px" : "34px",
+      stepFont: winzig ? "19px" : "22px",
+      knopfPad: winzig ? "9px" : "12px",
+      knopfFont: winzig ? "19px" : "22px",
+      knopfAbstand: winzig ? "7px" : "10px",
+      unterLeisteStil: "flex:none;display:flex;gap:4px;padding:3px;margin-bottom:" + (winzig ? "7px" : "10px") + ";border-radius:999px;background:rgba(12,11,8,.6);border:1px solid #33291c",
+      unterPad: winzig ? "5px 10px" : "7px 10px",
+      schmalPanelStil: "flex:none;background:linear-gradient(180deg,#241913,#160e09);border:2px solid #0d0805;border-radius:12px;padding:" + (winzig ? "7px 10px" : "9px 11px") + ";display:flex;flex-direction:column;gap:" + (winzig ? "5px" : "7px"),
+      kohlePad: winzig ? "7px 12px" : "9px 12px",
+      winzig, zeigeWerkbank: !winzig,
+      ergebnisIkonMini: this.barren(r.metall, 20),
+      scrollStil: (!zeigeOfenTeil ? "flex:none;height:0;overflow:hidden;"
+        : (breit || kompakt)
+          ? "flex:1 1 auto;min-height:" + (winzig ? "34px" : schmal ? "108px" : "130px") + ";overflow-y:auto;overflow-x:hidden;"
+          : "flex:none;")
+        + "display:flex;flex-direction:column",
+      slotGroesse: schmal ? "50px" : kompakt ? "56px" : "66px",
+      ergSlotGroesse: schmal ? "56px" : kompakt ? "62px" : "82px",
+      schmal, zeigeSteuerung: !kompakt || zeigeOfenTeil, kompakteHitze: eng && (!kompakt || zeigeOfenTeil), zeigeVollHitze: breit, zeigeUntertitel: !schmal,
+      zeigeOfenGrafik: !winzig,
+      zeigeRezeptZeile: !winzig,
+      zeigeGeraete,
+      hitzePanelStil: "flex:none;background:linear-gradient(180deg,#241913,#160e09);border:2px solid #0d0805;border-radius:13px;padding:"
+        + (kompakt ? "10px 12px" : "13px 15px") + ";position:relative;overflow:hidden",
+      werkbankStil: "flex:none;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:" + (handy ? "9px" : "13px") + ";margin-bottom:11px",
       zutatenReiheStil: "display:flex;align-items:flex-start;flex-wrap:wrap;gap:9px;justify-content:center",
       pfeilStil: "display:flex;align-items:center;flex:none;" + (handy ? "transform:rotate(90deg)" : ""),
       steuerungStil: "display:flex;flex-wrap:wrap;gap:9px;margin-top:13px",
-      werteStil: handy
-        ? "display:flex;flex-direction:column;gap:8px;padding:9px 0;border-top:1px solid #3a2a1c;border-bottom:1px solid #3a2a1c;margin-bottom:10px;position:relative"
+      werteStil: stapelWerte
+        ? "display:flex;flex-direction:column;gap:7px;padding:8px 0;border-top:1px solid #3a2a1c;border-bottom:1px solid #3a2a1c;margin-bottom:10px;position:relative"
         : "display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;border-top:1px solid #3a2a1c;border-bottom:1px solid #3a2a1c;margin-bottom:10px;position:relative",
-      mitteAusr: handy ? "text-align:left" : "text-align:center",
-      wert3Stil: handy ? "display:flex;flex-direction:column;text-align:left" : "display:flex;flex-direction:column;text-align:right",
-      palettenBereichStil: handy ? "box-sizing:border-box;width:100%;padding:0 13px" : "box-sizing:border-box;width:100%",
+      mitteAusr: stapelWerte ? "text-align:left" : "text-align:center",
+      wert3Stil: stapelWerte ? "display:flex;flex-direction:column;text-align:left" : "display:flex;flex-direction:column;text-align:right",
+      palettenBereichStil: "box-sizing:border-box;width:100%;padding:" + (handy ? "0 13px" : "0"),
       palettenGitterStil: "display:grid;grid-template-columns:repeat(auto-fill,minmax(" + (handy ? "104px" : "126px") + ",1fr));gap:" + (handy ? "9px" : "11px"),
 
       rezepte: REZEPTE.map(eintrag),
@@ -848,11 +992,12 @@ class Component extends DCLogic {
       effektText: r.effekt ? r.effekt[1] : "",
       spruch: r.spruch,
 
-      mengeReiheStil: "display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:14px",
+      mengeReiheStil: "flex:none;display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:8px",
       mengeText: lauf ? lauf.gesamt : menge,
       maxText: Math.max(0, maxMenge) + "×",
       gesamtText: "Ergibt " + zahl(menge * r.ausbeute) + " × " + r.name + " · "
-        + zahl(menge * r.dauer) + " s · +" + zahl(menge * r.ep) + " EP",
+        + zahl(menge * r.dauer) + " s · +" + zahl(menge * r.ep) + " EP · "
+        + freiePlaetze + " freie Rucksackplätze" + (platzMax < materialMax ? " (begrenzt die Menge)" : ""),
       mengeMinus: lauf ? () => {} : () => this.mengeSetzen(menge - 1, Math.max(1, maxMenge)),
       mengePlus: lauf ? () => {} : () => this.mengeSetzen(menge + 1, Math.max(1, maxMenge)),
       mengeMax: lauf ? () => {} : () => this.mengeSetzen(Math.max(1, maxMenge), Math.max(1, maxMenge)),
@@ -878,6 +1023,9 @@ class Component extends DCLogic {
           : !alleDa ? "Es fehlt: " + fehlt
           : "Es fehlen " + zahl(r.temp - temp) + " °C — Kohle einwerfen."),
       hinweisFarbe: lauf ? (stockt ? "#e0574a" : "#efc04a") : (m ? "#68c258" : "#e0574a"),
+      hinweisStil: "flex:none;text-align:center;font-weight:800;font-size:" + (winzig ? "10.5px" : "11.5px")
+        + ";margin-top:" + (winzig ? "2px" : "6px") + ";min-height:" + (winzig ? "0" : "15px")
+        + ";color:" + (lauf ? (stockt ? "#e0574a" : "#efc04a") : (m ? "#68c258" : "#e0574a")),
 
       zeigeWerk: this.state.tab === "werk",
       zeigeLager: this.state.tab === "lager",
@@ -890,17 +1038,19 @@ class Component extends DCLogic {
           farbe: an ? "#efc04a" : "#8f8069"
         };
       }),
-      lagerAussenStil: handy ? "padding:14px 13px 18px" : "padding:18px 20px 22px",
+      lagerMeldung: m || "",
+      lagerMeldungFarbe: m && m.indexOf("voll") >= 0 ? "#e0574a" : "#68c258",
+      lagerAussenStil: "flex:1;min-height:0;overflow:auto;padding:" + (handy ? "12px 13px 16px" : "15px 18px 18px"),
       lagerGitterStil: (handy || vw < 900)
         ? "display:flex;flex-direction:column;gap:11px"
         : "display:grid;grid-template-columns:1fr 1fr;gap:13px",
       rucksack: seite(inv, true),
       lager: seite(lagerB, false),
-      rucksackLeer: stapel(inv) === 0,
+      rucksackLeer: stuecke(inv) === 0,
       lagerLeer: stapel(lagerB) === 0,
-      rucksackZahl: stapel(inv) + " / " + RUCKSACK_STAPEL + " Stapel",
+      rucksackZahl: stuecke(inv) + " / " + RUCKSACK_PLAETZE + " Plätze",
       lagerZahl: stapel(lagerB) + " / " + LAGER_STAPEL + " Stapel",
-      rucksackFarbe: stapel(inv) >= RUCKSACK_STAPEL ? "#e0574a" : "#8f8069",
+      rucksackFarbe: stuecke(inv) >= RUCKSACK_PLAETZE ? "#e0574a" : "#8f8069",
       lagerFarbe: stapel(lagerB) >= LAGER_STAPEL ? "#e0574a" : "#8f8069"
     };
   }
