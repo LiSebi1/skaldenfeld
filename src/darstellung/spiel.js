@@ -458,25 +458,24 @@ document.getElementById("inventar").addEventListener("click", (e) => {
   if (slot && slot.dataset.id) ausruesten(slot.dataset.id);
 });
 
-// --- Schmelzofen (Echtzeit-Hitze) ---
-const ofenEl = document.getElementById("schmelzofen");
-const ofenCanvas = document.getElementById("ofenCanvas");
-const ofenCtx = ofenCanvas.getContext("2d");
+// --- Schmelzofen (1:1-Nachbau des Design-Handoffs) ---
+const ofenWin = document.getElementById("ofenwin");
 const OFEN_P = { tMin: 700, tMax: 2200, faktor: 15 };
 let ofen = null;
+const gid = (x) => document.getElementById(x);
+const zahlDe = (n) => Math.round(n).toLocaleString("de-DE");
+function zeitText(sek) { const s = Math.max(0, Math.ceil(sek)); return s >= 60 ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") + " min" : s + " s"; }
 
 function oeffneSchmelzofen() {
   ofen = { temp: 940, glut: 18, sel: Object.keys(schmelzDef.rezepte)[0], menge: null, lauf: null, timer: null };
-  ofenEl.hidden = false;
-  ofenStatik();
+  document.getElementById("schmelzofen").hidden = false;
+  ofenRender();
   ofen.timer = setInterval(ofenTick, 120);
 }
 function schliesseSchmelzofen() {
   if (ofen?.timer) clearInterval(ofen.timer);
-  ofen = null; ofenEl.hidden = true;
+  ofen = null; document.getElementById("schmelzofen").hidden = true;
 }
-document.getElementById("ofenZu").addEventListener("click", schliesseSchmelzofen);
-
 const ofenRezept = () => schmelzDef.rezepte[ofen.sel];
 function ofenMaxMenge() {
   const r = ofenRezept(); let m = 99;
@@ -485,36 +484,152 @@ function ofenMaxMenge() {
 }
 function ofenMengeWert() { const max = Math.max(1, ofenMaxMenge()); return Math.max(1, Math.min(ofen.menge ?? max, max)); }
 
-function ofenStatik() {
-  const R = schmelzDef.rezepte;
-  document.getElementById("ofenListe").innerHTML = Object.entries(R).map(([id, r]) => {
-    const erg = gegenstaende[r.ergebnis] ?? {};
-    const gesperrt = spieler.skillLevel("schmelzen") < (r.bedingungen?.schmelzen ?? 1);
-    return `<div class="rez ${id === ofen.sel ? "aktiv" : ""} ${gesperrt ? "gesperrt" : ""}" data-rez="${id}">
-      <div class="ric">${barrenSvg(r.metall, 24)}</div>
-      <div><div class="nm">${r.name}</div><div class="lv">Stufe ${r.bedingungen?.schmelzen ?? 1} · ${r.temp} °C</div></div></div>`;
+// Ofen-SVG 1:1 (Pfade aus dem Handoff), mit IDs für Live-Updates.
+function ofFurnace(sf, mf, md, sd, fd, ld) {
+  return `<svg viewBox="-46 -100 92 132" style="width:132px;height:auto;display:block">
+    <defs><radialGradient id="sfOfenGlut" cx="50%" cy="50%" r="50%">
+      <stop id="ofStop0" offset="0%" stop-color="${sf}" stop-opacity=".5"/><stop id="ofStop1" offset="55%" stop-color="${sf}" stop-opacity=".18"/><stop id="ofStop2" offset="100%" stop-color="${sf}" stop-opacity="0"/>
+    </radialGradient></defs>
+    <ellipse cx="3" cy="20" rx="38" ry="12" fill="#000" opacity=".45"/>
+    <circle cx="0" cy="-16" r="44" fill="url(#sfOfenGlut)" opacity="${sd}" style="animation:sf-hitze 3.2s ease-in-out infinite"/>
+    <path d="M-28 6 L0 22 L0 -8 L-28 -24 Z" fill="#4a453c"/><path d="M28 6 L0 22 L0 -8 L28 -24 Z" fill="#5b554a"/>
+    <path d="M-28 -4 L0 12 M-28 -14 L0 2" stroke="#3a352e" stroke-width="1.3" opacity=".8"/><path d="M28 -4 L0 12 M28 -14 L0 2" stroke="#48433b" stroke-width="1.3" opacity=".8"/>
+    <path d="M-20 2 L-6 10 L-6 -2 L-20 -10 Z" fill="#17120e"/>
+    <path id="ofMund" d="M-18 1 L-8 7 L-8 -1 L-18 -7 Z" fill="${mf}" opacity="${md}" style="animation:sf-glut2 2.2s ease-in-out infinite"/>
+    <path d="M-14 -24 L0 -16 L0 -66 L-11 -72 Z" fill="#3f3a32"/><path d="M14 -24 L0 -16 L0 -66 L11 -72 Z" fill="#4e483e"/>
+    <path d="M-14 -24 L0 -16 L14 -24" fill="none" stroke="#2a261f" stroke-width="1.6"/>
+    <path d="M-11 -72 L0 -66 L11 -72 L0 -78 Z" fill="#6a6357"/>
+    <ellipse id="ofMundE" cx="0" cy="-72" rx="8" ry="3.4" fill="${mf}" opacity="${md}" style="animation:sf-glut2 2.8s ease-in-out infinite"/>
+    <g id="ofFunken" opacity="${fd}"><circle cx="1" cy="-76" r="5" fill="#f0872c" opacity=".45" style="animation:sf-funken 2.4s ease-out infinite"/><circle cx="-2" cy="-76" r="3.4" fill="#ffb95c" opacity=".55" style="animation:sf-funken 3.1s ease-out .7s infinite"/></g>
+    <g id="ofLauf" opacity="${ld}"><circle cx="-16" cy="-2" r="2.4" fill="#ffd88a" style="animation:sf-funken 1.1s ease-out infinite"/><circle cx="-12" cy="-5" r="1.8" fill="#ffb95c" style="animation:sf-funken 1.4s ease-out .3s infinite"/><circle cx="-20" cy="1" r="1.5" fill="#f0872c" style="animation:sf-funken 1.7s ease-out .6s infinite"/><circle cx="0" cy="-73" r="3" fill="#ffd88a" style="animation:sf-funken 1.3s ease-out .15s infinite"/><circle cx="5" cy="-73" r="2" fill="#ffb95c" style="animation:sf-funken 1.6s ease-out .5s infinite"/><circle cx="-5" cy="-73" r="2.2" fill="#f0872c" style="animation:sf-funken 1.9s ease-out .8s infinite"/><ellipse cx="-14" cy="-1" rx="9" ry="4" fill="#ffd88a" opacity=".35" style="animation:sf-glut2 .8s ease-in-out infinite"/></g>
+    <g transform="translate(-31,12)"><ellipse cx="0" cy="2" rx="11" ry="4" fill="#000" opacity=".38"/><path d="M-9 1 L-5 -6 L2 -7 L8 -2 L5 3 L-4 4 Z" fill="#221f1e"/><path d="M-5 -6 L2 -7 L3 -2 L-3 -1 Z" fill="#3a3634"/><path d="M-2 -4 l2 2" stroke="#f0872c" stroke-width="1.3" stroke-linecap="round" opacity=".8"/></g>
+    <g transform="translate(30,4)"><path d="M-10 0 L2 -5 L10 0 L2 6 Z" fill="#6b4a2c"/><path d="M-10 0 L2 -5 L2 -1 L-10 4 Z" fill="#8a6a3a"/><path d="M10 0 L14 1 L14 3 L10 2 Z" fill="#4a453c"/></g>
+  </svg>`;
+}
+
+const PFEIL = `<svg width="28" height="16" viewBox="0 0 28 16"><path d="M0 8 L19 8" stroke="#efc04a" stroke-width="2.6" stroke-linecap="round"/><path d="M16 2 L26 8 L16 14 Z" fill="#efc04a"/></svg>`;
+const LBL = "font-size:10px;font-weight:900;letter-spacing:1.1px;color:#b6a488;text-transform:uppercase";
+const BIG = "font-family:'Jersey 15',sans-serif;line-height:1";
+
+function ofenRender() {
+  const r = ofenRezept();
+  const skill = spieler.skillLevel("schmelzen");
+  const menge = ofenMengeWert(), maxM = Math.max(1, ofenMaxMenge());
+  const [, mFarbe] = MATERIAL[r.metall] ?? MATERIAL.kupfer;
+  const schein = mFarbe + "59";
+  const lvOk = skill >= r.bedingungen.schmelzen;
+  const kohle = Inv.menge(spieler.inventar, "kohle");
+
+  const liste = Object.entries(schmelzDef.rezepte).map(([id, x]) => {
+    const active = id === ofen.sel, lock = skill < x.bedingungen.schmelzen;
+    const [, , mh] = MATERIAL[x.metall] ?? MATERIAL.kupfer;
+    const bg = active ? "linear-gradient(180deg,#4a3524,#3a2717)" : "#2a1d14";
+    const rand = active ? "#f0872c" : "#120c08";
+    const sh = active ? "0 0 0 1px rgba(240,135,44,.55),0 0 13px rgba(240,135,44,.45)" : "none";
+    const tf = active ? mh : "#e8ddc9";
+    return `<div data-rez="${id}" style="display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:9px;cursor:pointer;background:${bg};border:2px solid ${rand};box-shadow:${sh};opacity:${lock ? .48 : 1}">
+      <div style="width:32px;height:32px;flex:none;border-radius:7px;background:#181009;border:1px solid #0c0805;display:flex;align-items:center;justify-content:center">${barrenSvg(x.metall, 24)}</div>
+      <div style="min-width:0;flex:1"><div style="font-size:13px;font-weight:800;line-height:1.15;color:${tf}">${x.name}</div><div style="font-size:10.5px;color:#8f8069;font-weight:700">Stufe ${x.bedingungen.schmelzen} · ${zahlDe(x.temp)} °C</div></div>
+      <span id="ofmark-${id}" style="font-size:10px;font-weight:900;flex:none;color:#5f93b3">kalt</span></div>`;
   }).join("");
 
-  const r = ofenRezept(); const erg = gegenstaende[r.ergebnis] ?? {};
-  const rc = SELTENHEIT[erg.seltenheit] ?? SELTENHEIT.gewoehnlich;
-  const menge = ofenMengeWert();
-  const zut = Object.entries(r.zutaten).map(([k, n]) => {
-    const d = gegenstaende[k] ?? {}; const hat = Inv.menge(spieler.inventar, k); const ok = hat >= n * menge;
-    return `<div class="zutat"><div class="box">${itemSvg(k, 26) ?? d.icon ?? "❔"}<span class="mark ${ok ? "ok" : "no"}">${ok ? "✓" : "✕"}</span></div>
-      <div class="txt">${d.name ?? k}<br><span class="req">${hat}/${n * menge}</span></div></div>`;
+  const zutEintraege = Object.entries(r.zutaten);
+  const zutaten = zutEintraege.map(([k, n], i) => {
+    const d = gegenstaende[k] ?? {}; const hat = Inv.menge(spieler.inventar, k); const need = n * menge; const ok = hat >= need;
+    const slot = `<div style="width:66px;text-align:center;position:relative">
+      <div style="width:66px;height:66px;border-radius:11px;background:radial-gradient(circle at 50% 30%,#34251a,#191009);border:2px solid ${ok ? "#3a2c1e" : "#6a2c24"};display:flex;align-items:center;justify-content:center;position:relative;box-shadow:inset 0 2px 5px rgba(0,0,0,.55)">
+        ${itemSvg(k, 40) ?? d.icon ?? ""}
+        <span style="position:absolute;bottom:3px;right:6px;font-size:11px;font-weight:900;color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000">${hat}</span>
+        <span style="position:absolute;top:-7px;right:-7px;width:21px;height:21px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff;border:2px solid #0e0906;background:${ok ? "#68c258" : "#e0574a"}">${ok ? "✓" : "✕"}</span>
+      </div>
+      <div style="font-size:10.5px;color:#b6a488;margin-top:5px;font-weight:700;line-height:1.15">${d.name ?? k}<br><span style="color:${ok ? "#68c258" : "#e0574a"}">${hat}/${need}</span></div></div>`;
+    const plus = i < zutEintraege.length - 1 ? `<div style="font-size:22px;color:#f0872c;font-weight:900;line-height:1;padding-top:20px">+</div>` : "";
+    return slot + plus;
   }).join("");
-  document.getElementById("ofenErgebnis").innerHTML = `
-    <div class="erg-kopf"><div class="erg-ic" style="border-color:${rc}">${barrenSvg(r.metall, 40)}</div>
-      <div><div class="erg-nm" style="color:${rc}">${erg.name}</div><div class="erg-typ">Barren · ${erg.seltenheit ?? ""}</div></div></div>
-    <div class="zutaten">${zut}</div>`;
-  document.getElementById("ofenMenge").textContent = menge;
-  document.getElementById("ofenGesamt").textContent = `Ergibt ${menge} × ${erg.name} · ${menge * r.dauer_s} s · +${menge * r.erfahrung} EP`;
+
+  ofenWin.innerHTML = `
+  <div class="ofhead">
+    <div style="width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 34%,#55402c,#2a1d13);border:2px solid #12100c;border-radius:9px;box-shadow:inset 0 2px 3px rgba(255,200,140,.25)">
+      <svg width="24" height="24" viewBox="-12 -14 24 28"><path d="M-9 8 L9 8 L7 11 L-7 11 Z" fill="#4a453c"/><path d="M-8 8 L-6 -6 L6 -6 L8 8 Z" fill="#5b554a"/><path d="M-5 -6 L-4 -12 L4 -12 L5 -6 Z" fill="#3f3a32"/><path d="M-4 6 L-3 -2 L3 -2 L4 6 Z" fill="#f0872c" style="animation:sf-glut2 2.4s ease-in-out infinite"/><ellipse cx="0" cy="-12" rx="4.6" ry="1.8" fill="#ffb95c" opacity=".85"/></svg>
+    </div>
+    <div style="flex:1;min-width:0"><h1>Schmelzofen</h1><div style="font-size:11.5px;color:#b6a488;margin-top:3px">Espenhain · Kohle nachlegen, Hitze halten, Barren gießen</div></div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+      <div style="display:flex;align-items:center;gap:6px;padding:6px 11px;background:rgba(34,31,30,.6);border:1px solid #3a332c;border-radius:999px;font-size:11.5px;font-weight:800;color:#d8cdb8">
+        <svg width="13" height="13" viewBox="-8 -8 16 16"><path d="M-6 2 L-3 -5 L2 -6 L6 -1 L4 4 L-2 6 Z" fill="#2b2726"/><path d="M-3 -5 L2 -6 L3 -1 L-1 0 Z" fill="#454140"/><path d="M-1 -3 L1 -1" stroke="#f0872c" stroke-width="1.4" stroke-linecap="round" opacity=".8"/></svg>
+        <span id="ofKohleChip">${kohle}</span> Holzkohle</div>
+      <div style="display:flex;align-items:center;gap:6px;padding:6px 11px;background:rgba(240,135,44,.10);border:1px solid #5a3a1e;border-radius:999px;font-size:11.5px;font-weight:800;color:#f0872c">Schmelzen ${skill}</div>
+      <button class="ofmodal-x" data-act="zu">✕</button>
+    </div>
+  </div>
+  <div class="ofbody"><div class="ofkoerper">
+    <div>
+      <div style="font-family:'Jersey 15',sans-serif;font-size:16px;color:#b6a488;text-transform:uppercase;letter-spacing:1.2px;padding:4px 6px 6px">Schmelzgänge</div>
+      <div class="ofgruppe">${liste}</div>
+      <div style="margin-top:11px;padding:9px 10px;border-radius:9px;background:rgba(230,188,82,.06);border:1px solid #3a2c1e;font-size:10.5px;line-height:1.45;color:#a99a82">Barren wandern von hier in die Schmiede, wo sie zu Waffen ausgeschlagen werden.</div>
+    </div>
+    <div>
+      <div class="ofscene">
+        <div style="display:flex;align-items:flex-start;gap:9px">${zutaten}</div>
+        <div style="flex:none">${PFEIL}</div>
+        <div style="width:132px;flex:none;text-align:center"><div id="ofSzene">${ofFurnace(mFarbe, "#c2611f", 0.34, 0.18, 0.15, 0)}</div><div style="font-size:10.5px;color:#b6a488;margin-top:4px;font-weight:800">Schachtofen</div></div>
+        <div style="flex:none">${PFEIL}</div>
+        <div style="width:82px;flex:none;text-align:center">
+          <div style="width:82px;height:82px;border-radius:13px;background:radial-gradient(circle at 50% 28%,#3a2a1a,#17100a);border:2px solid ${mFarbe};display:flex;align-items:center;justify-content:center;position:relative;box-shadow:0 0 18px ${schein},inset 0 2px 5px rgba(0,0,0,.5)">
+            <div style="position:absolute;inset:0;border-radius:13px;background:radial-gradient(circle at 50% 46%,${schein},transparent 68%);animation:sf-glut 2.6s ease-in-out infinite"></div>
+            <div style="animation:sf-schweben 3.4s ease-in-out infinite;position:relative">${barrenSvg(r.metall, 44)}</div></div>
+          <div style="font-size:10.5px;color:#b6a488;margin-top:5px;font-weight:800">Barren · <span id="ofBestand">${Inv.menge(spieler.inventar, r.ergebnis)}</span></div></div>
+      </div>
+
+      <div class="ofpanel">
+        <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px"><span style="${LBL}">Ofenhitze</span><span id="ofHitzeVal" style="${BIG};font-size:23px;color:#ffb95c">–</span></div>
+        <div style="position:relative;height:16px;border-radius:8px;background:#100b07;border:1px solid #0a0705;box-shadow:inset 0 2px 4px rgba(0,0,0,.6)">
+          <div id="ofHitzeFill" style="position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:linear-gradient(90deg,#7a3d10,#f0872c 62%,#ffd88a);box-shadow:0 0 12px rgba(240,135,44,.5);width:0"></div>
+          <div id="ofMarker" style="position:absolute;top:-5px;bottom:-5px;width:3px;border-radius:2px;background:#e0574a;box-shadow:0 0 6px rgba(0,0,0,.7);left:0"></div></div>
+        <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:10.5px;font-weight:700;color:#8f8069"><span>700 °C</span><span id="ofBedarf" style="font-weight:800">–</span><span>2.200 °C</span></div>
+        <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:13px 0 6px"><span style="${LBL}">Glutbett</span><span id="ofGlutTrend" style="font-size:11.5px;font-weight:800;color:#e6bc52">–</span></div>
+        <div style="position:relative;height:10px;border-radius:5px;background:#100b07;border:1px solid #0a0705;box-shadow:inset 0 2px 4px rgba(0,0,0,.6)"><div id="ofGlutFill" style="position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:linear-gradient(90deg,#2b2726,#7a3d10 45%,#f0872c);width:0"></div></div>
+        <div style="display:flex;margin-top:12px"><button id="ofKohleBtn" data-act="kohle" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 12px;border-radius:10px;cursor:pointer;font-family:'Nunito',sans-serif;font-size:12.5px;font-weight:800;color:#e6bc52;background:#2a1d13;border:2px solid #4a3a26;box-shadow:0 2px 0 #4a3a26">
+          <svg width="17" height="17" viewBox="-8 -8 16 16"><path d="M-6 2 L-3 -5 L2 -6 L6 -1 L4 4 L-2 6 Z" fill="#221f1e"/><path d="M-3 -5 L2 -6 L3 -1 L-1 0 Z" fill="#454140"/><path d="M-1 -3 L1 -1" stroke="#f0872c" stroke-width="1.6" stroke-linecap="round"/></svg>Kohle einwerfen · 3</button></div>
+        <div style="font-size:10.5px;color:#8f8069;font-weight:700;margin-top:8px;line-height:1.4">Ein Wurf = 3 Holzkohle = +33 Glut. Das Glutbett brennt langsam ab — beim Schmelzen schneller.</div>
+      </div>
+
+      <div class="ofpanel" style="padding:15px 17px">
+        <div style="position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 80% at 90% 0%,${schein},transparent 62%)"></div>
+        <div style="display:flex;align-items:center;gap:13px;margin-bottom:11px;position:relative">
+          <div style="width:56px;height:56px;flex:none;border-radius:10px;background:#120b06;border:2px solid ${mFarbe};display:flex;align-items:center;justify-content:center;box-shadow:0 0 13px ${schein}">${barrenSvg(r.metall, 40)}</div>
+          <div style="min-width:0"><div style="${BIG};font-size:25px;font-weight:400;text-shadow:0 2px 0 #1a0f06;color:${mFarbe}">${r.name}</div>
+            <div style="font-size:12px;font-weight:700;color:#b6a488;margin-top:4px">${r.typ}</div>
+            <div style="font-size:12px;font-weight:800;margin-top:2px;color:${lvOk ? "#68c258" : "#e0574a"}">Schmelzen Lv. ${r.bedingungen.schmelzen} ${lvOk ? "✓" : "— benötigt"}</div></div></div>
+        <div class="ofwerte" style="margin-bottom:11px">
+          <div style="display:flex;flex-direction:column;flex:1"><span style="${LBL}">Ausbeute</span><span style="${BIG};font-size:27px;color:#ff9d3c">${r.ausbeute}</span></div>
+          <div style="display:flex;flex-direction:column;flex:1;align-items:center"><span style="${LBL}">Schmelzdauer</span><span style="${BIG};font-size:27px;color:#efc04a">${r.dauer_s} s</span></div>
+          <div style="display:flex;flex-direction:column;flex:1;align-items:flex-end"><span style="${LBL}">Erfahrung</span><span style="${BIG};font-size:27px;color:#68c258">${r.erfahrung}</span></div></div>
+        <div style="margin-bottom:11px"><div style="font-size:10px;font-weight:900;letter-spacing:1.1px;color:#efc04a;text-transform:uppercase;margin-bottom:5px">Eigenschaften</div>
+          ${(r.attrs ?? []).map(([k, v]) => `<div style="display:flex;justify-content:space-between;font-size:13px;padding:2px 0"><span style="color:#b6a488;font-weight:600">${k}</span><span style="color:#68c258;font-weight:800">${v}</span></div>`).join("")}</div>
+        ${r.effekt ? `<div style="background:rgba(255,140,42,.08);border:1px solid rgba(255,140,42,.32);border-radius:9px;padding:9px 11px;margin-bottom:9px"><div style="font-size:10px;font-weight:900;letter-spacing:1.1px;color:#ff8c2a;text-transform:uppercase;margin-bottom:3px">${r.effekt[0]}</div><div style="font-size:12px;line-height:1.4;color:#f2e6cf">${r.effekt[1]}</div></div>` : ""}
+        <div style="font-size:11.5px;font-style:italic;color:#9a8a70;line-height:1.45">„${r.spruch}"</div>
+      </div>
+
+      <div class="ofmengreihe">
+        <span style="${LBL};flex:none">Menge</span>
+        <div style="display:flex;align-items:center;border:2px solid #14100b;border-radius:10px;overflow:hidden;flex:none;background:#241d18">
+          <button data-act="minus" style="width:34px;height:34px;border:0;background:transparent;color:#efc04a;${BIG};font-size:22px;cursor:pointer">–</button>
+          <div style="min-width:54px;text-align:center;${BIG};font-size:22px;color:#f2e6cf">${menge}</div>
+          <button data-act="plus" style="width:34px;height:34px;border:0;background:transparent;color:#efc04a;${BIG};font-size:22px;cursor:pointer">+</button></div>
+        <button data-act="max" style="height:34px;padding:0 12px;border-radius:9px;border:1px solid #4a3a26;background:rgba(230,188,82,.10);color:#e6bc52;font-family:'Nunito',sans-serif;font-size:11.5px;font-weight:900;cursor:pointer;flex:none">Max ${maxM}</button>
+        <span style="font-size:10.5px;font-weight:700;color:#8f8069;line-height:1.35;flex:1;min-width:140px">Ergibt ${menge} × ${r.name} · ${zeitText(menge * r.dauer_s)} · +${menge * r.erfahrung} EP</span></div>
+      <button id="ofRunBtn" data-act="start" style="position:relative;overflow:hidden;width:100%;margin-top:12px;padding:13px;${BIG};font-size:23px;font-weight:400;letter-spacing:1px;border-radius:11px;cursor:pointer;color:#2a1607;background:linear-gradient(180deg,#ffc061,#f0872c 55%,#d5701c);border:2px solid #7a3d10;box-shadow:0 3px 0 #7a3d10,0 6px 15px rgba(240,135,44,.4),inset 0 2px 0 rgba(255,255,255,.3)">
+        <span id="ofRunFort" style="position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#ffb95c,#f0872c);opacity:.55;width:0"></span><span id="ofRunLbl" style="position:relative">Einschmelzen · ${menge}×</span></button>
+      <div id="ofHinweis" style="text-align:center;font-size:11.5px;font-weight:800;margin-top:8px;min-height:15px;color:#8f8069"></div>
+    </div>
+  </div></div>`;
+  ofenUpdate();
 }
 
 function ofenProduziere(r) {
   const gdef = gegenstaende[r.ergebnis] ?? {}; const stap = gdef.stapelbar ?? true;
   if (!Inv.kannHinzufuegen(spieler.inventar, r.ergebnis, stap, BEUTEL_KAP, r.menge)) {
-    log("🎒 Beutel voll – Schmelzen gestoppt."); ofen.lauf = null; ofenStatik(); return false;
+    log("🎒 Beutel voll – Schmelzen gestoppt."); ofen.lauf = null; ofenRender(); return false;
   }
   Inv.hinzufuegen(spieler.inventar, r.ergebnis, r.menge, stap);
   const e = erfahrungGeben(spieler, "schmelzen", r.erfahrung);
@@ -526,17 +641,16 @@ function ofenProduziere(r) {
 function ofenStartLauf() {
   if (!ofen || ofen.lauf) return;
   const r = ofenRezept(); const menge = ofenMengeWert();
-  if (spieler.skillLevel("schmelzen") < (r.bedingungen?.schmelzen ?? 1)) return;
+  if (spieler.skillLevel("schmelzen") < r.bedingungen.schmelzen) return;
   for (const [k, n] of Object.entries(r.zutaten)) if (Inv.menge(spieler.inventar, k) < n * menge) return;
   if (ofen.temp < r.temp) return;
   for (const [k, n] of Object.entries(r.zutaten)) Inv.entfernen(spieler.inventar, k, n * menge);
   ofen.lauf = { id: ofen.sel, rest: r.dauer_s, dauer: r.dauer_s, gesamt: menge, fertig: 0 };
-  speichern(); zeichnePanel(); ofenStatik();
+  speichern(); zeichnePanel(); ofenRender();
 }
 function ofenKohle() {
   if (!ofen) return;
-  const kohle = Inv.menge(spieler.inventar, "kohle");
-  const weg = Hitze.kohleEinwerfen(ofen, kohle, 3);
+  const weg = Hitze.kohleEinwerfen(ofen, Inv.menge(spieler.inventar, "kohle"), 3);
   if (weg > 0) { Inv.entfernen(spieler.inventar, "kohle", weg); speichern(); zeichnePanel(); }
 }
 
@@ -550,61 +664,83 @@ function ofenTick() {
       if (ofen.lauf.rest <= 0) {
         if (ofenProduziere(lr)) {
           ofen.lauf.fertig++;
-          if (ofen.lauf.fertig >= ofen.lauf.gesamt) { log(`✅ ${ofen.lauf.gesamt}× ${gegenstaende[lr.ergebnis]?.name} gegossen.`, "gut"); ofen.lauf = null; ofenStatik(); }
+          if (ofen.lauf.fertig >= ofen.lauf.gesamt) { log(`✅ ${ofen.lauf.gesamt}× ${gegenstaende[lr.ergebnis]?.name} gegossen.`, "gut"); ofen.lauf = null; ofenRender(); }
           else ofen.lauf.rest = ofen.lauf.dauer;
         }
       }
     }
   }
-  ofenRenderDyn();
+  ofenUpdate();
 }
-function ofenRenderDyn() {
-  const r = ofenRezept();
-  ofenCtx.clearRect(0, 0, 180, 150);
-  G.zeichneSchachtofen(ofenCtx, 90, 112, 1.05, { glut: ofen.glut, temp: ofen.temp, lauf: !!ofen.lauf, jetzt: Date.now() });
-  const spanne = 2200 - 700;
-  document.getElementById("ofenHitze").style.width = Math.max(0, Math.min(1, (ofen.temp - 700) / spanne)) * 100 + "%";
-  const heiss = ofen.temp >= r.temp;
-  const mk = document.getElementById("ofenMarker");
-  mk.style.left = `calc(${Math.max(0, Math.min(1, (r.temp - 700) / spanne)) * 100}% - 1.5px)`;
-  mk.style.background = heiss ? "#68c258" : "#e0574a";
-  const bd = document.getElementById("ofenBedarf"); bd.textContent = `benötigt ${r.temp} °C`; bd.style.color = heiss ? "#68c258" : "#e0574a";
-  document.getElementById("ofenGlut").style.width = ofen.glut + "%";
-  const ziel = Hitze.zielHitze(ofen.glut, OFEN_P.tMin, OFEN_P.tMax, OFEN_P.faktor);
-  document.getElementById("ofenGtext").textContent = `${Math.round(ofen.glut)} % · ${Hitze.trend(ofen.temp, ziel)}`;
-  const kohle = Inv.menge(spieler.inventar, "kohle");
-  document.getElementById("ofenKohle").textContent = `⚫ ${kohle}`;
-  document.getElementById("ofenKohleBtn").disabled = kohle < 3;
 
-  const btn = document.getElementById("ofenStart"), lbl = document.getElementById("ofenStartLbl"), fort = document.getElementById("ofenFort");
-  if (ofen.lauf) {
-    const lr = schmelzDef.rezepte[ofen.lauf.id];
-    const restZeit = ofen.lauf.rest + (ofen.lauf.gesamt - ofen.lauf.fertig - 1) * ofen.lauf.dauer;
-    lbl.textContent = ofen.temp >= lr.temp ? `Schmilzt · ${ofen.lauf.fertig + 1}/${ofen.lauf.gesamt} · noch ${Math.ceil(restZeit)} s` : `Wartet auf Hitze · ${ofen.lauf.fertig + 1}/${ofen.lauf.gesamt}`;
-    fort.style.width = (ofen.lauf.fertig + (1 - ofen.lauf.rest / ofen.lauf.dauer)) / ofen.lauf.gesamt * 100 + "%";
-    btn.disabled = true;
+// Nur die dynamischen Teile aktualisieren (lässt die CSS-Animationen laufen).
+function ofenUpdate() {
+  if (!ofen) return;
+  const r = ofenRezept();
+  const temp = ofen.temp, glut = ofen.glut, lauf = ofen.lauf;
+  const mundFarbe = temp > 1500 ? "#ffd88a" : temp > 1100 ? "#ffb95c" : "#c2611f";
+  const scheinFarbe = temp > 1500 ? "#ffb95c" : "#f0872c";
+  gid("ofMund")?.setAttribute("fill", mundFarbe);
+  gid("ofMundE")?.setAttribute("fill", mundFarbe);
+  ["ofStop0", "ofStop1", "ofStop2"].forEach((i) => gid(i)?.setAttribute("stop-color", scheinFarbe));
+  gid("ofFunken")?.setAttribute("opacity", glut > 30 ? 1 : 0.15);
+  gid("ofLauf")?.setAttribute("opacity", lauf ? 1 : 0);
+
+  const spanne = 2200 - 700, heiss = temp >= r.temp;
+  const hv = gid("ofHitzeVal"); if (hv) { hv.textContent = zahlDe(temp) + " °C"; hv.style.color = mundFarbe; }
+  const hf = gid("ofHitzeFill"); if (hf) hf.style.width = Math.max(0, Math.min(1, (temp - 700) / spanne)) * 100 + "%";
+  const mk = gid("ofMarker"); if (mk) { mk.style.left = `calc(${Math.max(0, Math.min(1, (r.temp - 700) / spanne)) * 100}% - 1.5px)`; mk.style.background = heiss ? "#68c258" : "#e0574a"; }
+  const bd = gid("ofBedarf"); if (bd) { bd.textContent = `benötigt ${zahlDe(r.temp)} °C`; bd.style.color = heiss ? "#68c258" : "#e0574a"; }
+  const gf = gid("ofGlutFill"); if (gf) gf.style.width = glut + "%";
+  const ziel = Hitze.zielHitze(glut, OFEN_P.tMin, OFEN_P.tMax, OFEN_P.faktor);
+  const gt = gid("ofGlutTrend"); if (gt) { gt.textContent = `${Math.round(glut)} % · ${Hitze.trend(temp, ziel)}`; gt.style.color = glut > 55 ? "#f0872c" : glut > 18 ? "#e6bc52" : "#e0574a"; }
+  const kohle = Inv.menge(spieler.inventar, "kohle");
+  const kc = gid("ofKohleChip"); if (kc) kc.textContent = kohle;
+  const kb = gid("ofKohleBtn"); if (kb) { const aus = kohle < 3; kb.style.opacity = aus ? ".55" : "1"; kb.style.cursor = aus ? "not-allowed" : "pointer"; kb.dataset.aus = aus ? "1" : ""; }
+
+  // Rezeptmarken (heiß/kalt)
+  for (const [id, x] of Object.entries(schmelzDef.rezepte)) {
+    const m = gid("ofmark-" + id); if (!m) continue;
+    const h = temp >= x.temp; m.textContent = h ? "heiß" : "kalt"; m.style.color = h ? "#f0872c" : "#5f93b3";
+  }
+  const bestand = gid("ofBestand"); if (bestand) bestand.textContent = Inv.menge(spieler.inventar, r.ergebnis);
+
+  // Start-Knopf
+  const btn = gid("ofRunBtn"), lbl = gid("ofRunLbl"), fort = gid("ofRunFort");
+  if (!btn) return;
+  const gesperrt = () => { btn.style.background = "linear-gradient(180deg,#4a4038,#332b25)"; btn.style.borderColor = "#1c1712"; btn.style.color = "#8a7d6c"; btn.style.boxShadow = "none"; btn.dataset.aus = "1"; };
+  const bereit = () => { btn.style.background = "linear-gradient(180deg,#ffc061,#f0872c 55%,#d5701c)"; btn.style.borderColor = "#7a3d10"; btn.style.color = "#2a1607"; btn.style.boxShadow = "0 3px 0 #7a3d10,0 6px 15px rgba(240,135,44,.4),inset 0 2px 0 rgba(255,255,255,.3)"; btn.dataset.aus = ""; };
+  if (lauf) {
+    const lr = schmelzDef.rezepte[lauf.id];
+    const restZeit = lauf.rest + (lauf.gesamt - lauf.fertig - 1) * lauf.dauer;
+    lbl.textContent = temp >= lr.temp ? `Schmilzt · ${lauf.fertig + 1}/${lauf.gesamt} · noch ${zeitText(restZeit)}` : `Wartet auf Hitze · ${lauf.fertig + 1}/${lauf.gesamt}`;
+    fort.style.width = (lauf.fertig + (1 - lauf.rest / lauf.dauer)) / lauf.gesamt * 100 + "%";
+    btn.style.cursor = "progress"; btn.dataset.aus = "1"; bereit();
   } else {
-    fort.style.width = "0%";
+    fort.style.width = "0%"; btn.style.cursor = "pointer";
     const menge = ofenMengeWert();
-    const levelok = spieler.skillLevel("schmelzen") >= (r.bedingungen?.schmelzen ?? 1);
+    const levelok = spieler.skillLevel("schmelzen") >= r.bedingungen.schmelzen;
     let zutok = true; for (const [k, n] of Object.entries(r.zutaten)) if (Inv.menge(spieler.inventar, k) < n * menge) zutok = false;
-    if (!levelok) { lbl.textContent = "Stufe zu niedrig"; btn.disabled = true; }
-    else if (!zutok) { lbl.textContent = "Zutaten fehlen"; btn.disabled = true; }
-    else if (ofen.temp < r.temp) { lbl.textContent = "Ofen zu kalt"; btn.disabled = true; }
-    else { lbl.textContent = `Einschmelzen · ${menge}×`; btn.disabled = false; }
+    if (!levelok) { lbl.textContent = "Stufe zu niedrig"; gesperrt(); }
+    else if (!zutok) { lbl.textContent = "Zutaten fehlen"; gesperrt(); }
+    else if (temp < r.temp) { lbl.textContent = "Ofen zu kalt"; gesperrt(); }
+    else { lbl.textContent = `Einschmelzen · ${menge}×`; bereit(); }
   }
 }
 
-document.getElementById("ofenListe").addEventListener("click", (e) => {
-  const el = e.target.closest(".rez"); if (el && ofen) { ofen.sel = el.dataset.rez; ofen.menge = null; ofenStatik(); }
+ofenWin.addEventListener("click", (e) => {
+  if (!ofen) return;
+  const rezel = e.target.closest("[data-rez]");
+  if (rezel) { ofen.sel = rezel.dataset.rez; ofen.menge = null; ofenRender(); return; }
+  const act = e.target.closest("[data-act]")?.dataset.act;
+  if (!act) return;
+  if (act === "zu") schliesseSchmelzofen();
+  else if (act === "minus") { ofen.menge = Math.max(1, ofenMengeWert() - 1); ofenRender(); }
+  else if (act === "plus") { ofen.menge = Math.min(Math.max(1, ofenMaxMenge()), ofenMengeWert() + 1); ofenRender(); }
+  else if (act === "max") { ofen.menge = Math.max(1, ofenMaxMenge()); ofenRender(); }
+  else if (act === "kohle") { if (gid("ofKohleBtn")?.dataset.aus !== "1") ofenKohle(); }
+  else if (act === "start") { if (gid("ofRunBtn")?.dataset.aus !== "1") ofenStartLauf(); }
 });
-document.querySelector("#schmelzofen .menge-reihe").addEventListener("click", (e) => {
-  const s = e.target.closest("[data-step]"); if (!s || !ofen) return;
-  ofen.menge = Math.max(1, Math.min(ofenMengeWert() + (+s.dataset.step), Math.max(1, ofenMaxMenge()))); ofenStatik();
-});
-document.getElementById("ofenMax").addEventListener("click", () => { if (ofen) { ofen.menge = Math.max(1, ofenMaxMenge()); ofenStatik(); } });
-document.getElementById("ofenKohleBtn").addEventListener("click", ofenKohle);
-document.getElementById("ofenStart").addEventListener("click", ofenStartLauf);
 
 // --- Aufträge der Halle (Tagesaufträge) ---
 function heute() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
