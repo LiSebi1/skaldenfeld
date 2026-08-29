@@ -21,6 +21,17 @@ Browser die JSON-Daten dann aus Sicherheitsgründen nicht lädt – daher der Mi
 Am einfachsten: **`start.bat` doppelklicken** – startet den Server und stellt den
 externen Zugriff sicher. Fenster offen lassen = Spiel läuft.
 
+## Datensicherung (täglich, automatisch)
+
+**`Datensicherung.bat` doppelklicken** öffnet das Entwickler-Menü:
+- Zielpfad und Uhrzeit einstellen, Aufbewahrung (Tage), sofort sichern.
+- „Zeitplan eintragen" legt eine **Windows-Aufgabe** an, die den ganzen Ordner
+  **täglich als ZIP** sichert (`Skaldenfeld-JJJJ-MM-TT_hhmm.zip`).
+- Es werden nur die letzten **N Tage** behalten (Standard 7), ältere ZIPs werden gelöscht.
+
+Konfiguration: `backup/backup-config.json` · Skript: `backup/backup.ps1` (läuft ohne Fenster).
+Standard: Ziel `C:\Linecker\Backups`, 03:00 Uhr, 7 Tage.
+
 ## Externer Zugriff (von überall)
 
 Über **Tailscale Funnel** ist das Spiel öffentlich erreichbar unter:

@@ -11,3 +11,6 @@ node_modules/
 
 # Referenz-Archiv (Mockups liegen bereits entpackt in referenz/)
 referenz/Skaldenfeld.zip
+
+# Datensicherung
+backup/backup.log
