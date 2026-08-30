@@ -13,6 +13,7 @@ await import("./kamera.test.js");
 await import("./auftraege.test.js");
 await import("./hitze.test.js");
 await import("./konten.test.js");
+await import("./weltkarte.test.js");
 await import("./spielerdaten.test.js");
 
 bericht();
