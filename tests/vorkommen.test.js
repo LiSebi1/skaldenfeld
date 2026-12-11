@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte, gebietNachId } from "../src/logik/gebietskarte.js";
 import { neueWirtschaft, baue, takt } from "../src/logik/wirtschaft.js";
-import { alleBrocken, naechsterBrocken, brockenSchluessel } from "../src/logik/vorkommen.js";
+import { alleBrocken, naechsterBrocken, brockenSchluessel, aktiveBrocken } from "../src/logik/vorkommen.js";
 import { besterPlatz } from "../src/logik/standort.js";
 import { neueBewohner, bewohnerTakt } from "../src/logik/bewohner.js";
 
@@ -69,4 +69,37 @@ test("Eingeteilte Siedler laufen sofort los (sitzen nicht erst fertig)", () => {
   const bauer = W.figuren.filter((f) => f.job?.art === "bauen");
   gleich(bauer.length, 2);
   for (const f of bauer) gleich(f.pose, "gehen", "Bauarbeiter " + f.id + " läuft nach 1 s schon");
+});
+
+test("Zwei Steinmetze bauen zwei verschiedene Brocken gleichzeitig ab; am letzten Brocken arbeiten beide", () => {
+  const z = neueWirtschaft(K, M, D), W = neueBewohner(K, T, 5); z.lager.holz = 100;
+  const best = besterPlatz(K, z, "espenwald", "steinmetz");
+  baue(K, z, D, "espenwald", best.nr, "steinmetz", T);
+  for (let i = 0; i < 300; i++) { takt(K, z, D, 0.1, { bauAktiv: W.amBauen || new Set() }); bewohnerTakt(W, K, z, D, 0.1); }
+  gleich(z.bebaut.espenwald[best.nr].arbeiter, 2);
+  const akt = aktiveBrocken(K, z, "espenwald", ["stein"]);
+  gleich(akt.length, 2, "zwei aktive Brocken");
+  // beide aktiven Brocken sind angebrochen, die übrigen unberührt
+  z.vorrat.espenwald.stein -= 6;
+  const l = alleBrocken(K, z).filter((b) => b.gid === "espenwald");
+  const angebrochen = l.filter((b) => b.rest < b.max - 1e-9);
+  gleich(angebrochen.length, 2, "gleichzeitig an zwei Brocken: " + angebrochen.map((b) => b.schluessel));
+  // die beiden Steinmetze stehen an verschiedenen Brocken
+  let verschieden = 0;
+  for (let i = 0; i < 600; i++) {
+    takt(K, z, D, 0.1, { bauAktiv: W.amBauen || new Set() }); bewohnerTakt(W, K, z, D, 0.1);
+    const hacker = W.figuren.filter((f) => f.job?.art === "steinmetz" && f.pose === "arbeiten");
+    if (hacker.length === 2 && Math.hypot(hacker[0].x - hacker[1].x, hacker[0].y - hacker[1].y) > 0.8) verschieden++;
+  }
+  wahr(verschieden > 10, "Steinmetze an verschiedenen Brocken: " + verschieden);
+  // nur noch ein Brocken übrig → beide daran (Vorrat suchen, bei dem genau ein Brocken nicht leer ist)
+  let gefunden = false;
+  for (let v = 1; v <= 90 && !gefunden; v++) {
+    z.vorrat.espenwald.stein = v;
+    if (alleBrocken(K, z).filter((b) => b.gid === "espenwald" && b.rest > 1e-9).length === 1) {
+      gefunden = true;
+      gleich(aktiveBrocken(K, z, "espenwald", ["stein"]).length, 1, "bei Vorrat " + v);
+    }
+  }
+  wahr(gefunden, "es gibt einen Stand mit nur einem Brocken");
 });

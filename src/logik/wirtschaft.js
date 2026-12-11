@@ -261,7 +261,7 @@ function sollProMin(karte, z, D, gid, g) {
 
 // Kämpfer der Armee (ohne Jarl) zählen zur Bevölkerung und essen mit (siehe armee.js; hier ohne Import,
 // damit es keinen Ring-Import gibt)
-export function kaempfer(z) { let n = 0; for (const u of z.armee?.einheiten || []) if (u.seite === "spieler" && u.typ !== "jarl") n++; return n; }
+export function kaempfer(z) { let n = 0; for (const u of z.armee?.einheiten || []) if (u.seite === "spieler" && u.typ !== "jarl" && u.typ !== "turm" && u.typ !== "turm2") n++; return n; }
 export function bevoelkerung(z) { return z.siedler + kaempfer(z); }
 export function verbrauchProMin(z, D) { return bevoelkerung(z) * D.regeln.nahrung_je_siedler_min; }
 

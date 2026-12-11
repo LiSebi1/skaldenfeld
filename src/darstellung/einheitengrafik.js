@@ -600,3 +600,108 @@ export function zeichneFahne(ctx, sx, sy, o = {}) {
   punkt(c, 0, -22.6, 0.0, SP);
   c.restore();
 }
+
+// ------------------------------------------------------------------ Warnpfeil (Bildschirmkoordinaten!)
+// Wird am Bildschirmrand gezeichnet (ohne Welttransformation, Pixel = CSS-Pixel des Canvas).
+// (sx, sy) = Mitte des Kreises; o.winkel = Richtung nach außen (Bogenmaß, 0 = rechts, PI/2 = unten);
+// o.art "frost" (eisblau, Schneeflocke) | "raben" (rot, gekreuzte Äxte); o.text = kurzer Text; o.t = Zeit in ms (Pulsieren).
+export function zeichneWarnpfeil(ctx, sx, sy, o = {}) {
+  const c = ctx, t = o.t || 0, frost = o.art !== "raben", ang = o.winkel || 0;
+  const R = 19, hell = frost ? "#9fdcf5" : "#ff7a62", mitte = frost ? "#7fb4d4" : "#c8503c";
+  const puls = 0.5 + 0.5 * Math.sin(t / 230);
+  const k = 1 + 0.05 * puls;
+  c.save();
+  c.translate(sx, sy);
+  c.lineCap = "round"; c.lineJoin = "round";
+  // Pfeil nach außen (federt leicht)
+  const ca = Math.cos(ang), sa = Math.sin(ang), off = R + 3 + puls * 2.5;
+  c.save();
+  c.translate(ca * off, sa * off); c.rotate(ang);
+  c.beginPath(); c.moveTo(11, 0); c.lineTo(-1, -9); c.lineTo(1.5, 0); c.lineTo(-1, 9); c.closePath();
+  c.fillStyle = hell; c.strokeStyle = "rgba(10,8,12,0.9)"; c.lineWidth = 2; c.stroke(); c.fill();
+  c.restore();
+  // Kreis
+  c.scale(k, k);
+  c.beginPath(); c.arc(0, 0, R + 2.5, 0, 7); c.fillStyle = "rgba(0,0,0," + (0.18 + puls * 0.18).toFixed(2) + ")"; c.fill();
+  c.beginPath(); c.arc(0, 0, R, 0, 7);
+  c.fillStyle = "rgba(18,14,20,0.88)"; c.fill();
+  c.lineWidth = 2.6; c.strokeStyle = mitte; c.stroke();
+  c.lineWidth = 1; c.strokeStyle = "rgba(255,255,255," + (0.25 + puls * 0.3).toFixed(2) + ")"; c.beginPath(); c.arc(0, 0, R - 2.6, 0, 7); c.stroke();
+  // Symbol
+  if (frost) {
+    c.strokeStyle = "#d8f2ff"; c.lineWidth = 2;
+    c.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const a = i * Math.PI / 3, x = Math.cos(a) * 10, y = Math.sin(a) * 10;
+      c.moveTo(-x, -y); c.lineTo(x, y);
+    }
+    c.stroke();
+    c.lineWidth = 1.4; c.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3, bx = Math.cos(a) * 6.4, by = Math.sin(a) * 6.4;
+      c.moveTo(bx + Math.cos(a - 0.9) * 3, by + Math.sin(a - 0.9) * 3); c.lineTo(bx, by); c.lineTo(bx + Math.cos(a + 0.9) * 3, by + Math.sin(a + 0.9) * 3);
+    }
+    c.stroke();
+  } else {
+    for (const sg of [-1, 1]) {
+      c.save(); c.rotate(sg * 0.62);
+      c.strokeStyle = "#2a1c12"; c.lineWidth = 3.4; c.beginPath(); c.moveTo(0, 10); c.lineTo(0, -9); c.stroke();
+      c.strokeStyle = "#c79a5e"; c.lineWidth = 1.7; c.beginPath(); c.moveTo(0, 10); c.lineTo(0, -9); c.stroke();
+      c.beginPath(); c.moveTo(0, -9.5); c.quadraticCurveTo(7.8, -11, 8.4, -2.6); c.lineTo(1.2, -3.8); c.closePath();
+      c.fillStyle = "#e8ecef"; c.strokeStyle = "#14121a"; c.lineWidth = 1; c.stroke(); c.fill();
+      c.restore();
+    }
+  }
+  c.restore();
+  // Text (auf der dem Pfeil abgewandten Seite: unten, außer der Pfeil zeigt nach unten)
+  if (o.text) {
+    const nachUnten = sa > 0.55, ty = nachUnten ? sy - R - 11 : sy + R + 11;
+    c.save();
+    c.font = "800 12px Nunito, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+    c.lineJoin = "round"; c.lineWidth = 3.4; c.strokeStyle = "rgba(10,8,12,0.95)";
+    c.strokeText(o.text, sx, ty);
+    c.fillStyle = frost ? "#d8f2ff" : "#ffd9cf"; c.fillText(o.text, sx, ty);
+    c.restore();
+  }
+}
+
+// ------------------------------------------------------------------ Plündern / Brand (Weltkoordinaten)
+// (sx, sy) = Punkt über dem Gebäude (etwa Dachmitte); p 0..1 = Verlauf (Effekt wird zum Ende schwächer).
+// Beute-Münzen und Funken steigen auf, dazu Rauchwölkchen. Billig: nur Kreise/Striche, keine Verläufe.
+export function zeichnePluendern(ctx, sx, sy, p = 0) {
+  const q = Math.max(0, Math.min(1, p)), c = ctx;
+  const stark = q < 0.8 ? 1 : 1 - (q - 0.8) / 0.2;
+  if (stark <= 0.02) return;
+  c.save();
+  c.translate(sx, sy);
+  c.lineCap = "round";
+  // Rauch (grau, wächst und steigt)
+  for (let i = 0; i < 4; i++) {
+    const ph = (q * 2.2 + i / 4) % 1, x = Math.sin(i * 2.4 + ph * 3) * 3 + ph * 4, y = -ph * 22 - 2;
+    c.globalAlpha = 0.55 * (1 - ph) * stark;
+    c.fillStyle = i % 2 ? "#4a4642" : "#6b6660";
+    c.beginPath(); c.arc(x, y, 2 + ph * 4.2, 0, 7); c.fill();
+  }
+  // Funken
+  for (let i = 0; i < 6; i++) {
+    const ph = (q * 3.1 + i * 0.17) % 1, x = Math.sin(i * 1.7) * 7 + Math.sin(ph * 6 + i) * 1.6, y = -ph * 17 + 2;
+    c.globalAlpha = (1 - ph) * stark;
+    c.fillStyle = i % 2 ? "#ffb347" : "#ff6a2e";
+    c.fillRect(x - 0.5, y - 0.5, 1.2, 1.2 + (1 - ph));
+  }
+  // Beute: Münzen und kleiner Sack steigen auf
+  for (let i = 0; i < 3; i++) {
+    const ph = (q * 1.6 + i / 3) % 1, x = (i - 1) * 6 + Math.sin(ph * 5 + i) * 1.4, y = -4 - ph * 26;
+    c.globalAlpha = Math.min(1, (1 - ph) * 1.6) * stark;
+    if (i === 1) {   // Beutesack
+      c.fillStyle = "#b08a5a"; c.strokeStyle = KONTUR; c.lineWidth = 0.5;
+      c.beginPath(); c.moveTo(x - 1, y - 2.4); c.quadraticCurveTo(x - 3.2, y + 1.4, x - 1.6, y + 2.6); c.lineTo(x + 1.6, y + 2.6); c.quadraticCurveTo(x + 3.2, y + 1.4, x + 1, y - 2.4); c.closePath(); c.fill(); c.stroke();
+      c.strokeStyle = "#5a3f26"; c.lineWidth = 0.7; c.beginPath(); c.moveTo(x - 1.2, y - 2.1); c.lineTo(x + 1.2, y - 2.1); c.stroke();
+    } else {
+      c.fillStyle = GOLD; c.strokeStyle = "rgba(90,60,10,0.85)"; c.lineWidth = 0.5;
+      c.beginPath(); c.arc(x, y, 1.9, 0, 7); c.fill(); c.stroke();
+      c.fillStyle = "rgba(255,244,190,0.9)"; c.beginPath(); c.arc(x - 0.5, y - 0.5, 0.6, 0, 7); c.fill();
+    }
+  }
+  c.restore();
+}

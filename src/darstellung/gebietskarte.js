@@ -13,7 +13,8 @@ import {
 } from "../logik/zoomkamera.js";
 import { kannBesetzen } from "../logik/wirtschaft.js";
 import { dynamischeBaumSchluessel } from "../logik/bewohner.js";
-import { zeichneEinheit, zeichneLebensbalken, einheitHoehe, zeichneAuswahlring, zeichneBefehlsmarker, zeichneTreffer, zeichneSchaden, zeichneFahne } from "./einheitengrafik.js";
+import { zeichneEinheit, zeichneLebensbalken, einheitHoehe, zeichneAuswahlring, zeichneBefehlsmarker, zeichneTreffer, zeichneSchaden, zeichneFahne, zeichneWarnpfeil, zeichnePluendern } from "./einheitengrafik.js";
+import { istTurm } from "../logik/armee.js";
 import { zeichneSiedler, zeichneTier, zeichneFeuer, zeichneBaum, zeichnePfeil, zeichneZzz, zeichneStatusBlase, zeichnePlatzAbzeichen, baumVariante } from "./figurengrafik.js";
 
 const CH = 8;                         // Kacheln je Chunk-Kante
@@ -21,7 +22,7 @@ const STUFEN = [0.5, 1, 2, 3.2];      // Zoom-Stufen der vorgebackenen Chunks
 const MARG = { l: 14, r: 14, o: 42, u: 8 };   // Rand um den Chunk (hohe Zierobjekte ragen nach oben)
 const PIXEL_BUDGET = 22e6;            // Summe der Chunk-Pixel im Cache (LRU)
 const MEER = "#1f4560";
-const T_TREFFER = 300, T_SCHADEN = 800, T_PFEIL = 350, T_LEICHE = 3000, T_MARKER = 1000;   // Dauer der kurzen Effekte (ms)
+const T_TREFFER = 300, T_SCHADEN = 800, T_PFEIL = 350, T_LEICHE = 3000, T_MARKER = 1000, T_PLUENDERN = 1500, T_SCHUSS = 380;   // Dauer der kurzen Effekte (ms)
 const FELD_ZYKLUS = 60;               // Getreidefeld: Sekunden von frisch bis reif
 const ZOOM_FIGUREN = 0.7;             // Figuren, Rehe, Pfeile erst ab diesem Zoom (darunter nur Pixel)
 
@@ -36,7 +37,8 @@ export function gebietsArt(g, besitz) {
   const art = g.eroberung?.art;
   if (besitz === "spieler") return { art: "eigen", icon: "👑", text: "Dein Gebiet", farbe: "#e6bc52" };
   if (besitz === "gesperrt" || art === "story") return { art: "story", icon: "🔒", text: "Durch die Geschichte", farbe: "#9a90a8" };
-  if (besitz === "gegner" || art === "waechter" || art === "angriff") return { art: "kampf", icon: "⚔️", text: "Nur durch Angriff", farbe: "#c8503c" };
+  if (besitz === "gegner") return { art: "kampf", icon: "🏴", text: "Rabenclan – besiege die Besatzung", farbe: "#c8503c" };   // vom Rabenclan besetzt
+  if (art === "waechter" || art === "angriff") return { art: "kampf", icon: "⚔️", text: "Nur durch Angriff", farbe: "#c8503c" };
   if (art === "besetzen") return { art: "guete", icon: "💰", text: "Mit Gütern holbar", farbe: "#d9a441" };
   return null;
 }
@@ -96,6 +98,11 @@ export class GebietskarteAnsicht {
     this._fx = [];                     // kurzlebige Effekte (Treffer, Schaden, Pfeil, Leiche, Marker)
     this._befehlFn = null;             // Befehlsmodus: Tipp ruft diese Funktion statt der Gebietsauswahl
     this._feldCache = new Map();       // "gid:nr" -> Kacheln der Getreidefelder
+    this._warn = [];                   // Warnungen der Oberfläche [{art, x, y, text}] (Etappe 4)
+    this._warnTreffer = [];            // Warnpfeile am Rand (Bildschirmpunkte) für die Tipp-Prüfung
+    this._schuss = new Map();          // Turm-Einheit-Id -> Zeit des letzten Schusses (ms)
+    this._turmMap = new Map();         // "gid/nr" -> Turm-Einheit (je Bild neu)
+    this._hatKi = false;               // KI-Anzeige (Halten/Warnung) läuft: Schleife mit ~20 Bildern/s
     this._bauplatzKacheln = null;
     this._tm = 0;
     this._baueGeometrie();
@@ -159,6 +166,12 @@ export class GebietskarteAnsicht {
     this._fx.push({ art: "marker", x, y, marker: art === "angriff" ? "angriff" : "gehen", t0: performance.now(), dauer: T_MARKER });
     this.zeichneNeu();
   }
+  // Warnungen der Oberfläche: [{ art: "frost"|"raben", x, y (Kachel), text }]
+  setzeWarnungen(liste) {
+    this._warn = Array.isArray(liste) ? liste.filter((w) => w && Number.isFinite(w.x) && Number.isFinite(w.y)).map((w) => ({ art: w.art === "raben" ? "raben" : "frost", x: w.x, y: w.y, text: w.text || "" })) : [];
+    if (!this._warn.length) this._warnTreffer = [];
+    this.zeichneNeu();
+  }
   // Ereignisse aus armeeTakt → kurzlebige Effekte
   ereignisse(liste) {
     if (!liste || !liste.length) return;
@@ -167,14 +180,29 @@ export class GebietskarteAnsicht {
     for (const e of liste) {
       switch (e.art) {
         case "treffer": {
+          if (e.vonId != null && istTurm(nachId.get(e.vonId) || {})) this._schuss.set(e.vonId, jetzt);
           const typ = typVon(e.zielId), h = einheitHoehe(typ), seite = seiteVon(e.zielId);
           this._fx.push({ art: "treffer", x: e.x, y: e.y, h, seite, t0: jetzt, dauer: T_TREFFER });
           this._fx.push({ art: "schaden", x: e.x, y: e.y, h, seite, zahl: Math.round(e.schaden), t0: jetzt, dauer: T_SCHADEN });
           break;
         }
         case "pfeil":
-          this._fx.push({ art: "pfeil", x0: e.x0, y0: e.y0, x1: e.x1, y1: e.y1, h: einheitHoehe(typVon(e.zielId)), seite: seiteVon(e.zielId), t0: jetzt, dauer: T_PFEIL });
+          this._fx.push({ art: "pfeil", x0: e.x0, y0: e.y0, x1: e.x1, y1: e.y1, h0: istTurm(nachId.get(e.vonId) || {}) ? 40 : 8, h: einheitHoehe(typVon(e.zielId)), seite: seiteVon(e.zielId), t0: jetzt, dauer: T_PFEIL });
           break;
+        case "gepluendert": {
+          const g = this.karte.gebiete.find((q) => q.id === e.gid);
+          let x = e.x, y = e.y;
+          if (g) {   // über dem nächsten Gebäude im Gebiet, sonst über der Gebietsmitte
+            let best = 1e9; x = g.mitte.x; y = g.mitte.y;
+            g.bauplaetze.forEach((p, nr) => {
+              if (!this.zustand.bebaut[g.id]?.[nr]) return;
+              const d = (p.x - (e.x ?? x)) ** 2 + (p.y - (e.y ?? y)) ** 2;
+              if (d < best) { best = d; x = p.x; y = p.y; }
+            });
+          }
+          this._fx.push({ art: "pluendern", x: x + 0.5, y: y + 0.5, t0: jetzt, dauer: T_PLUENDERN });
+          break;
+        }
         case "tot":
           this._fx.push({ art: "leiche", typ: e.typ, seite: e.seite, x: e.x, y: e.y, blick: e.blick, t0: jetzt, dauer: T_LEICHE });
           break;
@@ -582,6 +610,13 @@ export class GebietskarteAnsicht {
       if (!einzeln || abbruch || mehrfach || bewegt >= 8) { if (!this.zeiger.size) mehrfach = false; return; }
       // Tippen
       const p = pos(e), jetzt = performance.now();
+      const wt = this._warnTreffer.find((q) => Math.hypot(p.x - q.sx, p.y - q.sy) <= 26);
+      if (wt) {   // Warnpfeil am Rand: Kamera fährt zum Gefahrenpunkt
+        letzterTipp = null;
+        const [wx, wy] = iso(wt.x, wt.y);
+        this._fahre(this._zentrum(wx, wy, Math.max(this.kamera.zoom, Math.max(this.kamera.fit, ZOOM_BASIS_MIN) * 1.6)));
+        return;
+      }
       if (this._befehlFn) {   // Befehlsmodus: kein Doppeltipp-Zoom, der Tipp geht an die Oberfläche
         letzterTipp = null;
         const kt = this._kachelVon(p.x, p.y);
@@ -642,7 +677,7 @@ export class GebietskarteAnsicht {
     this._plan = 0;
     if (this._tot) return;
     const pulsOnly = !this._dirty && !this.tw;   // nur Animation (Puls/Figuren): ~30 Bilder/s
-    if (pulsOnly && t - this._letzteZeit < 33) { this._plane(); return; }   // Puls-Animation: ~30 Bilder/s
+    if (pulsOnly && t - this._letzteZeit < (this._hatKi && !this._hatAnim ? 50 : 33)) { this._plane(); return; }   // Puls-Animation: ~30 Bilder/s
     this._letzteZeit = t;
     this._dirty = false;
     if (this.vorBild) { try { this.vorBild(t); } catch (_) { /* Takt darf das Zeichnen nicht stoppen */ } }
@@ -654,7 +689,7 @@ export class GebietskarteAnsicht {
     }
     const fehlt = this._zeichne(t);
     if (this.tw || fehlt) this._dirty = true;
-    if (this._dirty || this.auswahl || ((this._hatBau || this._hatAnim) && this._laeuft)) this._plane();   // Pause: nur noch die Auswahl pulsiert
+    if (this._dirty || this.auswahl || this._hatKi || ((this._hatBau || this._hatAnim) && this._laeuft)) this._plane();   // Pause: nur noch die Auswahl pulsiert
   }
 
   _zeichne(t) {
@@ -724,17 +759,36 @@ export class GebietskarteAnsicht {
       ctx.strokeStyle = `rgba(255,236,160,${0.75 + 0.25 * puls})`; ctx.lineWidth = px(3); ctx.stroke(u);
     }
 
+    // 4a) Rabenclan hält ein Gebiet von dir: pulsierender roter Umriss (Fortschrittsanzeige folgt im Bildschirmraum)
+    this._halten = [];
+    const kiz = this.zustand.ki;
+    if (kiz && kiz.halten) {
+      const lim = kiz.raben?.cfg?.halten_s || 15;
+      for (const gid of Object.keys(kiz.halten)) {
+        const hg = this.karte.gebiete.find((q) => q.id === gid);
+        if (!hg) continue;
+        const u = this.umriss[hg.index], ph = 0.5 + 0.5 * Math.sin(t / 180);
+        ctx.strokeStyle = `rgba(230,40,30,${0.2 + 0.25 * ph})`; ctx.lineWidth = px(10); ctx.stroke(u);
+        ctx.strokeStyle = `rgba(255,90,70,${0.7 + 0.3 * ph})`; ctx.lineWidth = px(3); ctx.stroke(u);
+        this._halten.push({ g: hg, rest: Math.max(0, lim - kiz.halten[gid]) });
+      }
+    }
+
     // 4b) Getreidefelder (auf dem Boden, unter Bauplätzen, Gebäuden und Figuren)
     const felder = this._zeichneFelder(ctx, t, zoom, wx0, wx1, wy0, wy1);
 
     // 5) Bauplätze (nur nah, weich eingeblendet), dann Gebäude (in allen Zoomstufen, tiefensortiert)
     const sichtbar = [];
+    const ki = this.zustand.ki || null;
     for (const g of this.karte.gebiete) {
       if (this.sicht[g.index] === "nebel") continue;
       for (const p of g.bauplaetze) {
         const [cx, cy] = iso(p.x + 0.5, p.y + 0.5);
         if (cx < wx0 - 60 || cx > wx1 + 60 || cy < wy0 - 40 || cy > wy1 + 110) continue;
-        sichtbar.push({ g, p, cx, cy, geb: this.zustand.bebaut[g.id]?.[p.nr] || null });
+        let geb = this.zustand.bebaut[g.id]?.[p.nr] || null;
+        const kb = !geb && ki ? ki.bebaut?.[g.id]?.[p.nr] : null;
+        if (kb) geb = { ...kb, clan: "raben", bau: kb.bau ? { rest: kb.bau.rest, dauer: kb.bau.dauer, ziel: kb.stufe } : null };
+        sichtbar.push({ g, p, cx, cy, geb });
       }
     }
     if (nae > 0.03) {
@@ -794,6 +848,10 @@ export class GebietskarteAnsicht {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (nae < 0.97) this._labels(ctx, k, 1 - nae, sg);
     if (this._punkte.length) this._zeichnePunkte(ctx, k);   // Fernsicht-Punkte über den Beschriftungen
+    this._hatKi = false;
+    if (this._halten.length) { this._zeichneHalten(ctx, k); this._hatKi = true; }
+    this._zeichneWarnungen(ctx, k, t);
+    if (this._warn.length) this._hatKi = true;
     return fehlt;
   }
 
@@ -915,6 +973,11 @@ export class GebietskarteAnsicht {
         zeichneLebensbalken(ctx, it.mx, it.my, max ? u.lp / max : 1, { typ: u.typ, seite: u.seite, immer: sel });
         break;
       }
+      case 9: {   // Lebensbalken über einem Wachturm
+        const u = it.o, max = this.E?.einheiten?.[u.typ]?.lp;
+        if (max && u.lp < max) this._turmBalken(ctx, it.mx, it.my - 56, u.lp / max);
+        break;
+      }
       case 7: zeichneFahne(ctx, it.mx, it.my, { seite: it.fs, t }); break;
       case 8: {   // Leiche, verblasst in der letzten Sekunde
         const f = it.f, alter = performance.now() - f.t0, al = alter < f.dauer - 1000 ? 1 : Math.max(0, 1 - (alter - (f.dauer - 1000)) / 1000);
@@ -945,6 +1008,17 @@ export class GebietskarteAnsicht {
     }
   }
 
+  _turmBalken(ctx, sx, sy, q) {
+    const w = 22, hh = 3, x = sx - w / 2;
+    ctx.save();
+    ctx.fillStyle = "rgba(14,10,8,0.9)"; ctx.fillRect(x - 1, sy - 1, w + 2, hh + 2);
+    ctx.strokeStyle = "#e6bc52"; ctx.lineWidth = 0.6; ctx.strokeRect(x - 1, sy - 1, w + 2, hh + 2);
+    ctx.fillStyle = "#3a2420"; ctx.fillRect(x, sy, w, hh);
+    ctx.fillStyle = q > 0.6 ? "#6fc24a" : q > 0.3 ? "#e8c23c" : "#e04030"; ctx.fillRect(x, sy, w * q, hh);
+    ctx.fillStyle = "rgba(255,255,255,0.28)"; ctx.fillRect(x, sy, w * q, hh * 0.38);
+    ctx.restore();
+  }
+
   // Mini-Plakette "Kiste" an der Ecke einer Statusblase (leer + Lager voll)
   _miniKiste(ctx, cx, cy, k) {
     const r = 6.2 * k;
@@ -966,6 +1040,7 @@ export class GebietskarteAnsicht {
     this._fx = this._fx.filter((f) => jetzt - f.t0 < f.dauer);
     const innen = (mx, my) => mx > wx0 - 40 && mx < wx1 + 40 && my > wy0 - 30 && my < wy1 + 70;
     const detail = zoom >= ZOOM_FIGUREN, a = this.armee, E = this.E, K = this.karte;
+    this._turmMap = new Map();
     if (a) {
       const lager = new Map();
       for (const u of a.einheiten) {
@@ -976,6 +1051,12 @@ export class GebietskarteAnsicht {
         }
         if (!this._einheitSichtbar(u)) continue;
         const [mx, my] = iso(u.x, u.y);
+        if (istTurm(u)) {   // Turm: das Gebäude zeichnet sich selbst; hier nur Lebensbalken und Zustand
+          if (u.turm) this._turmMap.set(u.turm.gid + "/" + u.turm.nr, u);
+          const tmax = E?.einheiten?.[u.typ]?.lp;
+          if (tmax && u.lp < tmax) { res.verletzt = true; if (detail && innen(mx, my)) items.push({ y: my + 0.4, x: mx, a: 9, o: u, mx, my }); }
+          continue;
+        }
         if (!innen(mx, my)) continue;
         const max = E?.einheiten?.[u.typ]?.lp, sel = this._auswahlIds.has(u.id);
         if (!detail) { this._punkte.push({ u, mx, my, sel }); if (u.pose !== "stehen") res.leben = true; continue; }
@@ -994,6 +1075,7 @@ export class GebietskarteAnsicht {
       }
     }
     for (const f of this._fx) {
+      if (f.art === "pluendern" || f.art === "pfeil") res.ring = true;
       if (f.art === "leiche") {
         if (f.seite === "gegner" && this._inNebel(f.x, f.y)) continue;
         const [mx, my] = iso(f.x, f.y);
@@ -1002,6 +1084,65 @@ export class GebietskarteAnsicht {
       res.fx = true;
     }
     return res;
+  }
+
+  // „⚠ X s“-Anzeige an der Mitte eines gehaltenen Gebiets (Bildschirmraum)
+  _zeichneHalten(ctx, k) {
+    ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (const h of this._halten) {
+      const [wx, wy] = iso(h.g.mitte.x + 0.5, h.g.mitte.y + 0.5), s = weltZuSchirm(k, this.vw, this.vh, wx, wy);
+      if (s.x < -80 || s.x > this.vw + 80 || s.y < -40 || s.y > this.vh + 40) continue;
+      const txt = `⚠ ${Math.ceil(h.rest)} s`;
+      ctx.font = "800 13px Nunito, sans-serif";
+      const bw = ctx.measureText(txt).width + 18, bh = 22, x0 = s.x - bw / 2, y0 = s.y - 34;
+      ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x0, y0, bw, bh, 8); else ctx.rect(x0, y0, bw, bh);
+      ctx.fillStyle = "rgba(60,10,8,0.88)"; ctx.fill(); ctx.strokeStyle = "#ff5a46"; ctx.lineWidth = 1.6; ctx.stroke();
+      const lim = this.zustand.ki?.raben?.cfg?.halten_s || 15, q = Math.max(0, Math.min(1, 1 - h.rest / lim));
+      ctx.fillStyle = "rgba(255,90,70,0.55)"; ctx.fillRect(x0 + 4, y0 + bh - 5, (bw - 8) * q, 2.5);
+      ctx.fillStyle = "#ffd6cc"; ctx.fillText(txt, s.x, y0 + bh / 2 - 1);
+    }
+    ctx.restore();
+  }
+
+  // Warnungen: im Bild = pulsierender Ring + Text, außerhalb = Warnpfeil am Rand (antippbar)
+  _zeichneWarnungen(ctx, k, t) {
+    this._warnTreffer = [];
+    if (!this._warn.length) return;
+    const vw = this.vw, vh = this.vh, s = this.sichtfeld() || {};
+    // Sichere Fläche: Rand ~50 px, oben Platz für Kopfzeile (Handy: samt Vorratsleiste), rechts für Zoomknöpfe, unten für Armee-/Tempoknöpfe
+    const klein = vw < 600, R = 50, oben = klein ? 235 : 80, rechts = R + 22, unten = klein ? 100 : R;
+    const x0 = R, x1 = Math.max(x0 + 10, vw - rechts - (s.rechts || 0)), y0 = oben, y1 = Math.max(y0 + 10, vh - unten - (s.unten || 0));
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    for (const w of this._warn) {
+      const [wx, wy] = iso(w.x, w.y), p = weltZuSchirm(k, vw, vh, wx, wy);
+      const sichtbarBild = p.x >= x0 - 20 && p.x <= x1 + 20 && p.y >= y0 - 20 && p.y <= y1 + 20;   // innerhalb der sicheren Fläche (nicht unter Kopfzeile/Knöpfen)
+      const farbe = w.art === "raben" ? "255,90,70" : "140,210,245";
+      if (sichtbarBild) {
+        const ph = ((t / 900) % 1);
+        ctx.save();
+        for (const d of [0, 0.5]) {
+          const q = (ph + d) % 1;
+          ctx.beginPath(); ctx.ellipse(p.x, p.y, 14 + q * 34, (14 + q * 34) * 0.5, 0, 0, 7);
+          ctx.strokeStyle = `rgba(${farbe},${0.85 * (1 - q)})`; ctx.lineWidth = 3; ctx.stroke();
+        }
+        if (w.text) {
+          ctx.font = "800 13px Nunito, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          const bw = ctx.measureText(w.text).width + 16, bh = 21;
+          ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(p.x - bw / 2, p.y - 46, bw, bh, 8); else ctx.rect(p.x - bw / 2, p.y - 46, bw, bh);
+          ctx.fillStyle = "rgba(20,15,11,0.85)"; ctx.fill(); ctx.strokeStyle = `rgb(${farbe})`; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.fillStyle = "#f6ece0"; ctx.fillText(w.text, p.x, p.y - 46 + bh / 2);
+        }
+        ctx.restore();
+        continue;
+      }
+      // Strahl von der Mitte der sicheren Fläche zum Punkt, am Rechteck geklemmt
+      let dx = p.x - mx, dy = p.y - my;
+      if (Math.abs(dx) < 1e-3 && Math.abs(dy) < 1e-3) dy = -1;
+      const f = Math.min(dx ? ((dx > 0 ? x1 : x0) - mx) / dx : Infinity, dy ? ((dy > 0 ? y1 : y0) - my) / dy : Infinity);
+      const ax = mx + dx * f, ay = my + dy * f;
+      zeichneWarnpfeil(ctx, ax, ay, { winkel: Math.atan2(dy, dx), art: w.art, text: w.text, t });
+      this._warnTreffer.push({ sx: ax, sy: ay, x: w.x, y: w.y });
+    }
   }
 
   // Punkte statt Figuren in der Fernsicht (eigene gold, Gegner rot, Jarl größer)
@@ -1026,7 +1167,12 @@ export class GebietskarteAnsicht {
       if (f.art === "pfeil") {
         if (f.seite === "gegner" && this._inNebel(f.x1, f.y1)) continue;
         const [ax, ay] = iso(f.x0, f.y0), [bx, by] = iso(f.x1, f.y1);
-        zeichnePfeil(ctx, ax + (bx >= ax ? 3 : -3), ay - 8, bx, by - f.h * 0.5, p, ay, by);
+        zeichnePfeil(ctx, ax + (bx >= ax ? 3 : -3), ay - (f.h0 || 8), bx, by - f.h * 0.5, p, ay, by);
+        continue;
+      }
+      if (f.art === "pluendern") {
+        const [mx, my] = iso(f.x, f.y);
+        zeichnePluendern(ctx, mx, my - 26, p);
         continue;
       }
       if (f.seite === "gegner" && this._inNebel(f.x, f.y)) continue;
@@ -1160,12 +1306,21 @@ export class GebietskarteAnsicht {
       : abr ? (g.abriss.dauer > 0 ? klammer(1 - g.abriss.rest / g.abriss.dauer, 0, 1) : 1) : null;
     const bau = abr ? 1 - fort : fort;   // Grafik: Höhe/Gerüst; bei Abriss rückwärts
     const stufe = g.bau ? g.bau.ziel : Math.max(1, g.stufe);
-    const aktiv = !g.bau && !abr && g.stufe >= 1 && (g.arbeiter || 0) > 0;
+    let aktiv = !g.bau && !abr && g.stufe >= 1 && (g.arbeiter || 0) > 0;
     const anim = nae > 0.15;
+    let schuss = 0;
+    if (g.typ === "wachturm" && !g.bau && !abr) {   // Turm-Einheit: spannt beim Kämpfen, blitzt kurz nach dem eigenen Treffer
+      const tu = this._turmMap.get(e.g.id + "/" + e.p.nr);
+      if (tu) {
+        aktiv = tu.pose === "angriff";
+        const s0 = this._schuss.get(tu.id);
+        if (s0 != null) { const q = 1 - (performance.now() - s0) / T_SCHUSS; if (q > 0) { schuss = q; this._hatAnim = true; } else this._schuss.delete(tu.id); }
+      }
+    }
     if (g.bau || abr) this._hatBau = true;
     if (anim && (aktiv || g.bau || abr)) this._hatAnim = true;
     try {
-      if (grafikFn) grafikFn(ctx, g.typ, stufe, e.cx, e.cy, { bau, t, aktiv, anim });
+      if (grafikFn) grafikFn(ctx, g.typ, stufe, e.cx, e.cy, g.clan === "raben" ? { bau, t, aktiv, anim, clan: "raben", schuss } : { bau, t, aktiv, anim, schuss });
       else einfachesHaus(ctx, g.typ, stufe, e.cx, e.cy);
     } catch (_) { einfachesHaus(ctx, g.typ, stufe, e.cx, e.cy); }
     if (g.bau || abr) {   // Fortschrittsring über der Baustelle (beim Abriss rötlich)
@@ -1253,17 +1408,23 @@ export class GebietskarteAnsicht {
           zeile2 = `Bauplätze ${bel}/${gesamt}` + (voll ? " · voll" : "");
         } else zeile2 = `Bauplätze ${gesamt}`;
       }
+      const clanZeile = besitz === "gegner" && this.zustand.ki ? "Rabenclan" : "";
+      if (clanZeile && gesamt) {
+        const bel = (this.zustand.ki.bebaut?.[g.id] || []).filter((b) => b != null).length;
+        zeile2 = `Bauplätze ${bel}/${gesamt}`;
+      }
       const rIcons = Object.keys(g.ressourcen || {}).filter((id) => resDef[id]);
       const bez = (id) => (this.zustand.vorrat?.[g.id]?.[id] ?? 1) > 0;
       ctx.font = `800 ${fs}px Nunito, sans-serif`;
       const w1 = ctx.measureText(kopf).width;
       ctx.font = `700 ${fs2}px Nunito, sans-serif`;
       const w2 = zeile2 ? ctx.measureText(zeile2).width : 0;
+      const w2b = clanZeile ? ctx.measureText(clanZeile).width : 0;
       const w3 = rIcons.length * (fs3 + 3);
       const ragt = art ? br + 4 : 0;   // das Abzeichen ragt über den Rahmen
       const bauen = (mitRes) => {
-        const bw = Math.max(w1, w2, mitRes ? w3 : 0) + 16;
-        const bh = (art ? br - 2 : 0) + fs + 10 + (zeile2 ? fs2 + 3 : 0) + (mitRes ? fs3 + 3 : 0);
+        const bw = Math.max(w1, w2, w2b, mitRes ? w3 : 0) + 16;
+        const bh = (art ? br - 2 : 0) + fs + 10 + (zeile2 ? fs2 + 3 : 0) + (clanZeile ? fs2 + 2 : 0) + (mitRes ? fs3 + 3 : 0);
         return { bw, bh, x0: s.x - bw / 2, y0: s.y - bh / 2 };
       };
       let m = null;
@@ -1300,6 +1461,12 @@ export class GebietskarteAnsicht {
         ctx.font = `700 ${fs2}px Nunito, sans-serif`;
         ctx.fillStyle = voll ? "#ff7a66" : eigen ? "#e6bc52" : "#a99a82";
         ctx.fillText(zeile2, s.x, y);
+      }
+      if (clanZeile) {
+        y += fs2 / 2 + fs2 / 2 + 2;
+        ctx.font = `800 ${fs2}px Nunito, sans-serif`; ctx.fillStyle = "#ff5a46";
+        ctx.fillText(clanZeile, s.x, y);
+        ctx.font = `700 ${fs2}px Nunito, sans-serif`;
       }
       if (m.mitRes) {
         y += fs2 / 2 + fs3 / 2 + 3;

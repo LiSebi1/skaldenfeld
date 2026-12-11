@@ -5,10 +5,10 @@
 // Zeichenhilfe: Gebäude werden in "u/v/z"-Koordinaten gebaut (u = Richtung rechts-unten,
 // v = Richtung links-unten, z = Höhe), umgerechnet auf den Bildschirm: x = u - v, y = (u + v) / 2 - z.
 
-export const GEBAEUDE_TYPEN = ["langhaus", "haus", "holzfaeller", "jaeger", "hof", "fischer", "steinmetz", "mine", "lager", "kriegerhalle", "getreidefarm"];
+export const GEBAEUDE_TYPEN = ["langhaus", "haus", "holzfaeller", "jaeger", "hof", "fischer", "steinmetz", "mine", "lager", "kriegerhalle", "getreidefarm", "wachturm"];
 
 // höchste Ausbaustufe je Typ (aus gebaeude.json); dort bekommt die letzte Stufe den Wimpel
-const MAXSTUFE = { langhaus: 3, haus: 3, holzfaeller: 3, jaeger: 2, hof: 3, fischer: 2, steinmetz: 3, mine: 2, lager: 3, kriegerhalle: 2, getreidefarm: 3 };
+const MAXSTUFE = { langhaus: 3, haus: 3, holzfaeller: 3, jaeger: 2, hof: 3, fischer: 2, steinmetz: 3, mine: 2, lager: 3, kriegerhalle: 2, getreidefarm: 3, wachturm: 2 };
 
 // Farben: l = linke (helle) Seite, r = rechte (dunkle) Seite, t = Oberseite
 const HOLZ = { l: "#9a6e3e", r: "#6f4c2a", t: "#b58650" };
@@ -23,7 +23,20 @@ const LIN = "rgba(28,18,10,0.6)";
 const GOLD = "#e6bc52";
 
 // aktueller Zeichenzustand (ein Aufruf = ein Gebäude, kein Neueintritt)
-let C = null, T = 0, ANIM = false, FAHNE = false, AKTIV = false;
+let C = null, T = 0, ANIM = false, FAHNE = false, AKTIV = false, CLAN = false, SCHUSS = 0;
+
+// Rabenclan: Dachfarben werden dunkler/rötlicher (Mischung mit Blutrot, gemerkt je Farbe)
+const _clanCache = new Map();
+function clanTon(hex) {
+  let v = _clanCache.get(hex);
+  if (!v) {
+    const k = 0.5, r = parseInt(hex.substr(1, 2), 16), g = parseInt(hex.substr(3, 2), 16), b = parseInt(hex.substr(5, 2), 16);
+    v = "rgb(" + ((r * (1 - k) + 120 * k) * 0.82 | 0) + "," + ((g * (1 - k) + 34 * k) * 0.8 | 0) + "," + ((b * (1 - k) + 28 * k) * 0.8 | 0) + ")";
+    _clanCache.set(hex, v);
+  }
+  return v;
+}
+const dachTon = (D) => CLAN ? { l: clanTon(D.l), r: clanTon(D.r) } : D;
 
 const P = (u, v, z) => [u - v, (u + v) * 0.5 - z];
 
@@ -72,11 +85,34 @@ function fahneXY(x, y, h) {
   C.strokeStyle = "#4b3220"; C.lineWidth = 1.1;
   C.beginPath(); C.moveTo(x, y); C.lineTo(x, y - h); C.stroke();
   const w = ANIM ? Math.sin(T / 260) * 1.3 : 0, w2 = ANIM ? Math.sin(T / 260 + 1.4) * 1.1 : 0;
-  C.fillStyle = GOLD; C.strokeStyle = "rgba(90,60,10,0.7)"; C.lineWidth = 0.5;
+  C.fillStyle = CLAN ? "#c8503c" : GOLD; C.strokeStyle = CLAN ? "rgba(30,6,4,0.8)" : "rgba(90,60,10,0.7)"; C.lineWidth = 0.5;
   C.beginPath();
   C.moveTo(x, y - h); C.lineTo(x + 5 + w, y - h + 0.6 + w2 * 0.4); C.lineTo(x + 9 + w * 1.5, y - h + 2.3 + w2);
   C.lineTo(x + 6 + w, y - h + 3.6); C.lineTo(x + 9 + w * 1.5, y - h + 5 + w2); C.lineTo(x, y - h + 5.2);
   C.closePath(); C.fill(); C.stroke();
+  if (CLAN) {   // schwarze Spitze
+    C.fillStyle = "#1c1a1e";
+    C.beginPath(); C.moveTo(x + 5.2 + w, y - h + 0.6 + w2 * 0.4); C.lineTo(x + 9 + w * 1.5, y - h + 2.3 + w2); C.lineTo(x + 6 + w, y - h + 3.6); C.lineTo(x + 9 + w * 1.5, y - h + 5 + w2); C.lineTo(x + 5.4 + w, y - h + 4.6); C.closePath(); C.fill();
+  }
+}
+
+// Rabenclan-Banner: roter Stoff mit schwarzem Raben an einer Stange vorn rechts auf dem Bauplatz
+function rabenBanner() {
+  const x = 14, y = 5, h = 19, sw = ANIM ? Math.sin(T / 420) * 0.9 : 0;
+  C.strokeStyle = "#2b1c10"; C.lineWidth = 1.5;
+  C.beginPath(); C.moveTo(x, y); C.lineTo(x, y - h - 1); C.moveTo(x - 0.5, y - h + 1); C.lineTo(x + 7.5, y - h + 1); C.stroke();
+  const x0 = x + 0.6, x1 = x + 7, y0 = y - h + 1.6, y1 = y - h + 12.4;
+  C.fillStyle = "#c8503c"; C.strokeStyle = "rgba(30,6,4,0.85)"; C.lineWidth = 0.6;
+  C.beginPath(); C.moveTo(x0, y0); C.lineTo(x1, y0 + sw * 0.3); C.lineTo(x1 + sw * 0.5, y1 - 1); C.lineTo((x0 + x1) / 2 + sw * 0.3, y1 - 3); C.lineTo(x0, y1 - 0.6); C.closePath(); C.fill(); C.stroke();
+  // Rabe (schwarze Silhouette, Blick nach rechts)
+  const rx = (x0 + x1) / 2 + 0.2, ry = y0 + 4.4;
+  C.fillStyle = "#14121a";
+  C.beginPath(); C.ellipse(rx, ry, 2.3, 1.35, -0.25, 0, 7); C.fill();                                              // Körper
+  C.beginPath(); C.arc(rx + 2.2, ry - 1.3, 0.95, 0, 7); C.fill();                                                   // Kopf
+  C.beginPath(); C.moveTo(rx + 3, ry - 1.7); C.lineTo(rx + 4.6, ry - 1.2); C.lineTo(rx + 3, ry - 0.9); C.closePath(); C.fill();   // Schnabel
+  C.beginPath(); C.moveTo(rx - 0.6, ry - 0.5); C.lineTo(rx - 1.3, ry - 3.6); C.lineTo(rx + 1.4, ry - 0.8); C.closePath(); C.fill();   // Flügel
+  C.beginPath(); C.moveTo(rx - 1.9, ry + 0.2); C.lineTo(rx - 4, ry + 1.7); C.lineTo(rx - 1.6, ry + 1); C.closePath(); C.fill();   // Schwanz
+  kreis(rx + 2.5, ry - 1.5, 0.28, "#ffd27a");                                                                       // Auge
 }
 function fahne(u, v, z, h) { const [x, y] = P(u, v, z); fahneXY(x, y, h); }
 
@@ -84,7 +120,7 @@ function fahne(u, v, z, h) { const [x, y] = P(u, v, z); fahneXY(x, y, h); }
 function halle(o) {
   const a = o.a, b = o.b, sh = o.sh || 0, top = sh + o.wh, rh = o.rh;
   const ov = o.ov == null ? 1.5 : o.ov, ku = o.kurve || 0;
-  const W = o.wand || HOLZ, D = o.dach || DACH_B, S = o.sockel || STEIN;
+  const W = o.wand || HOLZ, D = dachTon(o.dach || DACH_B), S = o.sockel || STEIN;
   const A = a + ov, B = b + ov, ez = top - ov * 0.35;
   const rz = (u) => top + rh + ku * (u / A) * (u / A);
   if (sh > 0) {
@@ -566,13 +602,115 @@ function getreidefarm(s) {
   if (s >= 2) { garbe(a * 0.8 + 1.5, b + 7.6); garbe(-a * 0.5 + 4.8, b + 4.6); }
 }
 
+// ---------- Wachturm ----------
+// Hölzerner Turm auf Pfählen (Stufe 1) bzw. Steinfuß + Feuerkorb + Wimpel (Stufe 2); darauf ein Bogenschütze.
+// AKTIV = Schütze spannt, SCHUSS (0..1) = gerade abgeschossen (Aufblitzen an der Bogenspitze).
+function bogenschuetze(x, y) {
+  const aktiv = AKTIV, zug = aktiv ? 2.2 + (ANIM ? Math.sin(T / 300) * 0.3 : 0) : 0;
+  // Beine/Körper
+  C.fillStyle = "#2b1c10"; C.fillRect(x - 1.6, y - 2.2, 1.3, 2.3); C.fillRect(x + 0.3, y - 2.2, 1.3, 2.3);
+  C.fillStyle = "#3f6aa0"; C.strokeStyle = LIN; C.lineWidth = 0.4;
+  C.beginPath(); C.moveTo(x - 2, y - 2); C.lineTo(x - 1.5, y - 6.4); C.lineTo(x + 1.5, y - 6.4); C.lineTo(x + 2, y - 2); C.closePath(); C.fill(); C.stroke();
+  C.fillStyle = GOLD; C.fillRect(x - 1.8, y - 3.8, 3.6, 0.7);                     // Gürtel
+  kreis(x, y - 8, 1.6, "#e8b98c");                                                // Kopf
+  C.fillStyle = "#8a8f96"; C.beginPath(); C.arc(x, y - 8.3, 1.75, Math.PI, 0); C.closePath(); C.fill();   // Helm
+  // Bogen (nach rechts gerichtet)
+  const bx = x + 3.6, by = y - 5.4;
+  C.strokeStyle = "#e8d9b0"; C.lineWidth = 0.4;
+  C.beginPath(); C.moveTo(bx, by - 3.8); C.lineTo(bx - zug, by); C.lineTo(bx, by + 3.8); C.stroke();       // Sehne
+  C.strokeStyle = "#6f4c2a"; C.lineWidth = 0.9;
+  C.beginPath(); C.moveTo(bx, by - 3.8); C.quadraticCurveTo(bx + 2.6, by, bx, by + 3.8); C.stroke();
+  C.strokeStyle = HAUTARM; C.lineWidth = 0.9;
+  C.beginPath(); C.moveTo(x + 1.2, y - 5.6); C.lineTo(bx + 0.9, by); C.stroke();                         // Bogenarm
+  if (aktiv) {
+    C.strokeStyle = "#c9ced4"; C.lineWidth = 0.5;
+    C.beginPath(); C.moveTo(bx - zug, by); C.lineTo(bx + 4.2, by); C.stroke();                            // Pfeil
+    C.strokeStyle = HAUTARM; C.lineWidth = 0.8; C.beginPath(); C.moveTo(x, y - 5.8); C.lineTo(bx - zug, by); C.stroke();
+  }
+  if (SCHUSS > 0.02) {   // Mündungsblitz + Pfeilstreifen
+    const a = 1 - SCHUSS * 0.5, r = 1.5 + (1 - SCHUSS) * 3.4, fx = bx + 4.4, fy = by;
+    C.save(); C.globalAlpha = Math.min(1, SCHUSS * 1.3);
+    C.strokeStyle = "#fff0b0"; C.lineWidth = 0.8;
+    C.beginPath(); for (let i = 0; i < 6; i++) { const w = i * 1.047; C.moveTo(fx, fy); C.lineTo(fx + Math.cos(w) * r * 1.3, fy + Math.sin(w) * r * 1.3); } C.stroke();
+    kreis(fx, fy, r * 0.5 * a + 0.6, "#ffe9a0");
+    C.strokeStyle = "#e8e0c8"; C.lineWidth = 0.7; C.beginPath(); C.moveTo(fx + 1, fy); C.lineTo(fx + 8 + (1 - SCHUSS) * 6, fy + 1.6 + (1 - SCHUSS) * 2); C.stroke();
+    C.restore();
+  }
+}
+const HAUTARM = "#e8b98c";
+
+function wachturm(s) {
+  const w = s ? 4.4 : 3.6, zp = s ? 30 : 23, fuss = s ? 9 : 0;
+  // Schatten
+  schatten(s ? 6.5 : 5, s ? 6.5 : 5);
+  // Steinfuß (Stufe 2)
+  if (s) {
+    box(-6, -6, 6, 6, 0, fuss, STEIN);
+    sl([[-6, 6, 3, 6, 6, 3], [-6, 6, 6.3, 6, 6, 6.3], [6, -6, 3, 6, 6, 3], [6, -6, 6.3, 6, 6, 6.3]], "rgba(40,36,30,0.4)", 0.6);
+    poly([[-1.4, 6, 0], [1.4, 6, 0], [1.4, 6, 4.4], [-1.4, 6, 4.4]], "#2b1c10", null);
+  }
+  // Pfähle (hintere zuerst) + Verstrebung
+  const pf = (u, v) => [u, v, fuss - 0.5, u * 0.92, v * 0.92, zp - 1];
+  sl([pf(-w, -w), pf(w, -w), pf(-w, w)], "rgba(28,18,10,0.65)", 2.6);
+  sl([pf(-w, -w), pf(w, -w), pf(-w, w)], "#7a5230", 1.6);
+  const zb = fuss + (zp - fuss) * 0.5;
+  sl([[-w, w, fuss, w, w, zb], [w, w, fuss, -w, w, zb], [-w, w, zb, w, w, zp - 1], [w, w, zb, -w, w, zp - 1],
+      [w, -w, fuss, w, w, zb], [w, w, fuss, w, -w, zb]], "#c79a5e", 0.9);
+  sl([[-w, w, zb, w, w, zb], [w, w, zb, w, -w, zb]], "#c79a5e", 1);
+  sl([pf(w, w)], "rgba(28,18,10,0.65)", 2.8);
+  sl([pf(w, w)], "#9a6e3e", 1.8);
+  // Leiter links vorn
+  const lp = [];
+  for (let z = fuss + 2; z < zp - 1; z += 3) lp.push([-w - 1, w + 0.8, z, -w + 1, w + 0.8, z]);
+  sl([[-w - 1, w + 0.8, fuss, -w - 1, w + 0.8, zp], [-w + 1, w + 0.8, fuss, -w + 1, w + 0.8, zp]], "#8a6238", 0.9);
+  sl(lp, "#8a6238", 0.7);
+  // Plattform
+  box(-w - 1, -w - 1, w + 1, w + 1, zp - 1.5, zp, HOLZ);
+  // hintere Brüstung (niedrig)
+  const rl = (z) => [[-w, -w, z, w, -w, z], [-w, -w, z, -w, w, z]];
+  sl([[-w, -w, zp, -w, -w, zp + 3.4], [-w, w, zp, -w, w, zp + 3.4], [w, -w, zp, w, -w, zp + 3.4], ...rl(zp + 1.7), ...rl(zp + 3.4)], "#7a5230", 1);
+  // Schütze
+  const [ax, ay] = P(0, 0, zp);
+  bogenschuetze(ax, ay);
+  // vordere Brüstung: Bretterwand mit Zinnen
+  const bw = (u0, v0, u1, v1) => poly([[u0, v0, zp], [u1, v1, zp], [u1, v1, zp + 3.4], [u0, v0, zp + 3.4]], s ? "#a5774a" : HOLZ.l);
+  bw(-w, w, w, w);
+  poly([[w, w, zp], [w, -w, zp], [w, -w, zp + 3.4], [w, w, zp + 3.4]], s ? "#7a5230" : HOLZ.r);
+  sl([[-w + 2.2, w, zp, -w + 2.2, w, zp + 3.4], [w - 2.2, w, zp, w - 2.2, w, zp + 3.4], [w, w - 2.2, zp, w, w - 2.2, zp + 3.4], [w, -w + 2.2, zp, w, -w + 2.2, zp + 3.4]], "rgba(30,18,8,0.28)", 0.6);
+  if (s) { // Rundschilde an der Brüstung
+    rundschild(-w * 0.45, w, zp + 1.8, 1.4, "#3f6aa0", GOLD);
+    rundschild(w * 0.45, w, zp + 1.8, 1.4, "#3f6aa0", GOLD);
+  }
+  // Dach auf Eckpfosten
+  const zr = zp + (s ? 12.5 : 11.5), ap = zr + (s ? 8 : 7), D = dachTon(s ? { l: "#5a4636", r: "#3e3026" } : DACH_B), ov = w + 2.4;
+  sl([[-w, -w, zp, -w, -w, zr], [w, -w, zp, w, -w, zr], [-w, w, zp, -w, w, zr], [w, w, zp, w, w, zr]], "rgba(28,18,10,0.6)", 2);
+  sl([[-w, -w, zp, -w, -w, zr], [w, -w, zp, w, -w, zr], [-w, w, zp, -w, w, zr], [w, w, zp, w, w, zr]], "#9a6e3e", 1.2);
+  poly([[-ov, ov, zr], [ov, ov, zr], [0, 0, ap]], D.l);
+  poly([[ov, -ov, zr], [ov, ov, zr], [0, 0, ap]], D.r);
+  sl([[-ov, ov, zr, 0, 0, ap], [ov, ov, zr, 0, 0, ap]], "rgba(20,10,4,0.22)", 0.6);
+  sl([[-ov, ov, zr, ov, ov, zr], [ov, ov, zr, ov, -ov, zr]], "#a98150", 0.9);
+  if (s) {
+    // Feuerkorb an der linken Ecke (Pfosten + Schale + Flamme)
+    const [kx, ky] = P(-w - 1.6, w + 1.6, zp - 1);
+    C.strokeStyle = "#3a281a"; C.lineWidth = 1.2; C.beginPath(); C.moveTo(kx, ky); C.lineTo(kx, ky - 7); C.stroke();
+    C.fillStyle = "#4a4640"; C.strokeStyle = LIN; C.lineWidth = 0.5;
+    C.beginPath(); C.moveTo(kx - 2.6, ky - 9.5); C.lineTo(kx + 2.6, ky - 9.5); C.lineTo(kx + 1.4, ky - 6.6); C.lineTo(kx - 1.4, ky - 6.6); C.closePath(); C.fill(); C.stroke();
+    const fl = ANIM ? 0.8 + 0.2 * Math.sin(T / 110) + 0.1 * Math.sin(T / 47) : 1;
+    kreis(kx, ky - 11.5, 4.2 * fl, "rgba(255,170,60,0.22)");
+    C.fillStyle = "#f08a2e"; C.beginPath(); C.moveTo(kx - 2, ky - 9.4); C.quadraticCurveTo(kx - 2.4, ky - 12, kx + (ANIM ? Math.sin(T / 130) * 0.6 : 0), ky - 9.6 - 4.2 * fl); C.quadraticCurveTo(kx + 2.6, ky - 12, kx + 2, ky - 9.4); C.closePath(); C.fill();
+    C.fillStyle = "#ffd27a"; C.beginPath(); C.moveTo(kx - 1, ky - 9.4); C.quadraticCurveTo(kx - 1, ky - 11, kx, ky - 9.4 - 2.4 * fl); C.quadraticCurveTo(kx + 1.1, ky - 11, kx + 1, ky - 9.4); C.closePath(); C.fill();
+    if (AKTIV) rauch(kx, ky - 13, 2, "120,116,110");
+  }
+  if (FAHNE) fahne(0, 0, ap, 10);
+}
+
 // ---------- unbekannter Typ ----------
 function huette() {
   schatten(5.5, 4.5);
   halle({ a: 5.5, b: 4.5, wh: 5, rh: 4.5, ov: 1.2, tu: 0, tw: 1.5, th: 4 });
 }
 
-const ZEICHNER = { langhaus, haus, holzfaeller, jaeger, hof, fischer, steinmetz, mine, lager, kriegerhalle, getreidefarm };
+const ZEICHNER = { langhaus, haus, holzfaeller, jaeger, hof, fischer, steinmetz, mine, lager, kriegerhalle, getreidefarm, wachturm };
 
 function fertig(typ, s) { (ZEICHNER[typ] || huette)(s); }
 
@@ -580,7 +718,7 @@ function fertig(typ, s) { (ZEICHNER[typ] || huette)(s); }
 function baustelle(typ, s, p) {
   const lang = typ === "langhaus" || typ === "lager" || typ === "hof";
   const a = Math.min(13, (7 + 2 * s) * (lang ? 1.25 : 1)), b = a * (lang ? 0.62 : 0.8);
-  const H = 18 + 9 * s;
+  const H = typ === "wachturm" ? 34 + 16 * s : 18 + 9 * s;
   poly([[-a - 2, -b - 2, 0], [a + 2, -b - 2, 0], [a + 2, b + 2, 0], [-a - 2, b + 2, 0]], "rgba(125,95,62,0.8)", "rgba(40,28,16,0.45)");
   const alt = FAHNE;
   FAHNE = false;
@@ -622,12 +760,14 @@ export function zeichneGebaeude(ctx, typ, stufe, cx, cy, opts = {}) {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.globalAlpha = 1;
-  C = ctx; T = opts.t || 0; ANIM = opts.anim !== false; AKTIV = !!opts.aktiv;
+  C = ctx; T = opts.t || 0; ANIM = opts.anim !== false; AKTIV = !!opts.aktiv; CLAN = opts.clan === "raben";
+  SCHUSS = typeof opts.schuss === "number" ? Math.max(0, Math.min(1, opts.schuss)) : 0;
   const bau = typeof opts.bau === "number" ? Math.max(0, Math.min(1, opts.bau)) : null;
   FAHNE = bau == null && (st >= 3 || (st === 2 && max === 2));
   try {
     if (bau == null) fertig(typ, s);
     else { ANIM = opts.anim !== false; baustelle(typ, s, bau); }
+    if (CLAN) rabenBanner();
   } finally {
     ctx.restore();
     C = null;

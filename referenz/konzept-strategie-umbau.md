@@ -248,3 +248,27 @@ Etappe 5 kann vorgezogen werden, sobald Tester die neue Version spielen.
   - Erschöpfte Gebiete (Stein/Erz) sperren neue Steinbrüche und Minen, mit Hinweis.
   - Birkenmoor mit Birken. Hain der Ahnen: heilige Bäume werden nicht gefällt.
 - **Noch nicht:** Gegner greifen nicht von selbst an (Überfälle, Frost im Winter). Das kommt mit den Missionen (Etappe 4).
+
+## 13. Offene Designfragen für kommende Etappen (notiert 11.12.2026)
+
+Diese Dinge gibt es schon im Spiel, aber sie **bedeuten noch nichts**. Vor dem Bauen gemeinsam festlegen, was sie im Spiel tun sollen.
+
+### Ruhm
+- Heute: Hain der Ahnen hat den Bonus „+1 Ruhm je Jahr“ – ohne Wirkung (es gibt keine Ruhm-Anzeige und keine Verwendung).
+- Vorschläge zum Durchdenken:
+  - **Ruhm als Fortschritt des Clans**: steigt durch Eroberungen, abgewehrte Überfälle, besiegte Jarle, Bauwerke; schaltet Jarl-Fähigkeiten frei (z. B. Schlachtruf, Heilen) oder gibt Missions-Bonusziele.
+  - **Ruhm als Siegbedingung** einer Mission („Erreiche 100 Ruhm“) – passt zu Northgard-artigen Siegarten.
+  - **Ruhm als Ausgabe-Währung** für besondere Dinge (Söldner anheuern, Heiligtum bauen, Bündnis mit neutralen Gebieten).
+  - Verbindung zu den Jahreszeiten/Jahren (sobald Winter kommt): „je Jahr“ braucht eine Jahres-Uhr.
+
+### Kupfererz und Zinnerz
+- Heute: Kupferhang hat Kupfer- und Zinnerz (sichtbare Erzbrocken), die Mine kann es fördern – aber im neuen Spiel verwendet es niemand. Im alten RPG-Teil gab es dafür Schmelzofen (Erz → Barren, Bronze = Kupfer + Zinn) und Schmiede (Barren → Waffen).
+- Vorschläge zum Durchdenken:
+  - **Schmelze + Schmiede als Gebäude-Kette**: Kupfer → Kupferbarren, Kupfer + Zinn → Bronze, Eisen → Eisenbarren; Barren werden für bessere Einheiten gebraucht (z. B. Bronzekrieger, Eisenkrieger mit mehr Rüstung) und für Stufe-3-Ausbauten.
+  - **Ausrüstung statt neuer Einheiten**: Barren rüsten vorhandene Krieger auf (Waffen-/Rüstungsstufe der Armee), sichtbar an der Figur.
+  - **Handel**: Erz/Barren gegen Silber tauschen (Handelsposten) – Silber für Besetzen und Söldner.
+  - Materialstufen aus dem Briefing (Kupfer → Bronze → Eisen → Stahl → Froststahl → Glutstahl …) als langfristiger Fortschritt über die Missionen.
+
+### Ebenso offen (aus früheren Etappen)
+- Silber hat außer beim Besetzen (Hain der Ahnen) kaum eine Verwendung.
+- Mine ist in der ersten Mission gesperrt (`freigeschaltet.mine = 0`) – erst mit der Erz-Bedeutung freischalten.

@@ -34,7 +34,7 @@ function gitter(karte, themen) {
 // Land begehbar; Kacheln mit Gebäuden (z.bebaut) sind gesperrt – Einheiten laufen um Häuser herum
 function gebaeudeKacheln(karte, z) {
   const s = new Set();
-  if (z) for (const g of karte.gebiete) (z.bebaut[g.id] || []).forEach((b, nr) => { if (b) { const p = g.bauplaetze[nr]; s.add(p.y * karte.breite + p.x); } });
+  if (z) for (const g of karte.gebiete) for (const liste of [z.bebaut[g.id], z.ki?.bebaut?.[g.id]]) (liste || []).forEach((b, nr) => { if (b) { const p = g.bauplaetze[nr]; s.add(p.y * karte.breite + p.x); } });
   return s;
 }
 const begehbarFn = (karte, themen, z) => {
@@ -46,10 +46,20 @@ const begehbarFn = (karte, themen, z) => {
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export function einheitDef(E, typ) { return E.einheiten[typ] || null; }
 export function lebend(z) { return z.armee?.einheiten || []; }
-export function spielerEinheiten(z) { return lebend(z).filter((u) => u.seite === "spieler"); }
-// Kämpfer (ohne Jarl) – zählen zur Bevölkerung und essen mit
-export function armeeKoepfe(z) { return lebend(z).filter((u) => u.seite === "spieler" && u.typ !== "jarl").length; }
+// Fraktion: "spieler", "raben" (Rabenclan), "wild" (Wächter-Monster und Frost-Überfälle).
+// Verschiedene Fraktionen bekämpfen sich – so kann auch der Rabenclan Wächter-Gebiete erobern.
+export function fraktion(u) { return u.clan || (u.seite === "spieler" ? "spieler" : "gegner"); }
+export const istTurm = (u) => u.typ === "turm" || u.typ === "turm2";
+// Bewegliche eigene Einheiten (ohne Wachtürme)
+export function spielerEinheiten(z) { return lebend(z).filter((u) => u.seite === "spieler" && !istTurm(u)); }
+export function tuerme(z) { return lebend(z).filter(istTurm); }
+// Kämpfer (ohne Jarl und Türme) – zählen zur Bevölkerung und essen mit
+export function armeeKoepfe(z) { return lebend(z).filter((u) => u.seite === "spieler" && u.typ !== "jarl" && !istTurm(u)).length; }
 export function verteidiger(z, gid) { return lebend(z).filter((u) => u.seite === "gegner" && u.heim === gid); }
+export function einheitenIm(karte, z, gid, pruef = () => true) {
+  const k = karte.index.get(gid);
+  return lebend(z).filter((u) => u.lp > 0 && karte.gebietVon[Math.floor(u.y) * karte.breite + Math.floor(u.x)] === k && pruef(u));
+}
 
 function langhausPlatz(karte, z) {
   for (const g of karte.gebiete) {
@@ -58,9 +68,14 @@ function langhausPlatz(karte, z) {
   }
   return karte.gebiete.find((g) => z.besitz[g.id] === "spieler")?.mitte || karte.gebiete[0].mitte;
 }
+// Sammelplatz neben einem Gebäude für neue/zurückkehrende Einheiten. NICHT die Kachel direkt davor
+// (x+1,y+1 = Lagerfeuer der Siedler) und nicht die Türen (x+1,y / x,y+1) – sonst verdeckt der Jarl
+// das Feuer und die Siedler, die dort sitzen.
 function vorDemHaus(karte, themen, p, z) {
   const ok = begehbarFn(karte, themen, z);
-  return naechsteBegehbare(karte.breite, karte.hoehe, ok, p.x + 1.5, p.y + 1.5, 4) || { x: p.x + 0.5, y: p.y + 1.5 };
+  const frei = (x, y) => ok(x, y) && !((x === p.x + 1 && y === p.y + 1) || (x === p.x + 1 && y === p.y) || (x === p.x && y === p.y + 1));
+  for (const [dx, dy] of [[2, 1], [1, 2], [2, 0], [0, 2], [2, 2], [2, -1], [-1, 2], [3, 1], [1, 3]]) if (frei(p.x + dx, p.y + dy)) return { x: p.x + dx + 0.5, y: p.y + dy + 0.5 };
+  return naechsteBegehbare(karte.breite, karte.hoehe, frei, p.x + 2.5, p.y + 1.5, 4) || { x: p.x + 0.5, y: p.y + 1.5 };
 }
 
 function neueEinheit(a, E, typ, pos, extra = {}) {
@@ -75,8 +90,10 @@ function neueEinheit(a, E, typ, pos, extra = {}) {
 export function einheitErzeugen(z, E, typ, pos, extra) { return neueEinheit(z.armee, E, typ, pos, extra); }
 
 // ---------- Anlegen ----------
+// Clan der Start-Verteidiger: Rabenkrieger/-jarl gehören zum Rabenclan, Monster sind „wild"
+const clanVonTyp = (typ) => (typ.startsWith("gegner_") ? "raben" : "wild");
 export function armeeAnlegen(karte, z, E, themen) {
-  if (z.armee) return z.armee;
+  if (z.armee) { for (const u of z.armee.einheiten) if (u.seite === "gegner" && !u.clan) u.clan = clanVonTyp(u.typ); return z.armee; }
   const a = (z.armee = { einheiten: [], id: 1, zeit: 0, jarlRueckkehr: 0, befreit: {} });
   neueEinheit(a, E, "jarl", vorDemHaus(karte, themen, langhausPlatz(karte, z), z));
   const ok = begehbarFn(karte, themen, z);
@@ -88,7 +105,7 @@ export function armeeAnlegen(karte, z, E, themen) {
       const w = (i / Math.max(1, alle.length)) * Math.PI * 2 + 0.5, r = alle.length > 1 ? 1.1 : 0;
       const p = naechsteBegehbare(karte.breite, karte.hoehe, ok, g.mitte.x + 0.5 + Math.cos(w) * r, g.mitte.y + 0.5 + Math.sin(w) * r, 4)
         || { x: g.mitte.x + 0.5, y: g.mitte.y + 0.5 };
-      neueEinheit(a, E, typ, p, { heim: g.id, wache: { x: p.x, y: p.y } });
+      neueEinheit(a, E, typ, p, { heim: g.id, wache: { x: p.x, y: p.y }, clan: clanVonTyp(typ), rolle: "garnison" });
     });
   }
   return a;
@@ -123,10 +140,14 @@ export function ausbilden(z, D, E, gid, nr, typ, namen) {
 // ziel: { art: "gehen", x, y } | { art: "gebiet", gid } | { art: "angriff", id }
 export function befehl(karte, z, E, themen, ids, ziel) {
   const a = z.armee; if (!a) return 0;
+  return befehlFuer(karte, z, E, themen, a.einheiten.filter((u) => u.seite === "spieler" && !istTurm(u) && ids.includes(u.id)), ziel);
+}
+// Befehl für beliebige Einheiten (auch Gegner-KI)
+export function befehlFuer(karte, z, E, themen, auswahl, ziel) {
+  const a = z.armee; if (!a || !auswahl.length) return 0;
   const ok = begehbarFn(karte, themen, z);
-  const auswahl = a.einheiten.filter((u) => u.seite === "spieler" && ids.includes(u.id));
   if (ziel.art === "angriff") {
-    const opfer = a.einheiten.find((u) => u.id === ziel.id && u.seite !== "spieler");
+    const opfer = a.einheiten.find((u) => u.id === ziel.id && fraktion(u) !== fraktion(auswahl[0]));
     if (!opfer) return 0;
     // Wer einen Lager-Verteidiger angreift, greift das Lager an: gid merken → danach die übrigen Verteidiger
     for (const u of auswahl) { u.ziel = { art: "angriff", id: ziel.id, gid: opfer.heim }; u.pfad = []; u.pfadAlter = 99; }
@@ -193,6 +214,8 @@ function schritt(karte, z, D, E, themen, s, ev) {
       ev.push({ art: "jarlZurueck", id: u.id, x: u.x, y: u.y });
     }
   }
+  // Wachtürme: zu jedem fertigen Turm eine feststehende Turm-Einheit (fällt sie, ist der Turm zerstört)
+  turmAbgleich(karte, z, E, a);
   // Ausbildung in Kriegerhallen
   for (const g of karte.gebiete) (z.bebaut[g.id] || []).forEach((b, nr) => {
     if (!b || b.typ !== "kriegerhalle" || !b.ausbildung?.length || b.abriss) return;
@@ -210,7 +233,7 @@ function schritt(karte, z, D, E, themen, s, ev) {
   const lagerSumme = new Map();
   for (const u of a.einheiten) if (u.wache && u.heim) { const m = lagerSumme.get(u.heim) || { x: 0, y: 0, n: 0 }; m.x += u.wache.x; m.y += u.wache.y; m.n++; lagerSumme.set(u.heim, m); }
   const lagerMitte = (u) => { const m = lagerSumme.get(u.heim); return m ? { x: m.x / m.n, y: m.y / m.n } : u.wache; };
-  const feindeVon = (u) => a.einheiten.filter((v) => v.seite !== u.seite && v.lp > 0);
+  const feindeVon = (u) => a.einheiten.filter((v) => fraktion(v) !== fraktion(u) && v.lp > 0);
   for (const u of a.einheiten) {
     if (u.lp <= 0) continue;
     const d = einheitDef(E, u.typ);
@@ -231,7 +254,12 @@ function schritt(karte, z, D, E, themen, s, ev) {
         // Wächter verteidigen ihr Lager GEMEINSAM: jeder Eindringling im Lagerbereich (Leine) wird angegriffen,
         // nicht nur, wer in der eigenen Sichtweite steht – sonst ließen sie sich einzeln besiegen.
         if (u.wache) { if (dist(lagerMitte(u), v) > R.leine) continue; }
-        else if (dd > d.sicht) continue;
+        else if (dd > (d.stationaer ? d.reichweite + 0.35 : d.sicht)) {
+          // Alarm: eigene Einheiten ohne Befehl verteidigen dein Land – Eindringlinge in einem eigenen Gebiet
+          // werden bis 7 Felder Entfernung angegriffen (sonst sähe der Jarl am Langhaus beim Plündern zu)
+          const gi = karte.gebietVon[Math.floor(v.y) * karte.breite + Math.floor(v.x)];
+          if (!(u.seite === "spieler" && !u.ziel && !d.stationaer && dd <= 7 && gi >= 0 && z.besitz[karte.gebiete[gi].id] === "spieler")) continue;
+        }
         if (dd < bd) { bd = dd; best = v; }
       }
       feind = best;
@@ -260,7 +288,7 @@ function schritt(karte, z, D, E, themen, s, ev) {
         }
       } else {
         // Wächter verlassen ihr Lager nicht über die Leine hinaus
-        if (u.wache && dist(lagerMitte(u), feind) > R.leine) { feind = null; }
+        if (d.stationaer || (u.wache && dist(lagerMitte(u), feind) > R.leine)) { feind = null; }
         else { u.cd = Math.max(u.cd, 0.3); laufeZu(karte, themen, z, u, feind, s, d.tempo); }
       }
     }
@@ -272,7 +300,7 @@ function schritt(karte, z, D, E, themen, s, ev) {
           if (!(u.ziel.art === "gebiet" && u.ziel.gid && verteidiger(z, u.ziel.gid).length)) u.ziel = null;
           u.pose = "stehen";
         }
-      } else if (u.wache && dist(u, u.wache) > 0.3) {
+      } else if (u.wache && dist(u, u.wache) > 0.3 && !d.stationaer) {
         laufeZu(karte, themen, z, u, u.wache, s, d.tempo);
       } else { u.pose = "stehen"; u.pfad = []; }
     }
@@ -290,6 +318,7 @@ function schritt(karte, z, D, E, themen, s, ev) {
   const L = a.einheiten;
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
     const p = L[i], q = L[j];
+    if (istTurm(p) || istTurm(q)) continue;
     const dx = q.x - p.x, dy = q.y - p.y, dd = Math.hypot(dx, dy);
     if (dd >= 0.38 || dd < 1e-6) continue;
     const k = (0.38 - dd) / 2 / dd;
@@ -302,17 +331,47 @@ function schritt(karte, z, D, E, themen, s, ev) {
   for (const u of L) if (u.lp <= 0) {
     ev.push({ art: "tot", id: u.id, typ: u.typ, seite: u.seite, x: u.x, y: u.y, blick: u.blick });
     if (u.typ === "jarl") { a.jarlRueckkehr = einheitDef(E, "jarl").rueckkehr || 45; ev.push({ art: "jarlGefallen", rueckkehr: a.jarlRueckkehr }); }
+    if (u.turm && z.bebaut[u.turm.gid]?.[u.turm.nr]?.typ === "wachturm") { z.bebaut[u.turm.gid][u.turm.nr] = null; ev.push({ art: "turmZerstoert", gid: u.turm.gid, nr: u.turm.nr, x: u.x, y: u.y }); }
   }
   a.einheiten = L.filter((u) => u.lp > 0);
   for (const u of a.einheiten) if (u.ziel?.art === "angriff" && !a.einheiten.some((v) => v.id === u.ziel.id)) {
     u.ziel = u.ziel.gid && verteidiger(z, u.ziel.gid).length ? { art: "gebiet", gid: u.ziel.gid, x: u.x, y: u.y } : null;
   }
 
-  // Eroberung: alle Verteidiger besiegt → befreit; grenzt es an dein Land → gehört dir
+  // Eroberung durch den Spieler:
+  //  - Wächter-/Festungsgebiet (neutral): alle Verteidiger besiegt UND eine eigene Einheit steht darin → befreit;
+  //    grenzt es an dein Land → gehört dir. (Räumt die Gegner-KI ein Lager, bekommst DU es nicht geschenkt.)
+  //  - Gebiet der Gegner-KI (besitz "gegner"): keine Verteidiger mehr UND eine eigene Einheit steht darin → gehört dir
   for (const g of karte.gebiete) {
-    const e = g.eroberung;
-    if (!e || !(e.art === "waechter" || e.art === "angriff") || z.besitz[g.id] === "spieler") continue;
-    if (!a.befreit[g.id] && verteidiger(z, g.id).length === 0) { a.befreit[g.id] = true; ev.push({ art: "befreit", gid: g.id }); }
-    if (a.befreit[g.id] && grenztAnEigenes(karte, z, g.id)) { z.besitz[g.id] = "spieler"; ev.push({ art: "erobert", gid: g.id, name: g.name }); }
+    const e = g.eroberung, b = z.besitz[g.id];
+    if (b === "spieler" || b === "gesperrt" || e?.art === "story") continue;
+    const warWache = !!e && (e.art === "waechter" || e.art === "angriff");
+    const leer = verteidiger(z, g.id).length === 0;
+    const drin = leer && einheitenIm(karte, z, g.id, (u) => u.seite === "spieler" && !istTurm(u)).length > 0;
+    if (b !== "gegner" && warWache && leer && drin && !a.befreit[g.id]) { a.befreit[g.id] = true; ev.push({ art: "befreit", gid: g.id }); }
+    if (!leer || !grenztAnEigenes(karte, z, g.id)) continue;
+    if ((b === "gegner" && drin) || (b !== "gegner" && warWache && a.befreit[g.id])) {
+      z.besitz[g.id] = "spieler";
+      if (z.ki?.bebaut?.[g.id]) z.ki.bebaut[g.id] = z.ki.bebaut[g.id].map(() => null);   // Gebäude des Gegners zerstört
+      ev.push({ art: "erobert", gid: g.id, name: g.name });
+    }
+  }
+}
+
+// Turm-Einheiten mit den fertigen Wachtürmen des Spielers abgleichen
+function turmAbgleich(karte, z, E, a) {
+  const soll = new Map();
+  for (const g of karte.gebiete) {
+    if (z.besitz[g.id] !== "spieler") continue;
+    (z.bebaut[g.id] || []).forEach((b, nr) => {
+      if (b && b.typ === "wachturm" && b.stufe >= 1 && !b.bau && !b.abriss) soll.set(g.id + "/" + nr, { gid: g.id, nr, typ: b.stufe >= 2 ? "turm2" : "turm", p: g.bauplaetze[nr] });
+    });
+  }
+  const da = new Map(a.einheiten.filter(istTurm).map((u) => [u.turm.gid + "/" + u.turm.nr, u]));
+  a.einheiten = a.einheiten.filter((u) => !istTurm(u) || (soll.has(u.turm.gid + "/" + u.turm.nr) && soll.get(u.turm.gid + "/" + u.turm.nr).typ === u.typ));
+  for (const [k, t] of soll) {
+    const alt = da.get(k);
+    if (alt && alt.typ === t.typ) continue;
+    neueEinheit(a, E, t.typ, { x: t.p.x + 0.5, y: t.p.y + 0.5 }, { turm: { gid: t.gid, nr: t.nr } });
   }
 }

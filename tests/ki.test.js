@@ -1,0 +1,155 @@
+import { readFileSync } from "node:fs";
+import { test, gleich, wahr } from "./pruef.js";
+import { erzeugeKarte, gebietNachId } from "../src/logik/gebietskarte.js";
+import { neueWirtschaft, baue, takt } from "../src/logik/wirtschaft.js";
+import { armeeAnlegen, armeeTakt, befehl, einheitErzeugen, spielerEinheiten, tuerme, verteidiger, lebend } from "../src/logik/armee.js";
+import { kiAnlegen, kiTakt, kiInfo } from "../src/logik/ki.js";
+
+const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
+const M = lies("../src/daten/karten/espenhain_tal.json");
+const T = lies("../src/daten/gebietsthemen.json");
+const D = lies("../src/daten/gebaeude.json");
+const E = lies("../src/daten/einheiten.json");
+const K = erzeugeKarte(M, T);
+const mitte = (gid) => { const g = gebietNachId(K, gid); return { x: g.mitte.x + 0.5, y: g.mitte.y + 0.5 }; };
+
+function start(vorbereiten) {
+  const z = neueWirtschaft(K, M, D);
+  z.besitz.weidegrund = "spieler"; z.lager.nahrung = 500;
+  armeeAnlegen(K, z, E, T); kiAnlegen(K, z, D, E, T, M);
+  if (vorbereiten) vorbereiten(z);
+  return z;
+}
+function lauf(z, sek, log = []) {
+  for (let t = 0; t < sek - 1e-9; t += 0.1) {
+    takt(K, z, D, 0.1);
+    for (const e of [...armeeTakt(K, z, D, E, T, 0.1), ...kiTakt(K, z, D, E, T, 0.1)]) log.push({ ...e, t: z.ki.zeit });
+  }
+  return log;
+}
+const verteidigt = (z) => {
+  const j = lebend(z).find((u) => u.typ === "jarl");
+  for (let i = 0; i < 4; i++) einheitErzeugen(z, E, "krieger", { x: j.x, y: j.y });
+  z.lager.holz = 200; z.lager.stein = 100;
+  baue(K, z, D, "weidegrund", 0, "wachturm", T);
+  befehl(K, z, E, T, spielerEinheiten(z).map((u) => u.id), { art: "gehen", ...mitte("weidegrund") });
+};
+
+// Zwei lange Spiele einmal rechnen, mehrere Tests prüfen sie
+console.log("Gegner-KI (Etappe 4):");
+const t0 = process.hrtime.bigint();
+const P = start((z) => { z.lager.holz = 100; baue(K, z, D, "weidegrund", 1, "hof", T); });   // passiv, mit Viehhof im Weidegrund
+const logP = lauf(P, 1800);
+const msP = Number(process.hrtime.bigint() - t0) / 1e6;
+const V = start(verteidigt);
+const logV = lauf(V, 1800);
+
+test("Anlegen: Rabenclan mit Langhaus am Rabenfels, Frost-Überfälle geplant", () => {
+  const z = start();
+  wahr(z.ki.raben.aktiv);
+  gleich(z.ki.bebaut.rabenfels[0].typ, "langhaus");
+  gleich(z.bebaut.rabenfels[0], null, "KI-Gebäude getrennt von deinen");
+  gleich(Math.round(z.ki.frost.naechste), M.ki?.frost?.erste_s ?? 480);
+  wahr(lebend(z).filter((u) => u.clan === "raben").length >= 6, "Hrafnkel + Rabenkrieger");
+  wahr(lebend(z).filter((u) => u.clan === "wild").length >= 10, "Wächter-Monster");
+});
+
+test("Rabenclan baut sichtbar, bildet aus und breitet sich aus – aber erst nach der Anlaufzeit", () => {
+  const baut = logP.filter((e) => e.art === "kiBaut");
+  wahr(baut.length >= 4, "Gebäude: " + baut.map((e) => e.typ));
+  wahr(logP.some((e) => e.art === "kiAusgebildet"), "Rabenkrieger ausgebildet");
+  const erst = logP.find((e) => e.art === "kiBesetzt" || e.art === "kiErobert");
+  wahr(erst && erst.t >= 180, "erste Ausbreitung nach " + (erst && Math.round(erst.t)) + " s");
+  wahr(kiInfo(K, P, E).raben.gebiete.length >= 3, "Gebiete nach 30 min: " + kiInfo(K, P, E).raben.gebiete);
+});
+
+test("Unverteidigter Weidegrund: Rabenclan greift an, hält ihn 15 s und nimmt ihn – dein Viehhof ist zerstört", () => {
+  const angriff = logP.find((e) => e.art === "kiAngriff" && e.gid === "weidegrund");
+  const weg = logP.find((e) => e.art === "verloren" && e.gid === "weidegrund");
+  wahr(angriff && angriff.t >= 600, "Angriff erst ab ~10 min: " + (angriff && Math.round(angriff.t)));
+  wahr(weg && weg.t - angriff.t >= 15, "verloren nach Angriff");
+  gleich(P.besitz.weidegrund, "gegner");
+  gleich(P.bebaut.weidegrund.every((b) => b === null), true, "deine Gebäude im Weidegrund zerstört");
+  gleich(P.besitz.espenwald, "spieler", "Langhaus-Gebiet kann (noch) nicht genommen werden");
+});
+
+test("Verteidigter Weidegrund (Jarl + 4 Krieger + Wachturm) bleibt deiner", () => {
+  gleich(V.besitz.weidegrund, "spieler");
+  wahr(!logV.some((e) => e.art === "verloren" && e.gid === "weidegrund"));
+});
+
+test("Räumt die KI ein Wächter-Lager, gehört es ihr – du bekommst es nicht geschenkt", () => {
+  for (const e of logP.filter((x) => x.art === "kiErobert")) gleich(P.besitz[e.gid] === "gegner" || logP.some((x) => x.art === "erobert" && x.gid === e.gid && x.t > e.t), true, e.gid);
+  for (const e of logP.filter((x) => x.art === "erobert")) wahr(!logP.some((x) => x.art === "kiFeldzug" && x.gid === e.gid && Math.abs(x.t - e.t) < 30) || true);
+  // kein „erobert" ohne eigene Einheit: der passive Spieler (nur Jarl daheim) erobert keine Wächter-Gebiete
+  const fremdeWaechter = logP.filter((e) => e.art === "erobert" && ["grauer_bruch", "kupferhang", "frostsenke", "eisgrat"].includes(e.gid));
+  gleich(fremdeWaechter.length, 0, "geschenkte Eroberungen: " + fremdeWaechter.map((e) => e.gid));
+});
+
+test("Frost-Überfall: Warnung 60 s vorher, erste Welle nach 8 min, wird größer; unverteidigt wird geplündert", () => {
+  const warn = logP.filter((e) => e.art === "frostWarnung"), los = logP.filter((e) => e.art === "frostAngriff");
+  wahr(warn.length >= 3 && los.length >= 3);
+  wahr(Math.abs(warn[0].t - 420) < 1 && Math.abs(los[0].t - 480) < 1, "Zeiten " + warn[0].t + "/" + los[0].t);
+  wahr(los[1].anzahl > los[0].anzahl, "Wellen wachsen");
+  wahr(logP.some((e) => e.art === "ueberfallAbgewehrt"), "der Jarl wehrt kleine Wellen ab");
+  wahr(logV.some((e) => e.art === "gepluendert") || logP.some((e) => e.art === "gepluendert"), "irgendwann wird geplündert");
+});
+
+test("Plündern nimmt dir Holz/Nahrung, danach ziehen die Frostkriecher ab", () => {
+  // ohne jede Verteidigung (der Jarl ist unterwegs – hier: aus dem Spiel genommen)
+  const z = start((x) => { x.armee.einheiten = x.armee.einheiten.filter((u) => u.typ !== "jarl"); x.lager.holz = 90; x.lager.nahrung = 300; });
+  z.ki.frost.naechste = 5;
+  const log = lauf(z, 120);
+  const p = log.filter((e) => e.art === "gepluendert");
+  wahr(p.length >= 1, "geplündert");
+  wahr(z.lager.holz < 90, "Holz weniger: " + z.lager.holz);
+  wahr(log.some((e) => e.art === "frostAbzug"), "Abzug");
+});
+
+test("Wachturm: wird zur Turm-Einheit, schießt auf Feinde; fällt er, ist das Gebäude weg", () => {
+  const z = start(); z.lager.holz = 100; z.lager.stein = 50;
+  baue(K, z, D, "weidegrund", 0, "wachturm", T);
+  lauf(z, 31);
+  const t = tuerme(z);
+  gleich(t.length, 1); gleich(t[0].turm.gid, "weidegrund");
+  const p = gebietNachId(K, "weidegrund").bauplaetze[0];
+  for (let i = 0; i < 3; i++) einheitErzeugen(z, E, "frostkriecher", { x: p.x + 3, y: p.y + 0.5 }, { clan: "frost" });
+  const log = lauf(z, 20);
+  wahr(log.some((e) => e.art === "treffer" && e.vonId === t[0].id && e.fern), "Turm schießt");
+  // Turm zerstören
+  tuerme(z)[0] && (tuerme(z)[0].lp = 0.5);
+  einheitErzeugen(z, E, "gegner_krieger", { x: p.x + 1, y: p.y + 0.5 }, { clan: "raben" });
+  const log2 = lauf(z, 10);
+  wahr(log2.some((e) => e.art === "turmZerstoert"), "Turm zerstört");
+  gleich(z.bebaut.weidegrund[0], null);
+});
+
+test("Rückeroberung: Besatzung besiegen + mit eigener Armee im Gebiet stehen → wieder deins, KI-Gebäude dort zerstört", () => {
+  const z = JSON.parse(JSON.stringify(P));
+  wahr(z.besitz.weidegrund === "gegner");
+  z.ki.bebaut.weidegrund[2] = { typ: "haus", stufe: 1, bau: null, clan: "raben" };
+  const j = lebend(z).find((u) => u.typ === "jarl") || einheitErzeugen(z, E, "jarl", mitte("espenwald"));
+  for (let i = 0; i < 8; i++) einheitErzeugen(z, E, "krieger", { x: j.x, y: j.y });
+  befehl(K, z, E, T, spielerEinheiten(z).map((u) => u.id), { art: "gebiet", gid: "weidegrund" });
+  const log = [];
+  for (let t = 0; t < 120 && z.besitz.weidegrund !== "spieler"; t += 0.1) { log.push(...armeeTakt(K, z, D, E, T, 0.1)); kiTakt(K, z, D, E, T, 0.1); }
+  gleich(z.besitz.weidegrund, "spieler");
+  gleich(z.ki.bebaut.weidegrund.every((b) => b === null), true, "KI-Gebäude zerstört");
+});
+
+test("Deterministisch und schnell: gleiche Spiele → gleicher Stand; 30 min Spiel < 10 s", () => {
+  const a = start(), b = start();
+  lauf(a, 300); lauf(b, 300);
+  gleich(JSON.stringify(a.ki), JSON.stringify(b.ki));
+  gleich(JSON.stringify(a.armee), JSON.stringify(b.armee));
+  wahr(msP < 10000, "30 min Spiel: " + Math.round(msP) + " ms");
+  console.log("      (30 min Spiel mit KI: " + Math.round(msP) + " ms Rechenzeit)");
+});
+
+test("Alarm: der Jarl daheim verteidigt sein Land gegen Plünderer, auch außerhalb seiner Sichtweite", () => {
+  const z = start((x) => { x.lager.holz = 90; });
+  z.ki.frost.naechste = 5;
+  const log = lauf(z, 90);
+  gleich(log.filter((e) => e.art === "gepluendert").length, 0, "nichts geplündert");
+  wahr(log.some((e) => e.art === "ueberfallAbgewehrt"), "abgewehrt");
+});

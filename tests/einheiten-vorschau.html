@@ -15,10 +15,10 @@
 // Vorschau der Einheitengrafik: Zoom 4 (alle Typen x Posen), Kampf-Zeichen, Zoom 1,5 (dicht). Animiert.
 try {
   const E = await import("../src/darstellung/einheitengrafik.js");
-  const { zeichneEinheit, zeichneLebensbalken, zeichneAuswahlring, zeichneBefehlsmarker, zeichneTreffer, zeichneSchaden, zeichneFahne, einheitHoehe } = E;
+  const { zeichneEinheit, zeichneLebensbalken, zeichneAuswahlring, zeichneBefehlsmarker, zeichneTreffer, zeichneSchaden, zeichneFahne, einheitHoehe, zeichneWarnpfeil, zeichnePluendern } = E;
   const { zeichneSiedler } = await import("../src/darstellung/figurengrafik.js");
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const W = 1320, H = 2130;
+  const W = 1320, H = 2260;
   const cv = document.getElementById("cv");
   cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px";
   const ctx = cv.getContext("2d");
@@ -93,6 +93,25 @@ try {
       }
     }
     for (let i = 0; i < 4; i++) { const px = 560 + i * 60, py = y2 + 20; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); gras(z2, px, py); ctx.setTransform(z2 * dpr, 0, 0, z2 * dpr, px * dpr, py * dpr); zeichneSiedler(ctx, 0, 0, { pose: i % 2 ? "gehen" : "stehen", kleid: i, t: ms, blick: "rechts" }); }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // --- Etappe 4: Warnpfeile (Bildschirmkoordinaten, 4 Richtungen, je Art) und Plündern/Brand
+    const y3 = y2 + 8 * 46 + 30;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    beschrifte("Warnpfeile (Bildschirmkoordinaten): Frost oben, Rabenclan unten; Winkel rechts/unten/links/oben", 20, y3);
+    ctx.fillStyle = "#2c3a2a"; ctx.fillRect(20, y3 + 10, 640, 190);
+    const W4 = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+    W4.forEach((w, i) => {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      zeichneWarnpfeil(ctx, 90 + i * 150, y3 + 65, { art: "frost", winkel: w, text: "45 s", t: ms + i * 300 });
+      zeichneWarnpfeil(ctx, 90 + i * 150, y3 + 150, { art: "raben", winkel: w, text: "Raben 2:10", t: ms + i * 300 });
+    });
+    beschrifte("Plündern / Brand (p = 0, .25, .5, .75, .95 und laufend), Zoom 4", 700, y3);
+    for (let i = 0; i < 6; i++) {
+      const px = 740 + i * 100, py = y3 + 185, p = i < 5 ? [0, 0.25, 0.5, 0.75, 0.95][i] : (ms / 4000) % 1;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); gras(2, px, py);
+      ctx.setTransform(4 * dpr, 0, 0, 4 * dpr, px * dpr, py * dpr);
+      zeichnePluendern(ctx, 0, -8, p);
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   let t0 = performance.now();

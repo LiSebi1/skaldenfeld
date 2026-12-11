@@ -4,6 +4,8 @@
     "jarl":            { "name": "Jarl",               "seite": "spieler", "lp": 200, "angriff": 13, "ruestung": 3, "reichweite": 0.9, "tempo": 1.7, "takt": 1.1, "sicht": 3.5, "einzigartig": true, "rueckkehr": 45 },
     "krieger":         { "name": "Axtkrieger",         "seite": "spieler", "lp": 75, "angriff": 8, "ruestung": 2, "reichweite": 0.9, "tempo": 1.6, "takt": 1.2, "sicht": 3,   "kosten": { "holz": 20, "nahrung": 10 }, "ausbildung": 12, "halleStufe": 1 },
     "bogenschuetze":   { "name": "Bogenschütze",       "seite": "spieler", "lp": 45,  "angriff": 7,  "ruestung": 0, "reichweite": 3.5, "tempo": 1.6, "takt": 1.6, "sicht": 4,   "kosten": { "holz": 30 },                "ausbildung": 14, "halleStufe": 2 },
+    "turm":            { "name": "Wachturm",           "seite": "spieler", "lp": 300, "angriff": 8,  "ruestung": 4, "reichweite": 4.5, "tempo": 0,   "takt": 1.6, "sicht": 4.5, "stationaer": true },
+    "turm2":           { "name": "Wachturm (Stufe 2)", "seite": "spieler", "lp": 450, "angriff": 11, "ruestung": 5, "reichweite": 5,   "tempo": 0,   "takt": 1.4, "sicht": 5,   "stationaer": true },
     "gegner_jarl":     { "name": "Jarl Hrafnkel",      "seite": "gegner",  "lp": 300, "angriff": 16, "ruestung": 4, "reichweite": 0.9, "tempo": 1.6, "takt": 1.1, "sicht": 3.5 },
     "gegner_krieger":  { "name": "Rabenkrieger",       "seite": "gegner",  "lp": 95, "angriff": 10, "ruestung": 2, "reichweite": 0.9, "tempo": 1.6, "takt": 1.2, "sicht": 3 },
     "frostkriecher":   { "name": "Frostkriecher",      "seite": "gegner",  "lp": 45, "angriff": 8, "ruestung": 1, "reichweite": 0.8, "tempo": 1.4, "takt": 1.0, "sicht": 3 },

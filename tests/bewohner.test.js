@@ -291,3 +291,24 @@ test("Niemand läuft durch Gebäude (Lager, Hütten …) – Wege führen außen
   }
   gleich(drin, 0, "Figuren-Schritte in Gebäuden (von " + gesamt + ")");
 });
+
+test("Zwei Baustellen: die Bauarbeiter teilen sich auf – an jeder Baustelle einer, beide kommen voran", () => {
+  const { z, W } = start();
+  z.lager.holz = 200;
+  // 4 freie Siedler: eine Baustelle bekommt 2 Helfer; kommt eine zweite dazu, teilen sie sich auf
+  baue(K, z, D, "espenwald", 1, "haus", T);
+  lauf(z, W, 3);
+  gleich(W.figuren.filter((f) => f.job?.key === "espenwald/1").length, 2, "eine Baustelle: zwei Helfer");
+  baue(K, z, D, "espenwald", 2, "lager", T);
+  lauf(z, W, 2);
+  const a = W.figuren.filter((f) => f.job?.key === "espenwald/1").length, b = W.figuren.filter((f) => f.job?.key === "espenwald/2").length;
+  wahr(a >= 1 && b >= 1, "beide Baustellen besetzt: " + a + "/" + b);
+  // mit 4 Siedlern: je Baustelle 2 – bei nur 2 freien Siedlern je 1
+  z.siedler = 2; lauf(z, W, 2);
+  gleich([W.figuren.filter((f) => f.job?.key === "espenwald/1").length, W.figuren.filter((f) => f.job?.key === "espenwald/2").length], [1, 1], "aufgeteilt");
+  // beide kommen voran
+  const r1 = z.bebaut.espenwald[1].bau.rest, r2 = z.bebaut.espenwald[2].bau.rest;
+  for (let t = 0; t < 15; t += 0.1) { takt(K, z, D, 0.1, { bauAktiv: W.amBauen || new Set() }); bewohnerTakt(W, K, z, D, 0.1); }
+  wahr(z.bebaut.espenwald[1].bau?.rest < r1 || !z.bebaut.espenwald[1].bau, "Baustelle 1 kommt voran");
+  wahr(z.bebaut.espenwald[2].bau?.rest < r2 || !z.bebaut.espenwald[2].bau, "Baustelle 2 kommt voran");
+});

@@ -4,6 +4,32 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.5.0 — 11.12.2026
+Etappe 4: Gegner-KI – der Rabenclan baut, wächst, erobert und greift an; Frost-Überfälle.
+
+### Hinzugefügt
+- Rabenclan (Jarl Hrafnkel) mit eigener Wirtschaft: baut sichtbar auf seinen Bauplätzen (rote Rabenbanner), wächst, bildet Rabenkrieger aus, besetzt neutrale Gebiete und erobert Wächter-Gebiete selbst (ab Minute 3).
+- Angriffe auf deine Grenzgebiete (ab ~Minute 12, nur wenn er stärker ist als deine Verteidigung dort): hält er ein Gebiet 15 s ohne Gegenwehr, gehört es ihm, deine Gebäude dort sind zerstört. Das Langhaus-Gebiet kann er (noch) nicht nehmen. Rückeroberung: Besatzung besiegen und mit eigenen Einheiten im Gebiet stehen.
+- Frost-Überfälle: ab Minute 8 alle 5 Minuten, jede Welle größer; Warnung 60 s vorher (Warnleiste mit Countdown, Warnpfeil am Bildschirmrand); unverteidigt wird dein Lager geplündert.
+- Wachturm (2 Stufen): schießt selbstständig auf Feinde in Reichweite; fällt er, ist er zerstört.
+- Alarm: eigene Einheiten ohne Befehl verteidigen dein Land gegen Eindringlinge (bis 7 Felder).
+- Fraktionen (Spieler, Rabenclan, wilde Monster) – der Rabenclan kämpft auch gegen Wächter-Monster.
+- Oberfläche: Warnleiste, Meldungen, Rabenclan-Fenster (Besatzung, Gebäude, nächster Angriff), Wachturm-Fenster, „Gebiet wird gehalten“-Anzeige, Rabenclan-Abzeichen.
+- Steinmetze bauen an verschiedenen Brocken gleichzeitig ab; Bauarbeiter teilen sich auf mehrere Baustellen auf.
+
+### Bugs
+- Nach „Neu“ schienen keine Bürger da: der Jarl stand genau auf dem Lagerfeuer und verdeckte die Siedler – eigener Sammelplatz neben dem Langhaus.
+- Räumte jemand anderes ein Wächter-Lager, bekam der Spieler es geschenkt – jetzt nur mit eigenen Einheiten im Gebiet.
+- Frost-Überfälle starben beim Erscheinen in der Frostsenke (Frost gegen Frost) – Überfälle gehören zur Monster-Fraktion.
+- Eine Frost-Welle konnte ewig hängen – Zeitlimit für Überfälle.
+- Bei zwei Baustellen standen zwei Helfer an einer, die andere wartete.
+- Am Handy verdeckten bis zu vier Meldungen die Karte – höchstens 2, kompakter.
+
+### Getestet
+- `npm test`: 214 bestanden (neu: Gegner-KI mit zwei 30-Minuten-Spielen – passiv/verteidigt –, Anlaufzeit, Angriff/Verlust, Rückeroberung, Frost-Warnung/Plündern/Alarm, Wachturm, Determinismus; Steinmetz-Parallelabbau; Bau-Aufteilung).
+- 30-Minuten-Simulationen: passiv verliert der Spieler den Weidegrund nach ~13 min; verteidigt (Jarl + 4 Krieger + Wachturm) greift der Rabenclan dort nicht an.
+- Browser: iPhone 13 (WebKit) und Desktop – Warnleiste mit Countdown, Rabenclan-Fenster mit Besatzung, Wachturm-Einheit, Rabenfels mit KI-Gebäuden; Prüfseite ohne Fehler.
+
 ## 0.4.1 — 11.12.2026
 Gegner deutlich stärker: Der Jarl allein kann kein ⚔️-Gebiet mehr erobern.
 

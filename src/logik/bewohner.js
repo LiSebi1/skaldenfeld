@@ -14,7 +14,7 @@
 
 import { BODEN } from "./gebietskarte.js";
 import { alleGebaeude, stufeDef, gebaeudeDef, lagerVoll } from "./wirtschaft.js";
-import { naechsterBrocken } from "./vorkommen.js";
+import { aktiveBrocken } from "./vorkommen.js";
 
 export const TEMPO = 1.8;           // Kacheln je Sekunde (Siedler)
 export const REH_TEMPO = 1.5;
@@ -234,19 +234,31 @@ function sync(W, karte, z, D) {
     if (!s || s.art !== f.job.art || n >= s.n) { if (f.job) entlassen(W, f); continue; }
     ist.set(f.job.key, n + 1);
   }
-  for (const [key, s] of soll) {
+  // Baustellen (Bau/Abriss) gerecht verteilen: erst jede Baustelle EIN Bauarbeiter, dann erst der zweite.
+  // Steht irgendwo eine Baustelle ohne Arbeiter, gibt eine doppelt besetzte einen ab.
+  const bauKeys = [...soll].filter(([, s]) => s.art === "bauen").map(([k]) => k);
+  for (const leer of bauKeys.filter((k) => !(ist.get(k) > 0))) {
+    const voll = bauKeys.find((k) => (ist.get(k) || 0) >= 2);
+    if (!voll || W.figuren.some((f) => !f.job)) break;   // freie Siedler gibt es noch → kein Umsetzen nötig
+    const f = W.figuren.filter((q) => q.job?.key === voll).pop();
+    entlassen(W, f); ist.set(voll, ist.get(voll) - 1);
+  }
+  const zuteilen = (key, s, bis) => {
     let n = ist.get(key) || 0;
-    if (n >= s.n) continue;
+    if (n >= bis) return;
     const ort = W._orte.get(key);
     // nächste untätige Figuren nehmen
     const frei = W.figuren.filter((f) => !f.job).sort((a, b) => Math.hypot(a.x - ort.tuer.x, a.y - ort.tuer.y) - Math.hypot(b.x - ort.tuer.x, b.y - ort.tuer.y) || a.id - b.id);
     for (const f of frei) {
-      if (n >= s.n) break;
+      if (n >= bis) break;
       f.job = { key, art: s.art, typ: s.typ }; n++;
       unterbrechen(f);   // sofort loslaufen – nicht erst fertig sitzen
     }
     ist.set(key, n);
-  }
+  };
+  for (const [key, s] of soll) if (s.art !== "bauen") zuteilen(key, s, s.n);               // zuerst: Arbeitsplätze laut Wirtschaft
+  for (const [key, s] of soll) if (s.art === "bauen") zuteilen(key, s, Math.min(1, s.n));   // dann: je Baustelle EIN Bauarbeiter
+  for (const [key, s] of soll) if (s.art === "bauen") zuteilen(key, s, s.n);               // dann erst: weitere Bauarbeiter
   // Holzfäller-Wälder und Jagdgründe
   for (const b of geb) {
     if (b.g.stufe < 1) continue;
@@ -492,7 +504,10 @@ function jaeger(W, karte, f, ort) {
 function brockenHacken(W, karte, z, f, ort) {
   const gid = f.job.key.split("/")[0];
   const ids = f.job.art === "mine" ? ["kupfererz", "zinnerz", "eisenerz", "gluterz"] : ["stein"];
-  const b = naechsterBrocken(karte, z, gid, ids);
+  // jeder Arbeiter an SEINEM Brocken (nur wenn weniger Brocken als Arbeiter übrig sind, teilen sie sich einen)
+  const akt = aktiveBrocken(karte, z, gid, ids);
+  const kollegen = W.figuren.filter((q) => q.job?.key === f.job.key);
+  const b = akt.length ? akt[Math.max(0, kollegen.indexOf(f)) % akt.length] : null;
   if (!b) return amOrt(W, karte, f, ort.tuer, () => warte(f, 4, "stehen", ort.p));
   // nächstgelegener begehbarer Platz am Brocken (um Brocken liegt oft Fels – daher bis 3 Felder suchen)
   const stand = sucheKachel(W, karte, b.x + 0.5, b.y + 0.5, 3, (x, y) => !(x === b.x && y === b.y));

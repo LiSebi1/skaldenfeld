@@ -8,6 +8,7 @@ import { neueBewohner, bewohnerTakt } from "../logik/bewohner.js";
 import { GebietskarteAnsicht, gebietsArt } from "./gebietskarte.js";
 import { standortTipp, platzKurzinfo } from "../logik/standort.js";
 import * as A from "../logik/armee.js";
+import * as KI from "../logik/ki.js";
 import { VERSION } from "../version.js";
 
 function fehler(text) {
@@ -61,6 +62,7 @@ async function start() {
   const speichere = () => { try { localStorage.setItem(SPEICHER, W.speichern(zustand)); } catch (_) { /* privater Modus o. ä. */ } };
   let zustand = ladeStand() || neuerStand();
   A.armeeAnlegen(karte, zustand, E, themen);   // auch für alte Spielstände ohne Armee
+  KI.kiAnlegen(karte, zustand, D, E, themen, def);   // Gegner-KI (Etappe 4), ebenfalls für alte Spielstände
   // Sichtbare Bewohner: nur Darstellung, wird NICHT gespeichert (Figuren starten nach dem Laden an ihren Häusern)
   let bew = neueBewohner(karte, themen, karte.saat);
 
@@ -72,19 +74,25 @@ async function start() {
   const besitzText = (g) => {
     const b = zustand.besitz[g.id];
     if (b === "spieler") return ["Dein Gebiet", "spieler"];
-    if (b === "gegner") return ["Feindlich – " + ((g.bonus?.text || "").match(/Jarl \S+/)?.[0] || "Jarl"), "gegner"];
+    if (b === "gegner") return ["Feindlich – " + ((g.bonus?.text || "").match(/Jarl \S+/)?.[0] || "Rabenclan"), "gegner"];
     if (b === "gesperrt") return ["Versiegelt", "gesperrt"];
     return ["Neutral", "neutral"];
   };
 
   // ---------- Meldungen ----------
   const toastBox = document.getElementById("toasts");
-  function toast(text, warn) {
+  function toast(text, warn, lang) {
     for (const t of toastBox.children) if (t.textContent === text) return;
-    while (toastBox.children.length >= 3) toastBox.firstChild.remove();
-    const t = el("div", { class: "toast" + (warn ? " warn" : ""), role: "status" }, text);
+    // Handy: höchstens 2 Meldungen gleichzeitig (sonst verdecken sie die Karte), Desktop 3.
+    // Wichtige (lang) Meldungen bleiben – zuerst fliegen die älteren unwichtigen raus.
+    const max = window.matchMedia("(max-width: 599px)").matches ? 2 : 3;
+    while (toastBox.children.length >= max) {
+      const alt = [...toastBox.children].find((c) => !c.classList.contains("lang")) || toastBox.firstChild;
+      alt.remove();
+    }
+    const t = el("div", { class: "toast" + (warn ? " warn" : "") + (lang ? " lang" : ""), role: "status" }, text);
     toastBox.append(t);
-    setTimeout(() => t.remove(), 2800);
+    setTimeout(() => t.remove(), lang ? 6500 : 2800);
   }
 
   // ---------- Ereignisse erkennen (für Meldungen) ----------
@@ -233,7 +241,9 @@ async function start() {
     teile.push(abschnitt("Besitz", el("span", { class: "badge " + bk }, (ga ? ga.icon + " " : "") + (ga && ga.art !== "eigen" ? ga.text + " – " : "") + bt),
       grenztAnEigenes(karte, zustand, g.id) ? el("div", { class: "nachbar" }, "➜ grenzt an dein Gebiet") : null));
     const e = g.eroberung;
-    if (!eigen && e) {
+    const rabe = zustand.besitz[g.id] === "gegner";
+    if (rabe) teile.push(...rabenGebietAbschnitte(g));
+    else if (!eigen && e) {
       if (e.art === "besetzen") {
         const p = W.kannBesetzen(karte, zustand, g.id, themen);
         teile.push(abschnitt("Besetzen", chipsVon(e.kosten, p.fehlt),
@@ -265,7 +275,39 @@ async function start() {
     if (g.bonus?.text) teile.push(abschnitt("Bonus", el("span", {}, g.bonus.text)));
     if (!eigen) teile.push(abschnitt("Bauplätze", el("div", { class: "zeile" }, el("span", {}, "frei / gesamt"), el("b", {}, frei + " / " + gesamt))));
     teile.push(el("button", { class: "knopf sek", type: "button", onclick: () => ansicht.hinzoomen(g.id) }, "🔍 Hinzoomen"));
-    return [kopf(g.themaDef.icon, g.name, g.themaDef.name), el("div", { class: "inhalt" }, teile)];
+    return [kopf(g.themaDef.icon, g.name, g.themaDef.name + (rabe ? " · 🏴 Rabenclan" : "")), el("div", { class: "inhalt" }, teile)];
+  }
+
+  // Gebiet des Rabenclans: Besatzung, Gebäude, Angriffsknopf (+ beim Rabenfels der Clan-Überblick)
+  function rabenGebietAbschnitte(g) {
+    const out = [];
+    const sie = new Map();
+    for (const u of A.verteidiger(zustand, g.id)) sie.set(u.id, u);
+    for (const u of A.einheitenIm(karte, zustand, g.id, (x) => x.clan === "raben" && x.lp > 0)) sie.set(u.id, u);
+    const vt = [...sie.values()], meine = A.spielerEinheiten(zustand);
+    out.push(abschnitt("Besatzung",
+      vt.length
+        ? el("div", { class: "liste1" }, vt.map((u) => { const d = E.einheiten[u.typ];
+            return el("div", { class: "vert" }, el("span", {}, einheitIcon(u.typ) + " " + (d?.name || gegnerName(u.typ))),
+              dyn("b", {}, "❤ " + Math.max(1, Math.ceil(u.lp)) + "/" + (d?.lp ?? "?"))); }))
+        : el("span", { class: "dim" }, "Niemand – das Gebiet ist unverteidigt."),
+      el("button", { class: "knopf", type: "button", disabled: !meine.length, onclick: () => schickeArmee(g) }, "⚔️ Armee hinschicken"),
+      meine.length ? null : el("div", { class: "warn kl" }, "Keine Einheiten verfügbar")));
+    const bau = (zustand.ki?.bebaut?.[g.id] || []).map((b) => b && D.gebaeude[b.typ] ? { d: D.gebaeude[b.typ], b } : null).filter(Boolean);
+    if (bau.length) out.push(abschnitt("Gebäude des Rabenclans",
+      el("div", { class: "liste1" }, bau.map(({ d, b }) => el("div", { class: "vert" }, el("span", {}, d.icon + " " + d.name), el("span", { class: "dim kl" }, b.bau ? "im Bau" : "Stufe " + (b.stufe || 1)))))));
+    out.push(el("div", { class: "hinweis" }, "Besiege die Besatzung und stelle eigene Einheiten ins Gebiet, um es zu erobern."));
+    const info = zustand.ki ? KI.kiInfo(karte, zustand, E) : null;
+    if (info && g.id === zustand.ki.raben.heim) {
+      const r = info.raben;
+      out.push(abschnitt("🏴 Rabenclan",
+        el("div", { class: "zeile" }, el("span", {}, "Gebiete"), dyn("b", {}, String(r.gebiete.length))),
+        el("div", { class: "zeile" }, el("span", {}, "Krieger (Heer / gesamt)"), dyn("b", {}, r.heer + " / " + r.krieger)),
+        el("div", { class: "zeile" }, el("span", {}, "Bevölkerung"), dyn("b", {}, String(r.bevoelkerung))),
+        r.besiegt ? el("div", { class: "gut kl" }, "👑 Der Rabenclan ist besiegt.")
+          : el("div", { class: "dim kl" }, "Nächster Angriff frühestens in ", dyn("b", {}, dauer(r.naechsterAngriffIn)))));
+    }
+    return out;
   }
 
   function besetze(g) {
@@ -430,6 +472,15 @@ async function start() {
         el("div", { class: "dim kl" }, frei > 0 ? frei + " freie Siedler" : "Keine freien Siedler")));
     }
     if (gb.typ === "kriegerhalle" && gb.stufe >= 1 && !i.abriss) teile.push(...hallenAbschnitte(g, p, gb));
+    if (gb.typ === "wachturm" && gb.stufe >= 1 && !gb.bau && !i.abriss) {
+      const tu = A.tuerme(zustand).find((u) => u.turm && u.turm.gid === g.id && u.turm.nr === p.nr);
+      const td = E.einheiten[gb.stufe >= 2 ? "turm2" : "turm"];
+      teile.push(abschnitt("Verteidigung",
+        tu ? el("div", { class: "vert" }, el("span", {}, "🛡 Lebenspunkte"), dyn("b", {}, "❤ " + Math.max(1, Math.ceil(tu.lp)) + "/" + (td?.lp ?? "?"))) : el("div", { class: "dim kl" }, "Der Turm wird besetzt …"),
+        td ? el("div", { class: "zeile" }, el("span", {}, "🎯 Reichweite"), el("b", {}, eine(td.reichweite) + " Kacheln")) : null,
+        td ? el("div", { class: "zeile" }, el("span", {}, "⚔ Schaden"), el("b", {}, String(td.angriff))) : null,
+        el("div", { class: "hinweis" }, "Schießt selbstständig auf Feinde in Reichweite.")));
+    }
     const stat = !i.abriss && bew && bew.status && bew.status.get(g.id + "/" + p.nr);   // Arbeit ruht (Lager voll / Vorrat erschöpft); beim Abriss nicht
     if (stat && !i.bau && stat.art === "leer") {
       teile.push(el("div", { class: "warn" }, "💤 Niemand arbeitet hier – mit + Siedler zuteilen."));
@@ -555,11 +606,46 @@ async function start() {
     const inh = info.querySelector(".inhalt"); if (inh) inh.scrollTop = 0;
   }
 
+  // ---------- Warnleiste (Frost, Rabenclan, Gebiet wird gehalten) ----------
+  const warnBox = document.getElementById("warnungen");
+  let warnSig = "";
+  const gebMitte = (gid) => { const g = karte.gebiete.find((x) => x.id === gid); return g ? { x: g.mitte.x + 0.5, y: g.mitte.y + 0.5 } : null; };
+  function warnungen() {
+    const info = zustand.ki ? KI.kiInfo(karte, zustand, E) : null;
+    const zeilen = [], punkte = [];   // zeilen: { text, ziel, frost }
+    if (info) {
+      const f = info.frost;
+      if (f.laeuft && f.ziel) {
+        zeilen.push({ text: "❄️ Frostkriecher in " + gebName(f.ziel) + "!", ziel: f.ziel, frost: true });
+        const m = gebMitte(f.ziel); if (m) punkte.push({ art: "frost", x: m.x, y: m.y, text: "Frostkriecher" });
+      } else if (f.plan) {
+        zeilen.push({ text: "❄️ Frost-Überfall in " + f.naechsteIn + " s → " + gebName(f.plan.ziel), ziel: f.plan.ziel, frost: true });
+        punkte.push({ art: "frost", x: f.plan.spawn.x, y: f.plan.spawn.y, text: "Frost-Überfall in " + f.naechsteIn + " s" });
+      }
+      const fz = info.raben.feldzug;
+      if (fz && fz.art === "angriff") {
+        zeilen.push({ text: "⚔️ Rabenclan greift " + gebName(fz.gid) + " an", ziel: fz.gid });
+        const m = gebMitte(fz.gid); if (m) punkte.push({ art: "raben", x: m.x, y: m.y, text: "Rabenclan" });
+      }
+      const hs = zustand.ki.raben.cfg.halten_s;
+      for (const [gid, t] of Object.entries(info.halten)) {
+        const rest = Math.max(0, Math.ceil(hs - t));
+        zeilen.push({ text: "⚠ " + gebName(gid) + " wird gehalten: " + rest + " s bis verloren", ziel: gid });
+      }
+    }
+    const sig = zeilen.map((q) => q.text).join("|");
+    if (sig === warnSig) return;
+    warnSig = sig;
+    warnBox.replaceChildren(...zeilen.map((q) => el("button", { class: "wz" + (q.frost ? " frost" : ""), type: "button", onclick: () => ansicht.hinzoomen(q.ziel) }, q.text)));
+    ansicht.setzeWarnungen?.(punkte);
+  }
+
   // ---------- Hauptanzeige aktualisieren ----------
   let bauSig = "";
   function aktualisiere(hart) {
     ereignisse();
     leiste();
+    warnungen();
     armeeAnzeige?.();
     zeigePanel(!!hart);
     const sig = W.alleGebaeude(zustand).map(({ gid, nr, g }) => gid + nr + g.typ + g.stufe + (g.arbeiter > 0 ? "a" : "") + (g.bau ? "b" + g.bau.ziel : "") + (g.abriss ? "x" : "")).join("|");
@@ -590,12 +676,26 @@ async function start() {
   // ---------- Armee: Takt, Meldungen, Befehlsmodus ----------
   ansicht.setzeArmee?.(zustand.armee, E);
   let armeeRest = 0;
+  let pluenderT = 0;
+  const gebName = (gid) => karte.gebiete.find((x) => x.id === gid)?.name || gid;
   function armeeEreignisse(ev) {
     if (!ev.length) return;
     ansicht.ereignisse?.(ev);
     let neuZeichnen = false;
     for (const e of ev) {
-      if (e.art === "ausgebildet") toast((E.einheiten[e.typ]?.name || e.typ) + " ist bereit");
+      if (e.art === "kiAngriff") toast("⚔️ Der Rabenclan greift " + e.name + " an!", true, true);
+      else if (e.art === "verloren") { toast("🏴 " + e.name + " verloren – deine Gebäude dort sind zerstört", true, true); neuZeichnen = true; }
+      else if (e.art === "kiBesetzt") { toast("🏴 Rabenclan besetzt " + e.name); neuZeichnen = true; }
+      else if (e.art === "kiErobert") { toast("🏴 Rabenclan erobert " + e.name); neuZeichnen = true; }
+      else if (e.art === "kiRueckzug") { if (e.grund === "geschlagen") toast("Der Rabenclan zieht sich zurück"); }
+      else if (e.art === "kiBesiegt") { toast("👑 Der Rabenclan ist besiegt!", false, true); neuZeichnen = true; }
+      else if (e.art === "frostWarnung") toast("❄️ Frost-Überfall in " + e.sekunden + " s – Ziel: " + e.zielName + " (" + e.anzahl + " Frostkriecher)", true, true);
+      else if (e.art === "frostAngriff") toast("❄️ Frostkriecher greifen " + e.zielName + " an!", true, true);
+      else if (e.art === "gepluendert") { const t = performance.now(); if (t - pluenderT >= 5000) { pluenderT = t; toast("💰 Geplündert: −" + e.menge, true); } }
+      else if (e.art === "ueberfallAbgewehrt") toast("❄️ Überfall abgewehrt!", false, true);
+      else if (e.art === "frostAbzug") toast("❄️ Die Frostkriecher ziehen mit Beute ab (−" + e.beute + ")", true);
+      else if (e.art === "turmZerstoert") { toast("🗼 Wachturm zerstört", true); neuZeichnen = true; }
+      else if (e.art === "ausgebildet") toast((E.einheiten[e.typ]?.name || e.typ) + " ist bereit");
       else if (e.art === "jarlGefallen") toast("Der Jarl ist gefallen – er kehrt in " + Math.round(e.rueckkehr) + " s zurück", true);
       else if (e.art === "jarlZurueck") toast("Der Jarl ist zurück");
       else if (e.art === "erobert") { toast("⚔️ " + e.name + " erobert!"); neuZeichnen = true; }
@@ -610,7 +710,9 @@ async function start() {
   // Armee rechnet (wie die Bewohner) je Bild mit; ohne Bild im 250-ms-Takt. sek = Spielzeit.
   function armeeSchritt(sek) {
     if (!(sek > 0)) return;
-    armeeEreignisse(A.armeeTakt(karte, zustand, D, E, themen, sek));
+    const ev = A.armeeTakt(karte, zustand, D, E, themen, sek);
+    const kev = KI.kiTakt(karte, zustand, D, E, themen, sek);
+    armeeEreignisse(kev.length ? ev.concat(kev) : ev);
   }
 
   const armeeBox = document.getElementById("armee"), armeeKnopf = document.getElementById("b-armee");
@@ -671,6 +773,7 @@ async function start() {
   }
   function armeeNeu() {
     A.armeeAnlegen(karte, zustand, E, themen);
+    KI.kiAnlegen(karte, zustand, D, E, themen, def);
     ansicht.setzeArmee?.(zustand.armee, E);
     endeBefehlsmodus();
   }
@@ -706,7 +809,7 @@ async function start() {
     ansicht.setzeZustand(zustand);
     neueBew();
     ansicht.startansicht(true);
-    merkeAlles(); resSig = ""; bauSig = "";
+    merkeAlles(); resSig = ""; bauSig = ""; warnSig = "";
     speichere();
     aktualisiere(true);
     toast("Mission neu gestartet");
@@ -735,10 +838,11 @@ async function start() {
   window.heerfahrt = {   // für Tests/Konsole
     karte, ansicht, daten: D, zustand: () => zustand,
     bewohner: () => bew,
-    setzeZustand: (z) => { zustand = z; armeeNeu(); ansicht.setzeZustand(z); neueBew(); merkeAlles(); resSig = ""; bauSig = ""; aktualisiere(true); },
+    setzeZustand: (z) => { zustand = z; armeeNeu(); ansicht.setzeZustand(z); neueBew(); merkeAlles(); resSig = ""; bauSig = ""; warnSig = ""; aktualisiere(true); },
     tempo: (n) => setzeTempo(Number(n) || 0),
-    vorspulen: (sek) => { W.takt(karte, zustand, D, sek); for (let r = sek; r > 1e-9; r -= 5) armeeSchritt(Math.min(5, r)); aktualisiere(true); },
+    vorspulen: (sek) => { W.takt(karte, zustand, D, sek); for (let r = sek; r > 1e-9; r -= 5) armeeSchritt(Math.min(5, r)); aktualisiere(true); },   // armeeSchritt rechnet die KI mit
     armee: () => zustand.armee, E,
+    ki: () => zustand.ki, kiInfo: () => KI.kiInfo(karte, zustand, E),
     befehl: (ids, ziel) => A.befehl(karte, zustand, E, themen, ids, ziel),
     ausbilden: (gid, nr, typ) => { const r = A.ausbilden(zustand, D, E, gid, nr, typ, themen); aktualisiere(true); return r; },
     neu: neustart,

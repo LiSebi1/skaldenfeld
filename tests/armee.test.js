@@ -198,3 +198,12 @@ test("Angriff auf EINEN Lager-Verteidiger räumt das ganze Lager (auch Wächter 
   gleich(verteidiger(z, "grauer_bruch").length, 0, "alle Verteidiger besiegt");
   gleich(z.besitz.grauer_bruch, "spieler");
 });
+
+test("Jarl erscheint NEBEN dem Langhaus – nicht auf dem Lagerfeuer der Siedler", () => {
+  const z = start();
+  const lh = gebietNachId(K, "espenwald").bauplaetze[0];
+  const j = jarl(z);
+  const kachel = [Math.floor(j.x), Math.floor(j.y)];
+  for (const [dx, dy] of [[1, 1], [1, 0], [0, 1], [0, 0]]) wahr(!(kachel[0] === lh.x + dx && kachel[1] === lh.y + dy), "Jarl auf Feuer/Tür/Haus: " + kachel);
+  wahr(Math.hypot(j.x - lh.x - 0.5, j.y - lh.y - 0.5) < 3.6, "trotzdem nahe am Langhaus");
+});

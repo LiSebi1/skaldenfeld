@@ -69,12 +69,26 @@
   .res .rc .frei{color:var(--gold)}
   @keyframes blink{from{box-shadow:0 4px 12px rgba(0,0,0,.45)}to{box-shadow:0 0 14px rgba(200,80,60,.8)}}
 
+  /* Warnleiste (Gefahren: Frost, Rabenclan, Gebiet wird gehalten) */
+  .warnungen{flex-basis:100%;display:flex;flex-direction:column;align-items:flex-start;gap:4px;pointer-events:none !important;max-width:100%}
+  .warnungen:empty{display:none}
+  .warnungen .wz{pointer-events:auto;max-width:100%;min-height:34px;padding:5px 11px;text-align:left;cursor:pointer;
+    font:800 12.5px/1.25 'Nunito',sans-serif;color:#ffd9d2;background:rgba(58,22,18,.93);border:2px solid var(--rot);border-radius:10px;
+    box-shadow:0 4px 12px rgba(0,0,0,.5)}
+  .warnungen .wz.frost{color:#d6ecfa;background:rgba(20,38,52,.93);border-color:var(--frost)}
+  .warnungen .wz:active{filter:brightness(1.25)}
+  .toasts .toast.lang{animation-duration:6.5s}
+
   /* Meldungen */
   .toasts{flex-basis:100%;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none !important}
   .toast{padding:8px 13px;border-radius:10px;font-size:13.5px;font-weight:800;color:var(--text);
     background:rgba(20,15,11,.92);border:2px solid var(--gold);box-shadow:0 4px 14px rgba(0,0,0,.5);animation:toast 2.8s forwards}
   .toast.warn{border-color:var(--rot);color:#ffd9d2}
   @keyframes toast{0%{opacity:0;transform:translateY(-6px)}8%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+  @media (max-width:599px){
+    .toasts{gap:4px}
+    .toast{padding:5px 10px;font-size:12px;border-width:1.5px;border-radius:8px;max-width:calc(100vw - 32px)}
+  }
 
   /* Tempo */
   .tempo{position:fixed;z-index:12;display:flex;gap:6px;left:calc(10px + var(--sal));bottom:calc(16px + var(--sab));transition:bottom .25s ease}
@@ -222,12 +236,13 @@
     <div class="ic">⚔️</div>
     <div>
       <h1 id="missionsname">Espenhain-Tal</h1>
-      <div class="sub">Etappe 3 – Kampf · <span id="version"></span></div>
+      <div class="sub">Etappe 4 – Gegner · <span id="version"></span></div>
     </div>
     <a href="index.html">← Zum Spiel</a>
     <button id="b-neu" class="neu" type="button" aria-label="Mission neu starten" title="Mission neu starten">↻ Neu</button>
   </div>
   <div id="res" class="res" aria-label="Vorräte"></div>
+  <div id="warnungen" class="warnungen" aria-live="polite"></div>
   <div id="toasts" class="toasts" aria-live="polite"></div>
 </div>
 
