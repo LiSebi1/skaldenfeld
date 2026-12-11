@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.5.10 — 11.12.2026
+Seitenfenster friert nicht mehr ein – es zeigte z. B. „Weidegrund neutral“, während der Rabenclan ihn eroberte.
+
+### Hinzugefügt
+- keine neuen Funktionen
+
+### Bugs
+- Das Gebiets-/Gebäudefenster wird nicht neu geschrieben, solange ein Finger oder die Maus darauf drückt. Ging das Loslassen verloren (aus dem Fenster gezogen, App-Wechsel, Screenshot), blieb es dauerhaft auf dem alten Stand – etwa „Weidegrund: Neutral – Besetzen“, obwohl er dir gehörte und der Rabenclan ihn gerade eroberte. Jetzt höchstens 1,5 s Sperre; Loslassen außerhalb, Fensterwechsel und App-Wechsel heben sie ebenfalls auf.
+- Nur Frontend: Seite neu laden genügt.
+
+### Getestet
+- Alle 237 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright, Desktop Chromium und iPhone 13 WebKit): Fenster gedrückt, Loslassen „verloren“, Weidegrund geht an den Rabenclan → nach 2,5 s zeigt das Fenster „Rabenclan“; mit dem alten Stand blieb es auf „Neutral“ (Fehler nachgestellt).
+- Raben-Angriff auf den Weidegrund live nachgestellt (Tempo 4): Angriff, Zähler 30 s, Übernahme – funktioniert; keine Seitenfehler.
+
 ## 0.5.9 — 11.12.2026
 Der Rabenclan bebaut jetzt auch eroberte und besetzte Gebiete.
 

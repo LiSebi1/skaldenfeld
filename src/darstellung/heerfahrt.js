@@ -162,7 +162,7 @@ async function start() {
   let aktuell = null;             // { typ, gebiet, platz }
   let panelSchluessel = "", panelSig = "";
   let bestaetigung = null;        // { key, t } für „zweiter Tipp“
-  let gedrueckt = false;          // Finger/Maus gerade auf dem Fenster -> nicht neu schreiben
+  let gedrueckt = false, gedruecktSeit = 0;   // Finger/Maus gerade auf dem Fenster -> nicht neu schreiben (höchstens 1,5 s)
   const BEST_MS = 3000;
   const bestaetigt = (key) => bestaetigung && bestaetigung.key === key && performance.now() - bestaetigung.t < BEST_MS;
 
@@ -623,7 +623,8 @@ async function start() {
 
   function zeigePanel(erzwingen) {
     if (!aktuell) return;
-    if (gedrueckt && !erzwingen) return;
+    if (gedrueckt && !erzwingen && performance.now() - gedruecktSeit < 1500) return;
+    gedrueckt = false;
     const teile = baueInhalt();
     const tmp = el("div", {}, ...teile);
     const klon = tmp.cloneNode(true);
@@ -731,8 +732,10 @@ async function start() {
   document.getElementById("b-rein").onclick = () => ansicht.zoomRein();
   document.getElementById("b-raus").onclick = () => ansicht.zoomRaus();
   document.getElementById("b-uebersicht").onclick = () => ansicht.uebersicht();
-  info.addEventListener("pointerdown", () => { gedrueckt = true; }, true);
-  for (const ev of ["pointerup", "pointercancel"]) window.addEventListener(ev, () => { gedrueckt = false; }, true);
+  info.addEventListener("pointerdown", () => { gedrueckt = true; gedruecktSeit = performance.now(); }, true);
+  // Loslassen kann verloren gehen (aus dem Fenster gezogen, App-Wechsel, Screenshot) – dann nicht ewig einfrieren
+  for (const ev of ["pointerup", "pointercancel", "blur"]) window.addEventListener(ev, () => { gedrueckt = false; }, true);
+  document.addEventListener("visibilitychange", () => { gedrueckt = false; });
 
   // ---------- Armee: Takt, Meldungen, Befehlsmodus ----------
   ansicht.setzeArmee?.(zustand.armee, E);
