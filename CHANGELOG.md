@@ -4,6 +4,20 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.6.8 — 11.12.2026
+Kampagnenkarte am Handy kompakt – kein langes Scrollen mehr.
+
+### Hinzugefügt
+- Am Handy: Missionen als eine Reihe runder Abzeichen (Nummer, darunter Sterne oder Schloss) statt fünf großer Zeilen; der Titel steht im Detailbereich direkt darunter. Kopf und Clan-Leiste kleiner (Fähigkeiten in einer wischbaren Zeile), Story auf den ersten Absatz gekürzt mit „Weiterlesen ▾“, „▶ Mission starten“ bleibt unten immer sichtbar. Desktop unverändert.
+
+### Bugs
+- Gesperrte Missionen zeigten das Schloss doppelt („🔒 🔒 Gesperrt“).
+- Nur Frontend: Seite neu laden genügt.
+
+### Getestet
+- Alle 184 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright): iPhone 13 und iPhone SE (WebKit) – Missionsreihe 63 px hoch, „Mission starten“ ohne Scrollen sichtbar (auch nach Wechsel auf Mission 2), „Weiterlesen“ klappt die Story auf, Antippen wählt die Mission; Desktop Chromium unverändert; kein doppeltes Schloss; keine Seitenfehler.
+
 ## 0.6.7 — 11.12.2026
 Film passt zur Mission (Lagekarte mit Gegnern und Zielen); neue Titelschrift statt der Pixel-Schrift.
 

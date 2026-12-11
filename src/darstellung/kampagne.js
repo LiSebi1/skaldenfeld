@@ -32,6 +32,13 @@ function zieleListe(m) {
   return el("ul", { class: "k-ziele" }, m.ziele.map((z) => el("li", {}, "🎯 " + z.text)));
 }
 
+// Story: am Handy (CSS) nur der erste Absatz, Rest per „Weiterlesen“ aufklappbar; am Desktop immer ganz
+function storyKurz(absaetze) {
+  const box = el("div", { class: "k-story" + (absaetze.length > 1 ? " kurz" : "") }, absaetze.map((t) => el("p", {}, t)));
+  if (absaetze.length > 1) box.append(el("button", { type: "button", class: "k-mehr", onclick: () => box.classList.remove("kurz") }, "Weiterlesen ▾"));
+  return box;
+}
+
 // ---------- Kampagnenkarte ----------
 // opts: { K, D, kamp, gespeichert(id) → bool, onStart(id, neuBeginnen), onFrei() }
 export function zeigeKampagne(opts) {
@@ -61,14 +68,14 @@ export function zeigeKampagne(opts) {
       el("div", { class: "k-nr" }, String(m.nr)),
       el("div", { class: "k-mtitel" }, m.titel),
       el("div", { class: "k-sterne" }, offen ? sterneText(erg?.sterne || 0) : "🔒"),
-      el("div", { class: "k-status" }, status));
+      el("div", { class: "k-status" }, offen ? status : "Gesperrt"));
   }
   function zeichneDetails() {
     const m = ms.find((x) => x.id === gewaehlt), lauf = opts.gespeichert?.(m.id);
     const neu = m.nr > 1 ? neueFreischaltungen(D, vorherFrei(K, m), freigeschaltetFuer(K, m.id)) : [];
     details.replaceChildren(
       el("div", { class: "k-dkopf" }, el("span", { class: "k-nr gross" }, String(m.nr)), el("div", {}, el("h2", {}, m.titel), el("div", { class: "k-unter" }, h.name + " · Mission " + m.nr + " von " + ms.length))),
-      el("div", { class: "k-story" }, m.story.vorher.map((t) => el("p", {}, t))),
+      storyKurz(m.story.vorher),
       el("h3", {}, "Ziele"), zieleListe(m),
       neu.length ? el("h3", {}, "Neu in dieser Mission") : null,
       neu.length ? el("div", { class: "k-chips" }, neu.map(freiChip)) : null,
