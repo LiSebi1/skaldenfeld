@@ -4,6 +4,29 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.5.13 — 11.12.2026
+Erz-Kette (Schmelze, Schmiede, Bronze-/Eisen-Ausrüstung), App-Knopf, Alarm im ganzen Gebiet, Grenzfrieden, Rabenclan baut eroberte Gebiete aus, Langhaus-Gebiet kann fallen; dazu die Missionslogik der Etappe 5 (noch ohne Oberfläche).
+
+### Hinzugefügt
+- **Erz-Kette:** Schmelze (St. 1: 1 Kupfererz + 1 Zinnerz → 1 Bronze; St. 2: Eisenerz → Eisen, wechselt ab) und Schmiede („Bronze-Ausrüstung“ 20 Bronze + 30 Holz, 40 s → deine Krieger, Bogenschützen und der Jarl +2 Angriff/+1 Rüstung; „Eisen-Ausrüstung“ 20 Eisen + 30 Holz, 60 s → +4/+2), sichtbar an Helmen und Waffen. Die Mine fördert Kupfer und Zinn im Wechsel. Neue Waren Bronze und Eisen. Im freien Spiel freigeschaltet (alter Spielstand: einmal „↻ Neu“).
+- **📲 App-Knopf** oben: Android/Chrome öffnet den Installationsdialog; iPad/iPhone zeigt die Schritte (Safari → Teilen → „Zum Home-Bildschirm“). Ein Service Worker (ohne Zwischenspeicher) macht das Spiel installierbar. Als App geöffnet verschwindet der Knopf.
+- **Alarm im ganzen Gebiet:** Kommt ein Gegner in dein Gebiet, laufen ALLE deine Einheiten ohne Befehl dort hin (Krieger, Bogenschützen, Jarl – egal wie weit) und danach zurück auf ihren Posten. Das Siedler-Aufgebot startet bei jedem Gegner, nicht nur bei Frost.
+- **Grenzfrieden:** Ohne Befehl greift niemand über die Grenze an – weder deine Krieger (z. B. an der Kriegerhalle) noch Wächter oder Rabenkrieger; Wachtürme schießen nur auf Gegner in deinem Land. Gekämpft wird bei deinem Befehl, im eigenen Land, im Gebiet, das man gerade erobert, und in Notwehr (wenn man getroffen wurde).
+- **Rabenclan baut eroberte Gebiete zügig aus:** Beute aus deinen zerstörten Gebäuden (Hälfte der Baukosten), Startvorrat je neuem Gebiet, bis zu 2 Bauten je Entscheidung, etwas mehr Holz; sein Heer bleibt auf höchstens 16 Krieger begrenzt.
+- **Langhaus-Gebiet kann fallen** (Grundlage der Niederlage): der Rabenclan kann es erobern, ein Frost-Überfall kann es überrennen (30 s ungestört). Meldung im freien Spiel.
+- **Etappe 5 – Logik (Oberfläche folgt):** Kampagne „Glut unter dem Frost“ mit 5 Missionen (Daten, Freischaltungen, Ziele, Ruhm, Sterne, Sieg/Niederlage, Siegel), zwei neue Karten Frostpass (Winter) und Gluttal, Winter (Nahrung −40 %), Jarl-Fähigkeiten Schlachtruf und Heilung.
+
+### Bugs
+- An der Grenze gingen ständig Kämpfe los (Krieger an der Kriegerhalle griffen Wächter jenseits der Grenze an, umherstreifende Wächter griffen über die Grenze an).
+- Der Rabenclan baute in eroberten Gebieten nur ein Gebäude.
+- Ohne Langhaus hing ein laufender Frost-Überfall fest (zog nicht ab).
+- Nur Frontend und Spiellogik: Seite neu laden genügt.
+
+### Getestet
+- Alle 290 Tests grün (`node tests/lauf.js`), neu u. a.: Erz-Kette (13), Karten Frostpass/Gluttal (26), Missionen/Kampagne/Ruhm/Siegel/Fähigkeiten/Winter (9), Alarm im ganzen Gebiet mit Rückkehr auf den Posten, Aufgebot gegen Rabenkrieger, Grenzfrieden (auf Abstand und Schulter an Schulter), KI baut neue Gebiete binnen 3 min aus (Heer ≤ 16), Frost überrennt das unverteidigte Langhaus-Gebiet und zieht ab, Arbeit ruht während einer Eroberung.
+- Nachgespielt (Node, 30 min): neue Raben-Gebiete nach 3 min voll bebaut (vorher 0–1 Gebäude), Rabenkrieger 16 (vorher 15).
+- Browser (Playwright, Desktop Chromium und iPhone 13 WebKit): Schmelze macht Bronze, Schmiede zeigt beide Ausrüstungen, 15 min vorgespult; App-Knopf auf Desktop, iPhone, iPad und Android (Anleitung je Gerät, Kopfzeile ohne Überlauf, Service Worker angemeldet); keine Seitenfehler. Erz-Kette, Karten: von Hilfs-Agenten gebaut, zusammengeführt und nachgeprüft.
+
 ## 0.5.12 — 11.12.2026
 Logo und App-Symbol – fürs Browser-Tab und als Web-App auf dem Startbildschirm.
 
