@@ -317,3 +317,9 @@ Sterne: 1 = geschafft, 2/3 = Ruhm-Schwellen je Mission (z. B. 40/80).
 
 ### Winter (ab Mission 4)
 - Missions-Schalter `winter`: Nahrungs-Gebäude −40 %, Schnee-Schimmer über der Karte, Anzeige „❄️ Winter“.
+
+**Stand 11.12.2026 (v0.6.0):** Etappe 5 umgesetzt wie oben beschrieben (Kampagnenkarte = Startseite von heerfahrt.html,
+Mission per `?mission=<id>`, freies Spiel per `?karte=<id>`). Abweichungen/Ergänzungen: Ruhm-Schwellen je Mission in
+kampagne.json; Frost kann das Langhaus-Gebiet überrennen; Grenzfrieden (ohne Befehl kein Angriff über die Grenze);
+Alarm im ganzen Gebiet. Noch offen: Missionen 1–5 komplett durchgespielt und balanciert (bisher nur Logik-/Browser-Tests),
+Gluttal-Optik (eigenes Glut-Thema), Feinschliff Story.

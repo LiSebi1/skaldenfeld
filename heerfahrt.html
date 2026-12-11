@@ -62,7 +62,28 @@
     background:transparent;border:0;border-left:1px solid #3a2f26;cursor:pointer;white-space:nowrap}
   .titel .neu[hidden]{display:none}
   @media (max-width:599px){.titel .neu .lang{display:none} #b-app{min-width:36px;padding:0 4px}}
-  /* Anleitung „Als App installieren“ */
+  /* Einladung „Skaldenfeld als App“ (erscheint von selbst auf der Startseite, sonst über 📲) */
+  .app-einladung{position:fixed;z-index:60;left:0;right:0;bottom:calc(64px + var(--sab));display:flex;justify-content:center;padding:0 12px;pointer-events:none;animation:ae-rein .35s ease-out}
+  .app-einladung.ipad{bottom:auto;top:calc(12px + var(--sat));justify-content:flex-end}
+  .app-einladung .ae-karte{position:relative;pointer-events:auto;max-width:420px;width:100%;padding:14px 16px 12px;color:var(--text);
+    background:linear-gradient(180deg,var(--wood-light),var(--wood-dark));border:3px solid var(--gold);border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.65);font:600 14px/1.45 'Nunito',sans-serif}
+  .app-einladung .kopf{display:flex;gap:12px;align-items:center;margin-bottom:6px;padding-right:26px}
+  .app-einladung .kopf img{border-radius:12px} .app-einladung .kopf b{color:var(--gold);font-size:17px}
+  .app-einladung ol{margin:6px 0 8px 20px;padding:0} .app-einladung li{margin:4px 0} .app-einladung p{margin:6px 0}
+  .app-einladung .sym{display:inline-flex;vertical-align:-4px;color:#4aa3ff}
+  .app-einladung .dim{color:var(--text-dim)} .app-einladung .kl{font-size:12.5px}
+  .app-einladung .ae-knoepfe{display:flex;gap:8px;margin-top:8px}
+  .app-einladung .knopf{flex:1;min-height:44px;font:800 14.5px 'Nunito',sans-serif;color:#1a1208;cursor:pointer;border:2px solid #7a5a1c;border-radius:12px;background:linear-gradient(180deg,#f0c960,#c9962f);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+  .app-einladung .knopf .sym{color:#1a1208}
+  .app-einladung .knopf.sek{flex:0 0 auto;padding:0 14px;color:var(--text);background:linear-gradient(180deg,#2b3a42,#1a1512);border-color:var(--panel-edge)}
+  .app-einladung .ae-zu{position:absolute;top:8px;right:8px;width:30px;height:30px;color:var(--text-dim);background:none;border:none;font-size:16px;cursor:pointer}
+  .app-einladung .ae-nie{display:block;margin:8px auto 0;color:var(--text-dim);background:none;border:none;font:700 12px 'Nunito',sans-serif;text-decoration:underline;cursor:pointer}
+  .app-pfeil{position:fixed;z-index:61;left:50%;bottom:calc(8px + var(--sab));transform:translateX(-50%);font:900 40px/1 'Nunito',sans-serif;color:var(--gold);text-shadow:0 2px 8px rgba(0,0,0,.8);pointer-events:none;animation:ae-pfeil 1s ease-in-out infinite}
+  .app-pfeil.ipad{left:auto;right:calc(70px + var(--sar));top:calc(2px + var(--sat));bottom:auto;transform:none}
+  @keyframes ae-pfeil{50%{translate:0 8px}}
+  .app-pfeil.ipad{animation-name:ae-pfeil-ipad} @keyframes ae-pfeil-ipad{50%{translate:6px -6px}}
+  @keyframes ae-rein{from{opacity:0;transform:translateY(20px)}}
+  /* (alt) Anleitung „Als App installieren“ */
   .app-hilfe{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(5,8,12,.6)}
   .app-hilfe .karte-hilfe{max-width:420px;width:100%;padding:16px 18px;color:var(--text);background:linear-gradient(180deg,var(--wood-light),var(--wood-dark));
     border:3px solid var(--panel-edge);border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.6);font:600 14.5px/1.45 'Nunito',sans-serif}
@@ -127,6 +148,80 @@
   .pause-schild small{font-size:13px;font-weight:700;color:var(--text-dim);white-space:nowrap}
   body[data-tempo="0"] .pause-schild{display:flex}
   @media (max-width:600px){.pause-schild{padding:10px 20px 9px}.pause-schild b{font-size:36px}.pause-schild .pz{width:18px;height:24px;border-left-width:6px;border-right-width:6px}.pause-schild small{font-size:12px}}
+
+  /* ---------- Etappe 5: Missionsziele, Fähigkeiten, Winter ---------- */
+  .ziele{display:block;margin-top:6px;max-width:min(420px,calc(100vw - 20px));padding:6px 10px;text-align:left;cursor:pointer;color:var(--text);
+    font:700 12.5px/1.35 'Nunito',sans-serif;background:linear-gradient(180deg,#2b3a42,#1a1512);border:2px solid var(--panel-edge);border-radius:11px;box-shadow:0 6px 16px rgba(0,0,0,.45);pointer-events:auto}
+  .ziele[hidden]{display:none}
+  .ziele .zk{display:flex;gap:10px;align-items:center;font-weight:800;color:var(--gold)}
+  .ziele .zr{color:#ffe08a} .ziele .zp{margin-left:auto;color:var(--text-dim)}
+  .ziele ul{margin:5px 0 0;padding:0;list-style:none}
+  .ziele li{margin:3px 0;color:var(--text)} .ziele li.ok{color:#93d982;text-decoration:line-through;text-decoration-color:rgba(147,217,130,.5)}
+  .faehig{display:flex;gap:6px}
+  .faehig[hidden]{display:none}
+  .faehig .fk{min-width:50px;padding:0 8px;font-size:20px;line-height:1}
+  .faehig .fk small{display:block;font-size:10px;font-weight:800;color:var(--text-dim);margin-top:2px}
+  .faehig .fk:disabled{opacity:.5}
+  /* Winter: leiser Schneefall über der Karte (steht in der Pause still) */
+  .schnee{position:fixed;inset:0;z-index:1;pointer-events:none;display:none;opacity:.55;
+    background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(1.5px 1.5px at 90px 70px,#fff,transparent),radial-gradient(2.5px 2.5px at 150px 120px,#eaf6ff,transparent),radial-gradient(1.5px 1.5px at 60px 160px,#fff,transparent),radial-gradient(2px 2px at 180px 40px,#fff,transparent);
+    background-size:200px 200px;animation:schneefall 9s linear infinite;mix-blend-mode:screen}
+  body.winter .schnee{display:block}
+  body.winter #karte{filter:saturate(.85) brightness(1.03)}
+  body[data-tempo="0"] .schnee{animation-play-state:paused}
+  @keyframes schneefall{from{background-position:0 0,0 0,0 0,0 0,0 0}to{background-position:30px 200px,-20px 200px,15px 200px,-10px 200px,25px 200px}}
+
+  /* ---------- Kampagnenkarte, Einsatzbesprechung, Abschluss ---------- */
+  body.auf-kampagne > *:not(.kampagne):not(.app-einladung):not(.app-pfeil):not(#fehler){display:none !important}
+  .kampagne{position:fixed;inset:0;z-index:40;overflow:auto;background:radial-gradient(ellipse at 50% 0%,#25425a,#0b131b 70%);color:var(--text);
+    padding:calc(16px + var(--sat)) calc(16px + var(--sar)) calc(24px + var(--sab)) calc(16px + var(--sal))}
+  .k-inhalt{max-width:980px;margin:0 auto}
+  .k-kopf{display:flex;gap:14px;align-items:center}
+  .k-kopf img{border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+  .k-kopf h1{margin:0;font:400 40px/1 'Jersey 15',sans-serif;color:var(--gold);text-shadow:0 3px 0 #12100b}
+  .k-unter{color:var(--text-dim);font-size:13px;font-weight:700}
+  .k-clan{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+  .k-ruhm,.k-faehig{padding:5px 10px;border-radius:10px;font-size:13px;font-weight:800;background:rgba(0,0,0,.3);border:1.5px solid #4a3c2e}
+  .k-ruhm{color:#ffe08a;border-color:rgba(230,188,82,.5)} .k-faehig{color:var(--text-dim)} .k-faehig.frei{color:#93d982;border-color:rgba(104,194,88,.5)}
+  .k-heerfahrt{margin:18px 0 10px;font:400 26px 'Jersey 15',sans-serif;color:var(--gold)}
+  .k-pfad{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+  .k-mission{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 8px 10px;cursor:pointer;color:var(--text);
+    font:700 13px/1.25 'Nunito',sans-serif;text-align:center;background:linear-gradient(180deg,#31261f,#1a1512);border:2px solid #4a3c2e;border-radius:14px;box-shadow:0 6px 14px rgba(0,0,0,.4)}
+  .k-mission.an{border-color:var(--gold);box-shadow:0 0 0 2px rgba(230,188,82,.35),0 6px 14px rgba(0,0,0,.4)}
+  .k-mission.zu{opacity:.5;cursor:default} .k-mission.fertig .k-nr{background:linear-gradient(180deg,#93d982,#4d8f3c)}
+  .k-nr{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;font:900 16px 'Nunito',sans-serif;color:#1a1208;background:linear-gradient(180deg,#f0c960,#c9962f);flex:none}
+  .k-nr.gross{width:46px;height:46px;font-size:20px}
+  .k-mtitel{font-weight:800;color:var(--text)} .k-sterne{color:var(--gold);letter-spacing:2px;font-size:15px} .k-status{font-size:11.5px;color:var(--text-dim)}
+  .k-details{margin-top:14px;padding:16px 18px;background:linear-gradient(180deg,var(--wood-light),var(--wood-dark));border:3px solid var(--panel-edge);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+  .k-dkopf{display:flex;gap:12px;align-items:center} .k-dkopf h2{margin:2px 0 0;font:400 28px/1 'Jersey 15',sans-serif;color:var(--gold)}
+  .k-story{margin:10px 0;font-size:14.5px;line-height:1.5} .k-story p{margin:6px 0}
+  .kampagne h3,.k-fenster h3{margin:12px 0 4px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--text-dim)}
+  .k-ziele{margin:0;padding:0;list-style:none} .k-ziele li{margin:4px 0;font-weight:700}
+  .k-chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+  .k-chip{padding:3px 9px;border-radius:9px;font-size:12.5px;font-weight:800;background:rgba(230,188,82,.12);color:var(--gold);border:1px solid rgba(230,188,82,.35)}
+  .k-chip.neu{background:rgba(104,194,88,.14);color:#93d982;border-color:rgba(104,194,88,.4)}
+  .k-sternregel{margin-top:10px;font-size:12px;color:var(--text-dim)}
+  .k-knoepfe{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .k-knopf{min-height:48px;padding:0 20px;font:800 15px 'Nunito',sans-serif;color:#1a1208;cursor:pointer;background:linear-gradient(180deg,#f0c960,#c9962f);border:2px solid var(--panel-edge);border-radius:12px;box-shadow:0 4px 0 #6d4f12}
+  .k-knopf.sek{color:var(--text);background:linear-gradient(180deg,#2b3a42,#1a1512);box-shadow:0 4px 0 #0b0908}
+  .k-knopf.breit{width:100%;margin-top:14px}
+  .k-fuss{display:flex;justify-content:space-between;align-items:center;margin-top:16px}
+  .k-link{padding:8px 0;font:700 13px 'Nunito',sans-serif;color:var(--frost);background:none;border:none;cursor:pointer}
+  .k-version{font-size:11px;color:var(--text-dim)}
+  .k-overlay{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(5,8,12,.65)}
+  .k-fenster{max-width:560px;width:100%;max-height:calc(100dvh - 32px);overflow:auto;padding:16px 18px;color:var(--text);
+    background:linear-gradient(180deg,var(--wood-light),var(--wood-dark));border:3px solid var(--panel-edge);border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.6)}
+  .k-hinweis{margin-top:10px;font-size:12.5px;color:#ffb4a4}
+  .k-gross-sterne{margin:10px 0 2px;text-align:center;font-size:44px;letter-spacing:6px;color:var(--gold);text-shadow:0 3px 0 #12100b}
+  .k-ruhmzeile{text-align:center;font-weight:800;color:#ffe08a}
+  .k-ruhmlog{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:6px 0;font-size:11.5px;color:var(--text-dim)}
+  .k-overlay.niederlage .k-nr{background:linear-gradient(180deg,#e0866e,#a33a28);color:#fff}
+  .k-grund{font-size:16px;font-weight:800}
+  @media (max-width:699px){
+    .k-pfad{grid-template-columns:1fr}
+    .k-mission{flex-direction:row;justify-content:flex-start;text-align:left;padding:10px 12px}
+    .k-mission .k-mtitel{flex:1} .k-kopf h1{font-size:32px}
+  }
 
   /* Zoom-Knöpfe */
   .zoom{position:fixed;z-index:12;display:flex;flex-direction:column;gap:8px;
@@ -265,19 +360,21 @@
 </head>
 <body>
 <canvas id="karte"></canvas>
+<div class="schnee" aria-hidden="true"></div>
 
 <div class="kopfzeile">
   <div class="titel">
     <div class="ic">⚔️</div>
     <div>
       <h1 id="missionsname">Espenhain-Tal</h1>
-      <div class="sub">Etappe 4 – Gegner · <span id="version"></span></div>
+      <div class="sub">Heerfahrt · <span id="version"></span></div>
     </div>
     <a href="index.html">← Zum Spiel</a>
     <button id="b-app" class="neu" type="button" hidden aria-label="Als App installieren" title="Skaldenfeld als App auf dem Startbildschirm">📲<span class="lang"> App</span></button>
     <button id="b-neu" class="neu" type="button" aria-label="Mission neu starten" title="Mission neu starten">↻ Neu</button>
   </div>
   <div id="res" class="res" aria-label="Vorräte"></div>
+  <button id="ziele" class="ziele" type="button" hidden aria-label="Missionsziele (antippen zum Auf-/Zuklappen)"></button>
   <div id="warnungen" class="warnungen" aria-live="polite"></div>
   <div id="toasts" class="toasts" aria-live="polite"></div>
 </div>
@@ -293,6 +390,7 @@
 
 <div class="armee" id="armee">
   <button id="b-armee" type="button" aria-label="Armee: alle Einheiten auswählen und Befehle geben"><span id="armee-text">⚔️ Armee</span><small id="armee-jarl" hidden></small></button>
+  <div id="faehig" class="faehig" hidden aria-label="Fähigkeiten des Jarls"></div>
   <div class="befehlsleiste" id="befehlsleiste" hidden>
     <span>Tippe ein Ziel: Gebiet angreifen, Ort zum Hinlaufen oder einen Gegner<small id="befehl-jarl" hidden></small></span>
     <button id="b-fertig" type="button">✕ Fertig</button>

@@ -10,7 +10,9 @@ import { standortTipp, platzKurzinfo } from "../logik/standort.js";
 import * as A from "../logik/armee.js";
 import * as KI from "../logik/ki.js";
 import { VERSION } from "../version.js";
-import { richteInstallierenEin } from "./installieren.js";
+import { richteInstallierenEin, ladeEvtlEin } from "./installieren.js";
+import * as MI from "../logik/mission.js";
+import { zeigeKampagne, zeigeEinsatz, zeigeAbschluss, neueFreischaltungen, vorherFrei } from "./kampagne.js";
 
 function fehler(text) {
   if (window.__heerfahrtFehler) window.__heerfahrtFehler(text);
@@ -49,30 +51,61 @@ const EINHEIT_ICON = { jarl: "👑", krieger: "🪓", bogenschuetze: "🏹", geg
 const einheitIcon = (typ) => EINHEIT_ICON[typ] || "⚔️";
 const dauer = (s) => (s < 60 ? s + " s" : Math.floor(s / 60) + " min" + (s % 60 ? " " + (s % 60) + " s" : ""));
 
+const KAMPAGNE_SPEICHER = "skaldenfeld-kampagne";
+const missionSpeicher = (id) => "skaldenfeld-mission-" + id;
+function ladeKampagne() { try { return MI.kampagneLaden(localStorage.getItem(KAMPAGNE_SPEICHER) || ""); } catch (_) { return MI.neueKampagne(); } }
+function speichereKampagne(k) { try { localStorage.setItem(KAMPAGNE_SPEICHER, JSON.stringify(k)); } catch (_) { /* egal */ } }
+
 async function start() {
-  // ?karte=<id> lädt eine andere Missionskarte (nur Kleinbuchstaben/Ziffern/_), Vorgabe: espenhain_tal
-  const kartenId = (/[?&]karte=([a-z0-9_]+)/.exec(location.search) || [])[1] || "espenhain_tal";
-  const [def, themen, D, E] = await Promise.all([
-    lade("src/daten/karten/" + kartenId + ".json"),
+  // Seiten-Adresse: ohne Angabe → Kampagnenkarte; ?mission=<id> → diese Mission; ?karte=<id> → freies Spiel auf der Karte
+  const q = new URLSearchParams(location.search);
+  const missionId = (q.get("mission") || "").replace(/[^a-z0-9_]/g, "");
+  const kartenParam = (q.get("karte") || "").replace(/[^a-z0-9_]/g, "");
+  const [themen, D, E, K] = await Promise.all([
     lade("src/daten/gebietsthemen.json"),
     lade("src/daten/gebaeude.json"),
     lade("src/daten/einheiten.json"),
+    lade("src/daten/kampagne.json"),
   ]);
+  const kamp = ladeKampagne();
+  if (!missionId && !kartenParam) {   // Kampagnenkarte
+    document.body.classList.add("auf-kampagne");
+    zeigeKampagne({ K, D, kamp, version: VERSION,
+      gespeichert: (id) => { try { return !!localStorage.getItem(missionSpeicher(id)); } catch (_) { return false; } },
+      onStart: (id, neu) => { if (neu) { try { localStorage.removeItem(missionSpeicher(id)); } catch (_) { /* egal */ } } location.href = "heerfahrt.html?mission=" + id; },
+      onFrei: () => { location.href = "heerfahrt.html?karte=espenhain_tal"; } });
+    const vEl = document.getElementById("version"); if (vEl) vEl.textContent = "v" + VERSION;
+    document.body.dataset.version = VERSION;
+    document.body.dataset.status = "kampagne";
+    ladeEvtlEin();   // Einladung „Skaldenfeld als App“ (Handy/Tablet, nicht als App, nicht kürzlich weggeklickt)
+    return;
+  }
+  const mission = missionId ? MI.missionNach(K, missionId) : null;
+  if (missionId && (!mission || !MI.missionOffen(K, kamp, missionId))) { location.replace("heerfahrt.html"); return; }
+  const kartenId = mission ? mission.karte : kartenParam;
+  const roh = await lade("src/daten/karten/" + kartenId + ".json");
+  const def = mission ? MI.missionsKarte(K, mission.id, roh) : roh;
   const karte = erzeugeKarte(def, themen);
-  const SPEICHER = "skaldenfeld-heerfahrt-" + karte.id;
+  const SPEICHER = mission ? missionSpeicher(mission.id) : "skaldenfeld-heerfahrt-" + karte.id;
   const neuerStand = () => W.neueWirtschaft(karte, def, D);
   const ladeStand = () => { try { const t = localStorage.getItem(SPEICHER); return t ? W.laden(t, karte) : null; } catch (_) { return null; } };
-  const speichere = () => { try { localStorage.setItem(SPEICHER, W.speichern(zustand)); } catch (_) { /* privater Modus o. ä. */ } };
+  const speichere = () => { if (zustand?.mission?.ende) return; try { localStorage.setItem(SPEICHER, W.speichern(zustand)); } catch (_) { /* privater Modus o. ä. */ } };
   let zustand = ladeStand() || neuerStand();
   A.armeeAnlegen(karte, zustand, E, themen);   // auch für alte Spielstände ohne Armee
   KI.kiAnlegen(karte, zustand, D, E, themen, def);   // Gegner-KI (Etappe 4), ebenfalls für alte Spielstände
+  if (mission) MI.missionAnlegen(karte, zustand, K, mission.id, kamp);   // Ziele, Ruhm (Etappe 5)
   // Sichtbare Bewohner: nur Darstellung, wird NICHT gespeichert (Figuren starten nach dem Laden an ihren Häusern)
   let bew = neueBewohner(karte, themen, karte.saat);
   // Leute des Rabenclans: eigene Begleit-Simulation (nur Anzeige, ändert die KI-Wirtschaft nicht)
   let bewRaben = neueBewohner(karte, themen, karte.saat, { clan: "raben" });
 
   const info = document.getElementById("info");
-  document.getElementById("missionsname").textContent = karte.name;
+  document.getElementById("missionsname").textContent = mission ? mission.nr + ". " + mission.titel : karte.name;
+  if (mission) {   // in der Kampagne: „Zum Spiel“ wird „Kampagne“, Untertitel = Heerfahrt
+    const zur = document.querySelector(".titel a"); if (zur) { zur.textContent = "🗺 Kampagne"; zur.href = "heerfahrt.html"; }
+    const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = K.heerfahrten[0].name + " · ";
+  } else { const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = "Freies Spiel · "; }
+  if (zustand.winter) document.body.classList.add("winter");
 
   const res = (id) => themen.ressourcen?.[id] || { name: id, icon: "▫️" };
   const typDef = (typ) => D.gebaeude[typ];
@@ -287,7 +320,15 @@ async function start() {
             : "Wächter besiegt – " + g.name + " kannst du erobern, sobald es an dein Land grenzt.")));
         } else teile.push(abschnitt(titel, el("span", {}, gegnerListe(e.gegner))));
       } else {
-        teile.push(abschnitt("Eroberung", el("span", {}, e.art === "story" ? "Durch die Geschichte freizuschalten" : String(e.art))));
+        const sz = mission?.ziele.find((x) => x.art === "siegel" && x.gebiet === g.id);
+        if (sz) {   // Mission 5: das Siegel öffnen
+          const p = MI.kannSiegelOeffnen(karte, zustand, sz);
+          teile.push(abschnitt("🔥 Das Siegel", el("div", { class: "dim kl" }, "Öffne das Siegel – dann gehört die Glutspalte dir und die Mission ist gewonnen."),
+            chipsVon(sz.kosten, p.fehlt),
+            el("div", { class: "zeile" }, el("span", {}, "⭐ Ruhm nötig"), dyn("b", {}, Math.floor(zustand.mission?.ruhm || 0) + " / " + sz.ruhm)),
+            el("button", { class: "knopf", type: "button", disabled: !p.ok, onclick: () => { const r = MI.siegelOeffnen(karte, zustand, sz); if (!r.ok) toast(r.grund, true); else { toast("🔥 Das Siegel bricht!", false, true); nachAktion(); } } }, "🔥 Siegel öffnen"),
+            p.ok ? null : dyn("div", { class: "warn kl" }, p.grund)));
+        } else teile.push(abschnitt("Eroberung", el("span", {}, e.art === "story" ? "Durch die Geschichte freizuschalten" : String(e.art))));
       }
     }
     if (eigen) teile.push(abschnitt(el("span", { style: frei === 0 && gesamt ? "color:#ff7a66" : "" }, "Bauplätze " + (gesamt - frei) + "/" + gesamt + " belegt" + (frei === 0 && gesamt ? " · voll" : "")), el("div", { class: "liste" }, g.bauplaetze.map((p) => platzKachel(g, p)))));
@@ -809,11 +850,73 @@ async function start() {
 
   // ---------- Hauptanzeige aktualisieren ----------
   let bauSig = "";
+  // ---------- Mission: Ziele, Ruhm, Sieg/Niederlage, Jarl-Fähigkeiten (Etappe 5) ----------
+  const zieleBox = document.getElementById("ziele"), faehigBox = document.getElementById("faehig");
+  let zieleSig = "", zieleZu = window.matchMedia("(max-width: 599px)").matches, faehigSig = "";
+  if (zieleBox) zieleBox.onclick = () => { zieleZu = !zieleZu; zieleSig = ""; zieleAnzeige(); };
+  function zieleAnzeige() {
+    if (!zieleBox) return;
+    if (!mission || !zustand.mission) { zieleBox.hidden = true; return; }
+    const mz = zustand.mission, n = mz.erfuellt.filter(Boolean).length;
+    const zeilen = mission.ziele.map((z, i) => ({ ok: mz.erfuellt[i], text: z.text, stand: mz.erfuellt[i] ? "" : MI.zielStatus(karte, zustand, z).stand }));
+    const sig = JSON.stringify([zieleZu, n, Math.floor(mz.ruhm), zeilen.map((z) => z.stand)]);
+    if (sig === zieleSig) return;
+    zieleSig = sig;
+    zieleBox.hidden = false;
+    zieleBox.classList.toggle("zu", zieleZu);
+    zieleBox.replaceChildren(
+      el("div", { class: "zk" }, el("span", {}, "🎯 Ziele " + n + "/" + zeilen.length), el("span", { class: "zr", title: "Ruhm dieser Mission (Sterne: ★★ ab " + mission.sterne_ruhm[0] + ", ★★★ ab " + mission.sterne_ruhm[1] + ")" }, "⭐ " + Math.floor(mz.ruhm)), el("span", { class: "zp" }, zieleZu ? "▾" : "▴")),
+      ...(zieleZu ? [] : [el("ul", {}, zeilen.map((z) => el("li", { class: z.ok ? "ok" : "" }, (z.ok ? "✅ " : "☐ ") + z.text + (z.stand && !z.ok ? " (" + z.stand + ")" : ""))))]));
+  }
+  const faehigDefs = () => (K.faehigkeiten || []).filter((f) => (mission ? zustand.mission?.faehigkeiten || [] : MI.faehigkeitenFrei(K, kamp)).includes(f.id));
+  function faehigAnzeige() {
+    if (!faehigBox) return;
+    const fs = faehigDefs(), jarlDa = A.lebend(zustand).some((u) => u.typ === "jarl" && u.lp > 0);
+    const sig = JSON.stringify(fs.map((f) => [f.id, Math.ceil(A.faehigkeitRestS(zustand, f))]).concat([jarlDa]));
+    if (sig === faehigSig) return;
+    faehigSig = sig;
+    faehigBox.hidden = !fs.length;
+    faehigBox.replaceChildren(...fs.map((f) => { const rest = Math.ceil(A.faehigkeitRestS(zustand, f));
+      return el("button", { type: "button", class: "fk", disabled: rest > 0 || !jarlDa, title: f.name + ": " + f.text, "aria-label": f.name,
+        onclick: () => { const r = A.faehigkeitNutzen(zustand, E, f); if (!r.ok) { toast(r.grund, true); return; }
+          toast(f.icon + " " + f.name + "! (" + r.anzahl + (r.anzahl === 1 ? " Einheit" : " Einheiten") + ")"); ansicht.befehlsmarker?.(r.x, r.y, "gehen"); faehigSig = ""; faehigAnzeige(); } },
+        f.icon, el("small", {}, rest > 0 ? rest + " s" : f.name)); }));
+  }
+  function missionsSchritt(ev, sek) {
+    if (zustand.mission?.ende) return;
+    for (const e of MI.missionTakt(karte, zustand, K, ev, sek)) {
+      if (e.art === "zielErfuellt") toast("✅ Ziel erfüllt: " + e.text, false, true);
+      else if (e.art === "ruhm" && e.n >= 5) toast("⭐ +" + e.n + " Ruhm – " + e.grund);
+      else if (e.art === "sieg" || e.art === "niederlage") missionEnde();
+    }
+  }
+  function missionEnde() {
+    const mz = zustand.mission, ende = mz.ende;
+    setzeTempo(0);
+    try { localStorage.removeItem(SPEICHER); } catch (_) { /* egal */ }
+    let neuFrei = [], neueFaehig = [], vor = kamp.clanRuhm, nach = kamp.clanRuhm;
+    if (ende.art === "sieg") {
+      const fVor = new Set(MI.faehigkeitenFrei(K, kamp));
+      MI.missionAbschliessen(K, kamp, mission.id, ende.ruhm);
+      speichereKampagne(kamp);
+      nach = kamp.clanRuhm;
+      neueFaehig = (K.faehigkeiten || []).filter((f) => !fVor.has(f.id) && MI.faehigkeitenFrei(K, kamp).includes(f.id));
+      const jetzt = MI.freigeschaltetFuer(K, mission.id), danach = { ...jetzt };
+      for (const [t, st] of Object.entries(mission.belohnung || {})) danach[t] = Math.max(danach[t] || 0, st);
+      neuFrei = neueFreischaltungen(D, jetzt, danach);
+    }
+    zeigeAbschluss({ m: mission, ende, ruhmLog: mz.ruhmLog, neuFrei, clanRuhmVorher: vor, clanRuhm: nach, neueFaehig,
+      onKampagne: () => { location.href = "heerfahrt.html"; },
+      onNochmal: () => { try { localStorage.removeItem(SPEICHER); } catch (_) { /* egal */ } location.href = "heerfahrt.html?mission=" + mission.id; } });
+  }
+
   function aktualisiere(hart) {
     ereignisse();
     leiste();
     warnungen();
     armeeAnzeige?.();
+    zieleAnzeige();
+    faehigAnzeige();
     zeigePanel(!!hart);
     const sig = W.alleGebaeude(zustand).map(({ gid, nr, g }) => gid + nr + g.typ + g.stufe + (g.arbeiter > 0 ? "a" : "") + (g.bau ? "b" + g.bau.ziel : "") + (g.abriss ? "x" : "") + (g.schmelz ? "s" : "") + (g.schmieden ? "w" : "")).join("|");
     if (sig !== bauSig) { bauSig = sig; ansicht.zeichneNeu(); }
@@ -896,7 +999,9 @@ async function start() {
     if (!(sek > 0)) return;
     const ev = A.armeeTakt(karte, zustand, D, E, themen, sek);
     const kev = KI.kiTakt(karte, zustand, D, E, themen, sek);
-    armeeEreignisse(kev.length ? ev.concat(kev) : ev);
+    const alle = kev.length ? ev.concat(kev) : ev;
+    armeeEreignisse(alle);
+    if (mission) missionsSchritt(alle, sek);
   }
 
   const armeeBox = document.getElementById("armee"), armeeKnopf = document.getElementById("b-armee");
@@ -989,6 +1094,7 @@ async function start() {
   function neustart() {
     zustand = neuerStand();
     armeeNeu?.();
+    if (mission) { MI.missionAnlegen(karte, zustand, K, mission.id, kamp); zieleSig = ""; }
     try { localStorage.removeItem(SPEICHER); } catch (_) { /* egal */ }
     ansicht.waehle(null);
     ansicht.setzeZustand(zustand);
@@ -998,6 +1104,12 @@ async function start() {
     speichere();
     aktualisiere(true);
     toast("Mission neu gestartet");
+    if (mission) einsatzZeigen();
+  }
+  // Einsatzbesprechung vor dem ersten Start einer Mission (Spiel steht so lange)
+  function einsatzZeigen() {
+    setzeTempo(0);
+    zeigeEinsatz({ m: mission, K, D, onLos: () => { zustand.mission.gesehen = true; speichere(); setzeTempo(1); } });
   }
   neuKnopf.onclick = () => {
     if (performance.now() - neuT < BEST_MS) { neuT = 0; neuKnopf.classList.remove("sicher"); neuKnopf.textContent = "↻ Neu"; neustart(); return; }
@@ -1044,7 +1156,10 @@ async function start() {
   }
 
   aktualisiere(true);
+  if (mission && !zustand.mission?.gesehen) einsatzZeigen();
+  if (mission && zustand.mission?.ende) missionEnde();   // (sollte nicht vorkommen – Spielstand wird beim Ende gelöscht)
   document.body.dataset.gebiete = String(karte.gebiete.length);
+  document.body.dataset.mission = mission ? mission.id : "";
   const vEl = document.getElementById("version"); if (vEl) vEl.textContent = "v" + VERSION;
   document.body.dataset.version = VERSION;
   document.body.dataset.status = "bereit";

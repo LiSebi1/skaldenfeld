@@ -4,6 +4,30 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.6.0 — 11.12.2026
+Etappe 5: Kampagne „Glut unter dem Frost“ – Heerfahrt Espenhain mit 5 Missionen, Ruhm, Sternen, Jarl-Fähigkeiten; App-Einladung.
+
+### Hinzugefügt
+- **Kampagnenkarte** als Startseite (heerfahrt.html): 5 Missionen als Weg mit Sternen, Schlössern und „Weiterspielen“, Clan-Ruhm und Jarl-Fähigkeiten, Story-Text, Ziele und „Neu in dieser Mission“; „Freies Spiel“ bleibt erreichbar (`?karte=espenhain_tal`).
+- **5 Missionen:** 1 Ankunft im Espenhain (Dorf, Weidegrund, Grauer Bruch) · 2 Erz am Kupferhang (Schmelze, Schmiede, Bronze-Ausrüstung) · 3 Der Rabenfels (Hrafnkel besiegen) · 4 Der Frostpass (neue Winterkarte: Eisen, Frostherz) · 5 Das Gluttal-Siegel (neue Karte: Siegel öffnen mit Eisen, Stein und Ruhm). Jede Mission fängt neu an; Freischaltungen (Gebäude und Stufen) wachsen von Mission zu Mission.
+- **Einsatzbesprechung** vor dem Start (Spiel pausiert), **Ziele-Kasten** oben (Haken, Fortschritt, Ruhm; am Handy aufklappbar), Meldungen bei erfüllten Zielen.
+- **Ruhm:** für Eroberungen, abgewehrte Überfälle, gehaltene Gebiete, besiegte Gegner (Hrafnkel +25) und den Hain der Ahnen; bestimmt die Sterne (★ geschafft, ★★/★★★ ab Ruhm-Schwelle) und wächst zum Clan-Ruhm (nur Verbesserungen zählen).
+- **Jarl-Fähigkeiten** über Clan-Ruhm: 📯 Schlachtruf (ab 50: +30 % Schaden in 4 Feldern, 15 s) und 💚 Heilung (ab 150: heilt die Hälfte der Lebenspunkte über 8 s); Knöpfe neben „Armee“ mit Abklingzeit.
+- **Sieg/Niederlage:** Abschluss-Fenster mit Sternen, Ruhm, neuen Freischaltungen und Story-Nachwort; Niederlage, wenn dein Langhaus-Gebiet fällt („Neu versuchen“).
+- **Winter** (Mission 4): Nahrung −40 %, leiser Schneefall über der Karte (steht in der Pause still).
+- **App-Einladung:** erscheint auf Handy/Tablet von selbst auf der Startseite (iPhone/iPad: Pfeil auf Safaris Teilen-Knopf, Schritte, „Teilen-Menü öffnen“; Android: „Installieren“); „Später“ = 7 Tage Ruhe, „Nicht mehr zeigen“; jederzeit über 📲.
+
+### Bugs
+- Ziele-Kasten zeigte zugeklappt „null“ (iPhone).
+- Testseite heerfahrt-probe.html lädt jetzt das freie Spiel.
+- Nur Frontend und Spiellogik: Seite neu laden genügt. Spielstände der Missionen getrennt (`skaldenfeld-mission-<id>`), Kampagnen-Fortschritt in `skaldenfeld-kampagne`.
+
+### Getestet
+- Alle 290 Tests grün (`node tests/lauf.js`), u. a. Missionen/Kampagne/Ruhm/Siegel/Fähigkeiten/Winter.
+- Browser (Playwright, Desktop Chromium und iPhone 13 WebKit), ganzer Ablauf: Kampagnenkarte (Mission 1 offen, Rest gesperrt) → Mission starten → Einsatzbesprechung (Pause) → Los → Ziele 0/3 → Ziele erfüllt → Sieg ★★★, Clan-Ruhm 0 → 70, „Neue Fähigkeit: Schlachtruf“ → Kampagne: Mission 2 offen mit „Mine bis Stufe 2, Schmelze, Schmiede“ → Mission 2: Schmelze freigeschaltet, Schlachtruf-Knopf → Niederlage (Langhaus-Gebiet überrannt) → Mission 4 mit Winter; keine Seitenfehler.
+- App-Einladung auf iPhone, iPad, Android (von selbst, Pfeil bei Apple, „Später“ wirkt nach dem Neuladen, 📲 öffnet sie wieder) und Desktop (kein Automatismus); „Teilen-Menü öffnen“ nur im echten Safari prüfbar (nicht geprüft).
+- **Nicht geprüft:** alle 5 Missionen vollständig durchgespielt und balanciert – bitte beim Spielen Rückmeldung geben.
+
 ## 0.5.13 — 11.12.2026
 Erz-Kette (Schmelze, Schmiede, Bronze-/Eisen-Ausrüstung), App-Knopf, Alarm im ganzen Gebiet, Grenzfrieden, Rabenclan baut eroberte Gebiete aus, Langhaus-Gebiet kann fallen; dazu die Missionslogik der Etappe 5 (noch ohne Oberfläche).
 

@@ -12,7 +12,7 @@ const q = new URLSearchParams(location.search);
 const W = +(q.get("w") || 390), H = +(q.get("h") || 844);
 const f = document.getElementById("f");
 f.style.width = W + "px"; f.style.height = H + "px";
-f.src = "../heerfahrt.html";
+f.src = "../heerfahrt.html?karte=espenhain_tal";
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 const erg = {};
 const melde = () => { document.getElementById("erg").textContent = JSON.stringify(erg); };

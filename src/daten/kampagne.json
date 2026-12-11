@@ -46,7 +46,7 @@
           "belohnung": { "schmelze": 1, "schmiede": 1, "mine": 2, "jaeger": 2, "hof": 2, "lager": 2, "fischer": 2, "getreidefarm": 2 },
           "story": {
             "vorher": [
-              "Am Kupferhang liegen Kupfer und Zinn offen im Fels – doch eine Höhlenwichte haust dort und duldet niemanden.",
+              "Am Kupferhang liegen Kupfer und Zinn offen im Fels – doch ein Höhlenwicht haust dort und duldet niemanden.",
               "Hinter dem Rabenfels rührt sich ein anderer Clan: die Raben unter Jarl Hrafnkel. Noch beobachten sie dich nur.",
               "Erobere den Hang, baue eine Schmelze und eine Schmiede – Bronze macht deine Krieger stärker."
             ],
