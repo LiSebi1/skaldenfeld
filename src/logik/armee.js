@@ -48,6 +48,14 @@ const begehbarFn = (karte, themen, z) => {
 // ---------- Hilfen ----------
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export function einheitDef(E, typ) { return E.einheiten[typ] || null; }
+// WIRKSAME Kampfwerte einer Einheit: Grundwerte aus einheiten.json + Ausrüstung aus der Schmiede (z.armee.ausruestung)
+// für deine Krieger, Bogenschützen und den Jarl (E.ausruestung.fuer). Gegner, Türme und Aufgebot: nur Grundwerte.
+export function wirksameWerte(z, E, u) {
+  const d = einheitDef(E, u.typ);
+  const st = d && u.seite === "spieler" && (E.ausruestung?.fuer || []).includes(u.typ) ? z.armee?.ausruestung || 0 : 0;
+  const b = st ? E.ausruestung?.stufen?.[st] : null;
+  return b ? { ...d, angriff: d.angriff + (b.angriff || 0), ruestung: (d.ruestung || 0) + (b.ruestung || 0), ausruestung: st } : d;
+}
 export function lebend(z) { return z.armee?.einheiten || []; }
 // Fraktion: "spieler", "raben" (Rabenclan), "wild" (Wächter-Monster und Frost-Überfälle).
 // Verschiedene Fraktionen bekämpfen sich – so kann auch der Rabenclan Wächter-Gebiete erobern.
@@ -313,7 +321,7 @@ function schritt(karte, z, D, E, themen, s, ev) {
         u.blick = feind.x - feind.y - (u.x - u.y) >= 0 ? "rechts" : "links";
         u.cd -= s;
         if (u.cd <= 0) {
-          const schaden = Math.max(1, d.angriff - (einheitDef(E, feind.typ).ruestung || 0));
+          const schaden = Math.max(1, wirksameWerte(z, E, u).angriff - (wirksameWerte(z, E, feind).ruestung || 0));
           feind.lp -= schaden; feind.getroffen = a.zeit; feind.imKampf = a.zeit;
           u.cd = d.takt;
           const fern = d.reichweite > 1.5;

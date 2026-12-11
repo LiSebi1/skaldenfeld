@@ -3,6 +3,7 @@
 // Zustand (serialisierbar, wird hier direkt verändert):
 //   besitz {gebietId: spieler|neutral|gegner|gesperrt}
 //   bebaut {gebietId: [null | Gebaeude]}   Gebaeude = { typ, stufe, arbeiter, bezahlt, bau: null | { ziel, rest, dauer } }
+//     (+ Schmelze: schmelz { ware, fort }, zuletzt; Schmiede: schmieden { stufe, rest, dauer } – siehe Erz-Kette)
 //   lager {holz, stein, nahrung, silber, …}, siedler, vorrat {gebietId: {rohstoff: menge}},
 //   freigeschaltet {typ: maxStufe}, zeit, wachstum, hunger
 // Regeln (Gebäudewerte, Verbrauch, Wachstum) kommen aus src/daten/gebaeude.json (= D).
@@ -91,7 +92,7 @@ export function laden(text, karte) {
 }
 
 // ---------- Bauen ----------
-function rohstoffQuelle(z, d, gid) {
+function rohstoffQuelle(z, d, gid, D) {
   // Gebiet muss den Rohstoff haben (Startwert > 0); bei mehreren (Mine) den mit dem meisten Rest
   if (!d.rohstoff) return null;
   let best = null;
@@ -100,8 +101,23 @@ function rohstoffQuelle(z, d, gid) {
     if (rest == null) continue;
     if (!best || rest > best.rest) best = { id, rest };
   }
-  return best;
+  if (!D || !best || d.rohstoff.length < 2) return best;
+  // Förderung mit mehreren Rohstoffen (Mine, mit D aufgerufen): das Erz, von dem im LAGER am wenigsten liegt
+  // (bei Gleichstand das mit dem meisten Rest). So kommen Kupfer- und Zinnerz im Wechsel, wie die Schmelze sie
+  // braucht – sonst füllte Kupfererz (größerer Vorrat) das Lager, die Mine stünde und Zinn käme nie.
+  // Leere Vorräte und Erze mit vollem Lager werden übersprungen; passt keins, bleibt es beim größten Rest
+  // (dann meldet die Anzeige „voll“ bzw. „erschöpft“).
+  let wahl = null;
+  for (const id of d.rohstoff) {
+    const rest = z.vorrat[gid]?.[id], ware = d.ertrag?.[id] || id;
+    if (rest == null || rest <= 1e-9 || lagerVoll(z, D, ware)) continue;
+    const im = z.lager[ware] || 0;
+    if (!wahl || im < wahl.im - 1e-9 || (Math.abs(im - wahl.im) <= 1e-9 && rest > wahl.rest)) wahl = { id, rest, im };
+  }
+  return wahl ? { id: wahl.id, rest: wahl.rest } : best;
 }
+// Was ein Gebäude mit Rohstoff gerade fördert (für Anzeige/Status, gleiche Regel wie die Produktion)
+export function foerderQuelle(z, D, d, gid) { return rohstoffQuelle(z, d, gid, D); }
 
 // Aufgebraucht = jeder vorhandene Rohstoff des Gebäudes ist leer UND wächst nicht nach (Stein, Erz)
 export function erschoepftIm(z, D, d, gid) {
@@ -193,6 +209,7 @@ export function abreissen(z, D, gid, nr) {
   if (gebaeudeDef(D, g.typ)?.abreissbar === false) return { ok: false, grund: "Kann nicht abgerissen werden" };
   if (g.abriss) return { ok: false, grund: "Wird schon abgerissen" };
   if (g.stufe === 0) return abrissAbschliessen(z, D, gid, nr);
+  auftragZurueck(z, D, g);    // Erz im Ofen / bezahlte Ausrüstung gehen zurück ins Lager
   g.bau = null;               // ein laufender Ausbau wird abgebrochen
   g.arbeiter = 0;             // Arbeiter sofort frei
   const dauer = abrissDauer(D, g);
@@ -209,6 +226,109 @@ function abrissAbschliessen(z, D, gid, nr) {
     if (m > 0) { z.lager[id] = (z.lager[id] || 0) + m; zurueck[id] = m; }
   }
   return { ok: true, zurueck };
+}
+
+// ---------- Erz-Kette: Schmelze und Schmiede (Etappe 5) ----------
+// Schmelze: verarbeitet Waren aus dem LAGER (nicht aus dem Gebiet), Stück für Stück. Zu Beginn eines Stücks nimmt
+// sie die Zutaten aus dem Lager (Bronze: 1 Kupfererz + 1 Zinnerz, Eisen: 1 Eisenerz) – sie liegen dann „im Ofen“
+// (g.schmelz = { ware, fort 0..1 }). Fertig ist das Stück nach 1 / (rate × Arbeiter) Minuten (wie bei anderen
+// Gebäuden: rate je Arbeiter und Minute, Hunger halbiert), dann kommt es ins Lager.
+// Was sie herstellt: Kann die Stufe mehreres (Stufe 2: Bronze UND Eisen) und sind für beides Zutaten da, wechselt
+// sie ab (g.zuletzt = zuletzt begonnene Ware); sonst das, wofür die Zutaten reichen.
+// Sie ruht ohne Arbeiter, bei vollem Lager für das Ergebnis („voll“; das Stück bleibt im Ofen) und ohne
+// Zutaten („zutaten“).
+export function schmelzRezepte(D, typ, stufe) {
+  const d = gebaeudeDef(D, typ), s = stufeDef(D, typ, stufe);
+  return (s?.stellt_her || []).map((ware) => ({ ware, zutaten: d.rezepte?.[ware] || {} }));
+}
+const hatZutaten = (z, zut) => Object.entries(zut).every(([id, n]) => (z.lager[id] || 0) + 1e-9 >= n);
+// Zustand einer Schmelze (ohne Arbeiter-/Eroberungsprüfung):
+//   { art: "laeuft", ware, fort } | { art: "voll", ware } | { art: "zutaten", fehlt: [Zutaten-Ids] } | { art: "bereit", ware } | { art: "aus" }
+export function schmelzeStatus(z, D, g) {
+  if (!g || g.stufe < 1 || g.bau || g.abriss) return { art: "aus" };
+  if (g.schmelz) return lagerPlatzFuer(z, D, g.schmelz.ware) < 1 - 1e-9 ? { art: "voll", ware: g.schmelz.ware } : { art: "laeuft", ware: g.schmelz.ware, fort: g.schmelz.fort };
+  const rz = schmelzRezepte(D, g.typ, g.stufe);
+  const moeglich = rz.filter((r) => hatZutaten(z, r.zutaten));
+  if (!moeglich.length) {
+    const fehlt = [];
+    for (const r of rz) for (const [id, n] of Object.entries(r.zutaten)) if ((z.lager[id] || 0) + 1e-9 < n && !fehlt.includes(id)) fehlt.push(id);
+    return { art: "zutaten", fehlt };
+  }
+  const frei = moeglich.filter((r) => lagerPlatzFuer(z, D, r.ware) >= 1 - 1e-9);
+  if (!frei.length) return { art: "voll", ware: moeglich[0].ware };
+  return { art: "bereit", ware: (frei.length > 1 && frei.find((r) => r.ware !== g.zuletzt)) ? frei.find((r) => r.ware !== g.zuletzt).ware : frei[0].ware };
+}
+function schmelzBeginnen(z, D, g, fort = 0) {
+  const st = schmelzeStatus(z, D, g);
+  if (st.art !== "bereit") return false;
+  bezahle(z, D.gebaeude[g.typ].rezepte[st.ware]);
+  g.schmelz = { ware: st.ware, fort }; g.zuletzt = st.ware;
+  return true;
+}
+// Stück je Minute, das die Schmelze gerade schaffen würde (0 = ruht)
+function schmelzeProMin(z, D, gid, g) {
+  const n = arbeiterDa(g);
+  if (!n || z.eroberung?.[gid] || g.stufe < 1 || g.bau || g.abriss) return 0;
+  return n * (stufeDef(D, g.typ, g.stufe)?.rate || 0) * (z.hunger ? D.regeln.hunger_faktor : 1);
+}
+function schmelzeSchritt(z, D, gid, g, s) {
+  const proMin = schmelzeProMin(z, D, gid, g);
+  if (!proMin) return;
+  if (!g.schmelz && !schmelzBeginnen(z, D, g)) return;            // keine Zutaten / Lager voll → ruht
+  if (lagerPlatzFuer(z, D, g.schmelz.ware) < 1 - 1e-9) return;    // Lager voll → ruht, das Stück bleibt im Ofen
+  g.schmelz.fort += proMin / 60 * s;
+  if (g.schmelz.fort < 1 - 1e-9) return;
+  const ware = g.schmelz.ware, ueber = Math.max(0, g.schmelz.fort - 1);
+  z.lager[ware] = (z.lager[ware] || 0) + 1;
+  g.schmelz = null;
+  schmelzBeginnen(z, D, g, ueber);   // gleich das nächste Stück (der Rest der Zeit zählt mit)
+}
+
+// Schmiede: Ein Auftrag „Bronze-/Eisen-Ausrüstung“ (Kosten beim Start, Dauer in Sekunden) läuft wie eine Ausbildung
+// (g.schmieden = { stufe, rest, dauer }) – nur, solange der Schmied (1 Arbeiter) da ist; Hunger halbiert das Tempo.
+// Fertig → z.armee.ausruestung = Stufe: ALLE Krieger, Bogenschützen und der Jarl bekommen die Werte aus
+// einheiten.json „ausruestung“ dazu (siehe armee.js wirksameWerte), auch später ausgebildete.
+export function ausruestungsStufe(z) { return z.armee?.ausruestung || 0; }
+function schmiedeLaeuft(z) { return alleGebaeude(z).find(({ g }) => g.schmieden) || null; }
+export function kannSchmieden(z, D, gid, nr, stufe, namen) {
+  const g = z.bebaut[gid]?.[nr], d = g && gebaeudeDef(D, g.typ);
+  if (!g || !d?.auftraege) return { ok: false, grund: "Keine Schmiede" };
+  const a = d.auftraege[stufe];
+  if (!a) return { ok: false, grund: "Unbekannte Ausrüstung" };
+  const basis = { stufe: Number(stufe), name: a.name, kosten: a.kosten, dauer: a.dauer };
+  if (ausruestungsStufe(z) >= stufe) return { ...basis, ok: false, erledigt: true, grund: "Deine Armee hat sie schon" };
+  if (g.stufe < 1 || g.bau || g.abriss) return { ...basis, ok: false, grund: "Die Schmiede ist nicht bereit" };
+  if (!(stufeDef(D, g.typ, g.stufe)?.schmiedet || []).includes(Number(stufe))) return { ...basis, ok: false, gesperrt: true, grund: "Braucht Schmiede Stufe " + stufe };
+  const lauf = schmiedeLaeuft(z);
+  if (lauf) return { ...basis, ok: false, grund: lauf.g === g ? "Es wird schon geschmiedet" : "Es wird schon in einer anderen Schmiede geschmiedet" };
+  const fehlt = fehlendeKosten(z, a.kosten);
+  if (Object.keys(fehlt).length) return { ...basis, ok: false, grund: kostenText(fehlt, D, namen?.ressourcen), fehlt };
+  return { ...basis, ok: true };
+}
+export function schmieden(z, D, gid, nr, stufe, namen) {
+  const p = kannSchmieden(z, D, gid, nr, stufe, namen);
+  if (!p.ok) return p;
+  bezahle(z, p.kosten);
+  z.bebaut[gid][nr].schmieden = { stufe: p.stufe, rest: p.dauer, dauer: p.dauer };
+  return { ok: true };
+}
+function schmiedeSchritt(z, D, gid, g, s) {
+  const a = g.schmieden;
+  if (!a || g.stufe < 1 || g.bau || g.abriss || !arbeiterDa(g) || z.eroberung?.[gid]) return;
+  a.rest -= s * (z.hunger ? D.regeln.hunger_faktor : 1);
+  if (a.rest > 1e-9) return;
+  a.rest = 0;
+  if (!z.armee) return;   // ohne Armee (nur in Tests denkbar) wartet die fertige Ausrüstung
+  z.armee.ausruestung = Math.max(ausruestungsStufe(z), a.stufe);
+  g.schmieden = null;
+}
+// Abriss: Erz im Ofen und die Kosten eines laufenden Auftrags gehen zurück ins Lager (soweit Platz ist)
+function auftragZurueck(z, D, g) {
+  const zurueck = {};
+  if (g.schmelz) addiere(zurueck, D.gebaeude[g.typ]?.rezepte?.[g.schmelz.ware]);
+  if (g.schmieden) addiere(zurueck, D.gebaeude[g.typ]?.auftraege?.[g.schmieden.stufe]?.kosten);
+  for (const [id, n] of Object.entries(zurueck)) z.lager[id] = (z.lager[id] || 0) + Math.min(n, Math.floor(lagerPlatzFuer(z, D, id)));
+  g.schmelz = null; g.schmieden = null;
 }
 
 // ---------- Arbeiter ----------
@@ -260,7 +380,7 @@ function sollProMin(karte, z, D, gid, g) {
     return { quelle: null, ertrag, menge: n * s.rate * hunger * bonusFaktor(karte, gid, ertrag) * (1 + (g.lage || 0)), erschoepft: false };
   }
   if (!d.rohstoff || !s.rate) return null;
-  const q = rohstoffQuelle(z, d, gid);
+  const q = rohstoffQuelle(z, d, gid, D);
   if (!q || q.rest <= 0) return { quelle: q?.id || d.rohstoff[0], ertrag: d.ertrag?.[q?.id] || q?.id || d.rohstoff[0], menge: 0, erschoepft: true };
   const ertrag = d.ertrag?.[q.id] || q.id;
   const hunger = z.hunger ? D.regeln.hunger_faktor : 1;
@@ -292,7 +412,29 @@ export function bilanzProMinute(karte, z, D) {
     const p = sollProMin(karte, z, D, gid, g);
     if (!p || p.erschoepft) continue;
     if (lagerVoll(z, D, p.ertrag)) continue;
-    b[p.ertrag] = (b[p.ertrag] || 0) + p.menge;
+    // Mine mit mehreren Erzen: sie wechselt Sekunde für Sekunde zwischen den Erzen, von denen am wenigsten im Lager
+    // liegt (siehe rohstoffQuelle) – für die Anzeige den Ertrag auf diese aufteilen (sonst springt die Bilanz hin und her)
+    const d = gebaeudeDef(D, g.typ);
+    let waren = [p.ertrag];
+    if (d.rohstoff?.length > 1) {
+      const geht = d.rohstoff.filter((id) => (z.vorrat[gid]?.[id] || 0) > 1e-9 && !lagerVoll(z, D, d.ertrag?.[id] || id)).map((id) => d.ertrag?.[id] || id);
+      const min = Math.min(...geht.map((w) => z.lager[w] || 0));
+      const wechsel = geht.filter((w) => (z.lager[w] || 0) <= min + 1);
+      if (wechsel.length) waren = wechsel;
+    }
+    for (const w of waren) b[w] = (b[w] || 0) + p.menge / waren.length;
+  }
+  // Schmelzen: + Ergebnis, − Zutaten. Wechselt sie gerade ab (Bronze/Eisen), teilt sich der Ertrag auf beide auf.
+  for (const { gid, g } of alleGebaeude(z)) {
+    const st = gebaeudeDef(D, g.typ)?.rezepte ? schmelzeStatus(z, D, g) : null;
+    const proMin = st && (st.art === "laeuft" || st.art === "bereit") ? schmelzeProMin(z, D, gid, g) : 0;
+    if (!proMin) continue;
+    const rz = schmelzRezepte(D, g.typ, g.stufe);
+    const wechsel = rz.filter((r) => r.ware === st.ware || (hatZutaten(z, r.zutaten) && lagerPlatzFuer(z, D, r.ware) >= 1 - 1e-9));
+    for (const r of wechsel) {
+      b[r.ware] = (b[r.ware] || 0) + proMin / wechsel.length;
+      for (const [id, n] of Object.entries(r.zutaten)) b[id] = (b[id] || 0) - proMin * n / wechsel.length;
+    }
   }
   b.nahrung = (b.nahrung || 0) - verbrauchProMin(z, D);
   for (const k of Object.keys(b)) b[k] = runde(b[k]);
@@ -341,6 +483,12 @@ function schritt(karte, z, D, s, opts) {
     if (m <= 0) continue;
     z.vorrat[gid][p.quelle] = Math.max(0, quellRest - m / bonusFaktor(karte, gid, p.ertrag));
     z.lager[p.ertrag] = (z.lager[p.ertrag] || 0) + m;
+  }
+  // 3b) Erz-Kette: Schmelzen verarbeiten Lagerwaren, Schmieden arbeiten an der Ausrüstung
+  for (const { gid, g } of alleGebaeude(z)) {
+    const d = gebaeudeDef(D, g.typ);
+    if (d?.rezepte) schmelzeSchritt(z, D, gid, g, s);
+    else if (d?.auftraege) schmiedeSchritt(z, D, gid, g, s);
   }
   // 4) Nachwachsen (Holz, Wild, Fisch) bis zum Startwert des Gebiets
   const pct = (R.nachwachsend_prozent_min || 0) / 100 / 60 * s;
@@ -406,5 +554,14 @@ export function gebaeudeInfo(karte, z, D, gid, nr, namen, opts) {
     } : null,
     ausbau: kannAusbauen(z, D, gid, nr, namen),
     abreissbar: d.abreissbar !== false,
+    // Erz-Kette: Schmelze (was gerade im Ofen ist, Rezepte, Stück/min) und Schmiede (laufender Auftrag)
+    schmelze: d.rezepte && g.stufe >= 1 ? {
+      ...schmelzeStatus(z, D, g), proMin: runde(schmelzeProMin(z, D, gid, g)),
+      rezepte: schmelzRezepte(D, g.typ, g.stufe), alleRezepte: schmelzRezepte(D, g.typ, d.stufen.length),
+    } : null,
+    schmiede: d.auftraege && g.stufe >= 1 ? {
+      auftrag: g.schmieden ? { ...g.schmieden, name: d.auftraege[g.schmieden.stufe]?.name, fortschritt: g.schmieden.dauer > 0 ? 1 - g.schmieden.rest / g.schmieden.dauer : 1, restS: Math.max(0, Math.ceil(g.schmieden.rest)) } : null,
+      ausruestung: ausruestungsStufe(z),
+    } : null,
   };
 }

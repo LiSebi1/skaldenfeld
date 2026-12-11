@@ -101,7 +101,7 @@ async function start() {
   let merk = null;
   const voll = (id) => W.istBegrenzt(D, id) && W.lagerKapazitaet(zustand, D) > 0 && (zustand.lager[id] || 0) > 0 && W.lagerVoll(zustand, D, id);
   function merkeAlles() {
-    merk = { siedler: zustand.siedler, hunger: !!zustand.hunger, bau: new Map(), voll: new Set() };
+    merk = { siedler: zustand.siedler, hunger: !!zustand.hunger, bau: new Map(), voll: new Set(), ausruestung: zustand.armee?.ausruestung || 0 };
     for (const { gid, nr, g } of W.alleGebaeude(zustand)) merk.bau.set(gid + ":" + nr, { bau: !!g.bau, abriss: !!g.abriss, name: typDef(g.typ).name });
     for (const id of Object.keys(zustand.lager)) if (voll(id)) merk.voll.add(id);
   }
@@ -119,6 +119,13 @@ async function start() {
     merk.siedler = zustand.siedler;
     if (zustand.hunger && !merk.hunger) toast("Hunger! Baue Nahrung", true);
     merk.hunger = !!zustand.hunger;
+    // Schmiede fertig: neue Ausrüstung für die ganze Armee
+    const aus = zustand.armee?.ausruestung || 0;
+    if (aus > merk.ausruestung) {
+      const w = E.ausruestung?.stufen?.[aus];
+      toast("⚒️ " + (typDef("schmiede")?.auftraege?.[aus]?.name || "Ausrüstung") + " fertig – deine Armee: ⚔ +" + (w?.angriff || 0) + " Angriff, 🛡 +" + (w?.ruestung || 0) + " Rüstung", false, true);
+    }
+    merk.ausruestung = aus;
     for (const id of Object.keys(zustand.lager)) {
       const v = voll(id);
       if (v && !merk.voll.has(id)) { merk.voll.add(id); toast("Lager für " + res(id).name + " voll", true); }
@@ -437,10 +444,12 @@ async function start() {
     const out = [];
     const zeilen = Object.entries(E.einheiten).filter(([, d]) => d.seite === "spieler" && d.kosten).map(([typ, d]) => {
       const k = A.kannAusbilden(zustand, D, E, g.id, p.nr, typ, themen);
+      const w = A.wirksameWerte(zustand, E, { typ, seite: "spieler" });   // mit Ausrüstung aus der Schmiede
       return el("div", { class: "opt" + (k.ok ? "" : " aus") + (k.gesperrt ? " gesperrt" : "") },
         el("div", { class: "oben" }, el("div", { class: "oi" }, einheitIcon(typ)),
           el("div", { class: "ot" }, el("b", {}, d.name),
-            el("div", { class: "dim kl" }, "❤ " + d.lp + " · ⚔ " + d.angriff + " · Reichweite " + eine(d.reichweite)))),
+            el("div", { class: "dim kl" }, "❤ " + d.lp + " · ⚔ " + w.angriff + " · 🛡 " + w.ruestung + " · Reichweite " + eine(d.reichweite)
+              + (w.ausruestung ? " · " + ausruestungName(w.ausruestung) : "")))),
         el("div", { class: "unten" }, chipsVon(d.kosten, k.fehlt), el("span", { class: "dim kl" }, "⏱ " + dauer(d.ausbildung))),
         el("div", { class: "unten" },
           el("button", { class: "knopf", type: "button", disabled: !k.ok, onclick: () => bilde(g, p, typ) }, "Ausbilden"),
@@ -457,6 +466,72 @@ async function start() {
       }) : el("span", { class: "dim kl" }, "Leer")));
     return out;
   }
+  // ----- Erz-Kette: Schmelze und Schmiede -----
+  // Ausrüstungsstufe der Armee als Text, z. B. „🟫 Bronze (⚔ +2 · 🛡 +1)“
+  function ausruestungName(st) {
+    const w = E.ausruestung?.stufen?.[st];
+    if (!w) return "keine";
+    return res(w.name.toLowerCase()).icon + " " + w.name;
+  }
+  const ausruestungText = (st) => { const w = E.ausruestung?.stufen?.[st]; return w ? ausruestungName(st) + " (⚔ +" + w.angriff + " · 🛡 +" + w.ruestung + ")" : "Keine – Grundwerte"; };
+  const rezeptText = (r) => Object.entries(r.zutaten).map(([id, n]) => res(id).icon + " " + n + " " + res(id).name).join(" + ") + " → " + res(r.ware).icon + " 1 " + res(r.ware).name;
+
+  function schmelzeAbschnitte(i) {
+    const sm = i.schmelze, out = [];
+    const zeilen = [];
+    if (sm.art === "laeuft") {
+      zeilen.push(el("div", { class: "zeile" }, el("span", {}, "Im Ofen: " + res(sm.ware).icon + " " + res(sm.ware).name), dyn("b", {}, Math.floor(sm.fort * 100) + " %")),
+        el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round(sm.fort * 100) + "%;background:#e0803a" })));
+    } else if (sm.art === "bereit") zeilen.push(el("div", { class: "kl" }, "Gleich in den Ofen: " + res(sm.ware).icon + " " + res(sm.ware).name));
+    else if (sm.art === "zutaten") zeilen.push(el("div", { class: "dim kl" }, "Der Ofen ist kalt – es fehlt " + sm.fehlt.map((id) => res(id).icon + " " + res(id).name).join(" und ") + " im Lager."));
+    else if (sm.art === "voll") zeilen.push(el("div", { class: "dim kl" }, "Der Ofen ruht – kein Platz im Lager für " + res(sm.ware).name + "."));
+    if (sm.proMin > 0 && (sm.art === "laeuft" || sm.art === "bereit")) zeilen.push(el("div", { class: "zeile" }, el("span", {}, "Ertrag"), dyn("b", {}, "+" + eine(sm.proMin) + " Stück/min")));
+    else if (i.arbeiter === 0) zeilen.push(el("div", { class: "warn kl" }, "Ohne Arbeiter ruht die Schmelze."));
+    out.push(abschnitt("🔥 Schmelzen", ...zeilen));
+    // Rezepte mit Lagerbestand (gesperrte mit Schloss)
+    const kann = new Set(sm.rezepte.map((r) => r.ware));
+    const lagerZeile = (r) => Object.keys(r.zutaten).map((id) => res(id).icon + " " + zahl(Math.floor(zustand.lager[id] || 0))).join(" · ");
+    out.push(abschnitt("Rezepte (aus dem Lager)",
+      ...sm.alleRezepte.map((r) => kann.has(r.ware)
+        ? el("div", { style: "display:flex;flex-direction:column;gap:2px" }, el("div", { class: "kl" }, rezeptText(r)), el("div", { class: "dim kl" }, "Im Lager: ", dyn("span", {}, lagerZeile(r))))
+        : el("div", { class: "kl dim" }, "🔒 " + rezeptText(r) + " – ab Stufe " + (typDef(i.typ).stufen.findIndex((s) => (s.stellt_her || []).includes(r.ware)) + 1))),
+      sm.rezepte.length > 1 ? el("div", { class: "hinweis" }, "Geht beides, wechselt die Schmelze ab (" + sm.rezepte.map((r) => res(r.ware).name).join(", ") + ", …).") : null));
+    return out;
+  }
+
+  function schmiedeAbschnitte(g, p, i) {
+    const sd = i.schmiede, out = [];
+    out.push(abschnitt("🛡 Ausrüstung deiner Armee",
+      el("div", { class: "zeile" }, el("span", {}, "Stufe"), el("b", {}, ausruestungText(sd.ausruestung))),
+      el("div", { class: "dim kl" }, "Gilt für alle Krieger, Bogenschützen und den Jarl – auch für später ausgebildete.")));
+    if (sd.auftrag) {
+      out.push(abschnitt("⚒️ Wird geschmiedet: " + sd.auftrag.name,
+        el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round(sd.auftrag.fortschritt * 100) + "%;background:#e0803a" })),
+        el("div", { class: "dim kl" }, "Noch ", dyn("b", {}, dauer(sd.auftrag.restS))),
+        i.arbeiter === 0 ? el("div", { class: "warn kl" }, "Kein Schmied da – der Auftrag ruht. Teile einen Siedler zu (+).") : null));
+    }
+    const auftraege = typDef("schmiede")?.auftraege || {};
+    const karten = Object.keys(auftraege).map((st) => {
+      const k = W.kannSchmieden(zustand, D, g.id, p.nr, Number(st), themen), w = E.ausruestung?.stufen?.[st] || {};
+      return el("div", { class: "opt" + (k.ok ? "" : " aus") + (k.gesperrt ? " gesperrt" : "") },
+        el("div", { class: "oben" }, el("div", { class: "oi" }, res((w.name || "").toLowerCase()).icon),
+          el("div", { class: "ot" }, el("b", {}, k.name), el("div", { class: "dim kl" }, "Ganze Armee: ⚔ +" + w.angriff + " Angriff · 🛡 +" + w.ruestung + " Rüstung"))),
+        el("div", { class: "unten" }, chipsVon(k.kosten, k.fehlt), el("span", { class: "dim kl" }, "⏱ " + dauer(k.dauer))),
+        k.erledigt ? el("div", { class: "gut kl" }, "✔ Deine Armee trägt sie schon")
+          : el("div", { class: "unten" },
+            el("button", { class: "knopf", type: "button", disabled: !k.ok, onclick: () => schmiedeAuftrag(g, p, Number(st)) }, k.name + " schmieden"),
+            k.ok ? null : k.gesperrt ? el("span", { class: "dim kl" }, "🔒 " + k.grund) : dyn("span", { class: "warn kl" }, k.grund)));
+    });
+    out.push(abschnitt("Schmieden", ...karten));
+    return out;
+  }
+  function schmiedeAuftrag(g, p, stufe) {
+    const r = W.schmieden(zustand, D, g.id, p.nr, stufe, themen);
+    if (!r.ok) { toast(r.grund, true); aktualisiere(true); return; }
+    toast("⚒️ Der Schmied macht sich an die Arbeit");
+    nachAktion();
+  }
+
   function bilde(g, p, typ) {
     const r = A.ausbilden(zustand, D, E, g.id, p.nr, typ, themen);
     if (!r.ok) { toast(r.grund, true); aktualisiere(true); return; }
@@ -506,6 +581,11 @@ async function start() {
     }
     if (neu.wohnplaetze != null) zeile("🏠 Wohnplätze", alt.wohnplaetze || 0, neu.wohnplaetze);
     if (neu.lager != null) zeile("📦 Lagerplatz je Ware", alt.lager || 0, neu.lager);
+    if (d.rezepte && neu.rate != null) zeile("🔥 Stück voll besetzt", (alt.rate || 0) * (alt.arbeiter || 0), neu.rate * (neu.arbeiter || 0), "/min");
+    const neuWaren = (neu.stellt_her || []).filter((w) => !(alt.stellt_her || []).includes(w));
+    if (neuWaren.length) zeilen.push(el("div", { class: "zeile" }, el("span", {}, "🔥 Kann neu"), el("b", { style: "color:#93d982" }, neuWaren.map((w) => res(w).icon + " " + res(w).name).join(", "))));
+    const neuSchmied = (neu.schmiedet || []).filter((st) => !(alt.schmiedet || []).includes(st));
+    if (neuSchmied.length) zeilen.push(el("div", { class: "zeile" }, el("span", {}, "⚒️ Kann neu"), el("b", { style: "color:#93d982" }, neuSchmied.map((st) => d.auftraege?.[st]?.name || "Stufe " + st).join(", "))));
     const neuAus = (neu.ausbildet || []).filter((t) => !(alt.ausbildet || []).includes(t));
     if (neuAus.length) zeilen.push(el("div", { class: "zeile" }, el("span", {}, "⚔️ Bildet neu aus"), el("b", { style: "color:#93d982" }, neuAus.map((t) => E.einheiten[t]?.name || t).join(", "))));
     if (typ === "wachturm") {   // Turm-Werte aus den Einheiten (Stufe 1 = turm, Stufe 2 = turm2)
@@ -548,6 +628,8 @@ async function start() {
     }
     if ((gb.typ === "langhaus" || gb.typ === "haus") && gb.stufe >= 1 && !i.abriss) teile.push(buergerAbschnitt());
     if (gb.typ === "kriegerhalle" && gb.stufe >= 1 && !i.abriss) teile.push(...hallenAbschnitte(g, p, gb));
+    if (i.schmelze && !i.abriss) teile.push(...schmelzeAbschnitte(i));
+    if (i.schmiede && !i.abriss) teile.push(...schmiedeAbschnitte(g, p, i));
     if (gb.typ === "wachturm" && gb.stufe >= 1 && !gb.bau && !i.abriss) {
       const tu = A.tuerme(zustand).find((u) => u.turm && u.turm.gid === g.id && u.turm.nr === p.nr);
       const td = E.einheiten[gb.stufe >= 2 ? "turm2" : "turm"];
@@ -563,6 +645,9 @@ async function start() {
       if (stat.voll && stat.ware) teile.push(el("div", { class: "warn" }, "📦 Lager für " + res(stat.ware).name + " voll – baue ein Lagerhaus oder verbrauche " + res(stat.ware).name + "."));
     }
     else if (stat && !i.bau && stat.art === "platz") teile.push(el("div", { class: "dim kl" }, "👷 Noch " + stat.frei + (stat.frei === 1 ? " Arbeitsplatz" : " Arbeitsplätze") + " frei."));
+    else if (stat && !i.bau && stat.art === "zutaten") {   // Schmelze: Erz fehlt im Lager
+      teile.push(el("div", { class: "warn" }, "⛏️ Es fehlt " + (stat.fehlt || []).map((id) => res(id).name).join(" und ") + " im Lager – die Schmelzer ruhen. Eine Mine fördert Erz."));
+    }
     else if (stat && !i.bau) {
       const wn = res(stat.ware).name;
       teile.push(el("div", { class: "warn" }, stat.art === "erschoepft"
@@ -727,7 +812,7 @@ async function start() {
     warnungen();
     armeeAnzeige?.();
     zeigePanel(!!hart);
-    const sig = W.alleGebaeude(zustand).map(({ gid, nr, g }) => gid + nr + g.typ + g.stufe + (g.arbeiter > 0 ? "a" : "") + (g.bau ? "b" + g.bau.ziel : "") + (g.abriss ? "x" : "")).join("|");
+    const sig = W.alleGebaeude(zustand).map(({ gid, nr, g }) => gid + nr + g.typ + g.stufe + (g.arbeiter > 0 ? "a" : "") + (g.bau ? "b" + g.bau.ziel : "") + (g.abriss ? "x" : "") + (g.schmelz ? "s" : "") + (g.schmieden ? "w" : "")).join("|");
     if (sig !== bauSig) { bauSig = sig; ansicht.zeichneNeu(); }
   }
 
@@ -819,7 +904,8 @@ async function start() {
   function armeeAnzeige() {
     const n = A.spielerEinheiten(zustand).length, rk = zustand.armee?.jarlRueckkehr || 0;
     const hatJarl = A.spielerEinheiten(zustand).some((u) => u.typ === "jarl");
-    const txt = "⚔️ Armee (" + n + ")";
+    const st = zustand.armee?.ausruestung || 0;   // Ausrüstung aus der Schmiede: „· 🟫 Bronze“
+    const txt = "⚔️ Armee (" + n + ")" + (st ? " · " + ausruestungName(st) : "");
     if (armeeText.textContent !== txt) armeeText.textContent = txt;
     const jt = !hatJarl && rk > 0 ? "Jarl kehrt in " + Math.ceil(rk) + " s zurück" : "";
     for (const e of [armeeJarl, befehlJarl]) { e.hidden = !jt; if (e.textContent !== jt) e.textContent = jt; }
@@ -941,6 +1027,7 @@ async function start() {
     ki: () => zustand.ki, kiInfo: () => KI.kiInfo(karte, zustand, E),
     befehl: (ids, ziel) => A.befehl(karte, zustand, E, themen, ids, ziel),
     ausbilden: (gid, nr, typ) => { const r = A.ausbilden(zustand, D, E, gid, nr, typ, themen); aktualisiere(true); return r; },
+    schmieden: (gid, nr, stufe) => { const r = W.schmieden(zustand, D, gid, nr, stufe, themen); aktualisiere(true); return r; },
     neu: neustart,
     speichere,
   };

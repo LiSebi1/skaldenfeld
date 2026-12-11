@@ -19,7 +19,7 @@
 // am Feuer). Die KI-Baustellen laufen wie bisher ohne Figuren – W.amBauen wird dort nicht genutzt.
 
 import { BODEN } from "./gebietskarte.js";
-import { alleGebaeude, stufeDef, gebaeudeDef, lagerVoll } from "./wirtschaft.js";
+import { alleGebaeude, stufeDef, gebaeudeDef, lagerVoll, foerderQuelle, schmelzeStatus } from "./wirtschaft.js";
 import { aktiveBrocken, alleBrocken } from "./vorkommen.js";
 
 export const TEMPO = 1.8;           // Kacheln je Sekunde (Siedler)
@@ -41,7 +41,7 @@ export const ZEIT = {
   schuss: 1.2, pfeil: 0.45, aufheben: 0.8, rehNeu: 6, ablegen: 0.8, ruhen: 2,
   steinHacken: 5, angeln: 6, feld: 4, sync: 0.5,
 };
-const WERKZEUG = { holzfaeller: "axt", jaeger: "bogen", steinmetz: "spitzhacke", mine: "spitzhacke", hof: "hacke", getreidefarm: "hacke", fischer: "angel" };
+const WERKZEUG = { holzfaeller: "axt", jaeger: "bogen", steinmetz: "spitzhacke", mine: "spitzhacke", hof: "hacke", getreidefarm: "hacke", fischer: "angel", schmiede: "hammer" };
 const LAST = { holzfaeller: "holz", jaeger: "fleisch", steinmetz: "stein", mine: "erz", fischer: "fisch" };
 const WOHNEN = new Set(["langhaus", "haus"]);
 export const RABEN_MAX = 30;        // höchstens so viele Raben-Figuren (Leistung, z. B. iPhone)
@@ -201,6 +201,19 @@ function rabenArbeiter(geb, D, n) {
   }
 }
 
+// Erz-Kette: Status von Schmelze und Schmiede (gleiche Rangfolge wie bei den anderen Gebäuden)
+//   Schmelze: leer (niemand da) vor voll (Lager fürs Ergebnis voll) vor zutaten (Erz fehlt im Lager) vor platz
+//   Schmiede: leer nur, wenn ein Auftrag läuft und der Schmied fehlt (ohne Auftrag gibt es nichts zu tun)
+function erzStatus(W, z, D, b, d) {
+  const plaetze = stufeDef(D, b.g.typ, b.g.stufe)?.arbeiter || 0, arbeiter = b.g.arbeiter || 0, x = b.p.x, y = b.p.y;
+  if (d.auftraege) { if (b.g.schmieden && plaetze > 0 && arbeiter === 0) W.status.set(b.key, { art: "leer", x, y }); return; }
+  const st = schmelzeStatus(z, D, b.g);
+  if (plaetze > 0 && arbeiter === 0) W.status.set(b.key, { art: "leer", voll: st.art === "voll", ware: st.ware, x, y });
+  else if (st.art === "voll") W.status.set(b.key, { art: "voll", ware: st.ware, x, y });
+  else if (st.art === "zutaten") W.status.set(b.key, { art: "zutaten", fehlt: st.fehlt, x, y });
+  else if (arbeiter < plaetze) W.status.set(b.key, { art: "platz", frei: plaetze - arbeiter, x, y });
+}
+
 function sync(W, karte, z, D) {
   const geb = (W.clan ? rabenGebaeude(karte, z) : alleGebaeude(z)).map(({ gid, nr, g }) => ({ gid, nr, g, key: gid + "/" + nr, p: platzVon(karte, gid, nr) })).filter((b) => b.p);
   geb.sort((a, b) => (a.key < b.key ? -1 : 1));
@@ -225,13 +238,16 @@ function sync(W, karte, z, D) {
   W.status = new Map();
   if (!W.clan) for (const b of geb) {   // Arbeits-Status nur für deine Gebäude (der Rabenclan hat kein Lager/Vorrat im Sinne der Wirtschaft)
     const d = gebaeudeDef(D, b.g.typ);
+    if (b.g.stufe >= 1 && !b.g.bau && !b.g.abriss && (d?.rezepte || d?.auftraege)) { erzStatus(W, z, D, b, d); continue; }
     if (!(d?.rohstoff || d?.umgebung) || b.g.stufe < 1 || b.g.bau || b.g.abriss) continue;
     let quelle = null, rest = -1;
     if (d.rohstoff) {
       for (const id of d.rohstoff) { const v = z.vorrat[b.gid]?.[id]; if (v != null && v > rest) { rest = v; quelle = id; } }
       if (!quelle) continue;
     } else rest = Infinity;   // Felder/Wasser gehen nie aus
-    const ware = d.rohstoff ? d.ertrag?.[quelle] || quelle : d.ertrag_umgebung || "nahrung";
+    // Ware wie in der Produktion (Mine: das Erz, das gerade gefördert wird); erschöpft erst, wenn ALLES leer ist
+    const fq = d.rohstoff ? foerderQuelle(z, D, d, b.gid)?.id || quelle : null;
+    const ware = d.rohstoff ? d.ertrag?.[fq] || fq : d.ertrag_umgebung || "nahrung";
     const plaetze = stufeDef(D, b.g.typ, b.g.stufe)?.arbeiter || 0, arbeiter = b.g.arbeiter || 0;
     // Rangfolge: erschöpft  vor  leer (niemand arbeitet – Hauptgrund des Stillstands, ggf. mit voll: true)
     //           vor  voll (Lager voll, Arbeiter ruhen)  vor  platz (noch Arbeitsplätze frei)
@@ -452,7 +468,7 @@ function figurTakt(W, karte, z, D, f, s) {
   if (!ort) { f.job = null; return; }
   // Lager voll / Vorrat leer: Arbeit ruht – an der Hütte hinsetzen und schlafen (zzz)
   const st = W.status.get(f.job.key);
-  if (f.job.art !== "bauen" && st && (st.art === "voll" || st.art === "erschoepft")) return ruhen(W, karte, f, ort);
+  if (f.job.art !== "bauen" && st && (st.art === "voll" || st.art === "erschoepft" || st.art === "zutaten")) return ruhen(W, karte, f, ort);
   f.zzz = false;
   f.werkzeug = f.job.art === "bauen" ? "hammer" : WERKZEUG[f.job.art] || null;
   switch (f.job.art) {
