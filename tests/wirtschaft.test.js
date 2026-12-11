@@ -43,7 +43,7 @@ test("Start: Langhaus steht, 4 Siedler, Lager laut Mission, Vorräte aus den Geb
 });
 
 test("Bau-Menü: was geht, was nicht – mit verständlichem Grund", () => {
-  const z = neu();
+  const z = neu(); z.freigeschaltet.mine = 0;   // Espenhain hat die Mine fürs freie Spiel frei (Erz-Kette) – hier gesperrt prüfen
   const o = Object.fromEntries(bauOptionen(K, z, D, "espenwald", 1, T).map((x) => [x.typ, x]));
   for (const typ of ["holzfaeller", "jaeger", "steinmetz", "haus", "lager"]) wahr(o[typ].ok, typ + ": " + o[typ].grund);
   gleich(o.langhaus.grund, "Gibt es nur einmal");
@@ -185,11 +185,14 @@ test("Bonus und Ertrag: Bauernhof +20 % Nahrung, Fischer macht aus Fisch Nahrung
   gleich([p.quelle, p.ertrag, p.proMin], [null, "nahrung", Math.round(12 * (1 + z.bebaut.fjordkueste[0].lage) * 100) / 100], "Fischerei lebt vom Wasser, nicht von einem Vorrat");
 });
 
-test("Mine (wenn freigeschaltet) fördert das Erz mit dem größten Vorrat", () => {
+test("Mine (wenn freigeschaltet) fördert Kupfer- und Zinnerz im Wechsel (am wenigsten im Lager zuerst)", () => {
+  // Erz-Kette (Etappe 5): früher nur das Erz mit dem größten Vorrat – dann füllte Kupfer das Lager und Zinn kam nie
   const z = neu(); z.freigeschaltet.mine = 1; z.besitz.kupferhang = "spieler"; z.lager.holz = 100; z.lager.stein = 50;
   wahr(baue(K, z, D, "kupferhang", 0, "mine", T).ok); takt(K, z, D, 30 + 60);
-  wahr(nah(z.lager.kupfererz, 6.1 * (1 + z.bebaut.kupferhang[0].lage)), "Kupfererz (61 s: das Fertig-Sekündchen zählt mit) " + z.lager.kupfererz);
-  gleich(z.lager.zinnerz || 0, 0);
+  const f = 1 + z.bebaut.kupferhang[0].lage, cu = z.lager.kupfererz || 0, sn = z.lager.zinnerz || 0;
+  wahr(nah(cu + sn, 6.1 * f), "zusammen 6,1 Erz (61 s: das Fertig-Sekündchen zählt mit) " + cu + " + " + sn);
+  wahr(Math.abs(cu - sn) <= 0.11 * f, "etwa gleich viel: " + cu + " / " + sn);
+  gleich(Math.round((z.vorrat.kupferhang.kupfererz + cu) * 100) / 100, 300, "Kupfer kommt aus dem Gebietsvorrat");
 });
 
 test("Erschöpfter Vorrat: Stein wächst nicht nach, Produktion endet sauber", () => {

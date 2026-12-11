@@ -1,0 +1,232 @@
+// Erz-Kette (Etappe 5): Mine → Schmelze → Schmiede → Ausrüstung der Armee
+import { readFileSync } from "node:fs";
+import { test, gleich, wahr } from "./pruef.js";
+import { erzeugeKarte } from "../src/logik/gebietskarte.js";
+import {
+  neueWirtschaft, takt, schmelzeStatus, kannSchmieden, schmieden, ausruestungsStufe, abreissen,
+  bilanzProMinute, bauOptionen, speichern, laden, gebaeudeInfo, lagerKapazitaet,
+} from "../src/logik/wirtschaft.js";
+import { armeeAnlegen, armeeTakt, wirksameWerte, einheitErzeugen, ausbilden } from "../src/logik/armee.js";
+import { neueBewohner, bewohnerTakt } from "../src/logik/bewohner.js";
+
+const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
+const M = lies("../src/daten/karten/espenhain_tal.json");
+const T = lies("../src/daten/gebietsthemen.json");
+const D = lies("../src/daten/gebaeude.json");
+const E = lies("../src/daten/einheiten.json");
+const K = erzeugeKarte(M, T);
+
+// Startstand mit fertigem Gebäude auf Bauplatz espenwald/1 (ohne Bauzeit), Lager wie angegeben
+function mit(typ, stufe, arbeiter, lager = {}) {
+  const z = neueWirtschaft(K, M, D);
+  z.siedler = 6; z.lager.nahrung = 500;
+  Object.assign(z.lager, lager);
+  z.bebaut.espenwald[1] = { typ, stufe, arbeiter, bezahlt: {}, bau: null };
+  return z;
+}
+const g1 = (z) => z.bebaut.espenwald[1];
+
+console.log("Erz-Kette (Mine → Schmelze → Schmiede → Ausrüstung):");
+
+test("Daten: Schmelze/Schmiede je 2 Stufen, Bronze/Eisen als Waren, Espenhain schaltet die Kette frei", () => {
+  gleich(D.gebaeude.schmelze.stufen.map((s) => s.stellt_her), [["bronze"], ["bronze", "eisen"]]);
+  gleich(D.gebaeude.schmelze.rezepte, { bronze: { kupfererz: 1, zinnerz: 1 }, eisen: { eisenerz: 1 } });
+  gleich(D.gebaeude.schmiede.stufen.map((s) => s.schmiedet), [[1], [1, 2]]);
+  gleich(D.gebaeude.schmiede.auftraege["1"], { name: "Bronze-Ausrüstung", kosten: { bronze: 20, holz: 30 }, dauer: 40 });
+  gleich(D.gebaeude.schmiede.auftraege["2"], { name: "Eisen-Ausrüstung", kosten: { eisen: 20, holz: 30 }, dauer: 60 });
+  wahr(T.ressourcen.bronze && T.ressourcen.eisen, "Namen/Icons für Bronze und Eisen");
+  wahr(!D.regeln.ohne_lagergrenze.includes("bronze") && !D.regeln.ohne_lagergrenze.includes("eisen"), "Lagergrenze wie Holz/Stein");
+  gleich([M.freigeschaltet.mine, M.freigeschaltet.schmelze, M.freigeschaltet.schmiede], [2, 2, 2]);
+  gleich(E.ausruestung.stufen["1"].angriff, 2); gleich(E.ausruestung.stufen["1"].ruestung, 1);
+  gleich(E.ausruestung.stufen["2"].angriff, 4); gleich(E.ausruestung.stufen["2"].ruestung, 2);
+});
+
+test("Schmelze St. 1: 1 Kupfererz + 1 Zinnerz → 1 Bronze, aus dem Lager, 2 je Arbeiter/min", () => {
+  const z = mit("schmelze", 1, 2, { kupfererz: 3, zinnerz: 2 });
+  const vorrat = JSON.stringify(z.vorrat);
+  takt(K, z, D, 1);
+  gleich([z.lager.kupfererz, z.lager.zinnerz], [2, 1], "Zutaten kommen beim Start aus dem Lager");
+  gleich(g1(z).schmelz.ware, "bronze");
+  takt(K, z, D, 13);
+  gleich(z.lager.bronze || 0, 0, "nach 14 s noch nicht fertig (2 Arbeiter × 2/min = 1 Stück je 15 s)");
+  takt(K, z, D, 1);
+  gleich(z.lager.bronze, 1, "nach 15 s: 1 Bronze");
+  gleich([z.lager.kupfererz, z.lager.zinnerz], [1, 0], "das nächste Stück ist schon im Ofen");
+  takt(K, z, D, 15);
+  gleich(z.lager.bronze, 2);
+  gleich(JSON.stringify(z.vorrat), vorrat, "der Gebietsvorrat bleibt unberührt");
+});
+
+test("Schmelze ruht ohne Zutaten (Status „zutaten“), ohne Arbeiter und bei vollem Lager", () => {
+  const z = mit("schmelze", 1, 2, { kupfererz: 5, zinnerz: 0 });
+  gleich(schmelzeStatus(z, D, g1(z)), { art: "zutaten", fehlt: ["zinnerz"] });
+  takt(K, z, D, 60);
+  gleich([z.lager.kupfererz, z.lager.bronze || 0], [5, 0], "ohne Zinn passiert nichts");
+  const leer = mit("schmelze", 1, 0, { kupfererz: 5, zinnerz: 5 });
+  takt(K, leer, D, 60);
+  gleich([leer.lager.kupfererz, leer.lager.bronze || 0], [5, 0], "ohne Arbeiter passiert nichts");
+  const voll = mit("schmelze", 1, 2, { kupfererz: 5, zinnerz: 5 });
+  voll.lager.bronze = lagerKapazitaet(voll, D);
+  gleich(schmelzeStatus(voll, D, g1(voll)).art, "voll");
+  takt(K, voll, D, 60);
+  gleich([voll.lager.kupfererz, voll.lager.zinnerz, voll.lager.bronze], [5, 5, 100], "volles Lager: kein Erz verbraucht");
+  // Stück im Ofen, dann wird das Lager voll: es bleibt drin, bis wieder Platz ist
+  const ofen = mit("schmelze", 1, 2, { kupfererz: 5, zinnerz: 5 });
+  takt(K, ofen, D, 5); ofen.lager.bronze = 100; takt(K, ofen, D, 60);
+  gleich([ofen.lager.bronze, ofen.lager.kupfererz], [100, 4], "ruht mit Stück im Ofen");
+  ofen.lager.bronze = 50; takt(K, ofen, D, 10);
+  gleich(ofen.lager.bronze, 51, "geht weiter, sobald Platz ist");
+});
+
+test("Bewohner zeigen „zutaten“ an der Schmelze und ruhen dort", () => {
+  const z = mit("schmelze", 1, 2, { kupfererz: 5 });
+  const W = neueBewohner(K, T, K.saat);
+  bewohnerTakt(W, K, z, D, 1);
+  gleich(W.status.get("espenwald/1")?.art, "zutaten");
+  z.lager.zinnerz = 5; bewohnerTakt(W, K, z, D, 2);
+  gleich(W.status.get("espenwald/1"), undefined, "mit Zutaten keine Statusblase");
+});
+
+test("Schmelze St. 2: zusätzlich 1 Eisenerz → 1 Eisen; geht beides, wechselt sie ab", () => {
+  const z1 = mit("schmelze", 1, 2, { eisenerz: 5 });
+  gleich(schmelzeStatus(z1, D, g1(z1)).art, "zutaten", "Stufe 1 kann kein Eisen");
+  const z = mit("schmelze", 2, 3, { kupfererz: 3, zinnerz: 3, eisenerz: 3 });   // 3 × 2 = 6 Stück/min → 10 s je Stück
+  takt(K, z, D, 10);
+  gleich([z.lager.bronze || 0, z.lager.eisen || 0], [1, 0], "erst Bronze");
+  takt(K, z, D, 10);
+  gleich([z.lager.bronze, z.lager.eisen], [1, 1], "dann Eisen");
+  takt(K, z, D, 10);
+  gleich([z.lager.bronze, z.lager.eisen], [2, 1], "dann wieder Bronze");
+  const bil = bilanzProMinute(K, z, D);
+  gleich([bil.bronze, bil.eisen, bil.kupfererz, bil.eisenerz], [3, 3, -3, -3], "Bilanz: Wechsel = halbe-halbe");
+  const nurEisen = mit("schmelze", 2, 3, { eisenerz: 2 });
+  takt(K, nurEisen, D, 20);
+  gleich(nurEisen.lager.eisen, 2, "fehlt Zinn, macht sie nur Eisen");
+});
+
+test("Ressourcenleiste: Schmelze zeigt + Bronze und − Erz je Minute", () => {
+  const z = mit("schmelze", 1, 2, { kupfererz: 10, zinnerz: 10 });
+  takt(K, z, D, 1);
+  const b = bilanzProMinute(K, z, D);
+  gleich([b.bronze, b.kupfererz, b.zinnerz], [4, -4, -4]);
+  // mit Mine (2 Arbeiter × 3/min): Ertrag gleichmäßig auf Kupfer und Zinn, also je +3 − 4 = −1 (springt nicht hin und her)
+  z.besitz.kupferhang = "spieler";
+  z.bebaut.kupferhang[0] = { typ: "mine", stufe: 1, arbeiter: 2, bezahlt: {}, bau: null, lage: 0 };
+  for (let i = 0; i < 4; i++) {
+    takt(K, z, D, 1);
+    const m = bilanzProMinute(K, z, D);
+    gleich([m.kupfererz, m.zinnerz], [-1, -1], "Sekunde " + i);
+  }
+  // liegt deutlich mehr Kupfer im Lager, geht alles ins Zinn
+  z.lager.kupfererz = 40;
+  const n = bilanzProMinute(K, z, D);
+  gleich([n.kupfererz, n.zinnerz], [-4, 2]);
+});
+
+test("Schmiede: Bronze-Ausrüstung kostet 20 Bronze + 30 Holz, dauert 40 s, setzt Stufe 1", () => {
+  const z = mit("schmiede", 1, 1, { holz: 100, bronze: 5 });
+  armeeAnlegen(K, z, E, T);
+  const p0 = kannSchmieden(z, D, "espenwald", 1, 1, T);
+  wahr(!p0.ok && /Zu wenig Bronze \(es fehlen 15\)/.test(p0.grund), p0.grund);
+  wahr(kannSchmieden(z, D, "espenwald", 1, 2, T).gesperrt, "Eisen braucht Schmiede Stufe 2");
+  z.lager.bronze = 25;
+  wahr(schmieden(z, D, "espenwald", 1, 1, T).ok);
+  gleich([z.lager.bronze, z.lager.holz], [5, 70], "Kosten sofort bezahlt");
+  wahr(!kannSchmieden(z, D, "espenwald", 1, 1, T).ok, "nur ein Auftrag zugleich");
+  takt(K, z, D, 39);
+  gleich(ausruestungsStufe(z), 0, "nach 39 s noch nicht fertig");
+  gleich(gebaeudeInfo(K, z, D, "espenwald", 1, T).schmiede.auftrag.restS, 1);
+  takt(K, z, D, 1);
+  gleich([ausruestungsStufe(z), z.armee.ausruestung, g1(z).schmieden], [1, 1, null]);
+  gleich(kannSchmieden(z, D, "espenwald", 1, 1, T).erledigt, true);
+});
+
+test("Schmiede: ohne Schmied ruht der Auftrag; Eisen-Ausrüstung (St. 2) 20 Eisen + 30 Holz, 60 s → Stufe 2", () => {
+  const z = mit("schmiede", 2, 0, { holz: 100, eisen: 20 });
+  armeeAnlegen(K, z, E, T);
+  wahr(schmieden(z, D, "espenwald", 1, 2, T).ok, "Eisen direkt (ohne Bronze vorher) geht");
+  gleich([z.lager.eisen, z.lager.holz], [0, 70]);
+  takt(K, z, D, 120);
+  gleich(ausruestungsStufe(z), 0, "kein Schmied – nichts passiert");
+  g1(z).arbeiter = 1;
+  takt(K, z, D, 60);
+  gleich(ausruestungsStufe(z), 2);
+  gleich(kannSchmieden(z, D, "espenwald", 1, 1, T).grund, "Deine Armee hat sie schon", "Bronze lohnt nicht mehr");
+});
+
+test("Abriss: Erz im Ofen und Kosten eines laufenden Auftrags kommen zurück", () => {
+  const z = mit("schmelze", 1, 2, { kupfererz: 1, zinnerz: 1 });
+  takt(K, z, D, 2);
+  gleich([z.lager.kupfererz, z.lager.zinnerz], [0, 0]);
+  wahr(abreissen(z, D, "espenwald", 1).ok);
+  gleich([z.lager.kupfererz, z.lager.zinnerz], [1, 1]);
+  const s = mit("schmiede", 1, 1, { holz: 30, bronze: 20 });
+  schmieden(s, D, "espenwald", 1, 1, T);
+  abreissen(s, D, "espenwald", 1);
+  gleich([s.lager.bronze, s.lager.holz], [20, 30]);
+});
+
+test("Wirksame Werte: +2/+1 (Bronze) und +4/+2 (Eisen) nur für Krieger, Bogenschützen und Jarl", () => {
+  const z = mit("haus", 1, 0); armeeAnlegen(K, z, E, T);
+  const u = (typ, seite = "spieler") => ({ typ, seite });
+  const werte = (typ, seite) => { const w = wirksameWerte(z, E, u(typ, seite)); return [w.angriff, w.ruestung]; };
+  const basis = (typ) => [E.einheiten[typ].angriff, E.einheiten[typ].ruestung];
+  for (const st of [0, 1, 2]) {
+    z.armee.ausruestung = st;
+    const plus = [[0, 0], [2, 1], [4, 2]][st];
+    for (const typ of ["krieger", "bogenschuetze", "jarl"]) gleich(werte(typ), [basis(typ)[0] + plus[0], basis(typ)[1] + plus[1]], typ + " Stufe " + st);
+    for (const typ of ["landwehr", "turm", "turm2"]) gleich(werte(typ), basis(typ), typ + " bleibt");
+    for (const typ of ["gegner_krieger", "gegner_jarl", "frostkriecher", "fjordbestie"]) gleich(werte(typ, "gegner"), basis(typ), typ + " (Gegner) bleibt");
+  }
+  gleich(wirksameWerte(z, E, u("krieger")).lp, E.einheiten.krieger.lp, "Lebenspunkte unverändert");
+});
+
+// Kampf: ein Krieger gegen einen Frostkriecher, Schaden der ersten Treffer beider Seiten
+function kampf(stufe) {
+  const z = mit("haus", 1, 0); armeeAnlegen(K, z, E, T);
+  const j = z.armee.einheiten.find((v) => v.typ === "jarl");
+  z.armee.einheiten = [];
+  if (stufe != null) z.armee.ausruestung = stufe;
+  const k = einheitErzeugen(z, E, "krieger", { x: j.x, y: j.y });
+  const f = einheitErzeugen(z, E, "frostkriecher", { x: j.x + 0.6, y: j.y }, { clan: "wild" });
+  const ev = [];
+  for (let t = 0; t < 4; t += 0.1) ev.push(...armeeTakt(K, z, D, E, T, 0.1));
+  const aus = ev.find((e) => e.art === "treffer" && e.vonId === k.id), ein = ev.find((e) => e.art === "treffer" && e.vonId === f.id);
+  return [aus?.schaden, ein?.schaden];
+}
+
+test("Kampf: Schaden steigt um genau +2/+4, erlittener Schaden sinkt um 1/2 (Rüstung); Gegner unverändert", () => {
+  const [a0, e0] = kampf(null), [a1, e1] = kampf(1), [a2, e2] = kampf(2);
+  gleich([a0, e0], [E.einheiten.krieger.angriff - E.einheiten.frostkriecher.ruestung, E.einheiten.frostkriecher.angriff - E.einheiten.krieger.ruestung], "ohne Ausrüstung (alter Stand)");
+  gleich([a1 - a0, a2 - a0], [2, 4], "Schaden des Kriegers");
+  gleich([e0 - e1, e0 - e2], [1, 2], "Schaden, den der Krieger nimmt");
+});
+
+test("Ausrüstung gilt auch für später ausgebildete Krieger", () => {
+  const z = mit("kriegerhalle", 1, 0, { holz: 100 });
+  armeeAnlegen(K, z, E, T);
+  z.armee.ausruestung = 1;
+  wahr(ausbilden(z, D, E, "espenwald", 1, "krieger", T).ok);
+  for (let t = 0; t < E.einheiten.krieger.ausbildung + 0.5; t += 0.1) armeeTakt(K, z, D, E, T, 0.1);
+  const k = z.armee.einheiten.find((v) => v.typ === "krieger");
+  wahr(k, "Krieger ausgebildet");
+  gleich([wirksameWerte(z, E, k).angriff, wirksameWerte(z, E, k).ruestung], [E.einheiten.krieger.angriff + 2, E.einheiten.krieger.ruestung + 1]);
+});
+
+test("Alter Spielstand ohne Ausrüstung/Schmelze läuft weiter (Stufe 0, Schmelze im Bau-Menü gesperrt)", () => {
+  const z = neueWirtschaft(K, M, D); armeeAnlegen(K, z, E, T);
+  delete z.armee.ausruestung;
+  z.freigeschaltet = { ...z.freigeschaltet }; delete z.freigeschaltet.schmelze; delete z.freigeschaltet.schmiede; z.freigeschaltet.mine = 0;
+  const alt = laden(speichern(z), K);
+  wahr(alt, "lädt");
+  gleich(ausruestungsStufe(alt), 0);
+  armeeAnlegen(K, alt, E, T);
+  takt(K, alt, D, 30); armeeTakt(K, alt, D, E, T, 3);
+  const j = alt.armee.einheiten.find((v) => v.typ === "jarl");
+  gleich(wirksameWerte(alt, E, j).angriff, E.einheiten.jarl.angriff);
+  const o = Object.fromEntries(bauOptionen(K, alt, D, "espenwald", 1, T).map((x) => [x.typ, x]));
+  wahr(o.schmelze.gesperrt && o.schmiede.gesperrt, "gesperrt statt Absturz");
+  // mit Ausrüstung gespeichert → bleibt nach dem Laden erhalten
+  alt.armee.ausruestung = 2;
+  gleich(ausruestungsStufe(laden(speichern(alt), K)), 2);
+});

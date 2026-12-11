@@ -998,7 +998,7 @@ export class GebietskarteAnsicht {
         const gt = Math.max(0, 1 - (this.armee.zeit - u.getroffen) / 0.25);
         const ta = (u.schlendern ? t * 0.55 : t) + u.id * 173;   // Schlendern: langsamere Schritte, kein „Rutschen“
         if (u.rolle === "landwehr") this._landwehr(ctx, it.mx, it.my, u, ta, gt);
-        else zeichneEinheit(ctx, it.mx, it.my, { typ: u.typ, pose: u.pose, blick: u.blick, t: ta, getroffen: gt, seite: u.seite });
+        else zeichneEinheit(ctx, it.mx, it.my, { typ: u.typ, pose: u.pose, blick: u.blick, t: ta, getroffen: gt, seite: u.seite, ausruestung: this.armee.ausruestung || 0 });
         this._dekoVorFigur(ctx, u.x, u.y, it.mx, it.my);
         zeichneLebensbalken(ctx, it.mx, it.my, max ? u.lp / max : 1, { typ: u.typ, seite: u.seite, immer: sel });
         break;
@@ -1016,7 +1016,7 @@ export class GebietskarteAnsicht {
           ctx.save(); ctx.translate(it.mx, it.my - 1); ctx.rotate(f.blick === "links" ? -1.45 : 1.45); ctx.translate(0, 4);
           zeichneSiedler(ctx, 0, 0, { pose: "stehen", blick: f.blick, kleid: f.kleid, t: 0 });
           ctx.restore();
-        } else zeichneEinheit(ctx, it.mx, it.my, { typ: f.typ, pose: "tot", blick: f.blick, t, getroffen: 0, seite: f.seite });
+        } else zeichneEinheit(ctx, it.mx, it.my, { typ: f.typ, pose: "tot", blick: f.blick, t, getroffen: 0, seite: f.seite, ausruestung: this.armee?.ausruestung || 0 });
         ctx.globalAlpha = 1;
         break;
       }
@@ -1353,6 +1353,11 @@ export class GebietskarteAnsicht {
     const bau = abr ? 1 - fort : fort;   // Grafik: Höhe/Gerüst; bei Abriss rückwärts
     const stufe = g.bau ? g.bau.ziel : Math.max(1, g.stufe);
     let aktiv = !g.bau && !abr && g.stufe >= 1 && (g.arbeiter || 0) > 0;
+    // Erz-Kette: Schmelze glüht nur, wenn Erz im Ofen ist und sie nicht ruht; Schmiede nur bei laufendem Auftrag
+    if (g.typ === "schmelze" || g.typ === "schmiede") {
+      const st = this.bew?.status?.get(e.g.id + "/" + e.p.nr);
+      aktiv = aktiv && (g.arbeiter || 0) - (g.weg || 0) > 0 && !(st && st.art !== "platz") && !!(g.typ === "schmelze" ? g.schmelz : g.schmieden);
+    }
     const anim = nae > 0.15;
     let schuss = 0;
     if (g.typ === "wachturm" && !g.bau && !abr) {   // Turm-Einheit: spannt beim Kämpfen, blitzt kurz nach dem eigenen Treffer

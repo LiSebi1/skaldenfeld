@@ -476,3 +476,25 @@ test("Grenzfrieden: ohne Befehl greift niemand über die Grenze an (Krieger an d
   for (let t = 0; t < 8; t += 0.1) ev2.push(...armeeTakt(K, z, D, E, T, 0.1));
   wahr(ev2.some((e) => e.art === "treffer" && e.vonId === w.id), "Wächter verteidigt sein Lager");
 });
+
+test("Grenzfrieden auch Schulter an Schulter: Wächter und dein Krieger direkt an der Grenze nebeneinander – kein Kampf", () => {
+  const z = start(); z.siedler = 0;
+  z.armee.einheiten = z.armee.einheiten.filter((u) => u.typ !== "jarl" && u.heim !== "grauer_bruch");
+  const gE = gebietNachId(K, "espenwald").index, gB = gebietNachId(K, "grauer_bruch").index;
+  let paar = null;
+  for (let i = 0; i < K.gebietVon.length && !paar; i++) {
+    if (K.gebietVon[i] !== gE) continue;
+    const a = { x: i % K.breite + 0.5, y: Math.floor(i / K.breite) + 0.5 };
+    if (!begehbar(a)) continue;
+    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+      const b = { x: a.x + dx, y: a.y + dy }, j = Math.floor(b.y) * K.breite + Math.floor(b.x);
+      if (K.gebietVon[j] === gB && begehbar(b)) { paar = [a, b]; break; }
+    }
+  }
+  wahr(paar, "Grenze gefunden");
+  einheitErzeugen(z, E, "krieger", paar[0]);
+  einheitErzeugen(z, E, "frostkriecher", paar[1], { heim: "grauer_bruch", wache: { ...paar[1] }, clan: "wild", rolle: "garnison" });
+  const ev = [];
+  for (let t = 0; t < 20; t += 0.1) ev.push(...armeeTakt(K, z, D, E, T, 0.1));
+  gleich(ev.filter((e) => e.art === "treffer").length, 0, "nebeneinander an der Grenze, aber kein Kampf");
+});

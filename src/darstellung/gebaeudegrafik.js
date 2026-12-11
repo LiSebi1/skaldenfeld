@@ -5,10 +5,10 @@
 // Zeichenhilfe: Gebäude werden in "u/v/z"-Koordinaten gebaut (u = Richtung rechts-unten,
 // v = Richtung links-unten, z = Höhe), umgerechnet auf den Bildschirm: x = u - v, y = (u + v) / 2 - z.
 
-export const GEBAEUDE_TYPEN = ["langhaus", "haus", "holzfaeller", "jaeger", "hof", "fischer", "steinmetz", "mine", "lager", "kriegerhalle", "getreidefarm", "wachturm"];
+export const GEBAEUDE_TYPEN = ["langhaus", "haus", "holzfaeller", "jaeger", "hof", "fischer", "steinmetz", "mine", "schmelze", "schmiede", "lager", "kriegerhalle", "getreidefarm", "wachturm"];
 
 // höchste Ausbaustufe je Typ (aus gebaeude.json); dort bekommt die letzte Stufe den Wimpel
-const MAXSTUFE = { langhaus: 3, haus: 3, holzfaeller: 3, jaeger: 2, hof: 3, fischer: 2, steinmetz: 3, mine: 2, lager: 3, kriegerhalle: 2, getreidefarm: 3, wachturm: 2 };
+const MAXSTUFE = { langhaus: 3, haus: 3, holzfaeller: 3, jaeger: 2, hof: 3, fischer: 2, steinmetz: 3, mine: 2, schmelze: 2, schmiede: 2, lager: 3, kriegerhalle: 2, getreidefarm: 3, wachturm: 2 };
 
 // Farben: l = linke (helle) Seite, r = rechte (dunkle) Seite, t = Oberseite
 const HOLZ = { l: "#9a6e3e", r: "#6f4c2a", t: "#b58650" };
@@ -704,13 +704,169 @@ function wachturm(s) {
   if (FAHNE) fahne(0, 0, ap, 10);
 }
 
+// ---------- Erz-Kette: Hilfen ----------
+const BRONZE = { l: "#c98a42", r: "#9a6428", t: "#e2ac62" };
+const EISEN = { l: "#8a929c", r: "#646b74", t: "#b4bcc6" };
+// Ofenöffnung (Bildschirmkoordinaten): aktiv = glühend und flackernd, sonst dunkel mit kalter Asche
+function glut(x, y, r) {
+  if (AKTIV) {
+    const fl = ANIM ? 0.75 + 0.25 * Math.sin(T / 110) : 1;
+    kreis(x, y, r * 2.2, `rgba(255,140,40,${(0.26 * fl).toFixed(2)})`);
+    kreis(x, y, r, "#ff8f2e"); kreis(x, y + r * 0.2, r * 0.55 * (0.85 + 0.15 * fl), "#ffe08a");
+  } else { kreis(x, y, r, "#1a110b"); kreis(x, y + r * 0.35, r * 0.45, "rgba(120,70,40,0.7)"); }
+}
+// aufsteigende Funken (nur aktiv)
+function funken(x, y, n) {
+  if (!AKTIV || !ANIM) return;
+  for (let i = 0; i < n; i++) {
+    const ph = (T / 760 + i / n) % 1;
+    kreis(x + Math.sin(i * 2.3 + ph * 5) * 2.6, y - ph * 11, 0.25 + 0.6 * (1 - ph), `rgba(255,${(210 - ph * 90) | 0},80,${(1 - ph).toFixed(2)})`);
+  }
+}
+// Runder Ofen, Fuß bei (x, y): Mantel (links hell, rechts dunkel), Rand oben, Öffnung vorn
+function ofen(x, y, r, h, hell, dunkel, rand) {
+  C.strokeStyle = LIN; C.lineWidth = 0.7;
+  C.fillStyle = hell;
+  C.beginPath(); C.moveTo(x - r, y); C.lineTo(x - r * 0.7, y - h); C.lineTo(x + r * 0.7, y - h); C.lineTo(x + r, y); C.ellipse(x, y, r, r * 0.45, 0, 0, Math.PI); C.closePath(); C.fill(); C.stroke();
+  C.fillStyle = dunkel;
+  C.beginPath(); C.moveTo(x + r * 0.2, y + r * 0.44); C.lineTo(x + r * 0.14, y - h); C.lineTo(x + r * 0.7, y - h); C.lineTo(x + r, y); C.ellipse(x, y, r, r * 0.45, 0, 0, Math.PI * 0.44); C.closePath(); C.fill();
+  C.fillStyle = rand; C.beginPath(); C.ellipse(x, y - h, r * 0.7, r * 0.28, 0, 0, 7); C.fill(); C.stroke();
+  C.fillStyle = "#24160d"; C.beginPath(); C.ellipse(x, y - h + 0.1, r * 0.48, r * 0.17, 0, 0, 7); C.fill();
+  if (AKTIV) { const fl = ANIM ? 0.7 + 0.3 * Math.sin(T / 150 + 1) : 1; C.fillStyle = `rgba(255,150,50,${(0.8 * fl).toFixed(2)})`; C.beginPath(); C.ellipse(x, y - h + 0.15, r * 0.36, r * 0.11, 0, 0, 7); C.fill(); }
+  // Öffnung vorn (Bogen)
+  const mx = x - r * 0.25, my = y - h * 0.18, mr = r * 0.36;
+  C.fillStyle = "#24160d"; C.beginPath(); C.moveTo(mx - mr, my + mr * 0.6); C.lineTo(mx - mr, my); C.arc(mx, my, mr, Math.PI, 0); C.lineTo(mx + mr, my + mr * 0.6); C.closePath(); C.fill();
+  glut(mx, my + mr * 0.15, mr * 0.7);
+}
+function erzHaufen(u, v, n) {
+  const [x, y] = P(u, v, 0), f = ["#d98a4e", "#d3dde2", "#c47a40", "#e6eef2", "#b96f3c"];
+  for (let i = 0; i < n; i++) { const w = i * 2.4; kreis(x + Math.cos(w) * (1 + i * 0.35), y - 0.8 - Math.sin(w) * 0.6 - (i > 3 ? 1.4 : 0), 1.35, f[i % f.length]); }
+}
+function barren(u, v, z, m) { box(u - 1.6, v - 0.7, u + 1.6, v + 0.7, z, z + 0.9, m, "rgba(40,24,10,0.55)"); }
+
+// ---------- Schmelze ----------
+// Stufe 1: Lehmofen unter einem Holzschuppen, Erzhaufen, ein paar Bronzebarren.
+// Stufe 2: großer Steinofen mit hohem Schornstein, Blasebalg, zweiter (dunkler) Eisenofen, Bronze- UND Eisenbarren.
+// Aktiv (Erz im Ofen, Arbeiter da): Glut, Funken, Rauch.
+function schmelze(s) {
+  schatten(s ? 11 : 9, s ? 8 : 7);
+  if (s === 0) {
+    // Pultdach-Schuppen hinter dem Ofen
+    sl([[-9, -7, 0, -9, -7, 9], [2, -7, 0, 2, -7, 9], [-9, -1, 0, -9, -1, 7], [2, -1, 0, 2, -1, 7]], "#6f4c2a", 1.2);
+    poly([[-10, -8, 9.6], [3, -8, 9.6], [3, 0, 7], [-10, 0, 7]], dachTon(DACH_B).l);
+    sl([[-10, -4, 8.3, 3, -4, 8.3]], "rgba(20,10,4,0.25)", 0.6);
+    const [x, y] = P(1, 1.5, 0);
+    ofen(x, y, 6.2, 12, "#b56c40", "#8c4f2c", "#9a5a34");
+    funken(x, y - 13, 3);
+    if (AKTIV) rauch(x, y - 13, 3, "120,112,104");
+    erzHaufen(-6, 6, 5);
+    barren(8, 4, 0, BRONZE); barren(8.4, 4.2, 0.9, BRONZE);
+    return;
+  }
+  // Stufe 2: Steinplattform, hoher Schornstein hinten
+  box(-11, -8, 10, 7, 0, 1.2, STEIN);
+  box(-3, -7.5, 1.5, -3, 1.2, 30, STEIN);
+  sl([[-3, -3, 6, 1.5, -3, 6], [-3, -3, 12, 1.5, -3, 12], [-3, -3, 18, 1.5, -3, 18], [-3, -3, 24, 1.5, -3, 24]], "rgba(40,30,20,0.35)", 0.6);
+  box(-3.6, -8.1, 2.1, -2.4, 29, 30.6, { l: "#8d897f", r: "#6c685f", t: "#4a3626" });
+  const [sx, sy] = P(-0.75, -5.25, 30.6);
+  if (AKTIV) rauch(sx, sy, 4, "96,90,84");
+  // Hauptofen (Stein, Bronze-Bänder)
+  const [x, y] = P(2, 1, 1.2);
+  ofen(x, y, 7.4, 15, "#aaa59a", "#7f7a71", "#8f8a80");
+  C.strokeStyle = "#b07a3a"; C.lineWidth = 1.1;
+  C.beginPath(); C.ellipse(x, y - 6, 6.5, 2.6, 0, 0.15, Math.PI - 0.15); C.stroke();
+  C.beginPath(); C.ellipse(x, y - 11.5, 5.7, 2.3, 0, 0.15, Math.PI - 0.15); C.stroke();
+  funken(x, y - 16, 4);
+  // Blasebalg rechts am Ofen (Leder auf Holz), pumpt, wenn aktiv
+  const bb = AKTIV && ANIM ? Math.sin(T / 260) * 0.8 : 0;
+  poly([[7, 2, 1.2], [11, 2, 1.2], [11, 5, 2.4 + bb], [7, 5, 2.4 - bb * 0.3]], "#7a5230");
+  poly([[7, 2, 1.2], [7, 5, 2.4 - bb * 0.3], [7, 5, 3.6 + bb * 0.5]], "#5e3d22");
+  sl([[11, 3.5, 2, 13, 3.5, 4]], "#6f4c2a", 1);
+  // Eisenofen links vorn (dunkler, kleiner)
+  const [ex, ey] = P(-7, 4, 1.2);
+  ofen(ex, ey, 4.4, 9, "#6f6a62", "#545049", "#5d5952");
+  funken(ex, ey - 9.5, 2);
+  if (AKTIV) rauch(ex, ey - 9.5, 2, "110,104,98");
+  erzHaufen(-10, 8, 4);
+  // Barren: Bronze und Eisen gestapelt
+  barren(7, 7.5, 1.2, BRONZE); barren(7.3, 7.7, 2.1, BRONZE); barren(3.5, 8.5, 1.2, EISEN); barren(3.8, 8.7, 2.1, EISEN);
+  if (FAHNE) fahneXY(-11, -3, 13);
+}
+
+// ---------- Schmiede ----------
+function amboss(x, y) {
+  C.fillStyle = "#6a4a2c"; C.strokeStyle = LIN; C.lineWidth = 0.6;   // Klotz
+  C.beginPath(); C.ellipse(x, y, 2.6, 1.2, 0, 0, 7); C.fill(); C.stroke();
+  C.fillRect(x - 2.6, y - 2.6, 5.2, 2.6); C.strokeRect(x - 2.6, y - 2.6, 5.2, 2.6);
+  C.fillStyle = "#8a6238"; C.beginPath(); C.ellipse(x, y - 2.6, 2.6, 1.2, 0, 0, 7); C.fill(); C.stroke();
+  C.fillStyle = "#3d3f45";   // Amboss: Fuß, Körper, Horn
+  C.beginPath(); C.moveTo(x - 1.4, y - 2.8); C.lineTo(x + 1.4, y - 2.8); C.lineTo(x + 0.8, y - 4.4); C.lineTo(x - 0.8, y - 4.4); C.closePath(); C.fill(); C.stroke();
+  C.fillStyle = "#56595f";
+  C.beginPath(); C.moveTo(x - 2.6, y - 4.4); C.lineTo(x + 2.2, y - 4.4); C.quadraticCurveTo(x + 4.4, y - 4.6, x + 4.6, y - 5.6); C.lineTo(x - 2.6, y - 5.8); C.closePath(); C.fill(); C.stroke();
+  C.strokeStyle = "rgba(220,226,232,0.8)"; C.lineWidth = 0.5; C.beginPath(); C.moveTo(x - 2.4, y - 5.7); C.lineTo(x + 3.8, y - 5.55); C.stroke();
+  // Hammerschlag: kurzer Funkenregen
+  if (AKTIV && ANIM) {
+    const ph = (T / 560) % 1;
+    if (ph < 0.28) {
+      const q = ph / 0.28;
+      for (let i = 0; i < 6; i++) { const w = -Math.PI * (0.15 + i * 0.14); kreis(x + 0.4 + Math.cos(w) * (1 + q * 5), y - 6 + Math.sin(w) * (1 + q * 4) + q * q * 3, 0.5 * (1 - q) + 0.15, `rgba(255,${(220 - q * 80) | 0},90,${(1 - q).toFixed(2)})`); }
+      kreis(x + 0.4, y - 6, 2.2 * (1 - q), `rgba(255,240,180,${(0.6 * (1 - q)).toFixed(2)})`);
+    }
+  }
+}
+// Esse: gemauerter Herd mit Kohlen (glüht, wenn aktiv)
+function esse(u0, v0, u1, v1, h) {
+  box(u0, v0, u1, v1, 0, h, STEIN);
+  poly([[u0 + 0.5, v0 + 0.5, h + 0.05], [u1 - 0.5, v0 + 0.5, h + 0.05], [u1 - 0.5, v1 - 0.5, h + 0.05], [u0 + 0.5, v1 - 0.5, h + 0.05]], "#2a1a10", null);
+  const [x, y] = P((u0 + u1) / 2, (v0 + v1) / 2, h);
+  if (AKTIV) {
+    const fl = ANIM ? 0.7 + 0.3 * Math.sin(T / 120) : 1;
+    kreis(x, y, 4.2, `rgba(255,140,40,${(0.28 * fl).toFixed(2)})`);
+    kreis(x - 1, y, 1.2, "#ff8f2e"); kreis(x + 1.2, y + 0.4, 1.0, "#ffb44a"); kreis(x, y - 0.3, 0.8 * fl, "#ffe08a");
+  } else { kreis(x - 1, y, 1, "#4a2a18"); kreis(x + 1.1, y + 0.3, 0.8, "#3a2214"); }
+  return [x, y];
+}
+// Waffenständer mit zwei Äxten und einem Schwert (Farben = Material)
+function waffenstaender(u, v, m) {
+  sl([[u, v - 2, 0, u, v - 2, 7], [u, v + 2, 0, u, v + 2, 7], [u, v - 2.6, 6.2, u, v + 2.6, 6.2]], "#6f4c2a", 1.1);
+  for (const [dv, art] of [[-1.3, "axt"], [0, "schwert"], [1.3, "axt"]]) {
+    const [x0, y0] = P(u + 0.4, v + dv, 6.4), [x1, y1] = P(u + 0.4, v + dv, 0.6);
+    C.strokeStyle = art === "axt" ? "#8a5e34" : m.t; C.lineWidth = art === "axt" ? 0.9 : 1.1;
+    C.beginPath(); C.moveTo(x0, y0); C.lineTo(x1, y1); C.stroke();
+    if (art === "axt") { C.fillStyle = m.l; C.strokeStyle = LIN; C.lineWidth = 0.4; C.beginPath(); C.moveTo(x0, y0 + 0.4); C.lineTo(x0 + 2.4, y0 - 0.4); C.lineTo(x0 + 2.4, y0 + 2.4); C.lineTo(x0, y0 + 1.8); C.closePath(); C.fill(); C.stroke(); }
+    else { C.strokeStyle = GOLD; C.lineWidth = 0.8; C.beginPath(); C.moveTo(x0 - 1.2, y0 + 1.4); C.lineTo(x0 + 1.2, y0 + 1.4); C.stroke(); }
+  }
+}
+// Stufe 1: kleine offene Schmiede (Holz, Esse mit Lehmschornstein, Amboss auf dem Klotz).
+// Stufe 2: Steinsockel, größere Halle, gemauerter Schornstein, Waffenständer mit Bronze- und Eisenwaffen, Rundschild.
+// Aktiv (Auftrag läuft, Schmied da): Kohlen glühen, Hammer-Funken am Amboss, Rauch.
+function schmiede(s) {
+  const a = [6.5, 8.5][s], b = [4.8, 5.8][s], sh = [0, 2][s], wh = [5, 6][s], rh = [4.2, 5.4][s];
+  schatten(a + 4, b + 3);
+  C.save(); C.translate(-3, -3);
+  const h = halle({ a, b, sh, wh, rh, ov: 1.4, dach: s ? { l: "#5e5650", r: "#443e3a" } : DACH_B, tu: a * 0.25, tw: 1.8, th: 4.4, fenster: -a * 0.5, first: s ? GOLD : "#a98150", tuerRahmen: s ? "#3a281a" : null });
+  const u = -a * 0.45, z0 = h.rz(u) - 2;
+  box(u - 1.4, -2.8, u + 1.4, -0.2, z0 - 1, z0 + 5 + s * 3, s ? STEIN : { l: "#9a6a44", r: "#7a5032", t: "#8a5a3a" });
+  const [kx, ky] = P(u, -1.5, z0 + 5.2 + s * 3);
+  if (AKTIV) rauch(kx, ky, 3, "104,98,92");
+  if (s) rundschild(a * 0.75, b, sh + wh * 0.55, 1.7, "#3f6aa0", GOLD);
+  if (FAHNE) fahne(a * 0.55, 0, h.rz(a * 0.55), 10);
+  C.restore();
+  const [ex, ey] = esse(-11, 3, -7, 7, 3);
+  funken(ex, ey - 1, 3);
+  const [ax, ay] = P(5, 8, 0);
+  amboss(ax, ay);
+  if (s) waffenstaender(10, 1, EISEN);
+  else { const [bx, by] = P(9.5, 2.5, 0); C.fillStyle = "#7a5230"; C.strokeStyle = LIN; C.lineWidth = 0.5; C.beginPath(); C.ellipse(bx, by - 3, 2.2, 1, 0, 0, 7); C.fill(); C.stroke(); C.fillRect(bx - 2.2, by - 3, 4.4, 3); C.strokeRect(bx - 2.2, by - 3, 4.4, 3); C.fillStyle = "#3d6e8a"; C.beginPath(); C.ellipse(bx, by - 3, 1.7, 0.7, 0, 0, 7); C.fill(); }   // Löschfass
+}
+
 // ---------- unbekannter Typ ----------
 function huette() {
   schatten(5.5, 4.5);
   halle({ a: 5.5, b: 4.5, wh: 5, rh: 4.5, ov: 1.2, tu: 0, tw: 1.5, th: 4 });
 }
 
-const ZEICHNER = { langhaus, haus, holzfaeller, jaeger, hof, fischer, steinmetz, mine, lager, kriegerhalle, getreidefarm, wachturm };
+const ZEICHNER = { langhaus, haus, holzfaeller, jaeger, hof, fischer, steinmetz, mine, lager, kriegerhalle, getreidefarm, wachturm, schmelze, schmiede };
 
 function fertig(typ, s) { (ZEICHNER[typ] || huette)(s); }
 

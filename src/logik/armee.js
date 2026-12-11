@@ -48,6 +48,14 @@ const begehbarFn = (karte, themen, z) => {
 // ---------- Hilfen ----------
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export function einheitDef(E, typ) { return E.einheiten[typ] || null; }
+// WIRKSAME Kampfwerte einer Einheit: Grundwerte aus einheiten.json + Ausrüstung aus der Schmiede (z.armee.ausruestung)
+// für deine Krieger, Bogenschützen und den Jarl (E.ausruestung.fuer). Gegner, Türme und Aufgebot: nur Grundwerte.
+export function wirksameWerte(z, E, u) {
+  const d = einheitDef(E, u.typ);
+  const st = d && u.seite === "spieler" && (E.ausruestung?.fuer || []).includes(u.typ) ? z.armee?.ausruestung || 0 : 0;
+  const b = st ? E.ausruestung?.stufen?.[st] : null;
+  return b ? { ...d, angriff: d.angriff + (b.angriff || 0), ruestung: (d.ruestung || 0) + (b.ruestung || 0), ausruestung: st } : d;
+}
 export function lebend(z) { return z.armee?.einheiten || []; }
 // Fraktion: "spieler", "raben" (Rabenclan), "wild" (Wächter-Monster und Frost-Überfälle).
 // Verschiedene Fraktionen bekämpfen sich – so kann auch der Rabenclan Wächter-Gebiete erobern.
@@ -290,9 +298,10 @@ function schritt(karte, z, D, E, themen, s, ev) {
         // nicht nur, wer in der eigenen Sichtweite steht – sonst ließen sie sich einzeln besiegen.
         // Grenzfrieden: Wer keinen Befehl hat, verteidigt nur sein EIGENES Land und greift niemanden jenseits der
         // Grenze an (sonst ginge an der Grenze sofort der Kampf los, z. B. neue Krieger an der Kriegerhalle).
-        // Notwehr geht immer: Gegner direkt daneben, oder man wurde gerade getroffen (dann bis Sichtweite).
+        // Notwehr geht immer – aber nur, wenn man wirklich getroffen wurde (dann bis Sichtweite). Bloß nebeneinander
+        // stehen reicht NICHT (umherstreifende Wächter kommen der Grenze nahe – sonst ginge es dort ständig los).
         const gi = karte.gebietVon[Math.floor(v.y) * karte.breite + Math.floor(v.x)];
-        const notwehr = dd <= d.reichweite + 0.35 || (a.zeit - u.getroffen < 3 && dd <= d.sicht);
+        const notwehr = a.zeit - u.getroffen < 3 && dd <= d.sicht;
         if (u.wache) {
           // Wächter/Besatzung verteidigen ihr Lager GEMEINSAM (jeder Eindringling in der Leine, nicht nur in Sichtweite –
           // sonst ließen sie sich einzeln besiegen), aber nur in ihrem eigenen Gebiet
@@ -334,7 +343,8 @@ function schritt(karte, z, D, E, themen, s, ev) {
         u.blick = feind.x - feind.y - (u.x - u.y) >= 0 ? "rechts" : "links";
         u.cd -= s;
         if (u.cd <= 0) {
-          const grund = Math.max(1, d.angriff - (einheitDef(E, feind.typ).ruestung || 0));
+          // Ausrüstung (wirksame Werte) + Jarl-Schlachtruf obendrauf
+          const grund = Math.max(1, wirksameWerte(z, E, u).angriff - (wirksameWerte(z, E, feind).ruestung || 0));
           const schaden = u.schlachtruf && u.schlachtruf.bis > a.zeit ? Math.round(grund * (1 + u.schlachtruf.staerke) * 10) / 10 : grund;   // Jarl-Schlachtruf
           feind.lp -= schaden; feind.getroffen = a.zeit; feind.imKampf = a.zeit;
           u.cd = d.takt;

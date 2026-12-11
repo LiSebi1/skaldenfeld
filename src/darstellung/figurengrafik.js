@@ -571,9 +571,10 @@ export function zeichneZzz(ctx, sx, sy, t = 0) {
   c.restore();
 }
 
-// Sprechblase über einem Gebäude. (sx, sy) = Spitze des Zipfels. o.art: "voll" | "erschoepft"; o.skala (Standard 1).
+// Sprechblase über einem Gebäude. (sx, sy) = Spitze des Zipfels. o.art: "voll" | "erschoepft" | "leer" | "zutaten"
+// (Schmelze: Erz fehlt im Lager – zwei Erzklumpen + „?“); o.skala (Standard 1).
 export function zeichneStatusBlase(ctx, sx, sy, o = {}) {
-  const c = ctx, t = o.t || 0, k = o.skala || 1, voll = o.art !== "erschoepft" && o.art !== "leer";
+  const c = ctx, t = o.t || 0, k = o.skala || 1, zut = o.art === "zutaten", voll = o.art !== "erschoepft" && o.art !== "leer" && !zut;
   const leer = o.art === "leer";
   const wipp = Math.sin(t / 420) * (leer ? 0.6 : 1.2) * k;
   const b = 30 * k, h = 22 * k, zip = 6 * k, r = 6 * k;
@@ -607,6 +608,14 @@ export function zeichneStatusBlase(ctx, sx, sy, o = {}) {
       c.lineWidth = 2 * k; c.strokeStyle = "rgba(14,20,38,0.9)"; c.strokeText(ch, sx + (dx - 3) * k, my + dy * k);
       c.fillStyle = "#c9d8f2"; c.fillText(ch, sx + (dx - 3) * k, my + dy * k);
     }
+  } else if (zut) {   // Zutaten fehlen: Kupfer- und Zinnklumpen, dahinter ein gelbes „?“
+    const klumpen = (x, y, r, f) => { c.fillStyle = f; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.lineWidth = 0.8 * k; c.strokeStyle = "#2a1a0c"; c.stroke(); };
+    klumpen(x0 + 8 * k, my + 1.5 * k, 3.6 * k, "#d98a4e");
+    klumpen(x0 + 13.5 * k, my - 1.5 * k, 3.1 * k, "#d3dde2");
+    c.textAlign = "center"; c.textBaseline = "middle";
+    c.font = `900 ${15 * k}px Nunito, sans-serif`;
+    c.lineWidth = 2.2 * k; c.strokeStyle = "#2a1e08"; c.strokeText("?", x0 + b - 7.5 * k, my + 0.5 * k);
+    c.fillStyle = "#ffd36a"; c.fillText("?", x0 + b - 7.5 * k, my + 0.5 * k);
   } else {
     c.textAlign = "center"; c.textBaseline = "middle";
     c.font = `900 ${17 * k}px Nunito, sans-serif`;
