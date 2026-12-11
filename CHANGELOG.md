@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.6.2 — 11.12.2026
+Film vor jeder Mission: animierte Zwischensequenz mit Text, danach die Einsatzbesprechung.
+
+### Hinzugefügt
+- Vor jeder Mission läuft ein kurzer Film (Canvas-Animation im Spielstil, offline, kein Video-Download) mit Untertiteln: Mission 1 beginnt mit dem Prolog (das Herdfeuer erlischt, der Frost kriecht heran, die versiegelte Pforte, der Zug nach Süden, das neue Dorf), die übrigen mit eigenen Bildern (Erzberg mit Spitzhacke, Rabenbanner und kreisende Raben, Esse, Wachtürme vor dem Rabenfels, Schneesturm am Pass, das Frostherz, das glühende Gluttal, das brechende Siegel). Am Ende eine Titelkarte mit „Zur Einsatzbesprechung ▶“.
+- Antippen = nächste Szene, „Überspringen ⏭“ jederzeit; Fortschrittsbalken oben. Der Film läuft einmal je Missionsstart (nach „↻ Neu“ wieder); auf der Kampagnenkarte „🎬 Film ansehen“.
+
+### Bugs
+- keine
+- Nur Frontend: Seite neu laden genügt.
+
+### Getestet
+- Alle 297 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright): alle 5 Missionsfilme auf Desktop Chromium Szene für Szene durchgeklickt (Bilder angesehen), Mission 1 und 4 auf iPhone 13 WebKit; Spiel steht währenddessen (Pause), Titelkarte mit Knopf, danach Einsatzbesprechung; keine Seitenfehler. Fehler auf der Titelkarte (Untertitel zeigte Programmtext) gefunden und behoben.
+
 ## 0.6.1 — 11.12.2026
 Ausgebaute Gebäude sehen anders aus; am Viehhof grasen Kühe und Schafe.
 

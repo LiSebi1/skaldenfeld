@@ -13,6 +13,7 @@ import { VERSION } from "../version.js";
 import { richteInstallierenEin, ladeEvtlEin } from "./installieren.js";
 import * as MI from "../logik/mission.js";
 import { zeigeKampagne, zeigeEinsatz, zeigeAbschluss, neueFreischaltungen, vorherFrei } from "./kampagne.js";
+import { spieleFilm } from "./film.js";
 
 function fehler(text) {
   if (window.__heerfahrtFehler) window.__heerfahrtFehler(text);
@@ -73,7 +74,8 @@ async function start() {
     zeigeKampagne({ K, D, kamp, version: VERSION,
       gespeichert: (id) => { try { return !!localStorage.getItem(missionSpeicher(id)); } catch (_) { return false; } },
       onStart: (id, neu) => { if (neu) { try { localStorage.removeItem(missionSpeicher(id)); } catch (_) { /* egal */ } } location.href = "heerfahrt.html?mission=" + id; },
-      onFrei: () => { location.href = "heerfahrt.html?karte=espenhain_tal"; } });
+      onFrei: () => { location.href = "heerfahrt.html?karte=espenhain_tal"; },
+      onFilm: (m) => spieleFilm({ szenen: m.film || [], titel: m.titel, untertitel: K.heerfahrten[0].name + " · Mission " + m.nr, knopf: "Zurück zur Kampagne" }) });
     const vEl = document.getElementById("version"); if (vEl) vEl.textContent = "v" + VERSION;
     document.body.dataset.version = VERSION;
     document.body.dataset.status = "kampagne";
@@ -1109,7 +1111,12 @@ async function start() {
   // Einsatzbesprechung vor dem ersten Start einer Mission (Spiel steht so lange)
   function einsatzZeigen() {
     setzeTempo(0);
-    zeigeEinsatz({ m: mission, K, D, onLos: () => { zustand.mission.gesehen = true; speichere(); setzeTempo(1); } });
+    const besprechung = () => zeigeEinsatz({ m: mission, K, D, onLos: () => { zustand.mission.gesehen = true; speichere(); setzeTempo(1); } });
+    // zuerst der Film (Zwischensequenz mit Text), dann die Einsatzbesprechung
+    if (mission.film?.length && !zustand.mission.filmGesehen) {
+      spieleFilm({ szenen: mission.film, titel: mission.titel, untertitel: K.heerfahrten[0].name + " · Mission " + mission.nr })
+        .then(() => { zustand.mission.filmGesehen = true; speichere(); besprechung(); });
+    } else besprechung();
   }
   neuKnopf.onclick = () => {
     if (performance.now() - neuT < BEST_MS) { neuT = 0; neuKnopf.classList.remove("sicher"); neuKnopf.textContent = "↻ Neu"; neustart(); return; }

@@ -172,7 +172,16 @@
   @keyframes schneefall{from{background-position:0 0,0 0,0 0,0 0,0 0}to{background-position:30px 200px,-20px 200px,15px 200px,-10px 200px,25px 200px}}
 
   /* ---------- Kampagnenkarte, Einsatzbesprechung, Abschluss ---------- */
-  body.auf-kampagne > *:not(.kampagne):not(.app-einladung):not(.app-pfeil):not(#fehler){display:none !important}
+  body.auf-kampagne > *:not(.kampagne):not(.app-einladung):not(.app-pfeil):not(.film):not(#fehler){display:none !important}
+  /* Film (Zwischensequenz vor der Mission) */
+  .film{position:fixed;inset:0;z-index:70;background:#07060a;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:pointer}
+  .film canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .film-skip{position:absolute;top:calc(12px + var(--sat));right:calc(14px + var(--sar));z-index:2;padding:8px 14px;border-radius:10px;border:1px solid #4a3a26;background:rgba(12,11,8,.7);color:var(--gold);font:800 13px 'Nunito',sans-serif;cursor:pointer}
+  .film-fort{position:absolute;top:calc(20px + var(--sat));left:calc(16px + var(--sal));z-index:2;display:flex;gap:6px}
+  .film-fort i{width:22px;height:4px;border-radius:2px;background:rgba(255,255,255,.18)} .film-fort i.an{background:var(--gold)}
+  .film-los{position:absolute;left:50%;bottom:calc(14% + var(--sab));transform:translateX(-50%);z-index:2;padding:12px 26px;border-radius:12px;border:2px solid #7a3d10;
+    background:linear-gradient(180deg,#ffc061,#f0872c 55%,#d5701c);color:#2a1607;font:400 24px 'Jersey 15',sans-serif;letter-spacing:1px;cursor:pointer;box-shadow:0 4px 18px rgba(240,135,44,.5);opacity:0;pointer-events:none;transition:opacity .6s;white-space:nowrap}
+  .film-los.an{opacity:1;pointer-events:auto}
   .kampagne{position:fixed;inset:0;z-index:40;overflow:auto;background:radial-gradient(ellipse at 50% 0%,#25425a,#0b131b 70%);color:var(--text);
     padding:calc(16px + var(--sat)) calc(16px + var(--sar)) calc(24px + var(--sab)) calc(16px + var(--sal))}
   .k-inhalt{max-width:980px;margin:0 auto}
