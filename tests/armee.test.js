@@ -14,6 +14,8 @@ const begehbar = (u) => { const i = Math.floor(u.y) * K.breite + Math.floor(u.x)
 function start() { const z = neueWirtschaft(K, M, D); armeeAnlegen(K, z, E, T); return z; }
 function lauf(z, sek, ev = []) { for (let t = 0; t < sek - 1e-9; t += 0.1) { takt(K, z, D, 0.1); ev.push(...armeeTakt(K, z, D, E, T, 0.1)); } return ev; }
 const jarl = (z) => z.armee.einheiten.find((u) => u.typ === "jarl");
+const gebietVon = (u) => { const gi = K.gebietVon[Math.floor(u.y) * K.breite + Math.floor(u.x)]; return gi >= 0 ? K.gebiete[gi].id : null; };
+const lagerMitteVon = (z, gid) => { const w = verteidiger(z, gid).map((u) => u.wache); return { x: w.reduce((s, p) => s + p.x, 0) / w.length, y: w.reduce((s, p) => s + p.y, 0) / w.length }; };
 const mitte = (gid) => { const g = gebietNachId(K, gid); return { x: g.mitte.x + 0.5, y: g.mitte.y + 0.5 }; };
 
 console.log("Armee & Echtzeitkampf (Etappe 3):");
@@ -96,7 +98,52 @@ test("Wächter an der Leine: jagen nicht quer über die Karte, kehren zum Lager 
   let weitesterAbstand = 0;
   for (let t = 0; t < 40; t += 0.1) { armeeTakt(K, z, D, E, T, 0.1); weitesterAbstand = Math.max(weitesterAbstand, Math.hypot(w.x - w.wache.x, w.y - w.wache.y)); }
   wahr(weitesterAbstand <= E.regeln.leine + 1.2, "max. Abstand vom Lager " + weitesterAbstand.toFixed(1));
-  wahr(Math.hypot(w.x - w.wache.x, w.y - w.wache.y) < 0.5, "zurück am Lager");
+  // zurück im Lager: im eigenen Gebiet, nahe der Lagermitte (dort streift er wieder umher)
+  const lm = lagerMitteVon(z, "frostsenke");
+  wahr(Math.hypot(w.x - lm.x, w.y - lm.y) < 4.2, "zurück am Lager: " + Math.hypot(w.x - lm.x, w.y - lm.y).toFixed(1));
+  gleich(gebietVon(w), "frostsenke");
+});
+
+test("Umherstreifen: Wächter, Frost-Wesen und Rabenclan laufen gemächlich in IHREM Gebiet umher", () => {
+  const z = start();
+  const alle = z.armee.einheiten.filter((u) => u.seite === "gegner");
+  const anfang = new Map(alle.map((u) => [u.id, { x: u.x, y: u.y }]));
+  const bewegt = new Set(), gegangen = new Set();
+  let draussen = [], weitWeg = [];
+  for (let t = 0; t < 90; t += 0.1) {
+    armeeTakt(K, z, D, E, T, 0.1);
+    for (const u of alle) {
+      if (u.pose === "gehen") gegangen.add(u.id);
+      const a = anfang.get(u.id);
+      if (Math.hypot(u.x - a.x, u.y - a.y) > 0.8) bewegt.add(u.id);
+      if (gebietVon(u) !== u.heim) draussen.push(u.typ + "@" + gebietVon(u));
+      const lm = lagerMitteVon(z, u.heim);
+      if (Math.hypot(u.x - lm.x, u.y - lm.y) > E.regeln.leine) weitWeg.push(u.typ);
+    }
+  }
+  wahr(bewegt.size >= alle.length * 0.8, "bewegt: " + bewegt.size + "/" + alle.length);
+  for (const typ of ["frostkriecher", "hoehlenwicht", "fjordbestie", "gegner_jarl", "gegner_krieger"])
+    wahr(alle.some((u) => u.typ === typ && gegangen.has(u.id)), typ + " streift");
+  gleich(draussen.length, 0, "verlässt sein Gebiet: " + [...new Set(draussen)].slice(0, 5));
+  gleich(weitWeg.length, 0, "zu weit vom Lager (Leine): " + [...new Set(weitWeg)].slice(0, 5));
+  // gemächlich: langsamer als im Kampf
+  const u = alle[0], x0 = u.x, y0 = u.y;
+  armeeTakt(K, z, D, E, T, 1);
+  wahr(Math.hypot(u.x - x0, u.y - y0) <= E.einheiten[u.typ].tempo * 0.5 + 1e-6, "Schlendertempo");
+  // deterministisch
+  const a = start(), b = start();
+  armeeTakt(K, a, D, E, T, 30); armeeTakt(K, b, D, E, T, 30);
+  gleich(JSON.stringify(a.armee), JSON.stringify(b.armee));
+});
+
+test("Umherstreifen: Eindringlinge werden trotzdem vom ganzen Lager angegriffen", () => {
+  const z = start();
+  armeeTakt(K, z, D, E, T, 20);   // Wächter verteilt
+  const lm = lagerMitteVon(z, "grauer_bruch");
+  const k = einheitErzeugen(z, E, "krieger", { x: lm.x + 0.5, y: lm.y });
+  const ev = lauf(z, 6);
+  const angreifer = new Set(ev.filter((e) => e.art === "treffer" && e.zielId === k.id).map((e) => e.vonId));
+  wahr(angreifer.size >= 3 || k.lp <= 0, "Angreifer: " + angreifer.size);
 });
 
 test("Jarl fällt → kehrt nach 45 s am Langhaus zurück", () => {

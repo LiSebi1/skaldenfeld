@@ -79,6 +79,9 @@ export class GebietskarteAnsicht {
     this._dynSet = new Set();          // Deko-Bäume, die dynamisch gezeichnet werden (nicht vorgebacken)
     this._dynVer = -1;
     this._laeuft = true;               // false bei Pause: Figuren einfrieren, kein Dauerbild
+    this._spielT = 0;                  // Animationszeit (ms): läuft nur, solange das Spiel läuft – bei Pause steht alles still
+    this._echtLetzt = null;
+    this._echtT = 0;
     this.vorBild = opts.vorBild || null;   // vor jedem gezeichneten Bild (Bewohner-Takt)
     this._dekoKachel = null;           // "x,y" -> Zierobjekte der Kachel
     this._dekoDavorFigur = new Map();  // "tx,ty" -> Zierobjekte vor einer Figur
@@ -687,12 +690,16 @@ export class GebietskarteAnsicht {
       this.kamera = begrenze({ ...this.kamera, x: w.von.x + (w.zu.x - w.von.x) * e, y: w.von.y + (w.zu.y - w.von.y) * e, zoom }, this.vw, this.vh, this.rahmen);
       if (p >= 1) this.tw = null;
     }
-    const fehlt = this._zeichne(t);
+    // Animationszeit nur bei laufendem Spiel vorrücken (Pause: Figuren, Tiere, Feuer, Felder stehen still)
+    if (this._echtLetzt != null && this._laeuft) this._spielT += klammer(t - this._echtLetzt, 0, 200);
+    this._echtLetzt = t;
+    const fehlt = this._zeichne(this._spielT, t);
     if (this.tw || fehlt) this._dirty = true;
     if (this._dirty || this.auswahl || this._hatKi || ((this._hatBau || this._hatAnim) && this._laeuft)) this._plane();   // Pause: nur noch die Auswahl pulsiert
   }
 
-  _zeichne(t) {
+  _zeichne(t, echt = t) {
+    this._echtT = echt;   // echte Zeit: Auswahl-Puls und Warnungen laufen auch in der Pause
     const ctx = this.ctx, k = this.kamera, dpr = this.dpr, vw = this.vw, vh = this.vh, zoom = k.zoom;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = MEER; ctx.fillRect(0, 0, this.cv.width, this.cv.height);
@@ -750,7 +757,7 @@ export class GebietskarteAnsicht {
     ctx.restore();
 
     // 4) Auswahl: leuchtender Umriss
-    const puls = 0.5 + 0.5 * Math.sin(t / 340);
+    const puls = 0.5 + 0.5 * Math.sin(echt / 340);
     const a = this.auswahl;
     const sg = a ? this.karte.gebiete.find((q) => q.id === a.id) : null;
     if (sg) {
@@ -767,7 +774,7 @@ export class GebietskarteAnsicht {
       for (const gid of Object.keys(kiz.halten)) {
         const hg = this.karte.gebiete.find((q) => q.id === gid);
         if (!hg) continue;
-        const u = this.umriss[hg.index], ph = 0.5 + 0.5 * Math.sin(t / 180);
+        const u = this.umriss[hg.index], ph = 0.5 + 0.5 * Math.sin(echt / 180);
         ctx.strokeStyle = `rgba(230,40,30,${0.2 + 0.25 * ph})`; ctx.lineWidth = px(10); ctx.stroke(u);
         ctx.strokeStyle = `rgba(255,90,70,${0.7 + 0.3 * ph})`; ctx.lineWidth = px(3); ctx.stroke(u);
         this._halten.push({ g: hg, rest: Math.max(0, lim - kiz.halten[gid]) });
@@ -850,7 +857,7 @@ export class GebietskarteAnsicht {
     if (this._punkte.length) this._zeichnePunkte(ctx, k);   // Fernsicht-Punkte über den Beschriftungen
     this._hatKi = false;
     if (this._halten.length) { this._zeichneHalten(ctx, k); this._hatKi = true; }
-    this._zeichneWarnungen(ctx, k, t);
+    this._zeichneWarnungen(ctx, k, echt);
     if (this._warn.length) this._hatKi = true;
     return fehlt;
   }
@@ -966,7 +973,7 @@ export class GebietskarteAnsicht {
       }
       case 6: {   // Einheit
         const u = it.o, sel = this._auswahlIds.has(u.id), E = this.E, max = E?.einheiten?.[u.typ]?.lp;
-        if (sel) zeichneAuswahlring(ctx, it.mx, it.my, t);
+        if (sel) zeichneAuswahlring(ctx, it.mx, it.my, this._echtT);
         const gt = Math.max(0, 1 - (this.armee.zeit - u.getroffen) / 0.25);
         zeichneEinheit(ctx, it.mx, it.my, { typ: u.typ, pose: u.pose, blick: u.blick, t: t + u.id * 173, getroffen: gt, seite: u.seite });
         this._dekoVorFigur(ctx, u.x, u.y, it.mx, it.my);

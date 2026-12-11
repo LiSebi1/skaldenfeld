@@ -4,6 +4,23 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.5.1 — 11.12.2026
+Pause hält alles an und zeigt es an; Gegner und Frost-Wesen streifen in ihrem Gebiet umher.
+
+### Hinzugefügt
+- Pause-Schild in der Mitte der Karte („Pause – Weiter mit 1×“); die Karte bleibt bedienbar (Gebiete ansehen, planen).
+- Gegner ohne Auftrag streifen gemächlich in ihrem eigenen Gebiet umher: Wächter-Monster (Frostkriecher, Höhlenwicht, Fjordbestie), Hrafnkel und die Rabenkrieger am Rabenfels und in besetzten Gebieten. Sie bleiben innerhalb ihres Gebiets und ihrer Leine und verteidigen ihr Lager weiterhin gemeinsam.
+- Wächter heilen im ganzen Lagerbereich, nicht nur genau auf ihrem Wachposten.
+
+### Bugs
+- In der Pause bewegten sich Siedler, Tiere, Einheiten, Feuer und Felder weiter (die Animation lief mit der echten Uhr). Jetzt gibt es eine eigene Spielzeit für Animationen, die in der Pause stillsteht; nur der Auswahl-Puls und die Warnpfeile laufen weiter.
+- Pause-Taste wurde am iPhone als blaues Emoji-Kästchen gezeichnet – jetzt gezeichnete Balken wie im Spiel-Stil.
+- Nur Frontend und Spiellogik: Seite neu laden genügt.
+
+### Getestet
+- Alle 216 Tests grün (`node tests/lauf.js`), neu: Umherstreifen (alle Gegner-Arten bewegen sich, keiner verlässt sein Gebiet oder die Leine, Schlendertempo, deterministisch), Lager wird trotz Umherstreifen gemeinsam verteidigt; Leinen-Test angepasst (zurück im eigenen Lager statt exakt am Posten).
+- Browser (Playwright, Desktop Chromium 1280×800 und iPhone 13 WebKit): Pause-Schild erscheint bei Pause und verschwindet bei 1×; in der Pause bleiben Animationszeit, Gegner und Siedler stehen und das Kartenbild ist trotz ständigem Neuzeichnen identisch; nach dem Fortsetzen läuft alles weiter; 24/24 Gegner bewegen sich im laufenden Spiel; keine Seitenfehler.
+
 ## 0.5.0 — 11.12.2026
 Etappe 4: Gegner-KI – der Rabenclan baut, wächst, erobert und greift an; Frost-Überfälle.
 

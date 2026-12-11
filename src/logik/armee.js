@@ -13,12 +13,15 @@
 //   - Sind alle Verteidiger eines Gebiets besiegt, ist es befreit – grenzt es an dein Land, gehört es dir.
 // armeeTakt liefert Ereignisse (Treffer, Tod, Pfeil, ausgebildet, erobert …) für Anzeige und Meldungen.
 
-import { BODEN, gebietNachId, grenztAnEigenes } from "./gebietskarte.js";
+import { BODEN, gebietNachId, grenztAnEigenes, hash2 } from "./gebietskarte.js";
 import { findePfadGitter, naechsteBegehbare } from "./wege.js";
 import { stufeDef, freieSiedler, fehlendeKosten } from "./wirtschaft.js";
 
 const SCHRITT = 0.1;
 const NEU_PFAD_S = 0.6;
+// Umherstreifen: Gegner ohne Auftrag laufen gemächlich in ihrem eigenen Gebiet umher (Lager, Rabenfels)
+const STREIF_TEMPO = 0.45;          // Anteil der normalen Laufgeschwindigkeit
+const STREIF_RADIUS = 3.5;          // Felder um die Lagermitte (Wächter bleiben so innerhalb ihrer Leine)
 
 // ---------- Gitter (Land begehbar, unabhängig vom Besitz) ----------
 const gitterCache = new WeakMap();
@@ -269,6 +272,7 @@ function schritt(karte, z, D, E, themen, s, ev) {
         for (const v of verteidiger(z, u.ziel.gid)) { const dd = dist(u, v); if (dd < bd2) { bd2 = dd; feind = v; } }
       }
     }
+    if ((feind || u.ziel) && u.streif) u.streif.ziel = null;
     if (feind) {
       u.imKampf = a.zeit;
       const dd = dist(u, feind);
@@ -300,6 +304,9 @@ function schritt(karte, z, D, E, themen, s, ev) {
           if (!(u.ziel.art === "gebiet" && u.ziel.gid && verteidiger(z, u.ziel.gid).length)) u.ziel = null;
           u.pose = "stehen";
         }
+      } else if (!d.stationaer && streifGebiet(z, u)) {
+        const gid = streifGebiet(z, u);
+        streifen(karte, themen, z, u, s, d.tempo, gid, u.wache && u.heim === gid ? lagerMitte(u) : gebietMitte(karte, gid));
       } else if (u.wache && dist(u, u.wache) > 0.3 && !d.stationaer) {
         laufeZu(karte, themen, z, u, u.wache, s, d.tempo);
       } else { u.pose = "stehen"; u.pfad = []; }
@@ -308,7 +315,7 @@ function schritt(karte, z, D, E, themen, s, ev) {
     if (a.zeit - u.imKampf > R.kampfpause_s) {
       const gi = karte.gebietVon[Math.floor(u.y) * karte.breite + Math.floor(u.x)];
       const eigen = gi >= 0 && z.besitz[karte.gebiete[gi].id] === "spieler";
-      const rate = u.seite === "spieler" ? (eigen ? R.heilen_eigen_s : 0) : (u.wache && dist(u, u.wache) < 0.5 ? R.heilen_wache_s : 0);
+      const rate = u.seite === "spieler" ? (eigen ? R.heilen_eigen_s : 0) : (u.wache && dist(u, lagerMitte(u)) <= R.leine ? R.heilen_wache_s : 0);
       if (rate) u.lp = Math.min(d.lp, u.lp + rate * s);
     }
   }
@@ -355,6 +362,40 @@ function schritt(karte, z, D, E, themen, s, ev) {
       if (z.ki?.bebaut?.[g.id]) z.ki.bebaut[g.id] = z.ki.bebaut[g.id].map(() => null);   // Gebäude des Gegners zerstört
       ev.push({ art: "erobert", gid: g.id, name: g.name });
     }
+  }
+}
+
+// ---------- Umherstreifen ----------
+// In welchem Gebiet streift eine Gegner-Einheit ohne Auftrag umher? Wächter/Besatzung in ihrem Heim-Gebiet,
+// das Heer des Rabenclans an seinem Stammsitz. Überfall-Trupps (Frost) haben immer ein Ziel und streifen nicht.
+function streifGebiet(z, u) {
+  if (u.seite !== "gegner" || u.ziel) return null;
+  if (u.heim) return u.heim;
+  if (u.rolle === "heer" && z.ki?.raben?.heim) return z.ki.raben.heim;
+  return null;
+}
+function gebietMitte(karte, gid) { const g = gebietNachId(karte, gid); return { x: g.mitte.x + 0.5, y: g.mitte.y + 0.5 }; }
+// Ein Schritt Umherstreifen: kurz stehen bleiben, dann einen zufälligen (deterministischen) begehbaren Punkt
+// im selben Gebiet nahe der Mitte ansteuern – gemächlich, nicht im Laufschritt.
+function streifen(karte, themen, z, u, s, tempo, gid, mitte) {
+  const st = u.streif || (u.streif = { n: 0, warte: 1 + hash2(u.id * 31 + 7, 0, 3) * 4, ziel: null });
+  if (!st.ziel && st.warte > 0) { st.warte -= s; u.pose = "stehen"; u.pfad = []; u.endpunkt = null; return; }
+  if (!st.ziel) {
+    const ok = begehbarFn(karte, themen, z), gi = karte.index.get(gid), B = karte.breite, saat = u.id * 31 + 7;
+    for (let v = 0; v < 6 && !st.ziel; v++) {
+      st.n++;
+      const w = hash2(saat, st.n, 1) * Math.PI * 2, r = 0.6 + hash2(saat, st.n, 2) * (STREIF_RADIUS - 0.6);
+      const x = mitte.x + Math.cos(w) * r, y = mitte.y + Math.sin(w) * r, tx = Math.floor(x), ty = Math.floor(y);
+      if (!ok(tx, ty) || karte.gebietVon[ty * B + tx] !== gi) continue;
+      const p = findePfadGitter(B, karte.hoehe, ok, u, { x, y }, 400);
+      if (!p) continue;
+      st.ziel = { x, y }; u.pfad = p; u.endpunkt = { x, y };
+    }
+    if (!st.ziel) { st.warte = 2; u.pose = "stehen"; return; }
+  }
+  u.pose = "gehen";
+  if (bewege(u, s, tempo * STREIF_TEMPO)) {
+    st.ziel = null; st.warte = 3 + hash2(u.id * 31 + 7, st.n, 3) * 7; u.pose = "stehen";
   }
 }
 

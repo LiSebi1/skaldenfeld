@@ -94,7 +94,18 @@
   .tempo{position:fixed;z-index:12;display:flex;gap:6px;left:calc(10px + var(--sal));bottom:calc(16px + var(--sab));transition:bottom .25s ease}
   .tempo button{min-width:46px;height:46px;padding:0 6px;font:800 15px/1 'Nunito',sans-serif;color:var(--text);cursor:pointer;
     background:linear-gradient(180deg,#2b3a42,#1a1512);border:2px solid var(--panel-edge);border-radius:12px;box-shadow:0 6px 16px rgba(0,0,0,.5)}
+  .tempo .pz-k{display:inline-block;width:14px;height:16px;border-left:5px solid currentColor;border-right:5px solid currentColor;box-sizing:border-box;vertical-align:middle}
   .tempo button.an{color:#1a1208;background:linear-gradient(180deg,#f0c960,#c9962f)}
+
+  /* Pause-Schild in der Mitte (fängt keine Klicks ab) */
+  .pause-schild{position:fixed;z-index:11;left:50%;top:50%;transform:translate(-50%,-50%);display:none;flex-direction:column;align-items:center;gap:4px;pointer-events:none;
+    padding:14px 28px 12px;background:rgba(18,14,10,.72);border:2px solid var(--panel-edge);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.55)}
+  .pause-schild b{font-family:'Jersey 15',sans-serif;font-weight:400;font-size:46px;line-height:1;color:var(--gold);text-shadow:0 3px 0 #12100b;letter-spacing:1px}
+  .pause-schild b{display:flex;align-items:center;gap:12px}
+  .pause-schild .pz{display:inline-block;width:22px;height:30px;border-left:8px solid var(--gold);border-right:8px solid var(--gold);box-sizing:border-box;filter:drop-shadow(0 3px 0 #12100b)}
+  .pause-schild small{font-size:13px;font-weight:700;color:var(--text-dim);white-space:nowrap}
+  body[data-tempo="0"] .pause-schild{display:flex}
+  @media (max-width:600px){.pause-schild{padding:10px 20px 9px}.pause-schild b{font-size:36px}.pause-schild .pz{width:18px;height:24px;border-left-width:6px;border-right-width:6px}.pause-schild small{font-size:12px}}
 
   /* Zoom-Knöpfe */
   .zoom{position:fixed;z-index:12;display:flex;flex-direction:column;gap:8px;
@@ -247,11 +258,13 @@
 </div>
 
 <div class="tempo" id="tempo" role="group" aria-label="Spielgeschwindigkeit">
-  <button type="button" data-t="0" aria-label="Pause">⏸</button>
+  <button type="button" data-t="0" aria-label="Pause"><i class="pz-k" aria-hidden="true"></i></button>
   <button type="button" data-t="1">1×</button>
   <button type="button" data-t="2">2×</button>
   <button type="button" data-t="4">4×</button>
 </div>
+
+<div class="pause-schild" id="pause-schild" aria-live="polite"><b><i class="pz" aria-hidden="true"></i>Pause</b><small>Weiter mit 1×</small></div>
 
 <div class="armee" id="armee">
   <button id="b-armee" type="button" aria-label="Armee: alle Einheiten auswählen und Befehle geben"><span id="armee-text">⚔️ Armee</span><small id="armee-jarl" hidden></small></button>
