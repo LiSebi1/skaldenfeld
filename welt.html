@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Skaldenfeld · Spielwelt</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Nunito', sans-serif; color: #f0e7d6; -webkit-font-smoothing: antialiased;
+    background: radial-gradient(130% 95% at 50% -12%, #2f4553 0%, #1d1a16 44%, #0d0b09 100%);
+    min-height: 100vh; padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+
+  .geraete { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(12,11,8,.72); border: 1px solid #33291c; }
+  .geraete button { display: flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 999px; border: 0; cursor: pointer;
+    font-family: 'Nunito', sans-serif; font-size: 11.5px; font-weight: 800; letter-spacing: .04em; background: transparent; color: #8a7d68; }
+  .geraete button.an { background: linear-gradient(180deg,#4a3a26,#33281a); color: #efc04a; box-shadow: inset 0 1px 0 rgba(255,255,255,.08),0 2px 0 #241b12; }
+  .geraete button span { font-size: 10px; font-weight: 700; opacity: .62; }
+
+  .rahmen { width: 100%; max-width: 1520px; background: linear-gradient(180deg,#31261f,#221b17 8%,#161311);
+    border: 3px solid #0b0908; border-radius: 16px; box-shadow: 0 0 0 2px #3a4d57, 0 20px 50px rgba(0,0,0,.65), inset 0 2px 0 rgba(180,210,230,.12); overflow: hidden; }
+  .rahmen.handy { max-width: 390px; }
+  .rahmen.tablet { max-width: 834px; }
+
+  .kopf { display: flex; align-items: center; gap: 13px; padding: 14px 18px; background: linear-gradient(180deg,#2b3a42,#1a1512); border-bottom: 2px solid #0b0908; }
+  .kopf .wappen { width: 38px; height: 38px; flex: none; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 32%, #3d4f58, #1c1611); border: 2px solid #100d0b; border-radius: 9px; }
+  .kopf h1 { font-family: 'Jersey 15', sans-serif; font-size: 29px; font-weight: 400; color: #e6bc52; text-shadow: 0 2px 0 #12100b; line-height: 1; margin: 0; }
+  .kopf .unter { font-size: 11.5px; color: #a99a82; margin-top: 3px; }
+  .kopf .titelbox { flex: 1; min-width: 0; }
+  .kopf .rechts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .chip { display: flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+  .chip .punkt { width: 8px; height: 8px; border-radius: 50%; }
+  .chip.erz { background: rgba(230,188,82,.10); border: 1px solid #4a3a26; color: #e6bc52; }
+  .chip.holz { background: rgba(127,180,212,.10); border: 1px solid #2c4a5e; color: #7fb4d4; }
+  .chip.jagd { background: rgba(168,72,60,.12); border: 1px solid #5a2f28; color: #e8968c; }
+  .kartebtn { display: flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 999px; border: 1px solid #4a3a26;
+    background: rgba(230,188,82,.14); color: #e6bc52; font-family: 'Nunito', sans-serif; font-size: 11px; font-weight: 900; letter-spacing: .04em; cursor: pointer; }
+
+  .buehnenwrap { padding: 10px; background: #0a0908; }
+  .buehne { position: relative; height: min(70vh,660px); border-radius: 12px; overflow: hidden; background: #07090a; box-shadow: inset 0 0 0 1px #232a2e; }
+  .handy .buehne { height: min(56vh,420px); }
+  .tablet .buehne { height: min(58vh,520px); }
+  #leinwand { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
+
+  .hudoben { position: absolute; top: 10px; left: 10px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+  .hudoben .gebiet { padding: 6px 11px; border-radius: 9px; border: 1px solid #4a3a26; background: rgba(12,11,8,.82); font-family: 'Jersey 15', sans-serif; font-size: 19px; line-height: 1; color: #e6bc52; }
+  .hudoben .kachel { display: flex; align-items: center; padding: 0 10px; height: 28px; border-radius: 9px; border: 1px solid #33291c; background: rgba(12,11,8,.72); font-size: 10.5px; font-weight: 800; letter-spacing: .05em; color: #a99a82; }
+  .hudoben .quest { display: flex; align-items: center; gap: 7px; padding: 7px 11px; border-radius: 9px; border: 1px solid #3a2c1e; background: rgba(12,11,8,.78); max-width: 250px; }
+  .hudoben .quest .p { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #e6bc52; }
+  .hudoben .quest .t { font-size: 10.5px; font-weight: 900; color: #f0e7d6; }
+  .hudoben .quest .w { font-size: 10px; font-weight: 800; color: #7d7263; white-space: nowrap; }
+
+  .steuer { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .steuer button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid #4a3a26; background: rgba(18,16,11,.82); color: #e6bc52; font-family: 'Jersey 15', sans-serif; font-size: 20px; line-height: 1; cursor: pointer; }
+  .steuer .hinweis { display: flex; align-items: center; padding: 0 11px; height: 30px; border-radius: 8px; border: 1px solid #33291c; background: rgba(18,16,11,.72); color: #a99a82; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+  .handy .steuer .hinweis { display: none; }
+
+  .meldung { position: absolute; left: 0; right: 0; bottom: 52px; display: flex; justify-content: center; pointer-events: none; }
+  .meldung span { padding: 8px 15px; border-radius: 999px; border: 1px solid #4a3a26; background: rgba(12,11,8,.92); font-size: 11.5px; font-weight: 900; color: #e6bc52; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+
+  .panel { position: absolute; right: 10px; bottom: 10px; z-index: 2; width: 184px; padding: 9px 10px 10px; border-radius: 10px; border: 1px solid #4a3a26; background: rgba(12,11,8,.88); box-shadow: 0 8px 24px rgba(0,0,0,.55); }
+  .handy .panel { width: 132px; }
+  .tablet .panel { width: 162px; }
+  #minikarte { width: 150px; height: 150px; max-width: 100%; display: block; margin: 0 auto; border-radius: 50%; background: #0c1310; box-shadow: inset 0 0 0 1px rgba(230,188,82,.16); }
+  .handy #minikarte { width: 112px; height: 112px; }
+  .tablet #minikarte { width: 130px; height: 130px; }
+  .stats { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; }
+  .stats .z { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .stats .z .n { font-size: 9.5px; font-weight: 800; letter-spacing: .05em; color: #7d7263; text-transform: uppercase; }
+  .stats .z .v { font-size: 11px; font-weight: 900; white-space: nowrap; }
+
+  .naehe { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; padding: 10px 12px 14px; }
+  .naehe .lbl { font-size: 9.5px; font-weight: 800; letter-spacing: .06em; color: #7d7263; text-transform: uppercase; }
+  .naehe button { display: flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px; border: 1px solid #3a2c1e; background: rgba(255,255,255,.02); cursor: pointer; font-family: 'Nunito', sans-serif; }
+  .naehe button .p { width: 8px; height: 8px; flex: none; border-radius: 50%; }
+  .naehe button .n { font-size: 11px; font-weight: 900; color: #f0e7d6; }
+  .naehe button .d { font-size: 10px; font-weight: 800; color: #7d7263; }
+
+  .overlay { position: absolute; inset: 0; z-index: 8; display: none; align-items: center; justify-content: center; background: rgba(6,7,8,.86); }
+  .overlay.an { display: flex; }
+  .karteinnen { display: flex; gap: 14px; padding: 12px; border-radius: 14px; border: 2px solid #0b0908; background: linear-gradient(180deg,#241d18,#151210); box-shadow: 0 24px 60px rgba(0,0,0,.7); width: 96%; max-width: 1000px; height: 96%; overflow: hidden; }
+  .handy .karteinnen { flex-direction: column; gap: 10px; }
+  .kartelinks { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+  .kartetitel { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; }
+  .kartetitel .h { font-family: 'Jersey 15', sans-serif; font-size: 22px; line-height: 1; color: #e6bc52; }
+  .kartetitel .s { font-size: 10.5px; font-weight: 800; color: #7d7263; }
+  #weltLeinwand { flex: 1; min-height: 0; width: 100%; display: block; border-radius: 10px; background: #05070a; border: 1px solid #2c2418; cursor: crosshair; }
+  .karteliste { width: 196px; flex: none; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+  .handy .karteliste { width: 100%; }
+  .karteliste .scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
+  .karteliste .sub { font-size: 9.5px; font-weight: 800; letter-spacing: .06em; color: #7d7263; text-transform: uppercase; }
+  .karteliste .ort { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 9px; border: 1px solid #3a2c1e; background: rgba(255,255,255,.02); cursor: pointer; text-align: left; }
+  .karteliste .ort .p { width: 8px; height: 8px; flex: none; border-radius: 50%; }
+  .karteliste .ort .n { display: block; font-size: 11px; font-weight: 900; color: #f0e7d6; }
+  .karteliste .ort .a { display: block; font-size: 9.5px; font-weight: 800; color: #7d7263; }
+  .karteliste .qb { display: flex; flex-direction: column; gap: 2px; padding: 7px 9px; border-radius: 9px; border: 1px solid #3a2c1e; background: rgba(255,255,255,.02); cursor: pointer; text-align: left; }
+  .karteliste .qb .t { font-size: 10.5px; font-weight: 900; color: #f0e7d6; }
+  .karteliste .qb .x { font-size: 9.5px; font-weight: 700; color: #a99a82; line-height: 1.35; }
+  .karteliste .zu { flex: none; padding: 9px 12px; border-radius: 10px; border: 1px solid #4a3a26; background: rgba(230,188,82,.14); color: #e6bc52; font-family: 'Nunito', sans-serif; font-size: 11px; font-weight: 900; letter-spacing: .05em; cursor: pointer; }
+
+  .menu { position: absolute; inset: 0; z-index: 9; display: none; align-items: center; justify-content: center; background: #14100c; }
+  .menu.an { display: flex; }
+  .menu .box { text-align: center; }
+  .menu .box .h { font-family: 'Jersey 15', sans-serif; font-size: 32px; color: #e6bc52; }
+  .menu .zurueck { position: absolute; top: 12px; right: 12px; padding: 8px 14px; border-radius: 999px; border: 2px solid #7a3d10; background: linear-gradient(180deg,#4a3a26,#33281a); color: #efc04a; font-family: 'Nunito', sans-serif; font-size: 11px; font-weight: 900; letter-spacing: .05em; cursor: pointer; }
+</style>
+</head>
+<body>
+  <div class="geraete" id="geraete"></div>
+
+  <div class="rahmen" id="rahmen">
+    <div class="kopf">
+      <div class="wappen"><svg width="21" height="21" viewBox="-12 -12 24 24"><path d="M-10 0 L0 -6 L10 0 L0 6 Z" fill="#6d7a44" stroke="#0b0908" stroke-width="1.4"/><path d="M-10 0 L0 -6 L10 0 L0 6 Z" transform="translate(0,-6)" fill="#e6bc52" opacity=".55"/></svg></div>
+      <div class="titelbox">
+        <h1>Skaldenfeld</h1>
+        <div class="unter">Espenhain · Grauklamm · Mooswehr — nahtlos abgehbar, Höhlen betretbar</div>
+      </div>
+      <div class="rechts">
+        <div class="chip erz"><span class="punkt" style="background:#c8702f"></span><span id="beuteErz">0 Erz</span></div>
+        <div class="chip holz"><span class="punkt" style="background:#5c8f49"></span><span id="beuteHolz">0 Holz</span></div>
+        <div class="chip jagd"><span class="punkt" style="background:#a8483c"></span><span id="beuteJagd">0 Fleisch · 0 Federn</span></div>
+        <button class="kartebtn" id="kartebtn">Weltkarte · M</button>
+      </div>
+    </div>
+
+    <div class="buehnenwrap">
+      <div class="buehne">
+        <canvas id="leinwand"></canvas>
+
+        <div class="hudoben">
+          <div class="gebiet" id="gebietName">Espenhain</div>
+          <div class="kachel" id="kachelName">Kachel 22 · 16</div>
+          <div class="quest"><span class="p"></span><span class="t" id="questTitel">—</span><span class="w" id="questWeit">—</span></div>
+        </div>
+
+        <div class="steuer">
+          <button id="zoomAus">–</button>
+          <button id="zoomEin">+</button>
+          <div class="hinweis">klicken = gehen · wasd · e = benutzen · m = karte</div>
+        </div>
+
+        <div class="meldung" id="meldung" style="display:none"><span id="meldungText"></span></div>
+
+        <div class="panel">
+          <canvas id="minikarte"></canvas>
+          <div class="stats" id="stats"></div>
+        </div>
+
+        <div class="overlay" id="karteOverlay">
+          <div class="karteinnen">
+            <div class="kartelinks">
+              <div class="kartetitel"><span class="h">Weltkarte</span><span class="s">schwarz = unerforscht · Klick = reisen · Shift-Klick = Wegmarke</span></div>
+              <div style="position:relative;flex:1;min-height:0;display:flex">
+                <canvas id="weltLeinwand"></canvas>
+                <div style="position:absolute;right:9px;bottom:9px;display:flex;flex-direction:column;gap:5px">
+                  <button id="wkZoomEin" title="Näher" style="width:30px;height:30px;border-radius:8px;border:1px solid #4a3a26;background:rgba(18,16,11,.9);color:#e6bc52;font-family:'Jersey 15',sans-serif;font-size:20px;cursor:pointer">+</button>
+                  <button id="wkZoomAus" title="Weiter weg" style="width:30px;height:30px;border-radius:8px;border:1px solid #4a3a26;background:rgba(18,16,11,.9);color:#e6bc52;font-family:'Jersey 15',sans-serif;font-size:20px;cursor:pointer">–</button>
+                  <button id="wkZoomAll" title="Ganze Welt" style="width:30px;height:30px;border-radius:8px;border:1px solid #4a3a26;background:rgba(18,16,11,.9);color:#a99a82;font-size:9px;font-weight:900;cursor:pointer">ALL</button>
+                </div>
+              </div>
+            </div>
+            <div class="karteliste">
+              <div class="scroll">
+                <span class="sub">Entdeckte Orte</span>
+                <div id="orteListe"></div>
+                <span class="sub" style="margin-top:2px">Aufträge</span>
+                <div id="questListe"></div>
+              </div>
+              <button class="zu" id="karteZu">Schließen · Esc</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="menu" id="menuOverlay">
+          <div class="box"><div class="h" id="menuName">Menü</div><div style="color:#a99a82;font-size:12px;margin-top:8px">Hier öffnet im Spiel Schmiede / Schmelzofen.</div></div>
+          <button class="zurueck" id="menuZu">Zurück zur Welt · Esc</button>
+        </div>
+      </div>
+
+      <div class="naehe" id="naehe"><span class="lbl">In der Nähe</span><div id="naeheListe" style="display:contents"></div></div>
+    </div>
+  </div>
+
+<script type="module">
+import { Spielwelt } from "./src/darstellung/spielwelt.js";
+
+const $ = (id) => document.getElementById(id);
+const rahmen = $("rahmen");
+let geraet = window.innerWidth < 720 ? "handy" : window.innerWidth < 1060 ? "tablet" : "desktop";
+
+const welt = new Spielwelt({
+  leinwand: $("leinwand"),
+  minikarte: $("minikarte"),
+  weltLeinwand: $("weltLeinwand"),
+  geraet,
+  radZoom: !/Macintosh|Mac OS X/i.test(navigator.userAgent || ""),
+  onHud: hud,
+  onKarte: (an) => $("karteOverlay").classList.toggle("an", an),
+  onMenu: (art) => {
+    const m = $("menuOverlay");
+    if (art) { $("menuName").textContent = art === "schmiede" ? "Schmiede" : "Schmelzofen"; m.classList.add("an"); }
+    else m.classList.remove("an");
+  },
+  onMeldung: (txt) => { const el = $("meldung"); $("meldungText").textContent = txt; el.style.display = "flex"; clearTimeout(el._t); el._t = setTimeout(() => el.style.display = "none", 2200); }
+});
+
+function setGeraet(id) {
+  geraet = id;
+  rahmen.className = "rahmen" + (id === "desktop" ? "" : " " + id);
+  welt.setGeraet(id);
+  bauGeraete();
+}
+function bauGeraete() {
+  const box = $("geraete"); box.innerHTML = "";
+  for (const [id, name, masse] of [["handy","Handy","390"],["tablet","Tablet","834"],["desktop","Desktop","voll"]]) {
+    const b = document.createElement("button");
+    b.className = geraet === id ? "an" : "";
+    b.innerHTML = name + "<span>" + masse + "</span>";
+    b.onclick = () => setGeraet(id);
+    box.appendChild(b);
+  }
+}
+
+function hud(d) {
+  $("gebietName").textContent = d.gebiet;
+  $("kachelName").textContent = "Kachel " + d.kachel;
+  $("questTitel").textContent = d.questTitel;
+  $("questWeit").textContent = d.questWeit;
+  $("beuteErz").textContent = d.beute.erz + " Erz";
+  $("beuteHolz").textContent = d.beute.holz + " Holz";
+  $("beuteJagd").textContent = (d.beute.fleisch || 0) + " Fleisch · " + (d.beute.federn || 0) + " Federn";
+  const fpsFarbe = d.fps > 45 ? "#68c258" : d.fps > 25 ? "#efc04a" : "#e0574a";
+  $("stats").innerHTML =
+    zeile("Gebiet", d.gebiet, "#e6bc52") +
+    zeile("Reiseziel", d.ziel, d.ziel === "—" ? "#7d7263" : "#f0e7d6") +
+    zeile("Chunks im Bild", d.chunks + " · " + d.mb + " MB", "#7fb4d4") +
+    zeile("Bilder/s", String(d.fps), fpsFarbe);
+  // Nähe
+  const nl = $("naeheListe"); nl.innerHTML = "";
+  for (const k of d.knoten) {
+    const b = document.createElement("button");
+    b.innerHTML = '<span class="p" style="background:' + k.farbe + '"></span><span class="n">' + k.name + '</span><span class="d">' + Math.round(k.d) + ' Ka</span>';
+    b.onclick = () => welt.laufeZu(k.x, k.y);
+    nl.appendChild(b);
+  }
+  // Weltkarten-Listen
+  const ol = $("orteListe"); ol.innerHTML = "";
+  for (const o of d.orte) {
+    const b = document.createElement("button");
+    b.className = "ort";
+    b.innerHTML = '<span class="p" style="background:' + (o.entdeckt ? o.farbe : "#2c2418") + '"></span><span><span class="n" style="color:' + (o.entdeckt ? "#f0e7d6" : "#5c5347") + '">' + (o.entdeckt ? o.name : "Unerforscht") + '</span><span class="a">' + (o.entdeckt ? o.art : "erst betreten, dann reisebar") + '</span></span>';
+    if (o.entdeckt) b.onclick = () => welt.reise(o.id);
+    ol.appendChild(b);
+  }
+  const ql = $("questListe"); ql.innerHTML = "";
+  for (const q of d.quests) {
+    const b = document.createElement("button");
+    b.className = "qb";
+    b.innerHTML = '<span class="t">' + q.titel + '</span><span class="x">' + q.text + '</span>';
+    b.onclick = () => welt.waehleQuest(q.id);
+    ql.appendChild(b);
+  }
+}
+function zeile(n, v, f) { return '<div class="z"><span class="n">' + n + '</span><span class="v" style="color:' + f + '">' + v + '</span></div>'; }
+
+$("kartebtn").onclick = () => welt.toggleKarte();
+$("karteZu").onclick = () => welt.schliesseKarte();
+$("zoomEin").onclick = () => welt.zoomen(1.22);
+$("zoomAus").onclick = () => welt.zoomen(0.82);
+$("menuZu").onclick = () => { welt.menuGeschlossen(); $("menuOverlay").classList.remove("an"); };
+$("weltLeinwand").addEventListener("click", (e) => welt.weltKlick(e));
+$("wkZoomEin").addEventListener("click", () => welt.karteZoomEin());
+$("wkZoomAus").addEventListener("click", () => welt.karteZoomAus());
+$("wkZoomAll").addEventListener("click", () => welt.karteZoomWeg());
+
+bauGeraete();
+setGeraet(geraet);
+welt.start();
+</script>
+</body>
+</html>

@@ -14,10 +14,14 @@ import * as Auftraege from "../logik/auftraege.js";
 import * as Hitze from "../logik/hitze.js";
 import { folgeKamera } from "../logik/kamera.js";
 import * as G from "./grafik.js";
+import { Spielwelt } from "./spielwelt.js";
+import { starteWachter } from "./wachter.js";
+import { spieleIntro } from "./intro.js";
+import * as Story from "../logik/story.js";
 
 const SPEICHER = "skaldenfeld-spielstand";
 const TEMPO_KACHELN = 3.0;             // Bewegungstempo in Kacheln pro Sekunde
-let BEUTEL_KAP = 24;                   // Beutel-Plätze (Rohstoffe stapeln nicht; Testbenutzer bekommt mehr)
+const BEUTEL_KAP = 24;                 // Feste 24 Rucksack-Plätze (1:1 Prototyp), für alle Benutzer gleich
 
 // --- Fehler sichtbar machen (statt stiller schwarzer Fläche) ---
 function zeigeFehler(text) {
@@ -40,7 +44,7 @@ async function ladeJson(pfad) {
   if (!r.ok) throw new Error(`${pfad}: HTTP ${r.status}`);
   return r.json();
 }
-const [karte, ressourcen, gegenstaende, skillsDef, monsterDef, rezepteDef, auftragConfig, schmelzDef] = await Promise.all([
+const [karte, ressourcen, gegenstaendeRoh, skillsDef, monsterDef, rezepteDef, auftragConfig, schmelzDef] = await Promise.all([
   ladeJson("./src/daten/karte.json"),
   ladeJson("./src/daten/ressourcen.json"),
   ladeJson("./src/daten/gegenstaende.json"),
@@ -50,6 +54,9 @@ const [karte, ressourcen, gegenstaende, skillsDef, monsterDef, rezepteDef, auftr
   ladeJson("./src/daten/auftraege.json"),
   ladeJson("./src/daten/schmelzen.json"),
 ]);
+// gegenstaende.json ist {gegenstaende:{...}} verpackt — hier auf die reine Item-Map auspacken,
+// damit gegenstaende[id] überall die Definition liefert (Essen, Ausrüsten, Stapelbarkeit …).
+const gegenstaende = gegenstaendeRoh.gegenstaende ?? gegenstaendeRoh;
 
 // Farben nach Seltenheit (fürs Schmiede-Fenster / Tooltips).
 const SELTENHEIT = { gewoehnlich: "#b3aa98", selten: "#4fa3e6", episch: "#b768e6", legendaer: "#ff8c2a" };
@@ -60,6 +67,7 @@ const MATERIAL = {
   eisen: ["#5e646a", "#9aa0a6", "#c3c9ce"], stahl: ["#6f7c86", "#b8c4cc", "#e6eff5"],
   froststahl: ["#3f7590", "#7ec0d8", "#cdeaf4"], glutstahl: ["#9c4310", "#f0872c", "#ffc061"],
   nachterz: ["#3d2c58", "#8a6ab8", "#c0a4e2"], sternerz: ["#9a8730", "#e6d98a", "#fff6cc"],
+  silber: ["#8a95a0", "#c4ccd2", "#eef2f5"],
 };
 // 1:1 Barren-Icon (viewBox -14 -12 28 24) aus dem Handoff.
 function barrenSvg(metall, px) {
@@ -93,26 +101,66 @@ function erzSvg(metall, px) {
     <path d="M-1 -6 L1 0 L3 -4 Z" fill="${h}"/></svg>`;
 }
 // 1:1 Klingen-Icon (viewBox -13 -15 26 30) aus dem Handoff.
+// Schwert: lange, schlanke Klinge (deutlich länger als der Dolch).
 function klingeSvg(metall, px) {
   const [d, f, h] = MATERIAL[metall] ?? MATERIAL.kupfer;
-  return `<svg viewBox="-13 -15 26 30" width="${px}" height="${px}" style="display:block">
+  return `<svg viewBox="-13 -21 26 36" width="${px}" height="${px}" style="display:block">
     <path d="M-1.5 5 L1.5 5 L1.5 12 L-1.5 12 Z" fill="#6d5a3a"/>
     <circle cx="0" cy="12.4" r="1.6" fill="#8a6a2a"/>
     <path d="M-5.4 3 L5.4 3 L5.4 5.8 L-5.4 5.8 Z" fill="#8a6a2a"/>
-    <path d="M-2.8 2.6 L2.8 2.6 L1.5 -9.5 L0 -13.4 L-1.5 -9.5 Z" fill="${f}"/>
-    <path d="M-2.8 2.6 L0 2.6 L0 -13.4 L-1.5 -9.5 Z" fill="${h}"/>
-    <path d="M0 1.4 L0 -10.5" stroke="${d}" stroke-width=".8" opacity=".8"/></svg>`;
+    <path d="M-2.4 2.6 L2.4 2.6 L1.3 -14 L0 -19 L-1.3 -14 Z" fill="${f}"/>
+    <path d="M-2.4 2.6 L0 2.6 L0 -19 L-1.3 -14 Z" fill="${h}"/>
+    <path d="M0 1.4 L0 -15.5" stroke="${d}" stroke-width=".8" opacity=".8"/></svg>`;
 }
-const ERZ_METALL = { kupfererz: "kupfer", zinnerz: "stahl", eisenerz: "eisen", nachtsplitter: "nachterz", sternensplitter: "sternerz" };
-const WAFFE_METALL = { kupferschwert: "kupfer", bronzeschwert: "bronze", eisenschwert: "eisen", stahlschwert: "stahl", froststahlschwert: "froststahl", glutstahlschwert: "glutstahl" };
-const BARREN_METALL = { kupferbarren: "kupfer", bronzebarren: "bronze", eisenbarren: "eisen", stahlbarren: "stahl", froststahlbarren: "froststahl", glutstahlbarren: "glutstahl", nachterzbarren: "nachterz", sternerzbarren: "sternerz" };
+// Dolch: kurze, breitere Klinge (klar vom Schwert unterscheidbar).
+function dolchSvg(metall, px) {
+  const [d, f, h] = MATERIAL[metall] ?? MATERIAL.kupfer;
+  return `<svg viewBox="-13 -15 26 30" width="${px}" height="${px}" style="display:block">
+    <path d="M-1.4 5 L1.4 5 L1.4 10.5 L-1.4 10.5 Z" fill="#6d5a3a"/>
+    <circle cx="0" cy="11" r="1.5" fill="#8a6a2a"/>
+    <path d="M-4.2 3 L4.2 3 L4.2 5.4 L-4.2 5.4 Z" fill="#8a6a2a"/>
+    <path d="M-3 2.6 L3 2.6 L1.7 -4.5 L0 -8 L-1.7 -4.5 Z" fill="${f}"/>
+    <path d="M-3 2.6 L0 2.6 L0 -8 L-1.7 -4.5 Z" fill="${h}"/>
+    <path d="M0 1.4 L0 -5.5" stroke="${d}" stroke-width=".8" opacity=".8"/></svg>`;
+}
+// Gezeichnete Warensymbole (1:1 aus Spielwelt-Prototyp WARENBILD) fuer Beute ohne eigenes Icon.
+const WAREN = {
+  rindfleisch: { fuell: "M8 5 Q17 3 19 10 Q21 17 14 19 Q7 21 5 14 Q4 8 8 5 Z", strich: "M9 15 L5 19", farbe: "#c96a58", hell: "#e8b0a2" },
+  federn: { fuell: "M18 5 Q19 14 11 18 Q6 20 5 19 Q6 12 12 8 Q15 6 18 5 Z", strich: "M17 6 L6 19", farbe: "#d5cdb8", hell: "#f0e7d6" },
+  ei: { fuell: "M12 3 C15.6 3 19 8.6 19 13.2 C19 17.9 15.9 21 12 21 C8.1 21 5 17.9 5 13.2 C5 8.6 8.4 3 12 3 Z", strich: "M9.4 8.6 C8.2 10.4 7.8 12.4 8 14", farbe: "#f3ead6", hell: "#fffaf0" },
+  unkenhaut: { fuell: "M7 4 Q12 2 17 4 L19 11 L15 13 L15 20 L9 20 L9 13 L5 11 Z", strich: "M9 13 L15 13 M12 5 L12 12", farbe: "#6f9a52", hell: "#a3c47f" },
+  sumpffunke: { fuell: "M12 2 L14 9 L21 11 L14 13 L12 21 L10 13 L3 11 L10 9 Z", strich: "M12 7 L12 15", farbe: "#b8cf5e", hell: "#e6f2ad" },
+  moorschleie: { fuell: "M3 12 Q9 5 15 12 Q9 19 3 12 Z M15 12 L21 7 L20 12 L21 17 Z", strich: "M7 11 h.01 M6 12 Q9 14 12 12", farbe: "#6f8a52", hell: "#a7bd82" },
+  sumpfhecht: { fuell: "M3 12 Q9 5 15 12 Q9 19 3 12 Z M15 12 L21 7 L20 12 L21 17 Z", strich: "M7 11 h.01 M6 12 Q9 14 12 12", farbe: "#5f8f9b", hell: "#9fc3cc" },
+  schwarzaal: { fuell: "M4 17 Q6 8 12 9 Q18 10 20 5 L21 8 Q19 13 12 12 Q7 11 6 18 Z", strich: "M6 15 Q9 11 13 11", farbe: "#3b3a44", hell: "#6d6c78" },
+  gebratenes_fleisch: { fuell: "M8 5 Q17 3 19 10 Q21 17 14 19 Q7 21 5 14 Q4 8 8 5 Z", strich: "M8 10 L16 8 M8 15 L16 13", farbe: "#8a5330", hell: "#c98a52" },
+  gekochtes_ei: { fuell: "M12 3 C15.6 3 19 8.6 19 13.2 C19 17.9 15.9 21 12 21 C8.1 21 5 17.9 5 13.2 C5 8.6 8.4 3 12 3 Z", strich: "M12 9 a3.4 3.4 0 1 0 0.01 0", farbe: "#f5efe0", hell: "#f4b93a" },
+  gebratener_fisch: { fuell: "M3 12 Q9 5 15 12 Q9 19 3 12 Z M15 12 L21 7 L20 12 L21 17 Z", strich: "M7 11 h.01 M6 12 Q9 14 12 12", farbe: "#a5713c", hell: "#d9a86a" },
+  rindhaut: { fuell: "M6 6 Q4 3 7 4 Q10 5 12 4 Q14 5 17 4 Q20 3 18 6 Q21 10 18 12 Q21 16 16 16 Q14 18 12 16 Q10 18 8 16 Q3 16 6 12 Q3 10 6 6 Z", strich: "M9 9 Q12 11 15 9 M9 13 Q12 12 15 13", farbe: "#a06f42", hell: "#cfa373" },
+  leder: { fuell: "M6 5 L18 5 Q19 5 19 6 L19 18 Q19 19 18 19 L6 19 Q5 19 5 18 L5 6 Q5 5 6 5 Z", strich: "M8 9 L16 9 M8 12 L16 12 M8 15 L16 15", farbe: "#7c4d29", hell: "#b5824f" },
+  faden: { fuell: "M7 4 L17 4 L15 7 L15 17 L17 20 L7 20 L9 17 L9 7 Z", strich: "M9 9 L15 9 M9 12 L15 12 M9 15 L15 15", farbe: "#d9b25a", hell: "#f2d98c" },
+  nadel: { fuell: "M18 4 L20 6 L7 19 L4 20 L5 17 Z", strich: "M16.6 6.4 a1.3 1.3 0 1 0 .1 0", farbe: "#b9bec6", hell: "#e9edf2" },
+};
+function warenSvg(w, px) {
+  return `<svg viewBox="0 0 24 24" width="${px}" height="${px}" style="display:block">
+    <path d="${w.fuell}" fill="${w.farbe}" stroke="rgba(10,9,7,.55)" stroke-width="1.4"/>
+    <path d="${w.strich}" fill="none" stroke="${w.hell}" stroke-width="1.3" opacity=".85"/></svg>`;
+}
+const ERZ_METALL = { kupfererz: "kupfer", zinnerz: "stahl", eisenerz: "eisen", silbererz: "silber", nachtsplitter: "nachterz", sternensplitter: "sternerz", frostsplitter: "froststahl" };
+const WAFFE_METALL = { kupferschwert: "kupfer", bronzeschwert: "bronze", silberschwert: "silber", eisenschwert: "eisen", stahlschwert: "stahl", froststahlschwert: "froststahl", glutstahlschwert: "glutstahl" };
+const WAFFE_DOLCH = { kupferdolch: "kupfer" };   // Dolche nutzen die kurze Klinge
+// Waffen-Icon für ein Rezept: Dolch -> kurze Klinge, sonst langes Schwert.
+function rezeptWaffeSvg(r, px) { return WAFFE_DOLCH[r.ergebnis] ? dolchSvg(r.metall, px) : klingeSvg(r.metall, px); }
+const BARREN_METALL = { kupferbarren: "kupfer", bronzebarren: "bronze", silberbarren: "silber", eisenbarren: "eisen", stahlbarren: "stahl", froststahlbarren: "froststahl", glutstahlbarren: "glutstahl", nachterzbarren: "nachterz", sternerzbarren: "sternerz" };
 // Liefert das 1:1-SVG-Icon eines Gegenstands oder null (dann Emoji-Fallback).
 function itemSvg(id, px) {
   if (id === "kohle") return kohleSvg(px);
   if (id === "holz") return holzSvg(px);
   if (ERZ_METALL[id]) return erzSvg(ERZ_METALL[id], px);
   if (BARREN_METALL[id]) return barrenSvg(BARREN_METALL[id], px);
+  if (WAFFE_DOLCH[id]) return dolchSvg(WAFFE_DOLCH[id], px);
   if (WAFFE_METALL[id]) return klingeSvg(WAFFE_METALL[id], px);
+  if (WAREN[id]) return warenSvg(WAREN[id], px);
   return null;
 }
 
@@ -138,12 +186,29 @@ function laden() {
   try { const r = localStorage.getItem(SPEICHER); return r ? JSON.parse(r) : null; }
   catch { return null; }
 }
+let resetLaeuft = false;   // ab „Spielstand löschen" kein weiteres Speichern (sonst Race mit Autosave)
 function speichern() {
-  localStorage.setItem(SPEICHER, JSON.stringify({ spieler: spieler.toJSON(), tile: { ...spielerTile } }));
+  if (resetLaeuft) return;
+  localStorage.setItem(SPEICHER, JSON.stringify({
+    spieler: spieler.toJSON(),
+    tile: { ...spielerTile },
+    welt: welt ? welt.zustandHolen() : gespeichert?.welt,
+  }));
+}
+// Spielstand vollständig löschen und neu laden (Autosave zuvor stilllegen).
+function spielstandLoeschen() {
+  resetLaeuft = true;
+  try { clearInterval(_weltSpeicher); } catch { }
+  localStorage.removeItem(SPEICHER);
+  localStorage.removeItem("skaldenfeld-profil");   // auch abmelden -> zurueck zur Anmeldung
+  localStorage.removeItem("skaldenfeld-intro-gesehen");   // neues Spiel zeigt das Intro wieder
+  location.reload();
 }
 const gespeichert = laden();
 const spieler = SpielerDaten.fromJSON(gespeichert?.spieler);
 const spielerTile = gespeichert?.tile ?? { ...karte.start };
+let welt = null;                        // Spielwelt-Engine (unten instanziiert)
+let weltAktiv = false;                  // erst nach der Anmeldung reagiert die Welt auf Eingaben
 
 // Gesperrte Felder (Gebäude + Rohstoffknoten) für die Wegfindung – man läuft drumherum.
 const gesperrt = new Set([
@@ -196,28 +261,9 @@ function aktualisiereKamera() {
   kam.scale = k.scale; kam.ox = k.offsetX; kam.oy = k.offsetY;
 }
 
-// Zoom per Mausrad (Desktop)
-cv.addEventListener("wheel", (e) => {
-  e.preventDefault();
-  setzeZoom(zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12));
-}, { passive: false });
-
-// Zoom per Pinch (zwei Finger, mobil)
-let pinchStart = 0, pinchZoom = zoom;
-function fingerAbstand(t) {
-  const dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY;
-  return Math.hypot(dx, dy);
-}
-cv.addEventListener("touchstart", (e) => {
-  if (e.touches.length === 2) { pinchStart = fingerAbstand(e.touches); pinchZoom = zoom; }
-}, { passive: false });
-cv.addEventListener("touchmove", (e) => {
-  if (e.touches.length === 2 && pinchStart > 0) {
-    e.preventDefault();
-    setzeZoom(pinchZoom * (fingerAbstand(e.touches) / pinchStart));
-  }
-}, { passive: false });
-cv.addEventListener("touchend", (e) => { if (e.touches.length < 2) pinchStart = 0; });
+// Zoom/Eingabe der alten Karte entfaellt – die neue Spielwelt-Engine bringt eigene
+// Maus-/Touch-/Rad-Steuerung mit (siehe unten). Zoom wird weiter unter demselben
+// localStorage-Schluessel gemerkt.
 
 // --- Figur (Position in Bruchteil-Kacheln für flüssige Iso-Bewegung) ---
 const figur = { fx: spielerTile.x, fy: spielerTile.y, pfad: [], pending: null };
@@ -291,35 +337,7 @@ function geheZuUndDann(zx, zy, pending) {
   if (figur.pfad.length === 0) ankunft();
 }
 
-// --- Eingabe ---
-cv.addEventListener("click", (e) => {
-  if (kampf) return;
-  const rect = cv.getBoundingClientRect();
-  const cssX = e.clientX - rect.left, cssY = e.clientY - rect.top;
-  // Bildschirm -> Weltkoordinaten (Kamera rückwärts), dann -> Kachel.
-  const wx = (cssX - kam.ox) / kam.scale, wy = (cssY - kam.oy) / kam.scale;
-  const t = zuTile(wx, wy);
-
-  abbau = null;
-  const g = gegnerAuf(t.x, t.y);
-  const k = knotenAuf(t.x, t.y);
-  const o = objektUnterPunkt(wx, wy);   // testet die ganze Gebäude-Silhouette
-
-  if (g) {
-    geheZuUndDann(t.x, t.y, { art: "kampf", gegner: g });
-  } else if (k) {
-    if (!knotenVerfuegbar(k)) {
-      log(`${ressourcen.knoten[k.typ]?.name ?? "Vorkommen"} ist erschöpft – kommt bald wieder.`);
-    } else {
-      geheZuUndDann(t.x, t.y, { art: "abbau", knoten: k });
-    }
-  } else if (o) {
-    geheZuUndDann(t.x, t.y, { art: "objekt", objekt: o });
-  } else if (Weg.begehbar(karte.terrain, t.x, t.y, gesperrt)) {
-    figur.pending = null;
-    laufeZu({ x: t.x, y: t.y });
-  }
-});
+// --- Eingabe der Welt: uebernimmt die Spielwelt-Engine (Klick/WASD/Rad/Touch). ---
 
 const menuBtn = document.getElementById("menu");
 const seiteEl = document.getElementById("seite");
@@ -334,6 +352,16 @@ function zeigeTab(name) {
   if (tabInhalt) tabInhalt.scrollTop = 0;
 }
 tabButtons.forEach((t) => t.addEventListener("click", () => zeigeTab(t.dataset.tab)));
+
+// HUD-Reiter-Panel: zwischen Rucksack und Fähigkeiten umschalten (1:1 Prototyp)
+const reiterEl = document.getElementById("reiter");
+if (reiterEl) {
+  reiterEl.querySelectorAll(".rtab").forEach((b) => b.addEventListener("click", () => {
+    const name = b.dataset.rtab;
+    reiterEl.querySelectorAll(".rtab").forEach((x) => x.classList.toggle("aktiv", x.dataset.rtab === name));
+    reiterEl.querySelectorAll(".rpane").forEach((p) => { p.hidden = p.dataset.rpane !== name; });
+  }));
+}
 
 // Bottom-Sheet am Handy: über das ganze Panel runterziehen (wenn oben) zum Schließen.
 const griff = document.querySelector(".griff");
@@ -359,8 +387,7 @@ if (griff && seiteEl) {
 
 document.getElementById("reset").addEventListener("click", () => {
   if (confirm("Spielstand wirklich löschen und neu beginnen?")) {
-    localStorage.removeItem(SPEICHER);
-    location.reload();
+    spielstandLoeschen();
   }
 });
 
@@ -368,7 +395,7 @@ document.getElementById("reset").addEventListener("click", () => {
 
 // --- Ausrüsten (Waffe an-/ablegen per Klick im Beutel) ---
 function ausruesten(id) {
-  const d = gegenstaende[id];
+  const d = ITEMS[id];
   if (!d || d.art !== "waffe") return;
   if (spieler.skillLevel("kampf") < (d.level_anforderung?.kampf ?? 1)) {
     log(`${d.name}: braucht Kampf ${d.level_anforderung.kampf}.`); return;
@@ -378,9 +405,140 @@ function ausruesten(id) {
   speichern();
   zeichnePanel();
 }
-document.getElementById("inventar").addEventListener("click", (e) => {
+// Essen: heilt Leben. Nur gekochte/heilende Nahrung (rohes muss erst ans Feuer).
+function essen(id) {
+  const d = ITEMS[id];
+  if (!d || !d.heilung || !welt) return;
+  if (welt.heldLeben >= welt.heldMax) { log("Dein Leben ist schon voll."); return; }
+  if (Inv.menge(spieler.inventar, id) <= 0) return;
+  Inv.entfernen(spieler.inventar, id, 1);
+  const geheilt = welt.heile(d.heilung);
+  log(`🍖 ${d.name} gegessen (+${geheilt} Leben)`, "gut");
+  speichern(); zeichnePanel(); if (feuerOffen) zeichneFeuer();
+}
+function itemKlick(id) {
+  const d = ITEMS[id];
+  if (!d) return;
+  if (d.art === "nahrung" && d.heilung) essen(id);
+  else ausruesten(id);
+}
+// --- Rucksack-Tooltip: Marktwert, Art und Verarbeitung (Hover mit Maus/Trackpad/Pencil, Langdruck bei Touch) ---
+let _ttEl = null, _ttId = null, _langdruck = false, _ttTimer = null;
+const ERZE_SET = new Set(["kupfererz", "zinnerz", "eisenerz", "silbererz", "nachtsplitter", "sternensplitter"]);
+function itemArtName(d) {
+  return ({ rohstoff: "Rohstoff", barren: "Barren", material: "Material", waffe: "Waffe", ruestung: "Rüstung", nahrung: d.heilung ? "Speise" : "Nahrung (roh)" }[d.art]) || (d.art || "Gegenstand");
+}
+function verarbeitungHinweis(id) {
+  const d = ITEMS[id] || {};
+  if (d.heilung) return "Essen — heilt +" + d.heilung + " Leben (antippen)";
+  if (KOCHEN[id]) return "Am Lagerfeuer braten/kochen";
+  if (id === "holz") return "Im Meiler zu Holzkohle · Zutat beim Schmieden";
+  if (id === "kohle") return "Brennstoff für Schmelzofen & Schmiede";
+  if (BARREN_METALL[id]) return "In der Schmiede zu Waffen schmieden";
+  if (ERZE_SET.has(id)) return "Im Schmelzofen zu Barren schmelzen";
+  if (d.art === "waffe") return "Antippen zum Ausrüsten (+" + (d.attribute?.angriff ?? 0) + " Angriff)";
+  return "Rohstoff · beim Händler verkaufbar";
+}
+function zeigeItemTooltip(id, slotEl) {
+  const d = ITEMS[id] || {};
+  if (!_ttEl) { _ttEl = document.createElement("div"); _ttEl.id = "itemtip"; document.body.appendChild(_ttEl); }
+  _ttEl.style.cssText = "position:fixed;z-index:300;width:194px;box-sizing:border-box;padding:9px 11px;border:2px solid #4a3524;border-radius:11px;background:linear-gradient(180deg,rgba(42,31,20,.98),rgba(22,16,11,.98));box-shadow:0 8px 24px rgba(0,0,0,.6);pointer-events:none";
+  _ttEl.innerHTML =
+    `<div style="font-family:'Jersey 15',sans-serif;font-size:16px;color:#efc04a;line-height:1">${d.name ?? id}</div>
+     <div style="font-size:9.5px;font-weight:900;letter-spacing:.06em;color:#8f8069;text-transform:uppercase;margin-top:2px">${itemArtName(d)}</div>
+     <div style="display:flex;align-items:center;gap:5px;margin-top:6px;font-size:11.5px;font-weight:800;color:#e6bc52"><span style="width:14px;height:14px;border-radius:50%;background:#e6bc52;color:#2a1607;display:inline-flex;align-items:center;justify-content:center;font-size:8px;font-weight:900">S</span>Marktwert: ${verkaufswert(id)} Silber</div>
+     ${d.flavour ? `<div style="font-size:10.5px;color:#a99a82;font-style:italic;margin-top:5px;line-height:1.35">„${d.flavour}"</div>` : ""}
+     <div style="font-size:11px;color:#b6a488;font-weight:700;margin-top:6px;line-height:1.35"><span style="color:#7d7263;font-weight:900">Verarbeiten:</span> ${verarbeitungHinweis(id)}</div>`;
+  const r = slotEl.getBoundingClientRect();
+  let x = r.left - 194 - 10;                          // links vom Panel anzeigen
+  if (x < 8) x = Math.min(window.innerWidth - 202, r.right + 10);
+  let y = r.top;
+  const h = _ttEl.offsetHeight || 130;
+  if (y + h > window.innerHeight - 8) y = window.innerHeight - 8 - h;
+  _ttEl.style.left = Math.max(8, x) + "px"; _ttEl.style.top = Math.max(8, y) + "px";
+  _ttId = id;
+}
+function versteckeItemTooltip() { if (_ttEl) _ttEl.remove(); _ttEl = null; _ttId = null; }
+
+// --- Rucksack-Aktionsmenü (Rechtsklick-Ersatz): Info + Aktionen. Öffnet per Rechtsklick (Maus)
+//     oder Langdruck (Touch). Der schnelle Tipp bleibt die Standardaktion. ---
+let _menuEl = null, _menuZu = null;
+function itemAktionen(id) {
+  const d = ITEMS[id] || {};
+  const a = [];
+  if (d.art === "nahrung" && d.heilung) a.push({ label: "🍖 Essen  (+" + d.heilung + " ❤)", gruen: true, fn: () => essen(id) });
+  if (d.art === "waffe") a.push({ label: spieler.ausruestung.waffe === id ? "Waffe ablegen" : "⚔ Ausrüsten  (+" + (d.attribute?.angriff ?? 0) + ")", fn: () => ausruesten(id) });
+  return a;
+}
+function versteckeItemMenu() {
+  if (_menuZu) { document.removeEventListener("pointerdown", _menuZu, true); window.removeEventListener("keydown", _menuZu, true); _menuZu = null; }
+  if (_menuEl) { _menuEl.remove(); _menuEl = null; }
+}
+function zeigeItemMenu(id, slotEl) {
+  versteckeItemTooltip(); versteckeItemMenu();
+  const d = ITEMS[id] || {};
+  const akt = itemAktionen(id);
+  _menuEl = document.createElement("div");
+  _menuEl.id = "itemmenu";
+  _menuEl.style.cssText = "position:fixed;z-index:320;width:212px;box-sizing:border-box;padding:10px 12px;border:2px solid #4a3524;border-radius:12px;background:linear-gradient(180deg,rgba(42,31,20,.99),rgba(22,16,11,.99));box-shadow:0 10px 30px rgba(0,0,0,.7)";
+  const btns = akt.map((x, i) =>
+    `<button data-akt="${i}" style="display:block;width:100%;margin-top:7px;padding:9px 10px;border-radius:9px;border:2px solid ${x.gruen ? "#2f6a2a" : "#7a3d10"};background:${x.gruen ? "linear-gradient(180deg,#7bd06a,#4e9e3f)" : "linear-gradient(180deg,#ffc061,#f0872c 55%,#d5701c)"};color:${x.gruen ? "#0e2408" : "#2a1607"};font-family:'Nunito',sans-serif;font-weight:900;font-size:13px;cursor:pointer">${x.label}</button>`).join("");
+  _menuEl.innerHTML =
+    `<div style="font-family:'Jersey 15',sans-serif;font-size:17px;color:#efc04a;line-height:1">${d.name ?? id}</div>
+     <div style="font-size:9.5px;font-weight:900;letter-spacing:.06em;color:#8f8069;text-transform:uppercase;margin-top:2px">${itemArtName(d)}</div>
+     <div style="display:flex;align-items:center;gap:5px;margin-top:6px;font-size:11.5px;font-weight:800;color:#e6bc52"><span style="width:14px;height:14px;border-radius:50%;background:#e6bc52;color:#2a1607;display:inline-flex;align-items:center;justify-content:center;font-size:8px;font-weight:900">S</span>Marktwert: ${verkaufswert(id)} Silber</div>
+     <div style="font-size:11px;color:#b6a488;font-weight:700;margin-top:6px;line-height:1.35"><span style="color:#7d7263;font-weight:900">Verarbeiten:</span> ${verarbeitungHinweis(id)}</div>
+     ${btns || `<div style="font-size:10.5px;color:#8f8069;font-weight:700;margin-top:7px">Keine direkte Aktion — am Händler verkaufbar.</div>`}
+     <button data-akt="zu" style="display:block;width:100%;margin-top:7px;padding:7px 10px;border-radius:9px;border:1px solid #3a2f24;background:transparent;color:#9a8a70;font-family:'Nunito',sans-serif;font-weight:800;font-size:12px;cursor:pointer">Schließen</button>`;
+  document.body.appendChild(_menuEl);
+  const r = slotEl.getBoundingClientRect();
+  const w = _menuEl.offsetWidth || 212, h = _menuEl.offsetHeight || 170;
+  let x = r.left - w - 10; if (x < 8) x = Math.min(window.innerWidth - w - 8, r.right + 10);
+  let y = r.top; if (y + h > window.innerHeight - 8) y = window.innerHeight - 8 - h;
+  _menuEl.style.left = Math.max(8, x) + "px"; _menuEl.style.top = Math.max(8, y) + "px";
+  _menuEl.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-akt]"); if (!b) return;
+    e.stopPropagation();
+    const k = b.dataset.akt;
+    versteckeItemMenu();
+    if (k === "zu") return;
+    const a = itemAktionen(id)[+k]; if (a) a.fn();
+  });
+  _menuZu = (e) => {
+    if (e.type === "keydown") { if (e.key === "Escape" || e.key === "Esc") versteckeItemMenu(); return; }
+    if (_menuEl && !_menuEl.contains(e.target)) versteckeItemMenu();
+  };
+  setTimeout(() => { if (_menuZu) { document.addEventListener("pointerdown", _menuZu, true); window.addEventListener("keydown", _menuZu, true); } }, 0);
+}
+const invEl = document.getElementById("inventar");
+invEl.addEventListener("pointermove", (e) => {
+  if (e.pointerType === "touch" || _menuEl) return;   // Touch nutzt Langdruck; kein Hover über offenem Menü
+  const slot = e.target.closest(".slot[data-id]");
+  if (!slot) { if (_ttId) versteckeItemTooltip(); return; }
+  if (slot.dataset.id !== _ttId) zeigeItemTooltip(slot.dataset.id, slot);
+});
+invEl.addEventListener("pointerleave", () => versteckeItemTooltip());
+invEl.addEventListener("pointerdown", (e) => {
+  if (e.pointerType !== "touch") return;
+  const slot = e.target.closest(".slot[data-id]");
+  if (!slot) return;
+  _langdruck = false; clearTimeout(_ttTimer);
+  // Langdruck = Rechtsklick-Ersatz: öffnet das Aktionsmenü (Info + Essen/Ausrüsten …)
+  _ttTimer = setTimeout(() => { _langdruck = true; zeigeItemMenu(slot.dataset.id, slot); }, 400);
+});
+invEl.addEventListener("pointerup", () => { clearTimeout(_ttTimer); });
+invEl.addEventListener("pointercancel", () => { clearTimeout(_ttTimer); });
+// Rechtsklick (Maus/Trackpad) öffnet dasselbe Aktionsmenü.
+invEl.addEventListener("contextmenu", (e) => {
+  const slot = e.target.closest(".slot[data-id]");
+  if (!slot) return;
+  e.preventDefault();
+  zeigeItemMenu(slot.dataset.id, slot);
+});
+invEl.addEventListener("click", (e) => {
+  if (_langdruck) { _langdruck = false; return; }     // Langdruck hat schon das Menü geöffnet
   const slot = e.target.closest(".slot");
-  if (slot && slot.dataset.id) ausruesten(slot.dataset.id);
+  if (slot && slot.dataset.id) itemKlick(slot.dataset.id);
 });
 
 // --- Schmelzofen (1:1-Nachbau des Design-Handoffs) ---
@@ -391,15 +549,20 @@ const gid = (x) => document.getElementById(x);
 const zahlDe = (n) => Math.round(n).toLocaleString("de-DE");
 function zeitText(sek) { const s = Math.max(0, Math.ceil(sek)); return s >= 60 ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") + " min" : s + " s"; }
 
+let ofenStand = null;   // gemerkter Zustand (Glut/Hitze/Lauf) über das Schließen hinweg
 function oeffneSchmelzofen() {
   if (typeof schmiede !== "undefined" && schmiede) schliesseSchmiede();
-  ofen = { temp: 940, glut: 18, sel: Object.keys(schmelzDef.rezepte)[0], menge: null, lauf: null, timer: null, unterTab: "ofen" };
+  ofen = ofenStand
+    ? { ...ofenStand, timer: null }
+    : { temp: 940, glut: 18, sel: Object.keys(schmelzDef.rezepte)[0], menge: null, lauf: null, timer: null, unterTab: "ofen" };
   document.getElementById("schmelzofen").hidden = false;
   ofenRender();
   ofen.timer = setInterval(ofenTick, 120);
 }
 function schliesseSchmelzofen() {
   if (ofen?.timer) clearInterval(ofen.timer);
+  // Zustand merken, damit Glut/Hitze/Lauf beim Wiederöffnen weiterlaufen.
+  if (ofen) ofenStand = { temp: ofen.temp, glut: ofen.glut, lauf: ofen.lauf, sel: ofen.sel, menge: ofen.menge, unterTab: ofen.unterTab };
   ofen = null; document.getElementById("schmelzofen").hidden = true;
 }
 const ofenRezept = () => schmelzDef.rezepte[ofen.sel];
@@ -770,15 +933,19 @@ const schmiedeWin = document.getElementById("schmiedewin");
 const ESSE_P = { tMin: 600, tMax: 1800, faktor: 12 };
 let schmiede = null;
 
+let schmiedeStand = null;   // gemerkter Zustand (Glut/Hitze/Lauf) über das Schließen hinweg
 function oeffneSchmiede() {
   if (ofen) schliesseSchmelzofen();
-  schmiede = { temp: 780, glut: 16, sel: Object.keys(rezepteDef.rezepte)[0], menge: null, lauf: null, timer: null, unterTab: "ofen" };
+  schmiede = schmiedeStand
+    ? { ...schmiedeStand, timer: null }
+    : { temp: 780, glut: 16, sel: Object.keys(rezepteDef.rezepte)[0], menge: null, lauf: null, timer: null, unterTab: "ofen" };
   document.getElementById("schmiede").hidden = false;
   schmiedeRender();
   schmiede.timer = setInterval(schmiedeTick, 120);
 }
 function schliesseSchmiede() {
   if (schmiede?.timer) clearInterval(schmiede.timer);
+  if (schmiede) schmiedeStand = { temp: schmiede.temp, glut: schmiede.glut, lauf: schmiede.lauf, sel: schmiede.sel, menge: schmiede.menge, unterTab: schmiede.unterTab };
   schmiede = null; document.getElementById("schmiede").hidden = true;
 }
 const schRezept = () => rezepteDef.rezepte[schmiede.sel];
@@ -836,7 +1003,7 @@ function schmiedeRender() {
     const sh = active ? "0 0 0 1px rgba(240,135,44,.55),0 0 13px rgba(240,135,44,.45)" : "none";
     const tf = active ? mh : "#e8ddc9";
     return `<div data-rez="${id}" style="display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:9px;cursor:pointer;background:${bg};border:2px solid ${rand};box-shadow:${sh};opacity:${lock ? .48 : 1};${eintragStil}">
-      <div style="width:32px;height:32px;flex:none;border-radius:7px;background:#181009;border:1px solid #0c0805;display:flex;align-items:center;justify-content:center">${klingeSvg(x.metall, 22)}</div>
+      <div style="width:32px;height:32px;flex:none;border-radius:7px;background:#181009;border:1px solid #0c0805;display:flex;align-items:center;justify-content:center">${rezeptWaffeSvg(x, 22)}</div>
       <div style="min-width:0;flex:1"><div style="font-size:13px;font-weight:800;line-height:1.15;color:${tf}">${x.name}</div>${winzig ? "" : `<div style="font-size:10.5px;color:#8f8069;font-weight:700">Lv. ${x.bedingungen.schmieden} · ${zahlDe(x.temp)} °C</div>`}</div>
       <span id="smmark-${id}" style="font-size:10px;font-weight:900;flex:none;color:#5f93b3">kalt</span></div>`;
   }).join("");
@@ -857,7 +1024,7 @@ function schmiedeRender() {
   const resultSlot = `<div style="width:${ergSlotG}px;flex:none;text-align:center">
     <div style="width:${ergSlotG}px;height:${ergSlotG}px;border-radius:13px;background:radial-gradient(circle at 50% 28%,#3a2a1a,#17100a);border:2px solid ${mFarbe};display:flex;align-items:center;justify-content:center;position:relative;box-shadow:0 0 18px ${schein},inset 0 2px 5px rgba(0,0,0,.5)">
       <div style="position:absolute;inset:0;border-radius:13px;background:radial-gradient(circle at 50% 46%,${schein},transparent 68%);animation:sf-glut 2.6s ease-in-out infinite"></div>
-      <div style="animation:sf-schweben 3.4s ease-in-out infinite;position:relative">${klingeSvg(r.metall, Math.round(ergSlotG * 0.62))}</div></div>
+      <div style="animation:sf-schweben 3.4s ease-in-out infinite;position:relative">${rezeptWaffeSvg(r, Math.round(ergSlotG * 0.62))}</div></div>
     <div style="font-size:10.5px;color:#b6a488;margin-top:5px;font-weight:800">Ergebnis</div></div>`;
 
   const kette = `<div style="${werkbankStil}"><div style="display:flex;align-items:flex-start;flex-wrap:wrap;gap:9px;justify-content:center">${zutaten}</div>
@@ -868,7 +1035,7 @@ function schmiedeRender() {
   const sceneMini = `<div style="flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 0 6px">
     ${zutEintraege.map(([k, n]) => { const d = gegenstaende[k] ?? {}; const hat = Inv.menge(spieler.inventar, k); const need = n * menge; const ok = hat >= need;
       return `<div style="display:flex;align-items:center;gap:5px;padding:3px 8px;border-radius:8px;background:#1e1610;border:1px solid ${ok ? "#3a2c1e" : "#6a2c24"}"><div style="width:20px;height:20px;display:flex;align-items:center;justify-content:center">${itemSvg(k, 20) ?? ""}</div><span style="font-size:11px;font-weight:800;color:#f2e6cf">${d.name ?? k}</span><span style="font-size:11px;font-weight:900;color:${ok ? "#68c258" : "#e0574a"}">${hat}/${need}</span><span style="font-size:11px;font-weight:900;color:${ok ? "#68c258" : "#e0574a"}">${ok ? "✓" : "✕"}</span></div>`; }).join("")}
-    <div style="display:flex;align-items:center;gap:6px;min-width:0;padding:3px 8px;border-radius:8px;background:#1a120b;border:1px solid ${mFarbe}">${klingeSvg(r.metall, 20)}<span style="font-size:11px;font-weight:800;color:#f2e6cf">${r.name}</span></div></div>`;
+    <div style="display:flex;align-items:center;gap:6px;min-width:0;padding:3px 8px;border-radius:8px;background:#1a120b;border:1px solid ${mFarbe}">${rezeptWaffeSvg(r, 20)}<span style="font-size:11px;font-weight:800;color:#f2e6cf">${r.name}</span></div></div>`;
 
   const bigHeat = `<div style="${hitzePanelStil}">
     <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px"><span style="${LBL}">Essehitze</span><span id="smHitzeVal" style="${BIG};font-size:23px;color:#ffb95c">–</span></div>
@@ -897,7 +1064,7 @@ function schmiedeRender() {
   const resultCard = (stapel) => `<div style="background:linear-gradient(180deg,#241913,#160e09);border:2px solid #0d0805;border-radius:13px;padding:15px 17px;position:relative;overflow:hidden">
     <div style="position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 80% at 90% 0%,${schein},transparent 62%)"></div>
     <div style="display:flex;align-items:center;gap:13px;margin-bottom:11px;position:relative">
-      <div style="width:56px;height:56px;flex:none;border-radius:10px;background:#120b06;border:2px solid ${mFarbe};display:flex;align-items:center;justify-content:center;box-shadow:0 0 13px ${schein}">${klingeSvg(r.metall, 40)}</div>
+      <div style="width:56px;height:56px;flex:none;border-radius:10px;background:#120b06;border:2px solid ${mFarbe};display:flex;align-items:center;justify-content:center;box-shadow:0 0 13px ${schein}">${rezeptWaffeSvg(r, 40)}</div>
       <div style="min-width:0"><div style="${BIG};font-size:25px;font-weight:400;text-shadow:0 2px 0 #1a0f06;color:${mFarbe}">${r.name}</div>
         <div style="font-size:12px;font-weight:700;color:#b6a488;margin-top:4px">${r.typ}</div>
         <div style="font-size:12px;font-weight:800;margin-top:2px;color:${lvOk ? "#68c258" : "#e0574a"}">Schmieden Lv. ${r.bedingungen.schmieden} ${lvOk ? "✓" : "— benötigt"}</div></div></div>
@@ -1097,6 +1264,7 @@ function holeBelohnung(i) {
   const a = spieler.tagesauftraege.liste[i];
   if (!a || !a.erledigt || a.abgeholt) return;
   a.abgeholt = true;
+  spieler.fortschritt.auftraege = (spieler.fortschritt.auftraege || 0) + 1;
   spieler.silber += a.belohnung.silber;
   let txt = `🪙 +${a.belohnung.silber} Silber`;
   if (a.belohnung.skill && a.belohnung.xp) {
@@ -1129,6 +1297,46 @@ document.getElementById("auftraege").addEventListener("click", (e) => {
   const b = e.target.closest("[data-auftrag]");
   if (b) holeBelohnung(+b.dataset.auftrag);
 });
+
+// --- Story „Glut unter dem Frost": Fortschritt automatisch erkennen + im Saga-Reiter anzeigen ---
+function storyZustand() {
+  const b = spieler.fortschritt?.besiegt || {};
+  return {
+    koehlern: spieler.skillErfahrung("koehlern"),
+    schmelzen: spieler.skillErfahrung("schmelzen"),
+    schmieden: spieler.skillErfahrung("schmieden"),
+    grauklamm: welt ? welt.entdeckt.has("grauklamm") : false,
+    mooswehr: welt ? welt.entdeckt.has("mooswehr") : false,
+    gluttalFrei: welt ? welt.frei.has("gluttal") : false,
+    frostkriecher: b.frostkriecher || 0,
+    glutgeist: b.glutgeist || 0,
+  };
+}
+let _storyZeit = 0;
+function pruefeStory(jetzt) {
+  if (jetzt && jetzt - _storyZeit < 800) return;   // nicht jeden Frame
+  _storyZeit = jetzt || 0;
+  const alt = spieler.fortschritt.story || 0;
+  const neu = Story.naechsterStand(storyZustand(), alt);
+  if (neu > alt) {
+    for (let i = alt; i < neu; i++) { const k = Story.KAPITEL[i]; log(`✅ Story · Akt ${k.akt}: „${k.titel}" abgeschlossen`, "auf"); }
+    spieler.fortschritt.story = neu;
+    const jetztK = Story.aktuelles(neu);
+    if (jetztK) log(`📖 Neues Ziel: ${jetztK.ziel}`, "auf");
+    else log("📖 Alle Kapitel abgeschlossen — die Glut brennt wieder.", "auf");
+    speichern(); renderStory();
+  }
+}
+function renderStory() {
+  const el = document.getElementById("storybox"); if (!el) return;
+  const done = spieler.fortschritt.story || 0;
+  if (Story.fertig(done)) { el.innerHTML = `<div style="font-size:13px;font-weight:800;color:#efc04a">Alle Kapitel abgeschlossen. 🔥</div>`; return; }
+  const k = Story.aktuelles(done);
+  el.innerHTML = `<div style="font-size:10.5px;font-weight:900;letter-spacing:.06em;color:#8f8069;text-transform:uppercase">Akt ${k.akt} · Kapitel ${done + 1}/${Story.KAPITEL.length}</div>
+    <div style="font-size:15px;font-weight:900;color:#efc04a;margin-top:2px">${k.titel}</div>
+    <div style="font-size:12.5px;color:#f2e6cf;margin-top:4px;line-height:1.4">🎯 ${k.ziel}</div>
+    <div class="bar gold" style="margin-top:8px"><i style="width:${Math.round(done / Story.KAPITEL.length * 100)}%"></i></div>`;
+}
 
 // --- Abbau ---
 function starteAbbau(knoten) {
@@ -1430,32 +1638,81 @@ function kaempfer(icon, x, y, hp, max, name, farbe) {
 
 // --- Panel ---
 function zeichnePanel() {
+  let stufenSumme = 0;
   document.getElementById("skills").innerHTML = skillsDef.skills.map((s) => {
     const f = fortschritt(spieler.skillErfahrung(s.id));
+    stufenSumme += f.level;
     return `<div class="skill"><div class="sic">${s.icon}</div><div class="body">
       <div class="zeile"><span>${s.name}</span><span class="lv">Stufe ${f.level}</span></div>
       <div class="bar"><i style="width:${Math.round(f.anteil * 100)}%"></i></div></div></div>`;
   }).join("");
+  const summe = document.getElementById("skillsumme");
+  if (summe) summe.textContent = "Σ " + stufenSumme;
 
+  const belegt = spieler.inventar.length;
   const zahl = document.getElementById("beutelzahl");
-  if (zahl) zahl.textContent = `${spieler.inventar.length}/${BEUTEL_KAP}`;
-  const slots = spieler.inventar.slice(0, BEUTEL_KAP);
-  while (slots.length < BEUTEL_KAP) slots.push(null);
+  if (zahl) {
+    zahl.textContent = `${belegt} / ${BEUTEL_KAP}`;
+    zahl.style.color = belegt >= BEUTEL_KAP ? "#e0574a" : belegt > BEUTEL_KAP - 5 ? "#efc04a" : "#a99a82";
+  }
+  const silberEl = document.getElementById("silberWert");
+  if (silberEl) silberEl.textContent = (spieler.silber || 0).toLocaleString("de-DE");
+  const ANZEIGE = Math.min(BEUTEL_KAP, 24);   // Rucksack-Gitter bleibt 4×6, auch beim Testbenutzer
+  const slots = spieler.inventar.slice(0, ANZEIGE);
+  while (slots.length < ANZEIGE) slots.push(null);
   document.getElementById("inventar").innerHTML = slots.map((e) => {
     if (!e) return `<div class="slot leer"></div>`;
     const d = gegenstaende[e.id] ?? {};
     const waffe = d.art === "waffe";
     const angelegt = spieler.ausruestung.waffe === e.id;
-    const titel = waffe ? `${d.name} – tippen zum ${angelegt ? "Ablegen" : "Ausrüsten"}` : (d.name ?? e.id);
     const ikon = itemSvg(e.id, 26) ?? d.icon ?? "❔";
-    return `<div class="slot ${waffe ? "waffe" : ""} ${angelegt ? "angelegt" : ""}" title="${titel}" data-id="${e.id}">${ikon}<span class="mng">${e.menge > 1 ? e.menge : ""}</span>${angelegt ? '<span class="an">✓</span>' : ""}</div>`;
+    return `<div class="slot ${waffe ? "waffe" : ""} ${angelegt ? "angelegt" : ""}" data-id="${e.id}">${ikon}<span class="mng">${e.menge > 1 ? e.menge : ""}</span>${angelegt ? '<span class="an">✓</span>' : ""}</div>`;
   }).join("");
 
   document.getElementById("log").innerHTML =
     logZeilen.map((z) => `<div class="${z.klasse}">${z.text}</div>`).join("");
 
   zeichneAuftraege();
+  passeRucksackAn();
 }
+
+// Rucksack-Panel 1:1 aus v4: quadratische Plaetze, Groesse aus der freien Spaltenhoehe.
+function passeRucksackAn() {
+  const reiter = document.getElementById("reiter");
+  const hud = document.getElementById("hud");
+  const minip = document.getElementById("minipanel");
+  const inv = document.getElementById("inventar");
+  if (!reiter || !hud || !inv) return;
+  const vw = window.innerWidth;
+  // Spalten + Slotgröße je Gerät. Slots sind IMMER quadratisch (Zeilen = Spalten in px).
+  let spalten, slot, gap;
+  if (vw < 720) { spalten = 4; slot = 22; gap = 4; }        // Handy: 4×6
+  else if (vw < 1060) { spalten = 4; slot = 30; gap = 5; }  // Tablet: 4×6, größer
+  else {                                                    // Desktop: Prototyp-Slotgrößen nach freier Höhe
+    const cv = document.getElementById("karte");
+    const H = (cv && cv.clientHeight) || hud.clientHeight || window.innerHeight;
+    const frei = Math.max(200, H - 20 - (minip.offsetHeight || 158) - 8);
+    const fest = 90; gap = 5;
+    spalten = 8; slot = 22;
+    for (const [sp, sl] of [[4, 40], [4, 36], [6, 32], [6, 28], [8, 26], [8, 22]]) {
+      const reihen = 24 / sp;
+      if (fest + reihen * sl + (reihen - 1) * gap + 6 <= frei) { spalten = sp; slot = sl; break; }
+    }
+  }
+  const reihen = 24 / spalten;
+  reiter.style.width = (spalten * slot + (spalten - 1) * gap + 22) + "px";
+  reiter.style.height = "auto";                              // wächst mit den quadratischen Slots
+  // Mindesthöhe = Rucksack-Höhe (inkl. Reiter-Tabs + Silber-Zeile), damit nichts geklippt wird
+  // und die Fähigkeiten-Seite gleich hoch bleibt (kein Springen).
+  reiter.style.minHeight = (reihen * slot + (reihen - 1) * gap + (vw < 720 ? 100 : 112)) + "px";
+  inv.style.flex = "none";
+  inv.style.gridTemplateColumns = `repeat(${spalten},${slot}px)`;
+  inv.style.gridTemplateRows = `repeat(${reihen},${slot}px)`;  // <- quadratisch: Zeilen = Slotgröße
+  inv.style.gridAutoRows = slot + "px";
+  inv.style.gap = gap + "px";
+}
+window.addEventListener("resize", passeRucksackAn);
+window.addEventListener("orientationchange", passeRucksackAn);
 
 // --- Hauptschleife ---
 let letzte = performance.now();
@@ -1479,8 +1736,14 @@ function schleife(jetzt) {
 
 // --- Test-/Einstellungsmenü (nur für den Testbenutzer) ---
 let istTest = false;
-try { const p = JSON.parse(localStorage.getItem("skaldenfeld-profil") || "null"); istTest = !!(p && p.test); } catch { }
-if (istTest) BEUTEL_KAP = 999;
+try {
+  const p = JSON.parse(localStorage.getItem("skaldenfeld-profil") || "null");
+  istTest = !!(p && p.test);
+  // Auto-Login (Test-Konto oder „Angemeldet bleiben"): Welt sofort aktiv — unabhängig davon,
+  // ob das eingeloggt-Event vor dem Listener feuert (Timing durch top-level await).
+  if (p && (p.merken || p.test)) weltAktiv = true;
+} catch { }
+// Rucksack hat immer feste 24 Plaetze (1:1 Prototyp) — auch fuer den Testbenutzer.
 
 const testKnopf = document.createElement("button");
 testKnopf.textContent = "🔧 Test";
@@ -1495,7 +1758,7 @@ function zeichneTestmenu() {
   const skillsOpt = skillsDef.skills.map((s) => `<option value="${s.id}">${s.name}</option>`).join("");
   testModal.innerHTML = `<div style="width:100%;max-width:420px;max-height:92dvh;overflow:auto;background:linear-gradient(180deg,#3a2a1e,#2a1e16 12%,#1c1410);border:3px solid #0e0a07;border-radius:14px;box-shadow:0 18px 44px rgba(0,0,0,.65);padding:16px 18px">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span style="font-family:'Jersey 15',sans-serif;font-size:22px;color:#efc04a">🔧 Testmenü</span><button data-t="zu" style="margin-left:auto;width:30px;height:30px;border:2px solid #1a0e08;border-radius:8px;background:#2a1d13;color:#a99a82;cursor:pointer">✕</button></div>
-    <div style="font-size:11px;color:#a99a82;margin-bottom:12px">Nur für den Testbenutzer. Beutel-Kapazität ist hier auf 999 gesetzt.</div>
+    <div style="font-size:11px;color:#a99a82;margin-bottom:12px">Nur für den Testbenutzer. Der Rucksack hat wie immer 24 Plätze.</div>
 
     <div style="font-size:10px;font-weight:900;letter-spacing:1px;color:#b6a488;text-transform:uppercase;margin-bottom:6px">Fähigkeiten</div>
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px"><input id="t-lvl" type="number" min="1" max="99" value="50" style="width:70px;padding:7px;border-radius:8px;border:2px solid #14100b;background:#241d18;color:#f2e6cf;font-weight:800"><button data-t="skills" style="flex:1;padding:8px;border-radius:8px;border:none;background:var(--ember);color:#2a1607;font-weight:800;cursor:pointer">Alle Skills auf Level setzen</button></div>
@@ -1504,9 +1767,11 @@ function zeichneTestmenu() {
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
       <select id="t-item" style="flex:1;padding:7px;border-radius:8px;border:2px solid #14100b;background:#241d18;color:#f2e6cf;font-weight:700">
         <option value="holz">Espenholz</option><option value="kohle">Holzkohle</option>
-        <option value="kupfererz">Kupfererz</option><option value="zinnerz">Zinnerz</option><option value="eisenerz">Eisenerz</option>
-        <option value="nachtsplitter">Nachtsplitter</option><option value="sternensplitter">Sternensplitter</option>
-        <option value="kupferbarren">Kupferbarren</option><option value="bronzebarren">Bronzebarren</option><option value="eisenbarren">Eisenbarren</option>
+        <option value="kupfererz">Kupfererz</option><option value="zinnerz">Zinnerz</option><option value="eisenerz">Eisenerz</option><option value="silbererz">Silbererz</option>
+        <option value="nachtsplitter">Nachtsplitter</option><option value="sternensplitter">Sternensplitter</option><option value="frostsplitter">Frostsplitter</option>
+        <option value="gluterz">Gluterz</option><option value="glutkern">Glutkern</option>
+        <option value="rindfleisch">Rindfleisch</option><option value="federn">Federn</option><option value="ei">Ei</option>
+        <option value="kupferbarren">Kupferbarren</option><option value="bronzebarren">Bronzebarren</option><option value="silberbarren">Silberbarren</option><option value="eisenbarren">Eisenbarren</option>
         <option value="stahlbarren">Stahlbarren</option><option value="froststahlbarren">Froststahlbarren</option><option value="glutstahlbarren">Glutstahlbarren</option>
         <option value="nachterzbarren">Nachterzbarren</option><option value="sternerzbarren">Sternerzbarren</option>
       </select>
@@ -1520,6 +1785,12 @@ function zeichneTestmenu() {
 
     <div style="font-size:10px;font-weight:900;letter-spacing:1px;color:#b6a488;text-transform:uppercase;margin-bottom:6px">Silber</div>
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px"><input id="t-silber" type="number" value="10000" style="flex:1;padding:7px;border-radius:8px;border:2px solid #14100b;background:#241d18;color:#f2e6cf;font-weight:800"><button data-t="silber" style="padding:8px 12px;border-radius:8px;border:none;background:var(--ember);color:#2a1607;font-weight:800;cursor:pointer">Setzen</button></div>
+
+    <div style="font-size:10px;font-weight:900;letter-spacing:1px;color:#b6a488;text-transform:uppercase;margin-bottom:6px">Gebiete &amp; Story</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+      <button data-t="gluttal" style="flex:1;min-width:150px;padding:8px;border-radius:8px;border:2px solid #7a3d10;background:linear-gradient(180deg,#ffc061,#f0872c 55%,#d5701c);color:#2a1607;font-weight:900;cursor:pointer">🔥 Gluttal freischalten &amp; hin</button>
+      <button data-t="intro" style="flex:1;min-width:150px;padding:8px;border-radius:8px;border:1px solid #4a3a26;background:rgba(230,188,82,.1);color:#e6bc52;font-weight:800;cursor:pointer">🎬 Intro abspielen</button>
+    </div>
 
     <button data-t="reset" style="width:100%;padding:9px;border-radius:8px;border:1px solid #6a2c24;background:rgba(224,87,74,.12);color:#e0574a;font-weight:800;cursor:pointer">Spielstand löschen &amp; neu laden</button>
   </div>`;
@@ -1539,29 +1810,905 @@ testModal.addEventListener("click", (e) => {
     Inv.hinzufuegen(spieler.inventar, id, n, gegenstaende[id]?.stapelbar ?? false);
     log(`🔧 +${n} ${gegenstaende[id]?.name ?? id}`, "auf");
   } else if (t === "alleErze") {
-    for (const id of ["kupfererz", "zinnerz", "eisenerz", "nachtsplitter", "sternensplitter", "kupferbarren", "bronzebarren", "eisenbarren", "stahlbarren", "froststahlbarren", "glutstahlbarren", "nachterzbarren", "sternerzbarren", "holz"])
+    for (const id of ["kupfererz", "zinnerz", "eisenerz", "silbererz", "nachtsplitter", "sternensplitter", "frostsplitter", "kupferbarren", "bronzebarren", "eisenbarren", "stahlbarren", "froststahlbarren", "glutstahlbarren", "nachterzbarren", "sternerzbarren", "holz"])
       Inv.hinzufuegen(spieler.inventar, id, 50, gegenstaende[id]?.stapelbar ?? false);
     log("🔧 +50 je Erz, Barren und Holz.", "auf");
   } else if (t === "kohle") {
     Inv.hinzufuegen(spieler.inventar, "kohle", 200, true); log("🔧 +200 Holzkohle.", "auf");
   } else if (t === "silber") {
     spieler.silber = Math.max(0, +document.getElementById("t-silber").value || 0); log(`🔧 Silber = ${spieler.silber}.`, "auf");
+  } else if (t === "gluttal") {
+    welt.freischalten("gluttal"); welt.reise("gluttal");
+    testModal.hidden = true;
+    log("🔧 Gluttal freigeschaltet & betreten.", "auf");
+    speichern(); zeichnePanel();
+    return;
+  } else if (t === "intro") {
+    testModal.hidden = true; evtlIntro(true); return;
   } else if (t === "reset") {
-    if (confirm("Spielstand wirklich löschen?")) { localStorage.removeItem(SPEICHER); location.reload(); }
+    if (confirm("Spielstand wirklich löschen?")) spielstandLoeschen();
     return;
   }
   speichern(); zeichnePanel();
 });
+// Animiertes Intro einmal je Gerät (Flag), oder erzwungen über das Testmenü.
+let introLaeuft = false;
+async function evtlIntro(force) {
+  if (introLaeuft) return;
+  if (!force && localStorage.getItem("skaldenfeld-intro-gesehen")) return;
+  introLaeuft = true;
+  if (welt) welt.pausiert = true;
+  try { await spieleIntro(); } catch { }
+  localStorage.setItem("skaldenfeld-intro-gesehen", "1");
+  introLaeuft = false;
+  if (welt) welt.pausiert = !weltAktiv || welt.karteAn;
+}
 window.addEventListener("skaldenfeld:eingeloggt", (e) => {
   istTest = !!e.detail?.test;
-  if (istTest) BEUTEL_KAP = 999;
   testKnopf.hidden = !istTest;
+  weltAktiv = true;                     // Welt reagiert jetzt auf Tasten/Klicks
+  if (welt) welt.pausiert = false;
+  document.getElementById("feedbackBtn")?.style.setProperty("display", "flex");
+  document.getElementById("bauBtn")?.style.setProperty("display", "flex");
   zeichnePanel();
+  evtlIntro();
 });
 
-document.getElementById("ortsname").textContent = karte.name;
 if (!gespeichert) Inv.hinzufuegen(spieler.inventar, "kohle", 30, true);   // Startvorrat Holzkohle
+// Einmal-Migration: frueher gestapelte, jetzt nicht-stapelbare Waren (Barren, Frostsplitter)
+// in Einzelfelder aufteilen. Verlustfrei und idempotent (Einzelstuecke bleiben unberuehrt).
+(() => {
+  const defs = gegenstaende.gegenstaende ?? gegenstaende;
+  const inv = spieler.inventar;
+  for (let i = inv.length - 1; i >= 0; i--) {
+    const e = inv[i];
+    if ((defs[e.id]?.stapelbar ?? false) || e.menge <= 1) continue;
+    const n = e.menge; inv.splice(i, 1);
+    for (let k = 0; k < n; k++) inv.push({ id: e.id, menge: 1 });
+  }
+})();
 sichereAuftraege();
 log("Willkommen in Espenhain. Deine Saga beginnt.", "auf");
 zeichnePanel();
-requestAnimationFrame(schleife);
+
+// ============================================================================
+//  Spielwelt-Engine: nahtlose Welt (Espenhain · Grauklamm · Mooswehr + Mine)
+//  ersetzt die alte 20x14-Karte. Rohstoffe/Beute fliessen in dein Inventar +
+//  Skills + Tagesauftraege; Schmiede/Schmelzofen oeffnen deine bestehenden Menues.
+// ============================================================================
+const ITEMS = gegenstaende.gegenstaende ?? gegenstaende;   // echte Item-Definitionen
+// Ader-Typ -> Gegenstand + Skill-Erfahrung
+const ADER_ITEM = {
+  kupfer: { id: "kupfererz", xp: 18 }, zinn: { id: "zinnerz", xp: 22 },
+  eisen: { id: "eisenerz", xp: 35 }, silber: { id: "silbererz", xp: 50 },
+  glut: { id: "gluterz", xp: 70 },
+};
+
+function beutelVoll(id, stap, menge = 1) {
+  return !Inv.kannHinzufuegen(spieler.inventar, id, stap, BEUTEL_KAP, menge);
+}
+// Beute aus der Welt (Abbau + Kampf + Eier) in das bestehende System einspeisen.
+// Rueckgabe: true = ins Inventar uebernommen, false = Beutel voll (Engine stoppt dann den Abbau).
+const skillName = (id) => ({ bergbau: "Bergbau", holzfaellen: "Holzfällen", kampf: "Kampf", sammeln: "Sammeln", fischen: "Fischen", koehlern: "Köhlern" }[id] || id);
+const FISCH_ITEM = { schleie: "moorschleie", hecht: "sumpfhecht", aal: "schwarzaal" };
+function weltBeute(art, ertrag, objekt, ep) {
+  ep = ep || 0;
+  if (art === "erz") {
+    const m = ADER_ITEM[objekt?.erz] || ADER_ITEM.kupfer;
+    const stap = ITEMS[m.id]?.stapelbar ?? false;
+    if (beutelVoll(m.id, stap)) return false;
+    Inv.hinzufuegen(spieler.inventar, m.id, 1, stap);
+    const xp = ep || m.xp, e = erfahrungGeben(spieler, "bergbau", xp);
+    log(`+1 ${ITEMS[m.id]?.name ?? ertrag}, +${xp} Bergbau-XP`, "gut");
+    if (e.aufgestiegen) log(`⬆ Bergbau ist jetzt Stufe ${e.level_nachher}!`, "auf");
+    meldeAuftrag("sammle", m.id, 1);
+    speichern(); zeichnePanel();
+    return true;
+  }
+  if (art === "holz") {
+    const stap = ITEMS.holz?.stapelbar ?? false;
+    if (beutelVoll("holz", stap)) return false;
+    Inv.hinzufuegen(spieler.inventar, "holz", 1, stap);
+    const xp = ep || 15, e = erfahrungGeben(spieler, "holzfaellen", xp);
+    log(`+1 Holz, +${xp} Holzfällen-XP`, "gut");
+    if (e.aufgestiegen) log(`⬆ Holzfällen ist jetzt Stufe ${e.level_nachher}!`, "auf");
+    meldeAuftrag("sammle", "holz", 1);
+    speichern(); zeichnePanel();
+    return true;
+  }
+  if (art === "stein") {
+    const stap = ITEMS.stein?.stapelbar ?? false;
+    if (beutelVoll("stein", stap)) return false;
+    Inv.hinzufuegen(spieler.inventar, "stein", 1, stap);
+    const xp = ep || 15, e = erfahrungGeben(spieler, "bergbau", xp);
+    log(`+1 Stein, +${xp} Bergbau-XP`, "gut");
+    if (e.aufgestiegen) log(`⬆ Bergbau ist jetzt Stufe ${e.level_nachher}!`, "auf");
+    meldeAuftrag("sammle", "stein", 1);
+    speichern(); zeichnePanel();
+    return true;
+  }
+  if (art === "eier") {
+    const stap = ITEMS.ei?.stapelbar ?? false;
+    if (beutelVoll("ei", stap)) return false;
+    Inv.hinzufuegen(spieler.inventar, "ei", 1, stap);
+    const xp = ep || 8, e = erfahrungGeben(spieler, "sammeln", xp);
+    log(`+1 Ei, +${xp} Sammeln-XP`, "gut");
+    if (e.aufgestiegen) log(`⬆ Sammeln ist jetzt Stufe ${e.level_nachher}!`, "auf");
+    meldeAuftrag("sammle", "ei", 1);
+    speichern(); zeichnePanel();
+    return true;
+  }
+  if (art === "kohle") {
+    const stap = ITEMS.kohle?.stapelbar ?? true;
+    if (beutelVoll("kohle", stap)) return false;
+    Inv.hinzufuegen(spieler.inventar, "kohle", 1, stap);
+    const xp = ep || 20, e = erfahrungGeben(spieler, "koehlern", xp);
+    log(`+1 Holzkohle, +${xp} Köhlern-XP`, "gut");
+    if (e.aufgestiegen) log(`⬆ Köhlern ist jetzt Stufe ${e.level_nachher}!`, "auf");
+    meldeAuftrag("sammle", "kohle", 1);
+    speichern(); zeichnePanel();
+    return true;
+  }
+  if (FISCH_ITEM[art]) {
+    const id = FISCH_ITEM[art];
+    const stap = ITEMS[id]?.stapelbar ?? false;
+    if (beutelVoll(id, stap)) return false;
+    Inv.hinzufuegen(spieler.inventar, id, 1, stap);
+    const xp = ep || 14, e = erfahrungGeben(spieler, "fischen", xp);
+    log(`+1 ${ITEMS[id]?.name ?? ertrag}, +${xp} Fischen-XP`, "gut");
+    if (e.aufgestiegen) log(`⬆ Fischen ist jetzt Stufe ${e.level_nachher}!`, "auf");
+    meldeAuftrag("sammle", id, 1);
+    speichern(); zeichnePanel();
+    return true;
+  }
+  // Kampf-/Tierbeute: Vieh -> Sammeln, Wild -> Kampf.
+  const LOOT = { splitter: "frostsplitter", fleisch: "rindfleisch", federn: "federn", haut: "unkenhaut", funke: "sumpffunke", rindhaut: "rindhaut", glutkern: "glutkern" };
+  const id = LOOT[art];
+  const skill = objekt?.zahm ? "sammeln" : "kampf";
+  const xp = ep || 6, e = erfahrungGeben(spieler, skill, xp);
+  if (e.aufgestiegen) log(`⬆ ${skillName(skill)} ist jetzt Stufe ${e.level_nachher}!`, "auf");
+  let angenommen = true;
+  if (id) {
+    const stap = ITEMS[id]?.stapelbar ?? true;
+    if (beutelVoll(id, stap)) angenommen = false;
+    else Inv.hinzufuegen(spieler.inventar, id, 1, stap);
+  }
+  // "besiege" nur einmal je Kill: Hauptbeute je Wesen
+  const haupt = art === "splitter" || art === "haut" || art === "funke" || art === "federn" || art === "glutkern" || (art === "fleisch" && objekt?.art === "kuh");
+  if (haupt && objekt?.art) {
+    meldeAuftrag("besiege", objekt.art, 1);
+    if (!objekt.zahm) spieler.fortschritt.besiegt[objekt.art] = (spieler.fortschritt.besiegt[objekt.art] || 0) + 1;
+  }
+  log(angenommen ? `🏆 +1 ${ITEMS[id]?.name ?? ertrag}, +${xp} ${skillName(skill)}-XP` : `🏆 +${xp} ${skillName(skill)}-XP (Beutel voll)`, "gut");
+  speichern(); zeichnePanel();
+  return angenommen;
+}
+
+// Inventar-Bruecke fuer die Engine (Koehlerei verbraucht/gibt Holz aus dem echten Rucksack).
+function weltBestand(id) { return Inv.menge(spieler.inventar, id); }
+function weltVerbrauch(id, n) {
+  if (n < 0) { Inv.hinzufuegen(spieler.inventar, id, -n, ITEMS[id]?.stapelbar ?? false); speichern(); zeichnePanel(); return true; }
+  if (Inv.menge(spieler.inventar, id) < n) return false;
+  Inv.entfernen(spieler.inventar, id, n); speichern(); zeichnePanel(); return true;
+}
+
+// --- Köhlerei-Dialog (1:1 aus Spielwelt v5): fragt, wie viele Stapel schwelen sollen ---
+let koehlerOffen = false;
+let koehlerState = null;   // { gx, gy, moeglich, anzahl }
+const KOEHLER_HOLZ = 2, KOEHLER_KOHLE = 1;
+function zeigeKoehlerDialog(info) {
+  const alt = document.getElementById("koehlerdlg");
+  if (!info) { koehlerOffen = false; koehlerState = null; if (alt) alt.remove(); return; }
+  koehlerOffen = true;
+  koehlerState = { gx: info.gx, gy: info.gy, moeglich: info.moeglich, holz: info.holz, anzahl: 1 };
+  const el = alt || document.createElement("div");
+  el.id = "koehlerdlg";
+  el.style.cssText = "position:fixed;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;background:rgba(6,7,8,.62)";
+  el.innerHTML = `
+    <div style="width:min(300px,86%);box-sizing:border-box;padding:15px 16px 14px;border:3px solid #0e0a07;border-radius:14px;background:linear-gradient(180deg,rgba(58,42,30,.98),rgba(28,20,16,.98));box-shadow:0 0 0 2px #4a3524,0 16px 38px rgba(0,0,0,.7),inset 0 2px 0 rgba(255,220,170,.12)">
+      <div style="font-family:'Jersey 15',sans-serif;font-size:21px;line-height:1;color:#efc04a">Köhlerei</div>
+      <div id="kd-text" style="font-size:11px;font-weight:800;color:#b6a488;margin-top:5px;line-height:1.4"></div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:13px">
+        <button data-kd="minus" style="flex:none;width:38px;height:38px;border-radius:9px;border:2px solid #3a2f24;background:#191108;color:#e6bc52;font-family:'Nunito',sans-serif;font-size:19px;font-weight:900;line-height:1;cursor:pointer">−</button>
+        <div style="flex:1;min-width:0;text-align:center;padding:7px 6px;border-radius:9px;border:2px solid #2c2018;background:#191108">
+          <div id="kd-zahl" style="font-family:'Jersey 15',sans-serif;font-size:26px;line-height:1;color:#efc04a">1</div>
+          <div id="kd-kosten" style="font-size:9.5px;font-weight:800;letter-spacing:.06em;color:#8f8069;text-transform:uppercase;margin-top:3px"></div>
+        </div>
+        <button data-kd="plus" style="flex:none;width:38px;height:38px;border-radius:9px;border:2px solid #3a2f24;background:#191108;color:#e6bc52;font-family:'Nunito',sans-serif;font-size:19px;font-weight:900;line-height:1;cursor:pointer">+</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:10px">
+        <button data-kd="start" style="padding:10px 12px;border-radius:9px;border:2px solid #7a3d10;cursor:pointer;font-family:'Jersey 15',sans-serif;font-size:19px;letter-spacing:.5px;color:#2a1607;background:linear-gradient(180deg,#ffc061,#f0872c 55%,#d5701c);box-shadow:0 2px 0 #7a3d10">Schwelen</button>
+        ${info.moeglich > 1 ? `<button data-kd="alles" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:9px;border:1px solid #5a482e;background:rgba(230,188,82,.07);cursor:pointer;font-family:'Nunito',sans-serif;font-size:11px;font-weight:900;color:#e6bc52">Alles · ${info.moeglich} Stapel<span style="font-size:10px;font-weight:800;color:#9a8a70">${info.moeglich * KOEHLER_HOLZ} Holz → ${info.moeglich * KOEHLER_KOHLE} Kohle</span></button>` : ""}
+        <button data-kd="zu" style="padding:8px 12px;border-radius:9px;border:1px solid #3a2f24;background:transparent;cursor:pointer;font-family:'Nunito',sans-serif;font-size:11px;font-weight:800;color:#9a8a70">Abbrechen · Esc</button>
+      </div>
+    </div>`;
+  if (!alt) document.body.appendChild(el);
+  const aktualisiere = () => {
+    const s = koehlerState;
+    document.getElementById("kd-text").textContent =
+      `Wie viele Stapel schwelen? Ein Stapel sind ${KOEHLER_HOLZ} Holz und ergibt ${KOEHLER_KOHLE} Holzkohle. Im Rucksack: ${s.holz} Holz.`;
+    document.getElementById("kd-zahl").textContent = String(s.anzahl);
+    document.getElementById("kd-kosten").textContent = `${s.anzahl * KOEHLER_HOLZ} Holz → ${s.anzahl * KOEHLER_KOHLE} Kohle`;
+  };
+  el.onclick = (e) => {
+    if (e.target === el) { zeigeKoehlerDialog(null); return; }
+    const k = e.target.closest("[data-kd]")?.dataset.kd;
+    if (!k) return;
+    const s = koehlerState;
+    if (k === "minus") { s.anzahl = Math.max(1, s.anzahl - 1); aktualisiere(); }
+    else if (k === "plus") { s.anzahl = Math.min(s.moeglich, s.anzahl + 1); aktualisiere(); }
+    else if (k === "start") welt.koehlerStarten(s.gx, s.gy, Math.min(s.moeglich, Math.max(1, s.anzahl)));
+    else if (k === "alles") welt.koehlerStarten(s.gx, s.gy, s.moeglich);
+    else if (k === "zu") zeigeKoehlerDialog(null);
+  };
+  aktualisiere();
+}
+// Esc schliesst den Koehler-Dialog (vor der Engine, damit nicht zugleich die Karte togglet).
+window.addEventListener("keydown", (e) => {
+  if (koehlerOffen && (e.key === "Escape" || e.key === "Esc")) { e.stopPropagation(); zeigeKoehlerDialog(null); }
+}, true);
+
+// ============================================================================
+//  Fahrender Händler — Kaufen/Verkaufen gegen Silber
+// ============================================================================
+let haendlerOffen = false;
+let haendlerTab = "verkaufen";
+const SELT_WERT = { gewoehnlich: 3, selten: 14, episch: 45, legendaer: 160 };
+const ART_MULT = { rohstoff: 1, material: 1, barren: 3, waffe: 7, ruestung: 5, nahrung: 1.3, werkzeug: 3, handwerk: 4 };
+function verkaufswert(id) { const d = ITEMS[id] || {}; return Math.max(1, Math.round((SELT_WERT[d.seltenheit] || 3) * (ART_MULT[d.art] || 1))); }
+function kaufpreis(id) { return Math.max(2, Math.round(verkaufswert(id) * 1.8)); }
+const KAUF_ANGEBOT = ["kohle", "holz", "kupferbarren", "ei", "nadel"];   // was der Händler anbietet
+
+function haendlerVerkaufen(id, alle) {
+  const habe = Inv.menge(spieler.inventar, id);
+  if (habe <= 0) return;
+  const n = alle ? habe : 1;
+  const preis = verkaufswert(id) * n;
+  Inv.entfernen(spieler.inventar, id, n);
+  spieler.silber = (spieler.silber || 0) + preis;
+  if (spieler.ausruestung.waffe === id && Inv.menge(spieler.inventar, id) === 0) spieler.ausruestung.waffe = null;
+  log(`💰 ${n}× ${ITEMS[id]?.name ?? id} verkauft (+${preis} Silber)`, "gut");
+  speichern(); zeichnePanel(); zeichneHaendler();
+}
+function haendlerKaufen(id) {
+  const preis = kaufpreis(id);
+  if ((spieler.silber || 0) < preis) { log("Zu wenig Silber."); return; }
+  const stap = ITEMS[id]?.stapelbar ?? false;
+  if (!Inv.kannHinzufuegen(spieler.inventar, id, stap, BEUTEL_KAP, 1)) { log("Rucksack voll — kein Platz."); return; }
+  spieler.silber -= preis;
+  Inv.hinzufuegen(spieler.inventar, id, 1, stap);
+  log(`🛒 ${ITEMS[id]?.name ?? id} gekauft (−${preis} Silber)`, "gut");
+  speichern(); zeichnePanel(); zeichneHaendler();
+}
+function oeffneHaendler() {
+  haendlerOffen = true; haendlerTab = "verkaufen";
+  let el = document.getElementById("haendler");
+  if (!el) { el = document.createElement("div"); el.id = "haendler"; document.body.appendChild(el); }
+  el.style.cssText = "position:fixed;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;background:rgba(6,7,8,.66);padding:14px;box-sizing:border-box";
+  el.onclick = (e) => {
+    if (e.target === el) { schliesseHaendler(); return; }
+    const b = e.target.closest("[data-h]"); if (!b) return;
+    const k = b.dataset.h;
+    if (k === "zu") schliesseHaendler();
+    else if (k === "tab") { haendlerTab = b.dataset.tab; zeichneHaendler(); }
+    else if (k === "sell") haendlerVerkaufen(b.dataset.id, false);
+    else if (k === "sellAll") haendlerVerkaufen(b.dataset.id, true);
+    else if (k === "buy") haendlerKaufen(b.dataset.id);
+  };
+  zeichneHaendler();
+}
+function schliesseHaendler() {
+  haendlerOffen = false;
+  const el = document.getElementById("haendler"); if (el) el.remove();
+  if (typeof welt !== "undefined" && welt) welt.menu = null;
+}
+function zeichneHaendler() {
+  const el = document.getElementById("haendler"); if (!el) return;
+  const silber = spieler.silber || 0;
+  const tab = (id, name) => `<button data-h="tab" data-tab="${id}" style="flex:1;padding:9px;border:0;border-radius:9px;cursor:pointer;font-family:'Nunito',sans-serif;font-size:13px;font-weight:800;background:${haendlerTab === id ? "linear-gradient(180deg,#4a3a26,#33281a)" : "transparent"};color:${haendlerTab === id ? "#f0e7d6" : "#8f8069"}">${name}</button>`;
+  const zeile = (id, rechts) => {
+    const d = ITEMS[id] || {};
+    return `<div style="display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:9px;background:#1e1610;border:1px solid #3a2c1e">
+      <div style="width:30px;height:30px;flex:none;display:flex;align-items:center;justify-content:center">${itemSvg(id, 26) ?? d.icon ?? ""}</div>
+      <div style="flex:1;min-width:0">${rechts.text}</div>${rechts.knoepfe}</div>`;
+  };
+  let inhalt = "";
+  if (haendlerTab === "verkaufen") {
+    const grp = {};
+    for (const e of spieler.inventar) grp[e.id] = (grp[e.id] || 0) + e.menge;
+    const ids = Object.keys(grp);
+    inhalt = ids.length ? ids.map((id) => {
+      const d = ITEMS[id] || {}; const n = grp[id]; const w = verkaufswert(id);
+      return zeile(id, {
+        text: `<div style="font-size:12.5px;font-weight:800;color:#f2e6cf">${d.name ?? id}</div><div style="font-size:10.5px;color:#8f8069;font-weight:700">${n}× · je ${w} Silber</div>`,
+        knoepfe: `<button data-h="sell" data-id="${id}" style="flex:none;padding:7px 11px;border-radius:8px;border:2px solid #7a3d10;background:linear-gradient(180deg,#ffc061,#f0872c 55%,#d5701c);color:#2a1607;font-family:'Nunito',sans-serif;font-weight:900;font-size:12px;cursor:pointer">Verkaufen</button>${n > 1 ? `<button data-h="sellAll" data-id="${id}" style="flex:none;padding:7px 9px;border-radius:8px;border:1px solid #5a482e;background:rgba(230,188,82,.08);color:#e6bc52;font-family:'Nunito',sans-serif;font-weight:900;font-size:11px;cursor:pointer">Alle · ${w * n}</button>` : ""}`,
+      });
+    }).join("") : `<div style="text-align:center;color:#8f8069;font-weight:700;padding:24px">Dein Rucksack ist leer.</div>`;
+  } else {
+    inhalt = KAUF_ANGEBOT.map((id) => {
+      const d = ITEMS[id] || {}; const p = kaufpreis(id); const leistbar = silber >= p;
+      return zeile(id, {
+        text: `<div style="font-size:12.5px;font-weight:800;color:#f2e6cf">${d.name ?? id}</div><div style="font-size:10.5px;color:#8f8069;font-weight:700">${p} Silber</div>`,
+        knoepfe: `<button data-h="buy" data-id="${id}" style="flex:none;padding:7px 13px;border-radius:8px;border:2px solid ${leistbar ? "#7a3d10" : "#3a2f24"};background:${leistbar ? "linear-gradient(180deg,#ffc061,#f0872c 55%,#d5701c)" : "#241813"};color:${leistbar ? "#2a1607" : "#8a7d6c"};font-family:'Nunito',sans-serif;font-weight:900;font-size:12px;cursor:${leistbar ? "pointer" : "not-allowed"}">Kaufen</button>`,
+      });
+    }).join("");
+  }
+  el.innerHTML = `<div style="width:min(460px,100%);max-height:100%;box-sizing:border-box;display:flex;flex-direction:column;border:3px solid #0e0a07;border-radius:15px;background:linear-gradient(180deg,rgba(58,42,30,.98),rgba(28,20,16,.98));box-shadow:0 0 0 2px #4a3524,0 18px 44px rgba(0,0,0,.7);overflow:hidden">
+    <div style="flex:none;display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #3a2c1e">
+      <div style="width:36px;height:36px;flex:none;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 34%,#55402c,#2a1d13);border:2px solid #12100c;border-radius:9px;font-size:18px">🛒</div>
+      <div style="flex:1;min-width:0"><h1 style="font-family:'Jersey 15',sans-serif;font-weight:400;font-size:24px;color:#efc04a;margin:0;line-height:1">Fahrender Händler</h1><div style="font-size:11px;color:#b6a488;margin-top:2px">Espenhain · kaufen &amp; verkaufen</div></div>
+      <div style="flex:none;display:flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:rgba(230,188,82,.1);border:1px solid #4a3a26"><span style="width:16px;height:16px;border-radius:50%;background:#e6bc52;display:flex;align-items:center;justify-content:center;color:#2a1607;font-size:9px;font-weight:900">S</span><span id="hSilber" style="font-family:'Jersey 15',sans-serif;font-size:19px;color:#e6bc52">${silber}</span></div>
+      <button data-h="zu" style="flex:none;width:34px;height:34px;border-radius:8px;border:2px solid #7a3d10;background:linear-gradient(180deg,#4a3a26,#33281a);color:#efc04a;font-weight:900;font-size:15px;cursor:pointer">✕</button>
+    </div>
+    <div style="flex:none;display:flex;gap:4px;padding:10px 14px 0">${tab("verkaufen", "Verkaufen")}${tab("kaufen", "Kaufen")}</div>
+    <div style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:12px 14px 16px">${inhalt}</div>
+  </div>`;
+}
+window.addEventListener("keydown", (e) => {
+  if (haendlerOffen && (e.key === "Escape" || e.key === "Esc")) { e.stopPropagation(); schliesseHaendler(); }
+}, true);
+
+// ============================================================================
+//  Lagerfeuer — Fleisch/Eier/Fisch braten und essen (heilt Leben)
+// ============================================================================
+let feuerOffen = false;
+const KOCHEN = { rindfleisch: "gebratenes_fleisch", ei: "gekochtes_ei", moorschleie: "gebratener_fisch", sumpfhecht: "gebratener_fisch", schwarzaal: "gebratener_fisch" };
+function kochen(rohId, alle) {
+  const zielId = KOCHEN[rohId]; if (!zielId) return;
+  const habe = Inv.menge(spieler.inventar, rohId); if (habe <= 0) return;
+  const n = alle ? habe : 1;
+  const stap = ITEMS[zielId]?.stapelbar ?? false;
+  Inv.entfernen(spieler.inventar, rohId, n);           // 1:1 roh -> gekocht, kein Platzproblem
+  for (let i = 0; i < n; i++) Inv.hinzufuegen(spieler.inventar, zielId, 1, stap);
+  log(`🔥 ${n}× ${ITEMS[zielId]?.name ?? zielId} zubereitet`, "gut");
+  speichern(); zeichnePanel(); zeichneFeuer();
+}
+function oeffneFeuer() {
+  feuerOffen = true;
+  let el = document.getElementById("feuer");
+  if (!el) { el = document.createElement("div"); el.id = "feuer"; document.body.appendChild(el); }
+  el.style.cssText = "position:fixed;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;background:rgba(6,7,8,.66);padding:14px;box-sizing:border-box";
+  el.onclick = (e) => {
+    if (e.target === el) { schliesseFeuer(); return; }
+    const b = e.target.closest("[data-f]"); if (!b) return;
+    const k = b.dataset.f;
+    if (k === "zu") schliesseFeuer();
+    else if (k === "kochen") kochen(b.dataset.id, false);
+    else if (k === "kochenAll") kochen(b.dataset.id, true);
+    else if (k === "essen") essen(b.dataset.id);
+  };
+  zeichneFeuer();
+}
+function schliesseFeuer() {
+  feuerOffen = false;
+  const el = document.getElementById("feuer"); if (el) el.remove();
+}
+function zeichneFeuer() {
+  const el = document.getElementById("feuer"); if (!el) return;
+  const leben = welt ? welt.heldLeben : 0, lebenMax = welt ? welt.heldMax : 40;
+  const zeile = (id, textHtml, knoepfe) => {
+    const d = ITEMS[id] || {};
+    return `<div style="display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:9px;background:#1e1610;border:1px solid #3a2c1e">
+      <div style="width:30px;height:30px;flex:none;display:flex;align-items:center;justify-content:center">${itemSvg(id, 26) ?? d.icon ?? ""}</div>
+      <div style="flex:1;min-width:0">${textHtml}</div>${knoepfe}</div>`;
+  };
+  // Rohes, das gekocht werden kann
+  const roh = Object.keys(KOCHEN).filter((id) => Inv.menge(spieler.inventar, id) > 0);
+  const brat = roh.length ? roh.map((id) => {
+    const d = ITEMS[id] || {}, n = Inv.menge(spieler.inventar, id), z = ITEMS[KOCHEN[id]] || {};
+    return zeile(id,
+      `<div style="font-size:12.5px;font-weight:800;color:#f2e6cf">${d.name ?? id}</div><div style="font-size:10.5px;color:#8f8069;font-weight:700">${n}× · wird zu ${z.name ?? ""} (+${z.heilung ?? 0} ❤)</div>`,
+      `<button data-f="kochen" data-id="${id}" style="flex:none;padding:7px 11px;border-radius:8px;border:2px solid #7a3d10;background:linear-gradient(180deg,#ffc061,#f0872c 55%,#d5701c);color:#2a1607;font-family:'Nunito',sans-serif;font-weight:900;font-size:12px;cursor:pointer">Zubereiten</button>${n > 1 ? `<button data-f="kochenAll" data-id="${id}" style="flex:none;padding:7px 9px;border-radius:8px;border:1px solid #5a482e;background:rgba(230,188,82,.08);color:#e6bc52;font-family:'Nunito',sans-serif;font-weight:900;font-size:11px;cursor:pointer">Alle</button>` : ""}`);
+  }).join("") : `<div style="color:#8f8069;font-weight:700;padding:12px 4px">Kein rohes Fleisch, Ei oder Fisch dabei.</div>`;
+  // Gekochtes zum Essen
+  const gekocht = spieler.inventar.map((e) => e.id).filter((id, i, a) => a.indexOf(id) === i)
+    .filter((id) => (ITEMS[id]?.heilung || 0) > 0);
+  const essbar = gekocht.length ? gekocht.map((id) => {
+    const d = ITEMS[id] || {}, n = Inv.menge(spieler.inventar, id);
+    return zeile(id,
+      `<div style="font-size:12.5px;font-weight:800;color:#f2e6cf">${d.name ?? id}</div><div style="font-size:10.5px;color:#8f8069;font-weight:700">${n}× · heilt +${d.heilung} Leben</div>`,
+      `<button data-f="essen" data-id="${id}" style="flex:none;padding:7px 13px;border-radius:8px;border:2px solid #2f6a2a;background:linear-gradient(180deg,#7bd06a,#4e9e3f);color:#0e2408;font-family:'Nunito',sans-serif;font-weight:900;font-size:12px;cursor:pointer">Essen</button>`);
+  }).join("") : `<div style="color:#8f8069;font-weight:700;padding:12px 4px">Noch nichts Gekochtes zum Essen.</div>`;
+  el.innerHTML = `<div style="width:min(460px,100%);max-height:100%;box-sizing:border-box;display:flex;flex-direction:column;border:3px solid #0e0a07;border-radius:15px;background:linear-gradient(180deg,rgba(58,42,30,.98),rgba(28,20,16,.98));box-shadow:0 0 0 2px #4a3524,0 18px 44px rgba(0,0,0,.7);overflow:hidden">
+    <div style="flex:none;display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #3a2c1e">
+      <div style="width:36px;height:36px;flex:none;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 34%,#55402c,#2a1d13);border:2px solid #12100c;border-radius:9px;font-size:18px">🔥</div>
+      <div style="flex:1;min-width:0"><h1 style="font-family:'Jersey 15',sans-serif;font-weight:400;font-size:24px;color:#efc04a;margin:0;line-height:1">Lagerfeuer</h1><div style="font-size:11px;color:#b6a488;margin-top:2px">braten &amp; essen — heilt dein Leben</div></div>
+      <div style="flex:none;display:flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:rgba(104,194,88,.12);border:1px solid #2f6a2a"><span style="color:#68c258;font-size:13px;font-weight:900">❤</span><span id="fLeben" style="font-family:'Jersey 15',sans-serif;font-size:18px;color:#68c258">${leben}/${lebenMax}</span></div>
+      <button data-f="zu" style="flex:none;width:34px;height:34px;border-radius:8px;border:2px solid #7a3d10;background:linear-gradient(180deg,#4a3a26,#33281a);color:#efc04a;font-weight:900;font-size:15px;cursor:pointer">✕</button>
+    </div>
+    <div style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:12px 14px 16px">
+      <div style="font-size:10px;font-weight:900;letter-spacing:1.1px;color:#efc04a;text-transform:uppercase;margin:2px 0 2px">Braten &amp; Kochen</div>${brat}
+      <div style="font-size:10px;font-weight:900;letter-spacing:1.1px;color:#68c258;text-transform:uppercase;margin:8px 0 2px">Essen</div>${essbar}
+    </div>
+  </div>`;
+}
+window.addEventListener("keydown", (e) => {
+  if (feuerOffen && (e.key === "Escape" || e.key === "Esc")) { e.stopPropagation(); schliesseFeuer(); }
+}, true);
+
+// ============================================================================
+//  Handwerkshaus — Häute gerben, Faden spinnen, Leder vernähen (Handwerk-Skill)
+// ============================================================================
+let werkstattOffen = false;
+// Vorbereiten: Rohstoff -> Zwischenmaterial (kein Werkzeug nötig)
+const WERK_VORBEREITEN = [
+  { ausId: "leder", kosten: { rindhaut: 1 }, xp: 8, name: "Haut gerben", txt: "Rohe Haut → Leder" },
+  { ausId: "faden", kosten: { federn: 3 }, xp: 6, name: "Faden spinnen", txt: "3 Federn → 1 Faden" },
+];
+// Nähen: braucht die Nähnadel (Werkzeug, wird nicht verbraucht) + Leder & Faden
+const WERK_NAEHEN = [
+  { ausId: "lederbeutel", kosten: { leder: 2, faden: 1 }, minLevel: 1, xp: 30 },
+  { ausId: "lederwams", kosten: { leder: 4, faden: 2 }, minLevel: 3, xp: 60 },
+];
+const WERK_NADEL = "nadel";
+// Wie oft lässt sich ein Rezept mit dem aktuellen Bestand herstellen?
+function werkMachbar(kosten) {
+  let n = Infinity;
+  for (const [k, need] of Object.entries(kosten)) n = Math.min(n, Math.floor(Inv.menge(spieler.inventar, k) / need));
+  return Number.isFinite(n) ? n : 0;
+}
+function werkVorbereiten(ausId, alle) {
+  const r = WERK_VORBEREITEN.find((x) => x.ausId === ausId); if (!r) return;
+  const moeglich = werkMachbar(r.kosten); if (moeglich <= 0) return;
+  const n = alle ? moeglich : 1;
+  const stap = ITEMS[ausId]?.stapelbar ?? false;
+  if (!Inv.kannHinzufuegen(spieler.inventar, ausId, stap, BEUTEL_KAP, n)) { log("🎒 Rucksack voll — kein Platz."); return; }
+  for (const [k, need] of Object.entries(r.kosten)) Inv.entfernen(spieler.inventar, k, need * n);
+  Inv.hinzufuegen(spieler.inventar, ausId, n, stap);
+  const e = erfahrungGeben(spieler, "handwerk", r.xp * n);
+  log(`🧵 ${n}× ${ITEMS[ausId]?.name ?? ausId} hergestellt (+${r.xp * n} Handwerk-XP)`, "gut");
+  if (e.aufgestiegen) log(`⬆ Handwerk ist jetzt Stufe ${e.level_nachher}!`, "auf");
+  speichern(); zeichnePanel(); zeichneWerkstatt();
+}
+function werkNaehen(ausId) {
+  const r = WERK_NAEHEN.find((x) => x.ausId === ausId); if (!r) return;
+  if (spieler.skillLevel("handwerk") < r.minLevel) { log(`Braucht Handwerk Stufe ${r.minLevel}.`); return; }
+  if (Inv.menge(spieler.inventar, WERK_NADEL) < 1) { log("Du brauchst eine 🪡 Nähnadel (beim Händler)."); return; }
+  if (werkMachbar(r.kosten) <= 0) { log("Nicht genug Material."); return; }
+  const stap = ITEMS[ausId]?.stapelbar ?? false;
+  if (!Inv.kannHinzufuegen(spieler.inventar, ausId, stap, BEUTEL_KAP, 1)) { log("🎒 Rucksack voll — kein Platz."); return; }
+  for (const [k, need] of Object.entries(r.kosten)) Inv.entfernen(spieler.inventar, k, need);
+  Inv.hinzufuegen(spieler.inventar, ausId, 1, stap);
+  const e = erfahrungGeben(spieler, "handwerk", r.xp);
+  meldeAuftrag("handwerk", ausId, 1);
+  log(`🪡 ${ITEMS[ausId]?.name ?? ausId} genäht (+${r.xp} Handwerk-XP)`, "gut");
+  if (e.aufgestiegen) log(`⬆ Handwerk ist jetzt Stufe ${e.level_nachher}!`, "auf");
+  speichern(); zeichnePanel(); zeichneWerkstatt();
+}
+function oeffneWerkstatt() {
+  werkstattOffen = true;
+  let el = document.getElementById("werkstatt");
+  if (!el) { el = document.createElement("div"); el.id = "werkstatt"; document.body.appendChild(el); }
+  el.style.cssText = "position:fixed;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;background:rgba(6,7,8,.66);padding:14px;box-sizing:border-box";
+  el.onclick = (e) => {
+    if (e.target === el) { schliesseWerkstatt(); return; }
+    const b = e.target.closest("[data-w]"); if (!b) return;
+    const k = b.dataset.w;
+    if (k === "zu") schliesseWerkstatt();
+    else if (k === "mach") werkVorbereiten(b.dataset.id, false);
+    else if (k === "machAll") werkVorbereiten(b.dataset.id, true);
+    else if (k === "naeh") werkNaehen(b.dataset.id);
+  };
+  zeichneWerkstatt();
+}
+function schliesseWerkstatt() {
+  werkstattOffen = false;
+  const el = document.getElementById("werkstatt"); if (el) el.remove();
+  if (typeof welt !== "undefined" && welt) welt.menu = null;
+}
+function zeichneWerkstatt() {
+  const el = document.getElementById("werkstatt"); if (!el) return;
+  const level = spieler.skillLevel("handwerk");
+  const hatNadel = Inv.menge(spieler.inventar, WERK_NADEL) >= 1;
+  const zeile = (id, textHtml, knoepfe) => {
+    const d = ITEMS[id] || {};
+    return `<div style="display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:9px;background:#1e1610;border:1px solid #3a2c1e">
+      <div style="width:30px;height:30px;flex:none;display:flex;align-items:center;justify-content:center">${itemSvg(id, 26) ?? d.icon ?? ""}</div>
+      <div style="flex:1;min-width:0">${textHtml}</div>${knoepfe}</div>`;
+  };
+  const knopf = (aktiv, data, label, gruen) => `<button ${data} style="flex:none;padding:7px 11px;border-radius:8px;border:2px solid ${aktiv ? (gruen ? "#2f6a2a" : "#7a3d10") : "#3a2f24"};background:${aktiv ? (gruen ? "linear-gradient(180deg,#7bd06a,#4e9e3f)" : "linear-gradient(180deg,#ffc061,#f0872c 55%,#d5701c)") : "#241813"};color:${aktiv ? (gruen ? "#0e2408" : "#2a1607") : "#8a7d6c"};font-family:'Nunito',sans-serif;font-weight:900;font-size:12px;cursor:${aktiv ? "pointer" : "not-allowed"}">${label}</button>`;
+  const vor = WERK_VORBEREITEN.map((r) => {
+    const moeglich = werkMachbar(r.kosten);
+    const kostenTxt = Object.entries(r.kosten).map(([k, n]) => `${n}× ${ITEMS[k]?.name ?? k} (${Inv.menge(spieler.inventar, k)})`).join(" + ");
+    return zeile(r.ausId,
+      `<div style="font-size:12.5px;font-weight:800;color:#f2e6cf">${r.name}</div><div style="font-size:10.5px;color:#8f8069;font-weight:700">${kostenTxt}</div>`,
+      knopf(moeglich > 0, `data-w="mach" data-id="${r.ausId}"`, "Herstellen") + (moeglich > 1 ? knopf(true, `data-w="machAll" data-id="${r.ausId}"`, `Alle · ${moeglich}`) : ""));
+  }).join("");
+  const naeh = WERK_NAEHEN.map((r) => {
+    const d = ITEMS[r.ausId] || {};
+    const lvOk = level >= r.minLevel, matOk = werkMachbar(r.kosten) > 0, machbar = lvOk && matOk && hatNadel;
+    const kostenTxt = Object.entries(r.kosten).map(([k, n]) => { const ok = Inv.menge(spieler.inventar, k) >= n; return `<span style="color:${ok ? "#b6a488" : "#e0574a"}">${n}× ${ITEMS[k]?.name ?? k}</span>`; }).join(" + ");
+    return zeile(r.ausId,
+      `<div style="font-size:12.5px;font-weight:800;color:#f2e6cf">${d.name ?? r.ausId}</div><div style="font-size:10.5px;font-weight:700;margin-top:1px">${kostenTxt}</div><div style="font-size:10px;font-weight:800;margin-top:1px;color:${lvOk ? "#68c258" : "#e0574a"}">Handwerk Lv. ${r.minLevel} ${lvOk ? "✓" : "— fehlt"} · 🪡 ${hatNadel ? "Nadel ✓" : "Nadel fehlt"}</div>`,
+      knopf(machbar, `data-w="naeh" data-id="${r.ausId}"`, "Nähen", true));
+  }).join("");
+  el.innerHTML = `<div style="width:min(460px,100%);max-height:100%;box-sizing:border-box;display:flex;flex-direction:column;border:3px solid #0e0a07;border-radius:15px;background:linear-gradient(180deg,rgba(58,42,30,.98),rgba(28,20,16,.98));box-shadow:0 0 0 2px #4a3524,0 18px 44px rgba(0,0,0,.7);overflow:hidden">
+    <div style="flex:none;display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #3a2c1e">
+      <div style="width:36px;height:36px;flex:none;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 34%,#55402c,#2a1d13);border:2px solid #12100c;border-radius:9px;font-size:18px">🧵</div>
+      <div style="flex:1;min-width:0"><h1 style="font-family:'Jersey 15',sans-serif;font-weight:400;font-size:24px;color:#efc04a;margin:0;line-height:1">Handwerkshaus</h1><div style="font-size:11px;color:#b6a488;margin-top:2px">gerben · spinnen · vernähen</div></div>
+      <div style="flex:none;display:flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:rgba(230,188,82,.1);border:1px solid #4a3a26"><span style="color:#efc04a;font-size:13px">🧵</span><span style="font-family:'Jersey 15',sans-serif;font-size:18px;color:#efc04a">Lv ${level}</span></div>
+      <button data-w="zu" style="flex:none;width:34px;height:34px;border-radius:8px;border:2px solid #7a3d10;background:linear-gradient(180deg,#4a3a26,#33281a);color:#efc04a;font-weight:900;font-size:15px;cursor:pointer">✕</button>
+    </div>
+    <div style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:12px 14px 16px">
+      <div style="font-size:10px;font-weight:900;letter-spacing:1.1px;color:#efc04a;text-transform:uppercase;margin:2px 0 2px">Vorbereiten</div>${vor}
+      <div style="font-size:10px;font-weight:900;letter-spacing:1.1px;color:#68c258;text-transform:uppercase;margin:8px 0 2px">Nähen</div>${naeh}
+      ${!hatNadel ? `<div style="font-size:10.5px;color:#9a8a70;font-weight:700;line-height:1.4;padding:4px 2px">Zum Nähen brauchst du eine 🪡 Nähnadel — die gibt es beim fahrenden Händler.</div>` : ""}
+    </div>
+  </div>`;
+}
+window.addEventListener("keydown", (e) => {
+  if (werkstattOffen && (e.key === "Escape" || e.key === "Esc")) { e.stopPropagation(); schliesseWerkstatt(); }
+}, true);
+
+// ============================================================================
+//  Tester-Feedback — Ideen/Fehler im Spiel melden -> Server-Protokoll (logs/tester-feedback.jsonl)
+// ============================================================================
+let feedbackOffen = false;
+function sendeFeedback(art, text) {
+  let name = "?"; try { name = (JSON.parse(localStorage.getItem("skaldenfeld-profil") || "null") || {}).name || "?"; } catch { }
+  const eintrag = {
+    zeit: new Date().toISOString(), art, text: String(text || "").slice(0, 2000), tester: name,
+    gebiet: document.getElementById("ortsname")?.textContent || "",
+    pos: welt && welt.held ? { x: Math.round(welt.held.x), y: Math.round(welt.held.y) } : { ...spielerTile },
+    leben: welt ? welt.heldLeben : null, silber: spieler.silber || 0,
+    geraet: (typeof navigator !== "undefined" && navigator.userAgent) || "",
+  };
+  try { fetch("/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(eintrag), keepalive: true }).catch(() => { }); } catch { }
+}
+function schliesseFeedback() {
+  feedbackOffen = false;
+  const el = document.getElementById("feedbackwin"); if (el) el.remove();
+}
+function oeffneFeedback() {
+  feedbackOffen = true;
+  let el = document.getElementById("feedbackwin");
+  if (!el) { el = document.createElement("div"); el.id = "feedbackwin"; document.body.appendChild(el); }
+  el.style.cssText = "position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:rgba(6,7,8,.66);padding:14px;box-sizing:border-box";
+  let art = "idee";
+  const artBtn = (k, label) => `<button data-fbart="${k}" style="flex:1;padding:8px;border-radius:9px;border:2px solid ${k === art ? "#7a3d10" : "#3a2f24"};background:${k === art ? "linear-gradient(180deg,#4a3a26,#33281a)" : "transparent"};color:${k === art ? "#f0e7d6" : "#8f8069"};font-family:'Nunito',sans-serif;font-weight:800;font-size:12.5px;cursor:pointer">${label}</button>`;
+  el.innerHTML = `<div style="width:min(440px,100%);box-sizing:border-box;display:flex;flex-direction:column;gap:10px;border:3px solid #0e0a07;border-radius:15px;background:linear-gradient(180deg,rgba(58,42,30,.98),rgba(28,20,16,.98));box-shadow:0 0 0 2px #4a3524,0 18px 44px rgba(0,0,0,.7);padding:16px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="width:34px;height:34px;flex:none;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 34%,#55402c,#2a1d13);border:2px solid #12100c;border-radius:9px;font-size:17px">💡</div>
+        <div style="flex:1;min-width:0"><h1 style="font-family:'Jersey 15',sans-serif;font-weight:400;font-size:22px;color:#efc04a;margin:0;line-height:1">Feedback melden</h1><div style="font-size:11px;color:#b6a488;margin-top:2px">Idee oder Fehler — wird protokolliert</div></div>
+        <button data-fb="zu" style="flex:none;width:32px;height:32px;border-radius:8px;border:2px solid #7a3d10;background:linear-gradient(180deg,#4a3a26,#33281a);color:#efc04a;font-weight:900;font-size:14px;cursor:pointer">✕</button>
+      </div>
+      <div id="fbArten" style="display:flex;gap:6px">${artBtn("idee", "💡 Idee")}${artBtn("fehler", "🐞 Fehler")}${artBtn("sonstiges", "✎ Sonstiges")}</div>
+      <textarea id="fbText" rows="5" placeholder="Beschreibe deine Idee oder was nicht funktioniert…" style="width:100%;box-sizing:border-box;resize:vertical;border-radius:9px;border:2px solid #3a2c1e;background:#191108;color:#f2e6cf;font-family:'Nunito',sans-serif;font-size:14px;padding:10px;line-height:1.4"></textarea>
+      <button data-fb="senden" style="padding:11px;border-radius:10px;border:2px solid #2f6a2a;background:linear-gradient(180deg,#7bd06a,#4e9e3f);color:#0e2408;font-family:'Nunito',sans-serif;font-weight:900;font-size:14px;cursor:pointer">Absenden</button>
+      <div id="fbHinweis" style="font-size:11px;font-weight:700;color:#8f8069;text-align:center;min-height:14px"></div>
+    </div>`;
+  const setzeArt = (k) => { art = k; [...el.querySelectorAll("[data-fbart]")].forEach((b) => { const on = b.dataset.fbart === art; b.style.border = "2px solid " + (on ? "#7a3d10" : "#3a2f24"); b.style.background = on ? "linear-gradient(180deg,#4a3a26,#33281a)" : "transparent"; b.style.color = on ? "#f0e7d6" : "#8f8069"; }); };
+  el.onclick = (e) => {
+    if (e.target === el) { schliesseFeedback(); return; }
+    const ab = e.target.closest("[data-fbart]"); if (ab) { setzeArt(ab.dataset.fbart); return; }
+    const b = e.target.closest("[data-fb]"); if (!b) return;
+    if (b.dataset.fb === "zu") { schliesseFeedback(); return; }
+    if (b.dataset.fb === "senden") {
+      const t = document.getElementById("fbText").value.trim();
+      if (!t) { document.getElementById("fbHinweis").textContent = "Bitte etwas eintippen."; return; }
+      sendeFeedback(art, t);
+      document.getElementById("fbHinweis").textContent = "Danke! Notiert. 🙏";
+      setTimeout(schliesseFeedback, 900);
+    }
+  };
+}
+window.addEventListener("keydown", (e) => { if (feedbackOffen && (e.key === "Escape" || e.key === "Esc")) { e.stopPropagation(); schliesseFeedback(); } }, true);
+// Schwebender Melde-Knopf (💡) unten links über der Zoom-Steuerung; erst nach Anmeldung sichtbar.
+const feedbackBtn = document.createElement("button");
+feedbackBtn.id = "feedbackBtn";
+feedbackBtn.title = "Idee / Fehler melden";
+feedbackBtn.textContent = "💡";
+feedbackBtn.style.cssText = "position:fixed;z-index:16;left:calc(10px + var(--sal,0px));bottom:calc(56px + var(--sab,0px));width:40px;height:40px;border-radius:50%;border:1px solid #4a3a26;background:rgba(12,11,8,.82);color:#e6bc52;font-size:20px;line-height:1;cursor:pointer;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,.5);display:" + (weltAktiv ? "flex" : "none");
+document.body.appendChild(feedbackBtn);
+feedbackBtn.addEventListener("click", oeffneFeedback);
+
+// ============================================================================
+//  Gesperrtes Gebiet — Anforderungs-Dialog am Sperrtor, Freischalten gegen Zoll
+// ============================================================================
+let sperrOffen = false, sperrGebiet = null;
+const GEGNER_NAME = { frostkriecher: "Frostkriecher", moorunke: "Moorunke", irrlicht: "Irrlicht", glutgeist: "Glutgeist", aschling: "Aschling", kuh: "Kuh", huhn: "Huhn" };
+function sperrStatus(id) {
+  const anf = (welt && welt.anforderungVon(id)) || {};
+  const zeilen = []; let alle = true;
+  if (anf.storySchritt) {
+    const idx = Story.schrittIndex(anf.storySchritt);
+    const ok = Story.erledigtSchritt(anf.storySchritt, spieler.fortschritt.story || 0);
+    const k = Story.KAPITEL[idx];
+    zeilen.push({ text: 'Story: „' + (k ? k.titel : anf.storySchritt) + '" abschließen', ok });
+    if (!ok) alle = false;
+  }
+  for (const [k, v] of Object.entries(anf.skills || {})) {
+    const lv = spieler.skillLevel(k), ok = lv >= v;
+    zeilen.push({ text: skillName(k) + " Stufe " + v, ok, fort: lv + "/" + v });
+    if (!ok) alle = false;
+  }
+  for (const [k, n] of Object.entries(anf.besiegt || {})) {
+    const c = (spieler.fortschritt?.besiegt?.[k]) || 0, ok = c >= n;
+    zeilen.push({ text: (GEGNER_NAME[k] || k) + " besiegen", ok, fort: Math.min(c, n) + "/" + n });
+    if (!ok) alle = false;
+  }
+  if (anf.auftraege) {
+    const c = spieler.fortschritt?.auftraege || 0, ok = c >= anf.auftraege;
+    zeilen.push({ text: "Hallen-Aufträge abschließen", ok, fort: Math.min(c, anf.auftraege) + "/" + anf.auftraege });
+    if (!ok) alle = false;
+  }
+  const zoll = []; let zollOk = true;
+  for (const [k, n] of Object.entries(anf.zoll || {})) {
+    const habe = k === "silber" ? (spieler.silber || 0) : Inv.menge(spieler.inventar, k);
+    const ok = habe >= n;
+    zoll.push({ id: k, need: n, habe, ok, name: k === "silber" ? "Silber" : (ITEMS[k]?.name || k) });
+    if (!ok) zollOk = false;
+  }
+  return { anf, zeilen, alle, zoll, zollOk };
+}
+function sperrOeffnenAktion(id) {
+  const st = sperrStatus(id);
+  if (!st.alle) { log("Noch nicht alle Anforderungen erfüllt."); return; }
+  if (!st.zollOk) { log("Zoll kann nicht bezahlt werden — es fehlt etwas."); return; }
+  for (const z of st.zoll) { if (z.id === "silber") spieler.silber -= z.need; else Inv.entfernen(spieler.inventar, z.id, z.need); }
+  welt.freischalten(id);
+  log("🔥 " + (welt.gebiete.get(id)?.def.name || id) + " freigeschaltet — der Weg nach Norden ist offen!", "auf");
+  speichern(); zeichnePanel();
+  schliesseSperrDialog();
+}
+function schliesseSperrDialog() {
+  sperrOffen = false; sperrGebiet = null;
+  const el = document.getElementById("sperrwin"); if (el) el.remove();
+  if (typeof welt !== "undefined" && welt) welt.menu = null;
+}
+function oeffneSperrDialog(id) {
+  sperrOffen = true; sperrGebiet = id;
+  let el = document.getElementById("sperrwin");
+  if (!el) { el = document.createElement("div"); el.id = "sperrwin"; document.body.appendChild(el); }
+  el.style.cssText = "position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:rgba(6,7,8,.66);padding:14px;box-sizing:border-box";
+  el.onclick = (e) => {
+    if (e.target === el) { schliesseSperrDialog(); return; }
+    const b = e.target.closest("[data-sp]"); if (!b) return;
+    if (b.dataset.sp === "zu") schliesseSperrDialog();
+    else if (b.dataset.sp === "oeffnen") sperrOeffnenAktion(sperrGebiet);
+  };
+  zeichneSperrDialog();
+}
+function zeichneSperrDialog() {
+  const el = document.getElementById("sperrwin"); if (!el || !sperrGebiet) return;
+  const g = welt.gebiete.get(sperrGebiet);
+  const st = sperrStatus(sperrGebiet);
+  const zeile = (text, ok, fort) => `<div style="display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:9px;background:#1e1610;border:1px solid ${ok ? "#2f6a2a" : "#3a2c1e"}">
+      <span style="flex:none;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff;background:${ok ? "#4e9e3f" : "#6a2c24"}">${ok ? "✓" : "!"}</span>
+      <span style="flex:1;min-width:0;font-size:12.5px;font-weight:700;color:#f2e6cf">${text}</span>
+      ${fort ? `<span style="flex:none;font-size:11.5px;font-weight:900;color:${ok ? "#68c258" : "#e0a24a"}">${fort}</span>` : ""}</div>`;
+  const bedingungen = st.zeilen.map((z) => zeile(z.text, z.ok, z.fort)).join("");
+  const zollZeilen = st.zoll.map((z) => zeile(`${z.name}: ${z.need}`, z.ok, `${z.habe}/${z.need}`)).join("");
+  const bereit = st.alle && st.zollOk;
+  const btn = st.alle
+    ? `<button data-sp="oeffnen" style="padding:12px;border-radius:10px;border:2px solid ${bereit ? "#7a3d10" : "#3a2f24"};background:${bereit ? "linear-gradient(180deg,#ffc061,#f0872c 55%,#d5701c)" : "#241813"};color:${bereit ? "#2a1607" : "#8a7d6c"};font-family:'Nunito',sans-serif;font-weight:900;font-size:14px;cursor:${bereit ? "pointer" : "not-allowed"}">Zoll zahlen &amp; öffnen</button>`
+    : `<div style="text-align:center;font-size:11.5px;font-weight:800;color:#e0a24a;padding:6px">Erfülle zuerst alle Anforderungen oben.</div>`;
+  el.innerHTML = `<div style="width:min(440px,100%);max-height:100%;box-sizing:border-box;display:flex;flex-direction:column;border:3px solid #0e0a07;border-radius:15px;background:linear-gradient(180deg,rgba(58,42,30,.98),rgba(28,20,16,.98));box-shadow:0 0 0 2px #4a3524,0 18px 44px rgba(0,0,0,.7);overflow:hidden">
+      <div style="flex:none;display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #3a2c1e">
+        <div style="width:36px;height:36px;flex:none;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 34%,#7a3d10,#2a1d13);border:2px solid #12100c;border-radius:9px;font-size:18px">🔒</div>
+        <div style="flex:1;min-width:0"><h1 style="font-family:'Jersey 15',sans-serif;font-weight:400;font-size:23px;color:#efc04a;margin:0;line-height:1">${g?.def.name || sperrGebiet}</h1><div style="font-size:11px;color:#b6a488;margin-top:2px">${g?.def.art || ""} · gesperrt</div></div>
+        <button data-sp="zu" style="flex:none;width:34px;height:34px;border-radius:8px;border:2px solid #7a3d10;background:linear-gradient(180deg,#4a3a26,#33281a);color:#efc04a;font-weight:900;font-size:15px;cursor:pointer">✕</button>
+      </div>
+      <div style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:12px 14px 14px">
+        <div style="font-size:10px;font-weight:900;letter-spacing:1.1px;color:#efc04a;text-transform:uppercase;margin:2px 0 2px">Anforderungen</div>${bedingungen}
+        <div style="font-size:10px;font-weight:900;letter-spacing:1.1px;color:#e0a24a;text-transform:uppercase;margin:8px 0 2px">Zoll am Tor</div>${zollZeilen}
+        <div style="margin-top:10px">${btn}</div>
+        <div style="font-size:10.5px;color:#8f8069;font-weight:700;line-height:1.4;margin-top:6px">Jenseits des Tors: Glutgeister, Glut- und Erzadern und die Glutfeste — ein besser ausgestattetes Dorf.</div>
+      </div>
+    </div>`;
+}
+window.addEventListener("keydown", (e) => { if (sperrOffen && (e.key === "Escape" || e.key === "Esc")) { e.stopPropagation(); schliesseSperrDialog(); } }, true);
+
+// ============================================================================
+//  Kolonie (Stufe 1) — Gebäude bauen, Siedler holen automatisch Holz
+// ============================================================================
+const BAU_LISTE = [
+  { typ: "haus", name: "Haus", info: "Ein Siedler zieht ein.", kosten: { holz: 8 }, emoji: "🏠" },
+  { typ: "holzhuette", name: "Holzfällerhütte", info: "Ein Siedler holt automatisch Holz.", kosten: { holz: 12 }, emoji: "🪓" },
+  { typ: "lagerplatz", name: "Lagerplatz", info: "Ablage der Bewohner (+40 Kapazität).", kosten: { holz: 10, stein: 6 }, emoji: "📦" },
+  { typ: "feuerstelle", name: "Lagerfeuer", info: "Fleisch & Eier braten.", kosten: { holz: 4, stein: 3 }, emoji: "🔥" },
+  { typ: "koehlerei", name: "Köhlerei", info: "Holz zu Holzkohle schwelen.", kosten: { holz: 8, stein: 4 }, emoji: "🌫️" },
+  { typ: "werkstatt", name: "Handwerkshaus", info: "Leder, Faden & Näharbeit.", kosten: { holz: 14 }, emoji: "🧵" },
+  { typ: "haendler", name: "Handelsposten", info: "Kaufen & verkaufen.", kosten: { holz: 12 }, emoji: "🛒" },
+  { typ: "schmelze", name: "Schmelzofen", info: "Erz zu Barren schmelzen.", kosten: { holz: 10, stein: 12 }, emoji: "🌡️" },
+  { typ: "schmiede", name: "Schmiede", info: "Barren zu Werkzeug & Waffen.", kosten: { holz: 12, stein: 16 }, emoji: "⚒️" },
+];
+const ROH_ICON = { holz: "🪵", stein: "🪨" };
+// Arbeit von Siedlern zählt dem Helden auf die Skills — aber nur ein Bruchteil (Mithelfen lohnt sich).
+const ARBEITER_ANTEIL = 1 / 3;
+const ARBEITER_XP = { holz: { skill: "holzfaellen", basis: 15 } };
+// Verfügbar = Held-Rucksack + Kolonie-Lager, je Rohstoff.
+function lagerBestand(id) { return Inv.menge(spieler.inventar, id) + (welt ? (welt.lager[id] || 0) : 0); }
+function kostenOk(b) { return Object.entries(b.kosten).every(([id, n]) => lagerBestand(id) >= n); }
+function kostenBadges(b) {
+  return Object.entries(b.kosten).map(([id, n]) => {
+    const ok = lagerBestand(id) >= n;
+    return `<span style="font-weight:900;color:${ok ? "#68c258" : "#e0574a"}">${ROH_ICON[id] || "•"} ${n}</span>`;
+  }).join('<span style="opacity:.4;margin:0 2px">·</span>');
+}
+function bauHinweis(an) {
+  let el = document.getElementById("bauhinweis");
+  if (!an) { el?.remove(); return; }
+  if (!el) { el = document.createElement("div"); el.id = "bauhinweis"; document.body.appendChild(el); }
+  el.style.cssText = "position:fixed;left:50%;top:calc(58px + var(--sat,0px));transform:translateX(-50%);z-index:30;padding:8px 12px;border-radius:10px;border:2px solid #7a3d10;background:rgba(12,11,8,.92);color:#e6bc52;font-family:'Nunito',sans-serif;font-weight:800;font-size:13px;display:flex;gap:10px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.5)";
+  el.innerHTML = `🔨 Tippe eine freie Kachel zum Bauen <button data-bau="abbruch" style="padding:5px 10px;border-radius:8px;border:1px solid #6a2c24;background:rgba(224,87,74,.14);color:#e0574a;font-weight:800;cursor:pointer">Abbrechen</button>`;
+  el.onclick = (e) => { if (e.target.closest('[data-bau="abbruch"]')) { if (welt) welt.bauModus = null; bauHinweis(false); } };
+}
+let bauMenuOffen = false;
+function schliesseBauMenu() { bauMenuOffen = false; const el = document.getElementById("bauwin"); if (el) el.remove(); }
+function oeffneBauMenu() {
+  bauMenuOffen = true;
+  let el = document.getElementById("bauwin");
+  if (!el) { el = document.createElement("div"); el.id = "bauwin"; document.body.appendChild(el); }
+  el.style.cssText = "position:fixed;inset:0;z-index:160;display:flex;align-items:center;justify-content:center;background:rgba(6,7,8,.66);padding:14px;box-sizing:border-box";
+  const holz = lagerBestand("holz"), stein = lagerBestand("stein");
+  const zeilen = BAU_LISTE.map((b) => {
+    const ok = kostenOk(b);
+    return `<button data-baut="${ok ? b.typ : ''}" style="display:flex;align-items:center;gap:10px;text-align:left;padding:9px 11px;border-radius:10px;border:1px solid ${ok ? "#3a2c1e" : "#2c2018"};background:#1e1610;cursor:${ok ? "pointer" : "not-allowed"};opacity:${ok ? 1 : .55}">
+      <span style="font-size:22px;flex:none">${b.emoji}</span>
+      <span style="flex:1;min-width:0"><span style="display:block;font-size:13.5px;font-weight:900;color:#f2e6cf">${b.name}</span><span style="display:block;font-size:11px;color:#8f8069;font-weight:700">${b.info}</span></span>
+      <span style="flex:none;font-size:12px;white-space:nowrap">${kostenBadges(b)}</span></button>`;
+  }).join("");
+  el.innerHTML = `<div style="width:min(420px,100%);box-sizing:border-box;display:flex;flex-direction:column;gap:8px;border:3px solid #0e0a07;border-radius:15px;background:linear-gradient(180deg,rgba(58,42,30,.98),rgba(28,20,16,.98));box-shadow:0 0 0 2px #4a3524,0 18px 44px rgba(0,0,0,.7);padding:16px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="width:34px;height:34px;flex:none;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 34%,#55402c,#2a1d13);border:2px solid #12100c;border-radius:9px;font-size:17px">🔨</div>
+        <div style="flex:1;min-width:0"><h1 style="font-family:'Jersey 15',sans-serif;font-weight:400;font-size:22px;color:#efc04a;margin:0;line-height:1">Bauen</h1><div style="font-size:11px;color:#b6a488;margin-top:2px">Verfügbar: 🪵 ${holz} Holz <span style="opacity:.5">·</span> 🪨 ${stein} Stein (Rucksack + Lager)</div></div>
+        <button data-baut="zu" style="flex:none;width:32px;height:32px;border-radius:8px;border:2px solid #7a3d10;background:linear-gradient(180deg,#4a3a26,#33281a);color:#efc04a;font-weight:900;font-size:14px;cursor:pointer">✕</button>
+      </div>
+      ${zeilen}
+      <div style="font-size:10.5px;color:#8f8069;font-weight:700;line-height:1.4;margin-top:2px">Die Welt ist Wildnis — dein Held sammelt 🪵 Holz (Bäume) und 🪨 Stein (Felsen), dann errichtet er Werkbänke. Öfen und Schmieden brauchen viel Stein. Ein Haus bringt einen Siedler; freie Siedler helfen beim Bauen und schaffen an Hütten automatisch Holz ins Lager.</div>
+    </div>`;
+  el.onclick = (e) => {
+    if (e.target === el) { schliesseBauMenu(); return; }
+    const b = e.target.closest("[data-baut]"); if (!b) return;
+    const t = b.dataset.baut;
+    if (t === "zu" || t === "") { if (t === "zu") schliesseBauMenu(); return; }
+    schliesseBauMenu(); welt.starteBauModus(t); bauHinweis(true);
+  };
+}
+window.addEventListener("keydown", (e) => { if ((bauMenuOffen || welt?.bauModus) && (e.key === "Escape" || e.key === "Esc")) { e.stopPropagation(); schliesseBauMenu(); if (welt) welt.bauModus = null; bauHinweis(false); } }, true);
+const bauBtn = document.createElement("button");
+bauBtn.id = "bauBtn"; bauBtn.title = "Bauen"; bauBtn.textContent = "🔨";
+bauBtn.style.cssText = "position:fixed;z-index:16;left:calc(10px + var(--sal,0px));bottom:calc(102px + var(--sab,0px));width:40px;height:40px;border-radius:50%;border:1px solid #4a3a26;background:rgba(12,11,8,.82);color:#e6bc52;font-size:19px;line-height:1;cursor:pointer;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,.5);display:" + (weltAktiv ? "flex" : "none");
+document.body.appendChild(bauBtn);
+bauBtn.addEventListener("click", oeffneBauMenu);
+// Kolonie-HUD (Lager Holz + Bevölkerung) unter dem Ortsnamen
+const kolonieHud = document.createElement("div");
+kolonieHud.id = "koloniehud";
+// Rechts NEBEN dem ☰-Menüknopf (der liegt auf 10..50px, z-index 20) — sonst verdeckt er das Holz.
+kolonieHud.style.cssText = "position:fixed;z-index:14;left:calc(58px + var(--sal,0px));top:calc(72px + var(--sat,0px));padding:5px 10px;border-radius:9px;border:1px solid #4a3a26;background:rgba(12,11,8,.7);color:#e6bc52;font-family:'Nunito',sans-serif;font-weight:800;font-size:12.5px;display:none;gap:8px;align-items:center;box-shadow:0 3px 10px rgba(0,0,0,.45)";
+document.body.appendChild(kolonieHud);
+
+const weltkarteEl = document.getElementById("weltkarte");
+const hinweisEl = document.querySelector(".hinweis");
+// macOS: Magic Mouse/Trackpad feuert staendig Wheel-Events -> Auto-Zoom. Dort per +/- steuern.
+const _ua = (typeof navigator !== "undefined" && navigator.userAgent) || "";
+const istMac = /Macintosh|Mac OS X/i.test(_ua);
+
+welt = new Spielwelt({
+  leinwand: cv,
+  minikarte: document.getElementById("minikarte"),
+  weltLeinwand: document.getElementById("weltLeinwand"),
+  laufTempo: 4.8,
+  radZoom: !istMac,
+  zustand: gespeichert?.welt,
+  onBeute: weltBeute,
+  onBestand: weltBestand,
+  onVerbrauch: weltVerbrauch,
+  onKoehler: (info) => zeigeKoehlerDialog(info),
+  onFeuer: () => oeffneFeuer(),
+  onGesperrt: (id) => { oeffneSperrDialog(id); welt.pausiert = true; },
+  onGebaut: (ok, typ, txt) => {
+    if (ok) { log(`🔨 Baustelle „${txt}" abgesteckt — geh hin und bau sie (oder freie Arbeiter helfen).`, "auf"); speichern(); }
+    else log(`⚒ Bau nicht möglich: ${txt}`);
+    bauHinweis(false); zeichnePanel();
+  },
+  onArbeit: (job) => {
+    const def = ARBEITER_XP[job]; if (!def) return;
+    const xp = Math.max(1, Math.round(def.basis * ARBEITER_ANTEIL));   // z. B. 15 -> 5 (1/3)
+    const e = erfahrungGeben(spieler, def.skill, xp);
+    if (e.aufgestiegen) log(`⬆ ${skillName(def.skill)} ist jetzt Stufe ${e.level_nachher}! (deine Arbeiter helfen mit)`, "auf");
+    zeichnePanel();
+  },
+  onMeldung: (txt) => {
+    if (!hinweisEl) return;
+    hinweisEl.textContent = txt; hinweisEl.style.color = "#e6bc52"; hinweisEl.style.fontWeight = "800";
+    clearTimeout(hinweisEl._t); hinweisEl._t = setTimeout(() => { hinweisEl.textContent = ""; }, 2400);
+  },
+  onKarte: (an) => { if (weltkarteEl) weltkarteEl.classList.toggle("an", an); welt.pausiert = an || !document.getElementById("schmelzofen").hidden || !document.getElementById("schmiede").hidden; },
+  onMenu: (art) => {
+    if (art === "schmiede") { oeffneSchmiede(); welt.pausiert = true; }
+    else if (art === "schmelze") { oeffneSchmelzofen(); welt.pausiert = true; }
+    else if (art === "haendler") { oeffneHaendler(); welt.pausiert = true; }
+    else if (art === "werkstatt") { oeffneWerkstatt(); welt.pausiert = true; }
+    else { if (ofen) schliesseSchmelzofen(); if (schmiede) schliesseSchmiede(); if (haendlerOffen) schliesseHaendler(); if (werkstattOffen) schliesseWerkstatt(); welt.pausiert = welt.karteAn; }
+  },
+  onHud: (d) => {
+    const on = document.getElementById("ortsname"); if (on) on.textContent = d.gebiet;
+    if (subEl) { const zeit = d.tageszeit || d.gebietArt || ""; subEl.textContent = "Skaldenfeld" + (zeit ? " · " + zeit : ""); }
+    // Leben/Kraft-Leiste (1:1 Prototyp; auf Handy Kurzform)
+    const maxL = d.maxLeben || 40;
+    const handy = window.innerWidth < 720;
+    const lb = document.getElementById("lebenBar"); if (lb) lb.style.width = Math.round((d.leben || 0) / maxL * 100) + "%";
+    const lw = document.getElementById("lebenWert"); if (lw) lw.textContent = handy ? String(d.leben || 0) : (d.leben || 0) + " / " + maxL;
+    const kb = document.getElementById("kraftBar"); if (kb) kb.style.width = Math.max(0, Math.min(100, d.kraft || 0)) + "%";
+    const kw = document.getElementById("kraftWert"); if (kw) kw.textContent = handy ? String(d.kraft || 0) : (d.kraft || 0) + " / 100";
+    const kn = document.getElementById("kraftName"); if (kn) kn.textContent = handy ? "Þrek" : "Þrek · Kraft";
+    localStorage.setItem(ZOOM_SPEICHER, welt.kam.zoom.toFixed(3));
+    // Pause solange nicht angemeldet, ein Menue/Dialog oder die Weltkarte offen ist (faengt auch das Schliessen per X ab).
+    welt.pausiert = !weltAktiv || welt.karteAn || koehlerOffen || haendlerOffen || feuerOffen || werkstattOffen || feedbackOffen || sperrOffen || bauMenuOffen || !document.getElementById("schmelzofen").hidden || !document.getElementById("schmiede").hidden;
+    if (weltAktiv) pruefeStory(performance.now());
+    const kh = document.getElementById("koloniehud");
+    if (kh && d.kolonie) {
+      if (d.kolonie.bevoelkerung > 0 || (welt.bauten && welt.bauten.length)) {
+        kh.style.display = "flex";
+        const voll = d.kolonie.lager >= d.kolonie.kapazitaet;
+        kh.innerHTML = `🪵 ${d.kolonie.holz} <span style="opacity:.5">·</span> 🪨 ${d.kolonie.stein || 0} <span style="opacity:.5">·</span> <span style="color:${voll ? "#e0574a" : "#e6bc52"}">📦 ${d.kolonie.lager}/${d.kolonie.kapazitaet}</span> <span style="opacity:.5">·</span> 👥 ${d.kolonie.bevoelkerung}`;
+      }
+      else kh.style.display = "none";
+    }
+    if (welt.karteAn) weltkarteListen(d);
+  },
+});
+welt.kam.zoom = zoom;   // gemerkten Zoom uebernehmen
+welt.pausiert = !weltAktiv;   // bis zur Anmeldung ruht die Eingabe
+
+// Weltkarten-Listen (entdeckte Orte + Auftraege) fuellen.
+function weltkarteListen(d) {
+  const ol = document.getElementById("wk-orte");
+  if (ol) ol.innerHTML = d.orte.map((o) =>
+    `<button class="ort" data-reise="${o.entdeckt ? o.id : ""}"><span class="p" style="background:${o.entdeckt ? o.farbe : "#2c2418"}"></span><span><span class="n" style="color:${o.entdeckt ? "#f0e7d6" : "#5c5347"}">${o.entdeckt ? o.name : "Unerforscht"}</span><span class="a">${o.entdeckt ? o.art : "erst betreten, dann reisebar"}</span></span></button>`).join("");
+  const ql = document.getElementById("wk-quests");
+  if (ql) ql.innerHTML = d.quests.map((q) =>
+    `<button class="qb" data-quest="${q.id}"><span class="t">${q.titel}</span><span class="x">${q.text}</span></button>`).join("");
+}
+document.getElementById("zoomEin")?.addEventListener("click", () => welt.zoomen(1.18));
+document.getElementById("zoomAus")?.addEventListener("click", () => welt.zoomen(1 / 1.18));
+document.getElementById("weltkartebtn")?.addEventListener("click", () => welt.toggleKarte());
+// Klick auf die Minikarte -> Spieler läuft zur angetippten Stelle.
+document.getElementById("minikarte")?.addEventListener("click", (e) => {
+  if (!welt) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const px = (e.clientX - r.left) / r.width * 300;    // 300 = interne Canvasgröße
+  const py = (e.clientY - r.top) / r.height * 300;
+  welt.miniGeheZu(px, py);
+});
+document.getElementById("weltkarteZu")?.addEventListener("click", () => welt.schliesseKarte());
+document.getElementById("weltLeinwand")?.addEventListener("click", (e) => welt.weltKlick(e));
+document.getElementById("wkZoomEin")?.addEventListener("click", () => welt.karteZoomEin());
+document.getElementById("wkZoomAus")?.addEventListener("click", () => welt.karteZoomAus());
+document.getElementById("wkZoomAll")?.addEventListener("click", () => welt.karteZoomWeg());
+document.getElementById("wk-orte")?.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-reise]"); if (b && b.dataset.reise) welt.reise(b.dataset.reise);
+});
+document.getElementById("wk-quests")?.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-quest]"); if (b) welt.waehleQuest(b.dataset.quest);
+});
+// Zustand regelmaessig sichern (Position/entdeckte Gebiete ueberleben den Reload).
+const _weltSpeicher = setInterval(() => { if (welt) speichern(); }, 8000);
+if (_weltSpeicher && typeof _weltSpeicher.unref === "function") _weltSpeicher.unref();
+
+// Laufzeit-Wächter: erkennt Fehler + Zustandsverletzungen sofort beim Spielen und
+// meldet sie an das Dev-Log (logs/laufzeitfehler.log) sowie ans Käfer-Abzeichen (Test).
+const STAPELBAR = new Set(Object.keys(gegenstaende).filter((id) => gegenstaende[id] && gegenstaende[id].stapelbar));
+starteWachter({
+  test: istTest,
+  schnappschuss: () => {
+    if (!welt || !weltAktiv) return null;
+    const hx = Math.round(welt.held.x), hy = Math.round(welt.held.y);
+    return {
+      inventar: spieler.inventar,
+      kapazitaet: BEUTEL_KAP,
+      stapelbar: STAPELBAR,
+      leben: welt.heldLeben, maxLeben: welt.heldMax,
+      kraft: welt.kraft, maxKraft: 100,
+      tileGueltig: welt.pausiert ? true : welt.begehbar(hx, hy),
+    };
+  },
+});
+
+welt.start();
+renderStory();   // Saga-Reiter: aktuelles Kapitel/Ziel anzeigen
+// Auto-Login (Test/„angemeldet bleiben"): Intro ggf. gleich nach dem Start zeigen.
+if (weltAktiv) evtlIntro();

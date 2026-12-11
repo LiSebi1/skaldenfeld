@@ -8,8 +8,10 @@ const wurzel = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 const ctxStub = new Proxy({}, {
   get: (_t, k) => {
-    if (["width", "height", "font", "fillStyle", "strokeStyle", "globalAlpha", "lineWidth", "textAlign", "textBaseline"].includes(k)) return 0;
+    if (["width", "height", "font", "fillStyle", "strokeStyle", "globalAlpha", "lineWidth", "textAlign", "textBaseline", "imageSmoothingEnabled", "imageSmoothingQuality", "globalCompositeOperation"].includes(k)) return 0;
     if (k === "createLinearGradient" || k === "createRadialGradient") return () => ({ addColorStop() {} });
+    if (k === "createImageData" || k === "getImageData") return () => ({ data: [] });
+    if (k === "measureText") return () => ({ width: 0 });
     return () => {};
   },
   set: () => true,
@@ -40,7 +42,8 @@ globalThis.performance = { now: () => 0 };
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.confirm = () => false;
 let rafDone = false;
-globalThis.requestAnimationFrame = (cb) => { if (!rafDone) { rafDone = true; cb(16); } };
+// t = 1000 > Stat-Intervall (350ms), damit onHud einmal feuert (Welt-HUD-Verdrahtung).
+globalThis.requestAnimationFrame = (cb) => { if (!rafDone) { rafDone = true; cb(1000); } };
 globalThis.fetch = async (p) => {
   const pfad = join(wurzel, p.replace(/^\.\//, ""));
   const text = readFileSync(pfad, "utf8");

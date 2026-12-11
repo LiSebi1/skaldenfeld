@@ -22,6 +22,9 @@ export class SpielerDaten {
     // silber: Währung; tagesauftraege: { tag: "2026-8-29", liste: [...] }
     this.silber = 0;
     this.tagesauftraege = { tag: null, liste: [] };
+    // fortschritt: Langzeit-Zähler für Freischaltungen (z.B. Gebiete):
+    // { besiegt: { frostkriecher: 12 }, auftraege: 4 }
+    this.fortschritt = { besiegt: {}, auftraege: 0, story: 0 };
   }
 
   // Aktuelles Level eines Skills (aus der Erfahrung abgeleitet).
@@ -47,6 +50,7 @@ export class SpielerDaten {
       knoten: this.knoten,
       silber: this.silber,
       tagesauftraege: this.tagesauftraege,
+      fortschritt: this.fortschritt,
     };
   }
 
@@ -61,6 +65,10 @@ export class SpielerDaten {
     s.knoten = obj.knoten ?? {};
     s.silber = obj.silber ?? 0;
     s.tagesauftraege = obj.tagesauftraege ?? { tag: null, liste: [] };
+    s.fortschritt = obj.fortschritt ?? { besiegt: {}, auftraege: 0 };
+    if (!s.fortschritt.besiegt) s.fortschritt.besiegt = {};
+    if (typeof s.fortschritt.auftraege !== "number") s.fortschritt.auftraege = 0;
+    if (typeof s.fortschritt.story !== "number") s.fortschritt.story = 0;
     return s;
   }
 }

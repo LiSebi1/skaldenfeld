@@ -1,0 +1,202 @@
+# Skaldenfeld – Konzept Strategie-Umbau (Stand 11.12.2026)
+
+Neue Richtung: **Aufbau- und Eroberungsspiel im Stil von Stronghold + Northgard**,
+nordisches Setting, Kampagne aus **Heerfahrten** (Kriegszügen). Hauptsächlich
+Einzelspieler, später asynchroner Mehrspieler. Löst die offene Welt mit
+steuerbarem Helden ab.
+
+> Rechtlich: Mechaniken dürfen ähnlich sein, Namen/Grafik/Texte nicht.
+> Keine Begriffe aus Northgard/Stronghold übernehmen (siehe Briefing Kap. 9).
+
+---
+
+## 1. Entscheidungen
+
+| Thema | Entscheidung |
+|---|---|
+| Genre | Stronghold + Northgard: Gebiete erobern, Wirtschaft, Einheiten |
+| Welt | **Keine offene Welt** – jede Mission ist eine Karte aus einzelnen Gebieten |
+| Gebäude | **Feste Bauplätze** je Gebiet (antippen → bauen) |
+| Ansicht | **Eine Karte mit Zoom** (weit = Gebietsübersicht, nah = Gebäude/Einheiten) |
+| Kampf | **Echtzeit mit Pause** |
+| Held | **Wie Northgard:** Anführer-Einheit „Jarl“, wird ausgewählt und befehligt wie andere Einheiten |
+| Setting | **Nordisch**, Kriegszüge heißen „Heerfahrten“, Story „Glut unter dem Frost“ bleibt |
+| Grafik | Sehr kompakt: im Code gezeichnet (Canvas), kaum Bilddateien, läuft auf schwachen Geräten |
+| Feedback | Spieler melden Fehler/Features/Story-Ideen → Tickets → Sebastian gibt frei → Claude setzt um |
+| Mehrspieler | Später, **asynchron**: gespeicherte Spieler-Festungen werden von der KI verteidigt |
+| Bezahlung | **Einmalkauf** + **Premium-Abo**; je Heerfahrt Standard- und Erweitert-Variante |
+| Premium im MP | **Nur Optik.** Spielvorteile (z. B. schnellere Produktion) nur im Einzelspieler |
+
+---
+
+## 2. Spielaufbau
+
+```
+Kampagne „Glut unter dem Frost“
+ └─ Heerfahrt (= Akt, z. B. „Espenhain“)       ← Standard / Erweitert (Premium)
+     └─ Mission (eine Karte, 6–15 Gebiete)
+         └─ Gebiet (Thema, Ressourcen, Bauplätze, Bonus, Eroberungsbedingung)
+             └─ Bauplatz → Gebäude → Arbeiter/Einheiten
+```
+
+- Jede Mission startet mit **einem eigenen Gebiet**. Rest: neutral, Gegner oder gesperrt.
+- Ziel einer Mission: z. B. „Erobere den Erzberg“, „Halte 10 Minuten gegen den Frost“,
+  „Schmiede 5 Glutstahlklingen“, „Besiege den Gegner-Jarl“.
+- Mission geschafft → **Story geht weiter** + **Freischaltungen** (bleiben dauerhaft):
+  neue Ressource, neues Gebäude, neue Einheit, neues Gebietsthema, neue Heerfahrt.
+
+### Gebiet (Daten-Beispiel)
+
+```json
+{
+  "id": "steinbruch_grauklamm",
+  "name": "Grauer Bruch",
+  "thema": "steinbruch",
+  "ressourcen": { "stein": 400, "eisenerz": 120 },
+  "bauplaetze": 4,
+  "erlaubt": ["steinmetz", "mine", "wachturm", "lager"],
+  "bonus": { "stein_ertrag": 0.2 },
+  "eroberung": { "art": "waechter", "gegner": ["hoehlenwicht", "hoehlenwicht"] },
+  "nachbarn": ["espenwald", "frostpass"]
+}
+```
+
+Gebietsthemen (Start): Wald, Weideland, Steinbruch, Erzberg, Fischküste,
+Heiliger Hain, Moor, Glutspalte (Story-Freischaltung).
+
+### Eroberung
+1. Gebiet ist **neutral mit Wächtern** → Einheiten schicken, Wächter besiegen.
+2. Gebiet **besetzen** kostet Nahrung oder Silber (steigt mit Anzahl Gebiete).
+3. Gegner-Gebiete: erst Verteidiger + Wachturm besiegen, dann übernehmen.
+4. Story-Gebiete: nur mit erfülltem Story-Schritt (wie heute das Gluttal-Siegel).
+
+### Mission (Daten-Beispiel)
+
+```json
+{
+  "id": "h1_m2_erste_esse",
+  "heerfahrt": "espenhain",
+  "titel": "Entfache die Esse",
+  "karte": "espenhain_tal",
+  "start": { "gebiet": "espenwald", "einheiten": { "jarl": 1, "siedler": 3 } },
+  "ziele": [{ "art": "erobern", "gebiet": "erzberg_ost" }, { "art": "herstellen", "id": "kupferdolch", "menge": 3 }],
+  "freischaltung": ["gebaeude:schmiede", "einheit:axtkrieger", "ressource:kupfererz"],
+  "erweitert": { "karte": "espenhain_tal_gross", "extra_ziel": "...", "optik": "winterpracht" }
+}
+```
+
+---
+
+## 3. Kernsysteme
+
+**Wirtschaft:** Holz, Stein, Nahrung, Erz → Barren (Schmelzen) → Waffen (Schmiede),
+Silber als Währung. Ressourcen kommen nur aus Gebieten mit passendem Thema.
+**Nahrung begrenzt die Bevölkerung.** Bestehende Ketten (Köhlerei, Schmelzofen,
+Schmiede) bleiben als Gebäude erhalten.
+
+**Bevölkerung:** Siedler kommen über Häuser. Siedler werden Gebäuden zugeteilt
+(Arbeiter) oder zu Kriegern ausgebildet. Keine Einzelsteuerung der Arbeiter.
+
+**Einheiten (Start):** Jarl (Anführer, einzigartig, stärker, kehrt nach Niederlage
+zurück), Siedler/Arbeiter, Axtkrieger, Speerwache, Bogenschütze. Weitere über
+Freischaltungen.
+
+**Kampf (Echtzeit + Pause):** Einheiten auswählen → Ziel antippen. Pause-Taste
+für Befehle auf dem Handy. Kämpfe werden in der Logik berechnet (rein, testbar),
+die Darstellung zeigt sie nur an.
+
+**Optional später:** Jahreszeiten/Winter als nordisches Element (Nahrung knapp,
+Frost als Story-Gegner) – passt zur Story „Glut unter dem Frost“.
+
+---
+
+## 4. Spieler-Feedback → Tickets → Claude
+
+1. **Im Spiel:** 💡-Knopf (gibt es schon) erweitern: Art = Fehler / Feature /
+   Story-Idee, Text, optional Bildschirmfoto; Spielstand, Mission, Gerät automatisch.
+2. **Ticket-Übersicht (Hintergrund):** Liste, Filter, Status
+   *neu → gesichtet → freigegeben → in Arbeit → erledigt / verworfen*.
+   Doppelte zusammenlegen, Stimmen zählen („3 Spieler wollen das“).
+3. **Freigabe durch Sebastian:** kurze eigene Formulierung des Auftrags.
+4. **„An Claude geben“:** übergibt **nur den freigegebenen Auftrag** (nicht den
+   rohen Spielertext) an eine Claude-Sitzung, die im Repo umsetzt und testet.
+5. **Rückmeldung:** erledigte Tickets erscheinen im Spiel („Dein Vorschlag ist drin“).
+
+**Sicherheit:** Spielertext ist fremder Inhalt und kann versteckte Anweisungen
+enthalten. Er darf nie ungeprüft als Befehl an Claude gehen.
+Prüfen: ob das bestehende Linecker-To-Dos-Ticketsystem genutzt werden kann
+statt eines eigenen.
+
+Weil Missionen und Gebiete reine Daten sind, lassen sich Story-Ideen der Spieler
+meist **ohne Code-Änderung** als neue Mission/Heerfahrt umsetzen.
+
+---
+
+## 5. Asynchroner Mehrspieler (später)
+
+- Spieler speichert seine **Festung** (Gebiete, Gebäude, Verteidiger, Verhaltensregeln)
+  als Schnappschuss auf dem Server.
+- Andere greifen diese Festung an; die **KI verteidigt** nach diesen Regeln.
+- Punkte/Rangliste für Angriff und Verteidigung; Benachrichtigung „Deine Festung
+  wurde angegriffen“ + Wiederholung ansehen.
+- **Gegen Schummeln:** Die Kampflogik ist reines, deterministisches JavaScript →
+  der Server rechnet den Kampf mit gleichen Eingaben nach.
+- Premium wirkt hier **nur optisch**.
+- Einzelspieler bleibt offline spielbar (local-first, siehe frühere Vision).
+
+---
+
+## 6. Bezahlung
+
+- **Einmalkauf:** Grundspiel mit allen Standard-Heerfahrten.
+- **Premium-Abo (monatlich):** je Heerfahrt die **Erweitert-Variante** (größere Karte,
+  Zusatzziele, eigene Optik), im Einzelspieler auch Komfort wie schnellere Produktion;
+  Kosmetik (Wappen, Festungsoptik).
+- **Nicht:** Lootboxen, Zufallskäufe, Bettel-Mechaniken (EU-Regeln, Minderjährige).
+- **Voraussetzung:** echter Server + Zahlungsanbieter + Konten mit Server-Anmeldung
+  (heute läuft alles lokal / über Tailscale auf Sebastians PC – reicht dafür nicht).
+- Vor Verkauf prüfen: Widerrufsrecht digitale Inhalte, App-Store-Gebühren, Namensrecht.
+
+---
+
+## 7. Technik
+
+- Bleibt: Web-nativ (HTML + Canvas + ES-Module), Logik/Darstellung getrennt,
+  Daten als JSON, ein serialisierbarer Spielstand, Tests mit `npm test`, alle Geräte.
+- **Wiederverwendbar:** Iso-Kachel-Renderer, Wegfindung (A*), Siedler-Job-Logik,
+  Bauen/Lager, Rezepte (Schmelzen/Schmieden), Story-Gerüst (`story.js`), Konten,
+  Fehler-Wächter, 💡-Feedback, Intro.
+- **Fällt weg / wird umgebaut:** offene begehbare Welt + Wildnis-„überall bauen“,
+  direkt gesteuerter Held, rundenbasierter Kampf, Beutel/Skill-RPG-Teile
+  (Skills können als Freischalt-/Forschungsbaum weiterleben – offen).
+- **Schwache Geräte:** Obergrenze Einheiten je Mission, einfache Einheiten-Zeichnung,
+  Sparstufe Grafik, Gebiete fern gezoomt vereinfacht zeichnen.
+
+---
+
+## 8. Etappen
+
+| # | Etappe | Ergebnis |
+|---|---|---|
+| 0 | **Sichern** | Aktuellen Stand committen (seit 30.08. ungesichert), GitHub-Repo anlegen |
+| 1 | **Gebietskarte + Zoom** | Karte in Gebiete geteilt, Grenzen, Bauplätze, Gebiet-JSON, Zoom weit/nah |
+| 2 | **Wirtschaft** | Gebäude auf Bauplätzen, Arbeiter zuteilen, Ressourcen je Gebiet, Nahrung/Bevölkerung |
+| 3 | **Einheiten + Echtzeitkampf** | Jarl, Krieger, Auswahl/Befehle, Pause, Eroberung von Gebieten |
+| 4 | **Missionen + Kampagne** | Missions-JSON, Ziele, Freischaltungen, Heerfahrt 1 „Espenhain“ (3 Missionen) |
+| 5 | **Feedback-Tickets** | Erweiterter 💡-Melder, Ticket-Übersicht, Freigabe, Übergabe an Claude |
+| 6 | **Server, Kauf, Premium** | Konten am Server, Einmalkauf, Abo, Standard/Erweitert-Varianten |
+| 7 | **Asynchroner Mehrspieler** | Festungs-Schnappschuss, KI-Verteidigung, Rangliste, Nachrechnen |
+
+Etappe 5 kann vorgezogen werden, sobald Tester die neue Version spielen.
+
+## 9. Entschieden am 11.12.2026 (Nachtrag)
+
+- **Winter:** ja, aber erst in späteren Missionen (als Freischaltung/Story-Element).
+- **Kein Tag-/Nacht-Wechsel.**
+- **Ticketsystem:** eigenes, im Skaldenfeld-Projekt.
+- **Gegner-KI:** beides – rivalisierende Jarle **und** Frost-Kreaturen.
+
+## 10. Offene Punkte
+
+- Skills: als Forschungs-/Freischaltbaum behalten oder streichen? (Erklärung an Sebastian gegeben)
+- Preise (Einmalkauf, Abo) und Zahlungsanbieter.

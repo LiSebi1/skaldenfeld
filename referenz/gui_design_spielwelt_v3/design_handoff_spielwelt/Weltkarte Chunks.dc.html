@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="crossorigin" />
+<link href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet" />
+<style>
+  body { margin: 0; background: #0d0b09; }
+  a { color: #e6bc52; }
+  a:hover { color: #f0c463; }
+</style>
+</helmet>
+<div style="min-height:100vh;padding:18px 20px 46px;display:flex;flex-direction:column;align-items:center;gap:16px;font-family:'Nunito',sans-serif;color:#f0e7d6;background:radial-gradient(130% 95% at 50% -12%, #2f4553 0%, #1d1a16 44%, #0d0b09 100%);-webkit-font-smoothing:antialiased">
+
+  <div style="width:100%;max-width:1520px;display:flex;flex-direction:column;gap:18px">
+
+    <div style="width:100%;background:linear-gradient(180deg,#31261f,#221b17 8%,#161311);border:3px solid #0b0908;border-radius:16px;box-shadow:0 0 0 2px #3a4d57, 0 20px 50px rgba(0,0,0,.65), inset 0 2px 0 rgba(180,210,230,.12);overflow:hidden">
+
+      <div style="display:flex;align-items:center;gap:13px;padding:14px 18px;background:linear-gradient(180deg,#2b3a42,#1a1512);border-bottom:2px solid #0b0908">
+        <div style="width:38px;height:38px;flex:none;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 32%, #3d4f58, #1c1611);border:2px solid #100d0b;border-radius:9px">
+          <svg width="21" height="21" viewBox="-12 -12 24 24"><path d="M-10 0 L0 -6 L10 0 L0 6 Z" fill="#6d7a44" stroke="#0b0908" stroke-width="1.4" /><path d="M-10 0 L0 -6 L10 0 L0 6 Z" transform="translate(0,-6)" fill="#e6bc52" opacity=".55" /></svg>
+        </div>
+        <div style="flex:1;min-width:0">
+          <h1 style="font-family:'Jersey 15',sans-serif;font-size:29px;font-weight:400;color:#e6bc52;text-shadow:0 2px 0 #12100b;line-height:1;margin:0">Weltkarte · Espenhain</h1>
+          <div style="font-size:11.5px;color:#a99a82;margin-top:3px">{{ weltZeile }}</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+          <div style="display:flex;align-items:center;gap:6px;padding:6px 11px;background:rgba(230,188,82,.10);border:1px solid #4a3a26;border-radius:999px;font-size:11px;font-weight:800;color:#e6bc52"><span style="width:8px;height:8px;border-radius:50%;background:#c8702f"></span>{{ beuteErz }}</div>
+          <div style="display:flex;align-items:center;gap:6px;padding:6px 11px;background:rgba(127,180,212,.10);border:1px solid #2c4a5e;border-radius:999px;font-size:11px;font-weight:800;color:#7fb4d4"><span style="width:8px;height:8px;border-radius:50%;background:#5c8f49"></span>{{ beuteHolz }}</div>
+        </div>
+      </div>
+
+      <div style="padding:10px;background:#0a0908">
+        <div style="position:relative;height:min(64vh,600px);border-radius:12px;overflow:hidden;background:#0b0f11;box-shadow:inset 0 0 0 1px #232a2e">
+          <canvas ref="{{ leinwand }}" style="width:100%;height:100%;display:block;cursor:crosshair;touch-action:none"></canvas>
+
+          <div style="position:absolute;top:10px;left:10px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none">
+            <div style="padding:6px 11px;border-radius:9px;border:1px solid #4a3a26;background:rgba(12,11,8,.82);font-family:'Jersey 15',sans-serif;font-size:18px;line-height:1;color:#e6bc52">{{ regionName }}</div>
+            <div style="display:flex;align-items:center;padding:0 10px;height:30px;border-radius:9px;border:1px solid #33291c;background:rgba(12,11,8,.72);font-size:10.5px;font-weight:800;letter-spacing:.05em;color:#a99a82">{{ kachelName }}</div>
+          </div>
+
+          <div style="position:absolute;top:10px;right:10px;z-index:5;display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:340px">
+            <sc-for list="{{ schalter }}" as="s" hint-placeholder-count="4">
+              <button onClick="{{ s.umschalten }}" style="padding:6px 11px;border-radius:999px;border:1px solid {{ s.rand }};cursor:pointer;font-family:'Nunito',sans-serif;font-size:10.5px;font-weight:900;letter-spacing:.04em;background:{{ s.bg }};color:{{ s.farbe }}">{{ s.name }}</button>
+            </sc-for>
+          </div>
+
+          <div style="position:absolute;left:10px;bottom:10px;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 224px)">
+            <button onClick="{{ zoomAus }}" style="width:30px;height:30px;border-radius:8px;border:1px solid #4a3a26;background:rgba(18,16,11,.82);color:#e6bc52;font-family:'Jersey 15',sans-serif;font-size:20px;line-height:1;cursor:pointer" style-hover="background:rgba(230,188,82,.18)">–</button>
+            <button onClick="{{ zoomEin }}" style="width:30px;height:30px;border-radius:8px;border:1px solid #4a3a26;background:rgba(18,16,11,.82);color:#e6bc52;font-family:'Jersey 15',sans-serif;font-size:20px;line-height:1;cursor:pointer" style-hover="background:rgba(230,188,82,.18)">+</button>
+            <button onClick="{{ zumHelden }}" style="height:30px;padding:0 12px;border-radius:8px;border:1px solid #4a3a26;background:rgba(18,16,11,.82);color:#e6bc52;font-family:'Nunito',sans-serif;font-size:10.5px;font-weight:900;letter-spacing:.05em;cursor:pointer" style-hover="background:rgba(230,188,82,.18)">Zum Helden</button>
+            <div style="display:flex;align-items:center;padding:0 10px;height:30px;border-radius:8px;border:1px solid #33291c;background:rgba(18,16,11,.72);color:#a99a82;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase">klicken = gehen · shift = wegmarke · wasd · rechte maus = schieben</div>
+          </div>
+
+          <div style="position:absolute;left:0;right:0;bottom:52px;display:flex;justify-content:center;pointer-events:none">
+            <sc-if value="{{ meldungAn }}" hint-placeholder-val="{{ false }}">
+              <div style="padding:7px 14px;border-radius:999px;border:1px solid #4a3a26;background:rgba(12,11,8,.9);font-size:11.5px;font-weight:900;color:#e6bc52;box-shadow:0 8px 24px rgba(0,0,0,.5)">{{ meldung }}</div>
+            </sc-if>
+          </div>
+
+          <div style="position:absolute;right:10px;bottom:10px;z-index:2;width:196px;max-height:calc(100% - 62px);padding:9px 10px 10px;border-radius:10px;border:1px solid #4a3a26;background:rgba(12,11,8,.88);box-shadow:0 8px 24px rgba(0,0,0,.55)">
+            <sc-if value="{{ miniAn }}" hint-placeholder-val="{{ true }}">
+              <canvas ref="{{ minikarte }}" style="width:132px;height:132px;max-width:100%;display:block;margin:0 auto;border-radius:7px;background:#0c1310;border:1px solid #232a2e;cursor:crosshair" onClick="{{ miniKlick }}"></canvas>
+            </sc-if>
+            <div style="display:flex;flex-direction:column;gap:3px;margin-top:8px">
+              <sc-for list="{{ statsListe }}" as="z" hint-placeholder-count="5">
+                <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+                  <span style="font-size:9.5px;font-weight:800;letter-spacing:.05em;color:#7d7263;text-transform:uppercase">{{ z.name }}</span>
+                  <span style="font-size:11px;font-weight:900;color:{{ z.farbe }};white-space:nowrap">{{ z.wert }}</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:0 12px 10px">
+        <span style="font-size:9.5px;font-weight:800;letter-spacing:.06em;color:#7d7263;text-transform:uppercase">In der Nähe</span>
+        <sc-for list="{{ knotenListe }}" as="k" hint-placeholder-count="4">
+          <button onClick="{{ k.hin }}" style="display:flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;border:1px solid #3a2c1e;background:rgba(255,255,255,.02);cursor:pointer;font-family:'Nunito',sans-serif" style-hover="border-color:#6b5636;background:rgba(230,188,82,.08)">
+            <span style="width:8px;height:8px;flex:none;border-radius:50%;background:{{ k.farbe }}"></span>
+            <span style="font-size:11px;font-weight:900;color:#f0e7d6">{{ k.name }}</span>
+            <span style="font-size:10px;font-weight:800;color:#7d7263">{{ k.dist }}</span>
+          </button>
+        </sc-for>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:0 12px 14px">
+        <span style="font-size:9.5px;font-weight:800;letter-spacing:.06em;color:#7d7263;text-transform:uppercase">Reiseziel</span>
+        <sc-for list="{{ orte }}" as="o" hint-placeholder-count="4">
+          <button onClick="{{ o.springen }}" style="display:flex;align-items:center;gap:8px;padding:8px 13px;border-radius:10px;border:1px solid #3a2c1e;background:rgba(255,255,255,.02);cursor:pointer;font-family:'Nunito',sans-serif" style-hover="border-color:#6b5636;background:rgba(230,188,82,.08)">
+            <span style="width:9px;height:9px;flex:none;border-radius:50%;background:{{ o.farbe }}"></span>
+            <span style="font-size:11.5px;font-weight:900;color:#f0e7d6">{{ o.name }}</span>
+            <span style="font-size:10px;font-weight:800;color:#7d7263">{{ o.region }}</span>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px">
+      <sc-for list="{{ bausteine }}" as="b" hint-placeholder-count="4">
+        <div style="padding:14px 15px 15px;border-radius:13px;border:2px solid #0b0908;background:linear-gradient(180deg,#241d18,#171310);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)">
+          <div style="display:flex;align-items:center;gap:9px;margin-bottom:7px">
+            <span style="width:24px;height:24px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:7px;background:rgba(230,188,82,.12);border:1px solid #4a3a26;font-family:'Jersey 15',sans-serif;font-size:15px;line-height:1;color:#e6bc52">{{ b.nr }}</span>
+            <span style="font-family:'Jersey 15',sans-serif;font-size:19px;line-height:1;color:#f0e7d6">{{ b.titel }}</span>
+          </div>
+          <div style="font-size:11.5px;line-height:1.5;color:#a99a82;text-wrap:pretty">{{ b.text }}</div>
+          <div style="margin-top:8px;padding-top:8px;border-top:1px solid #2c2418;font-size:10.5px;font-weight:800;color:#e6bc52">{{ b.zahl }}</div>
+        </div>
+      </sc-for>
+    </div>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;weltRegionen&quot;:{&quot;editor&quot;:&quot;range&quot;,&quot;min&quot;:8,&quot;max&quot;:64,&quot;step&quot;:8,&quot;default&quot;:32,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Welt&quot;},&quot;ladeRadius&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;min&quot;:1,&quot;max&quot;:3,&quot;default&quot;:1,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Welt&quot;},&quot;laufTempo&quot;:{&quot;editor&quot;:&quot;range&quot;,&quot;min&quot;:2,&quot;max&quot;:10,&quot;step&quot;:0.5,&quot;default&quot;:4.5,&quot;unit&quot;:&quot; Ka/s&quot;,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Held&quot;},&quot;kameraFolgt&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Held&quot;},&quot;regionsRaster&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Anzeige&quot;},&quot;chunkRaster&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Anzeige&quot;}}">
+const TW = 64, TH = 32, HW = 32, HH = 16;
+const REG = 64;            // Kacheln je Region (wie RuneScape)
+const CH = 8;              // Kacheln je Chunk (Backeinheit)
+const CHR = REG / CH;      // Chunks je Region
+const PADX = 16, PADO = 64, PADU = 20;
+const CW = CH * TW, CHH = CH * TH;
+const TAU = 6.2832;
+
+function h2(x, y, s) {
+  let h = (x * 374761393 + y * 668265263 + s * 1442695040) >>> 0;
+  h = (h ^ (h >>> 13)) >>> 0;
+  h = Math.imul(h, 1274126177) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function vn(x, y, s) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = h2(xi, yi, s), b = h2(xi + 1, yi, s), c = h2(xi, yi + 1, s), d = h2(xi + 1, yi + 1, s);
+  return (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v;
+}
+function fbm(x, y, s) {
+  return vn(x * 0.018, y * 0.018, s) * 0.58 + vn(x * 0.052, y * 0.052, s + 11) * 0.28 + vn(x * 0.13, y * 0.13, s + 23) * 0.14;
+}
+
+// 0 Gras · 1 Wald · 2 Fels · 3 Wasser · 4 Weg
+function terrainAt(wx, wy) {
+  const h = fbm(wx, wy, 1);
+  if (h < 0.325) return 3;
+  if (h > 0.685) return 2;
+  const sx = Math.abs((wx % REG) - 32), sy = Math.abs((wy % REG) - 32);
+  if ((sx < 1.5 || sy < 1.5) && h >= 0.36) return 4;
+  return fbm(wx, wy, 7) > 0.545 ? 1 : 0;
+}
+
+// Ressourcenknoten: rein aus den gleichen Hashes wie die gebackenen Sprites abgeleitet,
+// damit Bild und Interaktion garantiert übereinstimmen.
+const ERZE = [
+  { s: "kupfer", name: "Kupferader", farbe: "#c8702f", ertrag: "Kupfererz" },
+  { s: "eisen", name: "Eisenader", farbe: "#9aa3ab", ertrag: "Eisenerz" },
+  { s: "silber", name: "Silberader", farbe: "#dfe9ec", ertrag: "Silbererz" }
+];
+function knotenAt(wx, wy, typ) {
+  const r1 = h2(wx, wy, 5);
+  if (typ === 2 && r1 > 0.5 && h2(wx, wy, 9) > 0.955) {
+    const e = h2(wx, wy, 41);
+    const erz = e < 0.5 ? ERZE[0] : e < 0.84 ? ERZE[1] : ERZE[2];
+    return { art: "erz", name: erz.name, farbe: erz.farbe, ertrag: erz.ertrag, hart: true };
+  }
+  if (typ === 1 && r1 > 0.34 && h2(wx, wy, 6) > 0.6) return { art: "holz", name: "Goldbirke", farbe: "#f0c463", ertrag: "Goldholz", hart: false };
+  if (typ === 0) {
+    const dorf = Math.abs((wx % REG) - 32) < 7 && Math.abs((wy % REG) - 32) < 7;
+    if (dorf && h2(wx, wy, 31) > 0.74) return { art: "haus", name: "Hütte", farbe: "#82502f", ertrag: null, hart: true };
+  }
+  return null;
+}
+
+const PAL = {
+  frost: { g: [124, 141, 146], g2: [104, 122, 130], w: [62, 88, 90], f: [126, 136, 142], we: [150, 156, 152] },
+  wald:  { g: [109, 122, 68],  g2: [92, 106, 58],   w: [63, 92, 52],  f: [107, 115, 109], we: [126, 112, 83] },
+  oede:  { g: [128, 113, 74],  g2: [110, 96, 62],   w: [96, 96, 56],  f: [120, 110, 94],  we: [140, 126, 92] }
+};
+const WASSER = [46, 84, 106], WASSER2 = [30, 61, 81];
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+function palAt(f) {
+  if (f < 0.28) { const t = f / 0.28; return { g: mix(PAL.frost.g, PAL.wald.g, t), g2: mix(PAL.frost.g2, PAL.wald.g2, t), w: mix(PAL.frost.w, PAL.wald.w, t), f: mix(PAL.frost.f, PAL.wald.f, t), we: mix(PAL.frost.we, PAL.wald.we, t), frost: 1 - t }; }
+  if (f < 0.6) return { ...PAL.wald, frost: 0 };
+  const t = Math.min(1, (f - 0.6) / 0.4);
+  return { g: mix(PAL.wald.g, PAL.oede.g, t), g2: mix(PAL.wald.g2, PAL.oede.g2, t), w: mix(PAL.wald.w, PAL.oede.w, t), f: mix(PAL.wald.f, PAL.oede.f, t), we: mix(PAL.wald.we, PAL.oede.we, t), frost: 0 };
+}
+const rgb = (c, d) => "rgb(" + ((c[0] + d) | 0) + "," + ((c[1] + d) | 0) + "," + ((c[2] + d) | 0) + ")";
+
+function malBaum(g, X, Y, frost, r) {
+  g.fillStyle = "rgba(10,14,9,.34)";
+  g.beginPath(); g.ellipse(X + 1, Y + 3, 13, 5.5, 0, 0, TAU); g.fill();
+  if (frost > 0.45) {
+    g.fillStyle = "#3b2a1c"; g.fillRect(X - 2, Y - 14, 4, 16);
+    g.fillStyle = "#2c4034"; g.beginPath(); g.moveTo(X, Y - 52); g.lineTo(X + 13, Y - 14); g.lineTo(X - 13, Y - 14); g.closePath(); g.fill();
+    g.fillStyle = "#38503f"; g.beginPath(); g.moveTo(X, Y - 52); g.lineTo(X + 13, Y - 14); g.lineTo(X, Y - 14); g.closePath(); g.fill();
+    g.fillStyle = "rgba(223,233,236,.7)"; g.beginPath(); g.moveTo(X, Y - 52); g.lineTo(X + 5, Y - 38); g.lineTo(X - 5, Y - 38); g.closePath(); g.fill();
+    return;
+  }
+  g.strokeStyle = "#6a4f2e"; g.lineWidth = 4; g.lineCap = "round";
+  g.beginPath(); g.moveTo(X, Y); g.lineTo(X - 1, Y - 22); g.stroke();
+  const gold = r > 0.6;
+  g.fillStyle = gold ? "#b8801f" : "#3f6a35";
+  g.beginPath(); g.ellipse(X - 8, Y - 30, 11, 9, 0, 0, TAU); g.fill();
+  g.fillStyle = gold ? "#c8922f" : "#4a7a3d";
+  g.beginPath(); g.ellipse(X + 8, Y - 32, 11, 9, 0, 0, TAU); g.fill();
+  g.fillStyle = gold ? "#f0c463" : "#5c8f49";
+  g.beginPath(); g.ellipse(X, Y - 40, 13, 10, 0, 0, TAU); g.fill();
+}
+function malFels(g, X, Y, r) {
+  g.fillStyle = "rgba(10,14,9,.34)";
+  g.beginPath(); g.ellipse(X + 1, Y + 3, 12, 5, 0, 0, TAU); g.fill();
+  const s = 0.8 + r * 0.5;
+  g.save(); g.translate(X, Y); g.scale(s, s);
+  g.fillStyle = "#655f56"; g.beginPath(); g.moveTo(-12, 0); g.lineTo(-7, -13); g.lineTo(-2, -18); g.lineTo(6, -15); g.lineTo(12, -3); g.lineTo(7, 5); g.lineTo(-5, 5); g.closePath(); g.fill();
+  g.fillStyle = "#8b8377"; g.beginPath(); g.moveTo(-2, -18); g.lineTo(6, -15); g.lineTo(12, -3); g.lineTo(7, 5); g.lineTo(1, 1); g.closePath(); g.fill();
+  g.restore();
+}
+function malAder(g, X, Y, frost, farbe) {
+  malFels(g, X, Y, 0.9);
+  g.fillStyle = farbe || (frost > 0.4 ? "#b9c6cc" : "#3f9e78");
+  g.beginPath(); g.moveTo(X - 5, Y - 6); g.lineTo(X - 1, Y - 17); g.lineTo(X + 3, Y - 5); g.closePath(); g.fill();
+  g.fillStyle = "#c8702f";
+  g.beginPath(); g.moveTo(X - 1, Y - 17); g.lineTo(X + 3, Y - 5); g.lineTo(X + 5, Y - 12); g.closePath(); g.fill();
+}
+function malHuette(g, X, Y, r) {
+  g.fillStyle = "rgba(10,14,9,.38)";
+  g.beginPath(); g.ellipse(X, Y + 4, 22, 9, 0, 0, TAU); g.fill();
+  g.fillStyle = "#4a3a2a"; g.beginPath(); g.moveTo(X - 20, Y - 2); g.lineTo(X, Y - 12); g.lineTo(X + 20, Y - 2); g.lineTo(X + 20, Y + 6); g.lineTo(X, Y + 16); g.lineTo(X - 20, Y + 6); g.closePath(); g.fill();
+  g.fillStyle = "#3a2c20"; g.beginPath(); g.moveTo(X, Y - 12); g.lineTo(X + 20, Y - 2); g.lineTo(X + 20, Y + 6); g.lineTo(X, Y + 16); g.closePath(); g.fill();
+  g.fillStyle = "#6b3f26"; g.beginPath(); g.moveTo(X - 22, Y - 4); g.lineTo(X, Y - 34); g.lineTo(X + 22, Y - 4); g.lineTo(X, Y - 14); g.closePath(); g.fill();
+  g.fillStyle = "#82502f"; g.beginPath(); g.moveTo(X, Y - 34); g.lineTo(X + 22, Y - 4); g.lineTo(X, Y - 14); g.closePath(); g.fill();
+  if (r > 0.4) { g.fillStyle = "rgba(255,200,120,.9)"; g.beginPath(); g.ellipse(X + 9, Y + 1, 2.6, 3.2, 0, 0, TAU); g.fill(); }
+}
+function malGras(g, X, Y, c) {
+  g.strokeStyle = c; g.lineWidth = 1.5; g.lineCap = "round";
+  g.beginPath();
+  g.moveTo(X - 5, Y + 2); g.quadraticCurveTo(X - 4, Y - 3, X - 3, Y - 6);
+  g.moveTo(X, Y + 2); g.quadraticCurveTo(X + 1, Y - 4, X + 1, Y - 8);
+  g.moveTo(X + 5, Y + 2); g.quadraticCurveTo(X + 6, Y - 3, X + 7, Y - 5);
+  g.stroke();
+}
+
+// Min-Heap für A*
+class Heap {
+  constructor() { this.a = []; }
+  push(v) { const a = this.a; a.push(v); let i = a.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (a[p].f <= a[i].f) break; const t = a[p]; a[p] = a[i]; a[i] = t; i = p; } }
+  pop() {
+    const a = this.a, top = a[0], last = a.pop();
+    if (a.length) { a[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < a.length && a[l].f < a[m].f) m = l; if (r < a.length && a[r].f < a[m].f) m = r; if (m === i) break; const t = a[m]; a[m] = a[i]; a[i] = t; i = m; } }
+    return top;
+  }
+  get size() { return this.a.length; }
+}
+
+class Component extends DCLogic {
+  leinwand = React.createRef();
+  minikarte = React.createRef();
+  state = {
+    raster: null, chunkRaster: null, miniAn: true, folgen: null,
+    hud: { region: "r_16_16", kachel: "1024 · 1024", regionen: 0, chunks: 0, sicht: 0, fps: 60, kb: 0, mb: 0, weg: 0 },
+    knoten: [], beute: { erz: 0, holz: 0 }, meldung: "", meldungAn: false
+  };
+
+  regionen = new Map();
+  chunkZahl = 0;
+  kam = { x: 0, y: 0, zoom: 1 };
+  gesetzt = false;
+  frames = 0; fpsZeit = 0; fps = 60; statZeit = 0; scanZeit = 0; letzte = 0;
+  pfad = [];
+  ziel = null;
+  knoten = [];
+  leer = new Map();
+  beute = { erz: 0, holz: 0 };
+  meldung = null;
+  tasten = new Set();
+  schritt = 0;
+
+  n() { return Math.max(8, Math.min(64, this.props.weltRegionen ?? 32)); }
+  radius() { return Math.max(1, Math.min(3, this.props.ladeRadius ?? 1)); }
+  tempo() { return Math.max(1.5, Math.min(12, this.props.laufTempo ?? 4.5)); }
+  rasterAn() { return this.state.raster !== null ? this.state.raster : (this.props.regionsRaster ?? false); }
+  chunkRasterAn() { return this.state.chunkRaster !== null ? this.state.chunkRaster : (this.props.chunkRaster ?? false); }
+  folgtAn() { return this.state.folgen !== null ? this.state.folgen : (this.props.kameraFolgt ?? true); }
+
+  componentDidMount() {
+    const n = this.n();
+    this.held = { x: n * REG / 2 + 0.5, y: n * REG / 2 + 0.5 };
+    this.zentriere();
+    this.kam.zoom = 1.35;
+    this.gesetzt = true;
+    const cv = this.leinwand.current;
+    if (cv) {
+      cv.addEventListener("pointerdown", this.zugStart);
+      cv.addEventListener("contextmenu", this.kontext);
+      window.addEventListener("pointermove", this.zugZieh);
+      window.addEventListener("pointerup", this.zugEnde);
+      cv.addEventListener("wheel", this.rad, { passive: false });
+    }
+    window.addEventListener("keydown", this.tasteAb);
+    window.addEventListener("keyup", this.tasteAuf);
+    this.laeuft = true;
+    this.schleife = (t) => { if (!this.laeuft) return; this.zeichne(t); requestAnimationFrame(this.schleife); };
+    requestAnimationFrame(this.schleife);
+  }
+  componentWillUnmount() {
+    this.laeuft = false;
+    const cv = this.leinwand.current;
+    if (cv) { cv.removeEventListener("pointerdown", this.zugStart); cv.removeEventListener("wheel", this.rad); cv.removeEventListener("contextmenu", this.kontext); }
+    window.removeEventListener("pointermove", this.zugZieh);
+    window.removeEventListener("pointerup", this.zugEnde);
+    window.removeEventListener("keydown", this.tasteAb);
+    window.removeEventListener("keyup", this.tasteAuf);
+  }
+
+  zentriere() { this.kam.x = (this.held.x - this.held.y) * HW; this.kam.y = (this.held.x + this.held.y) * HH; }
+  kontext = (e) => e.preventDefault();
+
+  tasteAb = (e) => {
+    const k = e.key.toLowerCase();
+    if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) { this.tasten.add(k); this.pfad = []; this.ziel = null; e.preventDefault(); }
+  };
+  tasteAuf = (e) => { this.tasten.delete(e.key.toLowerCase()); };
+
+  zugStart = (e) => {
+    this.zug = { sx: e.clientX, sy: e.clientY, kx: this.kam.x, ky: this.kam.y, schieben: e.button !== 0, weit: 0 };
+    if (this.zug.schieben && this.leinwand.current) this.leinwand.current.style.cursor = "grabbing";
+  };
+  zugZieh = (e) => {
+    const cv = this.leinwand.current;
+    if (cv) {
+      const r = cv.getBoundingClientRect();
+      const px = this.kam.x + (e.clientX - r.left - r.width / 2) / this.kam.zoom;
+      const py = this.kam.y + (e.clientY - r.top - r.height / 2) / this.kam.zoom;
+      this.maus = this.kachelBei(px, py);
+    }
+    if (!this.zug) return;
+    this.zug.weit = Math.max(this.zug.weit, Math.abs(e.clientX - this.zug.sx) + Math.abs(e.clientY - this.zug.sy));
+    if (!this.zug.schieben && this.zug.weit < 6) return;
+    this.kam.x = this.zug.kx - (e.clientX - this.zug.sx) / this.kam.zoom;
+    this.kam.y = this.zug.ky - (e.clientY - this.zug.sy) / this.kam.zoom;
+    if (this.zug.weit > 6) this.setState({ folgen: false });
+  };
+  zugEnde = (e) => {
+    const z = this.zug;
+    this.zug = null;
+    if (this.leinwand.current) this.leinwand.current.style.cursor = "crosshair";
+    if (!z || z.schieben || z.weit > 6) return;
+    const cv = this.leinwand.current;
+    if (!cv) return;
+    const r = cv.getBoundingClientRect();
+    const px = this.kam.x + (e.clientX - r.left - r.width / 2) / this.kam.zoom;
+    const py = this.kam.y + (e.clientY - r.top - r.height / 2) / this.kam.zoom;
+    const k = this.kachelBei(px, py);
+    const kx = Math.round(k.x), ky = Math.round(k.y);
+    if (e.shiftKey) { this.reiseZu({ x: kx, y: ky, name: "Wegmarke " + kx + " · " + ky, farbe: "#f0e7d6" }); return; }
+    this.laufeZu(kx, ky);
+  };
+  rad = (e) => { e.preventDefault(); this.zoomen(e.deltaY < 0 ? 1.12 : 0.89); };
+  zoomen(f) { this.kam.zoom = Math.max(0.32, Math.min(2.4, this.kam.zoom * f)); }
+
+  // --- Welt / Boden ---
+  bodenAt(wx, wy) {
+    const n = this.n(), welt = n * REG;
+    if (wx < 0 || wy < 0 || wx >= welt || wy >= welt) return 3;
+    const reg = this.regionen.get((wx >> 6) + "," + (wy >> 6));
+    if (reg) return reg.t[(wy & 63) * REG + (wx & 63)];
+    return terrainAt(wx, wy);
+  }
+  begehbar(wx, wy) { const t = this.bodenAt(wx, wy); return t !== 3 && t !== 2; }
+
+  // --- Bewegung ---
+  orteListe() {
+    const n = this.n(), c = Math.floor(n / 2);
+    return [
+      { name: "Espenhain", art: "Dorf · Schmiede", rx: c, ry: c, farbe: "#e6bc52" },
+      { name: "Frosttal", art: "Dorf", rx: c - 2, ry: Math.max(1, Math.floor(n * 0.14)), farbe: "#7fb4d4" },
+      { name: "Nordküste", art: "Hafen", rx: c + 3, ry: 1, farbe: "#bfe4f2" },
+      { name: "Ödland-Süd", art: "Lager", rx: c + 1, ry: n - 2, farbe: "#c8702f" }
+    ].map(o => ({ ...o, x: o.rx * REG + 32, y: o.ry * REG + 32, region: "r_" + o.rx + "_" + o.ry }));
+  }
+
+  reiseZu(o) {
+    this.marke = { x: o.x, y: o.y, name: o.name, farbe: o.farbe };
+    this.setState({ folgen: true });
+    this.laufeZu(o.x, o.y, null, true);
+    this.sag("Reiseziel: " + o.name);
+  }
+
+  laufeZu(zx, zy, knoten, behalten) {
+    let tx = zx, ty = zy;
+    this.ziel = null;
+    if (!behalten) this.marke = null;
+    if (!this.begehbar(tx, ty)) {
+      // Ziel blockiert (Fels, Haus, Wasser) -> Nachbarkachel suchen, Knoten als Aufgabe merken
+      const k = knoten || this.knotenBei(zx, zy);
+      let best = null, bd = 99;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        if (!this.begehbar(zx + dx, zy + dy)) continue;
+        const d = Math.hypot(this.held.x - (zx + dx), this.held.y - (zy + dy));
+        if (d < bd) { bd = d; best = [zx + dx, zy + dy]; }
+      }
+      if (!best) { this.sag("Kein Weg dorthin"); return; }
+      tx = best[0]; ty = best[1];
+      if (k) this.ziel = { x: zx, y: zy, ...k };
+    } else {
+      const k = knoten || this.knotenBei(zx, zy);
+      if (k) this.ziel = { x: zx, y: zy, ...k };
+    }
+    const p = this.weg(Math.round(this.held.x), Math.round(this.held.y), tx, ty);
+    if (!p.length) { this.sag("Kein Weg dorthin"); return; }
+    this.pfad = p;
+  }
+
+  knotenBei(wx, wy) { return knotenAt(wx, wy, this.bodenAt(wx, wy)); }
+
+  // A* auf den geladenen Terrain-Arrays, 8 Richtungen, ohne Ecken schneiden
+  weg(sx, sy, zx, zy) {
+    if (sx === zx && sy === zy) return [];
+    const H = (x, y) => { const dx = Math.abs(x - zx), dy = Math.abs(y - zy); return (dx + dy) + (1.414 - 2) * Math.min(dx, dy); };
+    const offen = new Heap(), gs = new Map(), von = new Map();
+    const k0 = sx + "," + sy;
+    gs.set(k0, 0); offen.push({ x: sx, y: sy, g: 0, f: H(sx, sy) });
+    const zu = new Set();
+    let n = 0, bestK = k0, bestH = H(sx, sy);
+    const MAX = 4500;
+    while (offen.size && n < MAX) {
+      const c = offen.pop();
+      const ck = c.x + "," + c.y;
+      if (zu.has(ck)) continue;
+      zu.add(ck); n++;
+      const hh = H(c.x, c.y);
+      if (hh < bestH) { bestH = hh; bestK = ck; }
+      if (c.x === zx && c.y === zy) { bestK = ck; break; }
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const nx = c.x + dx, ny = c.y + dy;
+        if (!this.begehbar(nx, ny)) continue;
+        if (dx && dy && (!this.begehbar(c.x + dx, c.y) || !this.begehbar(c.x, c.y + dy))) continue;
+        const nk = nx + "," + ny;
+        if (zu.has(nk)) continue;
+        const t = this.bodenAt(nx, ny);
+        const kosten = (dx && dy ? 1.414 : 1) * (t === 4 ? 0.8 : t === 1 ? 1.25 : 1);
+        const ng = c.g + kosten;
+        if (gs.has(nk) && gs.get(nk) <= ng) continue;
+        gs.set(nk, ng); von.set(nk, ck);
+        offen.push({ x: nx, y: ny, g: ng, f: ng + H(nx, ny) });
+      }
+    }
+    const aus = [];
+    let k = bestK;
+    while (k && k !== k0) { const [x, y] = k.split(",").map(Number); aus.push({ x, y }); k = von.get(k); }
+    aus.reverse();
+    return aus;
+  }
+
+  bewege(dt) {
+    const v = this.tempo();
+    // Tastatursteuerung: direkt, isometrisch gedreht
+    let dx = 0, dy = 0;
+    const T = this.tasten;
+    if (T.has("w") || T.has("arrowup")) { dx -= 1; dy -= 1; }
+    if (T.has("s") || T.has("arrowdown")) { dx += 1; dy += 1; }
+    if (T.has("a") || T.has("arrowleft")) { dx -= 1; dy += 1; }
+    if (T.has("d") || T.has("arrowright")) { dx += 1; dy -= 1; }
+    if (dx || dy) {
+      const l = Math.hypot(dx, dy);
+      const nx = this.held.x + (dx / l) * v * dt, ny = this.held.y + (dy / l) * v * dt;
+      if (this.begehbar(Math.round(nx), Math.round(this.held.y))) this.held.x = nx;
+      if (this.begehbar(Math.round(this.held.x), Math.round(ny))) this.held.y = ny;
+      this.schritt += dt * v;
+      return true;
+    }
+    if (!this.pfad.length) {
+      if (this.ziel) { this.ernte(); return false; }
+      if (this.marke) {
+        const d = Math.hypot(this.marke.x - this.held.x, this.marke.y - this.held.y);
+        if (d > 1.6) {
+          const jetzt = performance.now();
+          if (!this.pfadZeit || jetzt - this.pfadZeit > 220) {
+            this.pfadZeit = jetzt;
+            this.pfad = this.weg(Math.round(this.held.x), Math.round(this.held.y), this.marke.x, this.marke.y);
+          }
+        } else { this.sag("Angekommen: " + this.marke.name); this.marke = null; }
+      }
+      return false;
+    }
+    let rest = v * dt;
+    while (rest > 0 && this.pfad.length) {
+      const z = this.pfad[0];
+      const ddx = z.x - this.held.x, ddy = z.y - this.held.y;
+      const d = Math.hypot(ddx, ddy);
+      if (d <= rest) { this.held.x = z.x; this.held.y = z.y; rest -= d; this.pfad.shift(); }
+      else { this.held.x += (ddx / d) * rest; this.held.y += (ddy / d) * rest; rest = 0; }
+    }
+    this.schritt += dt * v;
+    if (!this.pfad.length && this.ziel) this.ernte();
+    return true;
+  }
+
+  ernte() {
+    const z = this.ziel;
+    this.ziel = null;
+    if (!z) return;
+    if (Math.hypot(this.held.x - z.x, this.held.y - z.y) > 2.2) return;
+    if (!z.ertrag) { this.sag(z.name + " · Espenhain"); return; }
+    const key = z.x + "," + z.y;
+    if (this.leer.has(key)) { this.sag(z.name + " ist erschöpft"); return; }
+    this.leer.set(key, performance.now());
+    if (z.art === "erz") this.beute.erz++; else this.beute.holz++;
+    this.sag("+1 " + z.ertrag);
+  }
+  sag(text) { this.meldung = { text, bis: performance.now() + 2200 }; }
+
+  // --- Region bauen (in echt: aus regionen/r_x_y.json geladen) ---
+  regionHolen(rx, ry, budget) {
+    const k = rx + "," + ry;
+    let r = this.regionen.get(k);
+    if (r) { r.zeit = performance.now(); return r; }
+    if (budget && budget.n <= 0) return null;
+    if (budget) budget.n--;
+    const t = new Uint8Array(REG * REG);
+    for (let y = 0; y < REG; y++) for (let x = 0; x < REG; x++) t[y * REG + x] = terrainAt(rx * REG + x, ry * REG + y);
+    const mm = document.createElement("canvas"); mm.width = REG; mm.height = REG;
+    const g = mm.getContext("2d");
+    const n = this.n();
+    for (let y = 0; y < REG; y++) for (let x = 0; x < REG; x++) {
+      const typ = t[y * REG + x], p = palAt((ry * REG + y) / (n * REG));
+      const c = typ === 3 ? WASSER : typ === 2 ? p.f : typ === 4 ? p.we : typ === 1 ? p.w : p.g;
+      g.fillStyle = rgb(c, 0); g.fillRect(x, y, 1, 1);
+    }
+    r = { rx, ry, t, mm, chunks: new Map(), zeit: performance.now() };
+    this.regionen.set(k, r);
+    return r;
+  }
+
+  chunkHolen(reg, ccx, ccy, budget) {
+    const k = ccx + "," + ccy;
+    let c = reg.chunks.get(k);
+    if (c) return c;
+    if (budget.n <= 0) return null;
+    budget.n--;
+    c = this.backeChunk(reg, ccx, ccy);
+    reg.chunks.set(k, c);
+    this.chunkZahl++;
+    return c;
+  }
+
+  backeChunk(reg, ccx, ccy) {
+    const bx0 = reg.rx * REG + ccx * CH, by0 = reg.ry * REG + ccy * CH;
+    const ox = (bx0 - by0 - (CH - 1)) * HW - HW - PADX;
+    const oy = (bx0 + by0) * HH - HH - PADO;
+    const cv = document.createElement("canvas");
+    cv.width = CW + PADX * 2; cv.height = CHH + PADO + PADU;
+    const g = cv.getContext("2d");
+    g.translate(-ox, -oy);
+    const n = this.n(), welt = n * REG;
+
+    for (let d = 0; d <= (CH - 1) * 2; d++) {
+      for (let i = 0; i <= d; i++) {
+        const lx = i, ly = d - i;
+        if (lx >= CH || ly >= CH) continue;
+        const wx = bx0 + lx, wy = by0 + ly;
+        const typ = reg.t[(ccy * CH + ly) * REG + (ccx * CH + lx)];
+        const p = palAt(wy / welt);
+        const X = (wx - wy) * HW, Y = (wx + wy) * HH;
+        const jit = h2(wx, wy, 2);
+
+        let c = typ === 3 ? WASSER : typ === 2 ? p.f : typ === 4 ? p.we : typ === 1 ? p.w : (jit < 0.5 ? p.g : p.g2);
+        g.fillStyle = rgb(c, (jit - 0.5) * 12);
+        g.beginPath(); g.moveTo(X, Y - HH); g.lineTo(X + HW, Y); g.lineTo(X, Y + HH); g.lineTo(X - HW, Y); g.closePath(); g.fill();
+
+        if (typ === 3) {
+          g.fillStyle = rgb(WASSER2, 0);
+          g.beginPath(); g.moveTo(X, Y - HH + 5); g.lineTo(X + HW - 9, Y); g.lineTo(X, Y + HH - 5); g.lineTo(X - HW + 9, Y); g.closePath(); g.fill();
+          if (jit > 0.82) { g.strokeStyle = "rgba(191,228,242,.35)"; g.lineWidth = 1.4; g.beginPath(); g.moveTo(X - 9, Y); g.quadraticCurveTo(X, Y - 4, X + 9, Y); g.stroke(); }
+          continue;
+        }
+
+        const kn = knotenAt(wx, wy, typ);
+        const r1 = h2(wx, wy, 5);
+        if (kn && kn.art === "erz") malAder(g, X, Y, p.frost || 0, kn.farbe);
+        else if (kn && kn.art === "haus") malHuette(g, X, Y, h2(wx, wy, 33));
+        else if (typ === 1 && r1 > 0.34) malBaum(g, X, Y, p.frost || 0, h2(wx, wy, 6));
+        else if (typ === 2 && r1 > 0.5) malFels(g, X, Y, r1);
+        else if (typ === 0 && r1 > 0.86) malGras(g, X, Y, rgb(p.g, 26));
+      }
+    }
+    return { cv, ox, oy };
+  }
+
+  kachelBei(px, py) { return { x: (px / HW + py / HH) / 2, y: (py / HH - px / HW) / 2 }; }
+
+  scanKnoten() {
+    const hx = Math.round(this.held.x), hy = Math.round(this.held.y), R = 30;
+    const jetzt = performance.now();
+    for (const [k, t] of this.leer) if (jetzt - t > 25000) this.leer.delete(k);
+    const aus = [];
+    for (let y = hy - R; y <= hy + R; y++) {
+      for (let x = hx - R; x <= hx + R; x++) {
+        const reg = this.regionen.get((x >> 6) + "," + (y >> 6));
+        if (!reg || x < 0 || y < 0) continue;
+        const t = reg.t[(y & 63) * REG + (x & 63)];
+        if (t !== 1 && t !== 2 && t !== 0) continue;
+        const kn = knotenAt(x, y, t);
+        if (!kn) continue;
+        aus.push({ x, y, ...kn, d: Math.hypot(x - this.held.x, y - this.held.y), leer: this.leer.has(x + "," + y) });
+        if (aus.length > 90) break;
+      }
+    }
+    aus.sort((a, b) => a.d - b.d);
+    this.knoten = aus;
+  }
+
+  zeichne(t) {
+    const cv = this.leinwand.current;
+    if (!cv || !this.gesetzt) return;
+    const dt = this.letzte ? Math.min(0.05, (t - this.letzte) / 1000) : 0;
+    this.letzte = t;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const bw = cv.clientWidth, bh = cv.clientHeight;
+    if (cv.width !== Math.round(bw * dpr) || cv.height !== Math.round(bh * dpr)) { cv.width = Math.round(bw * dpr); cv.height = Math.round(bh * dpr); }
+    const g = cv.getContext("2d");
+    const n = this.n(), welt = n * REG, z = this.kam.zoom;
+
+    const laeuft = this.bewege(dt);
+    if (this.folgtAn() && (laeuft || !this.zug)) this.zentriere();
+
+    this.kam.x = Math.max(-welt * HW, Math.min(welt * HW, this.kam.x));
+    this.kam.y = Math.max(0, Math.min(welt * 2 * HH, this.kam.y));
+
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = "#0b0f11"; g.fillRect(0, 0, bw, bh);
+    g.setTransform(z * dpr, 0, 0, z * dpr, (bw / 2) * dpr, (bh / 2) * dpr);
+    g.translate(-this.kam.x, -this.kam.y);
+
+    const hw = bw / 2 / z, hh = bh / 2 / z;
+    const ecken = [[-hw, -hh], [hw, -hh], [-hw, hh], [hw, hh]].map(([ex, ey]) => this.kachelBei(this.kam.x + ex, this.kam.y + ey));
+    let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
+    ecken.forEach(p => { minx = Math.min(minx, p.x); maxx = Math.max(maxx, p.x); miny = Math.min(miny, p.y); maxy = Math.max(maxy, p.y); });
+    minx -= 4; miny -= 4; maxx += 3; maxy += 3;
+
+    const cx0 = Math.max(0, Math.floor(minx / CH)), cx1 = Math.min(n * CHR - 1, Math.floor(maxx / CH));
+    const cy0 = Math.max(0, Math.floor(miny / CH)), cy1 = Math.min(n * CHR - 1, Math.floor(maxy / CH));
+
+    this.sicht = { x0: cx0 >> 3, x1: cx1 >> 3, y0: cy0 >> 3, y1: cy1 >> 3 };
+    const regBudget = { n: 2 }, chunkBudget = { n: 8 };
+    const liste = [];
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) liste.push([cx, cy]);
+    liste.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]));
+
+    let gezeichnet = 0, fehlt = 0;
+    for (const [cx, cy] of liste) {
+      const rx = cx >> 3, ry = cy >> 3;
+      const reg = this.regionHolen(rx, ry, regBudget);
+      if (!reg) { fehlt++; continue; }
+      const c = this.chunkHolen(reg, cx - rx * CHR, cy - ry * CHR, chunkBudget);
+      if (!c) { fehlt++; continue; }
+      g.drawImage(c.cv, c.ox, c.oy);
+      gezeichnet++;
+    }
+
+    if (this.chunkRasterAn()) {
+      g.lineWidth = 1 / z; g.strokeStyle = "rgba(127,180,212,.28)";
+      for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) this.raute(g, cx * CH, cy * CH, CH);
+    }
+    if (this.rasterAn()) {
+      g.lineWidth = 2 / z; g.strokeStyle = "rgba(230,188,82,.45)";
+      const rx0 = cx0 >> 3, rx1 = cx1 >> 3, ry0 = cy0 >> 3, ry1 = cy1 >> 3;
+      for (let ry = ry0; ry <= ry1; ry++) for (let rx = rx0; rx <= rx1; rx++) {
+        this.raute(g, rx * REG, ry * REG, REG);
+        g.fillStyle = "rgba(230,188,82,.6)";
+        g.font = (11 / z) + "px 'Nunito',sans-serif";
+        const X = (rx * REG - ry * REG) * HW, Y = (rx * REG + ry * REG) * HH;
+        g.fillText("r_" + rx + "_" + ry, X - 22 / z, Y + 22 / z);
+      }
+    }
+
+    // --- Bewegliche Ebene: Knotenmarken, Pfad, Held ---
+    const P = (x, y) => [(x - y) * HW, (x + y) * HH];
+    const puls = 0.55 + 0.45 * Math.sin(t / 380);
+
+    // Ortsmarken (Wegweiser)
+    const orte = this.orteListe();
+    for (const o of orte) {
+      const [X, Y] = P(o.x, o.y);
+      if (Math.abs(X - this.kam.x) > hw + 260 || Math.abs(Y - this.kam.y) > hh + 260) continue;
+      g.strokeStyle = "rgba(10,14,9,.35)"; g.lineWidth = 6 / z; g.lineCap = "round";
+      g.beginPath(); g.moveTo(X, Y); g.lineTo(X, Y - 44); g.stroke();
+      g.strokeStyle = "#3a2c20"; g.lineWidth = 3.5 / z;
+      g.beginPath(); g.moveTo(X, Y); g.lineTo(X, Y - 44); g.stroke();
+      const s = 13 / z;
+      g.font = "900 " + s + "px 'Nunito',sans-serif";
+      const bw3 = g.measureText(o.name).width + 16 / z, bh3 = s + 10 / z;
+      g.fillStyle = "rgba(12,11,8,.88)";
+      g.fillRect(X - bw3 / 2, Y - 44 - bh3, bw3, bh3);
+      g.fillStyle = o.farbe;
+      g.fillRect(X - bw3 / 2, Y - 44 - bh3, 3 / z, bh3);
+      g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(o.name, X, Y - 44 - bh3 / 2);
+      g.textAlign = "start"; g.textBaseline = "alphabetic";
+      g.fillStyle = o.farbe;
+      g.beginPath(); g.arc(X, Y, 3.5, 0, TAU); g.fill();
+    }
+
+    for (const k of this.knoten) {
+      if (k.d > 26) continue;
+      const [X, Y] = P(k.x, k.y);
+      g.lineWidth = 1.6 / z;
+      g.strokeStyle = k.leer ? "rgba(120,110,96,.5)" : k.art === "erz" ? "rgba(230,188,82," + (0.35 + 0.5 * puls) + ")" : "rgba(240,196,99,.45)";
+      g.beginPath(); g.ellipse(X, Y, 17, 9, 0, 0, TAU); g.stroke();
+      if (k.art === "erz" && !k.leer) {
+        g.fillStyle = k.farbe;
+        g.beginPath(); g.arc(X, Y - 46 - 3 * puls, 3.4 / 1, 0, TAU); g.fill();
+      }
+    }
+
+    if (this.pfad.length) {
+      g.strokeStyle = "rgba(230,188,82,.5)"; g.lineWidth = 2 / z; g.setLineDash([5 / z, 5 / z]);
+      g.beginPath();
+      const [hx0, hy0] = P(this.held.x, this.held.y); g.moveTo(hx0, hy0);
+      for (const p of this.pfad) { const [X, Y] = P(p.x, p.y); g.lineTo(X, Y); }
+      g.stroke(); g.setLineDash([]);
+      const letzt = this.pfad[this.pfad.length - 1];
+      const [zx, zy] = P(letzt.x, letzt.y);
+      g.strokeStyle = "#e6bc52"; g.lineWidth = 2 / z;
+      g.beginPath(); g.ellipse(zx, zy, 14 * (0.7 + 0.3 * puls), 7 * (0.7 + 0.3 * puls), 0, 0, TAU); g.stroke();
+    }
+
+    // Maus-Hover: Kachel + Name
+    if (this.maus) {
+      const mx = Math.round(this.maus.x), my = Math.round(this.maus.y);
+      const [X, Y] = P(mx, my);
+      const frei = this.begehbar(mx, my);
+      g.strokeStyle = frei ? "rgba(240,231,214,.5)" : "rgba(224,87,74,.6)";
+      g.lineWidth = 1.4 / z;
+      g.beginPath(); g.moveTo(X, Y - HH); g.lineTo(X + HW, Y); g.lineTo(X, Y + HH); g.lineTo(X - HW, Y); g.closePath(); g.stroke();
+      const kn = this.knotenBei(mx, my);
+      if (kn) {
+        const s = 12 / z;
+        g.font = "900 " + s + "px 'Nunito',sans-serif";
+        const txt = kn.name + (kn.ertrag ? " · abbauen" : "");
+        const bw2 = g.measureText(txt).width + 12 / z;
+        g.fillStyle = "rgba(12,11,8,.9)";
+        g.fillRect(X - bw2 / 2, Y - 62 / z - s, bw2, s + 8 / z);
+        g.fillStyle = "#e6bc52";
+        g.textAlign = "center"; g.textBaseline = "middle";
+        g.fillText(txt, X, Y - 62 / z - s / 2 + 4 / z);
+        g.textAlign = "start"; g.textBaseline = "alphabetic";
+      }
+    }
+
+    // Held
+    const [HX, HY] = P(this.held.x, this.held.y);
+    const bob = laeuft ? Math.abs(Math.sin(this.schritt * 2.4)) * 2.4 : 0;
+    g.fillStyle = "rgba(10,14,9,.34)"; g.beginPath(); g.ellipse(HX, HY + 2, 10, 4.5, 0, 0, TAU); g.fill();
+    g.fillStyle = "rgba(230,188,82,.14)"; g.beginPath(); g.ellipse(HX, HY, 22, 11, 0, 0, TAU); g.fill();
+    g.strokeStyle = "#e6bc52"; g.lineWidth = 1.6 / z; g.setLineDash([3 / z, 6 / z]);
+    g.beginPath(); g.ellipse(HX, HY, 22, 11, 0, 0, TAU); g.stroke(); g.setLineDash([]);
+    g.fillStyle = "#8a6a3a"; g.fillRect(HX - 5, HY - 26 - bob, 10, 20);
+    g.fillStyle = "#6b5636"; g.fillRect(HX - 5, HY - 26 - bob, 10, 6);
+    g.fillStyle = "#e0b487"; g.beginPath(); g.arc(HX, HY - 30 - bob, 6.5, 0, TAU); g.fill();
+    g.fillStyle = "#3a2c20"; g.beginPath(); g.arc(HX, HY - 33 - bob, 6.5, Math.PI, TAU); g.fill();
+
+    // Licht/Vignette im Bildschirmraum
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const vg = g.createRadialGradient(bw * 0.46, bh * 0.36, 0, bw * 0.5, bh * 0.5, Math.max(bw, bh) * 0.72);
+    vg.addColorStop(0, "rgba(255,217,160,.10)");
+    vg.addColorStop(0.62, "rgba(0,0,0,.10)");
+    vg.addColorStop(1, "rgba(0,0,0,.62)");
+    g.fillStyle = vg; g.fillRect(0, 0, bw, bh);
+
+    // Kompass: Pfeil am Bildrand zum Reiseziel
+    if (this.marke) {
+      const MX = (this.marke.x - this.marke.y) * HW, MY = (this.marke.x + this.marke.y) * HH;
+      const sx = (MX - this.kam.x) * z + bw / 2, sy = (MY - this.kam.y) * z + bh / 2;
+      const drin = sx > 40 && sx < bw - 40 && sy > 40 && sy < bh - 40;
+      const dist = Math.round(Math.hypot(this.marke.x - this.held.x, this.marke.y - this.held.y));
+      if (!drin) {
+        const cxs = bw / 2, cys = bh / 2;
+        let a = Math.atan2(sy - cys, sx - cxs);
+        const rx = Math.min(bw / 2 - 46, bh / 2 - 46);
+        const ax = cxs + Math.cos(a) * rx, ay = cys + Math.sin(a) * rx;
+        g.save(); g.translate(ax, ay); g.rotate(a);
+        g.fillStyle = "rgba(12,11,8,.85)"; g.beginPath(); g.arc(0, 0, 17, 0, TAU); g.fill();
+        g.strokeStyle = this.marke.farbe; g.lineWidth = 1.6; g.beginPath(); g.arc(0, 0, 17, 0, TAU); g.stroke();
+        g.fillStyle = this.marke.farbe;
+        g.beginPath(); g.moveTo(9, 0); g.lineTo(-5, -7); g.lineTo(-2, 0); g.lineTo(-5, 7); g.closePath(); g.fill();
+        g.restore();
+        g.font = "900 11px 'Nunito',sans-serif"; g.textAlign = "center";
+        g.fillStyle = "#f0e7d6"; g.fillText(dist + " Ka", ax, ay + 30);
+        g.textAlign = "start";
+      } else {
+        g.strokeStyle = this.marke.farbe; g.lineWidth = 1.6; g.setLineDash([4, 5]);
+        g.beginPath(); g.arc(sx, sy, 15 + 3 * puls, 0, TAU); g.stroke(); g.setLineDash([]);
+      }
+    }
+
+    this.aufraeumen();
+    this.zeichneMini();
+
+    this.frames++;
+    if (!this.fpsZeit) this.fpsZeit = t;
+    if (t - this.fpsZeit > 500) { this.fps = Math.round(this.frames * 1000 / (t - this.fpsZeit)); this.frames = 0; this.fpsZeit = t; }
+    if (t - this.scanZeit > 600) { this.scanZeit = t; this.scanKnoten(); }
+    if (t - this.statZeit > 400) {
+      this.statZeit = t;
+      const kx = Math.max(0, Math.min(welt - 1, Math.round(this.held.x))), ky = Math.max(0, Math.min(welt - 1, Math.round(this.held.y)));
+      const bytesChunk = (CW + PADX * 2) * (CHH + PADO + PADU) * 4;
+      const m = this.meldung && this.meldung.bis > t ? this.meldung.text : "";
+      this.setState({
+        hud: {
+          region: "r_" + (kx >> 6) + "_" + (ky >> 6),
+          kachel: kx + " · " + ky,
+          regionen: this.regionen.size,
+          chunks: this.chunkZahl,
+          sicht: gezeichnet + (fehlt ? " (+" + fehlt + ")" : ""),
+          fps: this.fps,
+          kb: Math.round(this.regionen.size * REG * REG / 1024),
+          mb: (this.chunkZahl * bytesChunk / 1048576).toFixed(1),
+          weg: this.pfad.length
+        },
+        knoten: this.knoten.filter(k => !k.leer).slice(0, 6).map(k => ({ x: k.x, y: k.y, name: k.name, farbe: k.farbe, d: k.d, ertrag: k.ertrag })),
+        beute: { erz: this.beute.erz, holz: this.beute.holz },
+        meldung: m, meldungAn: !!m
+      });
+    }
+  }
+
+  raute(g, x0, y0, s) {
+    const p = (x, y) => [(x - y) * HW, (x + y) * HH];
+    const a = p(x0, y0), b = p(x0 + s, y0), c = p(x0 + s, y0 + s), d = p(x0, y0 + s);
+    g.beginPath(); g.moveTo(a[0], a[1] - HH); g.lineTo(b[0] + HW, b[1]); g.lineTo(c[0], c[1] + HH); g.lineTo(d[0] - HW, d[1]); g.closePath(); g.stroke();
+  }
+
+  aufraeumen() {
+    const crx = Math.floor(this.held.x / REG), cry = Math.floor(this.held.y / REG), r = this.radius() + 1;
+    const s = this.sicht;
+    for (const [k, reg] of this.regionen) {
+      const imBild = s && reg.rx >= s.x0 - 1 && reg.rx <= s.x1 + 1 && reg.ry >= s.y0 - 1 && reg.ry <= s.y1 + 1;
+      if (!imBild && Math.max(Math.abs(reg.rx - crx), Math.abs(reg.ry - cry)) > r) {
+        this.chunkZahl -= reg.chunks.size;
+        this.regionen.delete(k);
+      }
+    }
+  }
+
+  zeichneMini() {
+    const cv = this.minikarte.current;
+    if (!cv) return;
+    const S = 5, px = 44;
+    if (cv.width !== S * px) { cv.width = S * px; cv.height = S * px; }
+    const g = cv.getContext("2d");
+    g.imageSmoothingEnabled = false;
+    g.fillStyle = "#0c1310"; g.fillRect(0, 0, cv.width, cv.height);
+    const m = this.kachelBei(this.kam.x, this.kam.y);
+    const crx = Math.floor(m.x / REG), cry = Math.floor(m.y / REG), n = this.n();
+    const h = (S - 1) / 2;
+    for (let dy = -h; dy <= h; dy++) for (let dx = -h; dx <= h; dx++) {
+      const rx = crx + dx, ry = cry + dy;
+      if (rx < 0 || ry < 0 || rx >= n || ry >= n) continue;
+      const reg = this.regionen.get(rx + "," + ry);
+      const X = (dx + h) * px, Y = (dy + h) * px;
+      if (reg) g.drawImage(reg.mm, X, Y, px, px);
+      else { g.fillStyle = "rgba(255,255,255,.03)"; g.fillRect(X, Y, px, px); }
+      g.strokeStyle = reg ? "rgba(230,188,82,.35)" : "rgba(255,255,255,.07)";
+      g.lineWidth = 1; g.strokeRect(X + 0.5, Y + 0.5, px - 1, px - 1);
+    }
+    for (const k of this.knoten) {
+      if (k.art !== "erz" || k.leer) continue;
+      const X = (k.x / REG - crx + h) * px, Y = (k.y / REG - cry + h) * px;
+      g.fillStyle = k.farbe; g.fillRect(X - 1, Y - 1, 2.5, 2.5);
+    }
+    const hx = (this.held.x / REG - crx + h) * px, hy = (this.held.y / REG - cry + h) * px;
+    g.fillStyle = "#e6bc52"; g.beginPath(); g.arc(hx, hy, 3, 0, TAU); g.fill();
+    const cxp = (m.x / REG - crx + h) * px, cyp = (m.y / REG - cry + h) * px;
+    g.strokeStyle = "#7fb4d4"; g.lineWidth = 1.5; g.strokeRect(cxp - 7, cyp - 5, 14, 10);
+  }
+
+  springe(rx, ry) {
+    const x = rx * REG + REG / 2, y = ry * REG + REG / 2;
+    this.setState({ folgen: false });
+    this.kam.x = (x - y) * HW; this.kam.y = (x + y) * HH;
+  }
+
+  renderVals() {
+    const n = this.n(), welt = n * REG, H = this.state.hud;
+    const de = (v) => v.toLocaleString("de-DE");
+    const orte = [
+      ["Espenhain", Math.floor(n / 2), Math.floor(n / 2), "#e6bc52"],
+      ["Frosttal", Math.floor(n / 2) - 2, Math.max(1, Math.floor(n * 0.14)), "#7fb4d4"],
+      ["Nordküste", Math.floor(n / 2) + 3, 1, "#bfe4f2"],
+      ["Ödland-Süd", Math.floor(n / 2) + 1, n - 2, "#c8702f"]
+    ];
+    const sch = [
+      ["Kamera folgt", this.folgtAn(), () => this.setState({ folgen: !this.folgtAn() })],
+      ["Regionsraster", this.rasterAn(), () => this.setState({ raster: !this.rasterAn() })],
+      ["Chunkraster", this.chunkRasterAn(), () => this.setState({ chunkRaster: !this.chunkRasterAn() })],
+      ["Minikarte", this.state.miniAn, () => this.setState({ miniAn: !this.state.miniAn })]
+    ];
+    return {
+      leinwand: this.leinwand, minikarte: this.minikarte,
+      weltZeile: welt + " × " + welt + " Kacheln · klicken zum Gehen · Shift-Klick setzt eine Wegmarke · Ort unten wählen = hinreisen",
+      beuteErz: this.state.beute.erz + " Erz", beuteHolz: this.state.beute.holz + " Holz",
+      regionName: H.region, kachelName: "Held " + H.kachel,
+      miniAn: this.state.miniAn,
+      meldung: this.state.meldung, meldungAn: this.state.meldungAn,
+      schalter: sch.map(([name, an, um]) => ({
+        name, umschalten: um,
+        bg: an ? "rgba(230,188,82,.9)" : "rgba(12,11,8,.78)",
+        rand: an ? "#7a3d10" : "#33291c",
+        farbe: an ? "#2a1607" : "#9a8a70"
+      })),
+      statsListe: [
+        ["Regionen im RAM", H.regionen + " · " + H.kb + " KB", "#e6bc52"],
+        ["Chunk-Bilder", H.chunks + " · " + H.mb + " MB", "#7fb4d4"],
+        ["Sichtbare Chunks", String(H.sicht), "#f0e7d6"],
+        ["Reiseziel", this.marke ? this.marke.name : "—", this.marke ? "#e6bc52" : "#7d7263"],
+        ["Wegkacheln", String(H.weg), "#f0e7d6"],
+        ["Bilder/s", String(H.fps), H.fps > 45 ? "#68c258" : H.fps > 25 ? "#efc04a" : "#e0574a"]
+      ].map(([name, wert, farbe]) => ({ name, wert, farbe })),
+      knotenListe: this.state.knoten.map(k => ({
+        name: k.name, farbe: k.farbe, dist: Math.round(k.d) + " Ka",
+        hin: () => this.laufeZu(k.x, k.y)
+      })),
+      orte: this.orteListe().map(o => ({ name: o.name, farbe: o.farbe, region: o.art, springen: () => this.reiseZu(o) })),
+      zoomEin: () => this.zoomen(1.25), zoomAus: () => this.zoomen(0.8),
+      zumHelden: () => { this.setState({ folgen: true }); this.zentriere(); },
+      miniKlick: (e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        const m = this.kachelBei(this.kam.x, this.kam.y);
+        const crx = Math.floor(m.x / REG), cry = Math.floor(m.y / REG);
+        const dx = Math.floor((e.clientX - r.left) / (r.width / 5)) - 2;
+        const dy = Math.floor((e.clientY - r.top) / (r.height / 5)) - 2;
+        this.springe(Math.max(0, Math.min(n - 1, crx + dx)), Math.max(0, Math.min(n - 1, cry + dy)));
+      },
+      bausteine: [
+        { nr: "1", titel: "Navigieren", text: "Auf eine Kachel klicken — der Held geht selbst hin (A* über die geladenen Regionen, Wege sind billiger, Wald teurer). WASD oder Pfeiltasten steuern direkt. Rechte Maustaste schiebt die Kamera, Rad zoomt.", zahl: "Tempo " + this.tempo().toFixed(1) + " Kacheln/s" },
+        { nr: "2", titel: "Wegweiser", text: "Orte stehen als Schilder auf der Karte. Ein Ort in der Leiste unten wird zum Reiseziel: der Held läuft dorthin, auch über mehrere Regionen — der Weg wird abschnittsweise neu berechnet. Shift-Klick setzt eine eigene Wegmarke. Ein Pfeil am Bildrand zeigt Richtung und Entfernung.", zahl: this.marke ? this.marke.name : "kein Reiseziel" },
+        { nr: "3", titel: "Ressourcen", text: "Erzadern liegen im Fels, Goldbirken im Wald, Hütten im Dorfkreuz jeder Region. Ringe markieren was in Reichweite ist; die Leiste „In der Nähe“ listet die nächsten sechs. Anklicken = hingehen und abbauen, erschöpfte Knoten füllen sich nach 25 s wieder.", zahl: "Kupfer · Eisen · Silber · Goldholz" },
+        { nr: "4", titel: "Streaming", text: "Im Speicher liegt nur der Ring um den Helden; verlässt man ihn, werden neue Regionen gebaut und alte samt Bildern verworfen. Das Terrain ist ein Uint8Array — ein Byte je Kachel, daher taugt es direkt als Kollisions- und Pfadgitter.", zahl: H.regionen + " von " + de(n * n) + " Regionen geladen" },
+        { nr: "5", titel: "Zwei Ebenen", text: "Boden, Bäume und Häuser werden je 8 × 8 Kacheln einmal in ein Bild gebacken. Held, Pfad und Marken liegen darüber und werden pro Bild neu gezeichnet — so bewegt sich die Figur, ohne dass Terrain neu gerendert wird.", zahl: "1 Chunk = 64 Kacheln ≈ 0,7 MB · gebacken: " + H.chunks },
+        { nr: "6", titel: "Was noch fehlt", text: "Echte Regionsdateien statt Rauschen, eine Objektliste je Region (statt Ableitung aus dem Terrain), NPCs auf der beweglichen Ebene und ein Regionsgraph für Wege über mehr als 4500 Kacheln Suchraum.", zahl: H.sicht + " Chunks im Bild · " + H.fps + " fps" }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

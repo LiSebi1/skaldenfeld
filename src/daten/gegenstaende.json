@@ -2,22 +2,53 @@
   "_hinweis": "Stammdaten aller Gegenstände (Item-Definitionen). Seltenheit: gewoehnlich | selten | episch | legendaer.",
   "gegenstaende": {
     "holz":        { "name": "Holz",        "icon": "🪵", "art": "rohstoff", "seltenheit": "gewoehnlich", "stapelbar": false },
+    "stein":       { "name": "Stein",       "icon": "🪨", "art": "rohstoff", "seltenheit": "gewoehnlich", "stapelbar": false },
     "kupfererz":   { "name": "Kupfererz",   "icon": "🟤", "art": "rohstoff", "seltenheit": "gewoehnlich", "stapelbar": false },
     "zinnerz":     { "name": "Zinnerz",     "icon": "⚪", "art": "rohstoff", "seltenheit": "gewoehnlich", "stapelbar": false },
     "eisenerz":    { "name": "Eisenerz",    "icon": "⚫", "art": "rohstoff", "seltenheit": "gewoehnlich", "stapelbar": false },
-    "kupferbarren":{ "name": "Kupferbarren","icon": "🟫", "art": "barren",   "seltenheit": "gewoehnlich", "stapelbar": true },
-    "bronzebarren":{ "name": "Bronzebarren","icon": "🟧", "art": "barren",   "seltenheit": "gewoehnlich", "stapelbar": true },
-    "eisenbarren": { "name": "Eisenbarren", "icon": "⬛", "art": "barren",   "seltenheit": "gewoehnlich", "stapelbar": true },
-    "stahlbarren":      { "name": "Stahlbarren",      "icon": "⬜", "art": "barren", "seltenheit": "selten",     "stapelbar": true },
-    "froststahlbarren": { "name": "Froststahlbarren", "icon": "🟦", "art": "barren", "seltenheit": "selten",     "stapelbar": true },
-    "glutstahlbarren":  { "name": "Glutstahlbarren",  "icon": "🟧", "art": "barren", "seltenheit": "episch",     "stapelbar": true },
-    "nachterzbarren":   { "name": "Nachterzbarren",   "icon": "🟪", "art": "barren", "seltenheit": "episch",     "stapelbar": true },
-    "sternerzbarren":   { "name": "Sternerzbarren",   "icon": "🟨", "art": "barren", "seltenheit": "legendaer",  "stapelbar": true },
+    "silbererz":   { "name": "Silbererz",   "icon": "🔘", "art": "rohstoff", "seltenheit": "selten",      "stapelbar": false },
+    "kupferbarren":{ "name": "Kupferbarren","icon": "🟫", "art": "barren",   "seltenheit": "gewoehnlich", "stapelbar": false },
+    "bronzebarren":{ "name": "Bronzebarren","icon": "🟧", "art": "barren",   "seltenheit": "gewoehnlich", "stapelbar": false },
+    "eisenbarren": { "name": "Eisenbarren", "icon": "⬛", "art": "barren",   "seltenheit": "gewoehnlich", "stapelbar": false },
+    "silberbarren":{ "name": "Silberbarren","icon": "⬜", "art": "barren",   "seltenheit": "selten",      "stapelbar": false },
+    "stahlbarren":      { "name": "Stahlbarren",      "icon": "⬜", "art": "barren", "seltenheit": "selten",     "stapelbar": false },
+    "froststahlbarren": { "name": "Froststahlbarren", "icon": "🟦", "art": "barren", "seltenheit": "selten",     "stapelbar": false },
+    "glutstahlbarren":  { "name": "Glutstahlbarren",  "icon": "🟧", "art": "barren", "seltenheit": "episch",     "stapelbar": false },
+    "nachterzbarren":   { "name": "Nachterzbarren",   "icon": "🟪", "art": "barren", "seltenheit": "episch",     "stapelbar": false },
+    "sternerzbarren":   { "name": "Sternerzbarren",   "icon": "🟨", "art": "barren", "seltenheit": "legendaer",  "stapelbar": false },
 
     "kohle":          { "name": "Holzkohle",       "icon": "⚫", "art": "material", "seltenheit": "gewoehnlich", "stapelbar": true },
     "nachtsplitter":  { "name": "Nachtsplitter",   "icon": "🟣", "art": "rohstoff", "seltenheit": "episch",     "stapelbar": false },
     "sternensplitter":{ "name": "Sternensplitter", "icon": "⭐", "art": "rohstoff", "seltenheit": "legendaer",  "stapelbar": false },
 
+    "frostsplitter":  { "name": "Frostsplitter",   "icon": "❄️", "art": "rohstoff", "seltenheit": "selten",     "stapelbar": false },
+    "rindfleisch":    { "name": "Rindfleisch",     "icon": "🥩", "art": "nahrung",  "seltenheit": "gewoehnlich", "stapelbar": false },
+    "federn":         { "name": "Federn",          "icon": "🪶", "art": "rohstoff", "seltenheit": "gewoehnlich", "stapelbar": true },
+    "ei":             { "name": "Ei",               "icon": "🥚", "art": "nahrung",  "seltenheit": "gewoehnlich", "stapelbar": false },
+    "unkenhaut":      { "name": "Unkenhaut",        "icon": "🟩", "art": "rohstoff", "seltenheit": "selten",      "stapelbar": false },
+    "sumpffunke":     { "name": "Sumpffunke",       "icon": "✨", "art": "rohstoff", "seltenheit": "episch",      "stapelbar": false },
+    "moorschleie":    { "name": "Moorschleie",      "icon": "🐟", "art": "nahrung",  "seltenheit": "gewoehnlich", "stapelbar": false },
+    "sumpfhecht":     { "name": "Sumpfhecht",       "icon": "🐟", "art": "nahrung",  "seltenheit": "selten",      "stapelbar": false },
+    "schwarzaal":     { "name": "Schwarzaal",       "icon": "🐍", "art": "nahrung",  "seltenheit": "selten",      "stapelbar": false },
+    "gebratenes_fleisch": { "name": "Gebratenes Fleisch", "icon": "🍖", "art": "nahrung", "seltenheit": "gewoehnlich", "stapelbar": false, "heilung": 14 },
+    "gekochtes_ei":       { "name": "Gekochtes Ei",       "icon": "🍳", "art": "nahrung", "seltenheit": "gewoehnlich", "stapelbar": false, "heilung": 7 },
+    "gebratener_fisch":   { "name": "Gebratener Fisch",   "icon": "🐟", "art": "nahrung", "seltenheit": "gewoehnlich", "stapelbar": false, "heilung": 11 },
+
+    "rindhaut":    { "name": "Rohe Haut",   "icon": "🟫", "art": "rohstoff",  "seltenheit": "gewoehnlich", "stapelbar": false },
+    "leder":       { "name": "Leder",       "icon": "🟫", "art": "material",  "seltenheit": "gewoehnlich", "stapelbar": false },
+    "faden":       { "name": "Faden",       "icon": "🧵", "art": "material",  "seltenheit": "gewoehnlich", "stapelbar": true  },
+    "nadel":       { "name": "Nähnadel",    "icon": "🪡", "art": "werkzeug",  "seltenheit": "gewoehnlich", "stapelbar": false },
+    "lederbeutel": { "name": "Lederbeutel", "icon": "👝", "art": "handwerk",  "seltenheit": "gewoehnlich", "stapelbar": false },
+    "lederwams":   { "name": "Lederwams",   "icon": "🦺", "art": "ruestung",  "seltenheit": "selten",      "stapelbar": false, "attribute": { "schutz": 4 }, "flavour": "Gegerbtes Leder, doppelt vernäht — hält den ersten Biss ab." },
+
+    "gluterz":     { "name": "Gluterz",     "icon": "🟠", "art": "rohstoff",  "seltenheit": "episch",     "stapelbar": false, "flavour": "Erz, das noch von der Hitze des Berges glüht." },
+    "glutkern":    { "name": "Glutkern",    "icon": "🔴", "art": "rohstoff",  "seltenheit": "episch",     "stapelbar": false, "flavour": "Der pochende Kern eines Glutgeists — warm wie eine kleine Sonne." },
+
+    "kupferdolch": {
+      "name": "Kupferdolch", "icon": "🗡️", "art": "waffe", "seltenheit": "gewoehnlich", "stapelbar": false,
+      "level_anforderung": { "kampf": 1 }, "attribute": { "angriff": 3 },
+      "flavour": "Kurz, schnell, ehrlich — der erste Stahl eines jeden Schmieds."
+    },
     "kupferschwert": {
       "name": "Kupferschwert", "icon": "🗡️", "art": "waffe", "seltenheit": "gewoehnlich", "stapelbar": false,
       "level_anforderung": { "kampf": 1 }, "attribute": { "angriff": 4 },
@@ -27,6 +58,11 @@
       "name": "Bronzeschwert", "icon": "🗡️", "art": "waffe", "seltenheit": "gewoehnlich", "stapelbar": false,
       "level_anforderung": { "kampf": 5 }, "attribute": { "angriff": 8 },
       "flavour": "Die erste Klinge, die einen Schlag aushält."
+    },
+    "silberschwert": {
+      "name": "Silberklinge", "icon": "🗡️", "art": "waffe", "seltenheit": "selten", "stapelbar": false,
+      "level_anforderung": { "kampf": 10 }, "attribute": { "angriff": 12 },
+      "flavour": "Silber beißt, was aus der Kälte kriecht."
     },
     "eisenschwert": {
       "name": "Eisenschwert", "icon": "⚔️", "art": "waffe", "seltenheit": "selten", "stapelbar": false,

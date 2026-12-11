@@ -14,3 +14,6 @@ referenz/Skaldenfeld.zip
 
 # Datensicherung
 backup/backup.log
+
+# Laufzeit-Protokolle (Fehler-Waechter, Tester-Feedback) – enthalten Tester-Daten
+logs/

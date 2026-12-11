@@ -33,7 +33,13 @@ kf.textContent = `
 @keyframes an-funken{0%{opacity:0;transform:translate(0,0) scale(1)}18%{opacity:1}100%{opacity:0;transform:translate(6px,-46px) scale(.3)}}
 @keyframes an-rauch{0%{opacity:0;transform:translate(0,0) scale(1)}25%{opacity:.5}100%{opacity:0;transform:translate(-14px,-90px) scale(2.4)}}
 @keyframes an-schnee{0%{opacity:0;transform:translate(0,-20px)}12%{opacity:.9}100%{opacity:0;transform:translate(26px,520px)}}
-@keyframes an-stern{0%,100%{opacity:.25}50%{opacity:1}}`;
+@keyframes an-stern{0%,100%{opacity:.25}50%{opacity:1}}
+@keyframes an-schweben{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes an-schimmer{0%,100%{opacity:.18}50%{opacity:.5}}
+@keyframes an-flug{from{transform:translateX(-58px) scale(1.09)}to{transform:translateX(52px) scale(1.09)}}
+@keyframes an-flug-nah{from{transform:translateX(-104px) scale(1.12)}to{transform:translateX(96px) scale(1.12)}}
+@keyframes an-polarlicht{0%,100%{opacity:.16;transform:translateX(-30px) skewX(-6deg)}50%{opacity:.48;transform:translateX(30px) skewX(6deg)}}
+@keyframes an-steigen{0%{opacity:0;transform:translateY(0) scale(1)}20%{opacity:.9}100%{opacity:0;transform:translateY(-190px) scale(.35)}}`;
 document.head.appendChild(kf);
 
 // ---- Kulissen-SVG ----
@@ -50,7 +56,7 @@ function schmiedeInhalt() {
     const farbe = r < .4 ? "#211b17" : r < .75 ? "#28211c" : "#1c1714";
     steine += `<rect x="${x * 122 + (y % 2 ? -60 : 0)}" y="${y * 58 + 24}" width="118" height="54" rx="3" fill="${farbe}" stroke="#171310" stroke-width="1.5" opacity=".9"/>`;
   }
-  return `<g><rect x="0" y="0" width="1200" height="720" fill="#1a1512"/><path d="M0 470 L1200 470 L1200 720 L0 720 Z" fill="#241b15"/>${steine}
+  return `<g style="animation:an-flug 50s ease-in-out infinite alternate"><rect x="0" y="0" width="1200" height="720" fill="#1a1512"/><path d="M0 470 L1200 470 L1200 720 L0 720 Z" fill="#241b15"/>${steine}
     <g transform="translate(205,470)"><circle cx="0" cy="-70" r="130" fill="url(#anGlut)" style="animation:an-glut2 3.8s ease-in-out infinite"/><path d="M-96 0 L-80 -74 L-4 -74 L12 0 Z" fill="#3b352d"/><path d="M-96 0 L12 0 L12 30 L-96 30 Z" fill="#2d2822"/><ellipse cx="-42" cy="-74" rx="40" ry="16" fill="#17120e"/><ellipse cx="-42" cy="-78" rx="31" ry="12" fill="#ffd88a" opacity=".92" style="animation:an-glut2 2.1s ease-in-out infinite"/><path d="M-80 -74 L-4 -74 L2 -104 L-86 -104 Z" fill="#4b4740"/><circle cx="-40" cy="-96" r="9" fill="#ffb95c" opacity=".5" style="animation:an-funken 2.4s ease-out infinite"/><circle cx="-56" cy="-96" r="6" fill="#f0872c" opacity=".5" style="animation:an-funken 3.2s ease-out .6s infinite"/><ellipse cx="-40" cy="-110" rx="26" ry="14" fill="#6b625a" opacity=".22" style="animation:an-rauch 6.5s ease-out infinite"/><ellipse cx="-52" cy="-110" rx="20" ry="11" fill="#6b625a" opacity=".18" style="animation:an-rauch 8s ease-out 2.4s infinite"/></g>
     <g transform="translate(1035,500)"><path d="M-64 44 L64 44 L46 70 L-46 70 Z" fill="#33373a"/><path d="M-22 44 L22 44 L16 -2 L-16 -2 Z" fill="#5b6165"/><path d="M-68 -22 L60 -22 L46 -2 L-54 -2 Z" fill="#8b9197"/><path d="M-68 -22 L0 -22 L0 -2 L-54 -2 Z" fill="#b6bdc2"/><ellipse cx="-8" cy="-30" rx="30" ry="9" fill="#ff9d3c" opacity=".8" style="animation:an-glut2 1.6s ease-in-out infinite"/><circle cx="-14" cy="-40" r="4" fill="#ffd88a" style="animation:an-funken 1.3s ease-out infinite"/><circle cx="4" cy="-42" r="3" fill="#ffb95c" style="animation:an-funken 1.7s ease-out .4s infinite"/></g>
     <g transform="translate(1010,132)"><path d="M-140 0 L140 0" stroke="#2a241f" stroke-width="8"/><path d="M-90 0 L-90 76 M-24 0 L-24 62 M44 0 L44 88" stroke="#3a332c" stroke-width="4"/><path d="M-104 76 L-76 76 L-82 116 L-98 116 Z" fill="#6b7175"/><path d="M-40 62 L-8 62 L-8 74 L-40 74 Z" fill="#8b9197"/><path d="M30 88 L58 88 L52 118 L36 118 Z" fill="#7a7a7a"/></g></g>`;
@@ -59,10 +65,28 @@ function frosttalInhalt() {
   let sterne = "";
   for (let i = 0; i < 40; i++) sterne += `<circle cx="${Math.round(zuf(i, 3) * 1200)}" cy="${Math.round(zuf(i, 4) * 430)}" r="${(0.9 + zuf(i, 5) * 1.6).toFixed(1)}" fill="#e8f4ff" style="animation:an-stern ${(2.4 + zuf(i, 6) * 4).toFixed(1)}s ease-in-out ${(zuf(i, 7) * 3).toFixed(1)}s infinite"/>`;
   let tannen = "";
-  for (let i = 0; i < 9; i++) tannen += `<g transform="translate(${Math.round(50 + zuf(i, 11) * 1120)},${Math.round(540 + zuf(i, 12) * 150)})" opacity="${(0.5 + zuf(i, 13) * 0.5).toFixed(2)}"><path d="M0 -70 L20 -12 L-20 -12 Z" fill="#16242c"/><path d="M0 -48 L16 0 L-16 0 Z" fill="#1b2b33"/><path d="M0 -70 L20 -12 L0 -12 Z" fill="#1e2f38"/></g>`;
+  for (let i = 0; i < 9; i++) tannen += `<g transform="translate(${Math.round(50 + zuf(i, 11) * 1120)},${Math.round(540 + zuf(i, 12) * 150)})" opacity="${(0.5 + zuf(i, 13) * 0.5).toFixed(2)}"><path d="M0 -70 L20 -12 L-20 -12 Z" fill="#16242c"/><path d="M0 -48 L16 0 L-16 0 Z" fill="#1b2b33"/><path d="M0 -70 L20 -12 L0 -12 Z" fill="#1e2f38"/><path d="M0 -70 L11 -42 L-11 -42 Z" fill="#c9e2f2" opacity=".28"/></g>`;
   let flocken = "";
   for (let i = 0; i < 34; i++) flocken += `<circle cx="${Math.round(zuf(i, 21) * 1200)}" cy="${Math.round(zuf(i, 22) * 200)}" r="${(1.2 + zuf(i, 23) * 1.8).toFixed(1)}" fill="#dff0fb" style="animation:an-schnee ${(7 + zuf(i, 24) * 9).toFixed(1)}s linear ${(zuf(i, 25) * 8).toFixed(1)}s infinite"/>`;
-  return `<g>${sterne}<circle cx="940" cy="150" r="150" fill="url(#anMond)"/><circle cx="940" cy="150" r="46" fill="#e4f1fa" opacity=".92"/><circle cx="922" cy="140" r="46" fill="#0f1a26" opacity=".55"/><path d="M0 520 L180 380 L330 520 L470 400 L640 520 L800 360 L980 520 L1200 420 L1200 720 L0 720 Z" fill="#16222f"/><path d="M0 600 L200 500 L420 600 L640 520 L900 620 L1200 540 L1200 720 L0 720 Z" fill="#101a24"/>${tannen}${flocken}</g>`;
+  return `<g>
+    <g style="animation:an-flug 46s ease-in-out infinite alternate">${sterne}
+      <path d="M-140 230 C 160 120, 420 250, 700 150 C 940 66, 1120 180, 1340 118 L1340 300 C 1100 340, 900 250, 660 300 C 400 356, 180 300, -140 350 Z" fill="#3fa08d" style="animation:an-polarlicht 17s ease-in-out infinite"/>
+      <path d="M-140 300 C 200 200, 460 320, 760 230 C 1000 158, 1160 260, 1340 210 L1340 340 C 1120 384, 880 300, 620 350 C 380 396, 140 350, -140 400 Z" fill="#6d8fd6" style="animation:an-polarlicht 23s ease-in-out 3s infinite"/>
+      <circle cx="940" cy="150" r="150" fill="url(#anMond)"/><circle cx="940" cy="150" r="46" fill="#e4f1fa" opacity=".92"/><circle cx="922" cy="140" r="46" fill="#0f1a26" opacity=".55"/>
+      <path d="M-140 520 L180 380 L330 520 L470 400 L640 520 L800 360 L980 520 L1340 420 L1340 720 L-140 720 Z" fill="#16222f"/>
+      <path d="M470 400 L520 436 L470 452 L430 430 Z" fill="#2b3d4c" opacity=".8"/>
+      <path d="M800 360 L862 404 L800 424 L748 396 Z" fill="#2b3d4c" opacity=".8"/>
+      <path d="M180 380 L226 414 L180 430 L142 410 Z" fill="#2b3d4c" opacity=".8"/>
+    </g>
+    <g style="animation:an-flug-nah 46s ease-in-out infinite alternate">
+      <path d="M-140 600 L200 500 L420 600 L640 520 L900 620 L1340 540 L1340 720 L-140 720 Z" fill="#101a24"/>
+      <path d="M-140 664 C 180 620, 340 700, 620 662 C 860 630, 1080 690, 1340 656 L1340 720 L-140 720 Z" fill="#1b3040" opacity=".85"/>
+      <path d="M-40 690 L120 672 L182 694 L34 706 Z" fill="#5f8ba3" opacity=".5"/>
+      <path d="M340 678 L470 664 L520 686 L392 698 Z" fill="#5f8ba3" opacity=".42"/>
+      <path d="M760 692 L900 674 L962 698 L818 710 Z" fill="#5f8ba3" opacity=".46"/>${tannen}
+      <g transform="translate(268,596)"><path d="M-52 0 L52 0 L52 -40 L0 -68 L-52 -40 Z" fill="#1d1a17"/><path d="M-60 -38 L0 -76 L60 -38 L52 -30 L0 -64 L-52 -30 Z" fill="#e6f2fa" opacity=".72"/><rect x="-16" y="-30" width="26" height="22" rx="2" fill="#ffb95c" opacity=".85" style="animation:an-glut 5.4s ease-in-out infinite"/><path d="M28 -52 L34 -52 L34 -72 L28 -72 Z" fill="#15120f"/><ellipse cx="31" cy="-80" rx="12" ry="7" fill="#8ea3ad" opacity=".2" style="animation:an-rauch 9s ease-out infinite"/></g>
+      <g transform="translate(690,640)" opacity=".9"><path d="M-38 0 L-30 -54 L-16 0 Z" fill="#243542"/><path d="M-4 0 L6 -74 L22 0 Z" fill="#2b3f4e"/><path d="M6 -74 L14 -40 L0 -40 Z" fill="#d6e9f6" opacity=".3"/><path d="M34 0 L44 -42 L58 0 Z" fill="#243542"/></g>
+    </g>${flocken}</g>`;
 }
 function dunkelInhalt() {
   let stuecke = "";
@@ -70,7 +94,28 @@ function dunkelInhalt() {
     const x = Math.round(180 + zuf(i, 31) * 860), y = Math.round(560 + zuf(i, 32) * 120), fx = Math.round(-8 + zuf(i, 33) * 16);
     stuecke += `<g transform="translate(${x},${y})"><path d="M-22 6 L-13 -16 L6 -20 L22 -6 L15 12 L-8 18 Z" fill="#221f1e"/><path d="M-13 -16 L6 -20 L9 -4 L-8 0 Z" fill="#3a3634"/><path d="M-4 -8 L3 -2" stroke="#f0872c" stroke-width="3" stroke-linecap="round" opacity=".8" style="animation:an-glut2 ${(1.4 + zuf(i, 34) * 2.2).toFixed(1)}s ease-in-out infinite"/><circle cx="${fx}" cy="-16" r="4" fill="#ffb95c" opacity=".6" style="animation:an-funken ${(2 + zuf(i, 35) * 2.4).toFixed(1)}s ease-out infinite"/></g>`;
   }
-  return `<g><circle cx="600" cy="620" r="320" fill="url(#anGlut)" opacity=".5" style="animation:an-glut 6.5s ease-in-out infinite"/>${stuecke}</g>`;
+  let aschen = "";
+  for (let i = 0; i < 22; i++) {
+    aschen += `<circle cx="${Math.round(zuf(i, 41) * 1200)}" cy="${Math.round(560 + zuf(i, 42) * 150)}" r="${(1 + zuf(i, 43) * 2).toFixed(1)}" fill="${zuf(i, 44) < .45 ? "#ffb95c" : "#8a7b6d"}" style="animation:an-steigen ${(6 + zuf(i, 45) * 7).toFixed(1)}s ease-out ${(zuf(i, 46) * 7).toFixed(1)}s infinite"/>`;
+  }
+  return `<g>
+    <g style="animation:an-flug 52s ease-in-out infinite alternate">
+      <path d="M-140 430 L60 300 L200 380 L360 250 L560 380 L740 270 L920 390 L1120 300 L1340 400 L1340 720 L-140 720 Z" fill="#191412"/>
+      <path d="M360 250 L400 292 L340 306 L318 280 Z" fill="#2a221e"/>
+      <path d="M740 270 L788 316 L724 330 L698 300 Z" fill="#2a221e"/>
+      <path d="M-140 486 C 140 450, 320 500, 600 470 C 860 442, 1080 496, 1340 462 L1340 560 L-140 560 Z" fill="#120e0c"/>
+      <path d="M-40 500 L1240 470" stroke="#f0872c" stroke-width="3" opacity=".24" style="animation:an-glut 8s ease-in-out infinite"/>
+      <g transform="translate(892,430)" opacity=".92"><path d="M-96 0 L-78 -128 L-52 -128 L-64 0 Z" fill="#221b17"/><path d="M52 0 L64 -128 L90 -128 L104 0 Z" fill="#221b17"/><path d="M-84 -128 C -52 -186, 52 -186, 90 -128 L64 -128 C 40 -166, -50 -166, -78 -128 Z" fill="#2c241e"/><path d="M0 -172 L4 -140" stroke="#15110e" stroke-width="4"/><ellipse cx="2" cy="-134" rx="14" ry="9" fill="#f0872c" opacity=".55" style="animation:an-glut2 4.6s ease-in-out infinite"/></g>
+      <g transform="translate(212,440)" opacity=".9"><path d="M-70 0 L-58 -96 L-38 -96 L-46 0 Z" fill="#1e1815"/><path d="M-58 -96 L46 -84 L44 -74 L-58 -86 Z" fill="#241d19"/><path d="M-18 -80 L-16 -46" stroke="#161210" stroke-width="3"/><path d="M-24 -46 L-8 -46 L-12 -30 L-20 -30 Z" fill="#4a443c"/><path d="M22 -78 L24 -56" stroke="#161210" stroke-width="3"/><circle cx="23" cy="-50" r="5" fill="#6b625a"/></g>
+    </g>
+    <circle cx="600" cy="620" r="360" fill="url(#anGlut)" opacity=".55" style="animation:an-glut 6.5s ease-in-out infinite"/>
+    <g style="animation:an-flug-nah 52s ease-in-out infinite alternate">
+      <path d="M-140 560 C 160 528, 380 578, 660 548 C 920 520, 1120 574, 1340 544 L1340 720 L-140 720 Z" fill="#0f0b09"/>
+      <path d="M-60 626 C 180 600, 360 654, 620 630 C 840 610, 1040 656, 1260 636" stroke="#f0872c" stroke-width="7" fill="none" opacity=".5" style="animation:an-glut 5.6s ease-in-out infinite"/>
+      <path d="M-60 626 C 180 600, 360 654, 620 630 C 840 610, 1040 656, 1260 636" stroke="#ffd88a" stroke-width="2.5" fill="none" opacity=".55" style="animation:an-glut2 3.4s ease-in-out infinite"/>
+      <path d="M120 700 C 300 676, 420 712, 600 694" stroke="#ff9d3c" stroke-width="4" fill="none" opacity=".38" style="animation:an-glut 7.2s ease-in-out infinite"/>
+      <g transform="translate(430,586)"><path d="M-38 0 L38 0 L30 22 L-30 22 Z" fill="#26211d"/><path d="M-14 0 L14 0 L10 -26 L-10 -26 Z" fill="#3a342d"/><path d="M-44 -46 L36 -46 L26 -26 L-34 -26 Z" fill="#4e4741"/><path d="M-44 -46 L0 -46 L0 -26 L-34 -26 Z" fill="#6a625a"/><ellipse cx="-6" cy="-52" rx="20" ry="6" fill="#ff9d3c" opacity=".45" style="animation:an-glut2 3.8s ease-in-out infinite"/></g>${stuecke}
+    </g>${aschen}</g>`;
 }
 function kulisseSvg(k) {
   const [ho, hu] = HIMMEL[k];
@@ -85,13 +130,14 @@ function kulisseSvg(k) {
 const S = { modus: "anmelden", kulisse: null, konto: "", email: "", pw: "", pw2: "", merken: false, meldung: null, meldungArt: "fehler", lade: 0, tipp: 0, aktKonto: null };
 let liste = [...STANDARD_KONTEN, ...(JSON.parse(localStorage.getItem("skaldenfeld-konten") || "[]"))];
 let cycleTimer = null, ladeTimer = null, ladeStart = 0;
-const anzeige = () => S.kulisse ?? FOLGE[Math.floor((Date.now() / 6000)) % FOLGE.length];
+const WECHSEL_MS = 16000;   // Durchlauf-Tempo wie im Design (wechselSekunden 16 s)
+const anzeige = () => S.kulisse ?? FOLGE[Math.floor((Date.now() / WECHSEL_MS)) % FOLGE.length];
 
 const root = document.getElementById("anmeldung");
 
 function startCycle() {
   clearInterval(cycleTimer);
-  if (S.kulisse === null) cycleTimer = setInterval(() => zeichneKulisse(), 6000);
+  if (S.kulisse === null) cycleTimer = setInterval(() => zeichneKulisse(), WECHSEL_MS);
 }
 function zeichneKulisse() {
   const k = anzeige();
@@ -113,23 +159,26 @@ function feld(label, key, typ, platz, pad, rand) {
 }
 function zeichneKarte() {
   const vw = window.innerWidth, vh = window.innerHeight;
+  const handy = vw < 720;
   const kompakt = vh < 700, winzig = vh < 580;
-  const pad = winzig ? "9px 10px" : "11px 12px";
-  const rand = "#3a2c1e";
+  const pad = winzig ? "8px 11px" : "10px 12px";
+  const rand = (S.meldung && S.meldungArt === "fehler") ? "#5a3a2a" : "#2c2018";
   const laden = S.modus === "laden";
   const zeigeReiter = !laden && S.modus !== "vergessen";
   let felder = "";
-  if (S.modus === "anmelden") felder = feld("Konto oder E-Mail", "konto", "text", "z. B. test", pad, rand) + feld("Passwort", "pw", "password", "••••", pad, rand);
-  else if (S.modus === "registrieren") felder = `<div style="display:${vw >= 640 ? "grid" : "flex"};${vw >= 640 ? "grid-template-columns:1fr 1fr;" : "flex-direction:column;"}gap:11px">${feld("Kontoname", "konto", "text", "dein Heldenname", pad, rand)}${feld("E-Mail", "email", "email", "du@beispiel.de", pad, rand)}${feld("Passwort", "pw", "password", "mind. 6 Zeichen", pad, rand)}${feld("Passwort wiederholen", "pw2", "password", "nochmal", pad, rand)}</div>`;
-  else if (S.modus === "vergessen") felder = feld("E-Mail deines Kontos", "email", "email", "du@beispiel.de", pad, rand);
+  if (S.modus === "anmelden") felder = feld("Konto oder E-Mail", "konto", "text", "skaldenschmied", pad, rand) + feld("Passwort", "pw", "password", "••••••••", pad, rand);
+  else if (S.modus === "registrieren") {
+    const gitter = !handy ? `display:grid;grid-template-columns:1fr 1fr;gap:${winzig ? "8px 10px" : "11px 12px"}` : `display:flex;flex-direction:column;gap:${winzig ? "8px" : "11px"}`;
+    felder = `<div style="${gitter}">${feld("Kontoname", "konto", "text", "Wie nennt man dich?", pad, rand)}${feld("E-Mail", "email", "email", "du@espenhain.de", pad, rand)}${feld("Passwort", "pw", "password", "mindestens 6 Zeichen", pad, rand)}${feld("Passwort wiederholen", "pw2", "password", "••••••••", pad, rand)}</div>`;
+  } else if (S.modus === "vergessen") felder = feld("E-Mail des Kontos", "email", "email", "du@espenhain.de", pad, rand);
 
-  const untertitel = S.modus === "registrieren" ? "Ein neues Konto in Espenhain" : S.modus === "vergessen" ? "Zugang wiederherstellen" : S.modus === "laden" ? "Die Halle öffnet sich" : "Willkommen zurück, Skalde";
+  const untertitel = S.modus === "registrieren" ? "Neues Konto in Espenhain" : S.modus === "vergessen" ? "Zugang wiederherstellen" : S.modus === "laden" ? "Die Esse wird angeheizt" : "Die Schmiede von Espenhain erwartet dich";
   const reiter = zeigeReiter ? `<div style="flex:none;display:flex;gap:4px;padding:3px;margin-bottom:13px;border-radius:999px;background:rgba(12,11,8,.6);border:1px solid #33291c">
     ${[["anmelden", "Anmelden"], ["registrieren", "Registrieren"]].map(([m, n]) => `<button data-modus="${m}" style="flex:1;padding:8px 10px;border:0;border-radius:999px;cursor:pointer;font-family:'Nunito',sans-serif;font-size:12px;font-weight:800;background:${S.modus === m ? "linear-gradient(180deg,#4a3a26,#33281a)" : "transparent"};color:${S.modus === m ? "#f0e7d6" : "#8f8069"}">${n}</button>`).join("")}</div>` : "";
 
   const merken = S.modus === "anmelden" ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:11px">
     <button data-act="merken" style="display:flex;align-items:center;gap:8px;padding:0;border:0;background:transparent;cursor:pointer;font-family:'Nunito',sans-serif;font-size:11.5px;font-weight:800;color:#b6a488">
-      <span style="width:19px;height:19px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:5px;border:2px solid ${S.merken ? "#7a3d10" : "#4a3a26"};background:${S.merken ? "linear-gradient(180deg,#ffc061,#f0872c)" : "#191108"};color:#2a1607;font-size:12px;font-weight:900">${S.merken ? "✓" : ""}</span>Angemeldet bleiben</button>
+      <span style="width:19px;height:19px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:5px;border:2px solid ${S.merken ? "#7a3d10" : "#3a2f24"};background:${S.merken ? "linear-gradient(180deg,#ffc061,#f0872c)" : "#191108"};color:#2a1607;font-size:12px;font-weight:900">${S.merken ? "✓" : ""}</span>Angemeldet bleiben</button>
     <button data-act="vergessen" style="padding:0;border:0;background:transparent;cursor:pointer;font-family:'Nunito',sans-serif;font-size:11.5px;font-weight:800;color:#e6bc52">Passwort vergessen?</button></div>` : "";
 
   const ladeBlock = laden ? `<div style="display:flex;flex-direction:column;gap:11px">
@@ -137,22 +186,23 @@ function zeichneKarte() {
     <div style="position:relative;height:14px;border-radius:7px;background:#100b07;border:1px solid #0a0705;box-shadow:inset 0 2px 4px rgba(0,0,0,.6)"><div id="an-ladeBreite" style="position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:linear-gradient(90deg,#7a3d10,#f0872c 62%,#ffd88a);box-shadow:0 0 12px rgba(240,135,44,.5);width:${S.lade}%"></div></div>
     <div style="padding:10px 12px;border-radius:9px;background:rgba(230,188,82,.06);border:1px solid #3a2c1e;font-size:11.5px;line-height:1.45;color:#a99a82"><span style="font-size:10px;font-weight:900;letter-spacing:1.1px;color:#efc04a;text-transform:uppercase;display:block;margin-bottom:4px">Rat der Schmiede</span>${TIPPS[S.tipp]}</div></div>` : "";
 
-  const knopfLabel = laden ? (S.lade >= 100 ? "Espenhain betreten" : "Lädt …") : S.modus === "registrieren" ? "Konto erstellen" : S.modus === "vergessen" ? "Zugangsschlüssel senden" : "Anmelden";
+  const knopfLabel = laden ? (S.lade >= 100 ? "Espenhain betreten" : "Lädt …") : S.modus === "registrieren" ? "Konto anlegen" : S.modus === "vergessen" ? "Zugang zurücksetzen" : "Einloggen";
   const knopfAus = laden && S.lade < 100;
-  const knopf = `<button data-act="absenden" style="position:relative;overflow:hidden;flex:none;width:100%;margin-top:15px;padding:13px;font-family:'Jersey 15',sans-serif;font-size:23px;font-weight:400;letter-spacing:1px;border-radius:11px;cursor:${knopfAus ? "progress" : "pointer"};color:${knopfAus ? "#8a7d6c" : "#2a1607"};background:${knopfAus ? "linear-gradient(180deg,#4a4038,#332b25)" : "linear-gradient(180deg,#ffc061,#f0872c 55%,#d5701c)"};border:2px solid ${knopfAus ? "#1c1712" : "#7a3d10"};box-shadow:${knopfAus ? "none" : "0 3px 0 #7a3d10,0 6px 15px rgba(240,135,44,.4),inset 0 2px 0 rgba(255,255,255,.3)"}">${knopfLabel}</button>`;
+  const knopf = `<button data-act="absenden" style="position:relative;overflow:hidden;flex:none;width:100%;margin-top:${winzig ? "11px" : "15px"};padding:${winzig ? "10px" : "13px"};font-family:'Jersey 15',sans-serif;font-size:${winzig ? "20px" : "23px"};font-weight:400;letter-spacing:1px;border-radius:11px;cursor:${knopfAus ? "progress" : "pointer"};color:${knopfAus ? "#8a7d6c" : "#2a1607"};background:${knopfAus ? "linear-gradient(180deg,#4a4038,#332b25)" : "linear-gradient(180deg,#ffc061,#f0872c 55%,#d5701c)"};border:2px solid ${knopfAus ? "#1c1712" : "#7a3d10"};box-shadow:${knopfAus ? "none" : "0 3px 0 #7a3d10,0 6px 15px rgba(240,135,44,.4),inset 0 2px 0 rgba(255,255,255,.3)"}">${knopfLabel}</button>`;
 
-  const meld = S.meldung ? `<div style="text-align:center;font-size:11.5px;font-weight:800;margin-top:9px;color:${S.meldungArt === "gut" ? "#68c258" : "#e0574a"}">${S.meldung}</div>` : `<div style="min-height:0;margin-top:9px"></div>`;
+  const meld = `<div style="flex:none;text-align:center;font-size:11.5px;font-weight:800;margin-top:8px;min-height:${winzig ? "0" : "16px"};line-height:1.35;color:${S.meldungArt === "gut" ? "#68c258" : "#e0574a"}">${S.meldung || ""}</div>`;
 
-  const wechsel = laden ? "" : S.modus === "vergessen"
-    ? `<div style="text-align:center;font-size:11.5px;font-weight:800;margin-top:12px"><span style="color:#8f8069">Wieder eingefallen? </span><button data-modus="anmelden" style="padding:0;border:0;background:transparent;cursor:pointer;font-family:'Nunito',sans-serif;font-size:11.5px;font-weight:900;color:#e6bc52">Zur Anmeldung</button></div>`
-    : `<div style="text-align:center;font-size:11.5px;font-weight:800;margin-top:12px"><span style="color:#8f8069">${S.modus === "anmelden" ? "Noch kein Konto? " : "Schon ein Konto? "}</span><button data-modus="${S.modus === "anmelden" ? "registrieren" : "anmelden"}" style="padding:0;border:0;background:transparent;cursor:pointer;font-family:'Nunito',sans-serif;font-size:11.5px;font-weight:900;color:#e6bc52">${S.modus === "anmelden" ? "Konto erstellen" : "Anmelden"}</button></div>`;
+  const wechselText = laden ? "Zu lange?" : S.modus === "anmelden" ? "Noch kein Konto?" : S.modus === "registrieren" ? "Schon ein Konto?" : "Passwort wieder da?";
+  const wechselKnopf = laden ? "Abbrechen" : S.modus === "anmelden" ? "Konto anlegen" : "Zur Anmeldung";
+  const wechselAttr = laden ? `data-act="abbrechen"` : `data-modus="${S.modus === "anmelden" ? "registrieren" : "anmelden"}"`;
+  const wechsel = `<div style="flex:none;display:flex;align-items:center;justify-content:center;gap:6px;margin-top:${winzig ? "6px" : "9px"};font-size:11.5px;font-weight:800"><span style="color:#8f8069">${wechselText}</span><button ${wechselAttr} style="padding:0;border:0;background:transparent;cursor:pointer;font-family:'Nunito',sans-serif;font-size:11.5px;font-weight:900;color:#e6bc52">${wechselKnopf}</button></div>`;
 
   const kartePad = winzig ? "13px 14px 14px" : kompakt ? "16px 18px 17px" : "20px 22px 21px";
   document.getElementById("an-karte").style.padding = kartePad;
   document.getElementById("an-karte").innerHTML = `
-    <div style="flex:none;display:flex;align-items:center;gap:11px;margin-bottom:${winzig ? "12px" : "16px"}">
+    <div style="flex:none;display:flex;align-items:center;gap:11px;margin-bottom:${winzig ? "9px" : "15px"}">
       <div style="width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 34%,#55402c,#2a1d13);border:2px solid #12100c;border-radius:10px;box-shadow:inset 0 2px 3px rgba(255,200,140,.25)"><svg width="26" height="26" viewBox="-12 -14 24 28"><path d="M-9 8 L9 8 L7 11 L-7 11 Z" fill="#4a453c"/><path d="M-8 8 L-6 -6 L6 -6 L8 8 Z" fill="#5b554a"/><path d="M-5 -6 L-4 -12 L4 -12 L5 -6 Z" fill="#3f3a32"/><path d="M-4 6 L-3 -2 L3 -2 L4 6 Z" fill="#f0872c" style="animation:an-glut2 2.4s ease-in-out infinite"/><ellipse cx="0" cy="-12" rx="4.6" ry="1.8" fill="#ffb95c" opacity=".85"/></svg></div>
-      <div style="min-width:0"><h1 style="font-family:'Jersey 15',sans-serif;font-weight:400;font-size:${winzig ? 26 : 32}px;color:#efc04a;text-shadow:0 2px 0 #1a120b;line-height:1;margin:0">Skaldenfeld</h1><div style="font-size:11.5px;color:#b6a488;margin-top:2px">${untertitel}</div></div>
+      <div style="min-width:0"><h1 style="font-family:'Jersey 15',sans-serif;font-weight:400;font-size:${winzig ? 28 : 36}px;color:#efc04a;text-shadow:0 2px 0 #1a120b,0 0 16px rgba(239,192,74,.28);line-height:1;margin:0;letter-spacing:.5px">Skaldenfeld</h1><div style="font-size:11.5px;color:#b6a488;margin-top:2px">${untertitel}</div></div>
     </div>
     ${reiter}${felder}${merken}${ladeBlock}${knopf}${meld}${wechsel}`;
 }
@@ -162,16 +212,16 @@ function setMeldung(text, art = "fehler") { S.meldung = text; S.meldungArt = art
 function absenden() {
   if (S.modus === "laden") { if (S.lade >= 100) betrete(); return; }
   if (S.modus === "anmelden") {
-    if (!S.konto.trim()) return setMeldung("Trage Konto oder E-Mail ein.");
-    if (S.pw.length < 4) return setMeldung("Das Passwort ist zu kurz.");
+    if (!S.konto.trim()) return setMeldung("Trage deinen Kontonamen oder deine E-Mail ein.");
+    if (S.pw.length < 4) return setMeldung("Das Passwort ist zu kurz — mindestens 4 Zeichen.");
     const res = pruefeAnmeldung(liste, S.konto, S.pw);
     if (!res.ok) return setMeldung(res.grund === "passwort" ? "Falsches Passwort." : "Dieses Konto kennt die Halle nicht.");
     S.aktKonto = res.konto; starteLaden();
   } else if (S.modus === "registrieren") {
     if (S.konto.trim().length < 3) return setMeldung("Der Kontoname braucht mindestens 3 Zeichen.");
     if (!/.+@.+\..+/.test(S.email)) return setMeldung("Diese E-Mail sieht nicht gültig aus.");
-    if (S.pw.length < 6) return setMeldung("Das Passwort braucht mindestens 6 Zeichen.");
-    if (S.pw !== S.pw2) return setMeldung("Die Passwörter stimmen nicht überein.");
+    if (S.pw.length < 6) return setMeldung("Wähle ein Passwort mit mindestens 6 Zeichen.");
+    if (S.pw !== S.pw2) return setMeldung("Die beiden Passwörter stimmen nicht überein.");
     const res = registriere(liste, S.konto, S.email, S.pw);
     if (!res.ok) return setMeldung(res.grund === "email_vergeben" ? "Diese E-Mail ist schon vergeben." : "Dieser Kontoname ist vergeben.");
     liste.push(res.konto);
@@ -220,14 +270,16 @@ function aufbau() {
   zeichneKulisse(); zeichneKarte();
 
   root.addEventListener("input", (e) => { const f = e.target.dataset?.feld; if (f) S[f] = e.target.value; });
+  root.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset?.feld) { e.preventDefault(); absenden(); } });
   root.addEventListener("click", (e) => {
     const kb = e.target.closest("[data-kulisse]");
     if (kb) { S.kulisse = kb.dataset.kulisse || null; zeichneKulisse(); startCycle(); return; }
     const mb = e.target.closest("[data-modus]");
-    if (mb) { S.modus = mb.dataset.modus; S.meldung = null; if (S.modus === "vergessen") S.email = S.email; zeichneKarte(); return; }
+    if (mb) { clearInterval(ladeTimer); S.modus = mb.dataset.modus; S.meldung = null; S.lade = 0; zeichneKarte(); return; }
     const act = e.target.closest("[data-act]")?.dataset.act;
     if (act === "merken") { S.merken = !S.merken; zeichneKarte(); }
     else if (act === "vergessen") { S.modus = "vergessen"; S.meldung = null; zeichneKarte(); }
+    else if (act === "abbrechen") { clearInterval(ladeTimer); S.modus = "anmelden"; S.lade = 0; S.meldung = null; zeichneKarte(); }
     else if (act === "absenden") absenden();
   });
   window.addEventListener("resize", () => { if (root.style.display !== "none") { aufbauNeu(); } });
@@ -237,7 +289,8 @@ function aufbauNeu() { if (aufbauLock) return; aufbauLock = true; requestAnimati
 
 // ---- Start: Auto-Login bei "Angemeldet bleiben" ----
 const profil = JSON.parse(localStorage.getItem("skaldenfeld-profil") || "null");
-if (profil && profil.merken) {
+// Test-Konto bleibt immer eingeloggt (kein erneutes Anmelden), sonst nur mit "Angemeldet bleiben".
+if (profil && (profil.merken || profil.test)) {
   root.style.display = "none";
   window.dispatchEvent(new CustomEvent("skaldenfeld:eingeloggt", { detail: { test: !!profil.test, konto: profil.konto } }));
 } else {

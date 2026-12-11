@@ -24,7 +24,7 @@
 
   /* Vollbild-Karte */
   #karte{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;
-    touch-action:none;cursor:pointer}
+    touch-action:none;cursor:pointer;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 
   /* Titel-Chip oben links */
   .titel{position:fixed;z-index:10;top:calc(10px + var(--sat));left:calc(10px + var(--sal));
@@ -36,15 +36,16 @@
   .titel h1{font-family:'Jersey 15',sans-serif;font-size:22px;font-weight:400;color:var(--gold);text-shadow:0 2px 0 #12100b;line-height:1}
   .titel .sub{font-size:10px;color:var(--text-dim);margin-top:1px}
 
-  /* Menü-Knopf (nur mobil sichtbar) */
-  .menu{position:fixed;z-index:20;top:calc(10px + var(--sat));right:calc(10px + var(--sar));
-    width:46px;height:46px;display:flex;align-items:center;justify-content:center;font-size:22px;
+  /* Menü-Knopf (Aufträge/Saga) — links unter dem Weltkarten-Knopf, immer sichtbar */
+  .menu{position:fixed;z-index:20;top:calc(66px + var(--sat));left:calc(10px + var(--sal));
+    width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-size:20px;
     background:linear-gradient(180deg,#2b3a42,#1a1512);color:var(--gold);
     border:2px solid var(--panel-edge);border-radius:11px;box-shadow:0 6px 18px rgba(0,0,0,.5);cursor:pointer}
 
-  /* Hinweis-Toast unten */
-  .hinweis{position:fixed;z-index:10;left:50%;transform:translateX(-50%);
-    bottom:calc(10px + var(--sab));max-width:min(92vw,560px);text-align:center;
+  /* Meldungs-Pille unten (ueber der Leben/Kraft-Leiste) — leer = unsichtbar */
+  .hinweis:empty{display:none}
+  .hinweis{position:fixed;z-index:11;left:50%;transform:translateX(-50%);
+    bottom:calc(64px + var(--sab));max-width:min(92vw,560px);text-align:center;
     padding:7px 14px;font-size:11px;line-height:1.35;color:var(--text-dim);
     background:rgba(16,13,11,.72);border:1px solid #2a2119;border-radius:9px;backdrop-filter:blur(3px)}
 
@@ -89,7 +90,8 @@
 
   .inv{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
   .slot{aspect-ratio:1;background:radial-gradient(circle at 50% 30%,#2a221b,#171210);
-    border:2px solid #0b0908;border-radius:8px;position:relative;display:flex;align-items:center;justify-content:center;font-size:20px}
+    border:2px solid #0b0908;border-radius:8px;position:relative;display:flex;align-items:center;justify-content:center;font-size:20px;
+    -webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
   .slot .mng{position:absolute;right:3px;bottom:2px;font-size:10px;font-weight:900;color:var(--text);text-shadow:0 1px 2px #000}
   .slot.leer{opacity:.35}
   .slot.waffe{cursor:pointer}
@@ -116,13 +118,10 @@
     font-family:'Nunito';font-weight:800;font-size:12px;color:#2a1607;background:var(--ember);box-shadow:0 2px 0 #a5561a}
   .knopf:hover{background:var(--ember-bright)}
 
-  /* Desktop/Tablet quer: Panel als feste rechte Spalte, immer sichtbar */
+  /* Aufträge/Saga liegen immer im ausklappbaren Bottom-Sheet (☰), damit rechts Platz für die HUD ist. */
   @media(min-width:760px){
-    .menu{display:none}
-    .seite{left:auto;right:calc(12px + var(--sar));top:calc(12px + var(--sat));bottom:auto;
-      width:310px;max-height:calc(100dvh - 24px - var(--sat) - var(--sab));
-      border-radius:14px;transform:none;box-shadow:0 18px 44px rgba(0,0,0,.6)}
-    .griff{display:none}
+    .seite{left:auto;right:calc(12px + var(--sar));width:min(360px,92vw);
+      max-height:min(72dvh,560px);border-radius:16px}
   }
 
   /* Schmiede-Fenster (Modal) */
@@ -261,29 +260,174 @@
   </div>
   <div class="menu" id="menu" aria-label="Menü">☰</div>
 
+  <!-- Rechte HUD-Spalte (1:1 Spielwelt-Prototyp): runde Minikarte oben, Reiter-Panel unten -->
+  <div id="hud">
+    <div id="minipanel">
+      <canvas id="minikarte"></canvas>
+      <button id="weltkartebtn" title="Weltkarte · M" aria-label="Weltkarte">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#e6bc52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4z"/><path d="M9 4v13M15 6.5v13"/></svg>
+      </button>
+    </div>
+    <div id="reiter">
+      <div class="rpane" data-rpane="rucksack">
+        <div class="rkopf"><span>Rucksack</span><span id="beutelzahl">0 / 24</span></div>
+        <div class="inv" id="inventar"></div>
+      </div>
+      <div class="rpane" data-rpane="faehig" hidden>
+        <div class="rkopf"><span>Fähigkeiten</span><span id="skillsumme">Σ 0</span></div>
+        <div id="skills"></div>
+      </div>
+      <div class="rtabs">
+        <button class="rtab aktiv" data-rtab="rucksack" title="Rucksack" aria-label="Rucksack">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8V6.5A4 4 0 0 1 16 6.5V8 M5 8h14a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a1 1 0 0 1 1-1z M9 13h6"/></svg>
+        </button>
+        <button class="rtab" data-rtab="faehig" title="Fähigkeiten" aria-label="Fähigkeiten">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.4l6-.8z"/></svg>
+        </button>
+      </div>
+      <div class="rsilber"><span class="scoin">S</span><span id="silberWert">0</span><span class="slab">Silber</span></div>
+    </div>
+  </div>
+
+  <!-- Leben / Kraft (Þrek) — 1:1 Prototyp: zwei Spalten nebeneinander -->
+  <div id="leiste">
+    <div class="lcol">
+      <div class="lhead"><span class="ll">Leben</span><span class="lv leben" id="lebenWert">40 / 40</span></div>
+      <div class="lbar"><i id="lebenBar"></i></div>
+    </div>
+    <div class="lcol">
+      <div class="lhead"><span class="ll" id="kraftName" title="Ausdauer">Þrek · Kraft</span><span class="lv kraft" id="kraftWert">100 / 100</span></div>
+      <div class="lbar"><i id="kraftBar"></i></div>
+    </div>
+  </div>
+
   <div class="seite" id="seite">
     <div class="griff"></div>
     <div class="tabinhalt" id="tabinhalt">
-      <div class="pane" data-pane="held">
-        <div class="abschnitt"><h2>Fähigkeiten</h2><div id="skills"></div></div>
-        <div class="abschnitt"><h2>Beutel <span class="silber" id="beutelzahl">0/24</span></h2><div class="inv" id="inventar"></div></div>
-        <button class="knopf" id="reset">Neu beginnen</button>
-      </div>
-      <div class="pane" data-pane="auftraege" hidden>
+      <div class="pane" data-pane="auftraege">
         <div class="abschnitt"><h2>Aufträge der Halle <span class="silber" id="silber">🪙 0</span></h2><div id="auftraege"></div></div>
       </div>
       <div class="pane" data-pane="saga" hidden>
+        <div class="abschnitt"><h2>Story</h2><div id="storybox"></div></div>
         <div class="abschnitt"><h2>Saga-Log</h2><div class="log" id="log"></div></div>
+        <button class="knopf" id="reset">Neu beginnen</button>
       </div>
     </div>
     <div class="tabs" id="tabs">
-      <button class="tab aktiv" data-tab="held"><span class="ti">🧑</span>Held</button>
-      <button class="tab" data-tab="auftraege"><span class="ti">📜</span>Aufträge</button>
+      <button class="tab aktiv" data-tab="auftraege"><span class="ti">📜</span>Aufträge</button>
       <button class="tab" data-tab="saga"><span class="ti">📖</span>Saga</button>
     </div>
   </div>
 
-  <div class="hinweis" id="hinweis">Tipp auf ein Feld: die Figur läuft hin. Auf 🌲/🪨 tippen: abbauen. Auf die Schmiede ⚒️ tippen: schmieden. Zoom: Mausrad oder zwei Finger.</div>
+  <div class="hinweis" id="hinweis"></div>
+
+  <!-- Spielwelt: Weltkarte (Overlay), Minikarte und Karten-Knopf -->
+  <style>
+    #minipanel{position:relative}
+    #weltkartebtn{position:absolute;right:-2px;bottom:-2px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:50%;border:2px solid #4a3a26;background:radial-gradient(circle at 34% 30%,#2a2116,#14110b);cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.5)}
+    #weltkartebtn:hover{border-color:#e6bc52}
+    #zoomsteuer{position:fixed;z-index:15;left:calc(10px + var(--sal,0px));bottom:calc(10px + var(--sab,0px));display:flex;gap:6px}
+    #zoomsteuer button{width:36px;height:36px;border-radius:9px;border:1px solid #4a3a26;background:rgba(12,11,8,.82);color:#e6bc52;font-family:'Jersey 15',sans-serif;font-size:24px;line-height:1;cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+    #zoomsteuer button:active{background:rgba(230,188,82,.24)}
+
+    /* Rechte HUD-Spalte + Leben/Kraft (1:1 Spielwelt-Prototyp) */
+    #hud{position:fixed;z-index:12;right:calc(10px + var(--sar,0px));top:calc(10px + var(--sat,0px));bottom:calc(10px + var(--sab,0px));display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;gap:8px;pointer-events:none}
+    #minipanel{pointer-events:auto;padding:4px;border-radius:50%;border:2px solid #4a3a26;background:rgba(12,11,8,.72);box-shadow:inset 0 0 0 1px rgba(230,188,82,.16)}
+    #minikarte{display:block;width:150px;height:150px;border-radius:50%;background:#0c1310}
+    #reiter{pointer-events:auto;width:138px;height:190px;box-sizing:border-box;padding:8px 9px 9px;border-radius:10px;border:1px solid #4a3a26;background:rgba(12,11,8,.9);box-shadow:0 8px 24px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:6px;overflow:hidden}
+    #reiter .rpane{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+    #reiter .rpane[hidden]{display:none}
+    #reiter .rkopf{display:flex;justify-content:space-between;align-items:baseline;gap:5px;margin-bottom:6px}
+    #reiter .rkopf span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:8.5px;font-weight:800;letter-spacing:.04em;color:#7d7263;text-transform:uppercase}
+    #reiter .rkopf span:last-child{flex:none;font-size:9.5px;font-weight:900;color:#a99a82;white-space:nowrap}
+    #reiter #inventar{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(6,1fr);gap:4px}
+    #reiter .slot{aspect-ratio:auto;border:1px solid #5a482e;background:linear-gradient(180deg,#2a2016,#1b1410);border-radius:5px;font-size:15px;overflow:hidden}
+    #reiter .slot.leer{border-color:#2c2418;background:rgba(255,255,255,.015)}
+    #reiter .slot .mng{font-size:9px;font-weight:900;right:2px;bottom:1px;text-shadow:0 1px 0 #0a0907,0 0 3px #0a0907}
+    #reiter .slot svg{width:66%;height:66%;max-width:26px;max-height:26px}
+    #reiter #skills{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-between;gap:2px;overflow:hidden}
+    #reiter .skill{margin-bottom:0;gap:6px}
+    #reiter .skill .sic{width:18px;height:18px;font-size:10px;border-width:1px;border-radius:5px}
+    #reiter .skill .zeile{font-size:9px;margin-bottom:2px}
+    #reiter .skill .bar{height:3px}
+    #reiter .rtabs{flex:none;display:flex;gap:4px;margin-top:8px;padding-top:7px;border-top:1px solid #2c2418}
+    #reiter .rtab{flex:1;height:26px;display:flex;align-items:center;justify-content:center;border-radius:6px;border:1px solid #33291c;background:rgba(18,16,11,.6);color:#8a7d68;cursor:pointer}
+    #reiter .rtab.aktiv{background:linear-gradient(180deg,#4a3a26,#33281a);border-color:#6a5638;color:#efc04a}
+    #reiter .rtab svg{width:15px;height:15px}
+    #reiter .rsilber{flex:none;display:flex;align-items:center;gap:6px;margin-top:7px;padding-top:7px;border-top:1px solid #2c2418}
+    #reiter .rsilber .scoin{width:16px;height:16px;flex:none;border-radius:50%;background:#e6bc52;color:#2a1607;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:900}
+    #reiter .rsilber #silberWert{font-family:'Jersey 15',sans-serif;font-size:17px;color:#e6bc52;line-height:1}
+    #reiter .rsilber .slab{font-size:9px;font-weight:900;letter-spacing:.06em;color:#7d7263;text-transform:uppercase}
+    #leiste{position:fixed;z-index:12;left:50%;transform:translateX(-50%);bottom:calc(10px + var(--sab,0px));width:300px;max-width:calc(100% - 180px);box-sizing:border-box;display:flex;gap:10px;padding:7px 11px 8px;border-radius:10px;border:1px solid #4a3a26;background:rgba(12,11,8,.88);box-shadow:0 8px 24px rgba(0,0,0,.45)}
+    #leiste .lcol{flex:1;min-width:0}
+    #leiste .lhead{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:3px}
+    #leiste .ll{font-size:8.5px;font-weight:900;letter-spacing:.07em;color:#7d7263;text-transform:uppercase}
+    #leiste .lv{font-size:9.5px;font-weight:900;white-space:nowrap}
+    #leiste .lv.leben{color:#68c258}
+    #leiste .lv.kraft{color:#7fb4d4}
+    #leiste .lbar{position:relative;height:7px;border-radius:4px;background:#100b07;border:1px solid #0a0705;overflow:hidden}
+    #leiste .lbar>i{position:absolute;left:0;top:0;bottom:0;width:0}
+    #leiste #lebenBar{background:linear-gradient(90deg,#3f8a34,#68c258)}
+    #leiste #kraftBar{background:linear-gradient(90deg,#2c6f8e,#7fb4d4)}
+    @media(min-width:720px) and (max-width:1059px){
+      #minikarte{width:128px;height:128px}
+      #reiter{width:122px;height:186px}
+    }
+    @media(max-width:719px){
+      #minikarte{width:112px;height:112px}
+      #reiter{width:100px;height:164px}
+      #leiste{left:calc(10px + var(--sal,0px));right:118px;transform:none;width:auto;max-width:none;bottom:calc(10px + var(--sab,0px))}
+      #zoomsteuer{bottom:calc(54px + var(--sab,0px))}
+      .hinweis{bottom:calc(96px + var(--sab)) !important}
+    }
+    #weltkarte{position:fixed;inset:0;z-index:45;display:none;align-items:center;justify-content:center;background:rgba(6,7,8,.9);padding:14px}
+    #weltkarte.an{display:flex}
+    #weltkarte .box{display:flex;gap:14px;width:100%;max-width:1000px;height:92dvh;max-height:760px;padding:12px;border-radius:14px;border:2px solid #0b0908;background:linear-gradient(180deg,#241d18,#151210);box-shadow:0 24px 60px rgba(0,0,0,.7);box-sizing:border-box}
+    #weltkarte .links{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+    #weltkarte .kt{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+    #weltkarte .kt .h{font-family:'Jersey 15',sans-serif;font-size:22px;color:#e6bc52}
+    #weltkarte .kt .s{font-size:10.5px;font-weight:800;color:#7d7263}
+    #weltLeinwand{flex:1;min-height:0;width:100%;display:block;border-radius:10px;background:#05070a;border:1px solid #2c2418;cursor:crosshair}
+    #weltkarte .liste{width:200px;flex:none;display:flex;flex-direction:column;gap:8px;min-height:0}
+    #weltkarte .liste .scroll{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px}
+    #weltkarte .sub{font-size:9.5px;font-weight:800;letter-spacing:.06em;color:#7d7263;text-transform:uppercase}
+    #weltkarte .ort,#weltkarte .qb{display:flex;gap:8px;padding:7px 9px;border-radius:9px;border:1px solid #3a2c1e;background:rgba(255,255,255,.02);cursor:pointer;text-align:left;align-items:center;font-family:'Nunito',sans-serif}
+    #weltkarte .qb{flex-direction:column;align-items:flex-start;gap:2px}
+    #weltkarte .ort .p{width:8px;height:8px;flex:none;border-radius:50%}
+    #weltkarte .ort .n{display:block;font-size:11px;font-weight:900;color:#f0e7d6}
+    #weltkarte .ort .a{display:block;font-size:9.5px;font-weight:800;color:#7d7263}
+    #weltkarte .qb .t{font-size:10.5px;font-weight:900;color:#f0e7d6}
+    #weltkarte .qb .x{font-size:9.5px;font-weight:700;color:#a99a82;line-height:1.35}
+    #weltkarte .zu{padding:9px 12px;border-radius:10px;border:1px solid #4a3a26;background:rgba(230,188,82,.14);color:#e6bc52;font-weight:900;font-size:11px;cursor:pointer;font-family:'Nunito',sans-serif}
+    #weltkarte .wl-wrap{position:relative;flex:1;min-height:0;display:flex}
+    #weltkarte .wl-zoom{position:absolute;right:9px;bottom:9px;display:flex;flex-direction:column;gap:5px}
+    #weltkarte .wl-zoom button{width:30px;height:30px;border-radius:8px;border:1px solid #4a3a26;background:rgba(18,16,11,.9);color:#e6bc52;font-family:'Jersey 15',sans-serif;font-size:20px;line-height:1;cursor:pointer}
+    #weltkarte .wl-zoom button.all{color:#a99a82;font-family:'Nunito',sans-serif;font-size:9px;font-weight:900;letter-spacing:.04em}
+    @media(max-width:760px){ #weltkarte .box{flex-direction:column;height:94dvh} #weltkarte .liste{width:100%} #minikartewrap{display:none} }
+  </style>
+  <div id="zoomsteuer"><button id="zoomAus" aria-label="Herauszoomen">–</button><button id="zoomEin" aria-label="Hineinzoomen">+</button></div>
+  <div id="weltkarte">
+    <div class="box">
+      <div class="links">
+        <div class="kt"><span class="h">Weltkarte</span><span class="s">schwarz = unerforscht · Klick = reisen · Shift-Klick = Wegmarke</span></div>
+        <div class="wl-wrap">
+          <canvas id="weltLeinwand"></canvas>
+          <div class="wl-zoom">
+            <button id="wkZoomEin" title="Näher">+</button>
+            <button id="wkZoomAus" title="Weiter weg">–</button>
+            <button id="wkZoomAll" class="all" title="Ganze Welt">ALL</button>
+          </div>
+        </div>
+      </div>
+      <div class="liste">
+        <div class="scroll">
+          <span class="sub">Entdeckte Orte</span><div id="wk-orte"></div>
+          <span class="sub" style="margin-top:2px">Aufträge</span><div id="wk-quests"></div>
+        </div>
+        <button class="zu" id="weltkarteZu">Schließen · Esc</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Schmiede-Fenster (Inhalt wird per JS 1:1 aufgebaut) -->
   <div class="modal" id="schmiede" hidden><div class="ofwin" id="schmiedewin"></div></div>
