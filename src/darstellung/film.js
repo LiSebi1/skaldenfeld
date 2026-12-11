@@ -79,15 +79,18 @@ export function spieleFilm({ szenen = [], titel = "", untertitel = "", knopf = "
       const geb = sz.karte?.gebiete || [];
       if (!geb.length) return;
       // Kartenblatt
-      const oben = H * 0.08, unten = H * 0.7, rand = Math.max(24, W * 0.07);
+      const oben = Math.max(H * 0.08, 70), unten = Math.max(H * 0.45, band(sz.text).y0 - 14), rand = Math.max(16, W * 0.05);   // Karte bis knapp über den Untertitel
       g.fillStyle = "rgba(214,190,140,0.10)"; g.strokeStyle = "rgba(230,188,82,0.45)"; g.lineWidth = 2;
       g.beginPath(); if (g.roundRect) g.roundRect(rand * 0.5, oben - 10, W - rand, unten - oben + 20, 18); else g.rect(rand * 0.5, oben - 10, W - rand, unten - oben + 20); g.fill(); g.stroke();
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (const q of geb) { x0 = Math.min(x0, q.sx); x1 = Math.max(x1, q.sx); y0 = Math.min(y0, q.sy); y1 = Math.max(y1, q.sy); }
-      const sk = Math.min((W - rand * 3) / Math.max(1, x1 - x0), (unten - oben - 40) / Math.max(1, y1 - y0));
-      const mx = W / 2 - ((x0 + x1) / 2) * sk, my = (oben + unten) / 2 - ((y0 + y1) / 2) * sk;
-      const pos = (q) => [mx + q.sx * sk, my + q.sy * sk];
-      const rr = Math.max(16, Math.min(30, W * 0.035));
+      // Maßstab je Richtung: am Desktop (fast) unverzerrt; im Hochformat in der Höhe gestreckt (bis 2,4×),
+      // damit das breite Tal nicht zu einem kleinen Haufen schrumpft – Himmelsrichtungen bleiben erhalten
+      const rr = Math.max(13, Math.min(30, Math.min(W, H) * 0.045));
+      const skX0 = (W - rand * 2 - rr * 3) / Math.max(1, x1 - x0), skY0 = (unten - oben - rr * 3.2) / Math.max(1, y1 - y0);
+      const skX = Math.min(skX0, skY0 * 1.5), skY = Math.min(skY0, skX0 * 2.4);
+      const mx = W / 2 - ((x0 + x1) / 2) * skX, my = (oben + unten) / 2 - ((y0 + y1) / 2) * skY;
+      const pos = (q) => [mx + q.sx * skX, my + q.sy * skY];
       const start = geb.find((q) => q.typ === "start");
       // Wege zwischen Nachbarn (dezent)
       g.strokeStyle = "rgba(230,210,170,0.12)"; g.lineWidth = 1.5;
@@ -120,9 +123,13 @@ export function spieleFilm({ szenen = [], titel = "", untertitel = "", knopf = "
         g.fillStyle = innen; g.strokeStyle = rand2; g.lineWidth = q.typ === "start" || (q.ziel && sz.fokus === "ziele") ? 4 : 2.5;
         g.beginPath(); g.arc(x, y, rr, 0, TAU); g.fill(); g.stroke();
         g.font = Math.round(rr * 0.95) + "px sans-serif"; g.fillText(q.icon || "•", x, y + 1);
-        g.font = "800 " + Math.round(Math.max(11, Math.min(15, W * 0.022))) + "px 'Nunito', sans-serif";
+        const fs = Math.round(Math.max(10, Math.min(15, W * 0.028)));
+        g.font = "800 " + fs + "px 'Nunito', sans-serif";
         g.fillStyle = "#f2e6cf"; g.shadowColor = "rgba(0,0,0,.85)"; g.shadowBlur = 5;
-        g.fillText(q.name, x, y + rr + 11);
+        // Name unter dem Kreis – liegt dort ein anderes Gebiet, darüber
+        const breit = g.measureText(q.name).width / 2 + 4;
+        const drunter = geb.some((o) => o !== q && (() => { const [ox, oy] = pos(o); return Math.abs(ox - x) < breit + rr && oy > y && oy - y < rr * 2 + fs + 6; })());
+        g.fillText(q.name, x, drunter ? y - rr - fs * 0.7 : y + rr + fs * 0.75);
         g.shadowBlur = 0;
         if (q.ziel && sz.fokus === "ziele") {   // Zielnummer
           g.fillStyle = "#e6bc52"; g.beginPath(); g.arc(x + rr * 0.8, y - rr * 0.8, 11, 0, TAU); g.fill();
@@ -131,7 +138,7 @@ export function spieleFilm({ szenen = [], titel = "", untertitel = "", knopf = "
         g.globalAlpha = 1;
       }
       // Kompass
-      const kx = W - rand * 0.5 - 34, ky = oben + 30;
+      const kx = rand * 0.5 + 30, ky = unten - 18;   // Kompass unten links (oben rechts sitzt „Überspringen“)
       g.strokeStyle = "#e6bc52"; g.fillStyle = "#e6bc52"; g.lineWidth = 2;
       g.beginPath(); g.moveTo(kx, ky - 18); g.lineTo(kx + 7, ky + 4); g.lineTo(kx, ky); g.lineTo(kx - 7, ky + 4); g.closePath(); g.fill();
       g.font = "900 14px 'Nunito', sans-serif"; g.fillText("N", kx, ky - 28);
@@ -277,14 +284,23 @@ export function spieleFilm({ szenen = [], titel = "", untertitel = "", knopf = "
       }
     }
 
+    // Untertitel-Band: Zeilenumbruch, Höhe und Oberkante (die Lagekarte richtet sich danach)
+    function band(text) {
+      const fs = Math.round(Math.max(14, Math.min(24, W * 0.04)));
+      g.save(); g.font = "700 " + fs + "px 'Nunito', sans-serif";
+      const max = Math.min(W * 0.88, 780), zeilen = []; let z = "";
+      for (const w of (text || "").split(" ")) { const t = z ? z + " " + w : w; if (g.measureText(t).width > max && z) { zeilen.push(z); z = w; } else z = t; }
+      if (z) zeilen.push(z);
+      g.restore();
+      const zh = fs * 1.42, hoehe = zeilen.length * zh + 26;
+      const y0 = Math.min(H * 0.86 - hoehe / 2, H - hoehe - 12);
+      return { fs, zeilen, zh, hoehe, y0 };
+    }
     function zeichneUntertitel(text, vis) {
       if (!text) return;
+      const { fs, zeilen, zh, hoehe: hoeheBand, y0 } = band(text);
       g.save(); g.globalAlpha = vis; g.textAlign = "center"; g.textBaseline = "middle";
-      const fs = Math.round(Math.max(16, Math.min(24, W * 0.04))); g.font = "700 " + fs + "px 'Nunito', sans-serif";
-      const max = Math.min(W * 0.86, 780), zeilen = []; let z = "";
-      for (const w of text.split(" ")) { const t = z ? z + " " + w : w; if (g.measureText(t).width > max && z) { zeilen.push(z); z = w; } else z = t; }
-      if (z) zeilen.push(z);
-      const zh = fs * 1.42, hoeheBand = zeilen.length * zh + 26, y0 = H * 0.86 - hoeheBand / 2;
+      g.font = "700 " + fs + "px 'Nunito', sans-serif";
       g.fillStyle = "rgba(5,6,10,.55)"; g.fillRect(0, y0, W, hoeheBand);
       g.fillStyle = FARBE.text; g.shadowColor = "rgba(0,0,0,.9)"; g.shadowBlur = 8;
       zeilen.forEach((zl, i) => g.fillText(zl, W / 2, y0 + 13 + zh / 2 + i * zh));

@@ -4,6 +4,20 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.6.10 — 12.12.2026
+Lagekarte im Film auch am Handy gut lesbar.
+
+### Hinzugefügt
+- keine neuen Funktionen
+
+### Bugs
+- Im Hochformat schrumpfte die Lagekarte zu einem kleinen Haufen in der Mitte, Namen überlappten. Jetzt: Karte in der Höhe gestreckt (Himmelsrichtungen bleiben – Norden oben), Kreise und Schrift passen sich der Bildschirmgröße an, Namen weichen nach oben aus, wenn darunter ein Gebiet liegt; die Karte reicht bis knapp über den Untertitel (Textband wird vorab berechnet, auf kleinen Handys etwas kleinere Schrift); Kartenrahmen unter „Überspringen“, Kompass unten links. Desktop praktisch unverändert.
+- Nur Frontend: Seite neu laden genügt.
+
+### Getestet
+- Alle 184 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright): Lagekarten von Mission 1 (Lage, Ziele) und Mission 5 auf iPhone 13, iPhone SE, iPad Pro 11 (WebKit) und Desktop Chromium angesehen – keine Überlappungen von Knopf/Kompass, Namen lesbar; keine Seitenfehler.
+
 ## 0.6.9 — 11.12.2026
 Fehler behoben: Auf der Kampagnenkarte stand bei Mission 1 und 5 „nullnull“.
 
