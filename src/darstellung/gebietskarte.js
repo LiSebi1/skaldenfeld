@@ -209,6 +209,9 @@ export class GebietskarteAnsicht {
         case "tot":
           this._fx.push({ art: "leiche", typ: e.typ, seite: e.seite, x: e.x, y: e.y, blick: e.blick, t0: jetzt, dauer: T_LEICHE });
           break;
+        case "siedlerGefallen":   // Siedler aus dem Aufgebot: liegt als Siedler da, nicht als Krieger
+          this._fx.push({ art: "leiche", siedler: true, kleid: e.kleid, werkzeug: e.werkzeug, typ: "landwehr", seite: "spieler", x: e.x, y: e.y, blick: e.blick, t0: jetzt, dauer: T_LEICHE });
+          break;
         default: break;
       }
     }
@@ -975,7 +978,9 @@ export class GebietskarteAnsicht {
         const u = it.o, sel = this._auswahlIds.has(u.id), E = this.E, max = E?.einheiten?.[u.typ]?.lp;
         if (sel) zeichneAuswahlring(ctx, it.mx, it.my, this._echtT);
         const gt = Math.max(0, 1 - (this.armee.zeit - u.getroffen) / 0.25);
-        zeichneEinheit(ctx, it.mx, it.my, { typ: u.typ, pose: u.pose, blick: u.blick, t: t + u.id * 173, getroffen: gt, seite: u.seite });
+        const ta = (u.schlendern ? t * 0.55 : t) + u.id * 173;   // Schlendern: langsamere Schritte, kein „Rutschen“
+        if (u.rolle === "landwehr") this._landwehr(ctx, it.mx, it.my, u, ta, gt);
+        else zeichneEinheit(ctx, it.mx, it.my, { typ: u.typ, pose: u.pose, blick: u.blick, t: ta, getroffen: gt, seite: u.seite });
         this._dekoVorFigur(ctx, u.x, u.y, it.mx, it.my);
         zeichneLebensbalken(ctx, it.mx, it.my, max ? u.lp / max : 1, { typ: u.typ, seite: u.seite, immer: sel });
         break;
@@ -989,7 +994,11 @@ export class GebietskarteAnsicht {
       case 8: {   // Leiche, verblasst in der letzten Sekunde
         const f = it.f, alter = performance.now() - f.t0, al = alter < f.dauer - 1000 ? 1 : Math.max(0, 1 - (alter - (f.dauer - 1000)) / 1000);
         ctx.globalAlpha = al;
-        zeichneEinheit(ctx, it.mx, it.my, { typ: f.typ, pose: "tot", blick: f.blick, t, getroffen: 0, seite: f.seite });
+        if (f.siedler) {   // gefallener Siedler: liegend
+          ctx.save(); ctx.translate(it.mx, it.my - 1); ctx.rotate(f.blick === "links" ? -1.45 : 1.45); ctx.translate(0, 4);
+          zeichneSiedler(ctx, 0, 0, { pose: "stehen", blick: f.blick, kleid: f.kleid, t: 0 });
+          ctx.restore();
+        } else zeichneEinheit(ctx, it.mx, it.my, { typ: f.typ, pose: "tot", blick: f.blick, t, getroffen: 0, seite: f.seite });
         ctx.globalAlpha = 1;
         break;
       }
@@ -1040,6 +1049,19 @@ export class GebietskarteAnsicht {
   }
 
   // Einheiten, Lager-Fahnen und Leichen in die Tiefenliste; in der Fernsicht stattdessen Punkte
+  // Siedler im Aufgebot: Siedlerfigur mit ihrem Werkzeug als Waffe, goldener Ring wie deine Einheiten
+  _landwehr(ctx, mx, my, u, t, gt) {
+    const bogen = u.werkzeug === "bogen";
+    const pose = u.pose === "angriff" ? (bogen ? "schiessen" : "hacken") : u.pose === "gehen" ? "gehen" : "stehen";
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,228,140,0.9)"; ctx.lineWidth = 0.75;
+    ctx.beginPath(); ctx.ellipse(mx, my + 0.6, 5.4, 2.1, 0, 0, 7); ctx.stroke();
+    if (gt > 0.02) ctx.translate(Math.sin(t / 23) * 0.9 * gt, 0);
+    zeichneSiedler(ctx, mx, my, { pose, blick: u.blick, kleid: u.kleid, werkzeug: u.werkzeug, t });
+    if (gt > 0.3) { ctx.globalAlpha = (gt - 0.3) * 0.6; ctx.fillStyle = "#ff4a3a"; ctx.beginPath(); ctx.ellipse(mx, my - 7, 4, 7, 0, 0, 7); ctx.fill(); }
+    ctx.restore();
+  }
+
   _sammleArmee(items, wx0, wx1, wy0, wy1, zoom, t) {
     const res = { leben: false, fx: false, ring: false, verletzt: false };
     this._punkte = [];

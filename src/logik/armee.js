@@ -54,10 +54,13 @@ export function lebend(z) { return z.armee?.einheiten || []; }
 export function fraktion(u) { return u.clan || (u.seite === "spieler" ? "spieler" : "gegner"); }
 export const istTurm = (u) => u.typ === "turm" || u.typ === "turm2";
 // Bewegliche eigene Einheiten (ohne Wachtürme)
-export function spielerEinheiten(z) { return lebend(z).filter((u) => u.seite === "spieler" && !istTurm(u)); }
+// Siedler im Aufgebot (Frost-Abwehr mit Werkzeug) – keine Armee: nicht befehligbar, zählen als Siedler
+export const istLandwehr = (u) => u.rolle === "landwehr";
+export function aufgebot(z) { return lebend(z).filter(istLandwehr); }
+export function spielerEinheiten(z) { return lebend(z).filter((u) => u.seite === "spieler" && !istTurm(u) && !istLandwehr(u)); }
 export function tuerme(z) { return lebend(z).filter(istTurm); }
 // Kämpfer (ohne Jarl und Türme) – zählen zur Bevölkerung und essen mit
-export function armeeKoepfe(z) { return lebend(z).filter((u) => u.seite === "spieler" && u.typ !== "jarl" && !istTurm(u)).length; }
+export function armeeKoepfe(z) { return lebend(z).filter((u) => u.seite === "spieler" && u.typ !== "jarl" && !istTurm(u) && !istLandwehr(u)).length; }
 export function verteidiger(z, gid) { return lebend(z).filter((u) => u.seite === "gegner" && u.heim === gid); }
 export function einheitenIm(karte, z, gid, pruef = () => true) {
   const k = karte.index.get(gid);
@@ -143,7 +146,7 @@ export function ausbilden(z, D, E, gid, nr, typ, namen) {
 // ziel: { art: "gehen", x, y } | { art: "gebiet", gid } | { art: "angriff", id }
 export function befehl(karte, z, E, themen, ids, ziel) {
   const a = z.armee; if (!a) return 0;
-  return befehlFuer(karte, z, E, themen, a.einheiten.filter((u) => u.seite === "spieler" && !istTurm(u) && ids.includes(u.id)), ziel);
+  return befehlFuer(karte, z, E, themen, a.einheiten.filter((u) => u.seite === "spieler" && !istTurm(u) && !istLandwehr(u) && ids.includes(u.id)), ziel);
 }
 // Befehl für beliebige Einheiten (auch Gegner-KI)
 export function befehlFuer(karte, z, E, themen, auswahl, ziel) {
@@ -241,6 +244,8 @@ function schritt(karte, z, D, E, themen, s, ev) {
   }
   // Wachtürme: zu jedem fertigen Turm eine feststehende Turm-Einheit (fällt sie, ist der Turm zerstört)
   turmAbgleich(karte, z, E, a);
+  // Siedler-Aufgebot gegen Frost-Überfälle in deinem Land
+  aufgebotTakt(karte, z, E, themen, s, ev);
   // Ausbildung in Kriegerhallen
   for (const g of karte.gebiete) (z.bebaut[g.id] || []).forEach((b, nr) => {
     if (!b || b.typ !== "kriegerhalle" || !b.ausbildung?.length || b.abriss) return;
@@ -262,13 +267,14 @@ function schritt(karte, z, D, E, themen, s, ev) {
   for (const u of a.einheiten) {
     if (u.lp <= 0) continue;
     const d = einheitDef(E, u.typ);
+    if (u.schlendern) u.schlendern = false;   // setzt streifen() wieder, solange geschlendert wird
     let feind = null;
     if (u.ziel?.art === "angriff") {
       feind = nachId.get(u.ziel.id);
       if (!feind || feind.lp <= 0) {
         feind = null;
         // Ziel gefallen: gehörte es zu einem Lager, die übrigen Verteidiger dort weiter angreifen
-        u.ziel = u.ziel.gid && verteidiger(z, u.ziel.gid).some((v) => v.lp > 0) ? { art: "gebiet", gid: u.ziel.gid, x: u.x, y: u.y } : null;
+        u.ziel = nachDemZiel(karte, z, themen, u, verteidiger(z, u.ziel.gid).some((v) => v.lp > 0));
       }
     }
     // selbstständig angreifen: ohne Befehl, beim Gebiets-Angriff, und Wächter (an der Leine)
@@ -323,7 +329,11 @@ function schritt(karte, z, D, E, themen, s, ev) {
       if (u.ziel && (u.ziel.art === "gehen" || u.ziel.art === "gebiet")) {
         if (laufeZu(karte, themen, z, u, u.ziel, s, d.tempo, true) || dist(u, u.ziel) < 0.05) {
           // Gebiets-Angriff endet erst, wenn dort kein Verteidiger mehr lebt
-          if (!(u.ziel.art === "gebiet" && u.ziel.gid && verteidiger(z, u.ziel.gid).length)) u.ziel = null;
+          if (!(u.ziel.art === "gebiet" && u.ziel.gid && verteidiger(z, u.ziel.gid).length)) {
+            // Lager geräumt, aber du stehst noch draußen → einmarschieren (zum Erobern muss man im Gebiet stehen)
+            const rein = u.ziel.art === "gebiet" && u.ziel.gid && gebietIdVon(karte, u) !== u.ziel.gid;
+            u.ziel = rein ? nachDemZiel(karte, z, themen, u, false) : null;
+          }
           u.pose = "stehen";
         }
       } else if (!d.stationaer && streifGebiet(z, u)) {
@@ -350,21 +360,24 @@ function schritt(karte, z, D, E, themen, s, ev) {
     if (istTurm(p) || istTurm(q)) continue;
     const dx = q.x - p.x, dy = q.y - p.y, dd = Math.hypot(dx, dy);
     if (dd >= 0.38 || dd < 1e-6) continue;
-    const k = (0.38 - dd) / 2 / dd;
-    const pn = { x: p.x - dx * k, y: p.y - dy * k }, qn = { x: q.x + dx * k, y: q.y + dy * k };
+    // Wer geht, wird nicht zurückgeschoben – der Stehende weicht aus (sonst läuft der Gehende ewig auf der Stelle)
+    const pg = p.pose === "gehen", qg = q.pose === "gehen";
+    const wp = pg && !qg ? 0 : !pg && qg ? 1 : 0.5, k = (0.38 - dd) / dd;
+    const pn = { x: p.x - dx * k * wp, y: p.y - dy * k * wp }, qn = { x: q.x + dx * k * (1 - wp), y: q.y + dy * k * (1 - wp) };
     if (ok(Math.floor(pn.x), Math.floor(pn.y))) { p.x = pn.x; p.y = pn.y; }
     if (ok(Math.floor(qn.x), Math.floor(qn.y))) { q.x = qn.x; q.y = qn.y; }
   }
 
   // Gefallene
   for (const u of L) if (u.lp <= 0) {
+    if (istLandwehr(u)) { siedlerGefallen(z, u, ev); continue; }
     ev.push({ art: "tot", id: u.id, typ: u.typ, seite: u.seite, x: u.x, y: u.y, blick: u.blick });
     if (u.typ === "jarl") { a.jarlRueckkehr = einheitDef(E, "jarl").rueckkehr || 45; ev.push({ art: "jarlGefallen", rueckkehr: a.jarlRueckkehr }); }
     if (u.turm && z.bebaut[u.turm.gid]?.[u.turm.nr]?.typ === "wachturm") { z.bebaut[u.turm.gid][u.turm.nr] = null; ev.push({ art: "turmZerstoert", gid: u.turm.gid, nr: u.turm.nr, x: u.x, y: u.y }); }
   }
   a.einheiten = L.filter((u) => u.lp > 0);
   for (const u of a.einheiten) if (u.ziel?.art === "angriff" && !a.einheiten.some((v) => v.id === u.ziel.id)) {
-    u.ziel = u.ziel.gid && verteidiger(z, u.ziel.gid).length ? { art: "gebiet", gid: u.ziel.gid, x: u.x, y: u.y } : null;
+    u.ziel = nachDemZiel(karte, z, themen, u, verteidiger(z, u.ziel.gid).length > 0);
   }
 
   // Eroberung durch den Spieler:
@@ -387,6 +400,108 @@ function schritt(karte, z, D, E, themen, s, ev) {
   }
 }
 
+// Angriffsziel gefallen: gehörte es zu einem Lager, weiter die übrigen Verteidiger angreifen; war es der letzte,
+// ins Gebiet einmarschieren (zur Mitte) – zum Erobern muss man IM Gebiet stehen (der letzte Wächter fällt
+// beim Umherstreifen u. U. knapp hinter der Grenze).
+function nachDemZiel(karte, z, themen, u, nochVerteidiger) {
+  const gid = u.ziel?.gid;
+  if (!gid || u.seite !== "spieler") return gid && nochVerteidiger ? { art: "gebiet", gid, x: u.x, y: u.y } : null;
+  if (nochVerteidiger) return { art: "gebiet", gid, x: u.x, y: u.y };
+  if (z.besitz[gid] === "spieler") return null;
+  const m = gebietMitte(karte, gid);
+  const p = naechsteBegehbare(karte.breite, karte.hoehe, begehbarFn(karte, themen, z), m.x, m.y, 4) || m;
+  u.pfad = []; u.pfadAlter = 99;
+  return { art: "gehen", x: p.x + (hash2(u.id, 1, 9) - 0.5) * 1.2, y: p.y + (hash2(u.id, 2, 9) - 0.5) * 1.2, gid };
+}
+
+// ---------- Aufgebot: Siedler wehren Frost-Überfälle ab ----------
+// Kommen Frostkriecher (Überfall-Trupp) in ein Gebiet von dir, lassen die Arbeiter dort ihre Arbeit fallen und
+// stürzen sich mit ihrem Werkzeug auf sie (Holzfäller Axt, Steinmetz/Bergmann Spitzhacke, Bauern Hacke,
+// Jäger Bogen, sonst Hammer) – schwächer als Krieger. Im Langhaus-Gebiet ziehen auch die freien Siedler mit.
+// Ihre Gebäude arbeiten so lange nicht (g.weg = Arbeiter im Aufgebot). Ist aufgebot_ruhe_s (5 s) kein Räuber
+// mehr in deinem Land, gehen sie zurück an die Arbeit. Fällt einer, ist der Siedler tot.
+const WAFFE = { holzfaeller: "axt", jaeger: "bogen", steinmetz: "spitzhacke", mine: "spitzhacke", hof: "hacke", getreidefarm: "hacke" };
+function gebietIdVon(karte, u) { const gi = karte.gebietVon[Math.floor(u.y) * karte.breite + Math.floor(u.x)]; return gi >= 0 ? karte.gebiete[gi].id : null; }
+function langhausGebietId(karte, z) {
+  for (const g of karte.gebiete) if ((z.bebaut[g.id] || []).some((b) => b?.typ === "langhaus")) return g.id;
+  return null;
+}
+function herkunftsGebaeude(z, u) {
+  const h = u.herkunft;
+  if (!h || h.frei) return null;
+  const b = z.bebaut[h.gid]?.[h.nr];
+  return b && b.typ === h.typ ? b : null;
+}
+function aufgebotTakt(karte, z, E, themen, s, ev) {
+  const a = z.armee, R = E.regeln, ruheS = R.aufgebot_ruhe_s ?? 5;
+  const st = a.aufgebot || (a.aufgebot = { gerufen: {}, ruhe: 0 });
+  if (a.rueckkehr?.length) a.rueckkehr = a.rueckkehr.filter((p) => a.zeit - p.zeit < 10);
+  const eigen = (u) => { const g = gebietIdVon(karte, u); return g && z.besitz[g] === "spieler" ? g : null; };
+  const raeuber = a.einheiten.filter((u) => u.lp > 0 && u.rolle === "ueberfall" && eigen(u));
+  let lw = a.einheiten.filter((u) => istLandwehr(u) && u.lp > 0);
+  if (raeuber.length) {
+    st.ruhe = 0;
+    for (const gid of new Set(raeuber.map(eigen))) {
+      if (st.gerufen[gid]) continue;
+      st.gerufen[gid] = true;
+      const g = gebietNachId(karte, gid);
+      let n = 0;
+      (z.bebaut[gid] || []).forEach((b, nr) => {
+        if (!b || b.stufe < 1 || b.bau || b.abriss) return;
+        const da = (b.arbeiter || 0) - (b.weg || 0);
+        for (let i = 0; i < da; i++) {
+          const w = WAFFE[b.typ] || "hammer";
+          neueEinheit(a, E, w === "bogen" ? "landwehr_bogen" : "landwehr", vorDemHaus(karte, themen, g.bauplaetze[nr], z),
+            { rolle: "landwehr", werkzeug: w, kleid: (a.id * 5) % 8, herkunft: { gid, nr, typ: b.typ } });
+          b.weg = (b.weg || 0) + 1; n++;
+        }
+      });
+      if (gid === langhausGebietId(karte, z)) {
+        const frei = freieSiedler(z), p = langhausPlatz(karte, z);
+        for (let i = 0; i < frei; i++) { neueEinheit(a, E, "landwehr", vorDemHaus(karte, themen, p, z), { rolle: "landwehr", werkzeug: "hammer", kleid: (a.id * 5) % 8, herkunft: { frei: true } }); n++; }
+      }
+      if (n) ev.push({ art: "aufgebot", gid, name: g.name, anzahl: n });
+    }
+    lw = a.einheiten.filter((u) => istLandwehr(u) && u.lp > 0);
+    const ids = new Set(raeuber.map((v) => v.id));
+    for (const u of lw) {
+      if (u.heimkehr) { u.heimkehr = false; u.ziel = null; u.pfad = []; }
+      if (u.ziel?.art === "angriff" && ids.has(u.ziel.id)) continue;
+      // auf den nächsten Räuber in deinem Land stürzen (nicht über die Grenze hinaus verfolgen)
+      let best = null, bd = Infinity;
+      for (const v of raeuber) { const d = dist(u, v); if (d < bd) { bd = d; best = v; } }
+      u.ziel = { art: "angriff", id: best.id }; u.pfad = []; u.pfadAlter = 99;
+    }
+    return;
+  }
+  if (!lw.length) { st.ruhe = 0; st.gerufen = {}; return; }
+  st.ruhe += s;
+  for (const u of lw) if (u.ziel?.art === "angriff") { u.ziel = null; u.pfad = []; }
+  if (st.ruhe < ruheS) return;
+  st.gerufen = {};
+  // zurück an die Arbeit: zum eigenen Gebäude (freie Siedler zum Langhaus), dort wieder Siedler
+  let zurueck = 0;
+  for (const u of lw) {
+    const b = herkunftsGebaeude(z, u), g = b ? gebietNachId(karte, u.herkunft.gid) : null;
+    const p = b ? g.bauplaetze[u.herkunft.nr] : langhausPlatz(karte, z);
+    const heim = { x: p.x + 1.5, y: p.y + 1.5 };
+    if (!u.heimkehr) { u.heimkehr = true; u.heimAlter = 0; u.ziel = { art: "gehen", x: heim.x, y: heim.y }; u.pfad = []; u.pfadAlter = 99; }
+    u.heimAlter += s;
+    if (!u.ziel || dist(u, heim) < 0.7 || u.heimAlter > 40) {
+      if (b) b.weg = Math.max(0, (b.weg || 0) - 1);
+      (a.rueckkehr || (a.rueckkehr = [])).push({ x: u.x, y: u.y, zeit: a.zeit });
+      u.entlassen = true; zurueck++;
+    }
+  }
+  if (zurueck) { a.einheiten = a.einheiten.filter((u) => !u.entlassen); ev.push({ art: "aufgebotZurueck", anzahl: zurueck, rest: a.einheiten.filter(istLandwehr).length }); }
+}
+function siedlerGefallen(z, u, ev) {
+  z.siedler = Math.max(0, (z.siedler || 0) - 1);
+  const b = herkunftsGebaeude(z, u);
+  if (b) { b.weg = Math.max(0, (b.weg || 0) - 1); b.arbeiter = Math.max(0, (b.arbeiter || 0) - 1); }
+  ev.push({ art: "siedlerGefallen", id: u.id, x: u.x, y: u.y, blick: u.blick, werkzeug: u.werkzeug, kleid: u.kleid });
+}
+
 // ---------- Umherstreifen ----------
 // In welchem Gebiet streift eine Gegner-Einheit ohne Auftrag umher? Wächter/Besatzung in ihrem Heim-Gebiet,
 // das Heer des Rabenclans an seinem Stammsitz. Überfall-Trupps (Frost) haben immer ein Ziel und streifen nicht.
@@ -403,22 +518,34 @@ function streifen(karte, themen, z, u, s, tempo, gid, mitte) {
   const st = u.streif || (u.streif = { n: 0, warte: 1 + hash2(u.id * 31 + 7, 0, 3) * 4, ziel: null });
   if (!st.ziel && st.warte > 0) { st.warte -= s; u.pose = "stehen"; u.pfad = []; u.endpunkt = null; return; }
   if (!st.ziel) {
+    // Ziel aus den begehbaren Feldern des eigenen Gebiets im Umkreis (nicht blind würfeln – auf Fels-Gebieten
+    // fielen sonst die meisten Ziele weg und alle blieben an der Fahne stehen)
     const ok = begehbarFn(karte, themen, z), gi = karte.index.get(gid), B = karte.breite, saat = u.id * 31 + 7;
-    for (let v = 0; v < 6 && !st.ziel; v++) {
+    const felder = [];
+    const R = Math.ceil(STREIF_RADIUS);
+    for (let ty = Math.floor(mitte.y) - R; ty <= Math.floor(mitte.y) + R; ty++) for (let tx = Math.floor(mitte.x) - R; tx <= Math.floor(mitte.x) + R; tx++) {
+      if (Math.hypot(tx + 0.5 - mitte.x, ty + 0.5 - mitte.y) > STREIF_RADIUS || !ok(tx, ty) || karte.gebietVon[ty * B + tx] !== gi) continue;
+      if (Math.hypot(tx + 0.5 - u.x, ty + 0.5 - u.y) < 1.2) continue;   // nicht nur einen Schritt weit
+      felder.push([tx, ty]);
+    }
+    for (let v = 0; v < 4 && !st.ziel && felder.length; v++) {
       st.n++;
-      const w = hash2(saat, st.n, 1) * Math.PI * 2, r = 0.6 + hash2(saat, st.n, 2) * (STREIF_RADIUS - 0.6);
-      const x = mitte.x + Math.cos(w) * r, y = mitte.y + Math.sin(w) * r, tx = Math.floor(x), ty = Math.floor(y);
-      if (!ok(tx, ty) || karte.gebietVon[ty * B + tx] !== gi) continue;
+      const [tx, ty] = felder[Math.floor(hash2(saat, st.n, 1) * felder.length) % felder.length];
+      const x = tx + 0.2 + hash2(saat, st.n, 2) * 0.6, y = ty + 0.2 + hash2(saat, st.n, 4) * 0.6;
       const p = findePfadGitter(B, karte.hoehe, ok, u, { x, y }, 400);
       if (!p) continue;
       st.ziel = { x, y }; u.pfad = p; u.endpunkt = { x, y };
     }
     if (!st.ziel) { st.warte = 2; u.pose = "stehen"; return; }
   }
-  u.pose = "gehen";
+  u.pose = "gehen"; u.schlendern = true;
   if (bewege(u, s, tempo * STREIF_TEMPO)) {
-    st.ziel = null; st.warte = 3 + hash2(u.id * 31 + 7, st.n, 3) * 7; u.pose = "stehen";
+    st.ziel = null; st.warte = 3 + hash2(u.id * 31 + 7, st.n, 3) * 7; u.pose = "stehen"; u.schlendern = false;
+    return;
   }
+  // festgelaufen (z. B. an einem anderen Wächter)? Nach 2 s ein neues Ziel suchen
+  if (!st.fort || Math.hypot(u.x - st.fort.x, u.y - st.fort.y) > 0.15) st.fort = { x: u.x, y: u.y, t: 0 };
+  else if ((st.fort.t += s) > 2) { st.ziel = null; st.fort = null; st.warte = 0.5; u.pfad = []; u.endpunkt = null; u.pose = "stehen"; u.schlendern = false; }
 }
 
 // Turm-Einheiten mit den fertigen Wachtürmen des Spielers abgleichen

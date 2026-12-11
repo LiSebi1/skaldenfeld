@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte, gebietNachId, BODEN } from "../src/logik/gebietskarte.js";
 import { neueWirtschaft, baue, takt, verbrauchProMin, bevoelkerung, kannBesetzen } from "../src/logik/wirtschaft.js";
-import { armeeAnlegen, armeeTakt, befehl, kannAusbilden, ausbilden, verteidiger, spielerEinheiten, armeeKoepfe, einheitErzeugen } from "../src/logik/armee.js";
+import { armeeAnlegen, armeeTakt, befehl, kannAusbilden, ausbilden, verteidiger, spielerEinheiten, armeeKoepfe, einheitErzeugen, aufgebot } from "../src/logik/armee.js";
 
 const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const M = lies("../src/daten/karten/espenhain_tal.json");
@@ -269,4 +269,73 @@ test("Marschweg: Armee zur Fjordküste läuft um den Rabenfels herum, nicht durc
   befehl(K, z, E, T, [jarl(z).id], { art: "gehen", ...mitte("rabenfels") });
   for (let t = 0; t < 20 && gebietVon(jarl(z)) !== "rabenfels"; t += 0.1) armeeTakt(K, z, D, E, T, 0.1);
   gleich(gebietVon(jarl(z)), "rabenfels");
+});
+
+// ---------- Aufgebot: Siedler wehren Frost-Überfälle ab ----------
+function aufgebotStart(arbeiter) {
+  const z = start();
+  z.armee.einheiten = z.armee.einheiten.filter((u) => u.typ !== "jarl");   // ohne Jarl: nur die Siedler wehren sich
+  z.besitz.weidegrund = "spieler";
+  z.bebaut.weidegrund[1] = { typ: "holzfaeller", stufe: 1, bau: null, arbeiter: arbeiter.holz };
+  z.bebaut.weidegrund[2] = { typ: "jaeger", stufe: 1, bau: null, arbeiter: arbeiter.jaeger };
+  z.siedler = arbeiter.holz + arbeiter.jaeger + 2;   // + 2 freie am Langhaus (anderes Gebiet → ziehen nicht mit)
+  return z;
+}
+const frostIn = (z, gid, n) => { const p = gebietNachId(K, gid).bauplaetze[1]; for (let i = 0; i < n; i++) einheitErzeugen(z, E, "frostkriecher", { x: p.x + 2.5 + i * 0.4, y: p.y + 0.5 }, { clan: "wild", rolle: "ueberfall" }); };
+
+test("Aufgebot: Frostkriecher im Gebiet → die Arbeiter dort lassen alles fallen und kämpfen mit ihrem Werkzeug", () => {
+  const z = aufgebotStart({ holz: 2, jaeger: 1 });
+  const holz0 = z.lager.holz;
+  frostIn(z, "weidegrund", 1);
+  const ev = armeeTakt(K, z, D, E, T, 0.5);
+  const a = ev.find((e) => e.art === "aufgebot");
+  wahr(a && a.anzahl === 3, "Aufgebot: " + JSON.stringify(a));
+  const lw = aufgebot(z);
+  gleich(lw.filter((u) => u.werkzeug === "axt").length, 2, "Holzfäller mit Axt");
+  gleich(lw.filter((u) => u.typ === "landwehr_bogen").length, 1, "Jäger mit Bogen");
+  gleich(z.bebaut.weidegrund[1].weg, 2);
+  // nicht befehligbar, zählen nicht doppelt zur Bevölkerung
+  gleich(spielerEinheiten(z).length, 0);
+  gleich(bevoelkerung(z), z.siedler);
+  // Produktion ruht, solange sie kämpfen
+  takt(K, z, D, 5);
+  gleich(Math.round(z.lager.holz * 100), Math.round(holz0 * 100), "Holzfäller arbeitet nicht");
+  // Kampf: drei Siedler gegen einen Frostkriecher
+  const log = lauf(z, 20);
+  wahr(log.some((e) => e.art === "tot" && e.typ === "frostkriecher"), "Frostkriecher besiegt");
+  wahr(log.some((e) => e.art === "treffer" && e.fern && lw.some((u) => u.id === e.vonId)), "Jäger schießt");
+  gleich(log.filter((e) => e.art === "siedlerGefallen").length, 0, "keiner gefallen");
+  // danach: zurück an die Arbeit, Gebäude arbeitet wieder
+  const log2 = lauf(z, 40);
+  wahr([...log, ...log2].some((e) => e.art === "aufgebotZurueck"), "zurück");
+  gleich(aufgebot(z).length, 0);
+  gleich(z.bebaut.weidegrund[1].weg, 0);
+  gleich(z.siedler, 5);
+  const h = z.lager.holz; takt(K, z, D, 10);
+  wahr(z.lager.holz > h, "Holzfäller arbeitet wieder");
+});
+
+test("Aufgebot: schwächer als Krieger – fällt ein Siedler, ist er tot (Siedler und Arbeiter −1)", () => {
+  wahr(E.einheiten.landwehr.lp < E.einheiten.krieger.lp && E.einheiten.landwehr.angriff < E.einheiten.krieger.angriff && E.einheiten.landwehr.ruestung < E.einheiten.krieger.ruestung);
+  wahr(E.einheiten.landwehr_bogen.angriff < E.einheiten.bogenschuetze.angriff && E.einheiten.landwehr_bogen.lp < E.einheiten.bogenschuetze.lp);
+  const z = aufgebotStart({ holz: 1, jaeger: 0 });
+  frostIn(z, "weidegrund", 3);
+  const log = [];   // nur Kampf (ohne Wirtschaft – sonst wächst inzwischen ein neuer Siedler nach)
+  for (let t = 0; t < 30; t += 0.1) log.push(...armeeTakt(K, z, D, E, T, 0.1));
+  wahr(log.some((e) => e.art === "siedlerGefallen"), "gefallen");
+  gleich(z.siedler, 2, "ein Siedler weniger");
+  gleich(z.bebaut.weidegrund[1].arbeiter, 0, "Arbeitsplatz frei");
+  gleich(z.bebaut.weidegrund[1].weg || 0, 0);
+});
+
+test("Aufgebot: im Langhaus-Gebiet ziehen auch die freien Siedler mit; außerhalb deines Landes kein Aufgebot", () => {
+  const z = start(); z.armee.einheiten = z.armee.einheiten.filter((u) => u.typ !== "jarl");
+  const p = gebietNachId(K, "espenwald").bauplaetze[0];
+  einheitErzeugen(z, E, "frostkriecher", { x: p.x + 3.5, y: p.y + 0.5 }, { clan: "wild", rolle: "ueberfall" });
+  const ev = armeeTakt(K, z, D, E, T, 0.2);
+  gleich(ev.find((e) => e.art === "aufgebot")?.anzahl, z.siedler, "alle 4 freien Siedler");
+  gleich(aufgebot(z).every((u) => u.werkzeug === "hammer"), true);
+  // Wächter-Monster (kein Überfall) oder Frost außerhalb deines Landes: niemand rückt aus
+  const z2 = start(); frostIn(z2, "weidegrund", 2);
+  gleich(armeeTakt(K, z2, D, E, T, 0.5).filter((e) => e.art === "aufgebot").length, 0);
 });

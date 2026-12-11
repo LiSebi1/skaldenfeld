@@ -42,7 +42,11 @@ export function istBegrenzt(D, id) { return !(D.regeln.ohne_lagergrenze || []).i
 export function lagerPlatzFuer(z, D, id) { return istBegrenzt(D, id) ? Math.max(0, lagerKapazitaet(z, D) - (z.lager[id] || 0)) : Infinity; }
 export function lagerVoll(z, D, id) { return lagerPlatzFuer(z, D, id) <= 1e-9; }
 export function arbeiterBelegt(z) { let s = 0; for (const { g } of alleGebaeude(z)) s += g.arbeiter || 0; return s; }
-export function freieSiedler(z) { return Math.max(0, z.siedler - arbeiterBelegt(z)); }
+// Siedler im Aufgebot (Frost-Abwehr, siehe armee.js): ohne Arbeitsplatz ausgezogene zählen nicht als frei
+function aufgebotFrei(z) { let n = 0; for (const u of z.armee?.einheiten || []) if (u.rolle === "landwehr" && u.herkunft?.frei) n++; return n; }
+export function freieSiedler(z) { return Math.max(0, z.siedler - arbeiterBelegt(z) - aufgebotFrei(z)); }
+// Arbeiter, die gerade wirklich arbeiten (ohne die im Aufgebot)
+export function arbeiterDa(g) { return Math.max(0, (g.arbeiter || 0) - (g.weg || 0)); }
 
 // ---------- Kosten ----------
 export function fehlendeKosten(z, kosten) {
@@ -244,24 +248,25 @@ function bonusFaktor(karte, gid, ertragId) {
 }
 // Was ein Gebäude gerade pro Minute schaffen würde (ohne Lagergrenze/Vorratsende)
 function sollProMin(karte, z, D, gid, g) {
-  if (g.stufe < 1 || g.bau || g.abriss || !g.arbeiter) return null;
+  const n = arbeiterDa(g);
+  if (g.stufe < 1 || g.bau || g.abriss || !n) return null;
   const d = gebaeudeDef(D, g.typ), s = stufeDef(D, g.typ, g.stufe);
   // Gebäude, die von ihrer Umgebung leben (Felder, Wasser): kein Vorrat, geht nie aus
   if (d.umgebung && s.rate) {
     const ertrag = d.ertrag_umgebung || "nahrung", hunger = z.hunger ? D.regeln.hunger_faktor : 1;
-    return { quelle: null, ertrag, menge: g.arbeiter * s.rate * hunger * bonusFaktor(karte, gid, ertrag) * (1 + (g.lage || 0)), erschoepft: false };
+    return { quelle: null, ertrag, menge: n * s.rate * hunger * bonusFaktor(karte, gid, ertrag) * (1 + (g.lage || 0)), erschoepft: false };
   }
   if (!d.rohstoff || !s.rate) return null;
   const q = rohstoffQuelle(z, d, gid);
   if (!q || q.rest <= 0) return { quelle: q?.id || d.rohstoff[0], ertrag: d.ertrag?.[q?.id] || q?.id || d.rohstoff[0], menge: 0, erschoepft: true };
   const ertrag = d.ertrag?.[q.id] || q.id;
   const hunger = z.hunger ? D.regeln.hunger_faktor : 1;
-  return { quelle: q.id, ertrag, menge: g.arbeiter * s.rate * hunger * bonusFaktor(karte, gid, ertrag) * (1 + (g.lage || 0)), erschoepft: false };
+  return { quelle: q.id, ertrag, menge: n * s.rate * hunger * bonusFaktor(karte, gid, ertrag) * (1 + (g.lage || 0)), erschoepft: false };
 }
 
 // Kämpfer der Armee (ohne Jarl) zählen zur Bevölkerung und essen mit (siehe armee.js; hier ohne Import,
 // damit es keinen Ring-Import gibt)
-export function kaempfer(z) { let n = 0; for (const u of z.armee?.einheiten || []) if (u.seite === "spieler" && u.typ !== "jarl" && u.typ !== "turm" && u.typ !== "turm2") n++; return n; }
+export function kaempfer(z) { let n = 0; for (const u of z.armee?.einheiten || []) if (u.seite === "spieler" && u.typ !== "jarl" && u.typ !== "turm" && u.typ !== "turm2" && u.rolle !== "landwehr") n++; return n; }
 export function bevoelkerung(z) { return z.siedler + kaempfer(z); }
 export function verbrauchProMin(z, D) { return bevoelkerung(z) * D.regeln.nahrung_je_siedler_min; }
 

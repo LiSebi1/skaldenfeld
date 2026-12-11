@@ -205,14 +205,35 @@ function sync(W, karte, z, D) {
   // Häuser und ihre Plätze
   const heime = [];
   for (const b of geb) if (WOHNEN.has(b.g.typ) && b.g.stufe >= 1 && !b.g.abriss) heime.push({ key: b.key, platz: stufeDef(D, b.g.typ, b.g.stufe)?.wohnplaetze || 0 });
-  // Anzahl Figuren = Siedler
-  while (W.figuren.length < z.siedler) {
+  // Anzahl Figuren = Siedler ohne die im Aufgebot (die kämpfen gerade als Einheit, siehe armee.js)
+  const imAufgebot = (z.armee?.einheiten || []).filter((u) => u.rolle === "landwehr").length;
+  const sollFiguren = Math.max(0, z.siedler - imAufgebot);
+  while (W.figuren.length < sollFiguren) {
     const h = heime[0] ? W._orte.get(heime[0].key) : null;
-    const s = h?.feuer || h?.tuer || { x: karte.gebiete[0].mitte.x + 0.5, y: karte.gebiete[0].mitte.y + 0.5 };
+    // Rückkehrer aus dem Aufgebot erscheinen dort, wo ihre Einheit die Waffe niedergelegt hat
+    const rk = z.armee?.rueckkehr?.length ? z.armee.rueckkehr.shift() : null;
+    const s = rk || h?.feuer || h?.tuer || { x: karte.gebiete[0].mitte.x + 0.5, y: karte.gebiete[0].mitte.y + 0.5 };
     const id = W.naechsteId++;
     W.figuren.push({ id, x: s.x + zwischen(W, -0.4, 0.4), y: s.y + zwischen(W, -0.4, 0.4), kleid: (id - 1) % 8, zustand: "neu", pose: "stehen", blick: "rechts", hinten: false, pfad: [], endziel: null, danach: null, timer: 0, job: null, heim: null, traegt: null, werkzeug: null });
   }
-  while (W.figuren.length > z.siedler) freigeben(W, W.figuren.pop());
+  if (W.figuren.length > sollFiguren) {
+    // Wer zieht ins Aufgebot? Zuerst die Arbeiter der Gebäude, deren Leute ausgerückt sind, dann Untätige
+    const quote = new Map();
+    for (const b of geb) if (b.g.weg > 0) quote.set(b.key, b.g.weg);
+    const weg = [];
+    for (const f of W.figuren) { const q = f.job && quote.get(f.job.key); if (q > 0) { weg.push(f); quote.set(f.job.key, q - 1); } }
+    for (const f of W.figuren) if (!f.job && !weg.includes(f)) weg.push(f);
+    for (let i = W.figuren.length - 1; i >= 0; i--) if (!weg.includes(W.figuren[i])) weg.push(W.figuren[i]);
+    // Die Aufgebot-Einheit startet dort, wo die Figur gerade war (nahtlos: der Holzfäller rennt aus dem Wald los).
+    // Nur Anzeige – die Spiellogik rechnet ohne diesen Schritt genauso (Start an der Hütte).
+    const offen = (z.armee?.einheiten || []).filter((u) => u.rolle === "landwehr" && !u.platziert);
+    for (const f of weg.slice(0, W.figuren.length - sollFiguren)) {
+      const key = f.job?.key, u = offen.find((v) => v.herkunft && (v.herkunft.frei ? !key : v.herkunft.gid + "/" + v.herkunft.nr === key)) || offen[0];
+      if (u && istEigen(W, karte, f.x, f.y)) { u.x = f.x; u.y = f.y; u.blick = f.blick; }
+      if (u) { u.platziert = true; offen.splice(offen.indexOf(u), 1); }
+      freigeben(W, f); W.figuren.splice(W.figuren.indexOf(f), 1);
+    }
+  }
   // Zuhause verteilen (der Reihe nach, Überzählige ins erste Haus)
   let hi = 0, belegt = 0;
   for (const f of W.figuren) {
@@ -225,7 +246,7 @@ function sync(W, karte, z, D) {
     // Abriss: ein Abrissarbeiter (wie Bauen, gleiche Haltung; zählt in W.amBauen → Wirtschaft: Fortschritt)
     if (b.g.abriss) soll.set(b.key, { n: 1, art: "bauen", typ: b.g.typ });
     else if (b.g.bau) soll.set(b.key, { n: b.g.stufe === 0 ? 2 : Math.max(1, b.g.arbeiter || 0), art: "bauen", typ: b.g.typ });
-    else if (b.g.arbeiter > 0) soll.set(b.key, { n: b.g.arbeiter, art: b.g.typ, typ: b.g.typ });
+    else if (b.g.arbeiter - (b.g.weg || 0) > 0) soll.set(b.key, { n: b.g.arbeiter - (b.g.weg || 0), art: b.g.typ, typ: b.g.typ });
   }
   const ist = new Map();
   for (const f of W.figuren) {

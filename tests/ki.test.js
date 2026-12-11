@@ -97,7 +97,8 @@ test("Frost-Überfall: Warnung 60 s vorher, erste Welle nach 8 min, wird größe
 
 test("Plündern nimmt dir Holz/Nahrung, danach ziehen die Frostkriecher ab", () => {
   // ohne jede Verteidigung (der Jarl ist unterwegs – hier: aus dem Spiel genommen)
-  const z = start((x) => { x.armee.einheiten = x.armee.einheiten.filter((u) => u.typ !== "jarl"); x.lager.holz = 90; x.lager.nahrung = 300; });
+  // (auch keine Siedler, die sich mit Werkzeug wehren könnten – siehe Aufgebot)
+  const z = start((x) => { x.armee.einheiten = x.armee.einheiten.filter((u) => u.typ !== "jarl"); x.siedler = 0; x.lager.holz = 90; x.lager.nahrung = 300; });
   z.ki.frost.naechste = 5;
   const log = lauf(z, 120);
   const p = log.filter((e) => e.art === "gepluendert");

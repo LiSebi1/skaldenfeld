@@ -693,6 +693,9 @@ async function start() {
       else if (e.art === "frostAngriff") toast("❄️ Frostkriecher greifen " + e.zielName + " an!", true, true);
       else if (e.art === "gepluendert") { const t = performance.now(); if (t - pluenderT >= 5000) { pluenderT = t; toast("💰 Geplündert: −" + e.menge, true); } }
       else if (e.art === "ueberfallAbgewehrt") toast("❄️ Überfall abgewehrt!", false, true);
+      else if (e.art === "aufgebot") { toast("🪓 " + e.anzahl + (e.anzahl === 1 ? " Siedler greift" : " Siedler greifen") + " in " + e.name + " zu den Werkzeugen!", true, true); neuZeichnen = true; }
+      else if (e.art === "siedlerGefallen") { toast("💀 Ein Siedler ist im Kampf gefallen", true); neuZeichnen = true; }
+      else if (e.art === "aufgebotZurueck" && e.rest === 0) toast("🏠 Deine Siedler gehen zurück an die Arbeit");
       else if (e.art === "frostAbzug") toast("❄️ Die Frostkriecher ziehen mit Beute ab (−" + e.beute + ")", true);
       else if (e.art === "turmZerstoert") { toast("🗼 Wachturm zerstört", true); neuZeichnen = true; }
       else if (e.art === "ausgebildet") toast((E.einheiten[e.typ]?.name || e.typ) + " ist bereit");
@@ -766,7 +769,7 @@ async function start() {
     ansicht._tippe = (sx, sy) => {
       if (!modus && ansicht.einheitBei) {
         const r = ansicht.cv.getBoundingClientRect(), u = ansicht.einheitBei(r.left + sx, r.top + sy);
-        if (u && u.seite === "spieler") { startBefehlsmodus({ ids: [u.id] }); return; }
+        if (u && u.seite === "spieler" && u.rolle !== "landwehr") { startBefehlsmodus({ ids: [u.id] }); return; }
       }
       ursprung(sx, sy);
     };

@@ -4,6 +4,25 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.5.3 — 11.12.2026
+Siedler-Aufgebot gegen Frost-Überfälle; Gegner laufen sauber umher.
+
+### Hinzugefügt
+- Siedler-Aufgebot: Kommen Frostkriecher in ein Gebiet von dir, lassen die Arbeiter dort die Arbeit fallen und stürzen sich mit ihrem Werkzeug auf sie – Holzfäller mit Axt, Steinmetz/Bergmann mit Spitzhacke, Bauern mit Hacke, Jäger mit Bogen (schießen), sonst Hammer. Im Langhaus-Gebiet ziehen auch die freien Siedler mit. Sie sind schwächer als Krieger (50 LP, Angriff 6, keine Rüstung) und nicht befehligbar.
+- Solange sie kämpfen, ruhen ihre Gebäude; 5 s nach dem letzten Frostkriecher gehen sie zurück an die Arbeit. Fällt ein Siedler, ist er tot (ein Siedler und ein Arbeiter weniger; er liegt als Siedler da).
+- Meldungen: „🪓 n Siedler greifen zu den Werkzeugen!“, „💀 Ein Siedler ist im Kampf gefallen“, „🏠 Deine Siedler gehen zurück an die Arbeit“.
+- Hast du das letzte Wächter-Lager geräumt und stehst noch außerhalb, marschiert die Truppe ins Gebiet ein (zum Erobern muss man im Gebiet stehen).
+
+### Bugs
+- Umherstreifende Gegner liefen sich gegenseitig fest (traten auf der Stelle an der Fahne): Wer steht, weicht jetzt dem Gehenden aus; wer trotzdem 2 s festhängt, sucht ein neues Ziel. Ziele werden nur noch aus begehbaren Feldern des eigenen Gebiets gewählt. Beim Schlendern bewegen sich die Beine langsamer.
+- Nach dem Sieg über ein umherstreifendes Lager blieb die Armee manchmal knapp vor der Grenze stehen – das Gebiet wurde nicht erobert.
+- Nur Frontend und Spiellogik: Seite neu laden genügt.
+
+### Getestet
+- Alle 220 Tests grün (`node tests/lauf.js`), neu: Aufgebot (3 Arbeiter rücken aus, Axt/Bogen, Holzfäller ruht, Frostkriecher besiegt, Rückkehr, Gebäude arbeitet wieder), gefallener Siedler (Siedler −1, Arbeiter −1), freie Siedler im Langhaus-Gebiet, kein Aufgebot gegen Wächter/außerhalb deines Landes, Werte schwächer als Krieger/Bogenschütze.
+- Gemessen (Node, 120 s): Anteil gehend 30–55 % statt Auf-der-Stelle-Treten, Wächter verteilen sich (Kupferhang ist eng: nur wenige begehbare Felder zwischen Felsen).
+- Browser (Playwright, Desktop Chromium und iPhone 13 WebKit): Frostkriecher am Langhaus → 4 Siedler-Figuren verschwinden, 4 Aufgebot-Einheiten mit Hammer greifen an, Meldung erscheint; danach 4 Figuren zurück; keine Seitenfehler.
+
 ## 0.5.2 — 11.12.2026
 Armee-Marsch meidet feindliche Lager: zur Fjordküste nicht mehr quer durch den Rabenfels.
 

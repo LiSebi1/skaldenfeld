@@ -50,7 +50,7 @@ const MONSTER = {
   hoehlenwicht: { ring: [5.4, 2.0] },
   fjordbestie: { ring: [9.4, 3.2] },
 };
-const HOEHE = { jarl: 18, krieger: 15, bogenschuetze: 14, gegner_jarl: 18, gegner_krieger: 15, frostkriecher: 9, hoehlenwicht: 13, fjordbestie: 14 };
+const HOEHE = { jarl: 18, krieger: 15, bogenschuetze: 14, landwehr: 14, landwehr_bogen: 14, gegner_jarl: 18, gegner_krieger: 15, frostkriecher: 9, hoehlenwicht: 13, fjordbestie: 14 };
 
 export function einheitHoehe(typ) { return HOEHE[typ] || HOEHE.krieger; }
 
