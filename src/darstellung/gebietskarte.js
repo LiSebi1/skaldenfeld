@@ -76,6 +76,7 @@ export class GebietskarteAnsicht {
     this.sichtfeld = opts.sichtfeld || (() => ({ rechts: 0, unten: 0 }));   // vom Info-Fenster verdeckter Teil (Pixel)
     this._dekoVorn = new Map();
     this.bew = null;                   // Bewohner-Zustand (Logik, bewohner.js)
+    this.bewRaben = null;              // Bewohner des Rabenclans (bewohner.js mit clan "raben"; nur Anzeige)
     this._dynSet = new Set();          // Deko-Bäume, die dynamisch gezeichnet werden (nicht vorgebacken)
     this._dynVer = -1;
     this._laeuft = true;               // false bei Pause: Figuren einfrieren, kein Dauerbild
@@ -154,6 +155,15 @@ export class GebietskarteAnsicht {
     this._syncDyn();
     this.zeichneNeu();
   }
+  // Bewohner des Rabenclans (eigene Simulation, gleiche Darstellung, dunkle Kleidung)
+  setzeRabenBewohner(bew) {
+    this.bewRaben = bew || null;
+    this._dynVer = -1;
+    this._syncDyn();
+    this.zeichneNeu();
+  }
+  _bewListe() { return this.bewRaben ? (this.bew ? [this.bew, this.bewRaben] : [this.bewRaben]) : this.bew ? [this.bew] : []; }
+  _dynVersion() { let v = 0; for (const B of this._bewListe()) v += B.dynVersion; return this._bewListe().length ? v : -1; }
   setzeLaeuft(an) { this._laeuft = !!an; this.zeichneNeu(); }
 
   // ---------- Armee (Etappe 3: Kampf) ----------
@@ -256,11 +266,12 @@ export class GebietskarteAnsicht {
   // Dynamische Deko-Bäume neu abgleichen; nur die betroffenen Chunks neu backen lassen
   _syncDyn() {
     const neu = this.bew ? dynamischeBaumSchluessel(this.bew) : new Set();
+    if (this.bewRaben) for (const k of dynamischeBaumSchluessel(this.bewRaben)) neu.add(k);
     const betroffen = new Set();
     for (const k of neu) if (!this._dynSet.has(k)) betroffen.add(k);
     for (const k of this._dynSet) if (!neu.has(k)) betroffen.add(k);
     this._dynSet = neu;
-    this._dynVer = this.bew ? this.bew.dynVersion : -1;
+    this._dynVer = this._dynVersion();
     if (!betroffen.size) return;
     const chunks = new Set();
     for (const k of betroffen) {
@@ -715,7 +726,7 @@ export class GebietskarteAnsicht {
       try { this._brSet = vorkommen.brockenSchluessel(this.karte) || new Set(); } catch (_) { this._brSet = new Set(); }
       if (this._brSet.size) this._leereCache();
     }
-    if (this.bew && this.bew.dynVersion !== this._dynVer) this._syncDyn();   // vor dem Chunk-Zeichnen: nur betroffene Chunks neu backen
+    if ((this.bew || this.bewRaben) && this._dynVersion() !== this._dynVer) this._syncDyn();   // vor dem Chunk-Zeichnen: nur betroffene Chunks neu backen
     // 1) vorgebackene Chunks (von oben nach unten)
     const stufe = this._stufe(zoom);
     let fehlt = false, gebacken = 0;
@@ -818,11 +829,12 @@ export class GebietskarteAnsicht {
     items.sort((u, v) => u.y - v.y || u.x - v.x);
     for (const it of items) this._zeichneItem(ctx, it, t, nae);
     if (this._plaketten.length) this._zeichnePlaketten(ctx, zoom);
-    if (lebt.pfeile) for (const p of this.bew.pfeile) {
+    if (lebt.pfeile) for (const B of this._bewListe()) for (const p of B.pfeile) {
       // Start auf Bogenhöhe auf der Seite, in die der Schütze schaut; Ziel am Körper des Tiers
+      if (B !== this.bew && (this._inNebel(p.x0, p.y0) || this._inNebel(p.x1, p.y1))) continue;   // Raben-Jagd im Nebel: unsichtbar
       const [ax, ay] = iso(p.x0, p.y0), [bx, by] = iso(p.x1, p.y1);
       let art = "reh", best = 2.25;
-      for (const r of this.bew.rehe) { const d = (r.x - p.x1) ** 2 + (r.y - p.y1) ** 2; if (d < best) { best = d; art = r.art || "reh"; } }
+      for (const r of B.rehe) { const d = (r.x - p.x1) ** 2 + (r.y - p.y1) ** 2; if (d < best) { best = d; art = r.art || "reh"; } }
       const zh = art === "hase" ? 2 : 4;
       zeichnePfeil(ctx, ax + (bx >= ax ? 3 : -3), ay - 8.5, bx, by - zh, p.p, ay, by);
     }
@@ -867,12 +879,20 @@ export class GebietskarteAnsicht {
 
   // Sichtbare Bewohner-Objekte in die Tiefenliste (Schlüssel = Boden-y in Weltkoordinaten)
   _sammleBewohner(items, wx0, wx1, wy0, wy1, zoom, stufe) {
-    const B = this.bew, K = this.karte, res = { leben: false, pfeile: false };
-    if (!B) return res;
+    const K = this.karte, res = { leben: false, pfeile: false };
+    const liste = this._bewListe();
+    if (!liste.length) return res;
     const BR = K.breite, nebel = (x, y) => { const tx = Math.floor(x), ty = Math.floor(y); return tx >= 0 && ty >= 0 && tx < BR && ty < K.hoehe && this.sicht[K.gebietVon[ty * BR + tx]] === "nebel"; };
     const innen = (mx, my) => mx > wx0 - 40 && mx < wx1 + 40 && my > wy0 - 30 && my < wy1 + 70;
     const detail = zoom >= ZOOM_FIGUREN;
     if (stufe >= 1) this._sammleBrocken(items, innen, nebel, zoom, detail);
+    // deine Bewohner und (falls angeschlossen) die des Rabenclans; Figuren im Nebel bleiben unsichtbar
+    for (const B of liste) this._sammleEineBewohner(B, items, innen, nebel, detail, stufe, res, B !== this.bew && this.bew ? this.bew.baeume : null);
+    return res;
+  }
+
+  _sammleEineBewohner(B, items, innen, nebel, detail, stufe, res, schonBaeume) {
+    const K = this.karte;
     for (const f of B.feuer) {
       const [mx, my] = iso(f.x, f.y);
       if (!innen(mx, my) || nebel(f.x, f.y)) continue;
@@ -880,8 +900,8 @@ export class GebietskarteAnsicht {
       if (detail) res.leben = true;
     }
     if (stufe >= 1) {   // bei der Fernsicht (Stufe 0.5) sind auch die vorgebackenen Bäume weggelassen
-      for (const b of B.baeume.values()) {
-        if (b.zustand === "keim") continue;
+      for (const [bk, b] of B.baeume) {
+        if (b.zustand === "keim" || (schonBaeume && schonBaeume.has(bk))) continue;   // derselbe Baum nicht doppelt (Gebietswechsel)
         const [mx, my] = iso(b.x + 0.5, b.y + 0.5);
         if (!innen(mx, my) || nebel(b.x, b.y)) continue;
         const v = baumVariante(hash2, K.saat, b.x, b.y);
@@ -907,7 +927,6 @@ export class GebietskarteAnsicht {
       }
       if (B.pfeile.length) { res.pfeile = true; res.leben = true; }
     }
-    return res;
   }
 
   // Abbaubare Brocken (Restmenge höchstens alle 250 ms neu aus der Logik holen)
@@ -1016,7 +1035,7 @@ export class GebietskarteAnsicht {
       case 3: zeichneTier(ctx, it.mx, it.my, { art: it.o.art || "reh", pose: it.o.pose, blick: it.o.blick, t: t + it.o.id * 211 }); this._dekoVorFigur(ctx, it.o.x, it.o.y, it.mx, it.my); break;
       case 4: {
         const f = it.o;
-        zeichneSiedler(ctx, it.mx, it.my, { pose: f.pose, blick: f.blick, hinten: f.hinten, kleid: f.kleid, werkzeug: f.werkzeug, traegt: f.traegt, t: t + f.id * 173 });
+        zeichneSiedler(ctx, it.mx, it.my, { pose: f.pose, blick: f.blick, hinten: f.hinten, kleid: f.kleid, werkzeug: f.werkzeug, traegt: f.traegt, t: t + f.id * 173, clan: f.clan });
         this._dekoVorFigur(ctx, f.x, f.y, it.mx, it.my);
         if (f.zzz) zeichneZzz(ctx, it.mx, it.my - 14, t + f.id * 397);
         break;

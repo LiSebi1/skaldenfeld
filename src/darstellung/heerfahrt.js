@@ -65,6 +65,8 @@ async function start() {
   KI.kiAnlegen(karte, zustand, D, E, themen, def);   // Gegner-KI (Etappe 4), ebenfalls für alte Spielstände
   // Sichtbare Bewohner: nur Darstellung, wird NICHT gespeichert (Figuren starten nach dem Laden an ihren Häusern)
   let bew = neueBewohner(karte, themen, karte.saat);
+  // Leute des Rabenclans: eigene Begleit-Simulation (nur Anzeige, ändert die KI-Wirtschaft nicht)
+  let bewRaben = neueBewohner(karte, themen, karte.saat, { clan: "raben" });
 
   const info = document.getElementById("info");
   document.getElementById("missionsname").textContent = karte.name;
@@ -662,11 +664,19 @@ async function start() {
   function bewohnerSchritt(jetzt, maxDt) {
     const dt = Math.min(maxDt, Math.max(0, (jetzt - bewLetzt) / 1000));
     bewLetzt = jetzt;
-    if (tempoFaktor > 0 && dt > 0) { bewohnerTakt(bew, karte, zustand, D, dt * tempoFaktor); armeeSchritt?.(dt * tempoFaktor); }
+    if (tempoFaktor > 0 && dt > 0) {
+      bewohnerTakt(bew, karte, zustand, D, dt * tempoFaktor);
+      if (zustand.ki) bewohnerTakt(bewRaben, karte, zustand, D, dt * tempoFaktor);   // Rabenclan-Leute (reine Anzeige)
+      armeeSchritt?.(dt * tempoFaktor);
+    }
   }
   const ansicht = new GebietskarteAnsicht(document.getElementById("karte"), karte, zustand, themen, { onAuswahl: zeigeInfo, sichtfeld, daten: D, vorBild: (t) => bewohnerSchritt(performance.now(), 0.1) });
   ansicht.setzeBewohner(bew);
-  const neueBew = () => { bew = neueBewohner(karte, themen, karte.saat); bewLetzt = performance.now(); ansicht.setzeBewohner(bew); };
+  ansicht.setzeRabenBewohner?.(bewRaben);
+  const neueBew = () => {
+    bew = neueBewohner(karte, themen, karte.saat); bewRaben = neueBewohner(karte, themen, karte.saat, { clan: "raben" });
+    bewLetzt = performance.now(); ansicht.setzeBewohner(bew); ansicht.setzeRabenBewohner?.(bewRaben);
+  };
   document.getElementById("b-rein").onclick = () => ansicht.zoomRein();
   document.getElementById("b-raus").onclick = () => ansicht.zoomRaus();
   document.getElementById("b-uebersicht").onclick = () => ansicht.uebersicht();
@@ -841,6 +851,7 @@ async function start() {
   window.heerfahrt = {   // für Tests/Konsole
     karte, ansicht, daten: D, zustand: () => zustand,
     bewohner: () => bew,
+    rabenBewohner: () => bewRaben,
     setzeZustand: (z) => { zustand = z; armeeNeu(); ansicht.setzeZustand(z); neueBew(); merkeAlles(); resSig = ""; bauSig = ""; warnSig = ""; aktualisiere(true); },
     tempo: (n) => setzeTempo(Number(n) || 0),
     vorspulen: (sek) => { W.takt(karte, zustand, D, sek); for (let r = sek; r > 1e-9; r -= 5) armeeSchritt(Math.min(5, r)); aktualisiere(true); },   // armeeSchritt rechnet die KI mit

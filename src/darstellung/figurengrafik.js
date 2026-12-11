@@ -17,6 +17,13 @@ const KLEIDER = [
   { k: "#d8d0bd", h: "#5a4a38", haar: "#3a2a1c", bart: 1 }, // leinen, dunkel
   { k: "#a8663a", h: "#443626", haar: "#cfcfc8", bart: 1 }, // lehm, grau
 ];
+// Rabenclan (Gegner): dunkle Kittel in Schwarz/Blutrot, rote Schärpe statt Ledergürtel – klar von deinen Siedlern zu unterscheiden
+const KLEIDER_RABEN = [
+  { k: "#2a2326", h: "#1e1a1a", haar: "#15110f", bart: 1, guertel: "#c8402e" }, // schwarz
+  { k: "#6e1f1c", h: "#2a201c", haar: "#2b1d14", bart: 0, guertel: "#1a1414" }, // blutrot
+  { k: "#3a3036", h: "#221c1c", haar: "#8a8a86", bart: 1, guertel: "#c8402e" }, // rabengrau
+  { k: "#541a1a", h: "#241c18", haar: "#0f0c0b", bart: 1, guertel: "#1a1414" }, // dunkelrot
+];
 
 // Bodenschatten (kräftig) + heller Bodenring + zarter heller Hof hinter dem Körper (h = Körperhöhe, 0 = keiner),
 // damit sich Figuren und Tiere vom Grün/Wald abheben. Billig: nur Ellipsen, kein Blur.
@@ -70,7 +77,8 @@ function bogen(c, bx, by, zug) {
 
 export function zeichneSiedler(ctx, sx, sy, o = {}) {
   const pose = o.pose || "stehen", t = o.t || 0, hinten = !!o.hinten;
-  const K = KLEIDER[((o.kleid | 0) % 8 + 8) % 8];
+  // o.clan === "raben": Kleidung des Rabenclans (Gegner)
+  const K = o.clan === "raben" ? KLEIDER_RABEN[((o.kleid | 0) % 4 + 4) % 4] : KLEIDER[((o.kleid | 0) % 8 + 8) % 8];
   const c = ctx;
   c.save();
   c.translate(sx, sy);
@@ -118,7 +126,7 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
   c.beginPath();
   c.moveTo(-2.3, -3.6); c.lineTo(-1.9, -8.2); c.quadraticCurveTo(0.2, -9, 2.2, -8.2); c.lineTo(2.5, -3.6); c.closePath();
   c.fill(); c.stroke();
-  c.strokeStyle = "#3a2a1a"; c.lineWidth = 0.6; // Gürtel
+  c.strokeStyle = K.guertel || "#3a2a1a"; c.lineWidth = K.guertel ? 0.9 : 0.6; // Gürtel (Rabenclan: breitere Schärpe)
   c.beginPath(); c.moveTo(-2.1, -5.3); c.lineTo(2.3, -5.3); c.stroke();
 
   // --- Kopf
