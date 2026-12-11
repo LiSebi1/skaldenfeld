@@ -206,6 +206,10 @@ function schritt(karte, z, D, E, themen, s, ev) {
   });
 
   const nachId = new Map(a.einheiten.map((u) => [u.id, u]));
+  // Lagermitte je Gebiet (Mittel der Wachposten) – das Lager verteidigt sich als Ganzes
+  const lagerSumme = new Map();
+  for (const u of a.einheiten) if (u.wache && u.heim) { const m = lagerSumme.get(u.heim) || { x: 0, y: 0, n: 0 }; m.x += u.wache.x; m.y += u.wache.y; m.n++; lagerSumme.set(u.heim, m); }
+  const lagerMitte = (u) => { const m = lagerSumme.get(u.heim); return m ? { x: m.x / m.n, y: m.y / m.n } : u.wache; };
   const feindeVon = (u) => a.einheiten.filter((v) => v.seite !== u.seite && v.lp > 0);
   for (const u of a.einheiten) {
     if (u.lp <= 0) continue;
@@ -224,8 +228,10 @@ function schritt(karte, z, D, E, themen, s, ev) {
       let best = null, bd = Infinity;
       for (const v of feindeVon(u)) {
         const dd = dist(u, v);
-        if (dd > d.sicht) continue;
-        if (u.wache && dist(u.wache, v) > R.leine) continue;
+        // Wächter verteidigen ihr Lager GEMEINSAM: jeder Eindringling im Lagerbereich (Leine) wird angegriffen,
+        // nicht nur, wer in der eigenen Sichtweite steht – sonst ließen sie sich einzeln besiegen.
+        if (u.wache) { if (dist(lagerMitte(u), v) > R.leine) continue; }
+        else if (dd > d.sicht) continue;
         if (dd < bd) { bd = dd; best = v; }
       }
       feind = best;
@@ -254,7 +260,7 @@ function schritt(karte, z, D, E, themen, s, ev) {
         }
       } else {
         // Wächter verlassen ihr Lager nicht über die Leine hinaus
-        if (u.wache && dist(u.wache, feind) > R.leine) { feind = null; }
+        if (u.wache && dist(lagerMitte(u), feind) > R.leine) { feind = null; }
         else { u.cd = Math.max(u.cd, 0.3); laufeZu(karte, themen, z, u, feind, s, d.tempo); }
       }
     }

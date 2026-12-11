@@ -1,14 +1,14 @@
 {
   "_hinweis": "Kampf-Einheiten (Etappe 3). lp = Lebenspunkte, angriff/ruestung → Schaden = max(1, angriff − ruestung des Ziels), reichweite in Kacheln (Nahkampf ~0.9), tempo Kacheln/s, takt = Sekunden zwischen zwei Angriffen, sicht = ab dieser Entfernung greift die Einheit von selbst an. Spieler-Einheiten werden in der Kriegerhalle aus einem freien Siedler ausgebildet (kosten, ausbildung in s, halleStufe = nötige Stufe der Halle).",
   "einheiten": {
-    "jarl":            { "name": "Jarl",               "seite": "spieler", "lp": 220, "angriff": 15, "ruestung": 3, "reichweite": 0.9, "tempo": 1.7, "takt": 1.1, "sicht": 3.5, "einzigartig": true, "rueckkehr": 45 },
-    "krieger":         { "name": "Axtkrieger",         "seite": "spieler", "lp": 70,  "angriff": 8,  "ruestung": 2, "reichweite": 0.9, "tempo": 1.6, "takt": 1.2, "sicht": 3,   "kosten": { "holz": 20, "nahrung": 10 }, "ausbildung": 12, "halleStufe": 1 },
+    "jarl":            { "name": "Jarl",               "seite": "spieler", "lp": 200, "angriff": 13, "ruestung": 3, "reichweite": 0.9, "tempo": 1.7, "takt": 1.1, "sicht": 3.5, "einzigartig": true, "rueckkehr": 45 },
+    "krieger":         { "name": "Axtkrieger",         "seite": "spieler", "lp": 75, "angriff": 8, "ruestung": 2, "reichweite": 0.9, "tempo": 1.6, "takt": 1.2, "sicht": 3,   "kosten": { "holz": 20, "nahrung": 10 }, "ausbildung": 12, "halleStufe": 1 },
     "bogenschuetze":   { "name": "Bogenschütze",       "seite": "spieler", "lp": 45,  "angriff": 7,  "ruestung": 0, "reichweite": 3.5, "tempo": 1.6, "takt": 1.6, "sicht": 4,   "kosten": { "holz": 30 },                "ausbildung": 14, "halleStufe": 2 },
-    "gegner_jarl":     { "name": "Jarl Hrafnkel",      "seite": "gegner",  "lp": 240, "angriff": 14, "ruestung": 3, "reichweite": 0.9, "tempo": 1.6, "takt": 1.1, "sicht": 3.5 },
-    "gegner_krieger":  { "name": "Rabenkrieger",       "seite": "gegner",  "lp": 70,  "angriff": 8,  "ruestung": 2, "reichweite": 0.9, "tempo": 1.6, "takt": 1.2, "sicht": 3 },
-    "frostkriecher":   { "name": "Frostkriecher",      "seite": "gegner",  "lp": 30,  "angriff": 5,  "ruestung": 0, "reichweite": 0.8, "tempo": 1.4, "takt": 1.0, "sicht": 3 },
-    "hoehlenwicht":    { "name": "Höhlenwicht",        "seite": "gegner",  "lp": 90,  "angriff": 10, "ruestung": 2, "reichweite": 0.9, "tempo": 1.2, "takt": 1.4, "sicht": 3 },
-    "fjordbestie":     { "name": "Fjordbestie",        "seite": "gegner",  "lp": 180, "angriff": 16, "ruestung": 4, "reichweite": 1.0, "tempo": 1.5, "takt": 1.5, "sicht": 3 }
+    "gegner_jarl":     { "name": "Jarl Hrafnkel",      "seite": "gegner",  "lp": 300, "angriff": 16, "ruestung": 4, "reichweite": 0.9, "tempo": 1.6, "takt": 1.1, "sicht": 3.5 },
+    "gegner_krieger":  { "name": "Rabenkrieger",       "seite": "gegner",  "lp": 95, "angriff": 10, "ruestung": 2, "reichweite": 0.9, "tempo": 1.6, "takt": 1.2, "sicht": 3 },
+    "frostkriecher":   { "name": "Frostkriecher",      "seite": "gegner",  "lp": 45, "angriff": 8, "ruestung": 1, "reichweite": 0.8, "tempo": 1.4, "takt": 1.0, "sicht": 3 },
+    "hoehlenwicht":    { "name": "Höhlenwicht",        "seite": "gegner",  "lp": 170, "angriff": 14, "ruestung": 3, "reichweite": 0.9, "tempo": 1.2, "takt": 1.4, "sicht": 3 },
+    "fjordbestie":     { "name": "Fjordbestie",        "seite": "gegner",  "lp": 360, "angriff": 22, "ruestung": 5, "reichweite": 1.0, "tempo": 1.5, "takt": 1.5, "sicht": 3 }
   },
   "regeln": { "heilen_eigen_s": 3, "heilen_wache_s": 2, "kampfpause_s": 4, "leine": 5, "rekrutier_max_warteschlange": 5 }
 }

@@ -4,6 +4,20 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.4.1 — 11.12.2026
+Gegner deutlich stärker: Der Jarl allein kann kein ⚔️-Gebiet mehr erobern.
+
+### Hinzugefügt
+- Neue Balance (per Kampf-Simulation abgestimmt): Grauer Bruch 5 Frostkriecher, Kupferhang Höhlenwicht + 3 Frostkriecher, Frostsenke 6 Frostkriecher, Eisgrat Fjordbestie + 2 Frostkriecher, Rabenfels Jarl Hrafnkel + 5 Rabenkrieger; stärkere Werte für Frostkriecher, Höhlenwicht, Fjordbestie, Hrafnkel und Rabenkrieger; Jarl etwas schwächer (200 LP, Angriff 13).
+- Benötigt (mindestens): Grauer Bruch Jarl + 1 Krieger (knapp), Kupferhang + 2, Frostsenke + 3, Eisgrat + 5, Rabenfels + 7.
+
+### Bugs
+- Wächter verteidigten ihr Lager einzeln: wer mehr als 3 Felder entfernt stand, sah tatenlos zu – jetzt verteidigt sich das ganze Lager gemeinsam gegen jeden Eindringling im Lagerbereich (um die Lagermitte).
+
+### Getestet
+- `npm test`: 200 bestanden, neu: Balance-Test für alle ⚔️-Gebiete (Jarl allein verliert, mit 8 Kriegern machbar); Aufstellung prüft gegen die Kartendaten.
+- Kampf-Simulation je Gebiet (Jarl allein / mindestens nötige Krieger), sekundengenaues Kampfprotokoll am Grauen Bruch.
+
 ## 0.4.0 — 11.12.2026
 Etappe 3: Einheiten und Echtzeitkampf – Gebiete erobern.
 

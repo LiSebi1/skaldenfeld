@@ -24,11 +24,10 @@ test("Aufstellung: Jarl am Langhaus, Verteidiger in den ⚔️-Gebieten laut Kar
   wahr(j && j.seite === "spieler" && begehbar(j), "Jarl steht auf Land");
   wahr(gebietNachId(K, "espenwald").index === K.gebietVon[Math.floor(j.y) * K.breite + Math.floor(j.x)], "Jarl im Startgebiet");
   const anzahl = (gid) => verteidiger(z, gid).map((u) => u.typ).sort();
-  gleich(anzahl("grauer_bruch"), ["frostkriecher", "frostkriecher"]);
-  gleich(anzahl("kupferhang"), ["hoehlenwicht"]);
-  gleich(anzahl("frostsenke"), ["frostkriecher", "frostkriecher", "frostkriecher"]);
-  gleich(anzahl("rabenfels"), ["gegner_jarl", "gegner_krieger", "gegner_krieger"]);
-  gleich(anzahl("eisgrat"), ["fjordbestie"]);
+  for (const g of K.gebiete) {
+    const e = g.eroberung;
+    if (e && (e.art === "waechter" || e.art === "angriff")) gleich(anzahl(g.id), [...e.gegner].sort(), g.id + " laut Karte");
+  }
   gleich(anzahl("weidegrund"), [], "💰-Gebiete haben keine Wächter");
   for (const u of z.armee.einheiten) wahr(begehbar(u), u.typ + " auf Land");
   // armeeAnlegen ein zweites Mal ändert nichts (alter Spielstand bleibt)
@@ -137,18 +136,20 @@ test("Verwundete heilen außerhalb des Kampfes auf eigenem Land", () => {
   gleich(j.lp, E.einheiten.jarl.lp);
 });
 
-test("Rabenfels ist schwer: Jarl allein verliert, Jarl + 4 Krieger gewinnen", () => {
-  const z1 = start();
-  befehl(K, z1, E, T, [jarl(z1).id], { art: "gebiet", gid: "rabenfels" });
-  lauf(z1, 90);
-  wahr(verteidiger(z1, "rabenfels").length > 0, "allein nicht zu schaffen");
-  const z2 = start();
-  const j = jarl(z2);
-  for (let i = 0; i < 4; i++) einheitErzeugen(z2, E, "krieger", { x: j.x, y: j.y });
-  befehl(K, z2, E, T, spielerEinheiten(z2).map((u) => u.id), { art: "gebiet", gid: "rabenfels" });
-  lauf(z2, 120);
-  gleich(verteidiger(z2, "rabenfels").length, 0, "mit Armee erobert");
-  console.log("      (übrig nach Rabenfels: " + spielerEinheiten(z2).map((u) => u.typ + " " + Math.round(u.lp)).join(", ") + ")");
+test("Balance: Der Jarl ALLEIN verliert in jedem ⚔️-Gebiet, mit 8 Kriegern ist jedes zu schaffen", () => {
+  const kampf = (gid, krieger) => {
+    const z = start(); const j = jarl(z);
+    for (let i = 0; i < krieger; i++) einheitErzeugen(z, E, "krieger", { x: j.x, y: j.y });
+    befehl(K, z, E, T, spielerEinheiten(z).map((u) => u.id), { art: "gebiet", gid });
+    for (let t = 0; t < 150 && verteidiger(z, gid).length; t += 0.1) armeeTakt(K, z, D, E, T, 0.1);
+    return verteidiger(z, gid).length === 0;
+  };
+  for (const g of K.gebiete) {
+    const e = g.eroberung;
+    if (!e || !(e.art === "waechter" || e.art === "angriff")) continue;
+    wahr(!kampf(g.id, 0), g.id + ": der Jarl darf es NICHT allein schaffen");
+    wahr(kampf(g.id, 8), g.id + ": mit Jarl + 8 Kriegern muss es gehen");
+  }
 });
 
 test("Speichern/Laden: Armee ist reines JSON und läuft danach identisch weiter", () => {
