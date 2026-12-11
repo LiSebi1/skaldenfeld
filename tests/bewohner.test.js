@@ -2,12 +2,15 @@ import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte, BODEN } from "../src/logik/gebietskarte.js";
 import { neueWirtschaft, baue, takt, abreissen, setzeArbeiter, besetzen, gebaeudeInfo } from "../src/logik/wirtschaft.js";
-import { neueBewohner, bewohnerTakt, findePfad, RADIUS_HOLZ, BAEUME_MIN, TIERE_JE_HUETTE, WILD, dynamischeBaumSchluessel } from "../src/logik/bewohner.js";
+import { neueBewohner, bewohnerTakt, findePfad, RADIUS_HOLZ, BAEUME_MIN, TIERE_JE_HUETTE, WILD, dynamischeBaumSchluessel, RABEN_MAX } from "../src/logik/bewohner.js";
+import { armeeAnlegen, armeeTakt } from "../src/logik/armee.js";
+import { kiAnlegen, kiTakt } from "../src/logik/ki.js";
 
 const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const M = lies("../src/daten/karten/espenhain_tal.json");
 const T = lies("../src/daten/gebietsthemen.json");
 const D = lies("../src/daten/gebaeude.json");
+const E = lies("../src/daten/einheiten.json");
 const K = erzeugeKarte(M, T);
 
 // Wirtschaft + Bewohner gemeinsam laufen lassen (wie im Spiel: kleine Schritte)
@@ -311,4 +314,134 @@ test("Zwei Baustellen: die Bauarbeiter teilen sich auf – an jeder Baustelle ei
   for (let t = 0; t < 15; t += 0.1) { takt(K, z, D, 0.1, { bauAktiv: W.amBauen || new Set() }); bewohnerTakt(W, K, z, D, 0.1); }
   wahr(z.bebaut.espenwald[1].bau?.rest < r1 || !z.bebaut.espenwald[1].bau, "Baustelle 1 kommt voran");
   wahr(z.bebaut.espenwald[2].bau?.rest < r2 || !z.bebaut.espenwald[2].bau, "Baustelle 2 kommt voran");
+});
+
+// ---------- Rabenclan: sichtbare Leute der Gegner-KI (nur Anzeige) ----------
+function rabenStart(vorbereiten) {
+  const z = neueWirtschaft(K, M, D);
+  armeeAnlegen(K, z, E, T); kiAnlegen(K, z, D, E, T, M);
+  if (vorbereiten) vorbereiten(z);
+  return { z, W: neueBewohner(K, T, 7), R: neueBewohner(K, T, 7, { clan: "raben" }) };
+}
+const rabenLand = (z, x, y) => { const k = K.gebietVon[Math.floor(y) * K.breite + Math.floor(x)]; return k >= 0 && z.besitz[K.gebiete[k].id] === "gegner"; };
+const rabenGeb = (typ, bau) => ({ typ, stufe: 1, bau: bau ? { rest: 999, dauer: 999 } : null, clan: "raben" });
+// Raben-Werkstätten: Steinbruch am Rabenfels, Holzfäller + Hof im Weidegrund (vom Rabenclan besetzt)
+const mitWerkstaetten = (z) => {
+  z.besitz.weidegrund = "gegner";
+  z.ki.bebaut.rabenfels[1] = rabenGeb("steinmetz");
+  z.ki.bebaut.weidegrund[0] = rabenGeb("holzfaeller"); z.ki.bebaut.weidegrund[1] = rabenGeb("hof");
+  z.ki.raben.bev = 10;
+};
+
+test("Rabenclan: eine Figur je Clan-Bewohner, dunkel gekleidet, sitzen am Feuer des Raben-Langhauses", () => {
+  const { z, R } = rabenStart();
+  for (let t = 0; t < 12; t += 0.1) bewohnerTakt(R, K, z, D, 0.1);
+  gleich(R.figuren.length, z.ki.raben.bev, "so viele Figuren wie Bevölkerung");
+  wahr(R.figuren.every((f) => f.clan === "raben"), "Figuren tragen das Clan-Kennzeichen (Kleidung)");
+  gleich(R.feuer.length, 1); wahr(R.feuer[0].gross, "großes Feuer am Raben-Langhaus");
+  wahr(rabenLand(z, R.feuer[0].x, R.feuer[0].y), "Feuer auf Rabenland");
+  for (const f of R.figuren) { gleich(f.pose, "sitzen", "Figur " + f.id); wahr(Math.hypot(f.x - R.feuer[0].x, f.y - R.feuer[0].y) < 0.8, "sitzt am Feuer"); }
+  gleich(R.status.size, 0, "keine Status-Blasen für Raben-Gebäude");
+});
+
+test("Rabenclan: Arbeiter gehen zu den Raben-Gebäuden und arbeiten (Stein hacken, Holz fällen, Feld), bleiben auf Rabenland", () => {
+  const { z, R } = rabenStart(mitWerkstaetten);
+  const vorher = JSON.stringify(z.ki);
+  const arten = new Set(), posen = new Set(), lasten = new Set();
+  let raus = 0;
+  for (let i = 0; i < 900; i++) {
+    bewohnerTakt(R, K, z, D, 0.1);
+    for (const f of R.figuren) { if (f.job) arten.add(f.job.art); posen.add(f.pose); if (f.traegt) lasten.add(f.traegt); if (!rabenLand(z, f.x, f.y)) raus++; }
+  }
+  for (const a of ["steinmetz", "holzfaeller", "hof"]) wahr(arten.has(a), "Arbeit " + a + " kommt vor: " + [...arten]);
+  for (const p of ["hacken", "arbeiten", "gehen", "sitzen"]) wahr(posen.has(p), "Pose " + p + ": " + [...posen]);
+  wahr(lasten.has("holz") && lasten.has("stein"), "Holz und Stein werden heimgetragen: " + [...lasten]);
+  gleich(raus, 0, "keine Raben-Figur außerhalb des Rabenlands");
+  for (const b of R.baeume.values()) wahr(rabenLand(z, b.x, b.y), "Raben-Baum außerhalb: " + b.x + "," + b.y);
+  wahr(R.figuren.some((f) => !f.job), "einer bleibt am Feuer");
+  gleich(JSON.stringify(z.ki), vorher, "KI-Zustand bleibt unberührt (reine Anzeige)");
+});
+
+test("Rabenclan: Bauarbeiter stehen an KI-Baustellen und hämmern, ohne den KI-Bau zu beeinflussen", () => {
+  const { z, R } = rabenStart((q) => { q.ki.bebaut.rabenfels[2] = rabenGeb("haus", true); });
+  let gehaemmert = false;
+  for (let t = 0; t < 20; t += 0.1) {
+    bewohnerTakt(R, K, z, D, 0.1);
+    if (R.figuren.some((f) => f.job?.key === "rabenfels/2" && f.pose === "bauen" && f.werkzeug === "hammer")) gehaemmert = true;
+  }
+  gleich(R.figuren.filter((f) => f.job?.key === "rabenfels/2" && f.job.art === "bauen").length, 2, "zwei Bauarbeiter");
+  wahr(gehaemmert, "es wird gehämmert");
+  const p = K.gebiete[K.index.get("rabenfels")].bauplaetze[2];
+  for (const f of R.figuren.filter((q) => q.job?.key === "rabenfels/2")) wahr(Math.hypot(f.x - (p.x + 0.5), f.y - (p.y + 0.5)) < 2.5, "steht an der Baustelle");
+  gleich(z.ki.bebaut.rabenfels[2].bau.rest, 999, "Baufortschritt kommt nur aus der KI, nicht von den Figuren");
+  // fertig (die KI setzt bau = null) → Bauarbeiter wieder frei
+  z.ki.bebaut.rabenfels[2].bau = null;
+  for (let t = 0; t < 1; t += 0.1) bewohnerTakt(R, K, z, D, 0.1);
+  gleich(R.figuren.filter((f) => f.job?.art === "bauen").length, 0);
+});
+
+test("Rabenclan mit echter KI: baut auf, Leute folgen; KI-Verlauf ist mit und ohne Figuren identisch", () => {
+  const lauf2 = (mitFiguren) => {
+    const { z, R } = rabenStart((q) => { q.ki.raben.cfg = { ...q.ki.raben.cfg, erweitern_ab_s: 0 }; });
+    const log = [];
+    let bauarbeiterBeiBau = 0, baustellen = 0;
+    for (let t = 0; t < 400; t += 0.1) {
+      takt(K, z, D, 0.1);
+      for (const e of [...armeeTakt(K, z, D, E, T, 0.1), ...kiTakt(K, z, D, E, T, 0.1)]) log.push(e.art + (e.typ || "") + (e.gid || ""));
+      if (mitFiguren) {
+        bewohnerTakt(R, K, z, D, 0.1);
+        for (const g of K.gebiete) (z.ki.bebaut[g.id] || []).forEach((b, nr) => { if (b?.bau && z.besitz[g.id] === "gegner") { baustellen++; if (R.figuren.some((f) => f.job?.key === g.id + "/" + nr && f.pose === "bauen")) bauarbeiterBeiBau++; } });
+      }
+    }
+    return { z, R, log, quote: baustellen ? bauarbeiterBeiBau / baustellen : 0, baustellen };
+  };
+  const mit = lauf2(true), ohne = lauf2(false);
+  wahr(mit.log.some((e) => e.startsWith("kiBaut")), "der Clan baut: " + mit.log.filter((e) => e.startsWith("kiBaut")));
+  gleich(mit.log, ohne.log, "gleiche KI-Ereignisse");
+  gleich(JSON.stringify(mit.z.ki.raben.lager), JSON.stringify(ohne.z.ki.raben.lager), "gleiches KI-Lager");
+  gleich(JSON.stringify(mit.z.ki.bebaut), JSON.stringify(ohne.z.ki.bebaut), "gleiche KI-Gebäude");
+  gleich(mit.R.figuren.length, Math.min(RABEN_MAX, mit.z.ki.raben.bev), "Figuren wachsen mit der Bevölkerung");
+  wahr(mit.baustellen > 0 && mit.quote > 0.5, "an KI-Baustellen wird meist gehämmert: " + (100 * mit.quote).toFixed(0) + " %");
+  wahr(mit.R.figuren.every((f) => rabenLand(mit.z, f.x, f.y)), "alle auf Rabenland");
+});
+
+test("Rabenclan verliert Land oder ist besiegt: Figuren verschwinden dort bzw. ganz", () => {
+  const { z, R } = rabenStart(mitWerkstaetten);
+  for (let t = 0; t < 30; t += 0.1) bewohnerTakt(R, K, z, D, 0.1);
+  wahr(R.figuren.some((f) => f.job?.key?.startsWith("weidegrund/")), "Leute arbeiten im Weidegrund");
+  // Weidegrund geht an dich (Gebäude des Gegners zerstört, wie in armee.js)
+  z.besitz.weidegrund = "spieler"; z.ki.bebaut.weidegrund = z.ki.bebaut.weidegrund.map(() => null);
+  for (let t = 0; t < 1; t += 0.1) bewohnerTakt(R, K, z, D, 0.1);
+  gleich(R.figuren.filter((f) => f.job?.key?.startsWith("weidegrund/")).length, 0, "keine Arbeit mehr im Weidegrund");
+  for (let t = 0; t < 30; t += 0.1) bewohnerTakt(R, K, z, D, 0.1);
+  wahr(R.figuren.every((f) => rabenLand(z, f.x, f.y)), "alle zurück auf dem Rabenfels");
+  z.ki.raben.besiegt = true; z.ki.raben.aktiv = false;
+  for (let t = 0; t < 1; t += 0.1) bewohnerTakt(R, K, z, D, 0.1);
+  gleich(R.figuren.length, 0, "besiegt → keine Raben-Figuren");
+});
+
+test("Deine Siedler sind unverändert, auch wenn die Raben-Simulation daneben läuft", () => {
+  const a = rabenStart(mitWerkstaetten), b = rabenStart(mitWerkstaetten);
+  for (const s of [a, b]) baue(K, s.z, D, "espenwald", 1, "holzfaeller", T);
+  for (let t = 0; t < 60; t += 0.1) {
+    takt(K, a.z, D, 0.1, { bauAktiv: a.W.amBauen || new Set() }); bewohnerTakt(a.W, K, a.z, D, 0.1); bewohnerTakt(a.R, K, a.z, D, 0.1);
+    takt(K, b.z, D, 0.1, { bauAktiv: b.W.amBauen || new Set() }); bewohnerTakt(b.W, K, b.z, D, 0.1);
+  }
+  gleich(a.W.figuren.map((f) => [f.x, f.y, f.pose, f.job?.art || null]), b.W.figuren.map((f) => [f.x, f.y, f.pose, f.job?.art || null]), "gleiche Bewegungen");
+  gleich(a.W.figuren.length, a.z.siedler);
+  wahr(a.W.figuren.every((f) => !f.clan), "deine Siedler tragen deine Kleidung");
+  wahr([...a.W.amBauen].every((k) => !k.startsWith("rabenfels/") && !k.startsWith("weidegrund/")), "Raben-Baustellen zählen nicht für deine Wirtschaft");
+  gleich(JSON.stringify(a.z.bebaut), JSON.stringify(b.z.bebaut), "deine Wirtschaft unverändert");
+});
+
+test("Leistung: 30 Raben-Figuren, 60 s bei 30 Schritten/s < 400 ms", () => {
+  const { z, R } = rabenStart(mitWerkstaetten);
+  z.ki.raben.bev = 50;   // wird auf RABEN_MAX gedeckelt
+  for (let t = 0; t < 20; t += 0.1) bewohnerTakt(R, K, z, D, 0.1);
+  const t0 = process.hrtime.bigint();
+  for (let i = 0; i < 1800; i++) bewohnerTakt(R, K, z, D, 1 / 30);
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  gleich(R.figuren.length, RABEN_MAX);
+  wahr(ms < 400, "dauerte " + ms.toFixed(0) + " ms");
+  console.log("      (" + RABEN_MAX + " Raben-Figuren, 1800 Schritte: " + ms.toFixed(1) + " ms)");
 });

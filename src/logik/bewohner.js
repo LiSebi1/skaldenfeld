@@ -11,10 +11,16 @@
 //   - Baustellen bekommen Helfer mit Hammer.
 // Es verändert NIE den Wirtschafts-Zustand. Alles deterministisch (eigene Saat).
 // Koordinaten: Kachelkoordinaten als Kommazahl (Kachelmitte = x + 0.5).
+//
+// Zweite Fraktion: neueBewohner(..., { clan: "raben" }) spielt dasselbe für den Rabenclan (Gegner-KI,
+// ki.js) nach – reine Anzeige: Land = Gebiete mit Besitz "gegner", Gebäude = z.ki.bebaut, Anzahl
+// Figuren = Bevölkerung z.ki.raben.bev. Die KI kennt keine Arbeiter je Gebäude; die Verteilung wird
+// hier nur für die Anzeige abgeleitet (Baustellen zuerst, dann Arbeitsplätze reihum, einer bleibt
+// am Feuer). Die KI-Baustellen laufen wie bisher ohne Figuren – W.amBauen wird dort nicht genutzt.
 
 import { BODEN } from "./gebietskarte.js";
 import { alleGebaeude, stufeDef, gebaeudeDef, lagerVoll } from "./wirtschaft.js";
-import { aktiveBrocken } from "./vorkommen.js";
+import { aktiveBrocken, alleBrocken } from "./vorkommen.js";
 
 export const TEMPO = 1.8;           // Kacheln je Sekunde (Siedler)
 export const REH_TEMPO = 1.5;
@@ -38,6 +44,7 @@ export const ZEIT = {
 const WERKZEUG = { holzfaeller: "axt", jaeger: "bogen", steinmetz: "spitzhacke", mine: "spitzhacke", hof: "hacke", getreidefarm: "hacke", fischer: "angel" };
 const LAST = { holzfaeller: "holz", jaeger: "fleisch", steinmetz: "stein", mine: "erz", fischer: "fisch" };
 const WOHNEN = new Set(["langhaus", "haus"]);
+export const RABEN_MAX = 30;        // höchstens so viele Raben-Figuren (Leistung, z. B. iPhone)
 
 // ---------- Zufall (eigener, speicherbarer Zustand) ----------
 function zufall(W) {
@@ -50,7 +57,8 @@ const zwischen = (W, a, b) => a + (b - a) * zufall(W);
 const schluessel = (x, y) => x + "," + y;
 
 // ---------- Anlegen ----------
-export function neueBewohner(karte, themen, saat = 1) {
+export function neueBewohner(karte, themen, saat = 1, opts = {}) {
+  const clan = opts && opts.clan === "raben" ? "raben" : null;
   const n = karte.breite * karte.hoehe;
   const begeh = new Uint8Array(n);
   for (let i = 0; i < n; i++) begeh[i] = karte.gebietVon[i] >= 0 && themen.boeden[BODEN[karte.boden[i]]]?.begehbar ? 1 : 0;
@@ -58,7 +66,8 @@ export function neueBewohner(karte, themen, saat = 1) {
   const lichtung = new Set();
   for (const g of karte.gebiete) for (const p of g.bauplaetze) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) lichtung.add(schluessel(p.x + dx, p.y + dy));
   return {
-    rng: (saat * 2654435761) | 0, zeit: 0, syncRest: 0, naechsteId: 1, dynVersion: 0,
+    clan,
+    rng: ((clan ? saat + 7919 : saat) * 2654435761) | 0, zeit: 0, syncRest: 0, naechsteId: 1, dynVersion: 0,
     begeh, lichtung, figuren: [], rehe: [], baeume: new Map(), feuer: [], pfeile: [], status: new Map(),
     _sig: "", _orte: new Map(), _jagd: new Map(), _wald: new Set(),
   };
@@ -163,9 +172,39 @@ function bewege(f, dt, tempo) {
 function schaueZu(f, x, y) { const dx = x - f.x, dy = y - f.y; f.blick = dx - dy >= 0 ? "rechts" : "links"; f.hinten = dx + dy < -0.2; }
 
 // ---------- Abgleich mit der Wirtschaft ----------
+// Gebäude des Rabenclans (nur auf Land, das ihm gerade gehört) als Kopien – z.ki.bebaut bleibt unberührt
+function rabenGebaeude(karte, z) {
+  const out = [], bebaut = z.ki?.bebaut;
+  if (!bebaut) return out;
+  for (const g of karte.gebiete) {
+    if (z.besitz[g.id] !== "gegner") continue;
+    (bebaut[g.id] || []).forEach((b, nr) => { if (b) out.push({ gid: g.id, nr, g: { typ: b.typ, stufe: b.stufe || 1, bau: b.bau ? true : null, arbeiter: 0, clan: "raben" } }); });
+  }
+  return out;
+}
+// Wie viele Raben-Figuren? = Bevölkerung des Clans (gedeckelt); besiegt/inaktiv → keine
+function rabenAnzahl(z) {
+  const r = z.ki?.raben;
+  if (!r || !r.aktiv || r.besiegt) return 0;
+  return Math.max(0, Math.min(RABEN_MAX, Math.floor(r.bev || 0)));
+}
+// Arbeiter je Raben-Gebäude ableiten (nur Anzeige, deterministisch): Baustellen bekommen je 2 Bauarbeiter
+// vorab, einer bleibt am Feuer, der Rest verteilt sich reihum auf die Arbeitsplätze (erst je einer, dann mehr).
+function rabenArbeiter(geb, D, n) {
+  const bau = geb.filter((b) => b.g.bau).length;
+  let pool = Math.max(0, n - Math.min(n, bau * 2) - 1);
+  const plaetze = geb.filter((b) => !b.g.bau).map((b) => ({ b, max: stufeDef(D, b.g.typ, b.g.stufe)?.arbeiter || 0 })).filter((q) => q.max > 0);
+  for (let runde = 1; pool > 0; runde++) {
+    let vergeben = false;
+    for (const q of plaetze) { if (pool > 0 && q.max >= runde) { q.b.g.arbeiter++; pool--; vergeben = true; } }
+    if (!vergeben) break;
+  }
+}
+
 function sync(W, karte, z, D) {
-  const geb = alleGebaeude(z).map(({ gid, nr, g }) => ({ gid, nr, g, key: gid + "/" + nr, p: platzVon(karte, gid, nr) })).filter((b) => b.p);
+  const geb = (W.clan ? rabenGebaeude(karte, z) : alleGebaeude(z)).map(({ gid, nr, g }) => ({ gid, nr, g, key: gid + "/" + nr, p: platzVon(karte, gid, nr) })).filter((b) => b.p);
   geb.sort((a, b) => (a.key < b.key ? -1 : 1));
+  if (W.clan) rabenArbeiter(geb, D, rabenAnzahl(z));
   // Orte (Tür, Feuer) je Gebäude – nur neu, wenn sich die Gebäude ändern
   const sig = geb.map((b) => b.key + b.g.typ + b.g.stufe + (b.g.abriss ? "x" : "")).join("|");
   if (sig !== W._sig) {
@@ -180,11 +219,11 @@ function sync(W, karte, z, D) {
   // Gebäudekacheln (für die Wegfindung gesperrt)
   W._gebaeude = new Set(geb.map((b) => b.p.y * karte.breite + b.p.x));
   // eigene Gebiete (für Wegfindung, Wild, Bäume)
-  const eigen = new Uint8Array(karte.gebiete.length);
-  karte.gebiete.forEach((g, k) => { eigen[k] = z.besitz[g.id] === "spieler" ? 1 : 0; });
+  const eigen = new Uint8Array(karte.gebiete.length), besitzer = W.clan ? "gegner" : "spieler";
+  karte.gebiete.forEach((g, k) => { eigen[k] = z.besitz[g.id] === besitzer ? 1 : 0; });
   W._eigen = eigen;
   W.status = new Map();
-  for (const b of geb) {
+  if (!W.clan) for (const b of geb) {   // Arbeits-Status nur für deine Gebäude (der Rabenclan hat kein Lager/Vorrat im Sinne der Wirtschaft)
     const d = gebaeudeDef(D, b.g.typ);
     if (!(d?.rohstoff || d?.umgebung) || b.g.stufe < 1 || b.g.bau || b.g.abriss) continue;
     let quelle = null, rest = -1;
@@ -206,17 +245,27 @@ function sync(W, karte, z, D) {
   const heime = [];
   for (const b of geb) if (WOHNEN.has(b.g.typ) && b.g.stufe >= 1 && !b.g.abriss) heime.push({ key: b.key, platz: stufeDef(D, b.g.typ, b.g.stufe)?.wohnplaetze || 0 });
   // Anzahl Figuren = Siedler ohne die im Aufgebot (die kämpfen gerade als Einheit, siehe armee.js)
-  const imAufgebot = (z.armee?.einheiten || []).filter((u) => u.rolle === "landwehr").length;
-  const sollFiguren = Math.max(0, z.siedler - imAufgebot);
+  const imAufgebot = W.clan ? 0 : (z.armee?.einheiten || []).filter((u) => u.rolle === "landwehr").length;
+  const sollFiguren = W.clan ? rabenAnzahl(z) : Math.max(0, z.siedler - imAufgebot);
+  // Ersatz-Startpunkt ohne Haus: Mitte des ersten eigenen Gebiets (Spieler: wie bisher das erste Gebiet der Karte)
+  const g0 = W.clan ? (karte.gebiete.find((g, k) => g.id === z.ki?.raben?.heim && eigen[k]) || karte.gebiete.find((g, k) => eigen[k]) || karte.gebiete[0]) : karte.gebiete[0];
   while (W.figuren.length < sollFiguren) {
     const h = heime[0] ? W._orte.get(heime[0].key) : null;
-    // Rückkehrer aus dem Aufgebot erscheinen dort, wo ihre Einheit die Waffe niedergelegt hat
-    const rk = z.armee?.rueckkehr?.length ? z.armee.rueckkehr.shift() : null;
-    const s = rk || h?.feuer || h?.tuer || { x: karte.gebiete[0].mitte.x + 0.5, y: karte.gebiete[0].mitte.y + 0.5 };
+    // Rückkehrer aus dem Aufgebot erscheinen dort, wo ihre Einheit die Waffe niedergelegt hat (nur deine Siedler)
+    const rk = !W.clan && z.armee?.rueckkehr?.length ? z.armee.rueckkehr.shift() : null;
+    const s = rk || h?.feuer || h?.tuer || { x: g0.mitte.x + 0.5, y: g0.mitte.y + 0.5 };
     const id = W.naechsteId++;
-    W.figuren.push({ id, x: s.x + zwischen(W, -0.4, 0.4), y: s.y + zwischen(W, -0.4, 0.4), kleid: (id - 1) % 8, zustand: "neu", pose: "stehen", blick: "rechts", hinten: false, pfad: [], endziel: null, danach: null, timer: 0, job: null, heim: null, traegt: null, werkzeug: null });
+    const f = { id, x: s.x + zwischen(W, -0.4, 0.4), y: s.y + zwischen(W, -0.4, 0.4), kleid: (id - 1) % 8, zustand: "neu", pose: "stehen", blick: "rechts", hinten: false, pfad: [], endziel: null, danach: null, timer: 0, job: null, heim: null, traegt: null, werkzeug: null };
+    if (W.clan) f.clan = W.clan;
+    W.figuren.push(f);
   }
-  if (W.figuren.length > sollFiguren) {
+  if (W.clan && W.figuren.length > sollFiguren) {
+    // Rabenclan schrumpft (Gebiet verloren, besiegt): zuerst Untätige, dann die zuletzt Gekommenen
+    const weg = W.figuren.filter((f) => !f.job);
+    for (let i = W.figuren.length - 1; i >= 0; i--) if (!weg.includes(W.figuren[i])) weg.push(W.figuren[i]);
+    for (const f of weg.slice(0, W.figuren.length - sollFiguren)) { freigeben(W, f); W.figuren.splice(W.figuren.indexOf(f), 1); }
+  }
+  if (!W.clan && W.figuren.length > sollFiguren) {
     // Wer zieht ins Aufgebot? Zuerst die Arbeiter der Gebäude, deren Leute ausgerückt sind, dann Untätige
     const quote = new Map();
     for (const b of geb) if (b.g.weg > 0) quote.set(b.key, b.g.weg);
@@ -246,7 +295,7 @@ function sync(W, karte, z, D) {
     if (z.eroberung?.[b.gid]) continue;   // um das Gebiet wird gekämpft: dort arbeitet niemand
     // Abriss: ein Abrissarbeiter (wie Bauen, gleiche Haltung; zählt in W.amBauen → Wirtschaft: Fortschritt)
     if (b.g.abriss) soll.set(b.key, { n: 1, art: "bauen", typ: b.g.typ });
-    else if (b.g.bau) soll.set(b.key, { n: b.g.stufe === 0 ? 2 : Math.max(1, b.g.arbeiter || 0), art: "bauen", typ: b.g.typ });
+    else if (b.g.bau) soll.set(b.key, { n: W.clan || b.g.stufe === 0 ? 2 : Math.max(1, b.g.arbeiter || 0), art: "bauen", typ: b.g.typ });   // Raben-Baustellen sind immer Neubauten
     else if (b.g.arbeiter - (b.g.weg || 0) > 0) soll.set(b.key, { n: b.g.arbeiter - (b.g.weg || 0), art: b.g.typ, typ: b.g.typ });
   }
   const ist = new Map();
@@ -527,8 +576,9 @@ function brockenHacken(W, karte, z, f, ort) {
   const gid = f.job.key.split("/")[0];
   const ids = f.job.art === "mine" ? ["kupfererz", "zinnerz", "eisenerz", "gluterz"] : ["stein"];
   // jeder Arbeiter an SEINEM Brocken (nur wenn weniger Brocken als Arbeiter übrig sind, teilen sie sich einen)
-  const akt = aktiveBrocken(karte, z, gid, ids);
   const kollegen = W.figuren.filter((q) => q.job?.key === f.job.key);
+  // Rabenclan: baut nicht über deine Wirtschaft ab – seine Leute hacken an den Brocken, die seiner Hütte am nächsten liegen
+  const akt = W.clan ? rabenBrocken(karte, z, gid, ids, ort.p, kollegen.length) : aktiveBrocken(karte, z, gid, ids);
   const b = akt.length ? akt[Math.max(0, kollegen.indexOf(f)) % akt.length] : null;
   if (!b) return amOrt(W, karte, f, ort.tuer, () => warte(f, 4, "stehen", ort.p));
   // nächstgelegener begehbarer Platz am Brocken (um Brocken liegt oft Fels – daher bis 3 Felder suchen)
@@ -542,6 +592,11 @@ function brockenHacken(W, karte, z, f, ort) {
     f.zustand = "tut"; f.pose = "arbeiten"; schaueZu(f, b.x + 0.5, b.y + 0.5); f.timer = ZEIT.steinHacken;
     f.dann = () => zurueckUndAblegen(W, karte, f, ort, LAST[f.job?.art] || "stein");
   });
+}
+
+function rabenBrocken(karte, z, gid, ids, p, n) {
+  return alleBrocken(karte, z).filter((b) => b.gid === gid && ids.includes(b.rohstoff) && b.rest > 1e-9)
+    .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y) || a.x - b.x || a.y - b.y).slice(0, Math.max(1, n));
 }
 
 function sammler(W, karte, f, ort, istQuelle, pose, sek) {
