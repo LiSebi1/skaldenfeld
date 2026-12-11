@@ -88,11 +88,11 @@ test("Räumt die KI ein Wächter-Lager, gehört es ihr – du bekommst es nicht 
   gleich(fremdeWaechter.length, 0, "geschenkte Eroberungen: " + fremdeWaechter.map((e) => e.gid));
 });
 
-test("Frost-Überfall: Warnung 60 s vorher, erste Welle nach 8 min, wird größer; unverteidigt wird geplündert", () => {
+test("Frost-Überfall: Warnung 60 s vorher, erste Welle nach 8 min, jede Welle gleich groß; unverteidigt wird geplündert", () => {
   const warn = logP.filter((e) => e.art === "frostWarnung"), los = logP.filter((e) => e.art === "frostAngriff");
   wahr(warn.length >= 3 && los.length >= 3);
   wahr(Math.abs(warn[0].t - 420) < 1 && Math.abs(los[0].t - 480) < 1, "Zeiten " + warn[0].t + "/" + los[0].t);
-  wahr(los[1].anzahl > los[0].anzahl, "Wellen wachsen");
+  wahr(los.every((w) => w.anzahl === los[0].anzahl), "Wellen werden nicht größer: " + los.map((w) => w.anzahl));
   wahr(logP.some((e) => e.art === "ueberfallAbgewehrt"), "der Jarl wehrt kleine Wellen ab");
   wahr(logV.some((e) => e.art === "gepluendert") || logP.some((e) => e.art === "gepluendert"), "irgendwann wird geplündert");
 });
@@ -155,4 +155,16 @@ test("Alarm: der Jarl daheim verteidigt sein Land gegen Plünderer, auch außerh
   const log = lauf(z, 90);
   gleich(log.filter((e) => e.art === "gepluendert").length, 0, "nichts geplündert");
   wahr(log.some((e) => e.art === "ueberfallAbgewehrt"), "abgewehrt");
+});
+
+test("Geladener Spielstand bekommt die aktuellen KI-Werte (z. B. Frost-Wellen wachsen nicht mehr)", () => {
+  const z = start();
+  z.ki.frost.cfg.zuwachs = 1; z.ki.frost.welle = 4;   // alter Spielstand mit wachsenden Wellen
+  const geladen = JSON.parse(JSON.stringify(z));
+  kiAnlegen(K, geladen, D, E, T, M);
+  gleich(geladen.ki.frost.cfg.zuwachs, 0);
+  gleich(geladen.ki.frost.welle, 4, "Spielfortschritt bleibt");
+  geladen.ki.frost.naechste = 0.05;
+  const log = lauf(geladen, 1);
+  gleich(log.find((e) => e.art === "frostAngriff")?.anzahl, geladen.ki.frost.cfg.basis, "Welle 5 so groß wie Welle 1");
 });

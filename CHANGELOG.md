@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.5.8 — 11.12.2026
+Frost-Überfälle werden nicht mehr von Welle zu Welle stärker.
+
+### Hinzugefügt
+- Jede Frost-Welle kommt mit gleich vielen Frostkriechern (2); je Mission über die Karte (ki.frost.basis/zuwachs) einstellbar.
+- Geladene Spielstände übernehmen immer die aktuellen KI-Werte (Balance-Änderungen wirken auch in laufenden Spielen; der Spielfortschritt bleibt).
+
+### Bugs
+- keine
+- Nur Spiellogik: Seite neu laden genügt (laufende Spiele werden beim Laden angepasst).
+
+### Getestet
+- Alle 236 Tests grün (`node tests/lauf.js`), angepasst: alle Wellen gleich groß; neu: alter Spielstand (Zuwachs 1, Welle 5) bekommt beim Laden Zuwachs 0, Welle 6 ist so groß wie Welle 1.
+- Browser (Playwright, Desktop Chromium und iPhone 13 WebKit): alten Spielstand gespeichert und neu geladen → Zuwachs 0, Welle bleibt 5, nächste Welle mit 2 Frostkriechern; keine Seitenfehler.
+
 ## 0.5.7 — 11.12.2026
 Kriegerhalle: Ein Siedler läuft hin, geht hinein und kommt als Krieger heraus.
 

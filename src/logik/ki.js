@@ -34,7 +34,7 @@ export const KI_STANDARD = {
     wachstum_s: 45,
     halten_s: 30,   // nur noch Anzeige-Altwert; maßgeblich ist einheiten.json regeln.erobern_s
   },
-  frost: { erste_s: 480, abstand_s: 300, warnung_s: 60, basis: 2, zuwachs: 1, pluendern_s: 5, pluendern_menge: 8, max_pluendern_s: 35 },
+  frost: { erste_s: 480, abstand_s: 300, warnung_s: 60, basis: 2, zuwachs: 0,   /* Wellen werden nicht größer (Wunsch 11.12.); je Mission über karte.ki.frost einstellbar */ pluendern_s: 5, pluendern_menge: 8, max_pluendern_s: 35 },
 };
 const LAGER_MAX = 400;
 
@@ -56,8 +56,11 @@ function begehbarFn(karte, themen) {
 
 // ---------- Anlegen ----------
 export function kiAnlegen(karte, z, D, E, themen, mission) {
-  if (z.ki) return z.ki;
   const cfg = { raben: { ...KI_STANDARD.raben, ...(mission?.ki?.raben || {}) }, frost: { ...KI_STANDARD.frost, ...(mission?.ki?.frost || {}) } };
+  if (z.ki) {   // geladener Spielstand: immer die aktuellen Spielwerte (Balance-Änderungen wirken auch in laufenden Spielen)
+    z.ki.raben.cfg = cfg.raben; z.ki.frost.cfg = cfg.frost; z.ki.uebernahmen ||= [];
+    return z.ki;
+  }
   const bebaut = {};
   for (const g of karte.gebiete) bebaut[g.id] = g.bauplaetze.map(() => null);
   const ki = (z.ki = {
