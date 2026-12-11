@@ -1,26 +1,34 @@
 # Asset-Nachweis
 
-Nachweis der Herkunft und Lizenz jedes verwendeten Assets (Briefing Kap. 9).
-Nur selbst erstellte oder eindeutig lizenzfreie Assets verwenden.
+Herkunft und Lizenz aller Bestandteile von Skaldenfeld (für einen späteren Verkauf/App-Store wichtig).
+Regel: nur selbst erstellte oder eindeutig frei nutzbare Assets verwenden – jede neue Grafik, Musik
+oder Ton hier mit Quelle und Lizenz eintragen.
 
 ## Schriften
 
 | Asset | Herkunft | Lizenz |
 |---|---|---|
-| Jersey 15 | Google Fonts | SIL Open Font License 1.1 (frei nutzbar, auch kommerziell) |
+| Jersey 15 | Google Fonts (geladen über fonts.googleapis.com) | SIL Open Font License 1.1 – frei nutzbar, auch kommerziell |
 | Nunito | Google Fonts | SIL Open Font License 1.1 |
 
 ## Grafik
 
 | Asset | Herkunft | Lizenz |
 |---|---|---|
-| Iso-Grafik (Bodenkacheln, Bäume, Fels, Erz, Held, Gebäude) | **selbst erstellt** in `src/darstellung/grafik.js` (im Code gezeichnet, mit Details/Schatten) | eigen / CC0 |
-| Karten-/UI-Farben, nordische Palette | selbst gewählt | eigen |
-| Emoji (Gegner, Schmiedefeuer, UI-Icons) | System-/Browser-Emoji (Platzhalter) | vom Betriebssystem gestellt – **noch Platzhalter** |
+| Karte, Böden, Bäume, Felsen, Erz, Wasser | **selbst erstellt** – im Code gezeichnet (`src/logik/gebietskarte.js`, `src/darstellung/gebietskarte.js`) | eigen |
+| Gebäude aller Stufen (inkl. Rabenclan) | **selbst erstellt** – `src/darstellung/gebaeudegrafik.js` | eigen |
+| Siedler, Tiere (Wild, Kühe, Schafe), Feuer | **selbst erstellt** – `src/darstellung/figurengrafik.js` | eigen |
+| Einheiten (Jarl, Krieger, Bogenschützen, Rabenclan, Frostkriecher, Höhlenwicht, Fjordbestie) | **selbst erstellt** – `src/darstellung/einheitengrafik.js` | eigen |
+| Filme vor den Missionen (Zwischensequenzen) | **selbst erstellt** – Canvas-Animation `src/darstellung/film.js` | eigen |
+| Logo und App-Symbole | **selbst erstellt** – `icons/logo.svg`, `icons/logo-maskierbar.svg`, daraus erzeugte PNGs | eigen |
+| Emoji in der Oberfläche (Rohstoffe, Knöpfe, Meldungen) | System-/Browser-Emoji | vom Betriebssystem gestellt – Platzhalter, Darstellung je Gerät verschieden |
+
+## Ton und Musik
+
+Noch keine.
 
 ## To-do vor Veröffentlichung
 
-- Restliche Emoji (Gegner, einige UI-Icons) noch durch eigene Sprites ersetzen.
-- Gebäude sind aktuell im Code gezeichnete Iso-Körper (eigen) – bei Bedarf zu
-  detaillierteren Pixel-Sprites ausbauen.
-- Jede neue Grafik/Musik/Ton hier mit Quelle und Lizenz dokumentieren.
+- Emoji in der Oberfläche durch eigene Symbole ersetzen (einheitliches Aussehen auf allen Geräten).
+- Schriften ggf. selbst ausliefern statt von Google Fonts zu laden (Datenschutz/Offline-Betrieb).
+- Musik/Ton: nur mit eindeutiger Lizenz (z. B. selbst erstellt oder CC0) und hier eintragen.

@@ -1,9 +1,0 @@
-{
-  "enabled": true,
-  "lokal": "http://localhost:8137",
-  "extern": "https://desktop-rabg6j8.taila43477.ts.net:10000",
-  "methode": "Tailscale Funnel",
-  "funnel_port": 10000,
-  "lokaler_port": 8137,
-  "hinweis": "Extern = oeffentlich im Internet (kein Login). Server (start.bat) muss laufen. Deaktivieren: tailscale funnel --https=10000 off"
-}

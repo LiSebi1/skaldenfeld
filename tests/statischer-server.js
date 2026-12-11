@@ -1,7 +1,7 @@
 // Minimaler statischer Webserver ohne Abhängigkeiten – nur zum lokalen Spielen.
-// Start: npm start   ->   http://localhost:8080
+// Start: npm start   ->   http://localhost:8137
 import { createServer } from "node:http";
-import { readFile, appendFile, mkdir, stat, readdir } from "node:fs/promises";
+import { readFile, stat, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join, extname, normalize } from "node:path";
 
@@ -36,43 +36,6 @@ async function versioniere(text) {
 
 const wurzel = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = 8137;
-const LOG = join(wurzel, "logs", "laufzeitfehler.log");
-const FEEDBACK = join(wurzel, "logs", "tester-feedback.jsonl");
-
-// Tester-Feedback (Ideen/Fehler aus dem Spiel) als JSON-Zeile ins Protokoll schreiben.
-async function feedbackAnnehmen(req, res) {
-  let roh = "";
-  req.on("data", (c) => { roh += c; if (roh.length > 1e6) req.destroy(); });
-  req.on("end", async () => {
-    try {
-      const e = JSON.parse(roh || "{}");
-      e.zeit = e.zeit || new Date().toISOString();
-      await mkdir(dirname(FEEDBACK), { recursive: true });
-      await appendFile(FEEDBACK, JSON.stringify(e) + "\n", "utf8");
-      console.log(`💡 Feedback [${e.art || "?"}] ${String(e.text || "").slice(0, 90)}`);
-    } catch { /* kaputtes JSON ignorieren */ }
-    res.writeHead(204).end();
-  });
-}
-
-// Laufzeit-Meldungen des Wächters entgegennehmen und ins Log schreiben.
-async function fehlerAnnehmen(req, res) {
-  let roh = "";
-  req.on("data", (c) => { roh += c; if (roh.length > 1e6) req.destroy(); });
-  req.on("end", async () => {
-    try {
-      const e = JSON.parse(roh || "{}");
-      const zeile = `[${e.zeit || new Date().toISOString()}] ${e.art || "?"} :: ${e.text || ""}` +
-        (e.quelle ? ` (${e.quelle}:${e.zeile ?? "?"}:${e.spalte ?? "?"})` : "") +
-        (e.stack ? `\n    ${String(e.stack).split("\n").slice(0, 4).join("\n    ")}` : "") + "\n";
-      await mkdir(dirname(LOG), { recursive: true });
-      await appendFile(LOG, zeile, "utf8");
-      console.log("🐞 " + zeile.trimEnd());
-    } catch { /* kaputtes JSON ignorieren */ }
-    res.writeHead(204).end();
-  });
-}
-
 const typen = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -86,8 +49,6 @@ const typen = {
 createServer(async (req, res) => {
   try {
     let pfad = decodeURIComponent(req.url.split("?")[0]);
-    if (req.method === "POST" && pfad === "/fehler") { await fehlerAnnehmen(req, res); return; }
-    if (req.method === "POST" && pfad === "/feedback") { await feedbackAnnehmen(req, res); return; }
     if (pfad === "/") pfad = "/index.html";
     // Ausbruch aus dem Projektordner verhindern.
     const datei = normalize(join(wurzel, pfad));

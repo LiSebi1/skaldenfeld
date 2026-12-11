@@ -4,6 +4,22 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.6.5 — 11.12.2026
+Ordner ganz aufgeräumt: nur noch, was das neue Skaldenfeld braucht.
+
+### Hinzugefügt
+- `ASSETS.md` beschreibt jetzt das neue Spiel (Schriften, selbst gezeichnete Karte/Gebäude/Figuren/Einheiten/Filme/Logo, Emoji als Platzhalter, To-dos vor einem Verkauf).
+
+### Bugs
+- Entfernt (nach Rückfrage): `referenz/Skaldenfeld.zip` und die alten Protokolle `logs/` (beide vorher ins Archiv `_altes Skaldenfeld.zip` aufgenommen), `.remote_config.json`, leere Helfer-Ordner, die ungenutzte Feedback-/Fehler-Schnittstelle des alten Spiels im Server (wirkt nach dem nächsten Server-Neustart). Behalten: Datensicherung (backup/ + Datensicherung.bat), start.bat.
+- Server-Kommentar nannte Port 8080 statt 8137.
+
+### Getestet
+- Alle 184 Tests grün (`node tests/lauf.js`).
+- Archiv geprüft (217 Dateien, unbeschädigt, enthält das alte Projektpaket und die Protokolle).
+- Geänderter Server als Kopie auf Port 8199 gestartet: Startseite, heerfahrt.html, Manifest (richtiger Typ), Skripte, sw.js → 200; alte Schnittstelle → 404; Kopie danach beendet.
+- Browser (Playwright, Desktop Chromium und iPhone 13 WebKit): `/` → Kampagne, Mission mit Film, freies Spiel; keine fehlenden Dateien, keine Seitenfehler.
+
 ## 0.6.4 — 11.12.2026
 Nachtrag zu 0.6.3: Der Commit von 0.6.3 enthielt nur das Entfernen der alten Dateien, nicht die zugehörigen Anpassungen – diese Version ist der vollständige, lauffähige Stand des Aufräumens.
 
