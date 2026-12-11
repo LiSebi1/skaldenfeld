@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.5.6 — 11.12.2026
+Der Rabenclan hat sichtbare Leute: Arbeiter, Bauarbeiter, Lagerfeuer.
+
+### Hinzugefügt
+- Raben-Siedler (dunkle/blutrote Kittel, Schärpe, teils Helm) leben auf dem Land des Rabenclans: sitzen am Feuer vor seinen Häusern, gehen zu seinen Gebäuden und arbeiten dort (Holz fällen, jagen, Stein hacken, Felder), je KI-Baustelle hämmern zwei Bauarbeiter. Anzahl = Bevölkerung des Clans (höchstens 30).
+- Reine Anzeige: Die Wirtschaft und Entscheidungen der Gegner-KI bleiben unverändert (per Test belegt). Im Nebel werden Raben-Leute, ihre Feuer und Pfeile nicht gezeichnet. Während um ein Raben-Gebiet gekämpft wird, arbeitet dort niemand.
+
+### Bugs
+- keine
+- Nur Frontend: Seite neu laden genügt.
+
+### Getestet
+- Alle 234 Tests grün (`node tests/lauf.js`), neu (7): Figurenzahl = Bevölkerung, Raben-Kleidung, Arbeit an Steinbruch/Holzfäller/Hof nur auf Rabenland, KI-Zustand byte-gleich, Bauarbeiter an KI-Baustellen ohne Einfluss auf den Fortschritt, 400-s-Lauf mit echter KI identisch mit/ohne Raben-Figuren, Gebietsverlust/besiegt, deine Siedler unbeeinflusst, Leistung (30 Figuren, 1800 Schritte ≈ 10 ms).
+- Browser (Playwright, Desktop Chromium und iPhone 13 WebKit): nach 300 s Vorspulen 10 Raben-Leute am Rabenfels (sitzend am Feuer, bauend an der Baustelle im Weidegrund), deine 5 Siedler unverändert; keine Seitenfehler. (Umgesetzt von einem Hilfs-Agenten, zusammengeführt und nachgeprüft.)
+
 ## 0.5.5 — 11.12.2026
 Neue Eroberungsregel für beide Seiten: 30 s halten, ohne Gegner im Gebiet.
 
