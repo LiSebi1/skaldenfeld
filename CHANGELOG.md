@@ -4,6 +4,20 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.6.9 — 11.12.2026
+Fehler behoben: Auf der Kampagnenkarte stand bei Mission 1 und 5 „nullnull“.
+
+### Hinzugefügt
+- keine neuen Funktionen
+
+### Bugs
+- Bei Missionen ohne neue Freischaltungen (1 und 5) schrieb der Detailbereich zweimal „null“ unter die Ziele (leere Einträge wurden als Text eingesetzt). Jetzt werden leere Einträge weggelassen.
+- Nur Frontend: Seite neu laden genügt.
+
+### Getestet
+- Alle 184 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright, iPhone 13 WebKit und Desktop Chromium): Suche nach „null/undefined/NaN/[object Object]“ in allen Texten der Kampagnenkarte (alle 5 Missionen), Einsatzbesprechung, Gebietsfenster (Espenwald, Weidegrund, Grauer Bruch, Rabenfels), Langhaus und Bauplatz → nichts gefunden. Selbsttest der Suche und Gegenprobe mit dem alten Stand (findet „null“ bei Mission 1 und 5) bestätigen, dass die Prüfung greift.
+
 ## 0.6.8 — 11.12.2026
 Kampagnenkarte am Handy kompakt – kein langes Scrollen mehr.
 

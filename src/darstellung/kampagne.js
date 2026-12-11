@@ -73,7 +73,7 @@ export function zeigeKampagne(opts) {
   function zeichneDetails() {
     const m = ms.find((x) => x.id === gewaehlt), lauf = opts.gespeichert?.(m.id);
     const neu = m.nr > 1 ? neueFreischaltungen(D, vorherFrei(K, m), freigeschaltetFuer(K, m.id)) : [];
-    details.replaceChildren(
+    details.replaceChildren(...[
       el("div", { class: "k-dkopf" }, el("span", { class: "k-nr gross" }, String(m.nr)), el("div", {}, el("h2", {}, m.titel), el("div", { class: "k-unter" }, h.name + " · Mission " + m.nr + " von " + ms.length))),
       storyKurz(m.story.vorher),
       el("h3", {}, "Ziele"), zieleListe(m),
@@ -82,7 +82,8 @@ export function zeigeKampagne(opts) {
       el("div", { class: "k-sternregel" }, "★ geschafft · ★★ ab " + m.sterne_ruhm[0] + " Ruhm · ★★★ ab " + m.sterne_ruhm[1] + " Ruhm"),
       el("div", { class: "k-knoepfe" },
         el("button", { type: "button", class: "k-knopf", onclick: () => opts.onStart(m.id, false) }, lauf ? "⏵ Weiterspielen" : "▶ Mission starten"),
-        lauf ? el("button", { type: "button", class: "k-knopf sek", onclick: () => opts.onStart(m.id, true) }, "↻ Neu beginnen") : null));
+        lauf ? el("button", { type: "button", class: "k-knopf sek", onclick: () => opts.onStart(m.id, true) }, "↻ Neu beginnen") : null),
+    ].filter(Boolean));   // leere Einträge weglassen (replaceChildren schriebe sonst „null“)
   }
   function zeichne() { pfad.replaceChildren(...ms.map(karteFuer)); zeichneDetails(); }
   zeichne();
