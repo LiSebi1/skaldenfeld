@@ -4,6 +4,23 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.5.4 — 11.12.2026
+Übersichtlichere Bauplätze und Bevölkerung; neue Siedler helfen zuerst beim Bau; Countdown bis zum nächsten Bürger.
+
+### Hinzugefügt
+- Bürgeranzeige oben: erst die Bürger, dann + Krieger, dann die Summe („👥 6 + ⚔️ 1 = 7“), darunter freie Siedler und Wohnplätze.
+- Bauplatz-Auswahl: Das Langhaus (gibt es nur einmal) wird nicht mehr angeboten. Jedes Gebäude zeigt, wie oft du es schon hast („2×“) – Drüberfahren (Handy: Antippen) zeigt, in welchen Gebieten; was du noch gar nicht hast, ist grün mit „noch keins“ markiert.
+- Neuer Siedler: Läuft gerade eine Baustelle, hilft er zuerst beim Bau; erst wenn alle Baustellen fertig sind, schließt er eine Lücke an einem Gebäude (z. B. 1/2 → 2/2). Bewusst frei gelassene Siedler bleiben frei.
+- Langhaus/Wohnhaus anklicken: Abschnitt „👶 Nächster Bürger“ mit Fortschrittsbalken und Countdown, Bewohner/Wohnplätze – oder der Grund, warum keiner kommt (Wohnplätze voll, zu wenig Nahrung, Hunger).
+
+### Bugs
+- Bauplatz-Kacheln im Gebietsfenster: lange Namen („Holzfällerhütte“) liefen unter den Standort-Stern und das ⓘ, „Im Bau 21 %“ brach um. Jetzt eigene rechte Spalte für Stern/ⓘ, Text kürzt sauber, und die Kacheln stehen nur dann zweispaltig, wenn jede mindestens 175 px breit ist (Desktop-Seitenfenster und schmale Handys einspaltig).
+- Nur Frontend und Spiellogik: Seite neu laden genügt.
+
+### Getestet
+- Alle 223 Tests grün (`node tests/lauf.js`), neu: Siedler hilft erst beim Bau, dann Lücke 1/2 → 2/2; ohne Baustelle sofort an die freie Stelle, freiwillig Freie bleiben frei; „Nächster Bürger“ (Restzeit, Fortschritt, Gründe voll/Nahrung).
+- Browser (Playwright): Bauplatz-Kacheln auf Desktop Chromium, iPhone 13, iPhone SE (320 px) und iPad Mini (WebKit) – keine Überlappung von Text mit Stern/ⓘ, nichts ragt hinaus; Bauplatz-Auswahl ohne Langhaus, „2×“-Abzeichen mit Gebieten (Tippen zeigt Meldung), „noch keins“; Bürgeranzeige „👥 4 + ⚔️ 1 = 5“; „Nächster Bürger“ zählt live herunter (29 → 26 s in 3 s), bei vollen Wohnplätzen der Hinweis; keine Seitenfehler.
+
 ## 0.5.3 — 11.12.2026
 Siedler-Aufgebot gegen Frost-Überfälle; Gegner laufen sauber umher.
 

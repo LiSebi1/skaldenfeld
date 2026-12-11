@@ -268,6 +268,18 @@ function sollProMin(karte, z, D, gid, g) {
 // damit es keinen Ring-Import gibt)
 export function kaempfer(z) { let n = 0; for (const u of z.armee?.einheiten || []) if (u.seite === "spieler" && u.typ !== "jarl" && u.typ !== "turm" && u.typ !== "turm2" && u.rolle !== "landwehr") n++; return n; }
 export function bevoelkerung(z) { return z.siedler + kaempfer(z); }
+// Wann kommt der nächste Bürger? (für Langhaus/Wohnhaus) – gleiche Regeln wie das Wachstum in schritt():
+// freier Wohnplatz + mind. wachstum_nahrung_min Nahrung + kein Hunger → alle wachstum_s Sekunden einer.
+// art: "kommt" (läuft) | "voll" (keine Wohnplätze frei) | "nahrung" (zu wenig Nahrung, pausiert) | "hunger"
+export function wachstumInfo(z, D) {
+  const R = D.regeln, bev = bevoelkerung(z), plaetze = wohnplaetze(z, D);
+  const lauf = Math.max(0, Math.min(R.wachstum_s, z.wachstum || 0));
+  const basis = { bev, plaetze, restS: R.wachstum_s - lauf, fortschritt: lauf / R.wachstum_s, nahrungMin: R.wachstum_nahrung_min };
+  if (bev >= plaetze) return { ...basis, art: "voll", restS: R.wachstum_s, fortschritt: 0 };
+  if (z.hunger) return { ...basis, art: "hunger" };
+  if ((z.lager.nahrung || 0) < R.wachstum_nahrung_min) return { ...basis, art: "nahrung" };
+  return { ...basis, art: "kommt" };
+}
 export function verbrauchProMin(z, D) { return bevoelkerung(z) * D.regeln.nahrung_je_siedler_min; }
 
 // Bilanz je Minute für die Anzeige (+ Produktion, − Verbrauch). Volles Lager = 0 für begrenzte Waren.
@@ -341,16 +353,24 @@ function schritt(karte, z, D, s, opts) {
     z.wachstum += s;
     if (z.wachstum >= R.wachstum_s - 1e-9) {
       z.wachstum = 0; z.siedler++;
-      // neuer Siedler geht ans Gebäude mit den meisten freien Arbeitsplätzen
-      let best = null, bestFrei = 0;
+      // Neuer Siedler: läuft gerade eine Baustelle, hilft er ZUERST beim Bau (bleibt frei – die Bauarbeiter
+      // sind freie Siedler); erst danach füllt er eine Lücke an einem Gebäude (z. B. 1/2 → 2/2)
+      z.zuweisen = (z.zuweisen || 0) + 1;
+    }
+  } else if (bevoelkerung(z) >= wohnplaetze(z, D)) z.wachstum = 0;
+  if (z.zuweisen > 0 && !alleGebaeude(z).some(({ g }) => g.bau || g.abriss)) {
+    while (z.zuweisen > 0 && freieSiedler(z) > 0) {
+      let best = null, bestFrei = 0;   // ans Gebäude mit den meisten freien Arbeitsplätzen
       for (const { g } of alleGebaeude(z)) {
-        if (g.stufe < 1 || g.bau) continue;
+        if (g.stufe < 1 || g.bau || g.abriss) continue;
         const f = (stufeDef(D, g.typ, g.stufe)?.arbeiter || 0) - (g.arbeiter || 0);
         if (f > bestFrei) { best = g; bestFrei = f; }
       }
-      if (best) best.arbeiter++;
+      if (!best) break;
+      best.arbeiter++; z.zuweisen--;
     }
-  } else if (bevoelkerung(z) >= wohnplaetze(z, D)) z.wachstum = 0;
+    z.zuweisen = 0;   // keine Lücke mehr (oder kein freier Siedler): wer übrig ist, bleibt frei
+  }
   z.zeit += s;
 }
 

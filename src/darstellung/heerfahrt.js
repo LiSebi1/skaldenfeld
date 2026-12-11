@@ -149,8 +149,9 @@ async function start() {
       return el("div", { class: "rc" + (istVoll ? " voll" : "") + (hunger ? " hunger" : ""), title: res(id).name + (istVoll ? " – Lager voll" : "") },
         el("div", { class: "w" }, res(id).icon + " " + zahl(n) + (begrenzt && kap ? "/" + zahl(kap) : "")), el("div", { class: "s" }, sub));
     });
-    chips.push(el("div", { class: "rc", title: "Siedler: arbeitend / gesamt" + (kaempfer ? " + Kämpfer" : "") },
-      el("div", { class: "w" }, "👥 " + belegt + "/" + z.siedler + (kaempfer ? " + ⚔️ " + kaempfer : "")),
+    // Bürger zuerst, dann + Krieger, dann die Summe (zählt gegen die Wohnplätze)
+    chips.push(el("div", { class: "rc", title: "Bürger " + z.siedler + " (davon " + belegt + " bei der Arbeit, " + frei + " frei)" + (kaempfer ? " + Krieger " + kaempfer + " = " + (z.siedler + kaempfer) : "") + " · Wohnplätze " + wohn },
+      el("div", { class: "w" }, "👥 " + z.siedler + (kaempfer ? " + ⚔️ " + kaempfer + " = " + (z.siedler + kaempfer) : "")),
       el("div", { class: "s" }, frei > 0 ? el("span", { class: "frei" }, frei + " frei · ") : "", "Plätze " + wohn)));
     resBox.replaceChildren(...chips);
   }
@@ -202,7 +203,7 @@ async function start() {
       ic = d.icon; name = d.name;
       if (b.bau) {
         const f = b.bau.dauer > 0 ? 1 - b.bau.rest / b.bau.dauer : 1;
-        sub = [b.stufe === 0 ? "Im Bau " : "Ausbau ", dyn("span", {}, Math.floor(f * 100) + " %")];
+        sub = [b.stufe === 0 ? "Im Bau " : "Ausbau ", dyn("span", {}, Math.floor(f * 100) + " %")];
       } else if (b.abriss) sub = ["🪓 Abriss"];
       else sub = ["Stufe " + b.stufe + (b.arbeiter ? " · 👷 " + b.arbeiter : "")];
     } else sub = ["+ bauen"];
@@ -210,7 +211,7 @@ async function start() {
     const hinweis = platzHinweis(k, !!b);
     const schluessel = g.id + ":" + p.nr, offen = !!hinweis && offenerHinweis === schluessel;
     const sym = b && k.symbol && SYMBOL_STIL[k.symbol];
-    const rechts = hinweis ? 34 : sym ? 24 : 8;
+    const rechts = hinweis || sym ? 30 : 8;   // eigene rechte Spalte für Standort-Symbol (oben) und ⓘ (unten)
     const kachel = el("button", { class: "kachel" + (b ? "" : " frei"), type: "button", style: "width:100%;padding-right:" + rechts + "px",
       onclick: () => waehlePlatz(g.id, p.nr) },
       el("span", { class: "ki" }, ic), el("span", {}, el("b", {}, name), el("span", { class: "dim" }, sub)));
@@ -336,8 +337,30 @@ async function start() {
     return el("div", { style: "display:flex;flex-direction:column;gap:6px" }, ...teile);
   }
 
+  // Wie oft hast du ein Gebäude schon, und wo? (typ → [[Gebietsname, Anzahl], …]; Baustellen zählen mit)
+  function bestandJeTyp() {
+    const m = new Map();
+    for (const gg of karte.gebiete) (zustand.bebaut[gg.id] || []).forEach((b) => {
+      if (!b) return;
+      const je = m.get(b.typ) || new Map();
+      je.set(gg.name, (je.get(gg.name) || 0) + 1);
+      m.set(b.typ, je);
+    });
+    return m;
+  }
+  function bestandAbzeichen(typ, name, bestand) {
+    const je = bestand.get(typ);
+    if (!je) return el("span", { class: "anz neu", title: "Du hast noch kein Gebäude dieser Art" }, "noch keins");
+    const n = [...je.values()].reduce((a, b) => a + b, 0);
+    const wo = [...je].map(([gn, k]) => gn + (k > 1 ? " (" + k + "×)" : "")).join(", ");
+    // Desktop: beim Drüberfahren; Handy: Antippen zeigt die Gebiete als Meldung
+    return el("span", { class: "anz", title: name + " steht in: " + wo, onclick: (ev) => { ev.stopPropagation(); toast(name + " " + n + "× – in " + wo); } }, n + "×");
+  }
+
   function bauMenue(g, p) {
-    const opts = W.bauOptionen(karte, zustand, D, g.id, p.nr, themen);
+    const bestand = bestandJeTyp();
+    // Das Langhaus gibt es nur einmal – es erscheint gar nicht erst in der Auswahl
+    const opts = W.bauOptionen(karte, zustand, D, g.id, p.nr, themen).filter((o) => o.typ !== "langhaus");
     // Reihenfolge: (1) Gebäude, die hier passen (baubar oder nur zu teuer) – davon die mit dem
     // besten Standort-Bonus ZUERST (+20 % vor +10 % vor ortsunabhängigen wie Wohnhaus vor 0 %),
     // bei Gleichstand sofort baubare zuerst; (2) unpassende (falsches Gebiet, schon vorhanden …);
@@ -349,7 +372,7 @@ async function start() {
     opts.sort((a, b) => a._g - b._g || b._b - a._b || (b.ok ? 1 : 0) - (a.ok ? 1 : 0) || a._i - b._i);
     const karten = opts.map((o) => {
       const kopfZ = el("div", { class: "oben" }, el("div", { class: "oi" }, o.icon),
-        el("div", { class: "ot" }, el("b", {}, o.name), el("div", { class: "dim kl" }, o.text)));
+        el("div", { class: "ot" }, el("b", {}, o.name), o.gesperrt ? null : bestandAbzeichen(o.typ, o.name, bestand), el("div", { class: "dim kl" }, o.text)));
       if (o.gesperrt) {
         return el("div", { class: "opt gesperrt" }, kopfZ, el("div", { class: "kl dim" }, "🔒 Wird in einer späteren Mission freigeschaltet"));
       }
@@ -441,6 +464,20 @@ async function start() {
     nachAktion();
   }
 
+  // Langhaus/Wohnhaus: wann kommt der nächste Bürger – oder warum gerade keiner?
+  function buergerAbschnitt() {
+    const w = W.wachstumInfo(zustand, D);
+    const platz = el("div", { class: "zeile" }, el("span", {}, "👥 Bewohner / Wohnplätze"), dyn("b", {}, w.bev + " / " + w.plaetze));
+    if (w.art === "kommt") return abschnitt("👶 Nächster Bürger",
+      el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round(w.fortschritt * 100) + "%" })),
+      el("div", { class: "kl" }, "Kommt in ", dyn("b", {}, dauer(Math.ceil(w.restS)))), platz);
+    if (w.art === "voll") return abschnitt("👶 Nächster Bürger", platz,
+      el("div", { class: "warn kl" }, "🏠 Alle Wohnplätze belegt – baue ein Wohnhaus (oder baue aus), damit neue Bürger kommen."));
+    return abschnitt("👶 Nächster Bürger",
+      el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round(w.fortschritt * 100) + "%;background:#8a7a5a" })),
+      el("div", { class: "warn kl" }, w.art === "hunger" ? "🍖 Hunger! Ohne Nahrung kommen keine neuen Bürger." : "🍖 Zu wenig Nahrung – ab " + w.nahrungMin + " Nahrung geht es weiter (pausiert, noch " + dauer(Math.ceil(w.restS)) + ")."), platz);
+  }
+
   function gebaeudeAnsicht(g, p) {
     const gb = zustand.bebaut[g.id][p.nr];
     const i = W.gebaeudeInfo(karte, zustand, D, g.id, p.nr, themen, { bauAktiv: bew?.amBauen || new Set() });
@@ -471,6 +508,7 @@ async function start() {
           el("button", { type: "button", "aria-label": "Ein Arbeiter mehr", disabled: i.arbeiter >= i.arbeiterMax || frei <= 0, onclick: () => { W.setzeArbeiter(zustand, D, g.id, p.nr, i.arbeiter + 1); nachAktion(); } }, "+")),
         el("div", { class: "dim kl" }, frei > 0 ? frei + " freie Siedler" : "Keine freien Siedler")));
     }
+    if ((gb.typ === "langhaus" || gb.typ === "haus") && gb.stufe >= 1 && !i.abriss) teile.push(buergerAbschnitt());
     if (gb.typ === "kriegerhalle" && gb.stufe >= 1 && !i.abriss) teile.push(...hallenAbschnitte(g, p, gb));
     if (gb.typ === "wachturm" && gb.stufe >= 1 && !gb.bau && !i.abriss) {
       const tu = A.tuerme(zustand).find((u) => u.turm && u.turm.gid === g.id && u.turm.nr === p.nr);

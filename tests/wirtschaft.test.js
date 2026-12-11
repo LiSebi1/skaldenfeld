@@ -4,7 +4,7 @@ import { erzeugeKarte } from "../src/logik/gebietskarte.js";
 import {
   neueWirtschaft, bauOptionen, kannBauen, baue, kannAusbauen, ausbauen, abreissen, setzeArbeiter,
   kannBesetzen, besetzen, takt, bilanzProMinute, gebaeudeInfo, wohnplaetze, lagerKapazitaet, lagerPlatzFuer, lagerVoll,
-  freieSiedler, arbeiterBelegt, speichern, laden, alleGebaeude, maxStufe,
+  freieSiedler, arbeiterBelegt, speichern, laden, alleGebaeude, maxStufe, wachstumInfo,
 } from "../src/logik/wirtschaft.js";
 import { bonusFuer, standortBonus } from "../src/logik/standort.js";
 
@@ -332,4 +332,45 @@ test("Fischerei an Binnengewässern (See/Fluss) im Birkenmoor möglich", () => {
   const g = K.gebiete[K.index.get("birkenmoor")];
   const ok = g.bauplaetze.map((_, nr) => kannBauen(K, z, D, "birkenmoor", nr, "fischer", T).ok);
   wahr(ok.some(Boolean), "an mindestens einem Moor-Bauplatz liegt Wasser: " + ok);
+});
+
+test("Neuer Siedler hilft zuerst beim Bau, erst danach füllt er die Lücke an einem Gebäude", () => {
+  const z = neueWirtschaft(K, M, D);
+  z.lager.nahrung = 500;
+  z.bebaut.espenwald[1] = { typ: "holzfaeller", stufe: 1, bau: null, arbeiter: 1 };
+  z.bebaut.espenwald[2] = { typ: "haus", stufe: 0, bau: { ziel: 1, rest: 9999, dauer: 9999 }, arbeiter: 0 };
+  z.siedler = 1;   // alle arbeiten, Platz für mehr ist da
+  takt(K, z, D, D.regeln.wachstum_s + 1);
+  gleich(z.siedler, 2, "ein Siedler dazugekommen");
+  gleich(z.bebaut.espenwald[1].arbeiter, 1, "noch nicht in die Holzfällerhütte");
+  // Bau fertig → jetzt geht er an die freie Stelle
+  z.bebaut.espenwald[2].bau.rest = 0.5;
+  takt(K, z, D, 1);
+  gleich(z.bebaut.espenwald[2].stufe, 1, "Wohnhaus fertig");
+  gleich(z.bebaut.espenwald[1].arbeiter, 2, "Lücke 1/2 → 2/2 geschlossen");
+});
+
+test("Ohne Baustelle geht ein neuer Siedler wie bisher sofort an die freie Stelle; freiwillig Freie bleiben frei", () => {
+  const z = neueWirtschaft(K, M, D);
+  z.lager.nahrung = 500;
+  z.bebaut.espenwald[1] = { typ: "holzfaeller", stufe: 1, bau: null, arbeiter: 1 };
+  z.siedler = 3;   // 2 bewusst frei gelassen (z. B. für die Kriegerhalle)
+  takt(K, z, D, D.regeln.wachstum_s + 1);
+  gleich(z.siedler, 4);
+  gleich(z.bebaut.espenwald[1].arbeiter, 2, "nur der Neue geht hin");
+});
+
+test("Nächster Bürger: Restzeit läuft, Gründe für Stillstand (Wohnplätze voll, zu wenig Nahrung)", () => {
+  const z = neueWirtschaft(K, M, D);
+  z.lager.nahrung = 500;
+  const w0 = wachstumInfo(z, D);
+  gleich(w0.art, "kommt"); gleich(w0.restS, D.regeln.wachstum_s);
+  takt(K, z, D, 10);
+  const w1 = wachstumInfo(z, D);
+  gleich(Math.round(w1.restS), D.regeln.wachstum_s - 10, "10 s später");
+  wahr(w1.fortschritt > 0.3 && w1.fortschritt < 0.4);
+  z.lager.nahrung = 3;
+  gleich(wachstumInfo(z, D).art, "nahrung");
+  z.lager.nahrung = 500; z.siedler = wohnplaetze(z, D);
+  gleich(wachstumInfo(z, D).art, "voll");
 });
