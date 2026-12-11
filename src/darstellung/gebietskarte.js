@@ -917,6 +917,7 @@ export class GebietskarteAnsicht {
         res.leben = true;
       }
       for (const f of B.figuren) {
+        if (f.drin) continue;   // Rekrut ist in der Kriegerhalle
         const [mx, my] = iso(f.x, f.y);
         if (!innen(mx, my) || nebel(f.x, f.y)) continue;
         items.push({ y: my, x: mx, a: 4, o: f, mx, my });

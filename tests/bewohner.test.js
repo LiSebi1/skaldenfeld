@@ -3,7 +3,7 @@ import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte, BODEN } from "../src/logik/gebietskarte.js";
 import { neueWirtschaft, baue, takt, abreissen, setzeArbeiter, besetzen, gebaeudeInfo } from "../src/logik/wirtschaft.js";
 import { neueBewohner, bewohnerTakt, findePfad, RADIUS_HOLZ, BAEUME_MIN, TIERE_JE_HUETTE, WILD, dynamischeBaumSchluessel, RABEN_MAX } from "../src/logik/bewohner.js";
-import { armeeAnlegen, armeeTakt } from "../src/logik/armee.js";
+import { armeeAnlegen, armeeTakt, ausbilden } from "../src/logik/armee.js";
 import { kiAnlegen, kiTakt } from "../src/logik/ki.js";
 
 const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
@@ -444,4 +444,28 @@ test("Leistung: 30 Raben-Figuren, 60 s bei 30 Schritten/s < 400 ms", () => {
   gleich(R.figuren.length, RABEN_MAX);
   wahr(ms < 400, "dauerte " + ms.toFixed(0) + " ms");
   console.log("      (" + RABEN_MAX + " Raben-Figuren, 1800 Schritte: " + ms.toFixed(1) + " ms)");
+});
+
+test("Kriegerhalle: ein Siedler läuft zur Halle, geht hinein und kommt als Krieger heraus", () => {
+  const { z, W } = start();
+  armeeAnlegen(K, z, E, T);
+  z.lager.holz = 200; z.lager.nahrung = 200;
+  z.bebaut.espenwald[1] = { typ: "kriegerhalle", stufe: 1, bau: null, arbeiter: 0 };
+  lauf(z, W, 3);
+  const n0 = W.figuren.length, s0 = z.siedler;
+  wahr(ausbilden(z, D, E, "espenwald", 1, "krieger", T).ok);
+  lauf(z, W, 0.3);
+  const r = W.figuren.find((f) => f.job?.art === "rekrut");
+  wahr(r, "ein Siedler hat den Weg zur Halle");
+  gleich(W.figuren.length, n0, "noch als Figur unterwegs");
+  let drin = false;
+  for (let t = 0; t < 10 && !drin; t += 0.1) { takt(K, z, D, 0.1); bewohnerTakt(W, K, z, D, 0.1); drin = !!r.drin; }
+  wahr(drin, "in die Halle gegangen");
+  const p = K.gebiete.find((g) => g.id === "espenwald").bauplaetze[1];
+  wahr(Math.hypot(r.x - p.x - 1, r.y - p.y - 1) < 1.6, "an der Tür der Halle");
+  for (let t = 0; t < 14; t += 0.1) { takt(K, z, D, 0.1); armeeTakt(K, z, D, E, T, 0.1); bewohnerTakt(W, K, z, D, 0.1); }
+  gleich(z.siedler, s0 - 1, "Siedler → Krieger");
+  gleich(W.figuren.length, n0 - 1, "Figur verschwunden");
+  wahr(!W.figuren.includes(r), "genau der Rekrut ist es");
+  wahr(z.armee.einheiten.some((u) => u.typ === "krieger"), "Krieger da");
 });

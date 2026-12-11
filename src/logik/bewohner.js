@@ -270,7 +270,10 @@ function sync(W, karte, z, D) {
     const quote = new Map();
     for (const b of geb) if (b.g.weg > 0) quote.set(b.key, b.g.weg);
     const weg = [];
-    for (const f of W.figuren) { const q = f.job && quote.get(f.job.key); if (q > 0) { weg.push(f); quote.set(f.job.key, q - 1); } }
+    // fertig ausgebildet: wer in der Kriegerhalle ist, kommt als Krieger heraus (zuerst die, die schon drin sind)
+    for (const f of W.figuren) if (f.job?.art === "rekrut" && f.drin) weg.push(f);
+    for (const f of W.figuren) if (f.job?.art === "rekrut" && !f.drin) weg.push(f);
+    for (const f of W.figuren) { const q = f.job && quote.get(f.job.key); if (q > 0 && !weg.includes(f)) { weg.push(f); quote.set(f.job.key, q - 1); } }
     for (const f of W.figuren) if (!f.job && !weg.includes(f)) weg.push(f);
     for (let i = W.figuren.length - 1; i >= 0; i--) if (!weg.includes(W.figuren[i])) weg.push(W.figuren[i]);
     // Die Aufgebot-Einheit startet dort, wo die Figur gerade war (nahtlos: der Holzfäller rennt aus dem Wald los).
@@ -293,6 +296,9 @@ function sync(W, karte, z, D) {
   const soll = new Map();
   for (const b of geb) {
     if (z.eroberung?.[b.gid]) continue;   // um das Gebiet wird gekämpft: dort arbeitet niemand
+    // Kriegerhalle: je Rekrut in der Warteschlange läuft ein Siedler hin und geht hinein
+    const rek = !W.clan && b.g.typ === "kriegerhalle" ? (b.g.ausbildung || []).filter((q) => q.rekrut).length : 0;
+    if (rek && !b.g.abriss) { soll.set(b.key, { n: rek, art: "rekrut", typ: b.g.typ }); continue; }
     // Abriss: ein Abrissarbeiter (wie Bauen, gleiche Haltung; zählt in W.amBauen → Wirtschaft: Fortschritt)
     if (b.g.abriss) soll.set(b.key, { n: 1, art: "bauen", typ: b.g.typ });
     else if (b.g.bau) soll.set(b.key, { n: W.clan || b.g.stufe === 0 ? 2 : Math.max(1, b.g.arbeiter || 0), art: "bauen", typ: b.g.typ });   // Raben-Baustellen sind immer Neubauten
@@ -339,7 +345,7 @@ function sync(W, karte, z, D) {
   for (const k of [...W._jagd.keys()]) if (!geb.some((b) => b.key === k && b.g.typ === "jaeger")) { W._jagd.delete(k); W.rehe = W.rehe.filter((r) => r.heim !== k || r.zustand === "tot"); }
 }
 
-function unterbrechen(f) { f.zustand = "neu"; f.timer = 0; f.dann = null; f.weiter = null; f.danach = null; f.pfad = []; f.endziel = null; f.zzz = false; }
+function unterbrechen(f) { f.drin = false; f.zustand = "neu"; f.timer = 0; f.dann = null; f.weiter = null; f.danach = null; f.pfad = []; f.endziel = null; f.zzz = false; }
 function entlassen(W, f) { freigeben(W, f); f.job = null; f.traegt = null; f.werkzeug = null; unterbrechen(f); }
 function freigeben(W, f) {
   if (f.ziel?.baum) { const b = W.baeume.get(f.ziel.baum); if (b && b.reserviert === f.id) b.reserviert = 0; }
@@ -460,6 +466,8 @@ function figurTakt(W, karte, z, D, f, s) {
       if (!istEigen(W, karte, stelle.x, stelle.y)) stelle = ort.tuer;
       return amOrt(W, karte, f, stelle, () => warte(f, 3, "bauen", ort.p));
     }
+    case "rekrut":   // zur Kriegerhalle laufen und hineingehen (unsichtbar, bis er als Krieger herauskommt)
+      return amOrt(W, karte, f, ort.tuer, () => { f.drin = true; f.pose = "stehen"; f.zustand = "tut"; f.timer = 1; f.dann = () => { f.zustand = "frei"; }; });
     case "holzfaeller": return holzfaeller(W, karte, f, ort);
     case "jaeger": return jaeger(W, karte, f, ort);
     case "steinmetz": case "mine": return brockenHacken(W, karte, z, f, ort);

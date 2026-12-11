@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.5.7 — 11.12.2026
+Kriegerhalle: Ein Siedler läuft hin, geht hinein und kommt als Krieger heraus.
+
+### Hinzugefügt
+- Ausbilden reserviert einen freien Siedler für die Halle: Er läuft sichtbar zur Kriegerhalle und geht hinein; erst wenn die Ausbildung fertig ist, wird aus dem Siedler der Krieger (vorher wurde er sofort abgezogen und war einfach weg). Jeder Rekrut in der Warteschlange geht so zur Halle.
+- Reservierte Siedler zählen nicht mehr als frei; wird die Halle abgerissen, sind sie wieder frei.
+
+### Bugs
+- Gemischte Zeilenenden (CRLF/LF) nach der Zusammenführung vereinheitlicht (nur Arbeitskopie, Inhalt unverändert).
+- Nur Frontend und Spiellogik: Seite neu laden genügt.
+
+### Getestet
+- Alle 235 Tests grün (`node tests/lauf.js`), neu: Rekrut läuft zur Halle, geht an der Tür hinein, nach der Ausbildung Siedler −1, genau diese Figur verschwindet, Krieger da; Ausbildungstest angepasst (Siedler erst bei Fertigstellung abgezogen, sofort reserviert).
+- Browser (Playwright, Desktop Chromium und iPhone 13 WebKit): Krieger ausgebildet → Rekrut läuft vom Feuer zur Halle, geht hinein, danach Siedler 4 → 3, Figuren 4 → 3, ein Krieger; keine Seitenfehler.
+
 ## 0.5.6 — 11.12.2026
 Der Rabenclan hat sichtbare Leute: Arbeiter, Bauarbeiter, Lagerfeuer.
 

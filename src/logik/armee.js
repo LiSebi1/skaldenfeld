@@ -136,9 +136,10 @@ export function ausbilden(z, D, E, gid, nr, typ, namen) {
   const p = kannAusbilden(z, D, E, gid, nr, typ, namen);
   if (!p.ok) return p;
   bezahle(z, p.kosten);
-  z.siedler -= 1;   // der Siedler geht in die Halle und wird Krieger
+  // Ein freier Siedler wird für die Halle reserviert (rekrut): er läuft hin und geht hinein (bewohner.js);
+  // erst wenn die Ausbildung fertig ist, wird aus dem Siedler der Krieger (armee.js schritt)
   const g = z.bebaut[gid][nr];
-  (g.ausbildung ||= []).push({ typ, rest: p.dauer, dauer: p.dauer });
+  (g.ausbildung ||= []).push({ typ, rest: p.dauer, dauer: p.dauer, rekrut: true });
   return { ok: true };
 }
 
@@ -255,6 +256,7 @@ function schritt(karte, z, D, E, themen, s, ev) {
     q.rest -= s;
     if (q.rest <= 1e-9) {
       b.ausbildung.shift();
+      if (q.rekrut) z.siedler = Math.max(0, (z.siedler || 0) - 1);   // aus dem Siedler wird der Krieger (ältere Spielstände: schon abgezogen)
       const u = neueEinheit(a, E, q.typ, vorDemHaus(karte, themen, g.bauplaetze[nr], z));
       ev.push({ art: "ausgebildet", typ: q.typ, id: u.id, x: u.x, y: u.y });
     }

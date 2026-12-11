@@ -44,7 +44,9 @@ export function lagerVoll(z, D, id) { return lagerPlatzFuer(z, D, id) <= 1e-9; }
 export function arbeiterBelegt(z) { let s = 0; for (const { g } of alleGebaeude(z)) s += g.arbeiter || 0; return s; }
 // Siedler im Aufgebot (Frost-Abwehr, siehe armee.js): ohne Arbeitsplatz ausgezogene zählen nicht als frei
 function aufgebotFrei(z) { let n = 0; for (const u of z.armee?.einheiten || []) if (u.rolle === "landwehr" && u.herkunft?.frei) n++; return n; }
-export function freieSiedler(z) { return Math.max(0, z.siedler - arbeiterBelegt(z) - aufgebotFrei(z)); }
+// Rekruten: für die Kriegerhalle reservierte Siedler (gehen hinein, werden nach der Ausbildung Krieger)
+export function rekruten(z) { let n = 0; for (const { g } of alleGebaeude(z)) if (g.typ === "kriegerhalle") for (const q of g.ausbildung || []) if (q.rekrut) n++; return n; }
+export function freieSiedler(z) { return Math.max(0, z.siedler - arbeiterBelegt(z) - aufgebotFrei(z) - rekruten(z)); }
 // Arbeiter, die gerade wirklich arbeiten (ohne die im Aufgebot)
 export function arbeiterDa(g) { return Math.max(0, (g.arbeiter || 0) - (g.weg || 0)); }
 

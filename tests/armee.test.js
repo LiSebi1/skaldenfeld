@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte, gebietNachId, BODEN } from "../src/logik/gebietskarte.js";
-import { neueWirtschaft, baue, takt, verbrauchProMin, bevoelkerung, kannBesetzen } from "../src/logik/wirtschaft.js";
+import { neueWirtschaft, baue, takt, verbrauchProMin, bevoelkerung, kannBesetzen, freieSiedler } from "../src/logik/wirtschaft.js";
 import { armeeAnlegen, armeeTakt, befehl, kannAusbilden, ausbilden, verteidiger, spielerEinheiten, armeeKoepfe, einheitErzeugen, aufgebot } from "../src/logik/armee.js";
 
 const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
@@ -45,11 +45,14 @@ test("Ausbilden: nur mit Kriegerhalle, freiem Siedler und Rohstoffen; Bogenschü
   const b = kannAusbilden(z, D, E, "espenwald", 1, "bogenschuetze", T);
   gleich([b.ok, b.gesperrt], [false, true]);
   const siedler = z.siedler, holz = z.lager.holz, nahrung = z.lager.nahrung;
+  const frei0 = freieSiedler(z);
   wahr(ausbilden(z, D, E, "espenwald", 1, "krieger", T).ok);
-  gleich(z.siedler, siedler - 1, "ein Siedler wird Krieger");
+  gleich(z.siedler, siedler, "noch Siedler – er geht erst in die Halle");
+  gleich(freieSiedler(z), frei0 - 1, "aber reserviert (nicht mehr frei)");
   gleich(z.lager.holz, holz - 20); wahr(Math.abs(z.lager.nahrung - (nahrung - 10)) < 1e-9);
   const ev = lauf(z, 12.1);
   wahr(ev.some((e) => e.art === "ausgebildet" && e.typ === "krieger"), "Krieger fertig");
+  gleich(z.siedler, siedler - 1, "aus dem Siedler ist der Krieger geworden");
   gleich(armeeKoepfe(z), 1);
   gleich(bevoelkerung(z), z.siedler + 1, "Krieger zählt zur Bevölkerung");
   wahr(Math.abs(verbrauchProMin(z, D) - bevoelkerung(z) * D.regeln.nahrung_je_siedler_min) < 1e-9, "Krieger essen mit");
