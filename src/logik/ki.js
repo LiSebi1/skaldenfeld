@@ -15,6 +15,7 @@ import { gebietNachId } from "./gebietskarte.js";
 import { lebend, fraktion, einheitErzeugen, befehlFuer, verteidiger, einheitenIm, einheitDef, istTurm } from "./armee.js";
 import { naechsteBegehbare } from "./wege.js";
 import { BODEN } from "./gebietskarte.js";
+import { eignung } from "./standort.js";
 
 const SCHRITT = 0.5;
 export const KI_STANDARD = {
@@ -29,7 +30,7 @@ export const KI_STANDARD = {
     min_heer_angriff: 4,
     // Einnahmen je Sekunde
     grund_je_gebiet: { holz: 0.05, nahrung: 0.06 },
-    je_gebaeude: { holzfaeller: { holz: 0.15 }, jaeger: { nahrung: 0.14 }, hof: { nahrung: 0.18 }, getreidefarm: { nahrung: 0.16 }, steinmetz: { stein: 0.1 } },
+    je_gebaeude: { holzfaeller: { holz: 0.15 }, jaeger: { nahrung: 0.14 }, hof: { nahrung: 0.18 }, getreidefarm: { nahrung: 0.16 }, fischer: { nahrung: 0.14 }, steinmetz: { stein: 0.1 } },
     bau_reihenfolge: ["holzfaeller", "jaeger", "hof", "kriegerhalle", "haus", "steinmetz", "haus", "getreidefarm", "holzfaeller"],
     wachstum_s: 45,
     halten_s: 30,   // nur noch Anzeige-Altwert; maßgeblich ist einheiten.json regeln.erobern_s
@@ -127,8 +128,10 @@ function raben(karte, z, D, E, themen, s, ev) {
   r.entscheidung -= s;
   if (r.entscheidung > 0) return;
   r.entscheidung = cfg.entscheidung_s;
+  r.spart = false;
   bauen(karte, z, D, r, meine, ev);
-  rekrutieren(karte, z, E, r);
+  // Wartet ein Bau aufs Geld und steht schon ein einsatzfähiges Heer, erst sparen statt weiter ausbilden
+  if (!r.spart || heer(z).length < r.cfg.min_heer_angriff) rekrutieren(karte, z, E, r);
   if (!r.feldzug && z.ki.zeit >= r.cfg.erweitern_ab_s) erweitern(karte, z, D, E, themen, r, ev);
   if (!r.feldzug) angreifen(karte, z, E, themen, r, ev);
 }
@@ -150,19 +153,68 @@ function bauen(karte, z, D, r, meine, ev) {
     // freier Platz in einem eigenen Gebiet, das zum Gebäude passt
     let platz = null;
     for (const g of meine) {
-      if (d.themen && !d.themen.includes(g.thema)) continue;
-      if (d.rohstoff && !d.rohstoff.some((id) => (z.vorrat[g.id]?.[id] || 0) > 0)) continue;
-      const nr = z.ki.bebaut[g.id].findIndex((b) => !b);
+      const nr = z.ki.bebaut[g.id].findIndex((b, i) => !b && passtHin(karte, z, D, g, i, typ) > 0);
       if (nr >= 0) { platz = { gid: g.id, nr }; break; }
     }
     if (!platz) continue;
-    const kosten = d.stufen[0].kosten;
-    if (!Object.entries(kosten).every(([id, n]) => (r.lager[id] || 0) >= n)) return;   // sparen
-    for (const [id, n] of Object.entries(kosten)) r.lager[id] -= n;
-    z.ki.bebaut[platz.gid][platz.nr] = { typ, stufe: 1, bau: { rest: d.stufen[0].bauzeit, dauer: d.stufen[0].bauzeit }, clan: "raben" };
-    ev.push({ art: "kiBaut", clan: "raben", typ, gid: platz.gid, nr: platz.nr });
-    return;   // ein Bau je Entscheidung
+    kiBaue(z, D, r, platz, typ, ev);
+    return;   // ein Bau je Entscheidung (oder sparen)
   }
+  freiBauen(karte, z, D, r, meine, ev);
+}
+
+// Passt ein Gebäude auf diesen Bauplatz? 0 = nein, sonst Güte (Standort zählt mit)
+function passtHin(karte, z, D, g, nr, typ) {
+  const d = D.gebaeude[typ];
+  if (!d) return 0;
+  if (d.themen && !d.themen.includes(g.thema)) return 0;
+  if (d.rohstoff && !d.rohstoff.some((id) => (z.vorrat[g.id]?.[id] || 0) > 0)) return 0;
+  const e = d.rohstoff || d.umgebung ? eignung(karte, g.id, nr, typ) : null;
+  if (d.umgebung && (e?.anzahl || 0) < d.umgebung.min) return 0;
+  return 0.3 + (e?.wert || 0);
+}
+// Bauen (bezahlen, Baustelle anlegen); false = zu teuer → sparen
+function kiBaue(z, D, r, platz, typ, ev) {
+  const d = D.gebaeude[typ], kosten = d.stufen[0].kosten;
+  if (!Object.entries(kosten).every(([id, n]) => (r.lager[id] || 0) >= n)) { r.spart = true; return false; }
+  for (const [id, n] of Object.entries(kosten)) r.lager[id] -= n;
+  z.ki.bebaut[platz.gid][platz.nr] = { typ, stufe: 1, bau: { rest: d.stufen[0].bauzeit, dauer: d.stufen[0].bauzeit }, clan: "raben" };
+  ev.push({ art: "kiBaut", clan: "raben", typ, gid: platz.gid, nr: platz.nr });
+  return true;
+}
+// Nach der Startliste: jeden freien Bauplatz in eroberten/besetzten Gebieten nutzen – das Gebäude, das dort
+// passt (Holz → Holzfäller, Stein → Steinbruch, Wasser → Fischer, Weide → Hof …), bevorzugt für den Rohstoff,
+// der dem Clan gerade fehlt; stößt die Bevölkerung an die Grenze, ein Wohnhaus.
+const FREI_BAU = ["holzfaeller", "steinmetz", "jaeger", "hof", "fischer", "getreidefarm"];
+const ERTRAG_KI = { holzfaeller: "holz", steinmetz: "stein" };
+function freiBauen(karte, z, D, r, meine, ev) {
+  const frei = [];
+  for (const g of meine) z.ki.bebaut[g.id].forEach((b, nr) => { if (!b) frei.push({ g, nr }); });
+  if (!frei.length) return;
+  const anzahl = {};
+  for (const g of meine) for (const b of z.ki.bebaut[g.id]) if (b) anzahl[b.typ] = (anzahl[b.typ] || 0) + 1;
+  const cap = 4 + (anzahl.haus || 0) * 3 + (anzahl.langhaus || 0) * 3;
+  const produktion = FREI_BAU.reduce((n, t) => n + (anzahl[t] || 0), 0);
+  // Wohnraum knapp: Wohnhaus, möglichst am Stammsitz – aber höchstens 1 Haus je 2 Produktionsgebäude (+1),
+  // sonst wächst nur das Heer (die KI bildet Krieger im Verhältnis zur Bevölkerung aus)
+  if (r.bev >= cap - 1 && (anzahl.haus || 0) < 1 + Math.floor(produktion / 2)) {
+    const p = frei.find((q) => q.g.id === r.heim) || frei[0];
+    kiBaue(z, D, r, { gid: p.g.id, nr: p.nr }, "haus", ev);
+    return;
+  }
+  const bedarf = (id) => 1 + Math.max(0, (150 - (r.lager[id] || 0)) / 150);
+  let best = null;
+  for (const { g, nr } of frei) for (const typ of FREI_BAU) {
+    const p = passtHin(karte, z, D, g, nr, typ);
+    if (!p) continue;
+    const wert = p * bedarf(ERTRAG_KI[typ] || "nahrung") / (1 + (anzahl[typ] || 0) * 0.3);
+    if (!best || wert > best.wert + 1e-9) best = { gid: g.id, nr, typ, wert };
+  }
+  if (best) { kiBaue(z, D, r, { gid: best.gid, nr: best.nr }, best.typ, ev); return; }
+  // nichts Passendes (z. B. kahle Felsen): Lagerhaus, sonst Wohnhaus im Rahmen der Grenze
+  const p = frei[0];
+  if (!(anzahl.lager > 0)) kiBaue(z, D, r, { gid: p.g.id, nr: p.nr }, "lager", ev);
+  else if ((anzahl.haus || 0) < 1 + Math.floor(produktion / 2)) kiBaue(z, D, r, { gid: p.g.id, nr: p.nr }, "haus", ev);
 }
 
 function rekrutieren(karte, z, E, r) {

@@ -168,3 +168,13 @@ test("Geladener Spielstand bekommt die aktuellen KI-Werte (z. B. Frost-Wellen wa
   const log = lauf(geladen, 1);
   gleich(log.find((e) => e.art === "frostAngriff")?.anzahl, geladen.ki.frost.cfg.basis, "Welle 5 so groß wie Welle 1");
 });
+
+test("Rabenclan bebaut auch eroberte/besetzte Gebiete (nicht nur die Startliste) – ohne stärkeres Heer", () => {
+  const meine = K.gebiete.filter((g) => P.besitz[g.id] === "gegner");
+  const leer = meine.filter((g) => !P.ki.bebaut[g.id].some((b) => b && !b.bau)).map((g) => g.id);
+  const kurz = new Set(logP.filter((e) => (e.art === "kiBesetzt" || e.art === "kiErobert" || e.art === "verloren") && e.t > 1500).map((e) => e.gid));
+  gleich(leer.filter((gid) => !kurz.has(gid)), [], "Gebiete ohne fertiges Gebäude");
+  const plaetze = meine.reduce((n, g) => n + g.bauplaetze.length, 0), belegt = meine.reduce((n, g) => n + P.ki.bebaut[g.id].filter(Boolean).length, 0);
+  wahr(belegt / plaetze >= 0.6, "Bauplätze belegt: " + belegt + "/" + plaetze);
+  wahr(lebend(P).filter((u) => u.clan === "raben").length <= 20, "Heer bleibt im Rahmen: " + lebend(P).filter((u) => u.clan === "raben").length);
+});

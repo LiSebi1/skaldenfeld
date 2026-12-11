@@ -4,6 +4,22 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.5.9 — 11.12.2026
+Der Rabenclan bebaut jetzt auch eroberte und besetzte Gebiete.
+
+### Hinzugefügt
+- Nach seiner Startliste nutzt der Rabenclan jeden freien Bauplatz: das Gebäude, das dort passt (Holz → Holzfäller, Stein → Steinbruch, Wasser → Fischer, Weide → Hof, Wild → Jäger, freie Felder → Getreidefarm), bevorzugt für den Rohstoff, der ihm gerade fehlt, und mit gutem Standort; Wohnhäuser nur maßvoll (höchstens 1 je 2 Produktionsgebäude + 1), auf kahlem Fels ein Lagerhaus.
+- Wartet ein Bau aufs Holz und steht schon ein einsatzfähiges Heer, spart er, statt weiter Krieger auszubilden. Fischerhütten bringen ihm jetzt auch Nahrung.
+
+### Bugs
+- Der Rabenclan baute nach den ersten 9 Gebäuden nichts mehr – eroberte Gebiete (z. B. Fjordküste) blieben leer. Außerdem prüft er jetzt Wasser/freie Felder, bevor er Fischer oder Getreidefarm setzt.
+- Nur Spiellogik: Seite neu laden genügt.
+
+### Getestet
+- Alle 237 Tests grün (`node tests/lauf.js`), neu: in jedem länger gehaltenen Raben-Gebiet steht ein fertiges Gebäude, ≥ 60 % seiner Bauplätze belegt, Heer bleibt im Rahmen.
+- Nachgespielt (Node, 40 min passiv): vorher 9 von 19 Raben-Bauplätzen belegt (Fjordküste, Kupferhang leer), jetzt alle; Rabenkrieger gleich viele (15 vorher/nachher).
+- Browser (Playwright, Desktop Chromium und iPhone 13 WebKit): nach 25 min Vorspulen Fjordküste mit Haus und 2 Fischerhütten, Raben-Leute fischen dort; keine Seitenfehler.
+
 ## 0.5.8 — 11.12.2026
 Frost-Überfälle werden nicht mehr von Welle zu Welle stärker.
 
