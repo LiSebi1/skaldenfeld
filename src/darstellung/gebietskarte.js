@@ -909,7 +909,7 @@ export class GebietskarteAnsicht {
       }
     }
     if (detail) {
-      for (const r of B.rehe) {
+      for (const r of (B.vieh && B.vieh.length ? B.rehe.concat(B.vieh) : B.rehe)) {   // Wild + zahmes Vieh (Kühe, Schafe)
         const [mx, my] = iso(r.x, r.y);
         if (!innen(mx, my) || nebel(r.x, r.y)) continue;
         items.push({ y: my, x: mx, a: 3, o: r, mx, my });
@@ -1031,7 +1031,7 @@ export class GebietskarteAnsicht {
         if (durch) ctx.globalAlpha = 1;
         break;
       }
-      case 3: zeichneTier(ctx, it.mx, it.my, { art: it.o.art || "reh", pose: it.o.pose, blick: it.o.blick, t: t + it.o.id * 211 }); this._dekoVorFigur(ctx, it.o.x, it.o.y, it.mx, it.my); break;
+      case 3: zeichneTier(ctx, it.mx, it.my, { art: it.o.art || "reh", pose: it.o.pose, blick: it.o.blick, var: it.o.var, t: t + it.o.id * 211 }); this._dekoVorFigur(ctx, it.o.x, it.o.y, it.mx, it.my); break;
       case 4: {
         const f = it.o;
         zeichneSiedler(ctx, it.mx, it.my, { pose: f.pose, blick: f.blick, hinten: f.hinten, kleid: f.kleid, werkzeug: f.werkzeug, traegt: f.traegt, t: t + f.id * 173, clan: f.clan });

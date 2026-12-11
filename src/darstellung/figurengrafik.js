@@ -537,11 +537,114 @@ export function zeichneWildschwein(ctx, sx, sy, o = {}) {
   c.restore();
 }
 
-// Einheitlicher Einstieg: o.art = "reh" | "hirsch" | "hase" | "wildschwein" (sonst Reh)
+// ------------------------------------------------------------------ Kuh (zahm, Viehhof)
+// o.var 0..2: Fell (braun gefleckt / schwarz-weiß / hellbraun); pose: stehen | grasen | laufen
+export function zeichneKuh(ctx, sx, sy, o = {}) {
+  const pose = o.pose || "stehen", t = o.t || 0, c = ctx, vr = (o.var | 0) % 3;
+  c.save();
+  c.translate(sx, sy);
+  schattenOval(c, 6.6, 2.3, 0.28, 10);
+  if (o.blick === "links") c.scale(-1, 1);
+  c.lineCap = "round"; c.lineJoin = "round";
+  const F = [{ k: "#ece5d4", f: "#8a5230" }, { k: "#ebe8e0", f: "#2a2623" }, { k: "#b27a50", f: "#8a5a38" }][vr], DUNKEL = "#3a281a", HORN = "#efe6cc";
+  let bob = 0, v0 = 0, v1 = 0, kopfy = -8.6, kopfx = 6.8;
+  if (pose === "laufen") {
+    const w = t / 330, s = Math.sin(w);
+    bob = -Math.abs(s) * 0.8; v0 = Math.cos(w) * 1.9; v1 = -Math.cos(w) * 1.9; kopfy = -8.2 + bob * 0.3;
+  } else if (pose === "grasen") {
+    kopfy = -2.6 + Math.max(0, Math.sin(t / 900)) * 0.7; kopfx = 7.4;
+  } else {
+    kopfy = -8.5 + Math.sin(t / 1700) * 0.3;
+  }
+  c.translate(0, bob);
+  const lb = pose === "laufen" ? 1 : 0;
+  strich(c, () => {
+    c.moveTo(-4.0, -4.6); c.lineTo(-4.0 + v1 * lb, -bob * 0.9);
+    c.moveTo(-2.7, -4.6); c.lineTo(-2.7 + v0 * lb, -bob * 0.9 - 0.2);
+    c.moveTo(3.2, -4.6); c.lineTo(3.2 + v0 * lb, -bob * 0.9);
+    c.moveTo(4.5, -4.6); c.lineTo(4.5 + v1 * lb, -bob * 0.9 - 0.2);
+  }, DUNKEL, 1.2);
+  // Schwanz mit Quaste
+  strich(c, () => { c.moveTo(-5.5, -7.6); c.quadraticCurveTo(-7.2, -6.4, -6.8, -4.2); }, DUNKEL, 0.6);
+  c.fillStyle = DUNKEL; c.beginPath(); c.ellipse(-6.8, -3.8, 0.7, 1.0, 0, 0, 7); c.fill();
+  // Hals
+  strich(c, () => { c.moveTo(4.2, -7.0); c.lineTo(kopfx - 1.2, kopfy + 0.6); }, F.k, 3.0);
+  // Körper
+  c.fillStyle = F.k; c.strokeStyle = KONTUR; c.lineWidth = 0.7;
+  c.beginPath(); c.ellipse(0, -6.8, 5.8, 3.0, 0, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = F.f;
+  if (vr < 2) {
+    c.beginPath(); c.ellipse(-1.9, -8.0, 2.0, 1.3, 0.2, 0, 7); c.fill();
+    c.beginPath(); c.ellipse(2.6, -6.0, 1.5, 1.1, -0.2, 0, 7); c.fill();
+    c.beginPath(); c.ellipse(-4.2, -6.0, 1.0, 1.3, 0, 0, 7); c.fill();
+  } else { c.fillStyle = "#c99b72"; c.beginPath(); c.ellipse(0.2, -5.2, 4.2, 1.0, 0, 0, 7); c.fill(); }
+  // Euter
+  c.fillStyle = "#eaa9a0"; c.beginPath(); c.ellipse(-2.0, -3.9, 1.2, 0.8, 0, 0, 7); c.fill();
+  // Kopf: breit, rosa Maul, Hörner, Ohr
+  c.fillStyle = F.k; c.strokeStyle = KONTUR; c.lineWidth = 0.6;
+  c.beginPath(); c.ellipse(kopfx, kopfy, 2.3, 1.7, 0.35, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = F.f; c.beginPath(); c.ellipse(kopfx - 0.7, kopfy - 0.5, 1.1, 0.8, 0.2, 0, 7); c.fill();
+  c.fillStyle = "#eab2a6"; c.beginPath(); c.ellipse(kopfx + 1.8, kopfy + 0.7, 1.1, 0.9, 0.35, 0, 7); c.fill();
+  c.fillStyle = "#1c120a"; c.fillRect(kopfx + 0.5, kopfy - 0.3, 0.6, 0.6);
+  strich(c, () => { c.moveTo(kopfx - 0.9, kopfy - 1.3); c.quadraticCurveTo(kopfx - 2.2, kopfy - 2.4, kopfx - 1.2, kopfy - 3.5); }, HORN, 0.6);
+  c.fillStyle = F.f; c.beginPath(); c.moveTo(kopfx - 1.4, kopfy - 0.6); c.lineTo(kopfx - 3.2, kopfy - 1.2); c.lineTo(kopfx - 1.6, kopfy + 0.4); c.closePath(); c.fill();
+  // Glocke
+  if (pose !== "laufen") { c.fillStyle = "#e6bc52"; c.fillRect(kopfx - 2.0, kopfy + 1.4, 0.9, 0.9); }
+  c.restore();
+}
+
+// ------------------------------------------------------------------ Schaf (zahm, Viehhof)
+// o.var 0..2: Wolle weiß / hellgrau / dunkelbraun
+export function zeichneSchaf(ctx, sx, sy, o = {}) {
+  const pose = o.pose || "stehen", t = o.t || 0, c = ctx, vr = (o.var | 0) % 3;
+  c.save();
+  c.translate(sx, sy);
+  schattenOval(c, 4.6, 1.7, 0.26, 7);
+  if (o.blick === "links") c.scale(-1, 1);
+  c.lineCap = "round"; c.lineJoin = "round";
+  const WOLLE = ["#f3efe4", "#d9d4c6", "#74624f"][vr], SCHAT = ["#cfc8b6", "#b3ad9d", "#4e4032"][vr], GESICHT = vr === 2 ? "#2a2018" : "#4a3a30";
+  let hop = 0, v0 = 0, v1 = 0, kopfy = -6.4, kopfx = 4.6;
+  if (pose === "laufen") {
+    const w = t / 240, s = Math.sin(w);
+    hop = -Math.abs(s) * 1.1; v0 = Math.cos(w) * 1.7; v1 = -Math.cos(w) * 1.7; kopfy = -6.6 + hop * 0.2;
+  } else if (pose === "grasen") {
+    kopfy = -1.8 + Math.max(0, Math.sin(t / 800)) * 0.6; kopfx = 5.0;
+  } else {
+    kopfy = -6.4 + Math.sin(t / 1500) * 0.3;
+  }
+  c.translate(0, hop);
+  const lb = pose === "laufen" ? 1 : 0;
+  strich(c, () => {
+    c.moveTo(-2.4, -3.2); c.lineTo(-2.4 + v1 * lb, -hop * 0.9);
+    c.moveTo(-1.2, -3.2); c.lineTo(-1.2 + v0 * lb, -hop * 0.9 - 0.2);
+    c.moveTo(1.6, -3.2); c.lineTo(1.6 + v0 * lb, -hop * 0.9);
+    c.moveTo(2.8, -3.2); c.lineTo(2.8 + v1 * lb, -hop * 0.9 - 0.2);
+  }, GESICHT, 0.9);
+  // Hals (dunkel, kurz)
+  strich(c, () => { c.moveTo(2.8, -4.6); c.lineTo(kopfx - 0.6, kopfy + 0.4); }, GESICHT, 1.6);
+  // Wollkörper: mehrere Kreise, Kontur außen
+  const K = [[-2.9, -4.7, 2.0], [-1.0, -5.9, 2.2], [1.3, -5.8, 2.1], [3.0, -4.6, 1.9], [-0.9, -3.8, 2.2], [1.7, -3.8, 2.0]];
+  c.fillStyle = WOLLE; c.strokeStyle = KONTUR; c.lineWidth = 0.6;
+  for (const [x, y, r] of K) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.stroke(); }
+  for (const [x, y, r] of K) { c.beginPath(); c.arc(x, y, r - 0.5, 0, 7); c.fill(); }
+  c.strokeStyle = SCHAT; c.lineWidth = 0.5;
+  c.beginPath(); c.arc(-0.6, -4.2, 1.5, 0.3, 2.6); c.arc(2.2, -4.0, 1.1, 0.4, 2.4); c.stroke();
+  // Kopf
+  c.fillStyle = GESICHT; c.strokeStyle = KONTUR; c.lineWidth = 0.55;
+  c.beginPath(); c.ellipse(kopfx, kopfy, 1.7, 1.3, 0.3, 0, 7); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(kopfx - 0.8, kopfy - 0.6); c.lineTo(kopfx - 2.6, kopfy - 1.2); c.lineTo(kopfx - 1.0, kopfy + 0.3); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = WOLLE; c.beginPath(); c.arc(kopfx - 0.5, kopfy - 1.2, 0.9, 0, 7); c.fill();
+  c.fillStyle = "#f0e0c0"; c.fillRect(kopfx + 0.4, kopfy - 0.4, 0.5, 0.5);
+  c.restore();
+}
+
+// Einheitlicher Einstieg: o.art = "reh" | "hirsch" | "hase" | "wildschwein" | "kuh" | "schaf" (sonst Reh)
 export function zeichneTier(ctx, sx, sy, o = {}) {
   const art = o.art;
   if (art === "hase") return zeichneHase(ctx, sx, sy, o);
   if (art === "wildschwein") return zeichneWildschwein(ctx, sx, sy, o);
+  if (art === "kuh") return zeichneKuh(ctx, sx, sy, o);
+  if (art === "schaf") return zeichneSchaf(ctx, sx, sy, o);
   if (art === "hirsch") {
     // etwas größer: um den Bodenpunkt skalieren, Geweih dazu
     ctx.save(); ctx.translate(sx, sy); ctx.scale(1.18, 1.18);

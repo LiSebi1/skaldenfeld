@@ -469,3 +469,111 @@ test("Kriegerhalle: ein Siedler läuft zur Halle, geht hinein und kommt als Krie
   wahr(!W.figuren.includes(r), "genau der Rekrut ist es");
   wahr(z.armee.einheiten.some((u) => u.typ === "krieger"), "Krieger da");
 });
+
+// ---------- Viehhof: Kühe und Schafe (zahm, nur Anzeige) ----------
+const vieh = (W, art, key) => W.vieh.filter((v) => v.heim === key && (!art || v.art === art));
+function hofStart(stufe) {
+  const { z, W } = start();
+  z.bebaut.espenwald[1] = { typ: "hof", stufe, bau: null, arbeiter: 2 };
+  return { z, W };
+}
+
+test("Viehhof: Stufe 1 hat 2 Kühe + 2 Schafe in der Nähe, mehr je Stufe", () => {
+  const p = K.gebiete[K.index.get("espenwald")].bauplaetze[1];
+  for (const [st, kuehe, schafe] of [[1, 2, 2], [2, 3, 3], [3, 4, 4]]) {
+    const { z, W } = hofStart(st);
+    lauf(z, W, 2);
+    gleich(vieh(W, "kuh", "espenwald/1").length, kuehe, "Kühe Stufe " + st);
+    gleich(vieh(W, "schaf", "espenwald/1").length, schafe, "Schafe Stufe " + st);
+    for (const v of W.vieh) wahr(Math.hypot(v.x - p.x - 0.5, v.y - p.y - 0.5) < 4.6, "Tier nah am Hof");
+  }
+  const { z, W } = start();
+  lauf(z, W, 2);
+  gleich(W.vieh.length, 0, "ohne Hof keine Tiere");
+});
+
+test("Viehhof: Tiere grasen und ziehen langsam umher, bleiben auf eigenem, begehbarem Land am Hof", () => {
+  const { z, W } = hofStart(2);
+  const p = K.gebiete[K.index.get("espenwald")].bauplaetze[1];
+  const posen = new Set(), start0 = new Map();
+  let weitest = 0, bewegt = false;
+  lauf(z, W, 1);
+  for (const v of W.vieh) start0.set(v.id, { x: v.x, y: v.y });
+  for (let i = 0; i < 1800; i++) {   // 3 Minuten
+    lauf(z, W, 0.1);
+    for (const v of W.vieh) {
+      posen.add(v.pose);
+      wahr(begehbar(v.x, v.y), "Tier steht im Wasser/Fels");
+      wahr(W._eigen[K.gebietVon[Math.floor(v.y) * K.breite + Math.floor(v.x)]] === 1, "Tier auf fremdem Land");
+      weitest = Math.max(weitest, Math.hypot(v.x - p.x - 0.5, v.y - p.y - 0.5));
+      const s = start0.get(v.id); if (s && Math.hypot(v.x - s.x, v.y - s.y) > 0.5) bewegt = true;
+    }
+  }
+  wahr(posen.has("grasen") && posen.has("laufen"), "grasen und laufen: " + [...posen]);
+  wahr(bewegt, "Tiere ziehen weiter");
+  wahr(weitest < 5, "bleiben nah am Hof, weitester Abstand " + weitest.toFixed(1));
+  gleich(vieh(W, null, "espenwald/1").length, 6, "Zahl bleibt konstant");
+});
+
+test("Viehhof: Tiere werden nicht gejagt und laufen nicht weg (Jäger daneben)", () => {
+  const { z, W } = hofStart(2);
+  baue(K, z, D, "espenwald", 2, "jaeger", T);
+  lauf(z, W, 20);
+  const ids = W.vieh.map((v) => v.id).sort().join();
+  gleich(W.vieh.length, 6);
+  let schuss = 0;
+  for (let i = 0; i < 1200; i++) { lauf(z, W, 0.1); if (W.pfeile.length) schuss++; for (const r of W.rehe) wahr(r.art !== "kuh" && r.art !== "schaf", "Vieh unter dem Wild"); }
+  wahr(schuss > 0, "Jäger schießen tatsächlich (auf Wild)");
+  gleich(W.vieh.map((v) => v.id).sort().join(), ids, "dieselben Tiere, keines erlegt");
+  wahr(W.vieh.every((v) => !v.reserviert && v.pose !== "tot"));
+});
+
+test("Viehhof: nach Abriss sind die Tiere weg; beim Ausbau bleibt die Herde, danach mehr", () => {
+  const { z, W } = hofStart(1);
+  lauf(z, W, 2);
+  gleich(W.vieh.length, 4);
+  const ids = W.vieh.map((v) => v.id);
+  z.bebaut.espenwald[1].stufe = 2;   // Ausbau fertig
+  lauf(z, W, 2);
+  gleich(W.vieh.length, 6, "mehr Tiere nach Ausbau");
+  wahr(ids.every((id) => W.vieh.some((v) => v.id === id)), "bestehende Tiere bleiben");
+  abreissen(z, D, "espenwald", 1);
+  lauf(z, W, 1);
+  gleich(W.vieh.length, 0, "Abriss: Tiere sofort weg");
+  lauf(z, W, 15);
+  gleich(W.vieh.length, 0, "bleiben weg");
+});
+
+test("Viehhof: Tiere sind deterministisch (gleiche Saat → gleiche Orte)", () => {
+  const a = hofStart(2), b = hofStart(2);
+  lauf(a.z, a.W, 40); lauf(b.z, b.W, 40);
+  const f = (W) => JSON.stringify(W.vieh.map((v) => [v.art, v.x.toFixed(3), v.y.toFixed(3), v.pose]));
+  gleich(f(a.W), f(b.W));
+});
+
+test("Rabenclan-Viehhof: Kühe und Schafe auf Rabenland; Baustelle ohne Tiere, Land verloren → Tiere weg", () => {
+  const { z, R } = rabenStart(mitWerkstaetten);
+  lauf(z, R, 3);
+  gleich(vieh(R, "kuh", "weidegrund/1").length, 2);
+  gleich(vieh(R, "schaf", "weidegrund/1").length, 2);
+  for (let i = 0; i < 600; i++) { lauf(z, R, 0.1); for (const v of R.vieh) if (!rabenLand(z, v.x, v.y)) wahr(false, "Raben-Tier außerhalb"); }
+  z.ki.bebaut.weidegrund[1].stufe = 2;
+  lauf(z, R, 2);
+  gleich(R.vieh.length, 6, "Stufe 2: 3 + 3");
+  z.besitz.weidegrund = "spieler";
+  lauf(z, R, 2);
+  gleich(R.vieh.length, 0, "Land verloren: Tiere weg");
+  const b = rabenStart((q) => { mitWerkstaetten(q); q.ki.bebaut.weidegrund[1] = rabenGeb("hof", true); });
+  lauf(b.z, b.R, 3);
+  gleich(b.R.vieh.length, 0, "Raben-Baustelle: noch keine Tiere");
+});
+
+test("Viehhof beeinflusst die Wirtschaft nicht und kostet kaum Zeit (60 s)", () => {
+  const a = hofStart(3), b = hofStart(3);
+  const t0 = Date.now();
+  lauf(a.z, a.W, 60);
+  const dt = Date.now() - t0;
+  for (let t = 0; t < 60 - 1e-9; t += 0.1) takt(K, b.z, D, 0.1);   // ganz ohne Bewohner
+  gleich(JSON.stringify(a.z.lager), JSON.stringify(b.z.lager), "Lager identisch mit und ohne Tiere");
+  wahr(dt < 600, "60 s in " + dt + " ms");
+});
