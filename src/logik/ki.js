@@ -29,7 +29,11 @@ export const KI_STANDARD = {
     angriff_pause_s: 240,
     min_heer_angriff: 4,
     // Einnahmen je Sekunde
-    grund_je_gebiet: { holz: 0.05, nahrung: 0.06 },
+    grund_je_gebiet: { holz: 0.07, nahrung: 0.06 },
+    bauten_je_entscheidung: 2,   // so viele Bauten höchstens je Entscheidung (wenn das Geld reicht)
+    beute_anteil: 0.5,
+    neues_gebiet: { holz: 60, stein: 10 },
+    max_krieger: 16,             // Obergrenze fürs Heer (mehr Gebäude/Bevölkerung soll ihn nicht übermächtig machen)   // Startvorrat je neu übernommenem Gebiet (Siedler bringen Material mit)           // erobert er dein Gebiet: dieser Anteil der Baukosten deiner Gebäude dort geht an ihn
     je_gebaeude: { holzfaeller: { holz: 0.15 }, jaeger: { nahrung: 0.14 }, hof: { nahrung: 0.18 }, getreidefarm: { nahrung: 0.16 }, fischer: { nahrung: 0.14 }, steinmetz: { stein: 0.1 } },
     bau_reihenfolge: ["holzfaeller", "jaeger", "hof", "kriegerhalle", "haus", "steinmetz", "haus", "getreidefarm", "holzfaeller"],
     wachstum_s: 45,
@@ -88,7 +92,7 @@ function schritt(karte, z, D, E, themen, s, ev) {
   ki.zeit += s;
   if (ki.raben.aktiv) raben(karte, z, D, E, themen, s, ev);
   frost(karte, z, D, E, themen, s, ev);
-  uebernahmen(karte, z, E, themen, ev);
+  uebernahmen(karte, z, D, E, themen, ev);
 }
 
 // ---------- Rabenclan ----------
@@ -129,7 +133,7 @@ function raben(karte, z, D, E, themen, s, ev) {
   if (r.entscheidung > 0) return;
   r.entscheidung = cfg.entscheidung_s;
   r.spart = false;
-  bauen(karte, z, D, r, meine, ev);
+  for (let i = 0; i < (r.cfg.bauten_je_entscheidung || 1); i++) if (!bauen(karte, z, D, r, meine, ev)) break;
   // Wartet ein Bau aufs Geld und steht schon ein einsatzfähiges Heer, erst sparen statt weiter ausbilden
   if (!r.spart || heer(z).length < r.cfg.min_heer_angriff) rekrutieren(karte, z, E, r);
   if (!r.feldzug && z.ki.zeit >= r.cfg.erweitern_ab_s) erweitern(karte, z, D, E, themen, r, ev);
@@ -157,10 +161,9 @@ function bauen(karte, z, D, r, meine, ev) {
       if (nr >= 0) { platz = { gid: g.id, nr }; break; }
     }
     if (!platz) continue;
-    kiBaue(z, D, r, platz, typ, ev);
-    return;   // ein Bau je Entscheidung (oder sparen)
+    return kiBaue(z, D, r, platz, typ, ev);   // gebaut (true) oder sparen (false)
   }
-  freiBauen(karte, z, D, r, meine, ev);
+  return freiBauen(karte, z, D, r, meine, ev);
 }
 
 // Passt ein Gebäude auf diesen Bauplatz? 0 = nein, sonst Güte (Standort zählt mit)
@@ -190,7 +193,7 @@ const ERTRAG_KI = { holzfaeller: "holz", steinmetz: "stein" };
 function freiBauen(karte, z, D, r, meine, ev) {
   const frei = [];
   for (const g of meine) z.ki.bebaut[g.id].forEach((b, nr) => { if (!b) frei.push({ g, nr }); });
-  if (!frei.length) return;
+  if (!frei.length) return false;
   const anzahl = {};
   for (const g of meine) for (const b of z.ki.bebaut[g.id]) if (b) anzahl[b.typ] = (anzahl[b.typ] || 0) + 1;
   const cap = 4 + (anzahl.haus || 0) * 3 + (anzahl.langhaus || 0) * 3;
@@ -199,8 +202,7 @@ function freiBauen(karte, z, D, r, meine, ev) {
   // sonst wächst nur das Heer (die KI bildet Krieger im Verhältnis zur Bevölkerung aus)
   if (r.bev >= cap - 1 && (anzahl.haus || 0) < 1 + Math.floor(produktion / 2)) {
     const p = frei.find((q) => q.g.id === r.heim) || frei[0];
-    kiBaue(z, D, r, { gid: p.g.id, nr: p.nr }, "haus", ev);
-    return;
+    return kiBaue(z, D, r, { gid: p.g.id, nr: p.nr }, "haus", ev);
   }
   const bedarf = (id) => 1 + Math.max(0, (150 - (r.lager[id] || 0)) / 150);
   let best = null;
@@ -210,18 +212,19 @@ function freiBauen(karte, z, D, r, meine, ev) {
     const wert = p * bedarf(ERTRAG_KI[typ] || "nahrung") / (1 + (anzahl[typ] || 0) * 0.3);
     if (!best || wert > best.wert + 1e-9) best = { gid: g.id, nr, typ, wert };
   }
-  if (best) { kiBaue(z, D, r, { gid: best.gid, nr: best.nr }, best.typ, ev); return; }
+  if (best) return kiBaue(z, D, r, { gid: best.gid, nr: best.nr }, best.typ, ev);
   // nichts Passendes (z. B. kahle Felsen): Lagerhaus, sonst Wohnhaus im Rahmen der Grenze
   const p = frei[0];
-  if (!(anzahl.lager > 0)) kiBaue(z, D, r, { gid: p.g.id, nr: p.nr }, "lager", ev);
-  else if ((anzahl.haus || 0) < 1 + Math.floor(produktion / 2)) kiBaue(z, D, r, { gid: p.g.id, nr: p.nr }, "haus", ev);
+  if (!(anzahl.lager > 0)) return kiBaue(z, D, r, { gid: p.g.id, nr: p.nr }, "lager", ev);
+  if ((anzahl.haus || 0) < 1 + Math.floor(produktion / 2)) return kiBaue(z, D, r, { gid: p.g.id, nr: p.nr }, "haus", ev);
+  return false;
 }
 
 function rekrutieren(karte, z, E, r) {
   if (!kiGebaeude(karte, z, "kriegerhalle").length) return;
   const soldaten = rabenEinheiten(z).filter((u) => u.rolle === "heer" || u.rolle === "garnison").length + r.ausbildung.length;
   const kosten = einheitDef(E, "gegner_krieger").kosten || { holz: 20, nahrung: 10 };
-  if (soldaten >= Math.max(2, Math.floor(r.bev * 1.2)) || r.ausbildung.length >= 2) return;
+  if (soldaten >= Math.min(r.cfg.max_krieger || Infinity, Math.max(2, Math.floor(r.bev * 1.2))) || r.ausbildung.length >= 2) return;
   if (!Object.entries(kosten).every(([id, n]) => (r.lager[id] || 0) >= n)) return;
   for (const [id, n] of Object.entries(kosten)) r.lager[id] -= n;
   r.ausbildung.push({ typ: "gegner_krieger", rest: 14 });
@@ -299,6 +302,8 @@ function feldzugTakt(karte, z, E, themen, ev) {
 // Gebiet geht an den Rabenclan; ein Heer-Krieger bleibt als Besatzung
 function uebernehmen(karte, z, E, themen, gid, ev, art) {
   z.besitz[gid] = "gegner";
+  const r = z.ki.raben;
+  for (const [id, n] of Object.entries(r.cfg.neues_gebiet || {})) r.lager[id] = Math.min(LAGER_MAX, (r.lager[id] || 0) + n);
   const g = gebietNachId(karte, gid);
   const h = heer(z).sort((a, b) => dist(a, gebietMitte(karte, gid)) - dist(b, gebietMitte(karte, gid)));
   const wache = naechsteBegehbare(karte.breite, karte.hoehe, begehbarFn(karte, themen), g.mitte.x + 0.5, g.mitte.y + 0.5, 4) || gebietMitte(karte, gid);
@@ -309,13 +314,19 @@ function uebernehmen(karte, z, E, themen, gid, ev, art) {
 // ---------- Übernahmen nach gewonnener Eroberung ----------
 // Den 30-s-Zähler (beide Seiten) führt armee.js (z.eroberung). Hat der Rabenclan ihn voll, steht das Gebiet in
 // z.ki.uebernahmen: hier wird es übernommen – war es deins, sind deine Gebäude dort zerstört.
-function uebernahmen(karte, z, E, themen, ev) {
+function uebernahmen(karte, z, D, E, themen, ev) {
   const ki = z.ki, liste = ki.uebernahmen || [];
   ki.uebernahmen = [];
   for (const gid of liste) {
     const g = gebietNachId(karte, gid);
     if (!g || z.besitz[gid] === "gegner") continue;
     if (z.besitz[gid] === "spieler") {
+      // Beute: ein Teil der Baukosten deiner Gebäude dort geht an den Rabenclan – damit baut er das Gebiet neu auf
+      const r = ki.raben, anteil = r.cfg.beute_anteil ?? 0.5;
+      for (const b of z.bebaut[gid]) if (b) {
+        const d = D.gebaeude[b.typ];
+        for (let st = 0; st < Math.max(1, b.stufe); st++) for (const [id, n] of Object.entries(d?.stufen[st]?.kosten || {})) r.lager[id] = Math.min(LAGER_MAX, (r.lager[id] || 0) + n * anteil);
+      }
       z.bebaut[gid] = z.bebaut[gid].map(() => null);   // deine Gebäude dort sind zerstört
       uebernehmen(karte, z, E, themen, gid, [], "kiErobert");
       ev.push({ art: "verloren", gid, name: g.name });
@@ -327,7 +338,7 @@ function uebernahmen(karte, z, E, themen, ev) {
 function frost(karte, z, D, E, themen, s, ev) {
   const f = z.ki.frost, cfg = f.cfg;
   const lh = langhausGebiet(karte, z);
-  if (!lh) return;
+  if (!lh && !f.zug) return;   // ohne Langhaus keine neuen Überfälle – ein laufender zieht aber noch ab
   if (!f.zug) {
     f.naechste -= s;
     if (!f.gewarnt && f.naechste <= cfg.warnung_s) {

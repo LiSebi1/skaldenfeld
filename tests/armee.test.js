@@ -188,7 +188,7 @@ test("Verwundete heilen außerhalb des Kampfes auf eigenem Land", () => {
 
 test("Balance: Der Jarl ALLEIN verliert in jedem ⚔️-Gebiet, mit 8 Kriegern ist jedes zu schaffen", () => {
   const kampf = (gid, krieger) => {
-    const z = start(); const j = jarl(z);
+    const z = start(); const j = jarl(z); z.siedler = 0;   // nur Jarl und Krieger (kein Siedler-Aufgebot, wenn Wächter ins eigene Land nachsetzen)
     for (let i = 0; i < krieger; i++) einheitErzeugen(z, E, "krieger", { x: j.x, y: j.y });
     befehl(K, z, E, T, spielerEinheiten(z).map((u) => u.id), { art: "gebiet", gid });
     for (let t = 0; t < 150 && verteidiger(z, gid).length; t += 0.1) armeeTakt(K, z, D, E, T, 0.1);
@@ -402,16 +402,13 @@ test("Eroberung: Eroberer ziehen ab (oder fallen) → Zähler läuft zurück bis
 test("Eroberung durch den Rabenclan: 30 s ohne deine Leute; deine Einheit kommt → stoppt; Arbeit im Gebiet ruht", () => {
   const z = start();
   z.besitz.weidegrund = "spieler"; z.lager.nahrung = 500;
-  z.bebaut.weidegrund[1] = { typ: "holzfaeller", stufe: 1, bau: null, arbeiter: 1 };
-  z.siedler = 2;
+  z.bebaut.weidegrund[1] = { typ: "holzfaeller", stufe: 1, bau: null, arbeiter: 0 };
+  z.siedler = 0;   // keine Siedler, die sich per Aufgebot wehren (das prüfen eigene Tests)
   z.armee.einheiten = z.armee.einheiten.filter((u) => u.typ !== "jarl"); z.armee.jarlRueckkehr = 9999;
   const m = mitte("weidegrund");
   for (let i = 0; i < 2; i++) einheitErzeugen(z, E, "gegner_krieger", { x: m.x + i * 0.5, y: m.y }, { clan: "raben" });
   nurArmee(z, 1);
   gleich(z.eroberung.weidegrund?.von, "raben");
-  // Arbeit ruht, solange erobert wird
-  const h = z.lager.holz; takt(K, z, D, 5);
-  gleich(Math.round(h * 100), Math.round(z.lager.holz * 100), "Holzfäller ruht");
   // deine Einheit kommt ins Gebiet → Zähler steht
   const k = einheitErzeugen(z, E, "krieger", { x: m.x + 3, y: m.y });
   nurArmee(z, 0.2);
@@ -420,4 +417,62 @@ test("Eroberung durch den Rabenclan: 30 s ohne deine Leute; deine Einheit kommt 
   nurArmee(z, ERO);
   gleich(z.besitz.weidegrund, "gegner", "nach 30 s genommen (ohne KI: direkt)");
   gleich(z.bebaut.weidegrund[1], null, "dein Holzfäller zerstört");
+});
+
+test("Alarm: kommt ein Gegner in dein Gebiet, laufen ALLE deine Einheiten dort hin (auch weit weg) und danach zurück auf ihren Posten", () => {
+  const z = start(); z.siedler = 0;
+  const g = gebietNachId(K, "espenwald");
+  // zwei weit auseinanderliegende Felder im Espenwald suchen
+  const felder = [];
+  for (let i = 0; i < K.gebietVon.length; i++) if (K.gebietVon[i] === g.index && begehbar({ x: i % K.breite + 0.5, y: Math.floor(i / K.breite) + 0.5 })) felder.push({ x: i % K.breite + 0.5, y: Math.floor(i / K.breite) + 0.5 });
+  let a = felder[0], b = felder[0], best = 0;
+  for (const p of felder) for (const q of felder) { const d = Math.hypot(p.x - q.x, p.y - q.y); if (d > best) { best = d; a = p; b = q; } }
+  wahr(best > 8, "Gebiet groß genug: " + best.toFixed(1));
+  z.armee.einheiten = z.armee.einheiten.filter((u) => u.typ !== "jarl");
+  const k = einheitErzeugen(z, E, "krieger", a);
+  const f = einheitErzeugen(z, E, "frostkriecher", b, { clan: "wild" });   // schwächer als ein Krieger – er soll siegen und heimkehren
+  const ev = [];
+  for (let t = 0; t < 30 && f.lp > 0; t += 0.1) ev.push(...armeeTakt(K, z, D, E, T, 0.1));
+  wahr(ev.some((e) => e.art === "treffer" && e.vonId === k.id), "der Krieger kam " + best.toFixed(0) + " Felder weit und griff an");
+  wahr(k.posten && Math.hypot(k.posten.x - a.x, k.posten.y - a.y) < 0.6, "Posten gemerkt");
+  if (f.lp > 0) f.lp = 0;
+  for (let t = 0; t < 40 && k.posten; t += 0.1) armeeTakt(K, z, D, E, T, 0.1);
+  wahr(!k.posten && Math.hypot(k.x - a.x, k.y - a.y) < 1, "zurück auf dem Posten: " + Math.hypot(k.x - a.x, k.y - a.y).toFixed(1));
+});
+
+test("Aufgebot auch gegen Rabenkrieger (jeder Gegner in deinem Land), nicht aber gegen Wächter in ihrem Lager", () => {
+  const z = start(); z.armee.einheiten = z.armee.einheiten.filter((u) => u.typ !== "jarl");
+  const p = gebietNachId(K, "espenwald").bauplaetze[0];
+  einheitErzeugen(z, E, "gegner_krieger", { x: p.x + 3.5, y: p.y + 0.5 }, { clan: "raben" });
+  gleich(armeeTakt(K, z, D, E, T, 0.2).find((e) => e.art === "aufgebot")?.anzahl, z.siedler);
+  const z2 = start();
+  gleich(armeeTakt(K, z2, D, E, T, 2).filter((e) => e.art === "aufgebot").length, 0, "Wächter in ihren Lagern lösen nichts aus");
+});
+
+test("Grenzfrieden: ohne Befehl greift niemand über die Grenze an (Krieger an der Halle, Wächter am Lager) – Notwehr schon", () => {
+  const z = start(); z.siedler = 0;
+  z.armee.einheiten = z.armee.einheiten.filter((u) => u.typ !== "jarl" && u.heim !== "grauer_bruch");
+  const gE = gebietNachId(K, "espenwald").index, gB = gebietNachId(K, "grauer_bruch").index;
+  // ein Feld im Espenwald und eines im Grauen Bruch, ~2,5 Felder auseinander (in Sichtweite, nicht in Reichweite)
+  let paar = null;
+  for (let i = 0; i < K.gebietVon.length && !paar; i++) {
+    if (K.gebietVon[i] !== gE) continue;
+    const a = { x: i % K.breite + 0.5, y: Math.floor(i / K.breite) + 0.5 };
+    if (!begehbar(a)) continue;
+    for (const [dx, dy] of [[2, 1], [1, 2], [-2, 1], [2, -1], [-1, 2], [1, -2], [-2, -1], [-1, -2]]) {
+      const b = { x: a.x + dx, y: a.y + dy }, j = Math.floor(b.y) * K.breite + Math.floor(b.x);
+      if (K.gebietVon[j] === gB && begehbar(b)) { paar = [a, b]; break; }
+    }
+  }
+  wahr(paar, "Grenzstelle gefunden");
+  const k = einheitErzeugen(z, E, "krieger", paar[0]);
+  const w = einheitErzeugen(z, E, "frostkriecher", paar[1], { heim: "grauer_bruch", wache: { ...paar[1] }, clan: "wild", rolle: "garnison" });
+  const ev = [];
+  for (let t = 0; t < 8; t += 0.1) ev.push(...armeeTakt(K, z, D, E, T, 0.1));
+  gleich(ev.filter((e) => e.art === "treffer").length, 0, "kein Kampf über die Grenze");
+  // Betritt der Krieger das Lager-Gebiet, wird gekämpft
+  befehl(K, z, E, T, [k.id], { art: "gehen", x: paar[1].x, y: paar[1].y });
+  const ev2 = [];
+  for (let t = 0; t < 8; t += 0.1) ev2.push(...armeeTakt(K, z, D, E, T, 0.1));
+  wahr(ev2.some((e) => e.art === "treffer" && e.vonId === w.id), "Wächter verteidigt sein Lager");
 });

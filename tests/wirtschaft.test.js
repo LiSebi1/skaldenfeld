@@ -374,3 +374,15 @@ test("Nächster Bürger: Restzeit läuft, Gründe für Stillstand (Wohnplätze v
   z.lager.nahrung = 500; z.siedler = wohnplaetze(z, D);
   gleich(wachstumInfo(z, D).art, "voll");
 });
+
+test("Während um ein Gebiet gekämpft wird (Eroberungs-Zähler), ruht dort die Arbeit", () => {
+  const z = neueWirtschaft(K, M, D);
+  z.bebaut.espenwald[1] = { typ: "holzfaeller", stufe: 1, bau: null, arbeiter: 2 };
+  z.siedler = 4; z.lager.holz = 0;
+  takt(K, z, D, 10);
+  const h = z.lager.holz;
+  wahr(h > 0, "arbeitet normal");
+  z.eroberung = { espenwald: { von: "raben", t: 3 } };
+  takt(K, z, D, 10);
+  gleich(Math.round(z.lager.holz * 100), Math.round(h * 100), "ruht während der Eroberung");
+});

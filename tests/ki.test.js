@@ -41,7 +41,7 @@ const t0 = process.hrtime.bigint();
 const P = start((z) => { z.lager.holz = 100; baue(K, z, D, "weidegrund", 1, "hof", T); });   // passiv, mit Viehhof im Weidegrund
 const logP = lauf(P, 1800);
 const msP = Number(process.hrtime.bigint() - t0) / 1e6;
-const V = start(verteidigt);
+const V = start((z) => { verteidigt(z); z.ki.frost.naechste = 1e9; });   // nur der Rabenclan (Frost würde das unverteidigte Langhaus-Gebiet überrennen – eigener Test)
 const logV = lauf(V, 1800);
 
 test("Anlegen: Rabenclan mit Langhaus am Rabenfels, Frost-Überfälle geplant", () => {
@@ -88,24 +88,27 @@ test("Räumt die KI ein Wächter-Lager, gehört es ihr – du bekommst es nicht 
   gleich(fremdeWaechter.length, 0, "geschenkte Eroberungen: " + fremdeWaechter.map((e) => e.gid));
 });
 
-test("Frost-Überfall: Warnung 60 s vorher, erste Welle nach 8 min, jede Welle gleich groß; unverteidigt wird geplündert", () => {
+test("Frost-Überfall: Warnung 60 s vorher, erste Welle nach 8 min, jede Welle gleich groß; verteidigt wird abgewehrt", () => {
   const warn = logP.filter((e) => e.art === "frostWarnung"), los = logP.filter((e) => e.art === "frostAngriff");
   wahr(warn.length >= 3 && los.length >= 3);
   wahr(Math.abs(warn[0].t - 420) < 1 && Math.abs(los[0].t - 480) < 1, "Zeiten " + warn[0].t + "/" + los[0].t);
   wahr(los.every((w) => w.anzahl === los[0].anzahl), "Wellen werden nicht größer: " + los.map((w) => w.anzahl));
   wahr(logP.some((e) => e.art === "ueberfallAbgewehrt"), "der Jarl wehrt kleine Wellen ab");
-  wahr(logV.some((e) => e.art === "gepluendert") || logP.some((e) => e.art === "gepluendert"), "irgendwann wird geplündert");
+  // Plündern ohne Verteidigung: eigener Test „Ganz ohne Verteidigung …“
 });
 
-test("Plündern nimmt dir Holz/Nahrung, danach ziehen die Frostkriecher ab", () => {
+test("Ganz ohne Verteidigung: Frost plündert, überrennt nach 30 s dein Langhaus-Gebiet (Niederlage) und zieht ab", () => {
   // ohne jede Verteidigung (der Jarl ist unterwegs – hier: aus dem Spiel genommen)
   // (auch keine Siedler, die sich mit Werkzeug wehren könnten – siehe Aufgebot)
   const z = start((x) => { x.armee.einheiten = x.armee.einheiten.filter((u) => u.typ !== "jarl"); x.siedler = 0; x.lager.holz = 90; x.lager.nahrung = 300; });
   z.ki.frost.naechste = 5;
-  const log = lauf(z, 120);
+  const log = lauf(z, 150);
   const p = log.filter((e) => e.art === "gepluendert");
   wahr(p.length >= 1, "geplündert");
   wahr(z.lager.holz < 90, "Holz weniger: " + z.lager.holz);
+  const beginn = log.find((e) => e.art === "eroberungStart" && e.von === "wild"), weg = log.find((e) => e.art === "langhausVerloren");
+  wahr(beginn && weg && weg.von === "frost" && weg.t - beginn.t >= 29.9, "Langhaus-Gebiet nach 30 s überrannt");
+  gleich(z.besitz.espenwald, "neutral"); gleich(z.bebaut.espenwald[0], null, "Langhaus zerstört");
   wahr(log.some((e) => e.art === "frostAbzug"), "Abzug");
 });
 
@@ -174,7 +177,12 @@ test("Rabenclan bebaut auch eroberte/besetzte Gebiete (nicht nur die Startliste)
   const leer = meine.filter((g) => !P.ki.bebaut[g.id].some((b) => b && !b.bau)).map((g) => g.id);
   const kurz = new Set(logP.filter((e) => (e.art === "kiBesetzt" || e.art === "kiErobert" || e.art === "verloren") && e.t > 1500).map((e) => e.gid));
   gleich(leer.filter((gid) => !kurz.has(gid)), [], "Gebiete ohne fertiges Gebäude");
+  // zügig: jedes Gebiet, das er seit mind. 3 min hat, hat mind. 2 Gebäude (bzw. alle Plätze, wenn es weniger sind)
+  const seit = {};
+  for (const e of logP) if (["kiBesetzt", "kiErobert", "verloren"].includes(e.art)) seit[e.gid] = e.t;
+  for (const g of meine) if (seit[g.id] != null && seit[g.id] < 1800 - 180)
+    wahr(P.ki.bebaut[g.id].filter(Boolean).length >= Math.min(2, g.bauplaetze.length), g.id + ": " + P.ki.bebaut[g.id].filter(Boolean).length + " Gebäude");
   const plaetze = meine.reduce((n, g) => n + g.bauplaetze.length, 0), belegt = meine.reduce((n, g) => n + P.ki.bebaut[g.id].filter(Boolean).length, 0);
   wahr(belegt / plaetze >= 0.6, "Bauplätze belegt: " + belegt + "/" + plaetze);
-  wahr(lebend(P).filter((u) => u.clan === "raben").length <= 20, "Heer bleibt im Rahmen: " + lebend(P).filter((u) => u.clan === "raben").length);
+  wahr(lebend(P).filter((u) => u.clan === "raben" && u.typ === "gegner_krieger").length <= 16, "Heer bleibt im Rahmen (≤ 16): " + lebend(P).filter((u) => u.clan === "raben" && u.typ === "gegner_krieger").length);
 });

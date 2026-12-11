@@ -1,0 +1,128 @@
+{
+  "_hinweis": "Kampagne „Glut unter dem Frost“ (Etappe 5). Jede Mission spielt auf einer Karte (src/daten/karten/<karte>.json); aendern überschreibt Kartenwerte (besitz je Gebiet, ki, start, winter). Freigeschaltet in Mission k = basis + belohnung aller Missionen davor + neu (Wert = höchste erlaubte Stufe). ziele: alle müssen erfüllt sein (einmal erfüllt bleibt erfüllt). sterne_ruhm: Ruhm für 2 bzw. 3 Sterne (1 Stern = geschafft). Niederlage: dein Langhaus-Gebiet fällt.",
+  "basis": { "langhaus": 1, "haus": 1, "holzfaeller": 1, "jaeger": 1, "hof": 1, "fischer": 1, "getreidefarm": 1, "steinmetz": 1, "lager": 1, "kriegerhalle": 1 },
+  "faehigkeiten": [
+    { "id": "schlachtruf", "name": "Schlachtruf", "icon": "📯", "ruhm": 50, "text": "Deine Einheiten in 4 Feldern um den Jarl machen 15 s lang 30 % mehr Schaden.", "radius": 4, "dauer_s": 15, "staerke": 0.3, "abklingen_s": 90 },
+    { "id": "heilung", "name": "Heilung", "icon": "💚", "ruhm": 150, "text": "Deine Einheiten in 4 Feldern um den Jarl heilen 8 s lang (insgesamt die Hälfte ihrer Lebenspunkte).", "radius": 4, "dauer_s": 8, "staerke": 0.5, "abklingen_s": 120 }
+  ],
+  "ruhm_quellen": { "erobert": 15, "ueberfallAbgewehrt": 10, "gehalten": 5, "besiegt": { "frostkriecher": 1, "gegner_krieger": 2, "hoehlenwicht": 5, "fjordbestie": 10, "gegner_jarl": 25 } },
+  "heerfahrten": [
+    {
+      "id": "espenhain", "name": "Heerfahrt Espenhain", "untertitel": "Glut unter dem Frost – Erster Teil",
+      "missionen": [
+        {
+          "id": "m1_ankunft", "nr": 1, "titel": "Ankunft im Espenhain", "karte": "espenhain_tal",
+          "aendern": { "besitz": { "rabenfels": "gesperrt" }, "ki": { "frost": { "erste_s": 600 } } },
+          "neu": {},
+          "ziele": [
+            { "art": "buerger", "anzahl": 8, "text": "Lass dein Dorf auf 8 Bürger wachsen" },
+            { "art": "besitzen", "gebiet": "weidegrund", "text": "Besetze den Weidegrund" },
+            { "art": "besitzen", "gebiet": "grauer_bruch", "text": "Erobere den Grauen Bruch" }
+          ],
+          "sterne_ruhm": [30, 60],
+          "belohnung": { "langhaus": 2, "haus": 2, "steinmetz": 2, "holzfaeller": 2, "wachturm": 1, "kriegerhalle": 2, "mine": 1 },
+          "story": {
+            "vorher": [
+              "Im hohen Norden ist das Herdfeuer der Ahnen erloschen. Seit es kalt geworden ist, kriecht der Frost aus den Bergen – und mit ihm Wesen aus Eis.",
+              "Du führst deinen Clan nach Süden, ins Espenhain-Tal. Hier ist der Boden noch warm genug für eine neue Siedlung.",
+              "Baue ein Dorf, das den Winter übersteht. Und halte die Augen offen: Frostkriecher streifen durch die Steinbrüche."
+            ],
+            "nachher": [
+              "Das Dorf steht, die Feuer brennen. Im Grauen Bruch fanden deine Leute zwischen den Steinen grünliche Adern – Kupfer.",
+              "Die Alten sagen: Wer dem Frost trotzen will, braucht mehr als Holz und Stein. Er braucht eine Esse."
+            ]
+          }
+        },
+        {
+          "id": "m2_kupferhang", "nr": 2, "titel": "Erz am Kupferhang", "karte": "espenhain_tal",
+          "aendern": { "ki": { "raben": { "erster_angriff_s": 999999, "erweitern_ab_s": 600 } } },
+          "neu": { "mine": 2, "schmelze": 1, "schmiede": 1 },
+          "ziele": [
+            { "art": "besitzen", "gebiet": "kupferhang", "text": "Erobere den Kupferhang" },
+            { "art": "lager", "ware": "bronze", "menge": 10, "text": "Schmelze 10 Bronze" },
+            { "art": "ausruestung", "stufe": 1, "text": "Schmiede Bronze-Ausrüstung für deine Krieger" }
+          ],
+          "sterne_ruhm": [40, 80],
+          "belohnung": { "schmelze": 1, "schmiede": 1, "mine": 2, "jaeger": 2, "hof": 2, "lager": 2, "fischer": 2, "getreidefarm": 2 },
+          "story": {
+            "vorher": [
+              "Am Kupferhang liegen Kupfer und Zinn offen im Fels – doch eine Höhlenwichte haust dort und duldet niemanden.",
+              "Hinter dem Rabenfels rührt sich ein anderer Clan: die Raben unter Jarl Hrafnkel. Noch beobachten sie dich nur.",
+              "Erobere den Hang, baue eine Schmelze und eine Schmiede – Bronze macht deine Krieger stärker."
+            ],
+            "nachher": [
+              "Zum ersten Mal seit Monden glüht eine Esse im Tal. Deine Krieger tragen Bronze.",
+              "Doch der Rauch ist weit zu sehen. Hrafnkel weiß jetzt, dass es hier etwas zu holen gibt."
+            ]
+          }
+        },
+        {
+          "id": "m3_rabenfels", "nr": 3, "titel": "Der Rabenfels", "karte": "espenhain_tal",
+          "aendern": {},
+          "neu": { "wachturm": 2 },
+          "ziele": [
+            { "art": "besiegen", "typ": "gegner_jarl", "text": "Besiege Jarl Hrafnkel" },
+            { "art": "besitzen", "gebiet": "rabenfels", "text": "Erobere den Rabenfels" }
+          ],
+          "sterne_ruhm": [60, 120],
+          "belohnung": { "wachturm": 2, "steinmetz": 3, "langhaus": 3 },
+          "story": {
+            "vorher": [
+              "Die Raben greifen an. Hrafnkel will die Esse – und das Tal.",
+              "Halte deine Grenzen, baue Wachtürme und sammle ein Heer. Dann zieh hinauf zum Rabenfels.",
+              "Vergiss den Frost nicht: Er kümmert sich nicht darum, wer gegen wen kämpft."
+            ],
+            "nachher": [
+              "Der Rabenfels ist gefallen, Hrafnkel ist geschlagen – doch er entkommt in die Berge.",
+              "In seiner Halle findet ihr eine alte Karte: ein Pass nach Norden, und dahinter ein Tal, in dem die Erde glüht."
+            ]
+          }
+        },
+        {
+          "id": "m4_frostpass", "nr": 4, "titel": "Der Frostpass", "karte": "frostpass",
+          "aendern": { "winter": true },
+          "neu": { "schmelze": 2, "schmiede": 2 },
+          "ziele": [
+            { "art": "besitzen", "gebiet": "eisengrube", "text": "Erobere die Eisengrube" },
+            { "art": "ausruestung", "stufe": 2, "text": "Schmiede Eisen-Ausrüstung" },
+            { "art": "besiegen", "typ": "fjordbestie", "text": "Besiege das Frostherz (Fjordbestie)" }
+          ],
+          "sterne_ruhm": [60, 120],
+          "belohnung": { "schmelze": 2, "schmiede": 2, "haus": 3, "kriegerhalle": 2 },
+          "story": {
+            "vorher": [
+              "Der Pass nach Norden liegt im ewigen Winter. Die Felder geben wenig her, und der Frost greift öfter an als im Tal.",
+              "In der Eisengrube liegt Eisenerz – härter als Bronze. Im Norden schlägt das Frostherz, eine riesige Bestie aus Eis, die den Pass bewacht.",
+              "Hol dir das Eisen, schmiede damit neue Ausrüstung und zerschlage das Frostherz."
+            ],
+            "nachher": [
+              "Mit dem Frostherz bricht die Kälte am Pass. Der Weg nach Norden ist frei.",
+              "Am Horizont steigt Rauch auf: das Gluttal. Und auf den Hängen davor wehen schwarze Rabenbanner."
+            ]
+          }
+        },
+        {
+          "id": "m5_gluttal", "nr": 5, "titel": "Das Gluttal-Siegel", "karte": "gluttal",
+          "aendern": {},
+          "neu": {},
+          "ziele": [
+            { "art": "siegel", "gebiet": "glutspalte", "kosten": { "eisen": 20, "stein": 40 }, "ruhm": 100, "text": "Öffne das Siegel in der Glutspalte (20 Eisen, 40 Stein, ab 100 Ruhm)" }
+          ],
+          "sterne_ruhm": [140, 200],
+          "belohnung": {},
+          "story": {
+            "vorher": [
+              "Unter dem Gluttal schläft die Urglut – das Feuer, aus dem einst das Herdfeuer der Ahnen entzündet wurde. Ein uraltes Siegel verschließt die Glutspalte.",
+              "Hrafnkel hat sich in der Schwarzwacht verschanzt. Er will die Urglut für sich – und der Frost will sie auslöschen.",
+              "Sammle Ruhm, Eisen und Stein, kämpf dich zur Glutspalte durch und öffne das Siegel."
+            ],
+            "nachher": [
+              "Das Siegel bricht. Aus der Spalte steigt warmes Licht, und der Schnee auf den Hängen beginnt zu tauen.",
+              "Du trägst eine Glut der Urflamme zurück ins Espenhain. Das Herdfeuer brennt wieder – die erste Heerfahrt ist vollbracht."
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

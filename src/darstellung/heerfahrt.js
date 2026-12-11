@@ -10,6 +10,7 @@ import { standortTipp, platzKurzinfo } from "../logik/standort.js";
 import * as A from "../logik/armee.js";
 import * as KI from "../logik/ki.js";
 import { VERSION } from "../version.js";
+import { richteInstallierenEin } from "./installieren.js";
 
 function fehler(text) {
   if (window.__heerfahrtFehler) window.__heerfahrtFehler(text);
@@ -961,4 +962,6 @@ async function start() {
   document.body.dataset.status = "bereit";
 }
 
+// „📲 App“-Knopf (Web-App installieren) – unabhängig vom Spielstart
+try { richteInstallierenEin(document.getElementById("b-app"), (t) => { const b = document.getElementById("toasts"); if (b) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; b.appendChild(d); setTimeout(() => d.remove(), 4000); } }); } catch (_) { /* nie das Spiel blockieren */ }
 start().catch((e) => fehler(e?.message || String(e)));

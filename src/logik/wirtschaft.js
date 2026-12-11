@@ -70,6 +70,7 @@ export function neueWirtschaft(karte, mission, D) {
   z.lager = { holz: 0, stein: 0, nahrung: 0, silber: 0, ...(mission.start?.lager || {}) };
   z.siedler = mission.start?.siedler ?? 3;
   z.freigeschaltet = { ...(mission.freigeschaltet || {}) };
+  z.winter = !!mission.winter;   // Winter-Mission: Nahrungs-Gebäude liefern weniger (regeln.winter_nahrung_faktor)
   z.vorrat = {};
   for (const g of karte.gebiete) z.vorrat[g.id] = { ...g.ressourcen };
   for (const s of mission.start?.gebaeude || []) {
@@ -249,6 +250,8 @@ function bonusFaktor(karte, gid, ertragId) {
   return 1 + (b && typeof b[ertragId] === "number" ? b[ertragId] : 0);
 }
 // Was ein Gebäude gerade pro Minute schaffen würde (ohne Lagergrenze/Vorratsende)
+// Winter: Nahrung wächst und jagt sich schwerer (nur in Winter-Missionen)
+export function winterFaktor(z, D, ertrag) { return z.winter && ertrag === "nahrung" ? (D.regeln.winter_nahrung_faktor ?? 0.6) : 1; }
 function sollProMin(karte, z, D, gid, g) {
   const n = arbeiterDa(g);
   if (g.stufe < 1 || g.bau || g.abriss || !n) return null;
@@ -256,14 +259,14 @@ function sollProMin(karte, z, D, gid, g) {
   const d = gebaeudeDef(D, g.typ), s = stufeDef(D, g.typ, g.stufe);
   // Gebäude, die von ihrer Umgebung leben (Felder, Wasser): kein Vorrat, geht nie aus
   if (d.umgebung && s.rate) {
-    const ertrag = d.ertrag_umgebung || "nahrung", hunger = z.hunger ? D.regeln.hunger_faktor : 1;
+    const ertrag = d.ertrag_umgebung || "nahrung", hunger = (z.hunger ? D.regeln.hunger_faktor : 1) * winterFaktor(z, D, ertrag);
     return { quelle: null, ertrag, menge: n * s.rate * hunger * bonusFaktor(karte, gid, ertrag) * (1 + (g.lage || 0)), erschoepft: false };
   }
   if (!d.rohstoff || !s.rate) return null;
   const q = rohstoffQuelle(z, d, gid);
   if (!q || q.rest <= 0) return { quelle: q?.id || d.rohstoff[0], ertrag: d.ertrag?.[q?.id] || q?.id || d.rohstoff[0], menge: 0, erschoepft: true };
   const ertrag = d.ertrag?.[q.id] || q.id;
-  const hunger = z.hunger ? D.regeln.hunger_faktor : 1;
+  const hunger = (z.hunger ? D.regeln.hunger_faktor : 1) * winterFaktor(z, D, ertrag);
   return { quelle: q.id, ertrag, menge: n * s.rate * hunger * bonusFaktor(karte, gid, ertrag) * (1 + (g.lage || 0)), erschoepft: false };
 }
 

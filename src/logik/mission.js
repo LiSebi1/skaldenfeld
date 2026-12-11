@@ -1,0 +1,161 @@
+// Missionen, Kampagne und Ruhm (Etappe 5) – reine Logik, deterministisch, kennt keine Darstellung.
+//
+// Daten: src/daten/kampagne.json (= K). Eine Mission spielt auf einer Karte; mission.aendern überschreibt Kartenwerte.
+// Freigeschaltet in Mission k = K.basis + belohnung aller Missionen davor + mission.neu (Wert = höchste Stufe).
+//
+// Zustand im Spielstand (z.mission): { id, lh, erfuellt [bool je Ziel], ruhm, ruhmLog [{grund, n}], besiegt {typ: n}, ende: null | {art, grund} }
+// Kampagnen-Fortschritt (localStorage, eigener Schlüssel): { version, missionen {id: {sterne, ruhm}}, clanRuhm }
+//
+// missionTakt(...) wertet die Ereignisse aus Armee/KI aus (Ruhm, besiegte Gegner), prüft Ziele, Sieg und Niederlage
+// und liefert eigene Ereignisse: zielErfuellt, ruhm, sieg, niederlage.
+
+import { gebietNachId, grenztAnEigenes } from "./gebietskarte.js";
+
+export const KAMPAGNE_VERSION = 1;
+
+// ---------- Kampagne ----------
+export function alleMissionen(K) { return K.heerfahrten.flatMap((h) => h.missionen.map((m) => ({ ...m, heerfahrt: h.id }))); }
+export function missionNach(K, id) { return alleMissionen(K).find((m) => m.id === id) || null; }
+
+export function freigeschaltetFuer(K, id) {
+  const frei = { ...K.basis };
+  const hoch = (quelle) => { for (const [typ, st] of Object.entries(quelle || {})) frei[typ] = Math.max(frei[typ] || 0, st); };
+  for (const m of alleMissionen(K)) {
+    if (m.id === id) { hoch(m.neu); return frei; }
+    hoch(m.belohnung);
+  }
+  return frei;
+}
+
+// Kartendaten für eine Mission (Kopie; die Originaldaten bleiben unverändert)
+export function missionsKarte(K, id, kartenDef) {
+  const m = missionNach(K, id);
+  const def = JSON.parse(JSON.stringify(kartenDef));
+  if (!m) return def;
+  const a = m.aendern || {};
+  for (const g of def.gebiete) if (a.besitz?.[g.id]) g.besitz = a.besitz[g.id];
+  if (a.ki) def.ki = { raben: { ...(def.ki?.raben || {}), ...(a.ki.raben || {}) }, frost: { ...(def.ki?.frost || {}), ...(a.ki.frost || {}) } };
+  if (a.start) def.start = { ...def.start, ...a.start };
+  if (a.winter != null) def.winter = !!a.winter;
+  def.freigeschaltet = freigeschaltetFuer(K, id);
+  def.mission = id;
+  return def;
+}
+
+export function neueKampagne() { return { version: KAMPAGNE_VERSION, missionen: {}, clanRuhm: 0 }; }
+export function kampagneLaden(text) {
+  try { const k = JSON.parse(text); return k && k.version === KAMPAGNE_VERSION ? { missionen: {}, clanRuhm: 0, ...k } : neueKampagne(); } catch { return neueKampagne(); }
+}
+// Offen = erste Mission oder die vorherige ist geschafft
+export function missionOffen(K, kamp, id) {
+  const liste = alleMissionen(K), i = liste.findIndex((m) => m.id === id);
+  return i === 0 || (i > 0 && !!kamp.missionen[liste[i - 1].id]);
+}
+export function sterne(m, ruhm) { const [a, b] = m.sterne_ruhm || [Infinity, Infinity]; return ruhm >= b ? 3 : ruhm >= a ? 2 : 1; }
+// Sieg eintragen: beste Sterne merken; Clan-Ruhm wächst nur um die VERBESSERUNG (kein Ruhm-Sammeln durch Wiederholen)
+export function missionAbschliessen(K, kamp, id, ruhm) {
+  const m = missionNach(K, id), alt = kamp.missionen[id] || { sterne: 0, ruhm: 0 };
+  const r = Math.max(0, Math.round(ruhm));
+  kamp.clanRuhm += Math.max(0, r - alt.ruhm);
+  kamp.missionen[id] = { sterne: Math.max(alt.sterne, sterne(m, r)), ruhm: Math.max(alt.ruhm, r) };
+  return kamp.missionen[id];
+}
+export function faehigkeitenFrei(K, kamp) { return (K.faehigkeiten || []).filter((f) => (kamp?.clanRuhm || 0) >= f.ruhm).map((f) => f.id); }
+
+// ---------- Mission im Spiel ----------
+export function missionAnlegen(karte, z, K, id, kamp) {
+  if (z.mission && z.mission.id === id) return z.mission;
+  const m = missionNach(K, id);
+  const lh = karte.gebiete.find((g) => (z.bebaut[g.id] || []).some((b) => b?.typ === "langhaus"))?.id || null;
+  z.mission = { id, lh, erfuellt: (m?.ziele || []).map(() => false), ruhm: 0, ruhmLog: [], besiegt: {}, ende: null,
+    faehigkeiten: faehigkeitenFrei(K, kamp) };
+  return z.mission;
+}
+
+export function zielStatus(karte, z, ziel) {
+  const mz = z.mission || {};
+  switch (ziel.art) {
+    case "buerger": return { ok: (z.siedler || 0) >= ziel.anzahl, stand: Math.min(z.siedler || 0, ziel.anzahl) + "/" + ziel.anzahl };
+    case "besitzen": return { ok: z.besitz[ziel.gebiet] === "spieler", stand: z.besitz[ziel.gebiet] === "spieler" ? "✓" : "" };
+    case "gebaeude": {
+      let n = 0;
+      for (const g of karte.gebiete) for (const b of z.bebaut[g.id] || []) if (b && b.typ === ziel.typ && b.stufe >= (ziel.stufe || 1) && !b.bau) n++;
+      return { ok: n >= (ziel.anzahl || 1), stand: Math.min(n, ziel.anzahl || 1) + "/" + (ziel.anzahl || 1) };
+    }
+    case "lager": { const n = Math.floor(z.lager[ziel.ware] || 0); return { ok: n >= ziel.menge, stand: Math.min(n, ziel.menge) + "/" + ziel.menge }; }
+    case "ausruestung": return { ok: (z.armee?.ausruestung || 0) >= ziel.stufe, stand: "" };
+    case "besiegen": { const n = mz.besiegt?.[ziel.typ] || 0; return { ok: n >= (ziel.anzahl || 1), stand: "" }; }
+    case "siegel": return { ok: z.besitz[ziel.gebiet] === "spieler", stand: Math.floor(mz.ruhm || 0) + "/" + ziel.ruhm + " Ruhm" };
+    case "ueberleben": { const t = Math.floor(z.zeit || 0); return { ok: t >= ziel.sekunden, stand: Math.min(t, ziel.sekunden) + "/" + ziel.sekunden + " s" }; }
+    default: return { ok: false, stand: "?" };
+  }
+}
+
+function ruhmDazu(z, n, grund, aus) {
+  if (!n) return;
+  z.mission.ruhm += n;
+  const l = z.mission.ruhmLog;
+  const letzt = l[l.length - 1];
+  if (letzt && letzt.grund === grund) letzt.n += n; else l.push({ grund, n });
+  if (l.length > 30) l.shift();
+  aus.push({ art: "ruhm", n, grund, gesamt: z.mission.ruhm });
+}
+
+// Ein Takt der Mission: ev = Ereignisse aus armeeTakt/kiTakt dieses Takts; dt = Spielsekunden
+export function missionTakt(karte, z, K, ev, dt) {
+  const aus = [];
+  const mz = z.mission;
+  if (!mz || mz.ende) return aus;
+  const m = missionNach(K, mz.id);
+  const Q = K.ruhm_quellen || {};
+  // Ruhm aus Ereignissen
+  for (const e of ev || []) {
+    if (e.art === "erobert") ruhmDazu(z, Q.erobert || 0, "Gebiet erobert", aus);
+    else if (e.art === "ueberfallAbgewehrt") ruhmDazu(z, Q.ueberfallAbgewehrt || 0, "Überfall abgewehrt", aus);
+    else if (e.art === "eroberungAbgebrochen" && e.von !== "spieler" && z.besitz[e.gid] === "spieler") ruhmDazu(z, Q.gehalten || 0, "Gebiet gehalten", aus);
+    else if (e.art === "tot" && e.seite === "gegner") {
+      mz.besiegt[e.typ] = (mz.besiegt[e.typ] || 0) + 1;
+      ruhmDazu(z, Q.besiegt?.[e.typ] || 0, "Gegner besiegt", aus);
+    }
+  }
+  // Hain der Ahnen & Co.: Ruhm je Minute für Gebiete mit bonus.ruhm
+  for (const g of karte.gebiete) if (z.besitz[g.id] === "spieler" && g.bonus?.ruhm) {
+    mz._hain = (mz._hain || 0) + (g.bonus.ruhm / 60) * dt;
+  }
+  if (mz._hain >= 1) { const n = Math.floor(mz._hain); mz._hain -= n; ruhmDazu(z, n, "Hain der Ahnen", aus); }
+  // Ziele (einmal erfüllt bleibt erfüllt)
+  (m?.ziele || []).forEach((ziel, i) => {
+    if (mz.erfuellt[i]) return;
+    if (zielStatus(karte, z, ziel).ok) { mz.erfuellt[i] = true; aus.push({ art: "zielErfuellt", i, text: ziel.text }); }
+  });
+  // Niederlage: Langhaus-Gebiet verloren
+  if (mz.lh && z.besitz[mz.lh] !== "spieler") {
+    mz.ende = { art: "niederlage", grund: z.verloren?.von === "frost" ? "Der Frost hat dein Langhaus-Gebiet überrannt." : "Der Rabenclan hat dein Langhaus-Gebiet erobert." };
+    aus.push({ art: "niederlage", grund: mz.ende.grund });
+    return aus;
+  }
+  if (m && mz.erfuellt.length && mz.erfuellt.every(Boolean)) {
+    mz.ende = { art: "sieg", sterne: sterne(m, mz.ruhm), ruhm: Math.round(mz.ruhm) };
+    aus.push({ art: "sieg", sterne: mz.ende.sterne, ruhm: mz.ende.ruhm });
+  }
+  return aus;
+}
+
+// ---------- Siegel (Mission 5) ----------
+export function kannSiegelOeffnen(karte, z, ziel) {
+  const g = gebietNachId(karte, ziel.gebiet);
+  if (!g) return { ok: false, grund: "Kein Siegel" };
+  if (z.besitz[ziel.gebiet] === "spieler") return { ok: false, grund: "Schon geöffnet" };
+  if (!grenztAnEigenes(karte, z, ziel.gebiet)) return { ok: false, grund: "Erobere zuerst ein Gebiet direkt am Siegel" };
+  if ((z.mission?.ruhm || 0) < (ziel.ruhm || 0)) return { ok: false, grund: "Zu wenig Ruhm (" + Math.floor(z.mission?.ruhm || 0) + "/" + ziel.ruhm + ")" };
+  const fehlt = Object.entries(ziel.kosten || {}).filter(([id, n]) => (z.lager[id] || 0) + 1e-9 < n);
+  if (fehlt.length) return { ok: false, grund: "Es fehlen: " + fehlt.map(([id, n]) => Math.ceil(n - (z.lager[id] || 0)) + " " + id).join(", "), fehlt: Object.fromEntries(fehlt) };
+  return { ok: true };
+}
+export function siegelOeffnen(karte, z, ziel) {
+  const p = kannSiegelOeffnen(karte, z, ziel);
+  if (!p.ok) return p;
+  for (const [id, n] of Object.entries(ziel.kosten || {})) z.lager[id] = (z.lager[id] || 0) - n;
+  z.besitz[ziel.gebiet] = "spieler";
+  return { ok: true };
+}

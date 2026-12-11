@@ -26,6 +26,7 @@ await import("./standort.test.js");
 await import("./vorkommen.test.js");
 await import("./armee.test.js");
 await import("./ki.test.js");
+await import("./mission.test.js");
 await import("./version.test.js");
 
 bericht();

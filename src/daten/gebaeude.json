@@ -56,6 +56,7 @@
     "wachstum_s": 30,
     "wachstum_nahrung_min": 10,
     "hunger_faktor": 0.5,
+    "winter_nahrung_faktor": 0.6,
     "nachwachsend_prozent_min": 2,
     "nachwachsend": ["holz", "nahrung", "fisch"],
     "ohne_lagergrenze": ["nahrung", "silber"],

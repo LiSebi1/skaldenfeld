@@ -157,7 +157,7 @@ export function befehlFuer(karte, z, E, themen, auswahl, ziel) {
     const opfer = a.einheiten.find((u) => u.id === ziel.id && fraktion(u) !== fraktion(auswahl[0]));
     if (!opfer) return 0;
     // Wer einen Lager-Verteidiger angreift, greift das Lager an: gid merken → danach die übrigen Verteidiger
-    for (const u of auswahl) { u.ziel = { art: "angriff", id: ziel.id, gid: opfer.heim }; u.pfad = []; u.pfadAlter = 99; }
+    for (const u of auswahl) { u.ziel = { art: "angriff", id: ziel.id, gid: opfer.heim }; u.pfad = []; u.pfadAlter = 99; u.posten = null; }
     return auswahl.length;
   }
   let mx = ziel.x, my = ziel.y;
@@ -168,7 +168,7 @@ export function befehlFuer(karte, z, E, themen, auswahl, ziel) {
     let px = mx, py = my;
     if (i > 0) { const ring = 1 + Math.floor((i - 1) / 6), k = (i - 1) % 6, w = (k / 6) * Math.PI * 2 + ring * 0.5; px += Math.cos(w) * ring * 0.75; py += Math.sin(w) * ring * 0.75; }
     const t = naechsteBegehbare(karte.breite, karte.hoehe, ok, px, py, 3) || { x: mx, y: my };
-    u.ziel = { art: ziel.art, x: t.x, y: t.y, gid: ziel.gid };
+    u.ziel = { art: ziel.art, x: t.x, y: t.y, gid: ziel.gid }; u.posten = null;
     u.pfad = marschPfad(karte, z, ok, u, t, 3000) || [];
     u.pfadAlter = 0;
   });
@@ -288,16 +288,37 @@ function schritt(karte, z, D, E, themen, s, ev) {
         const dd = dist(u, v);
         // Wächter verteidigen ihr Lager GEMEINSAM: jeder Eindringling im Lagerbereich (Leine) wird angegriffen,
         // nicht nur, wer in der eigenen Sichtweite steht – sonst ließen sie sich einzeln besiegen.
-        if (u.wache) { if (dist(lagerMitte(u), v) > R.leine) continue; }
-        else if (dd > (d.stationaer ? d.reichweite + 0.35 : d.sicht)) {
-          // Alarm: eigene Einheiten ohne Befehl verteidigen dein Land – Eindringlinge in einem eigenen Gebiet
-          // werden bis 7 Felder Entfernung angegriffen (sonst sähe der Jarl am Langhaus beim Plündern zu)
-          const gi = karte.gebietVon[Math.floor(v.y) * karte.breite + Math.floor(v.x)];
-          if (!(u.seite === "spieler" && !u.ziel && !d.stationaer && dd <= 7 && gi >= 0 && z.besitz[karte.gebiete[gi].id] === "spieler")) continue;
-        }
+        // Grenzfrieden: Wer keinen Befehl hat, verteidigt nur sein EIGENES Land und greift niemanden jenseits der
+        // Grenze an (sonst ginge an der Grenze sofort der Kampf los, z. B. neue Krieger an der Kriegerhalle).
+        // Notwehr geht immer: Gegner direkt daneben, oder man wurde gerade getroffen (dann bis Sichtweite).
+        const gi = karte.gebietVon[Math.floor(v.y) * karte.breite + Math.floor(v.x)];
+        const notwehr = dd <= d.reichweite + 0.35 || (a.zeit - u.getroffen < 3 && dd <= d.sicht);
+        if (u.wache) {
+          // Wächter/Besatzung verteidigen ihr Lager GEMEINSAM (jeder Eindringling in der Leine, nicht nur in Sichtweite –
+          // sonst ließen sie sich einzeln besiegen), aber nur in ihrem eigenen Gebiet
+          if (dist(lagerMitte(u), v) > R.leine) continue;
+          if (!notwehr && (gi < 0 || karte.gebiete[gi].id !== u.heim)) continue;
+        } else if (d.stationaer) {
+          // Wachturm: nur Gegner in Reichweite, die in DEINEM Land stehen (oder direkt am Turm)
+          if (dd > d.reichweite + 0.35 || !(gi >= 0 && z.besitz[karte.gebiete[gi].id] === "spieler")) continue;
+        } else if (!u.ziel) {
+          const landVon = fraktion(u) === "spieler" ? "spieler" : fraktion(u) === "raben" ? "gegner" : null;
+          // eigenes Land – oder ein Gebiet, das man gerade erobert (dort verteidigt man den Zähler)
+          const imLand = gi >= 0 && landVon && (z.besitz[karte.gebiete[gi].id] === landVon || z.eroberung?.[karte.gebiete[gi].id]?.von === fraktion(u));
+          if (!notwehr) {
+            if (!imLand) continue;
+            // Alarm: deine Einheiten ohne Befehl verteidigen dein Land – Eindringlinge werden angegriffen von ALLEN
+            // im selben Gebiet (Krieger, Bogenschützen, Jarl – egal wie weit) und bis 7 Felder aus dem Nachbargebiet
+            const selbesGebiet = gi === karte.gebietVon[Math.floor(u.y) * karte.breite + Math.floor(u.x)];
+            if (u.seite === "spieler" ? !(dd <= 7 || selbesGebiet) : dd > d.sicht) continue;
+          }
+        } else if (dd > d.sicht) continue;   // Gebiets-Angriff (dein Befehl): alles in Sichtweite
         if (dd < bd) { bd = dd; best = v; }
       }
       feind = best;
+      // Eigene Einheit ohne Befehl zieht in den Kampf: Posten merken – danach kehrt sie dorthin zurück
+      // (bleibt nicht irgendwo stehen und „erobert“ dabei womöglich versehentlich ein Nachbargebiet)
+      if (feind && u.seite === "spieler" && !u.ziel && !d.stationaer && !istLandwehr(u) && !u.posten) u.posten = { x: u.x, y: u.y };
       // Gebiets-Angriff: auch Verteidiger dieses Gebiets außerhalb der Sichtweite angreifen
       if (!feind && u.ziel?.art === "gebiet" && u.ziel.gid) {
         let bd2 = Infinity;
@@ -313,7 +334,8 @@ function schritt(karte, z, D, E, themen, s, ev) {
         u.blick = feind.x - feind.y - (u.x - u.y) >= 0 ? "rechts" : "links";
         u.cd -= s;
         if (u.cd <= 0) {
-          const schaden = Math.max(1, d.angriff - (einheitDef(E, feind.typ).ruestung || 0));
+          const grund = Math.max(1, d.angriff - (einheitDef(E, feind.typ).ruestung || 0));
+          const schaden = u.schlachtruf && u.schlachtruf.bis > a.zeit ? Math.round(grund * (1 + u.schlachtruf.staerke) * 10) / 10 : grund;   // Jarl-Schlachtruf
           feind.lp -= schaden; feind.getroffen = a.zeit; feind.imKampf = a.zeit;
           u.cd = d.takt;
           const fern = d.reichweite > 1.5;
@@ -340,6 +362,8 @@ function schritt(karte, z, D, E, themen, s, ev) {
           }
           u.pose = "stehen";
         }
+      } else if (u.posten && !u.ziel && u.seite === "spieler") {   // nach dem Alarm zurück auf den Posten
+        if (laufeZu(karte, themen, z, u, u.posten, s, d.tempo, true) || dist(u, u.posten) < 0.3) { u.posten = null; u.pose = "stehen"; u.pfad = []; }
       } else if (!d.stationaer && streifGebiet(z, u)) {
         const gid = streifGebiet(z, u);
         streifen(karte, themen, z, u, s, d.tempo, gid, u.wache && u.heim === gid ? lagerMitte(u) : gebietMitte(karte, gid));
@@ -347,6 +371,8 @@ function schritt(karte, z, D, E, themen, s, ev) {
         laufeZu(karte, themen, z, u, u.wache, s, d.tempo);
       } else { u.pose = "stehen"; u.pfad = []; }
     }
+    // Jarl-Heilung: wirkt auch im Kampf, über die Dauer verteilt
+    if (u.heilen && u.heilen.bis > a.zeit) u.lp = Math.min(d.lp, u.lp + u.heilen.rate * s);
     // Heilen außerhalb des Kampfes
     if (a.zeit - u.imKampf > R.kampfpause_s) {
       const gi = karte.gebietVon[Math.floor(u.y) * karte.breite + Math.floor(u.x)];
@@ -404,7 +430,8 @@ function schritt(karte, z, D, E, themen, s, ev) {
 // Rabenclan: grenzt an sein Land, nicht dein Langhaus-Gebiet, neutral nur Wächtergebiete (Güter kauft er).
 // Zustand: z.eroberung[gid] = { von: "spieler" | "raben", t, pause?, zurueck? }
 export const erobernDauer = (E) => E.regeln?.erobern_s ?? 30;
-function istEroberer(u) { return u.lp > 0 && !istTurm(u) && !istLandwehr(u) && (fraktion(u) === "spieler" || fraktion(u) === "raben"); }
+// Eroberer: deine Einheiten (ohne Türme/Aufgebot), der Rabenclan, und Frost-Überfälle (nur fürs Langhaus-Gebiet)
+function istEroberer(u) { return u.lp > 0 && !istTurm(u) && !istLandwehr(u) && (fraktion(u) === "spieler" || fraktion(u) === "raben" || u.rolle === "ueberfall"); }
 function eroberbar(karte, z, gid, F) {
   const g = gebietNachId(karte, gid), b = z.besitz[gid], e = g.eroberung;
   if (b === "gesperrt" || e?.art === "story" || verteidiger(z, gid).length) return false;
@@ -412,7 +439,10 @@ function eroberbar(karte, z, gid, F) {
     if (b === "spieler" || (b === "neutral" && !(e && (e.art === "waechter" || e.art === "angriff")))) return false;
     return grenztAnEigenes(karte, z, gid);
   }
-  if (b === "gegner" || gid === langhausGebietId(karte, z)) return false;
+  const lh = gid === langhausGebietId(karte, z);
+  if (F === "wild") return lh && b === "spieler";   // Frost-Überfall kann dein Langhaus-Gebiet überrennen (Niederlage)
+  if (b === "gegner") return false;
+  if (lh) return b === "spieler";   // Rabenclan: auch dein Langhaus-Gebiet (Niederlage)
   if (b === "neutral" && !(e && e.art === "waechter")) return false;
   return g.nachbarn.some((nb) => z.besitz[nb] === "gegner");
 }
@@ -434,10 +464,10 @@ function eroberungTakt(karte, z, E, s, ev) {
   for (const g of karte.gebiete) {
     const m = da.get(g.id) || { ero: {}, alle: {} };
     let e = ero[g.id];
-    if (e && z.besitz[g.id] === (e.von === "spieler" ? "spieler" : "gegner")) { delete ero[g.id]; e = null; }
+    if (e && (z.besitz[g.id] === (e.von === "spieler" ? "spieler" : "gegner") || (e.von === "wild" && z.besitz[g.id] !== "spieler"))) { delete ero[g.id]; e = null; }
     if (!e) {
       if (z.ki?.uebernahmen?.includes(g.id)) continue;   // gerade gewonnen, die KI übernimmt im nächsten Takt
-      for (const F of ["spieler", "raben"]) if (m.ero[F] && !feindeFuer(m, F) && eroberbar(karte, z, g.id, F)) {
+      for (const F of ["spieler", "raben", "wild"]) if (m.ero[F] && !feindeFuer(m, F) && eroberbar(karte, z, g.id, F)) {
         ero[g.id] = { von: F, t: 0 };
         ev.push({ art: "eroberungStart", gid: g.id, name: name(g.id), von: F, dauer });
         break;
@@ -462,6 +492,13 @@ function eroberungFertig(karte, z, g, von, ev) {
     ev.push({ art: "erobert", gid: g.id, name: g.name });
     return;
   }
+  const lh = z.besitz[g.id] === "spieler" && (z.bebaut[g.id] || []).some((b) => b?.typ === "langhaus");
+  if (lh) { z.verloren = { von: von === "wild" ? "frost" : "raben", gid: g.id }; ev.push({ art: "langhausVerloren", gid: g.id, name: g.name, von: z.verloren.von }); }
+  if (von === "wild") {   // Frost besetzt nicht – das Gebiet ist verwüstet: Gebäude zerstört, niemandes Land
+    z.bebaut[g.id] = z.bebaut[g.id].map(() => null); z.besitz[g.id] = "neutral";
+    ev.push({ art: "eroberungFertig", gid: g.id, name: g.name, von });
+    return;
+  }
   // Rabenclan: die eigentliche Übernahme (Besatzung, deine Gebäude zerstört, Meldung) macht ki.js
   if (z.ki) (z.ki.uebernahmen || (z.ki.uebernahmen = [])).push(g.id);
   else { if (z.besitz[g.id] === "spieler") z.bebaut[g.id] = z.bebaut[g.id].map(() => null); z.besitz[g.id] = "gegner"; }
@@ -480,6 +517,23 @@ function nachDemZiel(karte, z, themen, u, nochVerteidiger) {
   const p = naechsteBegehbare(karte.breite, karte.hoehe, begehbarFn(karte, themen, z), m.x, m.y, 4) || m;
   u.pfad = []; u.pfadAlter = 99;
   return { art: "gehen", x: p.x + (hash2(u.id, 1, 9) - 0.5) * 1.2, y: p.y + (hash2(u.id, 2, 9) - 0.5) * 1.2, gid };
+}
+
+// ---------- Jarl-Fähigkeiten (Etappe 5, freigeschaltet über Clan-Ruhm) ----------
+// f = Eintrag aus kampagne.json „faehigkeiten“ ({ id, radius, dauer_s, staerke, abklingen_s }).
+// Abklingzeit in z.armee.faehig[id] (Armee-Zeit, ab der sie wieder bereit ist).
+export function faehigkeitRestS(z, f) { const a = z.armee; return Math.max(0, (a?.faehig?.[f.id] ?? 0) - (a?.zeit || 0)); }
+export function faehigkeitNutzen(z, E, f) {
+  const a = z.armee, j = a?.einheiten.find((u) => u.typ === "jarl" && u.lp > 0);
+  if (!j) return { ok: false, grund: "Der Jarl ist nicht auf dem Feld" };
+  if (faehigkeitRestS(z, f) > 0) return { ok: false, grund: "Noch nicht wieder bereit (" + Math.ceil(faehigkeitRestS(z, f)) + " s)" };
+  (a.faehig || (a.faehig = {}))[f.id] = a.zeit + f.abklingen_s;
+  const wer = a.einheiten.filter((u) => u.seite === "spieler" && !istTurm(u) && u.lp > 0 && dist(u, j) <= f.radius);
+  for (const u of wer) {
+    if (f.id === "schlachtruf") u.schlachtruf = { bis: a.zeit + f.dauer_s, staerke: f.staerke };
+    else if (f.id === "heilung") u.heilen = { bis: a.zeit + f.dauer_s, rate: ((einheitDef(E, u.typ)?.lp || 50) * f.staerke) / f.dauer_s };
+  }
+  return { ok: true, anzahl: wer.length, x: j.x, y: j.y };
 }
 
 // ---------- Aufgebot: Siedler wehren Frost-Überfälle ab ----------
@@ -505,7 +559,8 @@ function aufgebotTakt(karte, z, E, themen, s, ev) {
   const st = a.aufgebot || (a.aufgebot = { gerufen: {}, ruhe: 0 });
   if (a.rueckkehr?.length) a.rueckkehr = a.rueckkehr.filter((p) => a.zeit - p.zeit < 10);
   const eigen = (u) => { const g = gebietIdVon(karte, u); return g && z.besitz[g] === "spieler" ? g : null; };
-  const raeuber = a.einheiten.filter((u) => u.lp > 0 && u.rolle === "ueberfall" && eigen(u));
+  // jeder Gegner in deinem Land löst das Aufgebot aus (Frost-Überfall, Rabenkrieger …), nicht aber Türme
+  const raeuber = a.einheiten.filter((u) => u.lp > 0 && u.seite !== "spieler" && !istTurm(u) && eigen(u));
   let lw = a.einheiten.filter((u) => istLandwehr(u) && u.lp > 0);
   if (raeuber.length) {
     st.ruhe = 0;

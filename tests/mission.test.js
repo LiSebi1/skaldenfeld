@@ -1,0 +1,150 @@
+import { readFileSync } from "node:fs";
+import { test, gleich, wahr } from "./pruef.js";
+import { erzeugeKarte, gebietNachId } from "../src/logik/gebietskarte.js";
+import { neueWirtschaft, takt, winterFaktor } from "../src/logik/wirtschaft.js";
+import { armeeAnlegen, armeeTakt, einheitErzeugen, faehigkeitNutzen, faehigkeitRestS, lebend } from "../src/logik/armee.js";
+import { kiAnlegen } from "../src/logik/ki.js";
+import * as MI from "../src/logik/mission.js";
+
+const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
+const K = lies("../src/daten/kampagne.json");
+const T = lies("../src/daten/gebietsthemen.json");
+const D = lies("../src/daten/gebaeude.json");
+const E = lies("../src/daten/einheiten.json");
+const roh = (id) => lies("../src/daten/karten/" + id + ".json");
+
+function missionStart(id, kamp = MI.neueKampagne()) {
+  const m = MI.missionNach(K, id), def = MI.missionsKarte(K, id, roh(m.karte)), karte = erzeugeKarte(def, T);
+  const z = neueWirtschaft(karte, def, D);
+  armeeAnlegen(karte, z, E, T); kiAnlegen(karte, z, D, E, T, def);
+  MI.missionAnlegen(karte, z, K, id, kamp);
+  return { m, def, karte, z };
+}
+
+console.log("Missionen & Kampagne (Etappe 5):");
+
+test("Kampagne: 5 Missionen, jede mit Karte, Zielen, Story; Karten gibt es", () => {
+  const ms = MI.alleMissionen(K);
+  gleich(ms.length, 5);
+  for (const m of ms) {
+    wahr(m.ziele.length >= 1 && m.story.vorher.length && m.story.nachher.length, m.id);
+    const def = roh(m.karte);
+    for (const g of Object.keys(m.aendern?.besitz || {})) wahr(def.gebiete.some((x) => x.id === g), m.id + ": Gebiet " + g);
+    for (const z of m.ziele) if (z.gebiet) wahr(def.gebiete.some((x) => x.id === z.gebiet), m.id + ": Zielgebiet " + z.gebiet);
+    for (const z of m.ziele) if (z.typ) wahr(!!E.einheiten[z.typ], m.id + ": Gegner " + z.typ);
+  }
+});
+
+test("Freischaltungen wachsen von Mission zu Mission (Basis + Belohnungen davor + neu)", () => {
+  const f1 = MI.freigeschaltetFuer(K, "m1_ankunft"), f2 = MI.freigeschaltetFuer(K, "m2_kupferhang"), f4 = MI.freigeschaltetFuer(K, "m4_frostpass");
+  gleich(f1.langhaus, 1); gleich(f1.wachturm || 0, 0); gleich(f1.mine || 0, 0);
+  gleich(f2.langhaus, 2, "Belohnung aus Mission 1"); gleich(f2.wachturm, 1); gleich(f2.schmelze, 1, "neu in Mission 2"); gleich(f2.mine, 2);
+  gleich(f4.schmelze, 2, "Eisen erst ab Mission 4"); gleich(f4.wachturm, 2);
+});
+
+test("Missionskarte: Mission 1 sperrt den Rabenfels (keine Raben-KI), Frost später; Mission 4 Winter", () => {
+  const a = missionStart("m1_ankunft");
+  gleich(a.z.besitz.rabenfels, "gesperrt");
+  gleich(a.z.ki.raben.aktiv, false);
+  gleich(Math.round(a.z.ki.frost.naechste), 600);
+  gleich(a.z.freigeschaltet.wachturm || 0, 0);
+  const b = missionStart("m4_frostpass");
+  wahr(b.z.winter, "Winter");
+  gleich(winterFaktor(b.z, D, "nahrung"), 0.6); gleich(winterFaktor(b.z, D, "holz"), 1);
+  gleich(roh("espenhain_tal").gebiete.find((g) => g.id === "rabenfels").besitz, "gegner", "Original unverändert");
+});
+
+test("Ziele werden erfüllt (und bleiben es), dann Sieg mit Sternen nach Ruhm", () => {
+  const { karte, z } = missionStart("m1_ankunft");
+  let aus = MI.missionTakt(karte, z, K, [], 1);
+  gleich(aus.filter((e) => e.art === "zielErfuellt").length, 0);
+  z.besitz.weidegrund = "spieler";
+  aus = MI.missionTakt(karte, z, K, [], 1);
+  gleich(aus.find((e) => e.art === "zielErfuellt")?.i, 1);
+  z.besitz.weidegrund = "neutral";   // verloren – bleibt trotzdem erfüllt
+  MI.missionTakt(karte, z, K, [], 1);
+  gleich(z.mission.erfuellt[1], true);
+  // Ruhm aus Ereignissen
+  MI.missionTakt(karte, z, K, [{ art: "erobert", gid: "grauer_bruch" }, { art: "tot", seite: "gegner", typ: "frostkriecher" }, { art: "tot", seite: "gegner", typ: "hoehlenwicht" }, { art: "tot", seite: "spieler", typ: "krieger" }], 1);
+  gleich(z.mission.ruhm, 15 + 1 + 5);
+  gleich(z.mission.besiegt.frostkriecher, 1);
+  z.siedler = 8; z.besitz.grauer_bruch = "spieler";
+  aus = MI.missionTakt(karte, z, K, [], 1);
+  const s = aus.find((e) => e.art === "sieg");
+  wahr(s, "Sieg");
+  gleich(s.sterne, 1, "21 Ruhm < 30 → 1 Stern");
+  gleich(MI.missionTakt(karte, z, K, [], 1).length, 0, "nach dem Ende passiert nichts mehr");
+});
+
+test("Niederlage, wenn das Langhaus-Gebiet fällt", () => {
+  const { karte, z } = missionStart("m1_ankunft");
+  gleich(z.mission.lh, "espenwald");
+  z.besitz.espenwald = "neutral"; z.verloren = { von: "frost", gid: "espenwald" };
+  const aus = MI.missionTakt(karte, z, K, [], 1);
+  const n = aus.find((e) => e.art === "niederlage");
+  wahr(n && /Frost/.test(n.grund), JSON.stringify(n));
+});
+
+test("Ruhm: Hain der Ahnen bringt Ruhm je Minute (Frostpass: Ahnenstein)", () => {
+  const { karte, z } = missionStart("m4_frostpass");
+  const hain = karte.gebiete.find((g) => g.bonus?.ruhm);
+  wahr(hain, "Gebiet mit Ruhm-Bonus");
+  z.besitz[hain.id] = "spieler";
+  for (let i = 0; i < 120; i++) MI.missionTakt(karte, z, K, [], 1);
+  gleich(Math.round(z.mission.ruhm), 2 * hain.bonus.ruhm);
+});
+
+test("Kampagne: nächste Mission erst nach der vorherigen; Clan-Ruhm wächst nur um Verbesserungen; Fähigkeiten ab Clan-Ruhm", () => {
+  const kamp = MI.neueKampagne();
+  wahr(MI.missionOffen(K, kamp, "m1_ankunft")); wahr(!MI.missionOffen(K, kamp, "m2_kupferhang"));
+  const e1 = MI.missionAbschliessen(K, kamp, "m1_ankunft", 70);
+  gleich(e1.sterne, 3); gleich(kamp.clanRuhm, 70);
+  wahr(MI.missionOffen(K, kamp, "m2_kupferhang"));
+  MI.missionAbschliessen(K, kamp, "m1_ankunft", 40);   // schlechter wiederholt
+  gleich(kamp.clanRuhm, 70); gleich(kamp.missionen.m1_ankunft.sterne, 3, "beste Sterne bleiben");
+  MI.missionAbschliessen(K, kamp, "m1_ankunft", 90);
+  gleich(kamp.clanRuhm, 90, "nur +20 Verbesserung");
+  gleich(MI.faehigkeitenFrei(K, kamp), ["schlachtruf"]);
+  const k2 = MI.kampagneLaden(JSON.stringify(kamp));
+  gleich(k2.clanRuhm, 90);
+  gleich(MI.kampagneLaden("kaputt").clanRuhm, 0);
+});
+
+test("Siegel (Mission 5): erst mit Nachbargebiet, Ruhm und Eisen/Stein – dann gehört die Glutspalte dir", () => {
+  const { m, karte, z } = missionStart("m5_gluttal");
+  const ziel = m.ziele[0];
+  wahr(/Erobere/.test(MI.kannSiegelOeffnen(karte, z, ziel).grund), "nicht angrenzend");
+  const nb = gebietNachId(karte, ziel.gebiet).nachbarn[0];
+  z.besitz[nb] = "spieler";
+  wahr(/Ruhm/.test(MI.kannSiegelOeffnen(karte, z, ziel).grund));
+  z.mission.ruhm = 120;
+  wahr(/fehlen/.test(MI.kannSiegelOeffnen(karte, z, ziel).grund));
+  z.lager.eisen = 25; z.lager.stein = 50;
+  wahr(MI.siegelOeffnen(karte, z, ziel).ok);
+  gleich(z.besitz[ziel.gebiet], "spieler"); gleich(z.lager.eisen, 5); gleich(z.lager.stein, 10);
+  wahr(MI.missionTakt(karte, z, K, [], 1).some((e) => e.art === "sieg"));
+});
+
+test("Jarl-Fähigkeiten: Schlachtruf +30 % Schaden in der Nähe, Heilung heilt, Abklingzeit", () => {
+  const { karte, z } = missionStart("m1_ankunft");
+  const j = lebend(z).find((u) => u.typ === "jarl");
+  const k = einheitErzeugen(z, E, "krieger", { x: j.x + 1, y: j.y }), weit = einheitErzeugen(z, E, "krieger", { x: j.x + 9, y: j.y });
+  const ruf = K.faehigkeiten.find((f) => f.id === "schlachtruf"), heil = K.faehigkeiten.find((f) => f.id === "heilung");
+  const r = faehigkeitNutzen(z, E, ruf);
+  wahr(r.ok && r.anzahl >= 2, JSON.stringify(r));
+  wahr(k.schlachtruf && !weit.schlachtruf, "nur in der Nähe");
+  wahr(!faehigkeitNutzen(z, E, ruf).ok, "Abklingzeit");
+  gleich(Math.round(faehigkeitRestS(z, ruf)), ruf.abklingen_s);
+  // Schaden: Krieger trifft einen Frostkriecher
+  const f = einheitErzeugen(z, E, "frostkriecher", { x: k.x + 0.6, y: k.y }, { clan: "wild" });
+  const ev = [];
+  for (let t = 0; t < 3; t += 0.1) ev.push(...armeeTakt(karte, z, D, E, T, 0.1));
+  const treffer = ev.find((e) => e.art === "treffer" && e.vonId === k.id);
+  const grund = E.einheiten.krieger.angriff - E.einheiten.frostkriecher.ruestung;
+  wahr(treffer && Math.abs(treffer.schaden - grund * 1.3) < 0.11, "Schaden " + (treffer && treffer.schaden) + " statt " + grund);
+  // Heilung
+  weit.lp = 20; j.x = weit.x - 1; j.y = weit.y;
+  wahr(faehigkeitNutzen(z, E, heil).ok);
+  for (let t = 0; t < 8.05; t += 0.1) armeeTakt(karte, z, D, E, T, 0.1);
+  wahr(weit.lp >= 20 + E.einheiten.krieger.lp * 0.5 - 1, "geheilt: " + Math.round(weit.lp));
+});
