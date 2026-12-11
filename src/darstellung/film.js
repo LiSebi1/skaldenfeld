@@ -1,6 +1,8 @@
 // Zwischensequenz („Film“) vor einer Mission – reine Canvas-Animation im Spielstil (offline, kein Video).
 // spieleFilm({ szenen: [{ motiv, text }], titel, untertitel }) → Promise, aufgelöst nach dem Ende oder „Überspringen“.
-// Motive: glut, frost, pforte, wanderung, dorf, erz, raben, esse, festung, pass, frostherz, gluttal, siegel.
+// Motive: glut, frost, pforte, wanderung, dorf, erz, raben, esse, festung, pass, frostherz, gluttal, siegel,
+// karte (gezeichnete Lagekarte der Mission: szene.karte = { gebiete: [{ sx, sy, name, typ, icon, ziel }] },
+//        szene.fokus = "lage" (Start + Gegner hervorgehoben) | "ziele" (Zielgebiete mit Pfeilen vom Langhaus)).
 // Jede Szene läuft je nach Textlänge 5–9 s (Antippen = weiter); am Ende eine Titelkarte mit „Zur Einsatzbesprechung“.
 
 const TAU = Math.PI * 2;
@@ -17,6 +19,7 @@ export function spieleFilm({ szenen = [], titel = "", untertitel = "", knopf = "
       <div class="film-fort" aria-hidden="true"></div>
       <button type="button" class="film-los">${knopf}</button>`;
     document.body.appendChild(root);
+    try { document.fonts?.load("800 40px 'Grenze Gotisch'"); } catch (_) { /* Schrift fürs Canvas vorab laden */ }
     const cv = root.querySelector("canvas"), g = cv.getContext("2d");
     const skip = root.querySelector(".film-skip"), los = root.querySelector(".film-los"), fort = root.querySelector(".film-fort");
     let dpr = 1, W = 0, H = 0;
@@ -70,9 +73,74 @@ export function spieleFilm({ szenen = [], titel = "", untertitel = "", knopf = "
     const rabe = (x, y, s, now, ph) => { const f = Math.sin(now * 0.012 + ph) * 0.6; g.fillStyle = "#0a0809"; g.beginPath(); g.moveTo(x - 14 * s, y - f * 10 * s); g.quadraticCurveTo(x - 6 * s, y - 4 * s, x, y); g.quadraticCurveTo(x + 6 * s, y - 4 * s, x + 14 * s, y - f * 10 * s); g.quadraticCurveTo(x + 6 * s, y + 2 * s, x, y + 3 * s); g.quadraticCurveTo(x - 6 * s, y + 2 * s, x - 14 * s, y - f * 10 * s); g.fill(); };
     const banner = (x, y, hh, now, farbe = "#8e2a24") => { g.fillStyle = "#1a1412"; g.fillRect(x - 2, y - hh, 4, hh); const w = Math.sin(now * 0.004 + x) * 4; g.fillStyle = farbe; g.beginPath(); g.moveTo(x + 2, y - hh); g.lineTo(x + 36 + w, y - hh + 6); g.lineTo(x + 30 + w, y - hh + 22); g.lineTo(x + 36 + w, y - hh + 38); g.lineTo(x + 2, y - hh + 34); g.closePath(); g.fill(); rabe(x + 18 + w * 0.5, y - hh + 18, 0.55, 0, 0); };
 
-    function motiv(m, p, now) {
+    // Lagekarte: Gebiete an ihrer Lage wie im Spiel (Norden = oben), Symbole, Kompass; Fokus Lage oder Ziele
+    function lagekarte(sz, p, now) {
+      g.fillStyle = verlauf("#2a2217", "#120e09"); g.fillRect(0, 0, W, H);
+      const geb = sz.karte?.gebiete || [];
+      if (!geb.length) return;
+      // Kartenblatt
+      const oben = H * 0.08, unten = H * 0.7, rand = Math.max(24, W * 0.07);
+      g.fillStyle = "rgba(214,190,140,0.10)"; g.strokeStyle = "rgba(230,188,82,0.45)"; g.lineWidth = 2;
+      g.beginPath(); if (g.roundRect) g.roundRect(rand * 0.5, oben - 10, W - rand, unten - oben + 20, 18); else g.rect(rand * 0.5, oben - 10, W - rand, unten - oben + 20); g.fill(); g.stroke();
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const q of geb) { x0 = Math.min(x0, q.sx); x1 = Math.max(x1, q.sx); y0 = Math.min(y0, q.sy); y1 = Math.max(y1, q.sy); }
+      const sk = Math.min((W - rand * 3) / Math.max(1, x1 - x0), (unten - oben - 40) / Math.max(1, y1 - y0));
+      const mx = W / 2 - ((x0 + x1) / 2) * sk, my = (oben + unten) / 2 - ((y0 + y1) / 2) * sk;
+      const pos = (q) => [mx + q.sx * sk, my + q.sy * sk];
+      const rr = Math.max(16, Math.min(30, W * 0.035));
+      const start = geb.find((q) => q.typ === "start");
+      // Wege zwischen Nachbarn (dezent)
+      g.strokeStyle = "rgba(230,210,170,0.12)"; g.lineWidth = 1.5;
+      for (const q of geb) for (const nb of q.nachbarn || []) { const o = geb.find((x) => x.id === nb); if (!o || o.id < q.id) continue; const [ax, ay] = pos(q), [bx, by] = pos(o); g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); }
+      const FARBEN = { start: ["#e6bc52", "#3a2c10"], raben: ["#c8503c", "#2a0f0c"], waechter: ["#7fb4d4", "#0f2230"], neutral: ["#8fae6a", "#1c2412"], gesperrt: ["#7a7068", "#1a1714"] };
+      const puls = 0.5 + 0.5 * Math.sin(now * 0.006);
+      // Ziel-Pfeile vom Langhaus
+      if (sz.fokus === "ziele" && start) {
+        const ziele = geb.filter((q) => q.ziel).sort((a, b) => a.ziel - b.ziel);
+        ziele.forEach((q, i) => {
+          const a = Math.max(0, Math.min(1, p * (ziele.length + 1) - i * 0.8));
+          if (a <= 0) return;
+          const [ax, ay] = pos(start), [bx, by] = pos(q), ex = ax + (bx - ax) * a, ey = ay + (by - ay) * a;
+          g.save(); g.strokeStyle = "#ffd88a"; g.lineWidth = 4; g.setLineDash([10, 8]); g.lineDashOffset = -now * 0.03;
+          g.beginPath(); g.moveTo(ax, ay); g.lineTo(ex, ey); g.stroke(); g.restore();
+          if (a >= 1) { const w = Math.atan2(by - ay, bx - ax), sx2 = bx - Math.cos(w) * (rr + 6), sy2 = by - Math.sin(w) * (rr + 6);
+            g.fillStyle = "#ffd88a"; g.beginPath(); g.moveTo(sx2, sy2); g.lineTo(sx2 - Math.cos(w - 0.5) * 16, sy2 - Math.sin(w - 0.5) * 16); g.lineTo(sx2 - Math.cos(w + 0.5) * 16, sy2 - Math.sin(w + 0.5) * 16); g.closePath(); g.fill(); }
+        });
+      }
+      // Gebiete
+      g.textAlign = "center"; g.textBaseline = "middle";
+      for (const q of geb) {
+        const [x, y] = pos(q), [rand2, innen] = FARBEN[q.typ] || FARBEN.neutral;
+        const hervor = sz.fokus === "ziele" ? !!q.ziel || q.typ === "start" : q.typ !== "neutral";
+        g.globalAlpha = hervor ? 1 : 0.45;
+        if (hervor && (q.ziel || q.typ === "raben" || q.typ === "waechter")) {
+          const farbe = q.ziel && sz.fokus === "ziele" ? "rgba(255,216,138,A)" : q.typ === "raben" ? "rgba(200,80,60,A)" : "rgba(127,180,212,A)";
+          schein(x, y, rr * 2.2, farbe, 0.35 + 0.35 * puls);
+        }
+        g.fillStyle = innen; g.strokeStyle = rand2; g.lineWidth = q.typ === "start" || (q.ziel && sz.fokus === "ziele") ? 4 : 2.5;
+        g.beginPath(); g.arc(x, y, rr, 0, TAU); g.fill(); g.stroke();
+        g.font = Math.round(rr * 0.95) + "px sans-serif"; g.fillText(q.icon || "•", x, y + 1);
+        g.font = "800 " + Math.round(Math.max(11, Math.min(15, W * 0.022))) + "px 'Nunito', sans-serif";
+        g.fillStyle = "#f2e6cf"; g.shadowColor = "rgba(0,0,0,.85)"; g.shadowBlur = 5;
+        g.fillText(q.name, x, y + rr + 11);
+        g.shadowBlur = 0;
+        if (q.ziel && sz.fokus === "ziele") {   // Zielnummer
+          g.fillStyle = "#e6bc52"; g.beginPath(); g.arc(x + rr * 0.8, y - rr * 0.8, 11, 0, TAU); g.fill();
+          g.fillStyle = "#1a1208"; g.font = "900 13px 'Nunito', sans-serif"; g.fillText(String(q.ziel), x + rr * 0.8, y - rr * 0.8 + 1);
+        }
+        g.globalAlpha = 1;
+      }
+      // Kompass
+      const kx = W - rand * 0.5 - 34, ky = oben + 30;
+      g.strokeStyle = "#e6bc52"; g.fillStyle = "#e6bc52"; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(kx, ky - 18); g.lineTo(kx + 7, ky + 4); g.lineTo(kx, ky); g.lineTo(kx - 7, ky + 4); g.closePath(); g.fill();
+      g.font = "900 14px 'Nunito', sans-serif"; g.fillText("N", kx, ky - 28);
+    }
+
+    function motiv(m, p, now, sz) {
       const cx = W / 2, cy = H * 0.48;
       switch (m) {
+        case "karte": lagekarte(sz, p, now); break;
         case "glut": {   // das Herdfeuer der Ahnen
           g.fillStyle = verlauf("#0c0a10", "#07060a"); g.fillRect(0, 0, W, H);
           funken(now, 1);
@@ -228,7 +296,7 @@ export function spieleFilm({ szenen = [], titel = "", untertitel = "", knopf = "
       const a = Math.min(1, p * 3);
       g.save(); g.globalAlpha = a; g.textAlign = "center"; g.shadowColor = "rgba(0,0,0,.6)"; g.shadowBlur = 12;
       g.fillStyle = FARBE.gold; g.font = "700 " + Math.round(Math.min(20, W * 0.04)) + "px 'Nunito', sans-serif"; g.fillText(untertitel, W / 2, H * 0.36);
-      g.fillStyle = "#f7e6c2"; g.font = Math.round(Math.min(76, W * 0.11)) + "px 'Jersey 15', sans-serif"; g.fillText(titel, W / 2, H * 0.36 + Math.min(70, W * 0.12));
+      g.fillStyle = "#f7e6c2"; g.font = "800 " + Math.round(Math.min(76, W * 0.11)) + "px 'Grenze Gotisch', serif"; g.fillText(titel, W / 2, H * 0.36 + Math.min(70, W * 0.12));
       g.restore();
     }
 
@@ -243,7 +311,7 @@ export function spieleFilm({ szenen = [], titel = "", untertitel = "", knopf = "
         const fin = Math.min(1, (now - t0) / 600), fout = titel_ ? 1 : Math.min(1, (dauer[idx] - (now - t0)) / 600);
         const vis = Math.max(0, Math.min(fin, fout));
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
-        if (titel_) titelkarte(p, now); else { motiv(alle[idx].motiv, Math.min(1, (now - t0) / dauer[idx]), now); zeichneUntertitel(alle[idx].text, vis); }
+        if (titel_) titelkarte(p, now); else { motiv(alle[idx].motiv, Math.min(1, (now - t0) / dauer[idx]), now, alle[idx]); zeichneUntertitel(alle[idx].text, vis); }
         if (vis < 1) { g.globalAlpha = 1 - vis; g.fillStyle = "#07060a"; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
         los.classList.toggle("an", titel_ && now - t0 > 700);
         fort.querySelectorAll("i").forEach((e, i) => e.classList.toggle("an", i <= idx));

@@ -22,7 +22,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@700;800&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <style>
   :root{
     --wood-dark:#161311;--wood:#221b17;--wood-light:#31261f;--panel-edge:#0b0908;
@@ -54,7 +54,7 @@
     box-shadow:0 6px 18px rgba(0,0,0,.5)}
   .titel .ic{width:34px;height:34px;flex:none;display:flex;align-items:center;justify-content:center;font-size:18px;
     background:radial-gradient(circle at 50% 32%, #3d4f58, #1c1611);border:2px solid #100d0b;border-radius:8px}
-  .titel h1{font-family:'Jersey 15',sans-serif;font-size:23px;font-weight:400;color:var(--gold);text-shadow:0 2px 0 #12100b;line-height:1}
+  .titel h1{font-family:'Grenze Gotisch',serif;font-size:23px;font-weight:700;color:var(--gold);text-shadow:0 2px 0 #12100b;line-height:1}
   .titel .sub{font-size:10.5px;color:var(--text-dim);margin-top:2px}
   .titel a{display:inline-block;color:var(--frost);text-decoration:none;font-size:12px;font-weight:700;
     padding:10px 4px 10px 12px;margin:-8px 0 -8px 2px;border-left:1px solid #3a2f26;white-space:nowrap}
@@ -142,7 +142,7 @@
   /* Pause-Schild in der Mitte (fängt keine Klicks ab) */
   .pause-schild{position:fixed;z-index:11;left:50%;top:50%;transform:translate(-50%,-50%);display:none;flex-direction:column;align-items:center;gap:4px;pointer-events:none;
     padding:14px 28px 12px;background:rgba(18,14,10,.72);border:2px solid var(--panel-edge);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.55)}
-  .pause-schild b{font-family:'Jersey 15',sans-serif;font-weight:400;font-size:46px;line-height:1;color:var(--gold);text-shadow:0 3px 0 #12100b;letter-spacing:1px}
+  .pause-schild b{font-family:'Grenze Gotisch',serif;font-weight:700;font-size:46px;line-height:1;color:var(--gold);text-shadow:0 3px 0 #12100b;letter-spacing:1px}
   .pause-schild b{display:flex;align-items:center;gap:12px}
   .pause-schild .pz{display:inline-block;width:22px;height:30px;border-left:8px solid var(--gold);border-right:8px solid var(--gold);box-sizing:border-box;filter:drop-shadow(0 3px 0 #12100b)}
   .pause-schild small{font-size:13px;font-weight:700;color:var(--text-dim);white-space:nowrap}
@@ -180,19 +180,19 @@
   .film-fort{position:absolute;top:calc(20px + var(--sat));left:calc(16px + var(--sal));z-index:2;display:flex;gap:6px}
   .film-fort i{width:22px;height:4px;border-radius:2px;background:rgba(255,255,255,.18)} .film-fort i.an{background:var(--gold)}
   .film-los{position:absolute;left:50%;bottom:calc(14% + var(--sab));transform:translateX(-50%);z-index:2;padding:12px 26px;border-radius:12px;border:2px solid #7a3d10;
-    background:linear-gradient(180deg,#ffc061,#f0872c 55%,#d5701c);color:#2a1607;font:400 24px 'Jersey 15',sans-serif;letter-spacing:1px;cursor:pointer;box-shadow:0 4px 18px rgba(240,135,44,.5);opacity:0;pointer-events:none;transition:opacity .6s;white-space:nowrap}
+    background:linear-gradient(180deg,#ffc061,#f0872c 55%,#d5701c);color:#2a1607;font:700 24px 'Grenze Gotisch',serif;letter-spacing:1px;cursor:pointer;box-shadow:0 4px 18px rgba(240,135,44,.5);opacity:0;pointer-events:none;transition:opacity .6s;white-space:nowrap}
   .film-los.an{opacity:1;pointer-events:auto}
   .kampagne{position:fixed;inset:0;z-index:40;overflow:auto;background:radial-gradient(ellipse at 50% 0%,#25425a,#0b131b 70%);color:var(--text);
     padding:calc(16px + var(--sat)) calc(16px + var(--sar)) calc(24px + var(--sab)) calc(16px + var(--sal))}
   .k-inhalt{max-width:980px;margin:0 auto}
   .k-kopf{display:flex;gap:14px;align-items:center}
   .k-kopf img{border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.5)}
-  .k-kopf h1{margin:0;font:400 40px/1 'Jersey 15',sans-serif;color:var(--gold);text-shadow:0 3px 0 #12100b}
+  .k-kopf h1{margin:0;font:700 40px/1 'Grenze Gotisch',serif;color:var(--gold);text-shadow:0 3px 0 #12100b}
   .k-unter{color:var(--text-dim);font-size:13px;font-weight:700}
   .k-clan{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
   .k-ruhm,.k-faehig{padding:5px 10px;border-radius:10px;font-size:13px;font-weight:800;background:rgba(0,0,0,.3);border:1.5px solid #4a3c2e}
   .k-ruhm{color:#ffe08a;border-color:rgba(230,188,82,.5)} .k-faehig{color:var(--text-dim)} .k-faehig.frei{color:#93d982;border-color:rgba(104,194,88,.5)}
-  .k-heerfahrt{margin:18px 0 10px;font:400 26px 'Jersey 15',sans-serif;color:var(--gold)}
+  .k-heerfahrt{margin:18px 0 10px;font:700 26px 'Grenze Gotisch',serif;color:var(--gold)}
   .k-pfad{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
   .k-mission{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 8px 10px;cursor:pointer;color:var(--text);
     font:700 13px/1.25 'Nunito',sans-serif;text-align:center;background:linear-gradient(180deg,#31261f,#1a1512);border:2px solid #4a3c2e;border-radius:14px;box-shadow:0 6px 14px rgba(0,0,0,.4)}
@@ -202,7 +202,7 @@
   .k-nr.gross{width:46px;height:46px;font-size:20px}
   .k-mtitel{font-weight:800;color:var(--text)} .k-sterne{color:var(--gold);letter-spacing:2px;font-size:15px} .k-status{font-size:11.5px;color:var(--text-dim)}
   .k-details{margin-top:14px;padding:16px 18px;background:linear-gradient(180deg,var(--wood-light),var(--wood-dark));border:3px solid var(--panel-edge);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
-  .k-dkopf{display:flex;gap:12px;align-items:center} .k-dkopf h2{margin:2px 0 0;font:400 28px/1 'Jersey 15',sans-serif;color:var(--gold)}
+  .k-dkopf{display:flex;gap:12px;align-items:center} .k-dkopf h2{margin:2px 0 0;font:700 28px/1 'Grenze Gotisch',serif;color:var(--gold)}
   .k-story{margin:10px 0;font-size:14.5px;line-height:1.5} .k-story p{margin:6px 0}
   .kampagne h3,.k-fenster h3{margin:12px 0 4px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--text-dim)}
   .k-ziele{margin:0;padding:0;list-style:none} .k-ziele li{margin:4px 0;font-weight:700}
@@ -254,7 +254,7 @@
   .info .kopf .ic{font-size:26px;width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;
     background:radial-gradient(circle at 50% 32%, #3d4f58, #1c1611);border:2px solid #100d0b;border-radius:10px}
   .info .kopf .tx{flex:1;min-width:0}
-  .info .kopf h2{font-family:'Jersey 15',sans-serif;font-weight:400;font-size:24px;color:var(--gold);line-height:1.05}
+  .info .kopf h2{font-family:'Grenze Gotisch',serif;font-weight:700;font-size:24px;color:var(--gold);line-height:1.05}
   .info .kopf .thema{font-size:12px;color:var(--text-dim)}
   .info .zu{width:44px;height:44px;flex:none;font-size:20px;color:var(--text);cursor:pointer;
     background:#1a1512;border:2px solid var(--panel-edge);border-radius:11px}

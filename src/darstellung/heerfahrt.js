@@ -1107,13 +1107,29 @@ async function start() {
     toast("Mission neu gestartet");
     if (mission) einsatzZeigen();
   }
+  // Film-Szenen der Mission: Lagekarten bekommen die echten Gebiete (Lage wie im Spiel: Norden = oben);
+  // fehlt eine Ziel-Karte, wird sie aus den Missionszielen angehängt
+  function filmSzenen() {
+    const zielNr = (gid) => { const i = mission.ziele.findIndex((z) => z.gebiet === gid || (z.typ && (karte.gebiete.find((g) => g.id === gid)?.eroberung?.gegner || []).includes(z.typ))); return i >= 0 ? i + 1 : 0; };
+    const ICON = { wald: "🌲", weide: "🐄", steinbruch: "🪨", erzberg: "⛏️", kueste: "🐟", hain: "🌳", moor: "🌾", frost: "❄️", glut: "🔥" };
+    const gebiete = karte.gebiete.map((g) => {
+      const x = g.mitte.x, y = g.mitte.y, b = zustand.besitz[g.id], e = g.eroberung;
+      const istRaben = b === "gegner" || (e?.gegner || []).some((t) => t.startsWith("gegner_"));
+      const typ = b === "spieler" ? "start" : istRaben ? "raben" : b === "gesperrt" ? "gesperrt" : e && (e.art === "waechter" || e.art === "angriff") ? "waechter" : "neutral";
+      const icon = typ === "start" ? "🏠" : typ === "raben" ? "🚩" : typ === "waechter" ? ((e.gegner || []).includes("fjordbestie") ? "🐉" : (e.gegner || []).includes("hoehlenwicht") ? "👹" : "❄️") : typ === "gesperrt" ? "🔒" : ICON[g.thema] || "•";
+      return { id: g.id, name: g.name, sx: x - y, sy: (x + y) / 2, typ, icon, ziel: zielNr(g.id), nachbarn: g.nachbarn };
+    });
+    const szenen = mission.film.map((sz) => (sz.motiv === "karte" ? { ...sz, karte: { gebiete } } : sz));
+    if (!szenen.some((sz) => sz.motiv === "karte" && sz.fokus === "ziele")) szenen.push({ motiv: "karte", fokus: "ziele", karte: { gebiete }, text: "Deine Ziele: " + mission.ziele.map((z) => z.text).join(" · ") });
+    return szenen;
+  }
   // Einsatzbesprechung vor dem ersten Start einer Mission (Spiel steht so lange)
   function einsatzZeigen() {
     setzeTempo(0);
     const besprechung = () => zeigeEinsatz({ m: mission, K, D, onLos: () => { zustand.mission.gesehen = true; speichere(); setzeTempo(1); } });
     // zuerst der Film (Zwischensequenz mit Text), dann die Einsatzbesprechung
     if (mission.film?.length && !zustand.mission.filmGesehen) {
-      spieleFilm({ szenen: mission.film, titel: mission.titel, untertitel: K.heerfahrten[0].name + " · Mission " + mission.nr })
+      spieleFilm({ szenen: filmSzenen(), titel: mission.titel, untertitel: K.heerfahrten[0].name + " · Mission " + mission.nr })
         .then(() => { zustand.mission.filmGesehen = true; speichere(); besprechung(); });
     } else besprechung();
   }

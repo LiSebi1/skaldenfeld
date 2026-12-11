@@ -4,6 +4,23 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.6.7 — 11.12.2026
+Film passt zur Mission (Lagekarte mit Gegnern und Zielen); neue Titelschrift statt der Pixel-Schrift.
+
+### Hinzugefügt
+- **Lagekarte im Film:** gezeichnete Karte des Missionsgebiets, so ausgerichtet wie im Spiel (Norden = oben) – Langhaus, Wächter-Lager (Frostkriecher, Höhlenwicht, Fjordbestie), Rabenclan, freie Gebiete, Kompass. Szene „Lage“ hebt Start und Gegner hervor, Szene „Ziele“ zieht Pfeile vom Langhaus zu den Zielgebieten (nummeriert wie die Missionsziele).
+- **Mission 1** erzählt jetzt, was dich erwartet: im Norden die Wächter-Lager (von dort auch die Frost-Überfälle), im Süden die Rabenbanner am Rabenfels (Weg noch versperrt), und die Ziele – 8 Bürger, Weidegrund direkt südlich besetzen, Grauen Bruch im Norden erobern.
+- Missionen 2–5 bekommen am Filmende automatisch eine Ziel-Karte aus ihren Zielen.
+- **Schrift „Grenze Gotisch“** (nordisch-kantig, glatt) statt der Pixel-Schrift „Jersey 15“ für Titel, „Pause“, Kampagne, Missionstitel, Fenster-Überschriften und Film (Auswahl von Sebastian aus 6 Vorschlägen).
+
+### Bugs
+- Die Pixel-Schrift wirkte verpixelt.
+- Nur Frontend: Seite neu laden genügt.
+
+### Getestet
+- Alle 184 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright, Desktop Chromium und iPhone 13 WebKit): Mission 1 – Lagekarte „Lage“ und „Ziele“ (Pfeile zu Weidegrund und Grauem Bruch) angesehen, Mission 3 mit automatisch angehängter Ziel-Karte; Schrift auf Kampagnenkarte, Kopfzeile, Pause-Schild und Filmtitel geladen und angezeigt (document.fonts.check); keine Seitenfehler. Einen Fehler beim Einbau (Kartenposition) gefunden und behoben.
+
 ## 0.6.6 — 11.12.2026
 Der Film gehört fest zum Missionsstart – kein eigener Film-Knopf mehr.
 

@@ -1,5 +1,5 @@
 {
-  "_hinweis": "Kampagne „Glut unter dem Frost“ (Etappe 5). Jede Mission spielt auf einer Karte (src/daten/karten/<karte>.json); aendern überschreibt Kartenwerte (besitz je Gebiet, ki, start, winter). Freigeschaltet in Mission k = basis + belohnung aller Missionen davor + neu (Wert = höchste erlaubte Stufe). ziele: alle müssen erfüllt sein (einmal erfüllt bleibt erfüllt). sterne_ruhm: Ruhm für 2 bzw. 3 Sterne (1 Stern = geschafft). Niederlage: dein Langhaus-Gebiet fällt. film: Zwischensequenz vor der Mission (Canvas-Szenen, motiv = Bild, text = Untertitel; danach folgt die Einsatzbesprechung).",
+  "_hinweis": "Kampagne „Glut unter dem Frost“ (Etappe 5). Jede Mission spielt auf einer Karte (src/daten/karten/<karte>.json); aendern überschreibt Kartenwerte (besitz je Gebiet, ki, start, winter). Freigeschaltet in Mission k = basis + belohnung aller Missionen davor + neu (Wert = höchste erlaubte Stufe). ziele: alle müssen erfüllt sein (einmal erfüllt bleibt erfüllt). sterne_ruhm: Ruhm für 2 bzw. 3 Sterne (1 Stern = geschafft). Niederlage: dein Langhaus-Gebiet fällt. film: Zwischensequenz vor der Mission (Canvas-Szenen, motiv = Bild, text = Untertitel; danach folgt die Einsatzbesprechung). Motiv „karte“ = gezeichnete Lagekarte der Missionskarte (fokus: lage = Gegner/Start, ziele = Zielgebiete mit Pfeilen); fehlt eine Ziel-Karte, hängt das Spiel sie automatisch an.",
   "basis": {
     "langhaus": 1,
     "haus": 1,
@@ -129,8 +129,14 @@
               "text": "Du führst deinen Clan nach Süden, ins Espenhain-Tal. Hier ist der Boden noch warm genug für eine neue Siedlung."
             },
             {
-              "motiv": "dorf",
-              "text": "Baue ein Dorf, das den Winter übersteht – und halte die Augen offen: Frostkriecher streifen durch die Steinbrüche."
+              "motiv": "karte",
+              "fokus": "lage",
+              "text": "Dein Langhaus steht im Espenwald. Im Norden hausen Frostkriecher und ein Höhlenwicht in ihren Lagern – von dort ziehen auch Frost-Überfälle heran. Im Süden, am Rabenfels, wehen fremde Banner: Dorthin ist der Weg noch versperrt."
+            },
+            {
+              "motiv": "karte",
+              "fokus": "ziele",
+              "text": "Deine Ziele: Lass dein Dorf auf 8 Bürger wachsen, besetze den Weidegrund direkt südlich mit Nahrung und vertreibe die Frostkriecher aus dem Grauen Bruch im Norden – du brauchst seinen Stein."
             }
           ]
         },

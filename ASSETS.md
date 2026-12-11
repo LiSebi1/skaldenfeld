@@ -8,7 +8,7 @@ oder Ton hier mit Quelle und Lizenz eintragen.
 
 | Asset | Herkunft | Lizenz |
 |---|---|---|
-| Jersey 15 | Google Fonts (geladen über fonts.googleapis.com) | SIL Open Font License 1.1 – frei nutzbar, auch kommerziell |
+| Grenze Gotisch (Überschriften, Titel) | Google Fonts (geladen über fonts.googleapis.com) | SIL Open Font License 1.1 – frei nutzbar, auch kommerziell |
 | Nunito | Google Fonts | SIL Open Font License 1.1 |
 
 ## Grafik
