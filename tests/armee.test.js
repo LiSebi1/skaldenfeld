@@ -1,0 +1,199 @@
+import { readFileSync } from "node:fs";
+import { test, gleich, wahr } from "./pruef.js";
+import { erzeugeKarte, gebietNachId, BODEN } from "../src/logik/gebietskarte.js";
+import { neueWirtschaft, baue, takt, verbrauchProMin, bevoelkerung, kannBesetzen } from "../src/logik/wirtschaft.js";
+import { armeeAnlegen, armeeTakt, befehl, kannAusbilden, ausbilden, verteidiger, spielerEinheiten, armeeKoepfe, einheitErzeugen } from "../src/logik/armee.js";
+
+const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
+const M = lies("../src/daten/karten/espenhain_tal.json");
+const T = lies("../src/daten/gebietsthemen.json");
+const D = lies("../src/daten/gebaeude.json");
+const E = lies("../src/daten/einheiten.json");
+const K = erzeugeKarte(M, T);
+const begehbar = (u) => { const i = Math.floor(u.y) * K.breite + Math.floor(u.x); return K.gebietVon[i] >= 0 && T.boeden[BODEN[K.boden[i]]].begehbar; };
+function start() { const z = neueWirtschaft(K, M, D); armeeAnlegen(K, z, E, T); return z; }
+function lauf(z, sek, ev = []) { for (let t = 0; t < sek - 1e-9; t += 0.1) { takt(K, z, D, 0.1); ev.push(...armeeTakt(K, z, D, E, T, 0.1)); } return ev; }
+const jarl = (z) => z.armee.einheiten.find((u) => u.typ === "jarl");
+const mitte = (gid) => { const g = gebietNachId(K, gid); return { x: g.mitte.x + 0.5, y: g.mitte.y + 0.5 }; };
+
+console.log("Armee & Echtzeitkampf (Etappe 3):");
+
+test("Aufstellung: Jarl am Langhaus, Verteidiger in den ⚔️-Gebieten laut Karte", () => {
+  const z = start();
+  const j = jarl(z);
+  wahr(j && j.seite === "spieler" && begehbar(j), "Jarl steht auf Land");
+  wahr(gebietNachId(K, "espenwald").index === K.gebietVon[Math.floor(j.y) * K.breite + Math.floor(j.x)], "Jarl im Startgebiet");
+  const anzahl = (gid) => verteidiger(z, gid).map((u) => u.typ).sort();
+  gleich(anzahl("grauer_bruch"), ["frostkriecher", "frostkriecher"]);
+  gleich(anzahl("kupferhang"), ["hoehlenwicht"]);
+  gleich(anzahl("frostsenke"), ["frostkriecher", "frostkriecher", "frostkriecher"]);
+  gleich(anzahl("rabenfels"), ["gegner_jarl", "gegner_krieger", "gegner_krieger"]);
+  gleich(anzahl("eisgrat"), ["fjordbestie"]);
+  gleich(anzahl("weidegrund"), [], "💰-Gebiete haben keine Wächter");
+  for (const u of z.armee.einheiten) wahr(begehbar(u), u.typ + " auf Land");
+  // armeeAnlegen ein zweites Mal ändert nichts (alter Spielstand bleibt)
+  const n = z.armee.einheiten.length; armeeAnlegen(K, z, E, T); gleich(z.armee.einheiten.length, n);
+});
+
+test("Ausbilden: nur mit Kriegerhalle, freiem Siedler und Rohstoffen; Bogenschütze erst ab Stufe 2", () => {
+  const z = start(); z.lager.holz = 100; z.lager.nahrung = 100;
+  gleich(kannAusbilden(z, D, E, "espenwald", 1, "krieger", T).grund, "Keine Kriegerhalle");
+  wahr(baue(K, z, D, "espenwald", 1, "kriegerhalle", T).ok, "Halle baubar");
+  lauf(z, 30);
+  gleich(z.bebaut.espenwald[1].stufe, 1);
+  const b = kannAusbilden(z, D, E, "espenwald", 1, "bogenschuetze", T);
+  gleich([b.ok, b.gesperrt], [false, true]);
+  const siedler = z.siedler, holz = z.lager.holz, nahrung = z.lager.nahrung;
+  wahr(ausbilden(z, D, E, "espenwald", 1, "krieger", T).ok);
+  gleich(z.siedler, siedler - 1, "ein Siedler wird Krieger");
+  gleich(z.lager.holz, holz - 20); wahr(Math.abs(z.lager.nahrung - (nahrung - 10)) < 1e-9);
+  const ev = lauf(z, 12.1);
+  wahr(ev.some((e) => e.art === "ausgebildet" && e.typ === "krieger"), "Krieger fertig");
+  gleich(armeeKoepfe(z), 1);
+  gleich(bevoelkerung(z), z.siedler + 1, "Krieger zählt zur Bevölkerung");
+  wahr(Math.abs(verbrauchProMin(z, D) - bevoelkerung(z) * D.regeln.nahrung_je_siedler_min) < 1e-9, "Krieger essen mit");
+  z.siedler = 0;
+  gleich(kannAusbilden(z, D, E, "espenwald", 1, "krieger", T).grund, "Kein freier Siedler");
+});
+
+test("Befehl „gehen“: Einheiten laufen hin, nur über Land, in Formation (nicht übereinander)", () => {
+  const z = start();
+  const j = jarl(z);
+  for (let i = 0; i < 3; i++) einheitErzeugen(z, E, "krieger", { x: j.x, y: j.y });
+  const ids = spielerEinheiten(z).map((u) => u.id);
+  const ziel = mitte("ahnenhain");
+  gleich(befehl(K, z, E, T, ids, { art: "gehen", ...ziel }), 4);
+  let schlecht = 0;
+  for (let t = 0; t < 40; t += 0.1) { armeeTakt(K, z, D, E, T, 0.1); for (const u of spielerEinheiten(z)) if (!begehbar(u)) schlecht++; }
+  gleich(schlecht, 0, "nie auf Wasser/Fels");
+  for (const u of spielerEinheiten(z)) wahr(Math.hypot(u.x - ziel.x, u.y - ziel.y) < 2.2, u.typ + " angekommen: " + u.x.toFixed(1) + "," + u.y.toFixed(1));
+  const L = spielerEinheiten(z);
+  for (let i = 0; i < L.length; i++) for (let k = i + 1; k < L.length; k++) wahr(Math.hypot(L[i].x - L[k].x, L[i].y - L[k].y) > 0.3, "nicht übereinander");
+});
+
+test("Erobern: Jarl + 2 Krieger räumen den Grauen Bruch – er gehört danach dir", () => {
+  const z = start();
+  const j = jarl(z);
+  for (let i = 0; i < 2; i++) einheitErzeugen(z, E, "krieger", { x: j.x, y: j.y });
+  befehl(K, z, E, T, spielerEinheiten(z).map((u) => u.id), { art: "gebiet", gid: "grauer_bruch" });
+  const ev = lauf(z, 90);
+  gleich(verteidiger(z, "grauer_bruch").length, 0, "Wächter besiegt");
+  wahr(ev.some((e) => e.art === "treffer"), "es wurde gekämpft");
+  wahr(ev.some((e) => e.art === "tot" && e.typ === "frostkriecher"));
+  wahr(ev.some((e) => e.art === "erobert" && e.gid === "grauer_bruch"), "Ereignis erobert");
+  gleich(z.besitz.grauer_bruch, "spieler");
+  wahr(jarl(z), "Jarl hat überlebt");
+  gleich(kannBesetzen(K, z, "grauer_bruch", T).grund, "Gehört dir schon");
+});
+
+test("Wächter an der Leine: jagen nicht quer über die Karte, kehren zum Lager zurück", () => {
+  const z = start();
+  const w = verteidiger(z, "frostsenke")[0];
+  const k = einheitErzeugen(z, E, "krieger", { x: w.x + 2, y: w.y });
+  armeeTakt(K, z, D, E, T, 1);
+  wahr(Math.hypot(w.x - w.wache.x, w.y - w.wache.y) > 0.05 || k.lp < 70, "Wächter reagiert");
+  // Krieger flieht weit weg
+  befehl(K, z, E, T, [k.id], { art: "gehen", ...mitte("espenwald") });
+  let weitesterAbstand = 0;
+  for (let t = 0; t < 40; t += 0.1) { armeeTakt(K, z, D, E, T, 0.1); weitesterAbstand = Math.max(weitesterAbstand, Math.hypot(w.x - w.wache.x, w.y - w.wache.y)); }
+  wahr(weitesterAbstand <= E.regeln.leine + 1.2, "max. Abstand vom Lager " + weitesterAbstand.toFixed(1));
+  wahr(Math.hypot(w.x - w.wache.x, w.y - w.wache.y) < 0.5, "zurück am Lager");
+});
+
+test("Jarl fällt → kehrt nach 45 s am Langhaus zurück", () => {
+  const z = start();
+  const j = jarl(z); j.lp = 1;
+  const b = verteidiger(z, "eisgrat")[0];
+  j.x = b.x + 0.8; j.y = b.y;
+  const ev = lauf(z, 5);
+  wahr(ev.some((e) => e.art === "jarlGefallen"), "Jarl gefallen");
+  gleich(jarl(z), undefined);
+  const ev2 = lauf(z, 45);
+  wahr(ev2.some((e) => e.art === "jarlZurueck"), "zurückgekehrt");
+  wahr(jarl(z) && jarl(z).lp === E.einheiten.jarl.lp, "mit vollen Lebenspunkten");
+});
+
+test("Bogenschütze schießt aus der Entfernung (Pfeil), Nahkämpfer nur aus der Nähe", () => {
+  const z = start();
+  const w = verteidiger(z, "kupferhang")[0];
+  const bs = einheitErzeugen(z, E, "bogenschuetze", { x: w.x + 3, y: w.y });
+  befehl(K, z, E, T, [bs.id], { art: "angriff", id: w.id });
+  const ev = [];
+  for (let t = 0; t < 3; t += 0.1) ev.push(...armeeTakt(K, z, D, E, T, 0.1));
+  const pf = ev.find((e) => e.art === "pfeil");
+  wahr(pf && Math.hypot(pf.x1 - pf.x0, pf.y1 - pf.y0) > 1.5, "Pfeil über Entfernung");
+  for (const e of ev.filter((x) => x.art === "treffer" && !x.fern)) {
+    const von = z.armee.einheiten.find((u) => u.id === e.vonId);
+    if (von) wahr(Math.hypot(von.x - e.x, von.y - e.y) <= 1.6, "Nahkampf nur nah");
+  }
+});
+
+test("Verwundete heilen außerhalb des Kampfes auf eigenem Land", () => {
+  const z = start();
+  const j = jarl(z); j.lp = 100;
+  lauf(z, 10);
+  wahr(j.lp > 100 + 10, "geheilt: " + j.lp.toFixed(1));
+  lauf(z, 60);
+  gleich(j.lp, E.einheiten.jarl.lp);
+});
+
+test("Rabenfels ist schwer: Jarl allein verliert, Jarl + 4 Krieger gewinnen", () => {
+  const z1 = start();
+  befehl(K, z1, E, T, [jarl(z1).id], { art: "gebiet", gid: "rabenfels" });
+  lauf(z1, 90);
+  wahr(verteidiger(z1, "rabenfels").length > 0, "allein nicht zu schaffen");
+  const z2 = start();
+  const j = jarl(z2);
+  for (let i = 0; i < 4; i++) einheitErzeugen(z2, E, "krieger", { x: j.x, y: j.y });
+  befehl(K, z2, E, T, spielerEinheiten(z2).map((u) => u.id), { art: "gebiet", gid: "rabenfels" });
+  lauf(z2, 120);
+  gleich(verteidiger(z2, "rabenfels").length, 0, "mit Armee erobert");
+  console.log("      (übrig nach Rabenfels: " + spielerEinheiten(z2).map((u) => u.typ + " " + Math.round(u.lp)).join(", ") + ")");
+});
+
+test("Speichern/Laden: Armee ist reines JSON und läuft danach identisch weiter", () => {
+  const z = start();
+  befehl(K, z, E, T, [jarl(z).id], { art: "gebiet", gid: "grauer_bruch" });
+  lauf(z, 7);
+  const z2 = JSON.parse(JSON.stringify(z));
+  lauf(z, 15); lauf(z2, 15);
+  gleich(JSON.stringify(z2.armee), JSON.stringify(z.armee));
+});
+
+test("Leistung: 40 Einheiten kämpfen 30 s < 600 ms", () => {
+  const z = start();
+  const b = verteidiger(z, "frostsenke")[0];
+  for (let i = 0; i < 20; i++) einheitErzeugen(z, E, "krieger", { x: b.x + 2 + (i % 5) * 0.4, y: b.y + Math.floor(i / 5) * 0.4 });
+  for (let i = 0; i < 17; i++) einheitErzeugen(z, E, "gegner_krieger", { x: b.x - 1, y: b.y + (i % 4) * 0.4 }, { heim: "frostsenke", wache: { x: b.x, y: b.y } });
+  const t0 = process.hrtime.bigint();
+  for (let t = 0; t < 30; t += 0.1) armeeTakt(K, z, D, E, T, 0.1);
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  wahr(ms < 600, "dauerte " + ms.toFixed(0) + " ms");
+  console.log("      (40 Einheiten, 30 s Kampf: " + ms.toFixed(0) + " ms)");
+});
+
+test("Krieger laufen um Gebäude herum, nicht hindurch", () => {
+  const z = start(); z.lager.holz = 200;
+  for (const nr of [1, 2, 3, 4]) baue(K, z, D, "espenwald", nr, "haus", T);
+  lauf(z, 25);
+  const haeuser = new Set(gebietNachId(K, "espenwald").bauplaetze.map((p) => p.x + "," + p.y));
+  const j = jarl(z);
+  for (let i = 0; i < 4; i++) einheitErzeugen(z, E, "krieger", { x: j.x, y: j.y });
+  befehl(K, z, E, T, spielerEinheiten(z).map((u) => u.id), { art: "gehen", ...mitte("weidegrund") });
+  let drin = 0;
+  for (let t = 0; t < 30; t += 0.1) { armeeTakt(K, z, D, E, T, 0.1); for (const u of spielerEinheiten(z)) if (haeuser.has(Math.floor(u.x) + "," + Math.floor(u.y))) drin++; }
+  gleich(drin, 0, "Schritte in Gebäuden");
+});
+
+test("Angriff auf EINEN Lager-Verteidiger räumt das ganze Lager (auch Wächter außer Sichtweite)", () => {
+  const z = start();
+  const j = jarl(z);
+  for (let i = 0; i < 3; i++) einheitErzeugen(z, E, "krieger", { x: j.x, y: j.y });
+  const w = verteidiger(z, "grauer_bruch");
+  // den anderen Wächter weit weg an den Lagerrand stellen (außerhalb der Sichtweite des ersten)
+  w[1].wache = { x: w[1].x, y: w[1].y };
+  befehl(K, z, E, T, spielerEinheiten(z).map((u) => u.id), { art: "angriff", id: w[0].id });
+  lauf(z, 90);
+  gleich(verteidiger(z, "grauer_bruch").length, 0, "alle Verteidiger besiegt");
+  gleich(z.besitz.grauer_bruch, "spieler");
+});

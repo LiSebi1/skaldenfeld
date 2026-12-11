@@ -15,7 +15,7 @@
 // Vorschau aller Gebäude: Raster Typ × (Stufe 1..n, Baustelle 0.3, Ausbau 0.8) bei Zoom 3, dazu ein Streifen bei Zoom 1.
 try {
   const { GEBAEUDE_TYPEN, zeichneGebaeude } = await import("../src/darstellung/gebaeudegrafik.js");
-  const STUFEN = { langhaus: 3, haus: 3, holzfaeller: 3, jaeger: 2, hof: 3, fischer: 2, steinmetz: 3, mine: 2, lager: 3 };
+  const STUFEN = { langhaus: 3, haus: 3, holzfaeller: 3, jaeger: 2, hof: 3, fischer: 2, steinmetz: 3, mine: 2, lager: 3, kriegerhalle: 2, getreidefarm: 3 };
   const HW = 16, HH = 8;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const ZELLE = 210, KOPF = 130, ZOOM = 3, SPALTEN = 5;

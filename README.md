@@ -38,7 +38,8 @@ Aufruf:
 
 Stand:
 - **Etappe 1** (Gebietskarte mit Zoom) ist fertig.
-- **Etappe 2** (Wirtschaft: bauen, ausbauen, Arbeiter, Nahrung, besetzen) ist in Arbeit.
+- **Etappe 2** (Wirtschaft: bauen, ausbauen, Arbeiter, Nahrung, besetzen) ist fertig.
+- **Etappe 3** (Einheiten und Echtzeitkampf) ist fertig und in Prüfung.
 
 Die Gesamtplanung für alle Etappen steht in `referenz/konzept-strategie-umbau.md`
 (Abschnitte 1, 2 und 8 sind die wichtigsten).
@@ -72,6 +73,11 @@ Standard: Ziel `C:\Linecker\Backups`, 03:00 Uhr, 7 Tage.
 ```bash
 npm test         # führt alle Logik-Tests headless aus (kein Browser nötig)
 ```
+
+Vorschauseiten zum Ansehen einzelner Teile (im Browser über den lokalen Server öffnen):
+- `tests/einheiten-vorschau.html` – Einheiten
+- `tests/figuren-vorschau.html` – Figuren
+- `tests/gebaeude-vorschau.html` – Gebäude
 
 **Bedien-Prüfung im echten Browser** (Heerfahrt): Die Seite
 `tests/heerfahrt-probe.html?w=390&h=844` mit Python-Playwright in Echtzeit ausführen.
@@ -108,15 +114,23 @@ src/
     gebietskarte.js  Karte aus Gebietszentren erzeugen: Gebiete, Grenzen, Bauplätze
     zoomkamera.js    Zoom und Verschieben der Karte
     wirtschaft.js    Bauen, Ausbauen, Produktion, Nahrung, Bevölkerung, Besetzen
+    armee.js         Einheiten, Befehle, Echtzeitkampf, Erobern
+    wege.js          gemeinsame Wegfindung (von Siedlern und Einheiten genutzt)
+    bewohner.js      sichtbare Siedler, Wild, Bäume – Begleit-Simulation (verändert die Wirtschaft nicht)
+    standort.js      Standort-Bonus und Vorschläge für Bauplätze
+    vorkommen.js     abbaubare Stein- und Erzbrocken
   darstellung/   Canvas, Bewegung, UI – nutzt nur /logik und /daten
     spiel.js
     gebietskarte.js  zeichnet die Gebietskarte (Heerfahrt)
     heerfahrt.js     Einstieg der Seite heerfahrt.html
     gebaeudegrafik.js  Gebäude-Zeichnungen
+    einheitengrafik.js  Einheiten-Zeichnungen
+    figurengrafik.js    Figuren (Siedler, Wild, Bäume …) zeichnen
   daten/         JSON: Karte, Ressourcen, Gegenstände, Rezepte, Material, Monster, Skills
     karten/          Missionskarten für Heerfahrten (z. B. espenhain_tal.json)
     gebietsthemen.json  Gebietsthemen (Wald, Steinbruch, …)
     gebaeude.json    Gebäude mit Ausbaustufen
+    einheiten.json   Einheiten (Jarl, Krieger, Bogenschütze …) mit Werten
 tests/           headless-Tests + Mini-Webserver
 referenz/        ursprüngliches Briefing + HTML-Mockups
 ```

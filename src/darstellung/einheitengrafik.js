@@ -1,0 +1,602 @@
+// Einheitengrafik der Heerfahrt (Etappe 3): Spieler-Krieger, Rabenfels-Gegner, Monster + Kampf-Zeichen.
+// Alles wird in WELTKOORDINATEN gezeichnet (Kamera/Zoom sind beim Aufruf schon gesetzt).
+// (sx, sy) = Bodenpunkt unter den Füßen. Keine Bilder, kein shadowBlur, kein getImageData, keine Verläufe.
+// Der Canvas-Zustand bleibt unverändert (save/restore).
+
+const KONTUR = "rgba(30,18,10,0.85)";
+const HAUT = "#e8b98c";
+const GOLD = "#e6bc52";
+
+// ------------------------------------------------------------------ Treffer-Blitz (Farbmischung)
+// _fl = Stärke des Aufblitzens (0..1). Alle Füllfarben laufen durch fc(): erst rot, dann weiß, dann zurück.
+let _fl = 0;
+const _cache = new Map();
+function fc(hex) {
+  if (_fl < 0.02 || hex.charCodeAt(0) !== 35) return hex;
+  let v = _cache.get(hex);
+  if (!v) { v = [parseInt(hex.substr(1, 2), 16), parseInt(hex.substr(3, 2), 16), parseInt(hex.substr(5, 2), 16)]; _cache.set(hex, v); }
+  const z = _fl > 0.5 ? [255, 244, 236] : [238, 62, 52];
+  const k = Math.min(1, _fl * 1.7) * 0.88;
+  return "rgb(" + ((v[0] + (z[0] - v[0]) * k) | 0) + "," + ((v[1] + (z[1] - v[1]) * k) | 0) + "," + ((v[2] + (z[2] - v[2]) * k) | 0) + ")";
+}
+
+// ------------------------------------------------------------------ Hilfen
+function strich(c, pfad, farbe, breite) {
+  c.beginPath(); pfad(); c.lineWidth = breite + 0.9; c.strokeStyle = KONTUR; c.stroke();
+  c.lineWidth = breite; c.strokeStyle = fc(farbe); c.stroke();
+}
+function oval(c, x, y, rx, ry, f, rot = 0, lw = 0.6) {
+  c.fillStyle = fc(f); c.strokeStyle = KONTUR; c.lineWidth = lw;
+  c.beginPath(); c.ellipse(x, y, rx, ry, rot, 0, 7); c.fill(); c.stroke();
+}
+function poly(c, pts, f, lw = 0.6) {
+  c.fillStyle = fc(f); c.strokeStyle = KONTUR; c.lineWidth = lw;
+  c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+  c.closePath(); c.fill(); c.stroke();
+}
+function punkt(c, x, y, r, f) { c.fillStyle = fc(f); c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+
+// ------------------------------------------------------------------ Typen
+const MENSCH = {
+  jarl: { s: 1.22, tunika: "#2f4f8a", hose: "#4a3a2c", haar: "#c9822a", bart: 2, helm: "horn", cape: "#e6bc52", capeD: "#a97a22", waffe: "schwert", schild: "gold", rand: GOLD, kragen: "#eee6d0", schuh: "#2c2118", ring: [6.8, 2.6] },
+  krieger: { s: 1.1, tunika: "#3f6aa0", hose: "#4d3d2c", haar: "#5a3520", bart: 1, helm: "eisen", waffe: "axt", schild: "blau", rand: GOLD, schuh: "#2c2118", ring: [5.6, 2.1] },
+  bogenschuetze: { s: 1.06, tunika: "#587f3a", hose: "#5e4a32", haar: "#6a4226", bart: 0, helm: "kapuze", bogen: true, schuh: "#3a2a1a", ring: [5.2, 2.0] },
+  gegner_jarl: { s: 1.22, tunika: "#26222a", hose: "#2a2024", haar: "#1c1a1e", bart: 2, helm: "raben", cape: "#1d1a20", capeD: "#b8402e", waffe: "schwert", schild: "rabe", rand: "#17141a", kragen: "#3a3236", schuh: "#17141a", ring: [6.8, 2.6] },
+  gegner_krieger: { s: 1.1, tunika: "#8e2a24", hose: "#2a2024", haar: "#1c1a1e", bart: 1, helm: "schwarz", waffe: "axt", schild: "rotschwarz", rand: "#17141a", kragen: null, schuh: "#17141a", ring: [5.6, 2.1] },
+};
+const MONSTER = {
+  frostkriecher: { ring: [5.6, 2.1] },
+  hoehlenwicht: { ring: [5.4, 2.0] },
+  fjordbestie: { ring: [9.4, 3.2] },
+};
+const HOEHE = { jarl: 18, krieger: 15, bogenschuetze: 14, gegner_jarl: 18, gegner_krieger: 15, frostkriecher: 9, hoehlenwicht: 13, fjordbestie: 14 };
+
+export function einheitHoehe(typ) { return HOEHE[typ] || HOEHE.krieger; }
+
+// ------------------------------------------------------------------ Schilde, Waffen
+function schild(c, x, y, r, art, rand) {
+  const base = art === "gold" ? GOLD : art === "blau" ? "#3f6aa0" : art === "rabe" ? "#b8402e" : "#b83a2e";
+  c.lineWidth = 0.7; c.strokeStyle = KONTUR;
+  c.fillStyle = fc(base); c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+  c.save(); c.beginPath(); c.arc(x, y, r - 0.2, 0, 7); c.clip();
+  if (art === "gold") {
+    c.fillStyle = fc("#2f4f8a"); c.beginPath(); c.arc(x, y, r * 0.72, 0, 7); c.fill();
+    c.fillStyle = fc(GOLD); c.beginPath(); c.arc(x, y, r * 0.5, 0, 7); c.fill();
+    c.fillStyle = fc("#2f4f8a");
+    c.fillRect(x - r * 0.12, y - r, r * 0.24, r * 2); c.fillRect(x - r, y - r * 0.12, r * 2, r * 0.24);
+  } else if (art === "blau") {
+    c.fillStyle = fc(GOLD);
+    c.beginPath(); c.moveTo(x, y); c.arc(x, y, r, 0, Math.PI / 2); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(x, y); c.arc(x, y, r, Math.PI, Math.PI * 1.5); c.closePath(); c.fill();
+  } else if (art === "rotschwarz") {
+    c.fillStyle = fc("#1c1a1e");
+    c.beginPath(); c.moveTo(x, y); c.arc(x, y, r, 0, Math.PI / 2); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(x, y); c.arc(x, y, r, Math.PI, Math.PI * 1.5); c.closePath(); c.fill();
+  } else { // Rabe: schwarzer Vogel auf Rot
+    c.fillStyle = fc("#17141a");
+    c.beginPath(); c.ellipse(x - r * 0.05, y + r * 0.18, r * 0.5, r * 0.26, -0.15, 0, 7); c.fill();                 // Körper
+    c.beginPath(); c.arc(x + r * 0.46, y - r * 0.12, r * 0.2, 0, 7); c.fill();                                       // Kopf
+    c.beginPath(); c.moveTo(x + r * 0.6, y - r * 0.2); c.lineTo(x + r * 0.95, y - r * 0.02); c.lineTo(x + r * 0.6, y - r * 0.02); c.fill(); // Schnabel
+    c.beginPath(); c.moveTo(x - r * 0.4, y + r * 0.05); c.lineTo(x - r * 0.15, y - r * 0.85); c.lineTo(x + r * 0.35, y + r * 0.05); c.fill(); // Flügel
+    c.beginPath(); c.moveTo(x - r * 0.5, y + r * 0.2); c.lineTo(x - r * 0.95, y + r * 0.5); c.lineTo(x - r * 0.4, y + r * 0.4); c.fill();      // Schwanz
+  }
+  c.restore();
+  c.strokeStyle = fc(rand); c.lineWidth = 0.9; c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke();
+  c.strokeStyle = KONTUR; c.lineWidth = 0.4; c.beginPath(); c.arc(x, y, r + 0.45, 0, 7); c.stroke();
+  punkt(c, x, y, r * 0.2, "#c9ced4"); // Buckel
+  c.strokeStyle = KONTUR; c.lineWidth = 0.3; c.beginPath(); c.arc(x, y, r * 0.2, 0, 7); c.stroke();
+}
+
+function waffe(c, art, hx, hy, ang, L) {
+  const dx = Math.cos(ang), dy = Math.sin(ang), ex = hx + dx * L, ey = hy + dy * L, nx = -dy, ny = dx;
+  c.lineCap = "round";
+  if (art === "schwert") {
+    strich(c, () => { c.moveTo(hx + dx * 0.5, hy + dy * 0.5); c.lineTo(ex, ey); }, "#e4e8ee", 0.95);
+    strich(c, () => { c.moveTo(hx + dx * 0.4 + nx * 1.6, hy + dy * 0.4 + ny * 1.6); c.lineTo(hx + dx * 0.4 - nx * 1.6, hy + dy * 0.4 - ny * 1.6); }, GOLD, 0.8);
+    punkt(c, hx - dx * 0.7, hy - dy * 0.7, 0.7, GOLD);
+  } else { // Axt
+    strich(c, () => { c.moveTo(hx - dx, hy - dy); c.lineTo(ex, ey); }, "#8a5e34", 0.9);
+    poly(c, [[ex - dx * 1.6 + nx * 0.2, ey - dy * 1.6 + ny * 0.2], [ex + nx * 2.7 + dx * 0.5, ey + ny * 2.7 + dy * 0.5],
+      [ex + nx * 2.7 - dx * 1.7, ey + ny * 2.7 - dy * 1.7], [ex - dx * 1.7, ey - dy * 1.7]], "#c9ced4", 0.5);
+  }
+}
+
+function bogen(c, bx, by, zug) {
+  const sehnex = bx - 0.5 - zug * 2.6;
+  strich(c, () => { c.moveTo(bx - 0.4, by - 3.8); c.quadraticCurveTo(bx + 2.4, by, bx - 0.4, by + 3.8); }, "#8a5e34", 0.95);
+  c.strokeStyle = "rgba(240,235,220,0.95)"; c.lineWidth = 0.35;
+  c.beginPath(); c.moveTo(bx - 0.4, by - 3.8); c.lineTo(sehnex, by); c.lineTo(bx - 0.4, by + 3.8); c.stroke();
+  return sehnex;
+}
+
+// ------------------------------------------------------------------ Kopf + Helm
+function kopf(c, D, hx, hy, t) {
+  const h = D.helm;
+  if (h === "kapuze") {
+    // Kapuze: Zipfel hinten, Gesicht vorn im Ausschnitt
+    poly(c, [[hx - 1.8, hy - 1.4], [hx - 4.2, hy - 3.2], [hx - 2.6, hy + 1.2]], "#46702e", 0.55);
+    oval(c, hx, hy, 2.5, 2.4, "#587f3a", 0, 0.65);
+    oval(c, hx + 0.9, hy + 0.5, 1.35, 1.5, HAUT, 0, 0.4);
+    c.fillStyle = "#1c120a"; c.fillRect(hx + 1.3, hy - 0.1, 0.65, 0.8);
+    return;
+  }
+  // Gesicht
+  c.fillStyle = fc(HAUT); c.strokeStyle = KONTUR; c.lineWidth = 0.7;
+  c.beginPath(); c.arc(hx, hy, 2.1, 0, 7); c.fill(); c.stroke();
+  // Haar am Nacken + Bart
+  c.fillStyle = fc(D.haar);
+  c.fillRect(hx - 2.1, hy - 0.4, 0.9, 2.4);
+  if (D.bart === 2) { c.beginPath(); c.moveTo(hx + 0.2, hy + 0.7); c.lineTo(hx + 2.2, hy + 0.6); c.lineTo(hx + 1.3, hy + 4.4); c.lineTo(hx - 0.4, hy + 2.8); c.closePath(); c.fill(); }
+  else if (D.bart === 1) { c.beginPath(); c.moveTo(hx + 0.4, hy + 0.8); c.lineTo(hx + 2.0, hy + 0.7); c.lineTo(hx + 0.9, hy + 3.0); c.closePath(); c.fill(); }
+  c.fillStyle = "#1c120a"; c.fillRect(hx + 0.9, hy - 0.5, 0.7, 0.8);
+  // Helm
+  const dom = (f) => { c.fillStyle = fc(f); c.strokeStyle = KONTUR; c.lineWidth = 0.6; c.beginPath(); c.arc(hx, hy - 0.2, 2.45, Math.PI, Math.PI * 2); c.closePath(); c.fill(); c.stroke(); };
+  if (h === "horn") {
+    // Hörner (hinter der Kappe) in Elfenbein, vorn und hinten ausschwingend
+    strich(c, () => { c.moveTo(hx - 1.8, hy - 1.6); c.quadraticCurveTo(hx - 4.4, hy - 2.0, hx - 4.0, hy - 5.0); }, "#efe6cf", 1.15);
+    strich(c, () => { c.moveTo(hx + 1.6, hy - 1.7); c.quadraticCurveTo(hx + 4.2, hy - 2.2, hx + 3.8, hy - 5.2); }, "#efe6cf", 1.15);
+    dom("#b9bfc7");
+    c.fillStyle = fc(GOLD); c.fillRect(hx - 2.45, hy - 0.9, 4.9, 0.9);          // Goldrand
+    c.fillRect(hx + 1.5, hy - 0.2, 0.55, 1.9);                                   // Nasenschiene
+  } else if (h === "raben") {
+    // Rabenflügel-Kamm (schwarz mit roten Spitzen) auf schwarzem Helm
+    poly(c, [[hx - 1.6, hy - 1.8], [hx - 5.0, hy - 4.2], [hx - 2.2, hy - 3.0], [hx - 4.2, hy - 6.0], [hx - 0.4, hy - 3.2]], "#17141a", 0.5);
+    poly(c, [[hx + 1.4, hy - 1.8], [hx + 4.6, hy - 4.4], [hx + 2.0, hy - 3.0], [hx + 3.8, hy - 6.2], [hx + 0.2, hy - 3.2]], "#17141a", 0.5);
+    punkt(c, hx - 4.2, hy - 5.8, 0.55, "#d8402e"); punkt(c, hx + 3.8, hy - 6.0, 0.55, "#d8402e");
+    dom("#2c2830");
+    c.fillStyle = fc("#c8503c"); c.fillRect(hx - 2.45, hy - 0.9, 4.9, 0.9);
+    c.fillRect(hx + 1.5, hy - 0.2, 0.55, 1.9);
+  } else if (h === "schwarz") {
+    dom("#34343a");
+    c.fillStyle = fc("#c8503c"); c.fillRect(hx - 0.3, hy - 2.65, 0.8, 2.5);      // roter Streifen
+    c.fillRect(hx + 1.5, hy - 0.2, 0.55, 1.7);
+  } else { // eisen (Spieler-Krieger)
+    dom("#a7adb6");
+    c.fillStyle = fc(GOLD); c.fillRect(hx - 2.45, hy - 0.8, 4.9, 0.55);
+    c.fillStyle = fc("#8a9098"); c.fillRect(hx + 1.5, hy - 0.2, 0.55, 1.7);
+  }
+}
+
+// ------------------------------------------------------------------ Mensch (Jarl, Krieger, Bogenschütze, Gegner)
+function mensch(c, D, pose, t) {
+  c.scale(D.s, D.s);
+  c.lineCap = "round"; c.lineJoin = "round";
+  const tot = pose === "tot";
+  let bob = Math.sin(t / 900) * 0.15, fuss = 0, l0 = 0, l1 = 0, armSw = 0, lunge = 0, a = -1.15, bz = 0, ph = 0;
+  if (pose === "gehen") {
+    const w = t / 130, s = Math.sin(w);
+    fuss = s * 2.2; l0 = Math.max(0, Math.cos(w)); l1 = Math.max(0, -Math.cos(w));
+    bob = -(1 - Math.abs(s)) * 0.55; armSw = s; a = -0.95;
+  } else if (pose === "angriff") {
+    if (D.bogen) { ph = (t % 1100) / 1100; bz = ph < 0.6 ? ph / 0.6 : ph < 0.7 ? 1 : 0; }
+    else {
+      ph = (t % 650) / 650;
+      a = ph < 0.5 ? -2.3 + (ph / 0.5) * 0.5 : ph < 0.65 ? -1.8 + ((ph - 0.5) / 0.15) * 2.6 : 0.8 - ((ph - 0.65) / 0.35) * 3.1;
+      lunge = ph > 0.45 && ph < 0.75 ? 1.3 : 0;
+    }
+  } else if (tot) {
+    bob = 0; a = -0.3;
+    c.globalAlpha = 0.72; c.translate(0, -2.4); c.rotate(-1.45);
+  }
+  c.translate(lunge, 0);
+
+  // Umhang (hinter dem Körper)
+  if (D.cape) {
+    const sw = pose === "gehen" ? Math.abs(armSw) * 1.3 + 0.8 : 0.4 + (pose === "angriff" ? 1.2 : 0);
+    poly(c, [[-1.4, -8.8], [1.2, -8.8], [0.8, -2.0], [-2.4 - sw, -0.9], [-5.4 - sw * 1.5, -1.8]], D.cape, 0.6);
+    c.strokeStyle = fc(D.capeD); c.lineWidth = 0.6;
+    c.beginPath(); c.moveTo(-0.2, -8.2); c.lineTo(-1.6 - sw * 0.6, -1.6); c.moveTo(-1.8, -8.0); c.lineTo(-3.8 - sw, -1.5); c.stroke();
+  }
+  // Köcher (hinter dem Körper)
+  if (D.bogen) {
+    c.save(); c.translate(-2.4, -6.4); c.rotate(-0.35);
+    c.fillStyle = fc("#7a5530"); c.strokeStyle = KONTUR; c.lineWidth = 0.55;
+    c.beginPath(); c.rect(-1.0, -1.0, 2.0, 5.2); c.fill(); c.stroke();
+    c.strokeStyle = fc("#e8dfc6"); c.lineWidth = 0.4; c.beginPath(); c.moveTo(-0.5, -1.0); c.lineTo(-0.7, -3.0); c.moveTo(0.4, -1.0); c.lineTo(0.7, -2.7); c.stroke();
+    c.fillStyle = fc("#b04a36"); c.fillRect(-0.9, -3.3, 0.6, 0.9); c.fillRect(0.4, -3.0, 0.6, 0.9);
+    c.restore();
+  }
+
+  // Beine + Schuhe
+  strich(c, () => {
+    c.moveTo(-0.9, -4.2); c.lineTo(-0.9 - fuss * 0.9, -l0);
+    c.moveTo(0.9, -4.2); c.lineTo(0.9 + fuss * 0.9, -l1);
+  }, D.hose, 1.5);
+  c.fillStyle = fc(D.schuh);
+  c.fillRect(-1.7 - fuss * 0.9, -l0 - 0.5, 1.7, 1.0); c.fillRect(0.2 + fuss * 0.9, -l1 - 0.5, 1.8, 1.0);
+
+  c.translate(0, bob);
+  // Körper: Tunika
+  poly(c, [[-2.4, -3.6], [-2.0, -8.2], [0.2, -9.0], [2.3, -8.2], [2.6, -3.6]], D.tunika, 0.7);
+  if (D.kragen) { oval(c, 0.2, -8.6, 2.6, 1.0, D.kragen, 0, 0.5); }                  // Pelzkragen
+  c.fillStyle = fc(D.rand === GOLD ? GOLD : "#c8503c"); c.fillRect(-2.5, -4.1, 5.1, 0.6); // Saum
+  c.strokeStyle = "#3a2a1a"; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-2.2, -5.5); c.lineTo(2.4, -5.5); c.stroke(); // Gürtel
+  if (D.s > 1.2) { c.fillStyle = fc(GOLD === D.rand ? GOLD : "#c8503c"); c.fillRect(0.0, -6.0, 0.9, 1.0); } // Schnalle
+
+  // Schild vor dem Körper
+  const sr = D.s > 1.2 ? 4.0 : 3.4;
+  if (D.schild) schild(c, 2.0, -6.0, sr, D.schild, D.rand);
+
+  // Kopf + Helm
+  kopf(c, D, 0.2, -10.4, t);
+
+  // Waffenarm
+  const sx0 = 0.3, sy0 = -7.6;
+  let hx1, hy1, hx2, hy2;
+  if (D.bogen) {
+    if (pose === "angriff") { hx1 = sx0 + 3.8; hy1 = sy0 + 0.2; hx2 = hx1 - 0.5 - bz * 2.6; hy2 = hy1; }
+    else { hx1 = sx0 + 2.4 + armSw * 0.6; hy1 = sy0 + 2.0; hx2 = sx0 - 0.6 - armSw; hy2 = sy0 + 3.1; }
+  } else {
+    hx1 = sx0 + Math.cos(pose === "angriff" ? a : (pose === "gehen" ? -0.1 : 0.2)) * 3.0 + (pose === "gehen" ? armSw * 0.9 : 0);
+    hy1 = sy0 + Math.sin(pose === "angriff" ? a : 0.9) * 3.0 + (pose === "angriff" ? 0 : 0.3);
+    if (pose !== "angriff") { hx1 = sx0 + 1.5 + (pose === "gehen" ? armSw * 0.8 : 0); hy1 = sy0 + 2.5; }
+    hx2 = 1.6; hy2 = -6.2; // Schildhand
+  }
+  strich(c, () => { c.moveTo(sx0, sy0); c.lineTo(hx2, hy2); c.moveTo(sx0 + 0.4, sy0); c.lineTo(hx1, hy1); }, D.tunika, 1.35);
+  c.fillStyle = fc(HAUT); c.fillRect(hx1 - 0.55, hy1 - 0.55, 1.1, 1.1); c.fillRect(hx2 - 0.55, hy2 - 0.55, 1.1, 1.1);
+
+  if (D.bogen) {
+    const sehne = bogen(c, hx1, hy1, bz);
+    if (pose === "angriff") {
+      if (ph < 0.7 && bz > 0.02) { // Pfeil eingelegt
+        c.strokeStyle = "#e6dcc0"; c.lineWidth = 0.5; c.beginPath(); c.moveTo(sehne, hy1); c.lineTo(hx1 + 1.8, hy1); c.stroke();
+        c.fillStyle = fc("#cfd3d8"); c.fillRect(hx1 + 1.7, hy1 - 0.45, 1.0, 0.9);
+      } else if (ph >= 0.7 && ph < 0.88) { // Pfeil fliegt los
+        const u = (ph - 0.7) / 0.18, ax = hx1 + 2 + u * 14;
+        c.globalAlpha *= 1 - u * 0.8;
+        c.strokeStyle = "#e6dcc0"; c.lineWidth = 0.5; c.beginPath(); c.moveTo(ax - 4, hy1); c.lineTo(ax, hy1); c.stroke();
+        c.fillStyle = "#cfd3d8"; c.fillRect(ax, hy1 - 0.45, 1.0, 0.9);
+        c.globalAlpha /= 1 - u * 0.8;
+      }
+    }
+  } else {
+    // Schlag-Spur
+    if (pose === "angriff" && ph > 0.5 && ph < 0.72) {
+      c.strokeStyle = "rgba(255,255,255," + (0.55 * (1 - (ph - 0.5) / 0.22)) + ")"; c.lineWidth = 0.8;
+      c.beginPath(); c.arc(sx0, sy0, 7.2, -1.9, a + 0.2); c.stroke();
+    }
+    waffe(c, D.waffe, hx1, hy1, a + (pose === "angriff" ? 0.15 : 0), D.waffe === "schwert" ? (D.s > 1.2 ? 7.4 : 6.2) : 5.2);
+  }
+}
+
+// ------------------------------------------------------------------ Frostkriecher
+function frostkriecher(c, pose, t) {
+  c.lineCap = "round"; c.lineJoin = "round";
+  const tot = pose === "tot", gehen = pose === "gehen", ang = pose === "angriff";
+  const w = t / 110;
+  let bob = gehen ? -Math.abs(Math.sin(w)) * 0.6 : Math.sin(t / 700) * 0.2, lunge = 0, biss = 0;
+  if (ang) { const ph = (t % 700) / 700; lunge = (ph < 0.5 ? ph : 1 - ph) * 5; biss = ph > 0.35 && ph < 0.65 ? 1 : 0; }
+  if (tot) { c.globalAlpha = 0.72; bob = 0; }
+  c.translate(lunge, 0);
+  const BEIN_H = "#4f88a8", BEIN_V = "#9bd6ee";
+  const bein = (side) => {
+    for (let i = 0; i < 4; i++) {
+      const ph = w + i * 1.6 + side * 3.14, sw = gehen ? Math.sin(ph) * 1.5 : 0, lift = gehen ? Math.max(0, Math.cos(ph)) * 1.3 : 0;
+      const bx = -1.6 + i * 1.5, dir = (i - 1.5);
+      let kx = bx + dir * 1.0 + (i === 3 ? 1.6 : 0), ky = -7.0 + (side ? 0.4 : -0.3), fx = bx + dir * 2.5 + sw + (i === 3 ? 1.4 : 0), fy = -lift;
+      if (tot) { kx = bx + dir * 1.4; ky = -6.4 - side * 0.8; fx = bx + dir * 0.6; fy = -3.4 - side; }
+      else if (ang && i === 3) { kx = bx + 2.6; ky = -8.4; fx = bx + 4.6 + biss; fy = -6.4 - biss * 0.8; }
+      strich(c, () => { c.moveTo(bx, -4.2 + bob); c.lineTo(kx, ky + bob); c.lineTo(fx, fy); }, side ? BEIN_V : BEIN_H, 0.75);
+    }
+  };
+  if (tot) { // auf dem Rücken: Beine angezogen, Bauch oben
+    bein(0);
+    oval(c, 0, -3.0, 4.6, 1.9, "#6aa8c8", 0, 0.7);
+    oval(c, 2.6, -3.2, 1.9, 1.3, "#8fcbe6", 0, 0.6);
+    bein(1);
+    c.strokeStyle = fc("#2a4a5e"); c.lineWidth = 0.5; c.beginPath(); c.moveTo(3.4, -3.6); c.lineTo(4.4, -2.6); c.moveTo(4.4, -3.6); c.lineTo(3.4, -2.6); c.stroke();
+    return;
+  }
+  bein(0);
+  const by = -4.6 + bob;
+  // Hinterleib mit Eiszacken
+  poly(c, [[-3.8, by - 1.2], [-3.0, by - 4.4], [-2.2, by - 1.9], [-1.0, by - 5.0], [-0.1, by - 2.0], [0.8, by - 4.0], [1.2, by - 1.2]], "#e4f6ff", 0.5);
+  oval(c, -2.2, by, 3.4, 2.5, "#b4e0f4", 0, 0.7);
+  c.fillStyle = fc("#5e9cc0"); c.beginPath(); c.moveTo(-4.4, by + 0.2); c.lineTo(-1.8, by - 0.6); c.lineTo(-3.2, by + 1.6); c.fill(); // Zeichnung
+  // Vorderkörper + Kopf
+  oval(c, 1.9, by + 0.1, 2.3, 1.9, "#8dcbe8", 0, 0.7);
+  // Kieferklauen
+  strich(c, () => { c.moveTo(3.8, by + 0.9); c.lineTo(5.0 + biss * 0.4, by + 2.0 + biss * 0.6); c.moveTo(3.2, by + 1.3); c.lineTo(4.0, by + 2.8 + biss * 0.6); }, "#f2fbff", 0.7);
+  // Augen (rot glühend)
+  punkt(c, 3.3, by - 0.6, 0.55, "#ff5a48"); punkt(c, 2.2, by - 1.2, 0.5, "#ff5a48"); punkt(c, 3.8, by + 0.1, 0.35, "#ffb0a0");
+  bein(1);
+}
+
+// ------------------------------------------------------------------ Höhlenwicht
+function hoehlenwicht(c, pose, t) {
+  c.lineCap = "round"; c.lineJoin = "round";
+  const HAUTG = "#7f8f68", BAUCH = "#9aa882", DUNKEL = "#4c5640", LENDEN = "#6a4a2c";
+  const tot = pose === "tot";
+  let bob = Math.sin(t / 800) * 0.15, fuss = 0, l0 = 0, l1 = 0, armSw = 0, a = -0.7, lunge = 0, ph = 0;
+  if (pose === "gehen") { const w = t / 150, s = Math.sin(w); fuss = s * 1.9; l0 = Math.max(0, Math.cos(w)); l1 = Math.max(0, -Math.cos(w)); bob = -(1 - Math.abs(s)) * 0.5; armSw = s; a = -0.3; }
+  else if (pose === "angriff") {
+    ph = (t % 800) / 800;
+    a = ph < 0.55 ? -2.4 + (ph / 0.55) * 0.5 : ph < 0.7 ? -1.9 + ((ph - 0.55) / 0.15) * 2.7 : 0.8 - ((ph - 0.7) / 0.3) * 3.2;
+    lunge = ph > 0.5 && ph < 0.8 ? 1.6 : 0;
+  } else if (tot) { bob = 0; a = 0.2; c.globalAlpha = 0.72; c.translate(0, -2.8); c.rotate(-1.45); }
+  c.translate(lunge, 0);
+  // Beine
+  strich(c, () => { c.moveTo(-1.2, -4.4); c.lineTo(-1.2 - fuss * 0.8, -l0); c.moveTo(1.4, -4.4); c.lineTo(1.4 + fuss * 0.8, -l1); }, DUNKEL, 2.0);
+  c.fillStyle = fc("#3a4030"); c.fillRect(-2.2 - fuss * 0.8, -l0 - 0.6, 2.4, 1.2); c.fillRect(0.4 + fuss * 0.8, -l1 - 0.6, 2.6, 1.2);
+  c.translate(0, bob);
+  // Rumpf (gebückt, dicker Bauch)
+  oval(c, -0.4, -6.4, 3.6, 3.4, HAUTG, -0.2, 0.7);
+  oval(c, 0.2, -5.4, 2.4, 1.9, BAUCH, 0, 0.3);
+  poly(c, [[-2.8, -4.6], [2.4, -4.6], [2.0, -2.6], [0.2, -3.4], [-2.2, -2.4]], LENDEN, 0.5); // Lendenschurz
+  // Kopf: breit, vorgeschoben
+  const hx = 2.8, hy = -10.0;
+  poly(c, [[hx - 1.6, hy - 1.6], [hx - 4.2, hy - 3.6], [hx - 2.2, hy + 0.2]], HAUTG, 0.5);   // Ohr hinten
+  poly(c, [[hx + 0.4, hy - 2.0], [hx - 0.6, hy - 4.2], [hx + 1.4, hy - 2.4]], HAUTG, 0.5);    // Ohr oben
+  oval(c, hx, hy, 3.0, 2.5, HAUTG, 0, 0.7);
+  c.fillStyle = fc("#2a3024"); c.beginPath(); c.moveTo(hx + 0.4, hy + 1.2); c.lineTo(hx + 3.0, hy + 1.0); c.lineTo(hx + 2.8, hy + 2.0); c.lineTo(hx + 0.2, hy + 2.0); c.fill(); // Maul
+  c.fillStyle = fc("#efe6cf"); c.beginPath(); c.moveTo(hx + 0.9, hy + 1.2); c.lineTo(hx + 1.3, hy - 0.4); c.lineTo(hx + 1.7, hy + 1.2); c.fill(); c.beginPath(); c.moveTo(hx + 2.2, hy + 1.1); c.lineTo(hx + 2.6, hy - 0.3); c.lineTo(hx + 2.9, hy + 1.1); c.fill(); // Hauer
+  punkt(c, hx + 1.2, hy - 0.8, 0.75, "#ffe04a"); c.fillStyle = "#1c120a"; c.fillRect(hx + 1.2, hy - 1.1, 0.45, 0.8);
+  poly(c, [[hx + 2.6, hy - 0.4], [hx + 4.0, hy + 0.5], [hx + 2.6, hy + 0.7]], BAUCH, 0.4); // Nase
+  // Arme + Keule
+  const sx0 = 1.0, sy0 = -8.0;
+  const hx1 = sx0 + Math.cos(pose === "angriff" ? a : 0.7 + armSw * 0.3) * 4.2, hy1 = sy0 + Math.sin(pose === "angriff" ? a : 0.7 + armSw * 0.3) * 4.2;
+  strich(c, () => { c.moveTo(sx0 - 1.4, sy0 + 0.2); c.lineTo(-1.8 - armSw * 0.8, -4.6); c.moveTo(sx0, sy0); c.lineTo(hx1, hy1); }, HAUTG, 1.6);
+  punkt(c, hx1, hy1, 0.95, HAUTG);
+  const ka = pose === "angriff" ? a + 0.15 : (tot ? -0.2 : -0.9), kx = hx1 + Math.cos(ka) * 6.4, ky = hy1 + Math.sin(ka) * 6.4;
+  strich(c, () => { c.moveTo(hx1 - Math.cos(ka), hy1 - Math.sin(ka)); c.lineTo(kx, ky); }, "#7a5530", 1.3);
+  oval(c, kx, ky, 1.9, 1.6, "#6a4526", ka, 0.6);
+  c.fillStyle = fc("#c9ced4");
+  for (let i = 0; i < 3; i++) { const q = ka + (i - 1) * 0.8 + 1.57; c.fillRect(kx + Math.cos(q) * 1.9 - 0.3, ky + Math.sin(q) * 1.6 - 0.3, 0.7, 0.7); }
+  if (pose === "angriff" && ph > 0.55 && ph < 0.77) {
+    c.strokeStyle = "rgba(255,255,255," + (0.5 * (1 - (ph - 0.55) / 0.22)) + ")"; c.lineWidth = 0.9;
+    c.beginPath(); c.arc(sx0, sy0, 8.2, -2.0, a + 0.2); c.stroke();
+  }
+}
+
+// ------------------------------------------------------------------ Fjordbestie
+function fjordbestie(c, pose, t) {
+  c.scale(0.85, 0.85);
+  c.lineCap = "round"; c.lineJoin = "round";
+  const FELL = "#2e3140", HELL = "#4a5064", DUNKEL = "#14161e", REIF = "#c4deee", ZAHN = "#efe6cf";
+  const tot = pose === "tot";
+  if (tot) {
+    c.globalAlpha = 0.72;
+    strich(c, () => { c.moveTo(-5, -3); c.lineTo(-7.2, -0.4); c.moveTo(-2, -2.6); c.lineTo(-3.2, 0); c.moveTo(3, -2.6); c.lineTo(5.6, -0.6); c.moveTo(5, -3.6); c.lineTo(8.0, -1.6); }, DUNKEL, 1.6);
+    oval(c, 0, -4.2, 8.6, 3.8, FELL, 0, 0.8);
+    oval(c, 0.4, -2.6, 6.4, 1.5, HELL, 0, 0.4);
+    poly(c, [[-5.5, -7.6], [-4.2, -10.2], [-3.0, -7.8], [-1.4, -10.6], [0, -7.8], [1.8, -10.2], [3.0, -7.6]], REIF, 0.45);
+    oval(c, 9.4, -3.0, 3.4, 2.4, FELL, 0.25, 0.8);
+    strich(c, () => { c.moveTo(11.0, -2.0); c.quadraticCurveTo(12.4, -4.2, 11.0, -5.6); }, ZAHN, 1.1);
+    c.strokeStyle = fc("#d8d8e0"); c.lineWidth = 0.5; c.beginPath(); c.moveTo(9.4, -4.0); c.lineTo(10.6, -3.0); c.moveTo(10.6, -4.0); c.lineTo(9.4, -3.0); c.stroke();
+    return;
+  }
+  const gehen = pose === "gehen", ang = pose === "angriff";
+  const w = t / 150;
+  let bob = gehen ? -Math.abs(Math.sin(w)) * 0.9 : Math.sin(t / 1000) * 0.25, lunge = 0, kn = 0;
+  let v0 = 0, v1 = 0;
+  if (gehen) { v0 = Math.cos(w) * 3.0; v1 = -Math.cos(w) * 3.0; }
+  if (ang) { const ph = (t % 850) / 850; lunge = ph < 0.45 ? ph / 0.45 * 2.4 : ph < 0.6 ? 2.4 : 2.4 * (1 - (ph - 0.6) / 0.4); kn = ph < 0.4 ? ph / 0.4 * 2.2 : ph < 0.6 ? 2.2 - (ph - 0.4) / 0.2 * 5.2 : -3.0 * (1 - (ph - 0.6) / 0.4); }
+  c.translate(lunge, 0);
+  const LH = -5.6 + bob * 0.3;
+  strich(c, () => { c.moveTo(-5.6, LH); c.lineTo(-5.6 + v1, -0.4); c.moveTo(-3.4, LH); c.lineTo(-3.4 + v0, -0.4); }, "#1a1c26", 2.0);
+  c.translate(0, bob);
+  // Körper: Buckel über den Schultern, Rumpf nach hinten abfallend
+  c.fillStyle = fc(FELL); c.strokeStyle = KONTUR; c.lineWidth = 0.8;
+  c.beginPath(); c.moveTo(-8.4, -6.6); c.quadraticCurveTo(-8.6, -10.8, -3.6, -12.2); c.quadraticCurveTo(1.6, -15.2, 5.4, -12.0);
+  c.quadraticCurveTo(8.0, -10.0, 7.8, -7.0); c.quadraticCurveTo(7.0, -4.2, 3.4, -4.0); c.lineTo(-4.2, -3.8); c.quadraticCurveTo(-8.8, -3.8, -8.4, -6.6); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = fc(HELL); c.beginPath(); c.ellipse(0.4, -5.2, 5.6, 1.1, 0, 0, 7); c.fill();
+  // Reif-Stacheln entlang des Rückens
+  poly(c, [[-6.6, -9.8], [-6.0, -12.8], [-4.6, -11.6], [-3.4, -15.0], [-1.8, -13.2], [-0.2, -16.4], [1.4, -14.4], [3.0, -16.6], [4.4, -13.4], [5.8, -13.2]], REIF, 0.5);
+  // Fell-Riss: Schulter
+  c.strokeStyle = fc("#5c6480"); c.lineWidth = 0.5; c.beginPath(); c.moveTo(2.4, -11.4); c.quadraticCurveTo(3.8, -8.6, 2.6, -6.0); c.moveTo(-3.4, -10.4); c.quadraticCurveTo(-2.4, -8.0, -3.8, -6.0); c.stroke();
+  // Schwanz
+  strich(c, () => { c.moveTo(-8.2, -8.0); c.quadraticCurveTo(-10.6, -9.6, -10.0, -6.4); }, FELL, 0.9);
+  // Vorderbeine
+  strich(c, () => { c.moveTo(3.6, LH + 0.2); c.lineTo(3.6 + v0, -0.4); c.moveTo(5.6, LH + 0.2); c.lineTo(5.6 + v1, -0.4); }, "#1a1c26", 2.2);
+  c.fillStyle = fc(DUNKEL); c.fillRect(-6.6 + v1 * 1, -1.0 - bob, 2.0, 1.1); c.fillRect(-4.4 + v0, -1.0 - bob, 2.0, 1.1); c.fillRect(2.8 + v0, -1.0 - bob, 2.2, 1.1); c.fillRect(4.8 + v1, -1.0 - bob, 2.2, 1.1);
+  // Kopf: tief getragener Keil
+  const hx = 8.6, hy = -8.0 + kn * 0.5;
+  poly(c, [[hx - 3.0, hy - 3.0], [hx + 1.6, hy - 2.2], [hx + 4.6, hy + 0.6], [hx + 4.0, hy + 2.6], [hx - 1.8, hy + 3.0], [hx - 3.6, hy + 0.6]], FELL, 0.8);
+  oval(c, hx + 4.2, hy + 1.0, 1.2, 1.4, "#3a3040", 0, 0.5);
+  poly(c, [[hx - 1.6, hy - 2.6], [hx - 1.0, hy - 5.4], [hx + 0.4, hy - 2.4]], FELL, 0.5);            // Ohr
+  // Hauer: lange, nach oben gebogene Zähne
+  strich(c, () => { c.moveTo(hx + 1.8, hy + 2.2); c.quadraticCurveTo(hx + 4.8, hy + 3.2, hx + 5.2, hy - 1.0); }, ZAHN, 1.25);
+  strich(c, () => { c.moveTo(hx - 0.2, hy + 2.6); c.quadraticCurveTo(hx + 2.4, hy + 4.0, hx + 3.2, hy + 0.4); }, "#d8d0b8", 1.0);
+  punkt(c, hx + 1.0, hy - 0.8, 0.85, "#ff5a40"); punkt(c, hx + 1.2, hy - 0.8, 0.35, "#ffe0a0"); // glühendes Auge
+  // Atemwolke
+  if (!ang && Math.sin(t / 600) > 0.6) { c.globalAlpha *= 0.5; punkt(c, hx + 6.6, hy - 1.2, 1.2, "#e8f4ff"); punkt(c, hx + 8.0, hy - 2.0, 0.8, "#e8f4ff"); c.globalAlpha /= 0.5; }
+}
+
+// ------------------------------------------------------------------ Einstieg: eine Einheit
+// o: { typ, pose: stehen|gehen|angriff|tot, blick: links|rechts, t (ms), getroffen 0..1, seite: spieler|gegner }
+export function zeichneEinheit(ctx, sx, sy, o = {}) {
+  const c = ctx, t = o.t || 0, pose = o.pose || "stehen";
+  let typ = o.typ;
+  const istMonster = !!MONSTER[typ];
+  if (!MENSCH[typ] && !istMonster) typ = "krieger";
+  const seite = o.seite || (istMonster || typ.indexOf("gegner_") === 0 ? "gegner" : "spieler");
+  const gt = Math.max(0, Math.min(1, o.getroffen || 0));
+  const R = (istMonster ? MONSTER[typ] : MENSCH[typ]).ring;
+  c.save();
+  c.translate(sx, sy);
+  if (gt > 0.02) c.translate(Math.sin(t / 23) * 0.9 * gt, 0); // kurzes Zittern
+  // Bodenschatten + Seiten-Ring (hellgold = Spieler, rot = Gegner)
+  const tot = pose === "tot";
+  c.fillStyle = "rgba(0,0,0," + (tot ? 0.3 : 0.4) + ")";
+  c.beginPath(); c.ellipse(0, 0.6, R[0] * (tot ? 1.1 : 1), R[1], 0, 0, 7); c.fill();
+  if (!tot) {
+    c.strokeStyle = seite === "gegner" ? "rgba(226,84,64,0.9)" : "rgba(255,228,140,0.9)"; c.lineWidth = 0.75;
+    c.beginPath(); c.ellipse(0, 0.6, R[0] + 1.0, R[1] + 0.6, 0, 0, 7); c.stroke();
+    c.fillStyle = "rgba(255,250,225,0.12)"; c.beginPath(); c.ellipse(0, -einheitHoehe(typ) * 0.5, R[0] * 0.75, einheitHoehe(typ) * 0.6, 0, 0, 7); c.fill();
+  }
+  if (o.blick === "links") c.scale(-1, 1);
+  _fl = gt;
+  if (typ === "frostkriecher") frostkriecher(c, pose, t);
+  else if (typ === "hoehlenwicht") hoehlenwicht(c, pose, t);
+  else if (typ === "fjordbestie") fjordbestie(c, pose, t);
+  else mensch(c, MENSCH[typ], pose, t);
+  _fl = 0;
+  c.restore();
+}
+
+// ------------------------------------------------------------------ Lebensbalken
+export function zeichneLebensbalken(ctx, sx, sy, anteil, o = {}) {
+  const q = Math.max(0, Math.min(1, anteil == null ? 1 : anteil));
+  if (q >= 1 && !o.immer) return;
+  const c = ctx, h = einheitHoehe(o.typ);
+  const w = h >= 17 ? 15 : h >= 14 ? 13 : 11, hh = 2.2;
+  const x = sx - w / 2, y = sy - h - 5;
+  const rahmen = o.seite === "gegner" ? "#d8503c" : GOLD;
+  c.save();
+  c.fillStyle = "rgba(14,10,8,0.9)"; c.fillRect(x - 0.9, y - 0.9, w + 1.8, hh + 1.8);
+  c.strokeStyle = rahmen; c.lineWidth = 0.55; c.strokeRect(x - 0.9, y - 0.9, w + 1.8, hh + 1.8);
+  c.fillStyle = "#3a2420"; c.fillRect(x, y, w, hh);
+  c.fillStyle = q > 0.6 ? "#6fc24a" : q > 0.3 ? "#e8c23c" : "#e04030";
+  c.fillRect(x, y, w * q, hh);
+  c.fillStyle = "rgba(255,255,255,0.28)"; c.fillRect(x, y, w * q, hh * 0.38);
+  c.restore();
+}
+
+// ------------------------------------------------------------------ Auswahlring
+export function zeichneAuswahlring(ctx, sx, sy, t = 0) {
+  const c = ctx, p = 0.5 + 0.5 * Math.sin(t / 220), rx = 8.2 + p * 1.2, ry = rx * 0.5;
+  c.save();
+  c.translate(sx, sy + 0.6);
+  c.strokeStyle = "rgba(30,18,10,0.7)"; c.lineWidth = 2.4;
+  c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, 7); c.stroke();
+  c.strokeStyle = "rgba(255," + (205 + (p * 40) | 0) + "," + (70 + (p * 60) | 0) + "," + (0.75 + p * 0.25) + ")"; c.lineWidth = 1.3;
+  c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, 7); c.stroke();
+  // vier Zacken auf dem Ring
+  c.fillStyle = "rgba(255,226,130,0.95)";
+  for (let i = 0; i < 4; i++) {
+    const a = t / 900 + i * Math.PI / 2, x = Math.cos(a) * rx, y = Math.sin(a) * ry;
+    c.beginPath(); c.arc(x, y, 0.9, 0, 7); c.fill();
+  }
+  c.restore();
+}
+
+// ------------------------------------------------------------------ Befehlsmarker
+export function zeichneBefehlsmarker(ctx, sx, sy, o = {}) {
+  const c = ctx, p = Math.max(0, Math.min(1, o.p || 0)), al = Math.min(1, (1 - p) * 1.5);
+  if (al <= 0) return;
+  const angriff = o.art === "angriff";
+  c.save();
+  c.translate(sx, sy);
+  c.globalAlpha = al;
+  c.lineCap = "round"; c.lineJoin = "round";
+  const rx = 4 + p * 6, ry = rx * 0.5;
+  c.strokeStyle = angriff ? "#e0503c" : "#7ed860"; c.lineWidth = 1.3;
+  c.beginPath(); c.ellipse(0, 0.4, rx, ry, 0, 0, 7); c.stroke();
+  c.strokeStyle = "rgba(255,226,130,0.9)"; c.lineWidth = 0.6;
+  c.beginPath(); c.ellipse(0, 0.4, rx * 0.55, ry * 0.55, 0, 0, 7); c.stroke();
+  if (angriff) {
+    const s = 1 + (p < 0.15 ? (1 - p / 0.15) * 0.4 : 0), y = -9;
+    c.save(); c.translate(0, y); c.scale(s, s);
+    for (const d of [-1, 1]) { // gekreuzte Klingen
+      c.beginPath(); c.moveTo(-4.4 * d, 4.2); c.lineTo(4.4 * d, -4.2); c.lineWidth = 2.6; c.strokeStyle = KONTUR; c.stroke();
+      c.lineWidth = 1.5; c.strokeStyle = "#e6ebf0"; c.stroke();
+      c.beginPath(); c.moveTo(-3.0 * d + 1.4, 3.0 + 1.0); c.lineTo(-3.0 * d - 1.4, 3.0 - 1.0); c.lineWidth = 1.2; c.strokeStyle = "#e0503c"; c.stroke(); // Parierstange (rot)
+      c.fillStyle = "#e6bc52"; c.beginPath(); c.arc(-4.6 * d, 4.4, 0.8, 0, 7); c.fill();
+    }
+    c.restore();
+  } else {
+    const wipp = Math.sin(p * 14) * 0.8, y = -11 + wipp;
+    c.beginPath(); c.moveTo(0, y + 8.6 - 3.0); c.lineTo(5.0, y + 3.0 - 3.0); c.lineTo(1.8, y + 3.0 - 3.0); c.lineTo(1.8, y - 4.0); c.lineTo(-1.8, y - 4.0); c.lineTo(-1.8, y); c.lineTo(-5.0, y);
+    c.closePath();
+    c.fillStyle = "#7ed860"; c.strokeStyle = "#e6bc52"; c.lineWidth = 0.9;
+    c.fill(); c.stroke();
+    c.strokeStyle = KONTUR; c.lineWidth = 0.4; c.stroke();
+  }
+  c.restore();
+}
+
+// ------------------------------------------------------------------ Treffer-Funken
+export function zeichneTreffer(ctx, sx, sy, p = 0) {
+  const q = Math.max(0, Math.min(1, p));
+  if (q >= 1) return;
+  const c = ctx, al = 1 - q;
+  c.save();
+  c.translate(sx, sy);
+  c.lineCap = "round";
+  if (q < 0.4) { // Schlag-Stern
+    const r = 2 + q * 9;
+    c.globalAlpha = (1 - q / 0.4) * 0.95;
+    c.fillStyle = "#fff6d0";
+    c.beginPath();
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.42 : r; c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+    c.closePath(); c.fill();
+    c.fillStyle = "#e0503c"; c.beginPath(); c.arc(0, 0, r * 0.28, 0, 7); c.fill();
+  }
+  // Funken
+  c.globalAlpha = al;
+  for (let i = 0; i < 7; i++) {
+    const a = i * 0.9 + 0.3, d = 3 + q * (7 + (i % 3) * 2.5), l = 2.2 * (1 - q * 0.6);
+    c.strokeStyle = i % 2 ? "#ffd070" : "#fff0c0"; c.lineWidth = 0.9;
+    c.beginPath(); c.moveTo(Math.cos(a) * d, Math.sin(a) * d * 0.8 + q * 3); c.lineTo(Math.cos(a) * (d + l), Math.sin(a) * (d + l) * 0.8 + q * 3); c.stroke();
+  }
+  c.restore();
+}
+
+// ------------------------------------------------------------------ Schadenszahl
+export function zeichneSchaden(ctx, sx, sy, zahl, p = 0) {
+  const q = Math.max(0, Math.min(1, p));
+  if (q >= 1) return;
+  const c = ctx, k = q < 0.15 ? 1 + (1 - q / 0.15) * 0.5 : 1;
+  c.save();
+  c.translate(sx, sy - q * 11);
+  c.scale(k, k);
+  c.globalAlpha = q < 0.55 ? 1 : 1 - (q - 0.55) / 0.45;
+  c.textAlign = "center"; c.textBaseline = "middle";
+  c.font = "900 7px Nunito, sans-serif";
+  c.lineJoin = "round"; c.lineWidth = 2.0; c.strokeStyle = "rgba(24,6,4,0.95)";
+  const s = String(zahl);
+  c.strokeText(s, 0, 0);
+  c.fillStyle = "#ff4a36"; c.fillText(s, 0, 0);
+  c.restore();
+}
+
+// ------------------------------------------------------------------ Lager-Fahne
+// o.seite: "gegner" (rot/schwarz) | "monster" (eisblau/grau); o.t = Zeit in ms (Wehen)
+export function zeichneFahne(ctx, sx, sy, o = {}) {
+  const c = ctx, t = o.t || 0, mon = o.seite === "monster";
+  const F1 = mon ? "#9fd8f0" : "#b8402e", F2 = mon ? "#5f7686" : "#1c1a1e", SP = mon ? "#e4f6ff" : "#c8503c";
+  c.save();
+  c.translate(sx, sy);
+  c.lineCap = "round"; c.lineJoin = "round";
+  // Steinsockel
+  c.fillStyle = "rgba(0,0,0,0.35)"; c.beginPath(); c.ellipse(0, 0.6, 5, 1.8, 0, 0, 7); c.fill();
+  oval(c, -1.8, -0.4, 1.8, 1.2, "#8f8b82"); oval(c, 1.7, -0.3, 1.7, 1.1, "#7a766e"); oval(c, 0, -1.2, 1.6, 1.1, "#9a968c");
+  // Stange
+  strich(c, () => { c.moveTo(0, -0.8); c.lineTo(0, -22); }, "#6a4a2a", 1.1);
+  // Spitze
+  if (mon) {
+    strich(c, () => { c.moveTo(0, -21); c.quadraticCurveTo(-3.0, -22.0, -3.2, -25.0); c.moveTo(0, -21); c.quadraticCurveTo(3.0, -22.0, 3.2, -25.0); }, "#e4f6ff", 0.8);
+  } else {
+    poly(c, [[0, -26], [1.3, -21.6], [-1.3, -21.6]], "#c9ced4", 0.5);
+  }
+  // Wimpel (wehend): Oberkante + Unterkante, hinten wird die Welle stärker
+  const N = 5, L = 12, y0 = -21, y1 = -12.5;
+  const top = [], bot = [];
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, wv = Math.sin(t / 200 - i * 0.95) * 1.7 * u + Math.sin(t / 330 + i) * 0.4 * u;
+    top.push([1 + u * L, y0 + wv]);
+    bot.push([1 + u * L * (mon ? 0.9 : 0.78) , y1 + wv + (mon ? (i % 2 ? 1.0 : -0.6) : 0)]);
+  }
+  // Grundfläche
+  c.fillStyle = fc(F1); c.strokeStyle = KONTUR; c.lineWidth = 0.6;
+  c.beginPath(); c.moveTo(1, y0);
+  for (let i = 1; i <= N; i++) c.lineTo(top[i][0], top[i][1]);
+  c.lineTo(top[N][0] - 2.2, (top[N][1] + bot[N][1]) / 2);      // Schwalbenschwanz
+  c.lineTo(bot[N][0], bot[N][1]);
+  for (let i = N - 1; i >= 0; i--) c.lineTo(bot[i][0], bot[i][1]);
+  c.closePath(); c.fill(); c.stroke();
+  // Unteres Band in der zweiten Farbe
+  c.fillStyle = fc(F2);
+  c.beginPath(); c.moveTo(bot[0][0], bot[0][1] - 3.2);
+  for (let i = 1; i <= N; i++) c.lineTo(bot[i][0], bot[i][1] - 3.2 + (top[i][1] - y0) * 0.1);
+  for (let i = N; i >= 0; i--) c.lineTo(bot[i][0], bot[i][1]);
+  c.closePath(); c.fill();
+  // Zeichen auf dem Wimpel
+  const mx = (top[1][0] + top[2][0]) / 2 + 0.8, my = (top[1][1] + bot[1][1]) / 2 - 1.2;
+  c.strokeStyle = fc(mon ? "#2a4a5e" : "#0e0c10"); c.lineWidth = 1.0;
+  if (mon) { c.beginPath(); c.moveTo(mx, my - 2.2); c.lineTo(mx + 1.6, my); c.lineTo(mx, my + 2.2); c.lineTo(mx - 1.6, my); c.closePath(); c.stroke(); }
+  else { c.beginPath(); c.moveTo(mx - 2.6, my - 1.6); c.lineTo(mx - 0.8, my + 1.0); c.lineTo(mx, my - 0.6); c.lineTo(mx + 0.8, my + 1.0); c.lineTo(mx + 2.6, my - 1.6); c.stroke(); } // Rabenflügel
+  punkt(c, 0, -22.6, 0.0, SP);
+  c.restore();
+}

@@ -7,6 +7,8 @@ import * as W from "../logik/wirtschaft.js";
 import { neueBewohner, bewohnerTakt } from "../logik/bewohner.js";
 import { GebietskarteAnsicht, gebietsArt } from "./gebietskarte.js";
 import { standortTipp, platzKurzinfo } from "../logik/standort.js";
+import * as A from "../logik/armee.js";
+import { VERSION } from "../version.js";
 
 function fehler(text) {
   if (window.__heerfahrtFehler) window.__heerfahrtFehler(text);
@@ -41,13 +43,16 @@ function gegnerListe(liste) {
 }
 const zahl = (n) => Number(n).toLocaleString("de-DE");
 const eine = (n) => (Math.round(n * 10) / 10).toLocaleString("de-DE");
+const EINHEIT_ICON = { jarl: "👑", krieger: "🪓", bogenschuetze: "🏹", gegner_jarl: "👑", gegner_krieger: "🗡️", frostkriecher: "🐛", hoehlenwicht: "👹", fjordbestie: "🐺" };
+const einheitIcon = (typ) => EINHEIT_ICON[typ] || "⚔️";
 const dauer = (s) => (s < 60 ? s + " s" : Math.floor(s / 60) + " min" + (s % 60 ? " " + (s % 60) + " s" : ""));
 
 async function start() {
-  const [def, themen, D] = await Promise.all([
+  const [def, themen, D, E] = await Promise.all([
     lade("src/daten/karten/espenhain_tal.json"),
     lade("src/daten/gebietsthemen.json"),
     lade("src/daten/gebaeude.json"),
+    lade("src/daten/einheiten.json"),
   ]);
   const karte = erzeugeKarte(def, themen);
   const SPEICHER = "skaldenfeld-heerfahrt-" + karte.id;
@@ -55,6 +60,7 @@ async function start() {
   const ladeStand = () => { try { const t = localStorage.getItem(SPEICHER); return t ? W.laden(t, karte) : null; } catch (_) { return null; } };
   const speichere = () => { try { localStorage.setItem(SPEICHER, W.speichern(zustand)); } catch (_) { /* privater Modus o. ä. */ } };
   let zustand = ladeStand() || neuerStand();
+  A.armeeAnlegen(karte, zustand, E, themen);   // auch für alte Spielstände ohne Armee
   // Sichtbare Bewohner: nur Darstellung, wird NICHT gespeichert (Figuren starten nach dem Laden an ihren Häusern)
   let bew = neueBewohner(karte, themen, karte.saat);
 
@@ -123,7 +129,8 @@ async function start() {
     const belegt = W.arbeiterBelegt(z), frei = W.freieSiedler(z), wohn = W.wohnplaetze(z, D);
     const ids = ["holz", "stein", "nahrung", "silber"];
     for (const id of Object.keys(z.lager)) if (!ids.includes(id) && (z.lager[id] || 0) >= 1) ids.push(id);
-    const sig = JSON.stringify([ids.map((id) => [Math.floor(z.lager[id] || 0), bil[id] || 0, W.lagerVoll(z, D, id)]), kap, belegt, z.siedler, wohn, !!z.hunger]);
+    const kaempfer = W.kaempfer(z);
+    const sig = JSON.stringify([ids.map((id) => [Math.floor(z.lager[id] || 0), bil[id] || 0, W.lagerVoll(z, D, id)]), kap, belegt, z.siedler, wohn, !!z.hunger, kaempfer]);
     if (sig === resSig) return;
     resSig = sig;
     const chips = ids.map((id) => {
@@ -134,8 +141,8 @@ async function start() {
       return el("div", { class: "rc" + (istVoll ? " voll" : "") + (hunger ? " hunger" : ""), title: res(id).name + (istVoll ? " – Lager voll" : "") },
         el("div", { class: "w" }, res(id).icon + " " + zahl(n) + (begrenzt && kap ? "/" + zahl(kap) : "")), el("div", { class: "s" }, sub));
     });
-    chips.push(el("div", { class: "rc", title: "Siedler: arbeitend / gesamt" },
-      el("div", { class: "w" }, "👥 " + belegt + "/" + z.siedler),
+    chips.push(el("div", { class: "rc", title: "Siedler: arbeitend / gesamt" + (kaempfer ? " + Kämpfer" : "") },
+      el("div", { class: "w" }, "👥 " + belegt + "/" + z.siedler + (kaempfer ? " + ⚔️ " + kaempfer : "")),
       el("div", { class: "s" }, frei > 0 ? el("span", { class: "frei" }, frei + " frei · ") : "", "Plätze " + wohn)));
     resBox.replaceChildren(...chips);
   }
@@ -232,13 +239,21 @@ async function start() {
         teile.push(abschnitt("Besetzen", chipsVon(e.kosten, p.fehlt),
           el("button", { class: "knopf", type: "button", disabled: !p.ok, onclick: () => besetze(g) }, "Besetzen"),
           p.ok ? null : dyn("div", { class: "warn kl" }, p.grund)));
+      } else if (e.art === "waechter" || e.art === "angriff") {
+        const vt = A.verteidiger(zustand, g.id), meine = A.spielerEinheiten(zustand);
+        const titel = e.art === "angriff" ? "Angriff auf die Festung" : "Wächter besiegen";
+        if (vt.length) {
+          teile.push(abschnitt(titel,
+            el("div", { class: "liste1" }, vt.map((u) => { const d = E.einheiten[u.typ];
+              return el("div", { class: "vert" }, el("span", {}, einheitIcon(u.typ) + " " + (d?.name || gegnerName(u.typ))),
+                dyn("b", {}, "❤ " + Math.max(1, Math.ceil(u.lp)) + "/" + (d?.lp ?? "?"))); })),
+            el("button", { class: "knopf", type: "button", disabled: !meine.length, onclick: () => schickeArmee(g) }, "⚔️ Armee hinschicken"),
+            meine.length ? null : el("div", { class: "warn kl" }, "Keine Einheiten verfügbar")));
+        } else if (zustand.armee?.befreit?.[g.id]) {
+          teile.push(abschnitt(titel, el("div", { class: "hinweis" }, "Wächter besiegt – " + g.name + " wird dein, sobald es an dein Land grenzt.")));
+        } else teile.push(abschnitt(titel, el("span", {}, gegnerListe(e.gegner))));
       } else {
-        let t;
-        if (e.art === "waechter") t = "Wächter besiegen: " + gegnerListe(e.gegner) + " – Kampf folgt in Etappe 3";
-        else if (e.art === "angriff") t = "Angriff auf die Festung: " + gegnerListe(e.gegner) + " – Kampf folgt in Etappe 3";
-        else if (e.art === "story") t = "Durch die Geschichte freizuschalten";
-        else t = String(e.art);
-        teile.push(abschnitt("Eroberung", el("span", {}, t)));
+        teile.push(abschnitt("Eroberung", el("span", {}, e.art === "story" ? "Durch die Geschichte freizuschalten" : String(e.art))));
       }
     }
     if (eigen) teile.push(abschnitt(el("span", { style: frei === 0 && gesamt ? "color:#ff7a66" : "" }, "Bauplätze " + (gesamt - frei) + "/" + gesamt + " belegt" + (frei === 0 && gesamt ? " · voll" : "")), el("div", { class: "liste" }, g.bauplaetze.map((p) => platzKachel(g, p)))));
@@ -339,6 +354,51 @@ async function start() {
     return el("div", { class: "sterne", "aria-label": "Stufe " + i.stufe + " von " + i.stufenGesamt }, out);
   }
 
+  // Kriegerhalle: Einheiten ausbilden + Warteschlange
+  function hallenAbschnitte(g, p, gb) {
+    const out = [];
+    const zeilen = Object.entries(E.einheiten).filter(([, d]) => d.seite === "spieler" && d.kosten).map(([typ, d]) => {
+      const k = A.kannAusbilden(zustand, D, E, g.id, p.nr, typ, themen);
+      return el("div", { class: "opt" + (k.ok ? "" : " aus") + (k.gesperrt ? " gesperrt" : "") },
+        el("div", { class: "oben" }, el("div", { class: "oi" }, einheitIcon(typ)),
+          el("div", { class: "ot" }, el("b", {}, d.name),
+            el("div", { class: "dim kl" }, "❤ " + d.lp + " · ⚔ " + d.angriff + " · Reichweite " + eine(d.reichweite)))),
+        el("div", { class: "unten" }, chipsVon(d.kosten, k.fehlt), el("span", { class: "dim kl" }, "⏱ " + dauer(d.ausbildung))),
+        el("div", { class: "unten" },
+          el("button", { class: "knopf", type: "button", disabled: !k.ok, onclick: () => bilde(g, p, typ) }, "Ausbilden"),
+          k.ok ? null : k.gesperrt ? el("span", { class: "dim kl" }, "🔒 " + k.grund) : dyn("span", { class: "warn kl" }, k.grund)));
+    });
+    out.push(abschnitt("Ausbilden", el("div", { class: "dim kl" }, "Ein freier Siedler wird zum Krieger."), ...zeilen));
+    const q = gb.ausbildung || [];
+    out.push(abschnitt("Warteschlange " + q.length + "/" + (E.regeln.rekrutier_max_warteschlange || 5),
+      q.length ? q.map((a, n) => {
+        const d = E.einheiten[a.typ];
+        return el("div", { style: "display:flex;flex-direction:column;gap:3px" },
+          el("div", { class: "zeile" }, el("span", {}, einheitIcon(a.typ) + " " + (d?.name || a.typ)), n === 0 ? dyn("b", {}, dauer(Math.ceil(a.rest))) : el("span", { class: "dim" }, "wartet")),
+          n === 0 ? el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round((a.dauer > 0 ? 1 - a.rest / a.dauer : 1) * 100) + "%" })) : null);
+      }) : el("span", { class: "dim kl" }, "Leer")));
+    return out;
+  }
+  function bilde(g, p, typ) {
+    const r = A.ausbilden(zustand, D, E, g.id, p.nr, typ, themen);
+    if (!r.ok) { toast(r.grund, true); aktualisiere(true); return; }
+    nachAktion();
+  }
+
+  // Armee zu einem fremden Gebiet schicken (Info-Fenster). Handy: Fenster zu und zur Gebietsmitte fahren.
+  function schickeArmee(g) {
+    const ids = A.spielerEinheiten(zustand).map((u) => u.id);
+    if (!ids.length) { toast("Keine Einheiten verfügbar", true); return; }
+    A.befehl(karte, zustand, E, themen, ids, { art: "gebiet", gid: g.id });
+    ansicht.befehlsmarker?.(g.mitte.x + 0.5, g.mitte.y + 0.5, "angriff");
+    toast("⚔️ Armee marschiert nach " + g.name);
+    if (window.matchMedia("(max-width: 899px)").matches && document.body.classList.contains("info-offen")) {
+      ansicht.waehle(null);
+      ansicht.hinzoomen(g.id);
+    }
+    nachAktion();
+  }
+
   function gebaeudeAnsicht(g, p) {
     const gb = zustand.bebaut[g.id][p.nr];
     const i = W.gebaeudeInfo(karte, zustand, D, g.id, p.nr, themen, { bauAktiv: bew?.amBauen || new Set() });
@@ -369,8 +429,12 @@ async function start() {
           el("button", { type: "button", "aria-label": "Ein Arbeiter mehr", disabled: i.arbeiter >= i.arbeiterMax || frei <= 0, onclick: () => { W.setzeArbeiter(zustand, D, g.id, p.nr, i.arbeiter + 1); nachAktion(); } }, "+")),
         el("div", { class: "dim kl" }, frei > 0 ? frei + " freie Siedler" : "Keine freien Siedler")));
     }
+    if (gb.typ === "kriegerhalle" && gb.stufe >= 1 && !i.abriss) teile.push(...hallenAbschnitte(g, p, gb));
     const stat = !i.abriss && bew && bew.status && bew.status.get(g.id + "/" + p.nr);   // Arbeit ruht (Lager voll / Vorrat erschöpft); beim Abriss nicht
-    if (stat && !i.bau && stat.art === "leer") teile.push(el("div", { class: "warn" }, "💤 Niemand arbeitet hier – mit + Siedler zuteilen."));
+    if (stat && !i.bau && stat.art === "leer") {
+      teile.push(el("div", { class: "warn" }, "💤 Niemand arbeitet hier – mit + Siedler zuteilen."));
+      if (stat.voll && stat.ware) teile.push(el("div", { class: "warn" }, "📦 Lager für " + res(stat.ware).name + " voll – baue ein Lagerhaus oder verbrauche " + res(stat.ware).name + "."));
+    }
     else if (stat && !i.bau && stat.art === "platz") teile.push(el("div", { class: "dim kl" }, "👷 Noch " + stat.frei + (stat.frei === 1 ? " Arbeitsplatz" : " Arbeitsplätze") + " frei."));
     else if (stat && !i.bau) {
       const wn = res(stat.ware).name;
@@ -496,6 +560,7 @@ async function start() {
   function aktualisiere(hart) {
     ereignisse();
     leiste();
+    armeeAnzeige?.();
     zeigePanel(!!hart);
     const sig = W.alleGebaeude(zustand).map(({ gid, nr, g }) => gid + nr + g.typ + g.stufe + (g.arbeiter > 0 ? "a" : "") + (g.bau ? "b" + g.bau.ziel : "") + (g.abriss ? "x" : "")).join("|");
     if (sig !== bauSig) { bauSig = sig; ansicht.zeichneNeu(); }
@@ -511,7 +576,7 @@ async function start() {
   function bewohnerSchritt(jetzt, maxDt) {
     const dt = Math.min(maxDt, Math.max(0, (jetzt - bewLetzt) / 1000));
     bewLetzt = jetzt;
-    if (tempoFaktor > 0 && dt > 0) bewohnerTakt(bew, karte, zustand, D, dt * tempoFaktor);
+    if (tempoFaktor > 0 && dt > 0) { bewohnerTakt(bew, karte, zustand, D, dt * tempoFaktor); armeeSchritt?.(dt * tempoFaktor); }
   }
   const ansicht = new GebietskarteAnsicht(document.getElementById("karte"), karte, zustand, themen, { onAuswahl: zeigeInfo, sichtfeld, daten: D, vorBild: (t) => bewohnerSchritt(performance.now(), 0.1) });
   ansicht.setzeBewohner(bew);
@@ -521,6 +586,94 @@ async function start() {
   document.getElementById("b-uebersicht").onclick = () => ansicht.uebersicht();
   info.addEventListener("pointerdown", () => { gedrueckt = true; }, true);
   for (const ev of ["pointerup", "pointercancel"]) window.addEventListener(ev, () => { gedrueckt = false; }, true);
+
+  // ---------- Armee: Takt, Meldungen, Befehlsmodus ----------
+  ansicht.setzeArmee?.(zustand.armee, E);
+  let armeeRest = 0;
+  function armeeEreignisse(ev) {
+    if (!ev.length) return;
+    ansicht.ereignisse?.(ev);
+    let neuZeichnen = false;
+    for (const e of ev) {
+      if (e.art === "ausgebildet") toast((E.einheiten[e.typ]?.name || e.typ) + " ist bereit");
+      else if (e.art === "jarlGefallen") toast("Der Jarl ist gefallen – er kehrt in " + Math.round(e.rueckkehr) + " s zurück", true);
+      else if (e.art === "jarlZurueck") toast("Der Jarl ist zurück");
+      else if (e.art === "erobert") { toast("⚔️ " + e.name + " erobert!"); neuZeichnen = true; }
+      else if (e.art === "befreit" && zustand.besitz[e.gid] !== "spieler") {
+        const g = karte.gebiete.find((x) => x.id === e.gid);
+        toast("Wächter besiegt – " + (g ? g.name : "das Gebiet") + " wird dein, sobald es an dein Land grenzt");
+        neuZeichnen = true;
+      }
+    }
+    if (neuZeichnen) setTimeout(() => { ansicht.setzeZustand(zustand); aktualisiere(true); speichere(); }, 0);
+  }
+  // Armee rechnet (wie die Bewohner) je Bild mit; ohne Bild im 250-ms-Takt. sek = Spielzeit.
+  function armeeSchritt(sek) {
+    if (!(sek > 0)) return;
+    armeeEreignisse(A.armeeTakt(karte, zustand, D, E, themen, sek));
+  }
+
+  const armeeBox = document.getElementById("armee"), armeeKnopf = document.getElementById("b-armee");
+  const armeeText = document.getElementById("armee-text"), armeeJarl = document.getElementById("armee-jarl");
+  const leisteBefehl = document.getElementById("befehlsleiste"), befehlJarl = document.getElementById("befehl-jarl");
+  let modus = null;      // null | { alle: true } | { ids: [..] }
+  const meineIds = () => A.spielerEinheiten(zustand).map((u) => u.id);
+  const modusIds = () => (modus.alle ? meineIds() : modus.ids.filter((id) => zustand.armee.einheiten.some((u) => u.id === id)));
+  function armeeAnzeige() {
+    const n = A.spielerEinheiten(zustand).length, rk = zustand.armee?.jarlRueckkehr || 0;
+    const hatJarl = A.spielerEinheiten(zustand).some((u) => u.typ === "jarl");
+    const txt = "⚔️ Armee (" + n + ")";
+    if (armeeText.textContent !== txt) armeeText.textContent = txt;
+    const jt = !hatJarl && rk > 0 ? "Jarl kehrt in " + Math.ceil(rk) + " s zurück" : "";
+    for (const e of [armeeJarl, befehlJarl]) { e.hidden = !jt; if (e.textContent !== jt) e.textContent = jt; }
+    armeeKnopf.hidden = !!modus; leisteBefehl.hidden = !modus;
+  }
+  function endeBefehlsmodus() {
+    modus = null;
+    ansicht.setzeBefehlsmodus?.(null);
+    ansicht.setzeAuswahl?.(new Set());
+    armeeAnzeige();
+  }
+  function befehlsTipp(t) {
+    if (!modus) return;
+    const ids = modusIds();
+    ansicht.setzeAuswahl?.(new Set(ids));
+    if (!ids.length) { toast("Keine Einheiten verfügbar", true); return; }
+    const g = t.gebiet && typeof t.gebiet === "object" ? t.gebiet : karte.gebiete.find((x) => x.id === t.gebiet);
+    let ziel, marker = "gehen", mx = t.x, my = t.y;
+    if (t.einheit && t.einheit.seite === "gegner") { ziel = { art: "angriff", id: t.einheit.id }; marker = "angriff"; mx = t.einheit.x; my = t.einheit.y; }
+    else if (g && zustand.besitz[g.id] !== "spieler" && A.verteidiger(zustand, g.id).length) {
+      ziel = { art: "gebiet", gid: g.id }; marker = "angriff"; mx = g.mitte.x + 0.5; my = g.mitte.y + 0.5;
+    } else ziel = { art: "gehen", x: t.x, y: t.y };
+    if (A.befehl(karte, zustand, E, themen, ids, ziel)) ansicht.befehlsmarker?.(mx, my, marker);
+  }
+  function startBefehlsmodus(m) {
+    if (!A.spielerEinheiten(zustand).length) { toast("Keine Einheiten verfügbar", true); return; }
+    modus = m;
+    if (document.body.classList.contains("info-offen")) ansicht.waehle(null);
+    ansicht.setzeAuswahl?.(new Set(modusIds()));
+    ansicht.setzeBefehlsmodus?.(befehlsTipp);
+    armeeAnzeige();
+  }
+  armeeKnopf.onclick = () => startBefehlsmodus({ alle: true });
+  document.getElementById("b-fertig").onclick = endeBefehlsmodus;
+  // Tipp auf eine EIGENE Einheit (außerhalb des Befehlsmodus): nur diese wählen und Befehlsmodus für sie starten.
+  // Die Ansicht hat dafür keinen eigenen Haken, deshalb wird ihr Tipp-Ablauf hier davorgeschaltet.
+  if (typeof ansicht._tippe === "function") {
+    const ursprung = ansicht._tippe.bind(ansicht);
+    ansicht._tippe = (sx, sy) => {
+      if (!modus && ansicht.einheitBei) {
+        const r = ansicht.cv.getBoundingClientRect(), u = ansicht.einheitBei(r.left + sx, r.top + sy);
+        if (u && u.seite === "spieler") { startBefehlsmodus({ ids: [u.id] }); return; }
+      }
+      ursprung(sx, sy);
+    };
+  }
+  function armeeNeu() {
+    A.armeeAnlegen(karte, zustand, E, themen);
+    ansicht.setzeArmee?.(zustand.armee, E);
+    endeBefehlsmodus();
+  }
 
   // ---------- Tempo ----------
   const tempoKnoepfe = [...document.querySelectorAll("#tempo button")];
@@ -547,6 +700,7 @@ async function start() {
   let neuT = 0;
   function neustart() {
     zustand = neuerStand();
+    armeeNeu?.();
     try { localStorage.removeItem(SPEICHER); } catch (_) { /* egal */ }
     ansicht.waehle(null);
     ansicht.setzeZustand(zustand);
@@ -581,9 +735,12 @@ async function start() {
   window.heerfahrt = {   // für Tests/Konsole
     karte, ansicht, daten: D, zustand: () => zustand,
     bewohner: () => bew,
-    setzeZustand: (z) => { zustand = z; ansicht.setzeZustand(z); neueBew(); merkeAlles(); resSig = ""; bauSig = ""; aktualisiere(true); },
+    setzeZustand: (z) => { zustand = z; armeeNeu(); ansicht.setzeZustand(z); neueBew(); merkeAlles(); resSig = ""; bauSig = ""; aktualisiere(true); },
     tempo: (n) => setzeTempo(Number(n) || 0),
-    vorspulen: (sek) => { W.takt(karte, zustand, D, sek); aktualisiere(true); },
+    vorspulen: (sek) => { W.takt(karte, zustand, D, sek); for (let r = sek; r > 1e-9; r -= 5) armeeSchritt(Math.min(5, r)); aktualisiere(true); },
+    armee: () => zustand.armee, E,
+    befehl: (ids, ziel) => A.befehl(karte, zustand, E, themen, ids, ziel),
+    ausbilden: (gid, nr, typ) => { const r = A.ausbilden(zustand, D, E, gid, nr, typ, themen); aktualisiere(true); return r; },
     neu: neustart,
     speichere,
   };
@@ -597,6 +754,8 @@ async function start() {
 
   aktualisiere(true);
   document.body.dataset.gebiete = String(karte.gebiete.length);
+  const vEl = document.getElementById("version"); if (vEl) vEl.textContent = "v" + VERSION;
+  document.body.dataset.version = VERSION;
   document.body.dataset.status = "bereit";
 }
 

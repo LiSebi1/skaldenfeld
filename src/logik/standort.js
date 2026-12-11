@@ -56,10 +56,11 @@ export function eignung(karte, gid, nr, typ) {
       return { wert: begrenze(n / 55), grund: n + " Wald-Felder im Jagdgebiet", anzahl: n };   // ≥ 42 → +20 %, ≥ 25 → +10 %
     }
     case "fischer": {
-      const n = umkreis(karte, p, 3, (x, y) => bn(x, y) === "wasser" && karte.gebietVon[y * W + x] >= 0);
+      // Küste, See oder Fluss – auch das offene Meer am Kartenrand zählt
+      const n = umkreis(karte, p, 3, (x, y) => bn(x, y) === "wasser");
       return { wert: begrenze(n / 10), grund: n ? n + " Wasser-Felder in der Nähe" : "Kein Wasser in der Nähe", anzahl: n };
     }
-    case "hof": {
+    case "hof": case "getreidefarm": {
       const n = umkreis(karte, p, 2, (x, y) => ["gras", "erde"].includes(bn(x, y)) && !deko.has(y * W + x));
       return { wert: begrenze(n / 13), grund: n + " freie Felder fürs Feld", anzahl: n };
     }
@@ -112,6 +113,10 @@ export function nutzungsVorschlaege(karte, z, D, gid, nr) {
     if (!((z.freigeschaltet?.[typ] || 0) >= 1)) continue;
     if (d.themen && !d.themen.includes(g.thema)) continue;
     if (d.rohstoff && !d.rohstoff.some((id) => z.vorrat?.[gid]?.[id] != null)) continue;
+    if (d.umgebung && (eignung(karte, gid, nr, typ)?.anzahl || 0) < d.umgebung.min) continue;   // zu wenig Wasser/Felder
+    // aufgebrauchte Rohstoffe (Stein/Erz wachsen nicht nach) → hier nichts mehr vorschlagen
+    const nach = D.regeln?.nachwachsend || [];
+    if (d.rohstoff && d.rohstoff.filter((id) => z.vorrat?.[gid]?.[id] != null).every((id) => (z.vorrat[gid][id] || 0) <= 1e-9 && !nach.includes(id))) continue;
     const e = eignung(karte, gid, nr, typ);
     if (!e) continue;
     out.push({ typ, name: d.name, icon: d.icon, bonus: standortBonus(e.wert), wert: e.wert, grund: e.grund });

@@ -202,8 +202,11 @@ test("Gebäude-Status: niemand da → „leer“ (zzz), weniger als möglich →
   wahr(W.figuren.some((f) => f.job?.key === "espenwald/1" && !f.zzz), "der eine arbeitet normal weiter");
   setzeArbeiter(z, D, "espenwald", 1, 0); lauf(z, W, 1);
   gleich(W.status.get("espenwald/1")?.art, "leer");
-  // voll hat Vorrang vor leer
+  // niemand drin + Lager voll → „leer“ (zzz) mit Zusatz voll
   z.lager.holz = 100; lauf(z, W, 1);
+  gleich([W.status.get("espenwald/1")?.art, W.status.get("espenwald/1")?.voll], ["leer", true]);
+  // mit Arbeitern + Lager voll → „voll“
+  setzeArbeiter(z, D, "espenwald", 1, 2); lauf(z, W, 1);
   gleich(W.status.get("espenwald/1")?.art, "voll");
   // Langhaus/Wohnhaus bekommen nie einen Arbeits-Status
   gleich(W.status.has("espenwald/0"), false);
@@ -271,4 +274,20 @@ test("Abrissarbeiter: ein Siedler geht hin, erst dann läuft der Abriss", () => 
   gleich(z.bebaut.espenwald[4], null, "abgerissen");
   lauf(z, W, 1);   // Bewohner gleichen sich alle 0,5 s mit der Wirtschaft ab
   gleich(W.figuren.filter((f) => f.job?.art === "bauen").length, 0, "Abrissarbeiter ist danach wieder frei");
+});
+
+test("Niemand läuft durch Gebäude (Lager, Hütten …) – Wege führen außen herum", () => {
+  const { z, W } = start();
+  z.lager.holz = 300; z.lager.stein = 100; z.lager.nahrung = 200;
+  baue(K, z, D, "espenwald", 1, "holzfaeller", T); baue(K, z, D, "espenwald", 2, "jaeger", T);
+  baue(K, z, D, "espenwald", 3, "lager", T); baue(K, z, D, "espenwald", 4, "haus", T);
+  lauf(z, 30);   // fertig bauen
+  const haeuser = new Set();
+  for (const g of K.gebiete) (z.bebaut[g.id] || []).forEach((b, nr) => { if (b) { const p = g.bauplaetze[nr]; haeuser.add(p.x + "," + p.y); } });
+  let drin = 0, gesamt = 0;
+  for (let i = 0; i < 1500; i++) {
+    lauf(z, 0.1);
+    for (const f of W.figuren) { gesamt++; if (haeuser.has(Math.floor(f.x) + "," + Math.floor(f.y))) drin++; }
+  }
+  gleich(drin, 0, "Figuren-Schritte in Gebäuden (von " + gesamt + ")");
 });

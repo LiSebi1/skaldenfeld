@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Einheiten-Vorschau</title>
+<style>
+  body { margin: 0; background: #1a1410; color: #e8dcc0; font: 14px sans-serif; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<script type="module">
+// Vorschau der Einheitengrafik: Zoom 4 (alle Typen x Posen), Kampf-Zeichen, Zoom 1,5 (dicht). Animiert.
+try {
+  const E = await import("../src/darstellung/einheitengrafik.js");
+  const { zeichneEinheit, zeichneLebensbalken, zeichneAuswahlring, zeichneBefehlsmarker, zeichneTreffer, zeichneSchaden, zeichneFahne, einheitHoehe } = E;
+  const { zeichneSiedler } = await import("../src/darstellung/figurengrafik.js");
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = 1320, H = 2130;
+  const cv = document.getElementById("cv");
+  cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px";
+  const ctx = cv.getContext("2d");
+  const HW = 16, HH = 8;
+  const TYPEN = ["jarl", "krieger", "bogenschuetze", "gegner_jarl", "gegner_krieger", "frostkriecher", "hoehlenwicht", "fjordbestie"];
+
+  function gras(z, cx, cy) {
+    const a = HW * z * 1.6, b = HH * z * 1.6;
+    ctx.fillStyle = "#648e48"; ctx.beginPath(); ctx.moveTo(cx, cy - b); ctx.lineTo(cx + a, cy); ctx.lineTo(cx, cy + b); ctx.lineTo(cx - a, cy); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(30,70,30,0.35)"; ctx.lineWidth = 1; ctx.stroke();
+  }
+  function beschrifte(s, x, y) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = "#e8dcc0"; ctx.font = "11px sans-serif"; ctx.fillText(s, x, y); }
+
+  const einh = (typ, pose, blick, extra = {}) => (t) => ({ f: zeichneEinheit, o: { typ, pose, blick, t, ...extra } });
+  const SPALTEN = [
+    ["stehen", (typ) => einh(typ, "stehen", "rechts")], ["gehen", (typ) => einh(typ, "gehen", "rechts")],
+    ["angriff", (typ) => einh(typ, "angriff", "rechts")], ["tot", (typ) => einh(typ, "tot", "rechts")],
+    ["gehen links", (typ) => einh(typ, "gehen", "links")], ["angriff links", (typ) => einh(typ, "angriff", "links")],
+    ["getroffen .8", (typ) => (t) => ({ f: zeichneEinheit, o: { typ, pose: "stehen", blick: "rechts", t, getroffen: 0.8 } })],
+    ["getroffen .35", (typ) => (t) => ({ f: zeichneEinheit, o: { typ, pose: "angriff", blick: "links", t, getroffen: 0.35 } })],
+  ];
+
+  function zelle(cx, cy, z, e, label, hoehe) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    gras(z, cx, cy);
+    ctx.setTransform(z * dpr, 0, 0, z * dpr, cx * dpr, cy * dpr);
+    e.f(ctx, 0, 0, e.o);
+    if (label) beschrifte(label, cx - 42, cy + (z >= 3 ? 54 : 28));
+  }
+
+  function bild(ms) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = "#1a1410"; ctx.fillRect(0, 0, cv.width, cv.height);
+    // --- Zoom 4: Typen x Posen
+    const Z = 4, ZW = 128, ZH = 124;
+    for (let r = 0; r < TYPEN.length; r++) {
+      for (let c = 0; c < SPALTEN.length; c++) {
+        const e = SPALTEN[c][1](TYPEN[r])(ms + c * 211 + r * 97);
+        zelle(20 + ZW / 2 + c * ZW, 120 + r * ZH, Z, e, c === 0 ? TYPEN[r] : (r === 0 ? SPALTEN[c][0] : ""));
+      }
+      // Siedler zum Größenvergleich
+      const sx = 20 + ZW / 2 + 8 * ZW;
+      if (r === 0) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); gras(Z, sx, 120); ctx.setTransform(Z * dpr, 0, 0, Z * dpr, sx * dpr, 120 * dpr); zeichneSiedler(ctx, 0, 0, { pose: "stehen", kleid: 0, t: ms, blick: "rechts" }); beschrifte("Siedler (Vergleich)", sx - 42, 176); }
+    }
+    // --- Kampf-Zeichen (Zoom 4)
+    const y1 = 120 + 8 * ZH + 20;
+    const ZE = [];
+    const bal = (typ, seite, q, imm) => (t) => ({ f: (c, x, y, o) => { zeichneEinheit(c, x, y, { typ, pose: "stehen", blick: "rechts", t, seite }); zeichneLebensbalken(c, x, y, q, { typ, seite, immer: imm }); }, o: {} });
+    ZE.push(["Balken Jarl 100%", bal("jarl", "spieler", 1, true)], ["Balken Krieger 60%", bal("krieger", "spieler", 0.6)], ["Balken Bogen 20%", bal("bogenschuetze", "spieler", 0.2)],
+      ["Balken G-Jarl 60%", bal("gegner_jarl", "gegner", 0.6)], ["G-Krieger 20%", bal("gegner_krieger", "gegner", 0.2)], ["Bestie 100%", bal("fjordbestie", "gegner", 1, true)],
+      ["Auswahlring", (t) => ({ f: (c, x, y, o) => { zeichneAuswahlring(c, x, y, t); zeichneEinheit(c, x, y, { typ: "krieger", pose: "stehen", t }); }, o: {} })],
+      ["Marker gehen", (t) => ({ f: (c, x, y) => zeichneBefehlsmarker(c, x, y, { art: "gehen", p: (t / 1500) % 1 }), o: {} })],
+      ["Marker angriff", (t) => ({ f: (c, x, y) => zeichneBefehlsmarker(c, x, y, { art: "angriff", p: (t / 1500) % 1 }), o: {} })]);
+    const ZF = [
+      ["Treffer", (t) => ({ f: (c, x, y) => zeichneTreffer(c, x, y - 6, (t / 700) % 1), o: {} })],
+      ["Schaden", (t) => ({ f: (c, x, y) => zeichneSchaden(c, x, y - 8, 12, (t / 1100) % 1), o: {} })],
+      ["Fahne Gegner", (t) => ({ f: (c, x, y) => zeichneFahne(c, x, y, { seite: "gegner", t }), o: {} })],
+      ["Fahne Monster", (t) => ({ f: (c, x, y) => zeichneFahne(c, x, y, { seite: "monster", t }), o: {} })],
+      ["Unbekannt", einh("unbekannt", "stehen", "rechts")],
+      ["Treffer+Schaden", (t) => ({ f: (c, x, y) => { zeichneEinheit(c, x, y, { typ: "hoehlenwicht", pose: "stehen", t, getroffen: 1 - ((t / 700) % 1), seite: "gegner" }); zeichneTreffer(c, x, y - 6, (t / 700) % 1); zeichneSchaden(c, x, y - 12, 7, (t / 700) % 1); }, o: {} })],
+    ];
+    const alle = ZE.concat(ZF);
+    alle.forEach(([l, fn], i) => { const col = i % 9, row = (i / 9) | 0; zelle(20 + ZW / 2 + col * ZW, y1 + 60 + row * ZH, Z, fn(ms + i * 150), l); });
+    // --- Zoom 1,5: dicht, ein Typ je Zeile
+    const y2 = y1 + 60 + 2 * ZH + 30, z2 = 1.5;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    beschrifte("Zoom 1,5: je Zeile ein Typ, Spalten = Posen wie oben; rechts Siedler zum Vergleich", 20, y2 - 30);
+    for (let r = 0; r < TYPEN.length; r++) {
+      for (let c = 0; c < 8; c++) {
+        const e = SPALTEN[c][1](TYPEN[r])(ms + c * 211 + r * 97);
+        zelle(50 + c * 56, y2 + r * 46, z2, e, "");
+      }
+    }
+    for (let i = 0; i < 4; i++) { const px = 560 + i * 60, py = y2 + 20; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); gras(z2, px, py); ctx.setTransform(z2 * dpr, 0, 0, z2 * dpr, px * dpr, py * dpr); zeichneSiedler(ctx, 0, 0, { pose: i % 2 ? "gehen" : "stehen", kleid: i, t: ms, blick: "rechts" }); }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  let t0 = performance.now();
+  window.__setzeZeit = (ms) => { t0 = performance.now() - ms; };
+  window.__halte = false;
+  function lauf() { if (!window.__halte) bild(performance.now() - t0); requestAnimationFrame(lauf); }
+  bild(0);
+  requestAnimationFrame(lauf);
+  document.body.dataset.status = "bereit";
+} catch (e) {
+  document.body.dataset.status = "fehler: " + e.message;
+  document.body.textContent = "fehler: " + e.message;
+}
+</script>
+</body>
+</html>

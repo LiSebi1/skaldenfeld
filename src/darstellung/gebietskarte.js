@@ -13,6 +13,7 @@ import {
 } from "../logik/zoomkamera.js";
 import { kannBesetzen } from "../logik/wirtschaft.js";
 import { dynamischeBaumSchluessel } from "../logik/bewohner.js";
+import { zeichneEinheit, zeichneLebensbalken, einheitHoehe, zeichneAuswahlring, zeichneBefehlsmarker, zeichneTreffer, zeichneSchaden, zeichneFahne } from "./einheitengrafik.js";
 import { zeichneSiedler, zeichneTier, zeichneFeuer, zeichneBaum, zeichnePfeil, zeichneZzz, zeichneStatusBlase, zeichnePlatzAbzeichen, baumVariante } from "./figurengrafik.js";
 
 const CH = 8;                         // Kacheln je Chunk-Kante
@@ -20,6 +21,8 @@ const STUFEN = [0.5, 1, 2, 3.2];      // Zoom-Stufen der vorgebackenen Chunks
 const MARG = { l: 14, r: 14, o: 42, u: 8 };   // Rand um den Chunk (hohe Zierobjekte ragen nach oben)
 const PIXEL_BUDGET = 22e6;            // Summe der Chunk-Pixel im Cache (LRU)
 const MEER = "#1f4560";
+const T_TREFFER = 300, T_SCHADEN = 800, T_PFEIL = 350, T_LEICHE = 3000, T_MARKER = 1000;   // Dauer der kurzen Effekte (ms)
+const FELD_ZYKLUS = 60;               // Getreidefeld: Sekunden von frisch bis reif
 const ZOOM_FIGUREN = 0.7;             // Figuren, Rehe, Pfeile erst ab diesem Zoom (darunter nur Pixel)
 
 const BODEN_RGB = {
@@ -46,6 +49,9 @@ let grafikFn = null;
 let vorkommen = null;
 const vorkommenGeladen = import("../logik/vorkommen.js").then((m) => { if (m.alleBrocken && m.brockenSchluessel) vorkommen = m; }).catch(() => {});
 const ERZ_FARBE = { kupfer: "#d98a4e", zinn: "#d3dde2", eisen: "#9a5a44", glut: "#ff7a30" };
+// Getreidefeld (figurengrafik.js, wird von anderer Seite ergänzt): fehlt es, werden keine Felder gezeichnet
+let feldFn = null;
+const feldGeladen = import("./figurengrafik.js").then((m) => { if (typeof m.zeichneFeld === "function") feldFn = m.zeichneFeld; }).catch(() => {});
 const grafikGeladen = import("./gebaeudegrafik.js").then((m) => { grafikFn = m.zeichneGebaeude; }).catch(() => {});
 function einfachesHaus(ctx, typ, stufe, cx, cy) {
   const h = 8 + stufe * 3;
@@ -85,6 +91,13 @@ export class GebietskarteAnsicht {
     this._plan = 0;
     this._letzteZeit = 0;
     this._tot = false;
+    this.armee = null; this.E = null;  // Armee (Etappe 3): Referenz auf z.armee + Einheiten-Daten
+    this._auswahlIds = new Set();      // ausgewählte Einheiten
+    this._fx = [];                     // kurzlebige Effekte (Treffer, Schaden, Pfeil, Leiche, Marker)
+    this._befehlFn = null;             // Befehlsmodus: Tipp ruft diese Funktion statt der Gebietsauswahl
+    this._feldCache = new Map();       // "gid:nr" -> Kacheln der Getreidefelder
+    this._bauplatzKacheln = null;
+    this._tm = 0;
     this._baueGeometrie();
     this._baueChunkListen();
     this._messen();
@@ -94,6 +107,7 @@ export class GebietskarteAnsicht {
     this._eingabe();
     grafikGeladen.then(() => { if (!this._tot) this.zeichneNeu(); });
     vorkommenGeladen.then(() => { if (!this._tot) this.zeichneNeu(); });
+    feldGeladen.then(() => { if (!this._tot) this.zeichneNeu(); });
   }
 
   // ---------- Öffentliche Methoden ----------
@@ -131,6 +145,79 @@ export class GebietskarteAnsicht {
     this.zeichneNeu();
   }
   setzeLaeuft(an) { this._laeuft = !!an; this.zeichneNeu(); }
+
+  // ---------- Armee (Etappe 3: Kampf) ----------
+  setzeArmee(armee, E) {
+    this.armee = armee || null;
+    this.E = E || null;
+    this._fx = this._fx.filter((f) => f.art === "marker");   // nach Laden/Neustart keine alten Leichen/Treffer mehr
+    this.zeichneNeu();
+  }
+  setzeAuswahl(ids) { this._auswahlIds = ids instanceof Set ? ids : new Set(ids || []); this.zeichneNeu(); }
+  setzeBefehlsmodus(fn) { this._befehlFn = typeof fn === "function" ? fn : null; }
+  befehlsmarker(x, y, art = "gehen") {
+    this._fx.push({ art: "marker", x, y, marker: art === "angriff" ? "angriff" : "gehen", t0: performance.now(), dauer: T_MARKER });
+    this.zeichneNeu();
+  }
+  // Ereignisse aus armeeTakt → kurzlebige Effekte
+  ereignisse(liste) {
+    if (!liste || !liste.length) return;
+    const jetzt = performance.now(), nachId = new Map((this.armee?.einheiten || []).map((u) => [u.id, u]));
+    const typVon = (id) => nachId.get(id)?.typ || "krieger", seiteVon = (id) => nachId.get(id)?.seite || null;
+    for (const e of liste) {
+      switch (e.art) {
+        case "treffer": {
+          const typ = typVon(e.zielId), h = einheitHoehe(typ), seite = seiteVon(e.zielId);
+          this._fx.push({ art: "treffer", x: e.x, y: e.y, h, seite, t0: jetzt, dauer: T_TREFFER });
+          this._fx.push({ art: "schaden", x: e.x, y: e.y, h, seite, zahl: Math.round(e.schaden), t0: jetzt, dauer: T_SCHADEN });
+          break;
+        }
+        case "pfeil":
+          this._fx.push({ art: "pfeil", x0: e.x0, y0: e.y0, x1: e.x1, y1: e.y1, h: einheitHoehe(typVon(e.zielId)), seite: seiteVon(e.zielId), t0: jetzt, dauer: T_PFEIL });
+          break;
+        case "tot":
+          this._fx.push({ art: "leiche", typ: e.typ, seite: e.seite, x: e.x, y: e.y, blick: e.blick, t0: jetzt, dauer: T_LEICHE });
+          break;
+        default: break;
+      }
+    }
+    this.zeichneNeu();
+  }
+  // Bildschirmpunkt (CSS-Pixel relativ zur Karte) einer Kachelkoordinate
+  pixelVonKachel(x, y) {
+    const [wx, wy] = iso(x, y);
+    return weltZuSchirm(this.kamera, this.vw, this.vh, wx, wy);
+  }
+  // Kachelkoordinate (Kommazahl) unter einem Bildschirmpunkt
+  _kachelVon(sx, sy) {
+    const w = schirmZuWelt(this.kamera, this.vw, this.vh, sx, sy);
+    return kachelAus(w.x, w.y);
+  }
+  _inNebel(x, y) {
+    const K = this.karte, tx = Math.floor(x), ty = Math.floor(y);
+    if (tx < 0 || ty < 0 || tx >= K.breite || ty >= K.hoehe) return false;
+    return this.sicht[K.gebietVon[ty * K.breite + tx]] === "nebel";
+  }
+  // Gegner in Nebel-Gebieten sind unsichtbar, eigene Einheiten immer sichtbar
+  _einheitSichtbar(u) { return u.seite === "spieler" || !this._inNebel(u.x, u.y); }
+  // Einheit unter einem Zeigerpunkt (clientX/clientY); großzügig für Finger, vorderste zuerst
+  einheitBei(clientX, clientY) {
+    const a = this.armee;
+    if (!a || !a.einheiten.length) return null;
+    const r = this.cv.getBoundingClientRect(), z = this.kamera.zoom;
+    const w = schirmZuWelt(this.kamera, this.vw, this.vh, clientX - r.left, clientY - r.top);
+    const fern = z < ZOOM_FIGUREN;
+    let best = null, bestY = -Infinity;
+    for (const u of a.einheiten) {
+      if (!this._einheitSichtbar(u)) continue;
+      const [mx, my] = iso(u.x, u.y);
+      const halb = Math.max(fern ? 10 / z : 6, 11 / z);                       // mind. 22 Bildschirmpixel breit
+      const hoch = fern ? 12 / z : Math.max(einheitHoehe(u.typ) + 2, 28 / z);  // mind. 28 Bildschirmpixel hoch
+      const unten = fern ? 12 / z : 4 / z;
+      if (Math.abs(w.x - mx) <= halb && w.y >= my - hoch && w.y <= my + unten && my > bestY) { best = u; bestY = my; }
+    }
+    return best;
+  }
 
   // Dynamische Deko-Bäume neu abgleichen; nur die betroffenen Chunks neu backen lassen
   _syncDyn() {
@@ -203,6 +290,7 @@ export class GebietskarteAnsicht {
   zerstoere() {
     this._tot = true;
     if (this._plan) cancelAnimationFrame(this._plan);
+    if (this._tm) clearTimeout(this._tm);
     for (const f of this._abmelden || []) f();
     this._leereCache();
   }
@@ -494,6 +582,13 @@ export class GebietskarteAnsicht {
       if (!einzeln || abbruch || mehrfach || bewegt >= 8) { if (!this.zeiger.size) mehrfach = false; return; }
       // Tippen
       const p = pos(e), jetzt = performance.now();
+      if (this._befehlFn) {   // Befehlsmodus: kein Doppeltipp-Zoom, der Tipp geht an die Oberfläche
+        letzterTipp = null;
+        const kt = this._kachelVon(p.x, p.y);
+        try { this._befehlFn({ x: kt.x, y: kt.y, einheit: this.einheitBei(e.clientX, e.clientY), gebiet: gebietBei(this.karte, kt.x, kt.y) }); }
+        catch (err) { console.error(err); }
+        return;
+      }
       if (letzterTipp && jetzt - letzterTipp.t < 350 && Math.hypot(p.x - letzterTipp.x, p.y - letzterTipp.y) < 30) {
         letzterTipp = null;
         this._fahre(zoomUm(this.kamera, 2, p.x, p.y, this.vw, this.vh, this.rahmen));
@@ -629,6 +724,9 @@ export class GebietskarteAnsicht {
       ctx.strokeStyle = `rgba(255,236,160,${0.75 + 0.25 * puls})`; ctx.lineWidth = px(3); ctx.stroke(u);
     }
 
+    // 4b) Getreidefelder (auf dem Boden, unter Bauplätzen, Gebäuden und Figuren)
+    const felder = this._zeichneFelder(ctx, t, zoom, wx0, wx1, wy0, wy1);
+
     // 5) Bauplätze (nur nah, weich eingeblendet), dann Gebäude (in allen Zoomstufen, tiefensortiert)
     const sichtbar = [];
     for (const g of this.karte.gebiete) {
@@ -649,7 +747,10 @@ export class GebietskarteAnsicht {
     const items = [];
     for (const e of gebs) items.push({ y: e.cy + 6, x: -e.cx, a: 0, e });
     this._plaketten = [];
+    this._figRects = [];   // Umrisse von Figuren/Tieren dieses Bildes (für durchsichtige Bäume davor)
     const lebt = this._sammleBewohner(items, wx0, wx1, wy0, wy1, zoom, stufe);
+    const arm = this._sammleArmee(items, wx0, wx1, wy0, wy1, zoom, t);
+    if (arm.leben) lebt.leben = true;
     items.sort((u, v) => u.y - v.y || u.x - v.x);
     for (const it of items) this._zeichneItem(ctx, it, t, nae);
     if (this._plaketten.length) this._zeichnePlaketten(ctx, zoom);
@@ -662,6 +763,12 @@ export class GebietskarteAnsicht {
       zeichnePfeil(ctx, ax + (bx >= ax ? 3 : -3), ay - 8.5, bx, by - zh, p.p, ay, by);
     }
     if (lebt.leben && this._laeuft) this._hatAnim = true;
+    this._zeichneEffekte(ctx, performance.now());
+    if (arm.fx || (this._laeuft && (arm.leben || arm.ring))) this._hatAnim = true;   // Effekte laufen immer zu Ende
+    // Selten neu zeichnen, wenn sonst nichts animiert: Lebensbalken (Heilung) und wachsende Felder
+    if ((arm.verletzt || felder) && this._laeuft && !this._hatAnim && !this._tm) {
+      this._tm = setTimeout(() => { this._tm = 0; if (!this._tot) this.zeichneNeu(); }, arm.verletzt ? 500 : 1500);
+    }
     // Statusblasen (Lager voll / Vorrat erschöpft) ganz oben, in allen Zoomstufen
     const stat = this.bew && this.bew.status;
     if (stat && stat.size) {
@@ -671,7 +778,11 @@ export class GebietskarteAnsicht {
         const e = sichtbar.find((q) => q.g.id === gid && String(q.p.nr) === nr);
         if (!e || !e.geb) continue;
         if (st.art === "platz") zeichnePlatzAbzeichen(ctx, e.cx, e.cy - 26 * Math.max(0.6, Math.min(1, 1.2 / zoom)) - 4, { frei: st.frei, skala: klammer(1.1 / zoom, 0.5, 1.8) });
-        else { zeichneStatusBlase(ctx, e.cx, e.cy - 32, { art: st.art, t, skala }); if (this._laeuft) this._hatAnim = true; }
+        else {
+          zeichneStatusBlase(ctx, e.cx, e.cy - 32, { art: st.art, t, skala });
+          if (st.art === "leer" && st.voll) this._miniKiste(ctx, e.cx + 15 * skala, e.cy - 32 - 28 * skala, skala);   // zusätzlich: Lager für die Ware ist voll
+          if (this._laeuft) this._hatAnim = true;
+        }
       }
     }
     if (a && a.typ === "bauplatz") {
@@ -682,6 +793,7 @@ export class GebietskarteAnsicht {
     // 6) Beschriftungen (Bildschirmraum)
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (nae < 0.97) this._labels(ctx, k, 1 - nae, sg);
+    if (this._punkte.length) this._zeichnePunkte(ctx, k);   // Fernsicht-Punkte über den Beschriftungen
     return fehlt;
   }
 
@@ -692,7 +804,6 @@ export class GebietskarteAnsicht {
     const BR = K.breite, nebel = (x, y) => { const tx = Math.floor(x), ty = Math.floor(y); return tx >= 0 && ty >= 0 && tx < BR && ty < K.hoehe && this.sicht[K.gebietVon[ty * BR + tx]] === "nebel"; };
     const innen = (mx, my) => mx > wx0 - 40 && mx < wx1 + 40 && my > wy0 - 30 && my < wy1 + 70;
     const detail = zoom >= ZOOM_FIGUREN;
-    this._figRects = [];   // Umrisse von Figuren/Tieren dieses Bildes (für durchsichtige Bäume davor)
     if (stufe >= 1) this._sammleBrocken(items, innen, nebel, zoom, detail);
     for (const f of B.feuer) {
       const [mx, my] = iso(f.x, f.y);
@@ -795,6 +906,23 @@ export class GebietskarteAnsicht {
         if (durch) ctx.globalAlpha = 1;
         break;
       }
+      case 6: {   // Einheit
+        const u = it.o, sel = this._auswahlIds.has(u.id), E = this.E, max = E?.einheiten?.[u.typ]?.lp;
+        if (sel) zeichneAuswahlring(ctx, it.mx, it.my, t);
+        const gt = Math.max(0, 1 - (this.armee.zeit - u.getroffen) / 0.25);
+        zeichneEinheit(ctx, it.mx, it.my, { typ: u.typ, pose: u.pose, blick: u.blick, t: t + u.id * 173, getroffen: gt, seite: u.seite });
+        this._dekoVorFigur(ctx, u.x, u.y, it.mx, it.my);
+        zeichneLebensbalken(ctx, it.mx, it.my, max ? u.lp / max : 1, { typ: u.typ, seite: u.seite, immer: sel });
+        break;
+      }
+      case 7: zeichneFahne(ctx, it.mx, it.my, { seite: it.fs, t }); break;
+      case 8: {   // Leiche, verblasst in der letzten Sekunde
+        const f = it.f, alter = performance.now() - f.t0, al = alter < f.dauer - 1000 ? 1 : Math.max(0, 1 - (alter - (f.dauer - 1000)) / 1000);
+        ctx.globalAlpha = al;
+        zeichneEinheit(ctx, it.mx, it.my, { typ: f.typ, pose: "tot", blick: f.blick, t, getroffen: 0, seite: f.seite });
+        ctx.globalAlpha = 1;
+        break;
+      }
       case 0: this._gebaeude(ctx, it.e, t, nae); this._dekoDavor(ctx, it.e); break;
       case 1: zeichneFeuer(ctx, it.mx, it.my, { t, gross: !!it.o.gross }); this._dekoVorFigur(ctx, it.o.x, it.o.y, it.mx, it.my, 24, false); break;
       case 2: {
@@ -815,6 +943,148 @@ export class GebietskarteAnsicht {
         break;
       }
     }
+  }
+
+  // Mini-Plakette "Kiste" an der Ecke einer Statusblase (leer + Lager voll)
+  _miniKiste(ctx, cx, cy, k) {
+    const r = 6.2 * k;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fillStyle = "rgba(34,26,20,0.95)"; ctx.fill();
+    ctx.lineWidth = 1.3 * k; ctx.strokeStyle = "#ffd36a"; ctx.stroke();
+    const w = 7.6 * k, h = 6 * k, x = cx - w / 2, y = cy - h / 2;
+    ctx.fillStyle = "#b98a4e"; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = "#8a6232"; ctx.fillRect(x, y + h * 0.42, w, h * 0.16); ctx.fillRect(x + w * 0.42, y, w * 0.16, h);
+    ctx.lineWidth = 0.7 * k; ctx.strokeStyle = "#3a2612"; ctx.strokeRect(x, y, w, h);
+    ctx.restore();
+  }
+
+  // Einheiten, Lager-Fahnen und Leichen in die Tiefenliste; in der Fernsicht stattdessen Punkte
+  _sammleArmee(items, wx0, wx1, wy0, wy1, zoom, t) {
+    const res = { leben: false, fx: false, ring: false, verletzt: false };
+    this._punkte = [];
+    const jetzt = performance.now();
+    this._fx = this._fx.filter((f) => jetzt - f.t0 < f.dauer);
+    const innen = (mx, my) => mx > wx0 - 40 && mx < wx1 + 40 && my > wy0 - 30 && my < wy1 + 70;
+    const detail = zoom >= ZOOM_FIGUREN, a = this.armee, E = this.E, K = this.karte;
+    if (a) {
+      const lager = new Map();
+      for (const u of a.einheiten) {
+        if (u.seite === "gegner" && u.heim) {   // Verteidiger-Lager: Fahne im Mittel der Wachpunkte
+          let l = lager.get(u.heim);
+          if (!l) lager.set(u.heim, (l = { x: 0, y: 0, n: 0, seite: u.typ.indexOf("gegner_") === 0 ? "gegner" : "monster" }));
+          const w = u.wache || u; l.x += w.x; l.y += w.y; l.n++;
+        }
+        if (!this._einheitSichtbar(u)) continue;
+        const [mx, my] = iso(u.x, u.y);
+        if (!innen(mx, my)) continue;
+        const max = E?.einheiten?.[u.typ]?.lp, sel = this._auswahlIds.has(u.id);
+        if (!detail) { this._punkte.push({ u, mx, my, sel }); if (u.pose !== "stehen") res.leben = true; continue; }
+        items.push({ y: my, x: mx, a: 6, o: u, mx, my });
+        const h = einheitHoehe(u.typ);
+        this._figRects.push({ x0: mx - 6, x1: mx + 6, y0: my - h, y1: my, sy: my });
+        if (u.pose !== "stehen") res.leben = true;
+        if (sel) res.ring = true;
+        if (max && u.lp < max) res.verletzt = true;
+      }
+      if (detail) for (const [gid, l] of lager) {
+        const gi = K.index.get(gid);
+        if (gi == null || this.sicht[gi] === "nebel") continue;
+        const [mx, my] = iso(l.x / l.n, l.y / l.n);
+        if (innen(mx, my)) items.push({ y: my - 0.5, x: mx, a: 7, mx, my, fs: l.seite });
+      }
+    }
+    for (const f of this._fx) {
+      if (f.art === "leiche") {
+        if (f.seite === "gegner" && this._inNebel(f.x, f.y)) continue;
+        const [mx, my] = iso(f.x, f.y);
+        if (detail && innen(mx, my)) items.push({ y: my - 0.5, x: mx, a: 8, f, mx, my });
+      }
+      res.fx = true;
+    }
+    return res;
+  }
+
+  // Punkte statt Figuren in der Fernsicht (eigene gold, Gegner rot, Jarl größer)
+  _zeichnePunkte(ctx, k) {   // Bildschirmraum (nach den Beschriftungen)
+    ctx.save();
+    for (const p of this._punkte) {
+      const jarl = p.u.typ === "jarl" || p.u.typ === "gegner_jarl", r = jarl ? 5.6 : 3.7, eigen = p.u.seite === "spieler";
+      const sp = weltZuSchirm(k, this.vw, this.vh, p.mx, p.my);
+      ctx.beginPath(); ctx.arc(sp.x, sp.y - r, r, 0, 7);
+      ctx.fillStyle = eigen ? "#e6bc52" : "#d8503c"; ctx.fill();
+      ctx.strokeStyle = p.sel ? "#ffffff" : "rgba(20,12,8,0.9)"; ctx.lineWidth = p.sel ? 2 : 1.3; ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Kurzlebige Effekte über allem: Funken, Schadenszahlen, Pfeile, Befehlsmarker
+  _zeichneEffekte(ctx, jetzt) {
+    for (const f of this._fx) {
+      if (f.art === "leiche") continue;
+      const p = Math.max(0, (jetzt - f.t0) / f.dauer);
+      if (p >= 1) continue;
+      if (f.art === "pfeil") {
+        if (f.seite === "gegner" && this._inNebel(f.x1, f.y1)) continue;
+        const [ax, ay] = iso(f.x0, f.y0), [bx, by] = iso(f.x1, f.y1);
+        zeichnePfeil(ctx, ax + (bx >= ax ? 3 : -3), ay - 8, bx, by - f.h * 0.5, p, ay, by);
+        continue;
+      }
+      if (f.seite === "gegner" && this._inNebel(f.x, f.y)) continue;
+      const [mx, my] = iso(f.x, f.y);
+      if (f.art === "treffer") zeichneTreffer(ctx, mx, my - f.h * 0.5, p);
+      else if (f.art === "schaden") zeichneSchaden(ctx, mx, my - f.h - 2, f.zahl, p);
+      else if (f.art === "marker") zeichneBefehlsmarker(ctx, mx, my, { art: f.marker, p });
+    }
+  }
+
+  // Freie Kacheln um eine Getreidefarm (Regel wie standort.eignung: Radius 2, Gras/Erde, keine Deko, kein Bauplatz)
+  _feldKacheln(g, p) {
+    const K = this.karte, W = K.breite, H = K.hoehe, key = g.id + ":" + p.nr;
+    let l = this._feldCache.get(key);
+    if (l) return l;
+    if (!this._bauplatzKacheln) {
+      this._bauplatzKacheln = new Set();
+      for (const q of K.gebiete) for (const b of q.bauplaetze) this._bauplatzKacheln.add(b.y * W + b.x);
+      this._dekoKacheln = new Set(K.deko.map((d) => d.y * W + d.x));
+    }
+    l = [];
+    for (let y = p.y - 2; y <= p.y + 2; y++) for (let x = p.x - 2; x <= p.x + 2; x++) {
+      if (x < 0 || y < 0 || x >= W || y >= H || (x - p.x) ** 2 + (y - p.y) ** 2 > 4) continue;
+      const i = y * W + x;
+      if (K.gebietVon[i] < 0 || !["gras", "erde"].includes(BODEN[K.boden[i]]) || this._dekoKacheln.has(i) || this._bauplatzKacheln.has(i)) continue;
+      const [cx, cy] = iso(x + 0.5, y + 0.5);
+      l.push({ x, y, cx, cy, v: hash2(K.saat + 55, x, y), gi: K.gebietVon[i] });
+    }
+    this._feldCache.set(key, l);
+    return l;
+  }
+
+  // Getreidefelder fertiger Getreidefarmen: mehr als 1 Arbeiter = ganzer Ring, sonst jede zweite Kachel. Gibt zurück, ob welche sichtbar sind.
+  _zeichneFelder(ctx, t, zoom, wx0, wx1, wy0, wy1) {
+    if (!feldFn || zoom < ZOOM_FIGUREN * 0.8) return false;
+    const Z = this.zustand, liste = [], doppelt = new Set(), W = this.karte.breite;
+    for (const g of this.karte.gebiete) {
+      const bl = Z.bebaut[g.id];
+      if (!bl) continue;
+      bl.forEach((b, nr) => {
+        if (!b || b.typ !== "getreidefarm" || !(b.stufe >= 1)) return;
+        const p = g.bauplaetze[nr];
+        if (!p) return;
+        const voll = (b.arbeiter || 0) > 1;
+        for (const f of this._feldKacheln(g, p)) {
+          if (!voll && (f.x + f.y) % 2 !== 0) continue;
+          if (this.sicht[f.gi] === "nebel" || doppelt.has(f.y * W + f.x)) continue;
+          if (f.cx < wx0 - 40 || f.cx > wx1 + 40 || f.cy < wy0 - 30 || f.cy > wy1 + 40) continue;
+          doppelt.add(f.y * W + f.x); liste.push(f);
+        }
+      });
+    }
+    liste.sort((u, v) => u.cy - v.cy || u.cx - v.cx);
+    for (const f of liste) {
+      const ph = (t / 1000 / FELD_ZYKLUS + f.v * 0.3) % 1;
+      try { feldFn(ctx, f.cx, f.cy, { reife: Math.min(1, ph / 0.85), t }); } catch (_) { /* Feld darf das Bild nicht stoppen */ }
+    }
+    return liste.length > 0;
   }
 
   // Steht eine Figur/ein Tier HINTER dem Baum (kleineres Boden-y) und überlappt die Krone (Rechteck hoch × breit über Fußpunkt)?

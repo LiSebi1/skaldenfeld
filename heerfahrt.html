@@ -165,6 +165,26 @@
   .arb button:disabled{color:#6a6052;background:#2a2119;cursor:default}
   .info .hinweis{padding:9px 11px;border-radius:9px;background:rgba(16,13,11,.6);border:1px dashed #4a3c2e;color:var(--text-dim);font-size:12.5px}
 
+
+  /* Armee-Knopf + Befehlsleiste (über dem Tempo-Block, links; rechts bleibt Platz für die Zoom-Knöpfe) */
+  [hidden]{display:none !important}
+  .armee{position:fixed;z-index:12;left:calc(10px + var(--sal));right:calc(74px + var(--sar));bottom:calc(70px + var(--sab));
+    display:flex;pointer-events:none;transition:bottom .25s ease,right .25s ease}
+  .armee > *{pointer-events:auto}
+  .armee button{min-height:46px;padding:0 12px;font:800 14px/1.15 'Nunito',sans-serif;color:var(--text);cursor:pointer;
+    background:linear-gradient(180deg,#2b3a42,#1a1512);border:2px solid var(--panel-edge);border-radius:12px;box-shadow:0 6px 16px rgba(0,0,0,.5)}
+  .armee #b-armee{text-align:left}
+  .armee #b-armee small{display:block;font-size:11px;font-weight:700;color:#ffb4a4}
+  .armee #b-armee.an{border-color:var(--gold)}
+  .befehlsleiste{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 6px 6px 11px;border-radius:12px;
+    background:rgba(20,15,11,.94);border:2px solid var(--gold);box-shadow:0 6px 16px rgba(0,0,0,.5)}
+  .befehlsleiste span{flex:1;min-width:0;font-size:12.5px;font-weight:700;line-height:1.3}
+  .befehlsleiste span small{display:block;color:#ffb4a4;font-size:11.5px}
+  .befehlsleiste button{flex:none;min-width:44px;box-shadow:none !important;color:#1a1208 !important;background:linear-gradient(180deg,#f0c960,#c9962f) !important}
+  .info .liste1{display:flex;flex-direction:column;gap:4px}
+  .info .vert{display:flex;justify-content:space-between;gap:8px;align-items:center}
+  .info .vert b{color:var(--gold)}
+
   @media (min-width:900px){
     .info{left:auto;top:calc(10px + var(--sat));right:calc(10px + var(--sar));bottom:calc(10px + var(--sab));
       width:var(--panel-b);max-height:none;border-radius:16px;box-shadow:0 10px 34px rgba(0,0,0,.6);
@@ -172,10 +192,12 @@
     .info.offen{transform:none}
     body.info-offen .zoom{right:calc(var(--panel-b) + 24px + var(--sar))}
     body.info-offen .kopfzeile{right:calc(var(--panel-b) + 24px + var(--sar))}
+    body.info-offen .armee{right:calc(var(--panel-b) + 24px + 74px + var(--sar))}
   }
   @media (max-width:899px){
     body.info-offen .zoom,body.info-offen .tempo{bottom:calc(45dvh + 12px)}
-    @supports not (height:1dvh){body.info-offen .zoom,body.info-offen .tempo{bottom:calc(45vh + 12px)}}
+    body.info-offen .armee{bottom:calc(45dvh + 66px)}
+    @supports not (height:1dvh){body.info-offen .zoom,body.info-offen .tempo{bottom:calc(45vh + 12px)} body.info-offen .armee{bottom:calc(45vh + 66px)}}
   }
 
   #fehler{position:fixed;z-index:50;left:12px;right:12px;top:calc(70px + var(--sat));display:none;padding:12px 14px;
@@ -200,7 +222,7 @@
     <div class="ic">⚔️</div>
     <div>
       <h1 id="missionsname">Espenhain-Tal</h1>
-      <div class="sub">Etappe 2 – Wirtschaft</div>
+      <div class="sub">Etappe 3 – Kampf · <span id="version"></span></div>
     </div>
     <a href="index.html">← Zum Spiel</a>
     <button id="b-neu" class="neu" type="button" aria-label="Mission neu starten" title="Mission neu starten">↻ Neu</button>
@@ -214,6 +236,14 @@
   <button type="button" data-t="1">1×</button>
   <button type="button" data-t="2">2×</button>
   <button type="button" data-t="4">4×</button>
+</div>
+
+<div class="armee" id="armee">
+  <button id="b-armee" type="button" aria-label="Armee: alle Einheiten auswählen und Befehle geben"><span id="armee-text">⚔️ Armee</span><small id="armee-jarl" hidden></small></button>
+  <div class="befehlsleiste" id="befehlsleiste" hidden>
+    <span>Tippe ein Ziel: Gebiet angreifen, Ort zum Hinlaufen oder einen Gegner<small id="befehl-jarl" hidden></small></span>
+    <button id="b-fertig" type="button">✕ Fertig</button>
+  </div>
 </div>
 
 <div class="zoom">

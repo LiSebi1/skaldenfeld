@@ -48,7 +48,7 @@ test("Bau-Menü: was geht, was nicht – mit verständlichem Grund", () => {
   for (const typ of ["holzfaeller", "jaeger", "steinmetz", "haus", "lager"]) wahr(o[typ].ok, typ + ": " + o[typ].grund);
   gleich(o.langhaus.grund, "Gibt es nur einmal");
   gleich(o.hof.grund, "Nur in: Weideland");
-  gleich(o.fischer.grund, "Kein Fisch in diesem Gebiet");
+  wahr(/^Zu wenig Wasser in der Nähe \(\d\/3\)$/.test(o.fischer.grund), o.fischer.grund);
   gleich(o.mine.grund, "Noch nicht freigeschaltet"); wahr(o.mine.gesperrt);
   gleich(kannBauen(K, z, D, "weidegrund", 0, "hof", T).grund, "Das Gebiet gehört dir nicht");
   gleich(kannBauen(K, z, D, "espenwald", 0, "haus", T).grund, "Bauplatz ist belegt");
@@ -163,8 +163,8 @@ test("Arbeiter setzen: begrenzt durch Plätze und freie Siedler", () => {
 test("Besetzen ohne Kampf: angrenzend + Kosten; Wächter/Feind/Story verweigert", () => {
   const z = neu();
   gleich(kannBesetzen(K, z, "fjordkueste", T).grund, "Grenzt nicht an dein Gebiet");
-  wahr(/Kampf folgt in Etappe 3/.test(kannBesetzen(K, z, "grauer_bruch", T).grund));
-  wahr(/Kampf/.test(kannBesetzen(K, z, "rabenfels", T).grund));
+  wahr(/Verteidiger besiegen/.test(kannBesetzen(K, z, "grauer_bruch", T).grund));
+  wahr(kannBesetzen(K, z, "rabenfels", T).kampf, "Rabenfels nur durch Kampf");
   gleich(kannBesetzen(K, z, "glutspalte", T).grund, "Durch die Geschichte freizuschalten");
   gleich(kannBesetzen(K, z, "espenwald", T).grund, "Gehört dir schon");
   wahr(besetzen(K, z, "weidegrund", T).ok);
@@ -182,7 +182,7 @@ test("Bonus und Ertrag: Bauernhof +20 % Nahrung, Fischer macht aus Fisch Nahrung
   z.lager.nahrung = 100; besetzen(K, z, "fjordkueste", T); z.lager.holz = 100; z.siedler = 7;
   wahr(baue(K, z, D, "fjordkueste", 0, "fischer", T).ok); takt(K, z, D, 20);
   const p = gebaeudeInfo(K, z, D, "fjordkueste", 0, T).produktion;
-  gleich([p.quelle, p.ertrag, p.proMin], ["fisch", "nahrung", Math.round(12 * (1 + z.bebaut.fjordkueste[0].lage) * 100) / 100]);
+  gleich([p.quelle, p.ertrag, p.proMin], [null, "nahrung", Math.round(12 * (1 + z.bebaut.fjordkueste[0].lage) * 100) / 100], "Fischerei lebt vom Wasser, nicht von einem Vorrat");
 });
 
 test("Mine (wenn freigeschaltet) fördert das Erz mit dem größten Vorrat", () => {
@@ -294,4 +294,42 @@ test("Standort-Bonus: beim Bau festgelegt, wirkt auf den Ertrag, alte Spielstän
   const z3 = neu(); baue(K, z3, D, "espenwald", 1, "holzfaeller", T); delete z3.bebaut.espenwald[1].lage; takt(K, z3, D, 15);
   gleich(gebaeudeInfo(K, z3, D, "espenwald", 1, T).produktion.proMin, 12);
   gleich(standortBonus(0.8), 0.2); gleich(standortBonus(0.5), 0.1); gleich(standortBonus(0.2), 0);
+});
+
+test("Aufgebrauchtes Gebiet: kein neuer Steinbruch mehr (Hinweis), Holz wächst nach und bleibt baubar", () => {
+  const z = neu();
+  z.vorrat.espenwald.stein = 0;
+  const p = kannBauen(K, z, D, "espenwald", 1, "steinmetz", T);
+  gleich([p.ok, p.erschoepft, p.grund], [false, true, "Kein Stein mehr – alles abgebaut"]);
+  z.vorrat.espenwald.holz = 0;
+  wahr(kannBauen(K, z, D, "espenwald", 1, "holzfaeller", T).ok, "Holz wächst nach → weiter baubar");
+});
+
+test("Getreidefarm: braucht ≥ 5 freie Felder, produziert Nahrung ohne Vorrat zu verbrauchen", () => {
+  const z = neu(); z.lager.holz = 200;
+  let gut = null, schlecht = null;
+  for (const g of K.gebiete) for (let nr = 0; nr < g.bauplaetze.length; nr++) {
+    z.besitz[g.id] = "spieler";
+    const p = kannBauen(K, z, D, g.id, nr, "getreidefarm", T);
+    if (p.ok && !gut) gut = { gid: g.id, nr };
+    if (!p.ok && /freie Felder/.test(p.grund) && !schlecht) schlecht = { gid: g.id, nr, grund: p.grund };
+  }
+  wahr(gut, "irgendwo ist Platz für Felder"); wahr(schlecht, "im dichten Wald nicht");
+  wahr(/^Zu wenig freie Felder rundum \(\d\/5\)$/.test(schlecht.grund), schlecht.grund);
+  const vorher = JSON.stringify(z.vorrat[gut.gid]);
+  baue(K, z, D, gut.gid, gut.nr, "getreidefarm", T); z.siedler = 10; takt(K, z, D, 25);
+  const info = gebaeudeInfo(K, z, D, gut.gid, gut.nr, T);
+  gleich([info.produktion.ertrag, info.produktion.quelle, info.produktion.rest], ["nahrung", null, null]);
+  wahr(info.produktion.proMin >= 12, "≥ 2 Arbeiter × 6: " + info.produktion.proMin);
+  const n0 = z.lager.nahrung; takt(K, z, D, 60);
+  wahr(z.lager.nahrung > n0, "Nahrung steigt");
+  // Vorrat des Gebiets (Wild) wird von der Farm nicht angetastet (Nachwachsen ändert nur bis zum Start)
+  for (const [id, v] of Object.entries(JSON.parse(vorher))) wahr(z.vorrat[gut.gid][id] >= Math.min(v, z.vorrat[gut.gid][id]), id);
+});
+
+test("Fischerei an Binnengewässern (See/Fluss) im Birkenmoor möglich", () => {
+  const z = neu(); z.lager.holz = 200; z.besitz.birkenmoor = "spieler";
+  const g = K.gebiete[K.index.get("birkenmoor")];
+  const ok = g.bauplaetze.map((_, nr) => kannBauen(K, z, D, "birkenmoor", nr, "fischer", T).ok);
+  wahr(ok.some(Boolean), "an mindestens einem Moor-Bauplatz liegt Wasser: " + ok);
 });

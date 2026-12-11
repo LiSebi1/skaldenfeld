@@ -5,10 +5,10 @@
 // Zeichenhilfe: Gebäude werden in "u/v/z"-Koordinaten gebaut (u = Richtung rechts-unten,
 // v = Richtung links-unten, z = Höhe), umgerechnet auf den Bildschirm: x = u - v, y = (u + v) / 2 - z.
 
-export const GEBAEUDE_TYPEN = ["langhaus", "haus", "holzfaeller", "jaeger", "hof", "fischer", "steinmetz", "mine", "lager"];
+export const GEBAEUDE_TYPEN = ["langhaus", "haus", "holzfaeller", "jaeger", "hof", "fischer", "steinmetz", "mine", "lager", "kriegerhalle", "getreidefarm"];
 
 // höchste Ausbaustufe je Typ (aus gebaeude.json); dort bekommt die letzte Stufe den Wimpel
-const MAXSTUFE = { langhaus: 3, haus: 3, holzfaeller: 3, jaeger: 2, hof: 3, fischer: 2, steinmetz: 3, mine: 2, lager: 3 };
+const MAXSTUFE = { langhaus: 3, haus: 3, holzfaeller: 3, jaeger: 2, hof: 3, fischer: 2, steinmetz: 3, mine: 2, lager: 3, kriegerhalle: 2, getreidefarm: 3 };
 
 // Farben: l = linke (helle) Seite, r = rechte (dunkle) Seite, t = Oberseite
 const HOLZ = { l: "#9a6e3e", r: "#6f4c2a", t: "#b58650" };
@@ -431,13 +431,148 @@ function lager(s) {
   if (s >= 2) { fass(-16, 6); kiste(6.5, 9, 0, 1.6, 2.4); }
 }
 
+// ---------- Kriegerhalle ----------
+// Palisadenpfosten entlang einer Linie (Spitzen oben)
+function palisade(u0, v0, u1, v1, h) {
+  const n = Math.max(2, Math.round(Math.hypot(u1 - u0, v1 - v0) / 1.7));
+  for (let i = 0; i <= n; i++) {
+    const u = u0 + (u1 - u0) * i / n, v = v0 + (v1 - v0) * i / n, hh = h + (i % 3 === 1 ? 0.9 : 0);
+    const [x, y] = P(u, v, 0);
+    C.strokeStyle = "rgba(28,18,10,0.6)"; C.lineWidth = 2.5; C.beginPath(); C.moveTo(x, y); C.lineTo(x, y - hh); C.stroke();
+    C.strokeStyle = i % 2 ? "#8a6238" : "#9a6e3e"; C.lineWidth = 1.7; C.beginPath(); C.moveTo(x, y); C.lineTo(x, y - hh); C.stroke();
+    C.fillStyle = "#b58650"; C.beginPath(); C.moveTo(x - 1.1, y - hh); C.lineTo(x, y - hh - 2); C.lineTo(x + 1.1, y - hh); C.closePath(); C.fill();
+  }
+  sl([[u0, v0, h * 0.35, u1, v1, h * 0.35]], "rgba(40,24,10,0.6)", 0.7);   // Querholz
+}
+
+function strohpuppe(u, v) {
+  const [x, y] = P(u, v, 0);
+  const sw = AKTIV ? Math.sin(T / 130) * 2.2 : 0;           // Wackeln bei Übung
+  C.strokeStyle = "rgba(28,18,10,0.6)"; C.lineWidth = 2.4; C.beginPath(); C.moveTo(x, y); C.lineTo(x, y - 10); C.stroke();
+  C.strokeStyle = "#7a5230"; C.lineWidth = 1.4; C.beginPath(); C.moveTo(x, y); C.lineTo(x, y - 10); C.stroke();
+  C.save(); C.translate(x, y - 5); C.rotate(sw * 0.045);
+  C.strokeStyle = "#7a5230"; C.lineWidth = 1.3; C.beginPath(); C.moveTo(-4.4, -1.5); C.lineTo(4.4, -1.5 + sw * 0.2); C.stroke();       // Arme
+  C.fillStyle = "#d3b160"; C.strokeStyle = LIN; C.lineWidth = 0.55;
+  C.beginPath(); C.ellipse(0, 0.5, 2.5, 3.2, 0, 0, 7); C.fill(); C.stroke();                                                         // Strohkörper
+  C.strokeStyle = "#8a6a30"; C.lineWidth = 0.6; C.beginPath(); C.moveTo(-2.4, 1.2); C.lineTo(2.4, 1.2); C.moveTo(-2, -1.2); C.lineTo(2, -1.2); C.stroke();
+  C.fillStyle = "#c19a4e"; C.beginPath(); C.arc(0, -4.5, 1.9, 0, 7); C.fill(); C.stroke();                                         // Kopf (Sack)
+  C.fillStyle = "#a9503a"; C.fillRect(-2, -2.8, 4, 0.9);                                                                              // rotes Halstuch
+  C.strokeStyle = "#d3b160"; C.lineWidth = 0.6; C.beginPath(); C.moveTo(-4.4, -1.5); C.lineTo(-5.2, 0.6); C.moveTo(4.4, -1.5); C.lineTo(5.2, 0.8); C.stroke(); // Strohbüschel
+  C.restore();
+  if (AKTIV) { const ph = (T / 520) % 1; if (ph < 0.25) { kreis(x + 3, y - 6, 1.6 * (1 - ph * 4), "rgba(255,236,170,0.85)"); } }
+}
+
+function rundschild(u, v, z, r, f1, f2) {
+  const [x, y] = P(u, v, z);
+  C.fillStyle = f1; C.strokeStyle = LIN; C.lineWidth = 0.6; C.beginPath(); C.ellipse(x, y, r, r * 0.95, 0, 0, 7); C.fill(); C.stroke();
+  C.fillStyle = f2; C.beginPath(); C.moveTo(x, y); C.arc(x, y, r - 0.3, 0, Math.PI / 2); C.closePath(); C.fill();
+  C.beginPath(); C.moveTo(x, y); C.arc(x, y, r - 0.3, Math.PI, Math.PI * 1.5); C.closePath(); C.fill();
+  kreis(x, y, r * 0.26, "#c9ced4");
+}
+
+function kriegerhalle(s) {
+  const a = [8.5, 11][s], b = [5.4, 6.6][s], sh = [0, 2.6][s], wh = [7.2, 8][s], rh = [3.6, 4.2][s];
+  C.save(); C.translate(0, -2);
+  schatten(a + 3, b + 3);
+  // hintere Palisade (hinter dem Haus)
+  palisade(-a - 4, -b - 3, a + 4, -b - 3, 6);
+  palisade(-a - 4, -b - 3, -a - 4, b + 3, 6);
+  const h = halle({ a, b, sh, wh, rh, ov: 1.0, wand: { l: "#8e5a38", r: "#664030", t: "#a9724a" }, dach: s ? { l: "#5a4636", r: "#3e3026" } : DACH_B, sockel: { l: "#a5a197", r: "#7d7970" }, tu: -a * 0.3, tw: 2, th: 5, tuerRahmen: "#c79a5e", first: s ? GOLD : "#a98150" });
+  // Rundschilde am Giebel (rechte Wand) und neben der Tür
+  rundschild(a, -b * 0.5, sh + wh * 0.5, 1.9, "#a9503a", "#1c1a1e");
+  rundschild(a, b * 0.5, sh + wh * 0.5, 1.9, "#3f6aa0", GOLD);
+  rundschild(a, 0, sh + wh + rh * 0.45, 1.5, "#d8d0bd", "#a9503a");
+  rundschild(-a * 0.05, b, sh + wh * 0.55, 1.7, "#3f6aa0", GOLD);
+  rundschild(a * 0.3, b, sh + wh * 0.55, 1.7, "#a9503a", "#1c1a1e");
+  // Waffenständer mit Speeren links der Tür
+  const ru = -a * 0.66, rv = b + 1.6;
+  sl([[ru - 2.4, rv, 0, ru - 2.4, rv, 3.4], [ru + 2.4, rv, 0, ru + 2.4, rv, 3.4], [ru - 2.4, rv, 2.6, ru + 2.4, rv, 2.6]], "#6f4c2a", 1.3);
+  for (let i = 0; i < 4; i++) {
+    const uu = ru - 1.8 + i * 1.2, [x, y] = P(uu, rv, 2.6), lean = (i - 1.5) * 0.7;
+    C.strokeStyle = "#8a5e34"; C.lineWidth = 0.8; C.beginPath(); C.moveTo(x, y + 1); C.lineTo(x + lean, y - 10); C.stroke();
+    C.fillStyle = "#c9ced4"; C.beginPath(); C.moveTo(x + lean, y - 13); C.lineTo(x + lean + 0.9, y - 10); C.lineTo(x + lean - 0.9, y - 10); C.closePath(); C.fill();
+  }
+  rundschild(ru + 4.4, rv + 0.4, 1.9, 1.6, "#3f6aa0", GOLD);
+  // vordere Palisade (links der Tür, mit Tor-Lücke) und rechts
+  palisade(-a - 4, b + 3, -a - 0.5, b + 3, 5);
+  if (s) palisade(a * 0.95 + 6, b + 3, a + 4, b + 3, 5.5);
+  strohpuppe(a * 0.8, b + 5);
+  if (s >= 1) {
+    // Wachturm-Ecke rechts vorn: Steinsockel, Holzaufbau, Spitzdach, goldener Wimpel
+    const tu = a + 1.2, tv = b + 1.2, w = 2.8;
+    box(tu - w, tv - w, tu + w, tv + w, 0, 7, STEIN);
+    sl([[tu - w, tv + w, 3.5, tu + w, tv + w, 3.5]], "rgba(40,36,30,0.35)", 0.6);
+    box(tu - w - 0.5, tv - w - 0.5, tu + w + 0.5, tv + w + 0.5, 7, 11, HOLZ);
+    poly([[tu - 1.1, tv + w + 0.5, 8.4], [tu + 1.1, tv + w + 0.5, 8.4], [tu + 1.1, tv + w + 0.5, 10], [tu - 1.1, tv + w + 0.5, 10]], "#2b1c10", null);
+    const ap = [tu, tv, 17];
+    poly([[tu - w - 1.3, tv + w + 1.3, 11], [tu + w + 1.3, tv + w + 1.3, 11], ap], DACH_B.l);
+    poly([[tu + w + 1.3, tv - w - 1.3, 11], [tu + w + 1.3, tv + w + 1.3, 11], ap], DACH_B.r);
+    fahne(tu, tv, 17, 9);
+  } else if (FAHNE) { /* Stufe 1 hat keinen Wimpel */ }
+  if (s === 0) { // kleines Holzschild über der Tür
+    rundschild(-a * 0.3, b, sh + wh - 1.2, 1.2, "#a9503a", "#1c1a1e");
+  }
+  C.restore();
+}
+
+// ---------- Getreidefarm ----------
+// Garbe: Strohkegel mit Band
+function garbe(u, v) {
+  const [x, y] = P(u, v, 0);
+  C.fillStyle = "rgba(0,0,0,0.18)"; C.beginPath(); C.ellipse(x + 0.5, y + 0.6, 2.7, 1.1, 0, 0, 7); C.fill();
+  C.fillStyle = "#dcbc5c"; C.strokeStyle = LIN; C.lineWidth = 0.5;
+  C.beginPath(); C.moveTo(x - 2.5, y); C.lineTo(x - 1.2, y - 4.4); C.lineTo(x - 0.5, y - 6.4); C.lineTo(x + 0.7, y - 4.6); C.lineTo(x + 2.5, y); C.closePath(); C.fill(); C.stroke();
+  C.strokeStyle = "#a98a45"; C.lineWidth = 0.5; C.beginPath(); C.moveTo(x - 0.6, y - 5.8); C.lineTo(x - 0.9, y - 0.4); C.moveTo(x + 0.5, y - 4); C.lineTo(x + 0.9, y - 0.2); C.stroke();
+  C.strokeStyle = "#8a5e34"; C.lineWidth = 0.8; C.beginPath(); C.moveTo(x - 1.7, y - 2.6); C.lineTo(x + 1.4, y - 2.8); C.stroke();
+}
+
+// kleine Windmühle: Turm + Spitzdach, vier Flügel drehen sich mit T (nur wenn AKTIV)
+function muehle(u, v, hoch) {
+  const w = 2.6;
+  box(u - w, v - w, u + w, v + w, 0, hoch, { l: "#d9cdae", r: "#a99c80", t: "#e8dcc0" });
+  poly([[u - w, v + w, 0], [u + w * 0.2, v + w, 0], [u + w * 0.2, v + w, 3.4], [u - w, v + w, 3.4]], "#8a6238", null);
+  poly([[u - w - 0.8, v + w + 0.8, hoch], [u + w + 0.8, v + w + 0.8, hoch], [u, v, hoch + 6]], DACH_B.l);
+  poly([[u + w + 0.8, v - w - 0.8, hoch], [u + w + 0.8, v + w + 0.8, hoch], [u, v, hoch + 6]], DACH_B.r);
+  const [hx, hy] = P(u + w * 0.3, v + w + 1, hoch - 1.2);
+  const ang = AKTIV ? T / 650 : 0.5;
+  C.save(); C.translate(hx, hy); C.rotate(ang);
+  for (let i = 0; i < 4; i++) {
+    C.rotate(Math.PI / 2);
+    C.strokeStyle = "#5a3f26"; C.lineWidth = 1.1; C.beginPath(); C.moveTo(0, 0); C.lineTo(0, -9); C.stroke();
+    C.fillStyle = "#efe3c4"; C.strokeStyle = LIN; C.lineWidth = 0.45;
+    C.beginPath(); C.rect(0.3, -9, 2.6, 6); C.fill(); C.stroke();
+  }
+  kreis(0, 0, 1.2, "#3a281a");
+  C.restore();
+}
+
+function getreidefarm(s) {
+  const a = [8, 9.5, 11][s], b = [5.2, 6, 6.8][s], sh = [0, 1.2, 2][s], wh = [4.8, 5.4, 6][s], rh = [4.2, 5, 5.8][s];
+  C.save(); C.translate(0, -2);
+  schatten(a + 2, b + 2);
+  if (s >= 1) muehle(a * 0.9, -b - 8.5, s === 2 ? 11 : 9);
+  const h = halle({ a, b, sh, wh, rh, ov: 1.7, kurve: 0.4, wand: { l: "#b08650", r: "#84603a", t: "#c79a5e" }, dach: STROH, tu: a * 0.1, tw: 2.7, th: 5, tuerRahmen: "#6f4c2a", first: "#efd98c" });
+  // Scheunentor mit Kreuzbalken
+  const tu = a * 0.1, z0 = sh;
+  sl([[tu - 2.7, b, z0, tu + 2.7, b, z0 + 5], [tu + 2.7, b, z0, tu - 2.7, b, z0 + 5]], "#c79a5e", 0.8);
+  sl([[tu, b, z0, tu, b, z0 + 5]], "#c79a5e", 0.6);
+  // Heuluke im Giebel
+  poly([[a, -1, sh + wh + 0.8], [a, 1, sh + wh + 0.8], [a, 1, sh + wh + 2.6], [a, -1, sh + wh + 2.6]], "#2b1c10", null);
+  if (FAHNE) fahne(a * 0.5, 0, h.rz(a * 0.5), 12);
+  C.restore();
+  // Garbenstapel und Wagenrad am Wegesrand
+  garbe(-a * 0.5, b + 5); garbe(-a * 0.5 + 3.2, b + 6); garbe(-a * 0.5 + 1.6, b + 4);
+  if (s >= 1) { garbe(a * 0.8, b + 6); garbe(a * 0.8 + 3, b + 5); }
+  if (s >= 2) { garbe(a * 0.8 + 1.5, b + 7.6); garbe(-a * 0.5 + 4.8, b + 4.6); }
+}
+
 // ---------- unbekannter Typ ----------
 function huette() {
   schatten(5.5, 4.5);
   halle({ a: 5.5, b: 4.5, wh: 5, rh: 4.5, ov: 1.2, tu: 0, tw: 1.5, th: 4 });
 }
 
-const ZEICHNER = { langhaus, haus, holzfaeller, jaeger, hof, fischer, steinmetz, mine, lager };
+const ZEICHNER = { langhaus, haus, holzfaeller, jaeger, hof, fischer, steinmetz, mine, lager, kriegerhalle, getreidefarm };
 
 function fertig(typ, s) { (ZEICHNER[typ] || huette)(s); }
 

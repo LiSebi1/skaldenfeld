@@ -106,3 +106,18 @@ test("Bauplatz-Kurzinfo: Symbol je Bonus, ⓘ-Hinweis auf ein Gebäude mit mehr 
   gleich(platzKurzinfo(K, z, D, "espenwald", 0).symbol, null);
   gleich(platzKurzinfo(K, z, D, "espenwald", 0).besser, null, "Langhaus: kein Umbau-Hinweis");
 });
+
+test("Vorschläge: aufgebrauchter Stein wird nicht mehr vorgeschlagen", () => {
+  const z = neueWirtschaft(K, M, D);
+  wahr(nutzungsVorschlaege(K, z, D, "espenwald", 3).some((v) => v.typ === "steinmetz"));
+  z.vorrat.espenwald.stein = 0;
+  wahr(!nutzungsVorschlaege(K, z, D, "espenwald", 3).some((v) => v.typ === "steinmetz"), "kein Steinbruch-Vorschlag mehr");
+});
+
+test("Jedes Gebiet, das Holz anzeigt, hat einen Bauplatz mit Holzfäller-Bonus (Birkenmoor = Birken!)", () => {
+  for (const g of K.gebiete) {
+    if (!(g.ressourcen.holz >= 100)) continue;
+    const boni = g.bauplaetze.map((_, nr) => standortBonus(eignung(K, g.id, nr, "holzfaeller").wert));
+    wahr(boni.some((b) => b > 0), g.id + ": kein Bauplatz mit Holz-Bonus (" + g.bauplaetze.map((_, nr) => eignung(K, g.id, nr, "holzfaeller").anzahl) + " Bäume)");
+  }
+});

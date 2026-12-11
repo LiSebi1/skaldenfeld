@@ -187,7 +187,7 @@ meist **ohne Code-Änderung** als neue Mission/Heerfahrt umsetzen.
 | 6 | **Server, Kauf, Premium** | Konten am Server, Einmalkauf, Abo, Standard/Erweitert-Varianten |
 | 7 | **Asynchroner Mehrspieler** | Festungs-Schnappschuss, KI-Verteidigung, Rangliste, Nachrechnen |
 
-Stand 11.12.2026: Etappe 0 und 1 fertig und gesichert, Etappe 2 fertig (Prüfung läuft).
+Stand 11.12.2026: Etappe 0–2 fertig und gesichert, Etappe 3 gebaut (Endprüfung läuft).
 
 Etappe 5 kann vorgezogen werden, sobald Tester die neue Version spielen.
 
@@ -233,3 +233,18 @@ Etappe 5 kann vorgezogen werden, sobald Tester die neue Version spielen.
 - **Sichtbare Bewohner:** Begleit-Simulation in `src/logik/bewohner.js`, verändert die Wirtschaft nicht. Untätige sitzen am Lagerfeuer bzw. an der Feuerstelle ihres Hauses, Bauhelfer an Baustellen. Holzfäller fällen Bäume (Stumpf, Nachwachsen, neue Bäume sprießen). Jäger schießen Rehe und tragen Fleisch heim. Lasten werden zur Hütte getragen.
 - **Spielstand und Tempo:** Der Spielstand wird automatisch im Browser gespeichert. Tempo: ⏸ / 1× / 2× / 4×.
 - **Offen / Nächstes:** Etappe 3 mit Einheiten und Echtzeitkampf (Jarl, Krieger, Erobern von ⚔️-Gebieten). Bessere Erz-Symbole, denn Kupfer, Zinn und Eisen sind derzeit nur farbige Punkte.
+
+## 12. Umgesetzt in Etappe 3 (Stand 11.12.2026)
+
+- **Einheiten:** Jarl als Anführer-Einheit (fällt er, kehrt er nach 45 s am Langhaus zurück). Axtkrieger und Bogenschützen kommen aus der neuen Kriegerhalle (Stufe 2 für Bogenschützen). Ein freier Siedler wird zum Krieger. Kämpfer zählen zur Bevölkerung und essen mit.
+- **Steuerung:** Knopf „⚔️ Armee“ schaltet in den Befehlsmodus. Gebiet antippen = angreifen, Ort antippen = hinlaufen, Gegner antippen = angreifen. Eigene Einheit antippen = nur sie steuern. Pause ist jederzeit möglich.
+- **Echtzeitkampf:** Nah- und Fernkampf, Lebensbalken, Schadenszahlen, Heilen auf eigenem Land. Wächter verteidigen ihr Lager nur bis zu einer Leine.
+- **Erobern:** In ⚔️-Gebieten stehen Verteidiger (Frostkriecher, Höhlenwicht, Fjordbestie, Jarl Hrafnkel mit Rabenkriegern). Sind alle besiegt und grenzt das Gebiet an eigenes Land, gehört es dir.
+- **Wirtschaft (Ergänzungen):**
+  - Getreidefarm: braucht mindestens 5 freie Felder, Getreidefelder sind sichtbar.
+  - Fischerei an jedem Wasser (Küste, See, Fluss).
+  - Viehhof auf dem Weideland.
+  - Bau und Abriss nur mit Siedler vor Ort. Niemand läuft durch Gebäude.
+  - Erschöpfte Gebiete (Stein/Erz) sperren neue Steinbrüche und Minen, mit Hinweis.
+  - Birkenmoor mit Birken. Hain der Ahnen: heilige Bäume werden nicht gefällt.
+- **Noch nicht:** Gegner greifen nicht von selbst an (Überfälle, Frost im Winter). Das kommt mit den Missionen (Etappe 4).

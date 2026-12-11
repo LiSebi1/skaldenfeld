@@ -35,7 +35,7 @@ export const ZEIT = {
   schuss: 1.2, pfeil: 0.45, aufheben: 0.8, rehNeu: 6, ablegen: 0.8, ruhen: 2,
   steinHacken: 5, angeln: 6, feld: 4, sync: 0.5,
 };
-const WERKZEUG = { holzfaeller: "axt", jaeger: "bogen", steinmetz: "spitzhacke", mine: "spitzhacke", hof: "hacke", fischer: "angel" };
+const WERKZEUG = { holzfaeller: "axt", jaeger: "bogen", steinmetz: "spitzhacke", mine: "spitzhacke", hof: "hacke", getreidefarm: "hacke", fischer: "angel" };
 const LAST = { holzfaeller: "holz", jaeger: "fleisch", steinmetz: "stein", mine: "erz", fischer: "fisch" };
 const WOHNEN = new Set(["langhaus", "haus"]);
 
@@ -70,7 +70,8 @@ export function neueBewohner(karte, themen, saat = 1) {
 function begehbar(W, karte, x, y) {
   if (!(x >= 0 && y >= 0 && x < karte.breite && y < karte.hoehe)) return false;
   const i = y * karte.breite + x;
-  return W.begeh[i] === 1 && (!W._eigen || W._eigen[karte.gebietVon[i]] === 1);
+  // Kacheln mit Gebäuden (auch Baustellen) sind kein Weg – niemand läuft durch ein Haus
+  return W.begeh[i] === 1 && (!W._eigen || W._eigen[karte.gebietVon[i]] === 1) && !(W._gebaeude && W._gebaeude.has(i));
 }
 export function istEigen(W, karte, x, y) { return begehbar(W, karte, Math.floor(x), Math.floor(y)); }
 function platzVon(karte, gid, nr) { const g = karte.gebiete[karte.index.get(gid)]; return g ? g.bauplaetze[nr] : null; }
@@ -176,6 +177,8 @@ function sync(W, karte, z, D) {
     }
   }
   // Arbeit ruht? Lager für die Ware voll oder Vorrat im Gebiet erschöpft → Status je Gebäude
+  // Gebäudekacheln (für die Wegfindung gesperrt)
+  W._gebaeude = new Set(geb.map((b) => b.p.y * karte.breite + b.p.x));
   // eigene Gebiete (für Wegfindung, Wild, Bäume)
   const eigen = new Uint8Array(karte.gebiete.length);
   karte.gebiete.forEach((g, k) => { eigen[k] = z.besitz[g.id] === "spieler" ? 1 : 0; });
@@ -183,16 +186,20 @@ function sync(W, karte, z, D) {
   W.status = new Map();
   for (const b of geb) {
     const d = gebaeudeDef(D, b.g.typ);
-    if (!d?.rohstoff || b.g.stufe < 1 || b.g.bau || b.g.abriss) continue;
+    if (!(d?.rohstoff || d?.umgebung) || b.g.stufe < 1 || b.g.bau || b.g.abriss) continue;
     let quelle = null, rest = -1;
-    for (const id of d.rohstoff) { const v = z.vorrat[b.gid]?.[id]; if (v != null && v > rest) { rest = v; quelle = id; } }
-    if (!quelle) continue;
-    const ware = d.ertrag?.[quelle] || quelle;
+    if (d.rohstoff) {
+      for (const id of d.rohstoff) { const v = z.vorrat[b.gid]?.[id]; if (v != null && v > rest) { rest = v; quelle = id; } }
+      if (!quelle) continue;
+    } else rest = Infinity;   // Felder/Wasser gehen nie aus
+    const ware = d.rohstoff ? d.ertrag?.[quelle] || quelle : d.ertrag_umgebung || "nahrung";
     const plaetze = stufeDef(D, b.g.typ, b.g.stufe)?.arbeiter || 0, arbeiter = b.g.arbeiter || 0;
-    // Rangfolge: erschöpft / voll  vor  leer (niemand arbeitet)  vor  platz (noch Arbeitsplätze frei)
+    // Rangfolge: erschöpft  vor  leer (niemand arbeitet – Hauptgrund des Stillstands, ggf. mit voll: true)
+    //           vor  voll (Lager voll, Arbeiter ruhen)  vor  platz (noch Arbeitsplätze frei)
+    const voll = lagerVoll(z, D, ware);
     if (rest <= 1e-9) W.status.set(b.key, { art: "erschoepft", ware: quelle, x: b.p.x, y: b.p.y });
-    else if (lagerVoll(z, D, ware)) W.status.set(b.key, { art: "voll", ware, x: b.p.x, y: b.p.y });
-    else if (plaetze > 0 && arbeiter === 0) W.status.set(b.key, { art: "leer", ware, x: b.p.x, y: b.p.y });
+    else if (plaetze > 0 && arbeiter === 0) W.status.set(b.key, { art: "leer", voll, ware, x: b.p.x, y: b.p.y });
+    else if (voll) W.status.set(b.key, { art: "voll", ware, x: b.p.x, y: b.p.y });
     else if (arbeiter < plaetze) W.status.set(b.key, { art: "platz", frei: plaetze - arbeiter, ware, x: b.p.x, y: b.p.y });
   }
   // Häuser und ihre Plätze
@@ -374,7 +381,7 @@ function figurTakt(W, karte, z, D, f, s) {
     case "jaeger": return jaeger(W, karte, f, ort);
     case "steinmetz": case "mine": return brockenHacken(W, karte, z, f, ort);
     case "fischer": return sammler(W, karte, f, ort, (x, y) => BODEN[karte.boden[y * karte.breite + x]] === "wasser", "angeln", ZEIT.angeln);
-    case "hof": {
+    case "hof": case "getreidefarm": {
       const k = zufallsKachel(W, karte, ort.p.x + 0.5, ort.p.y + 0.5, 1, 2.2) || ort.tuer;
       return geheZu(W, karte, f, k, () => warte(f, ZEIT.feld, "arbeiten"));
     }

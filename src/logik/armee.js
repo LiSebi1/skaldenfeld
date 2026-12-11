@@ -1,0 +1,312 @@
+// Armee & Echtzeitkampf (Etappe 3) – reine Logik, deterministisch, kennt keine Darstellung.
+//
+// Zustand (serialisierbar, in z.armee):
+//   einheiten [{ id, typ, seite, x, y, lp, ziel, pfad, cd, heim?, wache?, ... }], id, zeit,
+//   jarlRueckkehr (Sekunden bis der gefallene Jarl am Langhaus zurückkehrt), befreit {gebietId: true}
+// Einheiten-Werte aus src/daten/einheiten.json (= E).
+//
+// Ablauf:
+//   - Der Jarl steht am Langhaus. Krieger/Bogenschützen bildet die Kriegerhalle aus EINEM freien Siedler aus.
+//   - Gebiete mit Eroberung „waechter"/„angriff" haben Verteidiger, die ihr Lager bewachen.
+//   - Befehle: gehen (nur laufen), gebiet (hinlaufen und alles bekämpfen), angriff (bestimmter Gegner).
+//   - Ohne Befehl greift jede Einheit Gegner in Sichtweite an; Wächter jagen nur bis zur „Leine".
+//   - Sind alle Verteidiger eines Gebiets besiegt, ist es befreit – grenzt es an dein Land, gehört es dir.
+// armeeTakt liefert Ereignisse (Treffer, Tod, Pfeil, ausgebildet, erobert …) für Anzeige und Meldungen.
+
+import { BODEN, gebietNachId, grenztAnEigenes } from "./gebietskarte.js";
+import { findePfadGitter, naechsteBegehbare } from "./wege.js";
+import { stufeDef, freieSiedler, fehlendeKosten } from "./wirtschaft.js";
+
+const SCHRITT = 0.1;
+const NEU_PFAD_S = 0.6;
+
+// ---------- Gitter (Land begehbar, unabhängig vom Besitz) ----------
+const gitterCache = new WeakMap();
+function gitter(karte, themen) {
+  let g = gitterCache.get(karte);
+  if (!g) {
+    g = new Uint8Array(karte.breite * karte.hoehe);
+    for (let i = 0; i < g.length; i++) g[i] = karte.gebietVon[i] >= 0 && themen.boeden[BODEN[karte.boden[i]]]?.begehbar ? 1 : 0;
+    gitterCache.set(karte, g);
+  }
+  return g;
+}
+// Land begehbar; Kacheln mit Gebäuden (z.bebaut) sind gesperrt – Einheiten laufen um Häuser herum
+function gebaeudeKacheln(karte, z) {
+  const s = new Set();
+  if (z) for (const g of karte.gebiete) (z.bebaut[g.id] || []).forEach((b, nr) => { if (b) { const p = g.bauplaetze[nr]; s.add(p.y * karte.breite + p.x); } });
+  return s;
+}
+const begehbarFn = (karte, themen, z) => {
+  const g = gitter(karte, themen), haus = gebaeudeKacheln(karte, z);
+  return (x, y) => x >= 0 && y >= 0 && x < karte.breite && y < karte.hoehe && g[y * karte.breite + x] === 1 && !haus.has(y * karte.breite + x);
+};
+
+// ---------- Hilfen ----------
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+export function einheitDef(E, typ) { return E.einheiten[typ] || null; }
+export function lebend(z) { return z.armee?.einheiten || []; }
+export function spielerEinheiten(z) { return lebend(z).filter((u) => u.seite === "spieler"); }
+// Kämpfer (ohne Jarl) – zählen zur Bevölkerung und essen mit
+export function armeeKoepfe(z) { return lebend(z).filter((u) => u.seite === "spieler" && u.typ !== "jarl").length; }
+export function verteidiger(z, gid) { return lebend(z).filter((u) => u.seite === "gegner" && u.heim === gid); }
+
+function langhausPlatz(karte, z) {
+  for (const g of karte.gebiete) {
+    const l = z.bebaut[g.id] || [];
+    for (let nr = 0; nr < l.length; nr++) if (l[nr]?.typ === "langhaus") return g.bauplaetze[nr];
+  }
+  return karte.gebiete.find((g) => z.besitz[g.id] === "spieler")?.mitte || karte.gebiete[0].mitte;
+}
+function vorDemHaus(karte, themen, p, z) {
+  const ok = begehbarFn(karte, themen, z);
+  return naechsteBegehbare(karte.breite, karte.hoehe, ok, p.x + 1.5, p.y + 1.5, 4) || { x: p.x + 0.5, y: p.y + 1.5 };
+}
+
+function neueEinheit(a, E, typ, pos, extra = {}) {
+  const d = einheitDef(E, typ);
+  const u = { id: a.id++, typ, seite: d.seite, x: pos.x, y: pos.y, lp: d.lp, ziel: null, pfad: [], cd: 0, pfadAlter: 0,
+    pose: "stehen", blick: "rechts", getroffen: -99, imKampf: -99, ...extra };
+  a.einheiten.push(u);
+  return u;
+}
+
+// Einheit direkt erzeugen (für Missionen/Tests); pos in Kachelkoordinaten
+export function einheitErzeugen(z, E, typ, pos, extra) { return neueEinheit(z.armee, E, typ, pos, extra); }
+
+// ---------- Anlegen ----------
+export function armeeAnlegen(karte, z, E, themen) {
+  if (z.armee) return z.armee;
+  const a = (z.armee = { einheiten: [], id: 1, zeit: 0, jarlRueckkehr: 0, befreit: {} });
+  neueEinheit(a, E, "jarl", vorDemHaus(karte, themen, langhausPlatz(karte, z), z));
+  const ok = begehbarFn(karte, themen, z);
+  for (const g of karte.gebiete) {
+    const e = g.eroberung;
+    if (!e || !(e.art === "waechter" || e.art === "angriff") || z.besitz[g.id] === "spieler") continue;
+    (e.gegner || []).forEach((typ, i, alle) => {
+      if (!einheitDef(E, typ)) return;
+      const w = (i / Math.max(1, alle.length)) * Math.PI * 2 + 0.5, r = alle.length > 1 ? 1.1 : 0;
+      const p = naechsteBegehbare(karte.breite, karte.hoehe, ok, g.mitte.x + 0.5 + Math.cos(w) * r, g.mitte.y + 0.5 + Math.sin(w) * r, 4)
+        || { x: g.mitte.x + 0.5, y: g.mitte.y + 0.5 };
+      neueEinheit(a, E, typ, p, { heim: g.id, wache: { x: p.x, y: p.y } });
+    });
+  }
+  return a;
+}
+
+// ---------- Ausbilden (Kriegerhalle) ----------
+function bezahle(z, kosten) { for (const [id, n] of Object.entries(kosten || {})) z.lager[id] = Math.round(((z.lager[id] || 0) - n) * 100) / 100; }
+
+export function kannAusbilden(z, D, E, gid, nr, typ, namen) {
+  const g = z.bebaut[gid]?.[nr], d = einheitDef(E, typ);
+  if (!g || g.typ !== "kriegerhalle") return { ok: false, grund: "Keine Kriegerhalle" };
+  if (!d || !d.kosten) return { ok: false, grund: "Kann hier nicht ausgebildet werden" };
+  if (g.stufe < 1 || g.bau || g.abriss) return { ok: false, grund: "Die Halle ist nicht bereit" };
+  if (!(stufeDef(D, g.typ, g.stufe)?.ausbildet || []).includes(typ)) return { ok: false, grund: "Braucht Kriegerhalle Stufe " + (d.halleStufe || 2), gesperrt: true };
+  if ((g.ausbildung || []).length >= (E.regeln.rekrutier_max_warteschlange || 5)) return { ok: false, grund: "Warteschlange voll" };
+  if (freieSiedler(z) < 1) return { ok: false, grund: "Kein freier Siedler" };
+  const fehlt = fehlendeKosten(z, d.kosten);
+  if (Object.keys(fehlt).length) return { ok: false, grund: "Zu wenig " + Object.entries(fehlt).map(([id, n]) => (namen?.ressourcen?.[id]?.name || id) + " (es fehlen " + Math.ceil(n) + ")").join(", "), fehlt };
+  return { ok: true, kosten: d.kosten, dauer: d.ausbildung };
+}
+export function ausbilden(z, D, E, gid, nr, typ, namen) {
+  const p = kannAusbilden(z, D, E, gid, nr, typ, namen);
+  if (!p.ok) return p;
+  bezahle(z, p.kosten);
+  z.siedler -= 1;   // der Siedler geht in die Halle und wird Krieger
+  const g = z.bebaut[gid][nr];
+  (g.ausbildung ||= []).push({ typ, rest: p.dauer, dauer: p.dauer });
+  return { ok: true };
+}
+
+// ---------- Befehle ----------
+// ziel: { art: "gehen", x, y } | { art: "gebiet", gid } | { art: "angriff", id }
+export function befehl(karte, z, E, themen, ids, ziel) {
+  const a = z.armee; if (!a) return 0;
+  const ok = begehbarFn(karte, themen, z);
+  const auswahl = a.einheiten.filter((u) => u.seite === "spieler" && ids.includes(u.id));
+  if (ziel.art === "angriff") {
+    const opfer = a.einheiten.find((u) => u.id === ziel.id && u.seite !== "spieler");
+    if (!opfer) return 0;
+    // Wer einen Lager-Verteidiger angreift, greift das Lager an: gid merken → danach die übrigen Verteidiger
+    for (const u of auswahl) { u.ziel = { art: "angriff", id: ziel.id, gid: opfer.heim }; u.pfad = []; u.pfadAlter = 99; }
+    return auswahl.length;
+  }
+  let mx = ziel.x, my = ziel.y;
+  if (ziel.art === "gebiet") { const g = gebietNachId(karte, ziel.gid); if (!g) return 0; mx = g.mitte.x + 0.5; my = g.mitte.y + 0.5; }
+  // Formation: Ringe um den Zielpunkt, Jarl in die Mitte
+  const sortiert = [...auswahl].sort((p, q) => (p.typ === "jarl" ? -1 : q.typ === "jarl" ? 1 : p.id - q.id));
+  sortiert.forEach((u, i) => {
+    let px = mx, py = my;
+    if (i > 0) { const ring = 1 + Math.floor((i - 1) / 6), k = (i - 1) % 6, w = (k / 6) * Math.PI * 2 + ring * 0.5; px += Math.cos(w) * ring * 0.75; py += Math.sin(w) * ring * 0.75; }
+    const t = naechsteBegehbare(karte.breite, karte.hoehe, ok, px, py, 3) || { x: mx, y: my };
+    u.ziel = { art: ziel.art, x: t.x, y: t.y, gid: ziel.gid };
+    u.pfad = findePfadGitter(karte.breite, karte.hoehe, ok, u, t) || [];
+    u.pfadAlter = 0;
+  });
+  return auswahl.length;
+}
+
+// ---------- Ein Zeitschritt ----------
+export function armeeTakt(karte, z, D, E, themen, dt) {
+  const ereignisse = [];
+  if (!z.armee) return ereignisse;
+  let rest = Math.max(0, dt);
+  while (rest > 1e-9) { const s = Math.min(SCHRITT, rest); schritt(karte, z, D, E, themen, s, ereignisse); rest -= s; }
+  return ereignisse;
+}
+
+function bewege(u, s, tempo) {
+  let weg = tempo * s;
+  while (weg > 1e-9) {
+    const z = u.pfad.length ? u.pfad[0] : u.endpunkt;
+    if (!z) return true;
+    const dx = z.x - u.x, dy = z.y - u.y, d = Math.hypot(dx, dy);
+    if (d > 1e-6) u.blick = dx - dy >= 0 ? "rechts" : "links";
+    if (d <= weg) { u.x = z.x; u.y = z.y; weg -= d; if (u.pfad.length) u.pfad.shift(); else { u.endpunkt = null; return true; } }
+    else { u.x += (dx / d) * weg; u.y += (dy / d) * weg; weg = 0; }
+  }
+  return false;
+}
+
+function laufeZu(karte, themen, z, u, ziel, s, tempo) {
+  u.pfadAlter += s;
+  if (!u.pfad.length || u.pfadAlter >= NEU_PFAD_S) {
+    const p = findePfadGitter(karte.breite, karte.hoehe, begehbarFn(karte, themen, z), u, ziel, 1500);
+    u.pfad = p || []; u.pfadAlter = 0;
+  }
+  u.endpunkt = { x: ziel.x, y: ziel.y };
+  u.pose = "gehen";
+  return bewege(u, s, tempo);
+}
+
+function schritt(karte, z, D, E, themen, s, ev) {
+  const a = z.armee, R = E.regeln;
+  a.zeit += s;
+
+  // Jarl kehrt zurück
+  if (a.jarlRueckkehr > 0) {
+    a.jarlRueckkehr -= s;
+    if (a.jarlRueckkehr <= 0 && !a.einheiten.some((u) => u.typ === "jarl")) {
+      a.jarlRueckkehr = 0;
+      const u = neueEinheit(a, E, "jarl", vorDemHaus(karte, themen, langhausPlatz(karte, z), z));
+      ev.push({ art: "jarlZurueck", id: u.id, x: u.x, y: u.y });
+    }
+  }
+  // Ausbildung in Kriegerhallen
+  for (const g of karte.gebiete) (z.bebaut[g.id] || []).forEach((b, nr) => {
+    if (!b || b.typ !== "kriegerhalle" || !b.ausbildung?.length || b.abriss) return;
+    const q = b.ausbildung[0];
+    q.rest -= s;
+    if (q.rest <= 1e-9) {
+      b.ausbildung.shift();
+      const u = neueEinheit(a, E, q.typ, vorDemHaus(karte, themen, g.bauplaetze[nr], z));
+      ev.push({ art: "ausgebildet", typ: q.typ, id: u.id, x: u.x, y: u.y });
+    }
+  });
+
+  const nachId = new Map(a.einheiten.map((u) => [u.id, u]));
+  const feindeVon = (u) => a.einheiten.filter((v) => v.seite !== u.seite && v.lp > 0);
+  for (const u of a.einheiten) {
+    if (u.lp <= 0) continue;
+    const d = einheitDef(E, u.typ);
+    let feind = null;
+    if (u.ziel?.art === "angriff") {
+      feind = nachId.get(u.ziel.id);
+      if (!feind || feind.lp <= 0) {
+        feind = null;
+        // Ziel gefallen: gehörte es zu einem Lager, die übrigen Verteidiger dort weiter angreifen
+        u.ziel = u.ziel.gid && verteidiger(z, u.ziel.gid).some((v) => v.lp > 0) ? { art: "gebiet", gid: u.ziel.gid, x: u.x, y: u.y } : null;
+      }
+    }
+    // selbstständig angreifen: ohne Befehl, beim Gebiets-Angriff, und Wächter (an der Leine)
+    if (!feind && (!u.ziel || u.ziel.art === "gebiet")) {
+      let best = null, bd = Infinity;
+      for (const v of feindeVon(u)) {
+        const dd = dist(u, v);
+        if (dd > d.sicht) continue;
+        if (u.wache && dist(u.wache, v) > R.leine) continue;
+        if (dd < bd) { bd = dd; best = v; }
+      }
+      feind = best;
+      // Gebiets-Angriff: auch Verteidiger dieses Gebiets außerhalb der Sichtweite angreifen
+      if (!feind && u.ziel?.art === "gebiet" && u.ziel.gid) {
+        let bd2 = Infinity;
+        for (const v of verteidiger(z, u.ziel.gid)) { const dd = dist(u, v); if (dd < bd2) { bd2 = dd; feind = v; } }
+      }
+    }
+    if (feind) {
+      u.imKampf = a.zeit;
+      const dd = dist(u, feind);
+      if (dd <= d.reichweite + 0.35) {
+        u.pose = "angriff"; u.pfad = []; u.endpunkt = null;
+        u.blick = feind.x - feind.y - (u.x - u.y) >= 0 ? "rechts" : "links";
+        u.cd -= s;
+        if (u.cd <= 0) {
+          const schaden = Math.max(1, d.angriff - (einheitDef(E, feind.typ).ruestung || 0));
+          feind.lp -= schaden; feind.getroffen = a.zeit; feind.imKampf = a.zeit;
+          u.cd = d.takt;
+          const fern = d.reichweite > 1.5;
+          if (fern) ev.push({ art: "pfeil", vonId: u.id, zielId: feind.id, x0: u.x, y0: u.y, x1: feind.x, y1: feind.y });
+          ev.push({ art: "treffer", vonId: u.id, zielId: feind.id, x: feind.x, y: feind.y, schaden, fern });
+          // Wer getroffen wird, wehrt sich (sofern er nicht gerade einen Befehl ausführt)
+          if (!feind.ziel && feind.lp > 0) feind.ziel = null;
+        }
+      } else {
+        // Wächter verlassen ihr Lager nicht über die Leine hinaus
+        if (u.wache && dist(u.wache, feind) > R.leine) { feind = null; }
+        else { u.cd = Math.max(u.cd, 0.3); laufeZu(karte, themen, z, u, feind, s, d.tempo); }
+      }
+    }
+    if (!feind) {
+      u.cd = Math.max(0, u.cd - s);
+      if (u.ziel && (u.ziel.art === "gehen" || u.ziel.art === "gebiet")) {
+        if (laufeZu(karte, themen, z, u, u.ziel, s, d.tempo) || dist(u, u.ziel) < 0.05) {
+          // Gebiets-Angriff endet erst, wenn dort kein Verteidiger mehr lebt
+          if (!(u.ziel.art === "gebiet" && u.ziel.gid && verteidiger(z, u.ziel.gid).length)) u.ziel = null;
+          u.pose = "stehen";
+        }
+      } else if (u.wache && dist(u, u.wache) > 0.3) {
+        laufeZu(karte, themen, z, u, u.wache, s, d.tempo);
+      } else { u.pose = "stehen"; u.pfad = []; }
+    }
+    // Heilen außerhalb des Kampfes
+    if (a.zeit - u.imKampf > R.kampfpause_s) {
+      const gi = karte.gebietVon[Math.floor(u.y) * karte.breite + Math.floor(u.x)];
+      const eigen = gi >= 0 && z.besitz[karte.gebiete[gi].id] === "spieler";
+      const rate = u.seite === "spieler" ? (eigen ? R.heilen_eigen_s : 0) : (u.wache && dist(u, u.wache) < 0.5 ? R.heilen_wache_s : 0);
+      if (rate) u.lp = Math.min(d.lp, u.lp + rate * s);
+    }
+  }
+
+  // Einheiten nicht übereinander (sanft auseinanderschieben, nur auf begehbaren Boden)
+  const ok = begehbarFn(karte, themen, z);
+  const L = a.einheiten;
+  for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+    const p = L[i], q = L[j];
+    const dx = q.x - p.x, dy = q.y - p.y, dd = Math.hypot(dx, dy);
+    if (dd >= 0.38 || dd < 1e-6) continue;
+    const k = (0.38 - dd) / 2 / dd;
+    const pn = { x: p.x - dx * k, y: p.y - dy * k }, qn = { x: q.x + dx * k, y: q.y + dy * k };
+    if (ok(Math.floor(pn.x), Math.floor(pn.y))) { p.x = pn.x; p.y = pn.y; }
+    if (ok(Math.floor(qn.x), Math.floor(qn.y))) { q.x = qn.x; q.y = qn.y; }
+  }
+
+  // Gefallene
+  for (const u of L) if (u.lp <= 0) {
+    ev.push({ art: "tot", id: u.id, typ: u.typ, seite: u.seite, x: u.x, y: u.y, blick: u.blick });
+    if (u.typ === "jarl") { a.jarlRueckkehr = einheitDef(E, "jarl").rueckkehr || 45; ev.push({ art: "jarlGefallen", rueckkehr: a.jarlRueckkehr }); }
+  }
+  a.einheiten = L.filter((u) => u.lp > 0);
+  for (const u of a.einheiten) if (u.ziel?.art === "angriff" && !a.einheiten.some((v) => v.id === u.ziel.id)) {
+    u.ziel = u.ziel.gid && verteidiger(z, u.ziel.gid).length ? { art: "gebiet", gid: u.ziel.gid, x: u.x, y: u.y } : null;
+  }
+
+  // Eroberung: alle Verteidiger besiegt → befreit; grenzt es an dein Land → gehört dir
+  for (const g of karte.gebiete) {
+    const e = g.eroberung;
+    if (!e || !(e.art === "waechter" || e.art === "angriff") || z.besitz[g.id] === "spieler") continue;
+    if (!a.befreit[g.id] && verteidiger(z, g.id).length === 0) { a.befreit[g.id] = true; ev.push({ art: "befreit", gid: g.id }); }
+    if (a.befreit[g.id] && grenztAnEigenes(karte, z, g.id)) { z.besitz[g.id] = "spieler"; ev.push({ art: "erobert", gid: g.id, name: g.name }); }
+  }
+}

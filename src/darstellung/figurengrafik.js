@@ -627,3 +627,48 @@ export function zeichnePlatzAbzeichen(ctx, sx, sy, o = {}) {
   c.fillText("+" + n, sx + 4.5 * k, sy + 0.5 * k);
   c.restore();
 }
+
+// ------------------------------------------------------------------ Getreidefeld (eine Kachel)
+// (cx, cy) = Kachelmitte; Raute halbe Breite 16 / halbe Höhe 8. o.reife 0..1 (0 = frisch gepflügt, grüne Halme; 1 = goldene Ähren),
+// o.t = Zeit in ms (Wiegen im Wind). Wenige Pfade: Beet, 6 Furchen, je Reihe ein Halm-Pfad + ein Ähren-Pfad.
+export function zeichneFeld(ctx, cx, cy, o = {}) {
+  const c = ctx, t = o.t || 0, q = Math.max(0, Math.min(1, o.reife == null ? 1 : o.reife));
+  const pt = (u, v) => [cx + (u - v) * 16, cy + (u + v) * 8];
+  const kr = 0.47;
+  c.save();
+  c.lineCap = "round"; c.lineJoin = "round";
+  // Beet (Erde) mit dunklem Rand
+  c.beginPath();
+  for (const [u, v] of [[-kr, -kr], [kr, -kr], [kr, kr], [-kr, kr]]) { const [x, y] = pt(u, v); if (u < 0 && v < 0) c.moveTo(x, y); else c.lineTo(x, y); }
+  c.closePath(); c.fillStyle = "#7a5632"; c.fill(); c.strokeStyle = "rgba(50,30,14,0.7)"; c.lineWidth = 0.8; c.stroke();
+  // Furchen: dunkle Streifen zwischen den Reihen
+  const N = 6, rv = (k) => -0.38 + k * (0.76 / (N - 1));
+  c.beginPath();
+  for (let k = 0; k < N - 1; k++) { const v = (rv(k) + rv(k + 1)) / 2, [x0, y0] = pt(-kr + 0.02, v), [x1, y1] = pt(kr - 0.02, v); c.moveTo(x0, y0); c.lineTo(x1, y1); }
+  c.lineWidth = 1.5; c.strokeStyle = "#5a3c22"; c.stroke();
+  // Halmfarbe: grün -> gold
+  const m = (a, b) => (a + (b - a) * q) | 0;
+  const halm = "rgb(" + m(96, 214) + "," + m(168, 176) + "," + m(60, 62) + ")";
+  const aehre = "rgb(" + m(120, 240) + "," + m(190, 200) + "," + m(70, 90) + ")";
+  const H = 1.2 + q * 3.6;
+  for (let k = 0; k < N; k++) {
+    const v = rv(k);
+    c.beginPath(); const spitzen = [];
+    for (let i = 0; i < 8; i++) {
+      const u = -0.42 + i * 0.12 + (k % 2) * 0.05, [x, y] = pt(u, v);
+      const sw = Math.sin(t / 420 + u * 5 + k * 0.9) * 0.9 * (H / 4.8);
+      for (let j = -1; j <= 1; j++) {
+        const hh = H * (j === 0 ? 1 : 0.8), px = x + j * 1.0;
+        c.moveTo(px, y); c.lineTo(px + sw + j * 0.4, y - hh);
+        if (j === 0) spitzen.push([px + sw, y - hh]);
+      }
+    }
+    c.lineWidth = 0.7; c.strokeStyle = halm; c.stroke();
+    if (q > 0.45) { // Ähren: kurze, dickere Striche an den Spitzen
+      c.beginPath();
+      for (const [x, y] of spitzen) { c.moveTo(x, y); c.lineTo(x + 0.2, y - 1.4 * q); }
+      c.lineWidth = 1.2; c.strokeStyle = aehre; c.stroke();
+    }
+  }
+  c.restore();
+}

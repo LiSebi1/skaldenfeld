@@ -11,7 +11,7 @@
 // In jeder Mission baut man neu: erst Stufe 1, dann mit Rohstoffen (v. a. Stein) ausbauen.
 
 import { startZustand, gebietNachId, grenztAnEigenes } from "./gebietskarte.js";
-import { bonusFuer } from "./standort.js";
+import { bonusFuer, eignung } from "./standort.js";
 
 export const ZUSTAND_VERSION = 1;
 
@@ -97,6 +97,13 @@ function rohstoffQuelle(z, d, gid) {
   return best;
 }
 
+// Aufgebraucht = jeder vorhandene Rohstoff des Gebäudes ist leer UND wächst nicht nach (Stein, Erz)
+export function erschoepftIm(z, D, d, gid) {
+  const nach = D.regeln.nachwachsend || [];
+  const da = (d.rohstoff || []).filter((id) => z.vorrat[gid]?.[id] != null);
+  return da.length > 0 && da.every((id) => (z.vorrat[gid][id] || 0) <= 1e-9 && !nach.includes(id));
+}
+
 export function kannBauen(karte, z, D, gid, nr, typ, namen) {
   const g = gebietNachId(karte, gid), d = gebaeudeDef(D, typ);
   if (!g || !d) return { ok: false, grund: "Unbekanntes Gebiet oder Gebäude" };
@@ -107,6 +114,11 @@ export function kannBauen(karte, z, D, gid, nr, typ, namen) {
   if (d.einzigartig && alleGebaeude(z).some((b) => b.g.typ === typ)) return { ok: false, grund: "Gibt es nur einmal" };
   if (d.themen && !d.themen.includes(g.thema)) return { ok: false, grund: "Nur in: " + d.themen.map((t) => namen?.themen?.[t]?.name || t).join(", ") };
   if (d.rohstoff && !rohstoffQuelle(z, d, gid)) return { ok: false, grund: "Kein " + d.rohstoff.map((id) => namen?.ressourcen?.[id]?.name || id).join("/") + " in diesem Gebiet" };
+  if (d.umgebung) {
+    const n = eignung(karte, gid, nr, typ)?.anzahl || 0;
+    if (n < d.umgebung.min) return { ok: false, grund: (d.umgebung.art === "wasser" ? "Zu wenig Wasser in der Nähe" : "Zu wenig freie Felder rundum") + " (" + n + "/" + d.umgebung.min + ")", umgebung: true };
+  }
+  if (d.rohstoff && erschoepftIm(z, D, d, gid)) return { ok: false, erschoepft: true, grund: "Kein " + d.rohstoff.filter((id) => z.vorrat[gid]?.[id] != null).map((id) => namen?.ressourcen?.[id]?.name || id).join("/") + " mehr – alles abgebaut" };
   const fehlt = fehlendeKosten(z, d.stufen[0].kosten);
   if (Object.keys(fehlt).length) return { ok: false, grund: kostenText(fehlt, D, namen?.ressourcen), fehlt };
   return { ok: true };
@@ -210,7 +222,7 @@ export function kannBesetzen(karte, z, gid, namen) {
   if (z.besitz[gid] === "spieler") return { ok: false, grund: "Gehört dir schon" };
   const e = g.eroberung;
   if (z.besitz[gid] === "gesperrt" || e?.art === "story") return { ok: false, grund: "Durch die Geschichte freizuschalten" };
-  if (z.besitz[gid] === "gegner" || e?.art === "angriff" || e?.art === "waechter") return { ok: false, grund: "Muss erobert werden – Kampf folgt in Etappe 3", kampf: true };
+  if (z.besitz[gid] === "gegner" || e?.art === "angriff" || e?.art === "waechter") return { ok: false, grund: "Erst die Verteidiger besiegen (⚔️ Armee schicken)", kampf: true };
   if (!grenztAnEigenes(karte, z, gid)) return { ok: false, grund: "Grenzt nicht an dein Gebiet" };
   const kosten = e?.kosten || {};
   const fehlt = fehlendeKosten(z, kosten);
@@ -234,6 +246,11 @@ function bonusFaktor(karte, gid, ertragId) {
 function sollProMin(karte, z, D, gid, g) {
   if (g.stufe < 1 || g.bau || g.abriss || !g.arbeiter) return null;
   const d = gebaeudeDef(D, g.typ), s = stufeDef(D, g.typ, g.stufe);
+  // Gebäude, die von ihrer Umgebung leben (Felder, Wasser): kein Vorrat, geht nie aus
+  if (d.umgebung && s.rate) {
+    const ertrag = d.ertrag_umgebung || "nahrung", hunger = z.hunger ? D.regeln.hunger_faktor : 1;
+    return { quelle: null, ertrag, menge: g.arbeiter * s.rate * hunger * bonusFaktor(karte, gid, ertrag) * (1 + (g.lage || 0)), erschoepft: false };
+  }
   if (!d.rohstoff || !s.rate) return null;
   const q = rohstoffQuelle(z, d, gid);
   if (!q || q.rest <= 0) return { quelle: q?.id || d.rohstoff[0], ertrag: d.ertrag?.[q?.id] || q?.id || d.rohstoff[0], menge: 0, erschoepft: true };
@@ -242,7 +259,11 @@ function sollProMin(karte, z, D, gid, g) {
   return { quelle: q.id, ertrag, menge: g.arbeiter * s.rate * hunger * bonusFaktor(karte, gid, ertrag) * (1 + (g.lage || 0)), erschoepft: false };
 }
 
-export function verbrauchProMin(z, D) { return z.siedler * D.regeln.nahrung_je_siedler_min; }
+// Kämpfer der Armee (ohne Jarl) zählen zur Bevölkerung und essen mit (siehe armee.js; hier ohne Import,
+// damit es keinen Ring-Import gibt)
+export function kaempfer(z) { let n = 0; for (const u of z.armee?.einheiten || []) if (u.seite === "spieler" && u.typ !== "jarl") n++; return n; }
+export function bevoelkerung(z) { return z.siedler + kaempfer(z); }
+export function verbrauchProMin(z, D) { return bevoelkerung(z) * D.regeln.nahrung_je_siedler_min; }
 
 // Bilanz je Minute für die Anzeige (+ Produktion, − Verbrauch). Volles Lager = 0 für begrenzte Waren.
 export function bilanzProMinute(karte, z, D) {
@@ -288,6 +309,11 @@ function schritt(karte, z, D, s, opts) {
     const p = sollProMin(karte, z, D, gid, g);
     if (!p || p.erschoepft) continue;
     let m = (p.menge / 60) * s;
+    if (p.quelle == null) {   // Umgebung (Felder/Wasser): nur Lagergrenze
+      m = Math.min(m, lagerPlatzFuer(z, D, p.ertrag));
+      if (m > 0) z.lager[p.ertrag] = (z.lager[p.ertrag] || 0) + m;
+      continue;
+    }
     const quellRest = z.vorrat[gid][p.quelle];
     m = Math.min(m, quellRest * bonusFaktor(karte, gid, p.ertrag));
     m = Math.min(m, lagerPlatzFuer(z, D, p.ertrag));
@@ -306,7 +332,7 @@ function schritt(karte, z, D, s, opts) {
   // 5) Verbrauch
   z.lager.nahrung = Math.max(0, (z.lager.nahrung || 0) - verbrauchProMin(z, D) / 60 * s);
   // 6) Wachstum: freie Wohnplätze + genug Nahrung → alle wachstum_s Sekunden ein neuer Siedler
-  if (z.siedler < wohnplaetze(z, D) && (z.lager.nahrung || 0) >= R.wachstum_nahrung_min && !z.hunger) {
+  if (bevoelkerung(z) < wohnplaetze(z, D) && (z.lager.nahrung || 0) >= R.wachstum_nahrung_min && !z.hunger) {
     z.wachstum += s;
     if (z.wachstum >= R.wachstum_s - 1e-9) {
       z.wachstum = 0; z.siedler++;
@@ -319,7 +345,7 @@ function schritt(karte, z, D, s, opts) {
       }
       if (best) best.arbeiter++;
     }
-  } else if (z.siedler >= wohnplaetze(z, D)) z.wachstum = 0;
+  } else if (bevoelkerung(z) >= wohnplaetze(z, D)) z.wachstum = 0;
   z.zeit += s;
 }
 
@@ -334,7 +360,7 @@ export function gebaeudeInfo(karte, z, D, gid, nr, namen, opts) {
     stufe: g.stufe, stufenGesamt: d.stufen.length, maxStufe: maxStufe(z, D, g.typ),
     arbeiter: g.arbeiter || 0, arbeiterMax: s?.arbeiter || 0,
     wohnplaetze: s?.wohnplaetze || 0, lager: s?.lager || 0,
-    produktion: p ? { ertrag: p.ertrag, quelle: p.quelle, proMin: runde(p.menge), erschoepft: p.erschoepft, rest: Math.floor(z.vorrat[gid][p.quelle] || 0) } : null,
+    produktion: p ? { ertrag: p.ertrag, quelle: p.quelle, proMin: runde(p.menge), erschoepft: p.erschoepft, rest: p.quelle == null ? null : Math.floor(z.vorrat[gid][p.quelle] || 0) } : null,
     rohstoff: d.rohstoff || null,
     lageBonus: g.lage || 0,
     abriss: g.abriss ? {

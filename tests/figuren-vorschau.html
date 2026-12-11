@@ -14,9 +14,9 @@
 <script type="module">
 // Vorschau der Figurengrafik: Zoom 4 (Raster) und Zoom 1,5 (Streifen), animiert.
 try {
-  const { zeichneSiedler, zeichneReh, zeichneFeuer, zeichneBaum, zeichnePfeil, zeichneTier, zeichneZzz, zeichneStatusBlase, zeichnePlatzAbzeichen } = await import("../src/darstellung/figurengrafik.js");
+  const { zeichneSiedler, zeichneReh, zeichneFeuer, zeichneBaum, zeichnePfeil, zeichneTier, zeichneZzz, zeichneStatusBlase, zeichnePlatzAbzeichen, zeichneFeld } = await import("../src/darstellung/figurengrafik.js");
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const W = 1300, H = 2110;
+  const W = 1300, H = 2330;
   const cv = document.getElementById("cv");
   cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px";
   const ctx = cv.getContext("2d");
@@ -77,6 +77,9 @@ try {
     ["Blase erschoepft", (t) => ({ f: (c, x, y, o) => zeichneStatusBlase(c, x, y - 4, o), o: { art: "erschoepft", t } })],
   ];
 
+  const feld = (reife) => (t) => ({ f: zeichneFeld, o: { reife, t } });
+  const reihe8 = [["Feld 0", feld(0)], ["Feld 0.25", feld(0.25)], ["Feld 0.5", feld(0.5)], ["Feld 0.75", feld(0.75)], ["Feld 1", feld(1)]];
+
   function zeichneReihe(reihe, z, y0, zelle, t, nr) {
     for (let i = 0; i < reihe.length; i++) {
       const cx = 20 + zelle / 2 + i * zelle, cy = y0;
@@ -106,6 +109,8 @@ try {
     zeichneReihe(reihe3, 1.5, 1810, 70, ms);
     zeichneReihe(reihe6.concat(reihe7), 1.5, 1910, 70, ms);
     zeichneReihe(reihe4.concat(reihe5), 1.5, 2010, 70, ms);
+    zeichneReihe(reihe8, 4, 2190, 140, ms);
+    zeichneReihe(reihe8, 1.5, 2290, 70, ms);
     // Zoom 1 zum Vergleich mit der Karte
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
