@@ -196,7 +196,25 @@ Etappe 5 kann vorgezogen werden, sobald Tester die neue Version spielen.
 - **Ticketsystem:** eigenes, im Skaldenfeld-Projekt.
 - **Gegner-KI:** beides – rivalisierende Jarle **und** Frost-Kreaturen.
 
+- **Skills fallen weg. Stattdessen Gebäudestufen:**
+  - **Missionen schalten frei**, *welche* Gebäude es gibt und *bis zu welcher Stufe*
+    sie ausgebaut werden dürfen (z. B. „Schmiede“, später „Schmiede Stufe 2“).
+  - **In jeder Mission fängt man neu an:** erst Stufe 1 bauen, dann mit abgebauten
+    Ressourcen (z. B. Stein) auf Stufe 2, 3 … erweitern – nur so weit, wie freigeschaltet.
+  - Höhere Stufe = mehr/bessere Möglichkeiten, z. B. Schmiede Stufe 2 kann Bronze,
+    Stufe 3 Eisen verarbeiten; mehr Arbeiterplätze; schneller.
+  - Dauerhaft über die Kampagne bleiben **nur die Freischaltungen**, nicht Gebäude oder Ressourcen.
+
+```json
+"schmiede": {
+  "stufen": [
+    { "stufe": 1, "kosten": { "holz": 12, "stein": 16 }, "kann": ["kupfer"], "arbeiter": 1 },
+    { "stufe": 2, "kosten": { "holz": 10, "stein": 30 }, "kann": ["kupfer", "bronze"], "arbeiter": 2 },
+    { "stufe": 3, "kosten": { "stein": 40, "eisenbarren": 5 }, "kann": ["kupfer", "bronze", "eisen"], "arbeiter": 3 }
+  ]
+}
+```
+
 ## 10. Offene Punkte
 
-- Skills: als Forschungs-/Freischaltbaum behalten oder streichen? (Erklärung an Sebastian gegeben)
 - Preise (Einmalkauf, Abo) und Zahlungsanbieter.

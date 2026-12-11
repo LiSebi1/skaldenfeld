@@ -18,5 +18,6 @@ await import("./spielwelt.test.js");
 await import("./spielerdaten.test.js");
 await import("./wachter.test.js");
 await import("./story.test.js");
+await import("./gebietskarte.test.js");
 
 bericht();

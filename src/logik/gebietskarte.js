@@ -1,0 +1,301 @@
+// Gebietskarte (Heerfahrt, Etappe 1) – reine Logik, kennt keine Darstellung.
+//
+// Eine Missionskarte wird aus wenigen Daten erzeugt: je Gebiet ein Zentrum,
+// ein Thema und ein Gewicht. Daraus entstehen deterministisch (feste Saat):
+//   - die Zuordnung jeder Kachel zu einem Gebiet (gewichtete Voronoi-Zellen mit Rauschen),
+//   - der Boden je Kachel (aus dem Gebietsthema),
+//   - Zierobjekte (Bäume, Felsen …), Nachbarschaften, Grenzkanten und feste Bauplätze.
+// So braucht eine ganze Karte nur ein paar hundert Bytes JSON.
+
+export const HW = 16;   // halbe Kachelbreite in Iso-Pixeln (Zoom 1)
+export const HH = 8;    // halbe Kachelhöhe
+export const BODEN = ["gras", "wald", "fels", "wasser", "erde", "sand", "moor", "glut", "schnee"];
+export const BESITZ = ["spieler", "neutral", "gegner", "gesperrt"];
+
+// ---------- Iso-Projektion ----------
+// Kachel (x, y) belegt die Raute mit den Ecken iso(x,y), iso(x+1,y), iso(x+1,y+1), iso(x,y+1).
+export function iso(x, y) { return [(x - y) * HW, (x + y) * HH]; }
+export function kachelAus(px, py) { return { x: (px / HW + py / HH) / 2, y: (py / HH - px / HW) / 2 }; }
+export function isoRahmen(karte) {
+  return { x0: -karte.hoehe * HW, y0: 0, x1: karte.breite * HW, y1: (karte.breite + karte.hoehe) * HH };
+}
+
+// ---------- Zufall / Rauschen (deterministisch) ----------
+function mix(a) {
+  a |= 0; a = (a + 0x6d2b79f5) | 0;
+  let t = Math.imul(a ^ (a >>> 15), 1 | a);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+export function hash2(saat, x, y) { return mix(saat * 374761393 + x * 668265263 + y * 2246822519); }
+function textSaat(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h | 0; }
+function glatt(t) { return t * t * (3 - 2 * t); }
+// Wertrauschen 0..1, skala = Kacheln je Rauschzelle.
+export function rauschen(saat, x, y, skala) {
+  const fx = x / skala, fy = y / skala;
+  const ix = Math.floor(fx), iy = Math.floor(fy);
+  const tx = glatt(fx - ix), ty = glatt(fy - iy);
+  const a = hash2(saat, ix, iy), b = hash2(saat, ix + 1, iy);
+  const c = hash2(saat, ix, iy + 1), d = hash2(saat, ix + 1, iy + 1);
+  return (a + (b - a) * tx) + ((c + (d - c) * tx) - (a + (b - a) * tx)) * ty;
+}
+
+// ---------- Prüfen der Kartendaten ----------
+export function pruefeKartenDef(def, themenDaten) {
+  const f = [];
+  if (!def || typeof def !== "object") return ["Kartendaten fehlen"];
+  if (!(def.breite >= 8 && def.hoehe >= 8)) f.push("breite/hoehe müssen mindestens 8 sein");
+  if (!Array.isArray(def.gebiete) || def.gebiete.length < 1) f.push("mindestens ein Gebiet nötig");
+  const ids = new Set();
+  const rand = def.rand ?? 2;
+  for (const g of def.gebiete || []) {
+    if (!g.id) f.push("Gebiet ohne id");
+    else if (ids.has(g.id)) f.push("doppelte Gebiets-id: " + g.id);
+    ids.add(g.id);
+    if (!themenDaten?.themen?.[g.thema]) f.push(g.id + ": unbekanntes Thema " + g.thema);
+    const [zx, zy] = g.zentrum || [];
+    if (!(zx >= rand + 1 && zy >= rand + 1 && zx <= def.breite - rand - 2 && zy <= def.hoehe - rand - 2)) f.push(g.id + ": zentrum liegt außerhalb der Karte/im Rand");
+    if (g.besitz && !BESITZ.includes(g.besitz)) f.push(g.id + ": unbekannter besitz " + g.besitz);
+    if (!(Number.isInteger(g.bauplaetze) && g.bauplaetze >= 0 && g.bauplaetze <= 12)) f.push(g.id + ": bauplaetze muss 0..12 sein");
+  }
+  if (!(def.gebiete || []).some((g) => g.besitz === "spieler")) f.push("kein Startgebiet (besitz: spieler)");
+  return f;
+}
+
+// ---------- Karte erzeugen ----------
+export function erzeugeKarte(def, themenDaten) {
+  const fehler = pruefeKartenDef(def, themenDaten);
+  if (fehler.length) throw new Error("Karte " + (def?.id || "?") + ": " + fehler.join("; "));
+
+  const W = def.breite, H = def.hoehe, saat = def.saat | 0, rand = def.rand ?? 2;
+  const n = def.gebiete.length;
+  const gebietVon = new Int16Array(W * H).fill(-1);
+  const I = (x, y) => y * W + x;
+
+  // 1) Rand (Meer) + gewichtete Voronoi-Zuordnung mit verzerrten Koordinaten
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const d = Math.min(x, y, W - 1 - x, H - 1 - y);
+    if (d < rand + rauschen(saat + 7, x, y, 5) * 2 - 0.5) continue;
+    // zwei Rausch-Oktaven verbiegen die Voronoi-Grenzen zu natürlichen Linien
+    const wx = x + (rauschen(saat + 1, x, y, 7) - 0.5) * 8 + (rauschen(saat + 3, x, y, 2.5) - 0.5) * 2.5;
+    const wy = y + (rauschen(saat + 2, x, y, 7) - 0.5) * 8 + (rauschen(saat + 4, x, y, 2.5) - 0.5) * 2.5;
+    let best = -1, bestD = Infinity;
+    for (let k = 0; k < n; k++) {
+      const g = def.gebiete[k], gr = g.groesse || 1;
+      const dx = wx - g.zentrum[0], dy = wy - g.zentrum[1];
+      const dd = (dx * dx + dy * dy) / (gr * gr);
+      if (dd < bestD) { bestD = dd; best = k; }
+    }
+    gebietVon[I(x, y)] = best;
+  }
+  for (let k = 0; k < n; k++) { const [zx, zy] = def.gebiete[k].zentrum; gebietVon[I(zx, zy)] = k; }
+
+  // 2) Zusammenhang sicherstellen: alles, was vom Zentrum aus nicht erreichbar ist,
+  //    geht an ein angrenzendes (erreichtes) Gebiet. Jedes Gebiet ist danach ein Stück.
+  const erreicht = new Uint8Array(W * H);
+  const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (let k = 0; k < n; k++) {
+    const [zx, zy] = def.gebiete[k].zentrum;
+    const st = [I(zx, zy)]; erreicht[st[0]] = 1;
+    while (st.length) {
+      const i = st.pop(), x = i % W, y = (i - x) / W;
+      for (const [dx, dy] of N4) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const j = I(nx, ny);
+        if (!erreicht[j] && gebietVon[j] === k) { erreicht[j] = 1; st.push(j); }
+      }
+    }
+  }
+  for (let runde = 0, geaendert = true; geaendert && runde < W * H; runde++) {
+    geaendert = false;
+    for (let i = 0; i < W * H; i++) {
+      if (gebietVon[i] < 0 || erreicht[i]) continue;
+      const x = i % W, y = (i - x) / W, zaehl = new Map();
+      for (const [dx, dy] of N4) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const j = I(nx, ny);
+        if (erreicht[j] && gebietVon[j] >= 0) zaehl.set(gebietVon[j], (zaehl.get(gebietVon[j]) || 0) + 1);
+      }
+      if (!zaehl.size) continue;
+      let bk = -1, bz = -1;
+      for (const [k, z] of zaehl) if (z > bz || (z === bz && k < bk)) { bk = k; bz = z; }
+      gebietVon[i] = bk; erreicht[i] = 1; geaendert = true;
+    }
+  }
+  for (let i = 0; i < W * H; i++) if (gebietVon[i] >= 0 && !erreicht[i]) gebietVon[i] = -1;
+
+  // 3) Boden je Kachel aus dem Gebietsthema
+  const boden = new Uint8Array(W * H).fill(BODEN.indexOf("wasser"));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const k = gebietVon[I(x, y)];
+    if (k < 0) continue;
+    const th = themenDaten.themen[def.gebiete[k].thema];
+    let b = th.boden;
+    for (const art of Object.keys(th.flecken || {}).sort()) {
+      if (rauschen(saat + textSaat(art) + k * 131, x, y, 3.2) < th.flecken[art]) { b = art; break; }
+    }
+    boden[I(x, y)] = BODEN.indexOf(b);
+  }
+
+  // 4) Gebiete auswerten: Kacheln, Mitte, Nachbarn, Grenzkanten
+  const gebiete = def.gebiete.map((g, k) => ({
+    id: g.id, name: g.name || g.id, thema: g.thema, themaDef: themenDaten.themen[g.thema],
+    index: k, besitz: g.besitz || "neutral", groesse: g.groesse || 1,
+    zentrum: { x: g.zentrum[0], y: g.zentrum[1] },
+    ressourcen: { ...(g.ressourcen || {}) }, bonus: g.bonus || null, eroberung: g.eroberung || null,
+    bauplatzZahl: g.bauplaetze, kachelAnzahl: 0, mitte: null, nachbarn: [], bauplaetze: [],
+  }));
+  const summe = gebiete.map(() => [0, 0]);
+  const paare = new Set();
+  const grenzen = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const a = gebietVon[I(x, y)];
+    if (a >= 0) { gebiete[a].kachelAnzahl++; summe[a][0] += x + 0.5; summe[a][1] += y + 0.5; }
+    if (x + 1 < W) { const b = gebietVon[I(x + 1, y)]; if (a !== b && a >= 0 && b >= 0) { grenzen.push({ x, y, seite: "o", a, b }); paare.add(Math.min(a, b) * 4096 + Math.max(a, b)); } }
+    if (y + 1 < H) { const b = gebietVon[I(x, y + 1)]; if (a !== b && a >= 0 && b >= 0) { grenzen.push({ x, y, seite: "s", a, b }); paare.add(Math.min(a, b) * 4096 + Math.max(a, b)); } }
+  }
+  for (const p of paare) {
+    const a = Math.floor(p / 4096), b = p % 4096;
+    gebiete[a].nachbarn.push(gebiete[b].id); gebiete[b].nachbarn.push(gebiete[a].id);
+  }
+  for (const g of gebiete) {
+    g.nachbarn.sort();
+    const cx = summe[g.index][0] / Math.max(1, g.kachelAnzahl), cy = summe[g.index][1] / Math.max(1, g.kachelAnzahl);
+    // Mitte = Gebietskachel, die dem Schwerpunkt am nächsten liegt (auch bei hohlen Formen im Gebiet)
+    let bm = null, bd = Infinity;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (gebietVon[I(x, y)] !== g.index) continue;
+      const d = (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2;
+      if (d < bd) { bd = d; bm = { x, y }; }
+    }
+    g.mitte = bm || { ...g.zentrum };
+  }
+
+  // 5) Feste Bauplätze: bebaubarer Boden, nicht am Gebietsrand, mit Abstand zueinander,
+  //    bevorzugt nahe der Mitte. Notfalls wird der Boden am Platz bebaubar gemacht.
+  const bebaubar = (bi) => !!themenDaten.boeden?.[BODEN[bi]]?.bebaubar;
+  const innen = (x, y, k) => {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H || gebietVon[I(nx, ny)] !== k) return false;
+    }
+    return true;
+  };
+  const belegt = new Uint8Array(W * H);  // Bauplatz + direktes Umfeld (für Deko frei halten)
+  for (const g of gebiete) {
+    const kand = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (gebietVon[I(x, y)] !== g.index || !innen(x, y, g.index)) continue;
+      const d = Math.hypot(x - g.mitte.x, y - g.mitte.y);
+      const strafe = bebaubar(boden[I(x, y)]) ? 0 : 50;
+      kand.push({ x, y, wert: d + strafe + hash2(saat + 99, x, y) * 1.5 });
+    }
+    kand.sort((a, b) => a.wert - b.wert);
+    for (const abstand of [3, 2, 1]) {
+      for (const c of kand) {
+        if (g.bauplaetze.length >= g.bauplatzZahl) break;
+        if (g.bauplaetze.some((p) => Math.max(Math.abs(p.x - c.x), Math.abs(p.y - c.y)) < abstand)) continue;
+        g.bauplaetze.push({ x: c.x, y: c.y, nr: g.bauplaetze.length });
+      }
+      if (g.bauplaetze.length >= g.bauplatzZahl) break;
+    }
+    for (const p of g.bauplaetze) {
+      if (!bebaubar(boden[I(p.x, p.y)])) {
+        const basis = g.themaDef.boden;
+        boden[I(p.x, p.y)] = BODEN.indexOf(bebaubar(BODEN.indexOf(basis)) ? basis : "erde");
+      }
+      for (const [dx, dy] of [[0, 0], ...N4]) {
+        const nx = p.x + dx, ny = p.y + dy;
+        if (nx >= 0 && ny >= 0 && nx < W && ny < H) belegt[I(nx, ny)] = 1;
+      }
+    }
+  }
+
+  // 6) Zierobjekte (nur Optik) – nach Boden gefiltert, Bauplätze bleiben frei
+  const PASST = {
+    baum: ["gras", "wald", "erde", "moor"], tanne: ["gras", "wald", "schnee", "erde", "fels"], busch: ["gras", "erde"],
+    felsen: ["fels", "erde", "schnee", "gras", "glut"], erz: ["fels", "erde"], schilf: ["moor", "sand"], runenstein: ["gras"],
+  };
+  const ERZ = { kupfererz: "kupfer", zinnerz: "zinn", eisenerz: "eisen", gluterz: "glut" };
+  const deko = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const k = gebietVon[I(x, y)];
+    if (k < 0 || belegt[I(x, y)]) continue;
+    const g = gebiete[k], bn = BODEN[boden[I(x, y)]];
+    const r = hash2(saat + 555, x, y);
+    let summeP = 0;
+    for (const art of Object.keys(g.themaDef.deko || {})) {
+      if (!PASST[art]?.includes(bn)) continue;
+      let p = g.themaDef.deko[art];
+      if (bn === "wald" && (art === "baum" || art === "tanne")) p *= 1.8;
+      summeP += p;
+      if (r < summeP) {
+        const o = { x, y, art };
+        if (art === "erz") o.erz = ERZ[Object.keys(g.ressourcen).find((id) => ERZ[id])] || "kupfer";
+        deko.push(o);
+        break;
+      }
+    }
+  }
+
+  const index = new Map(gebiete.map((g) => [g.id, g.index]));
+  return { id: def.id, name: def.name || def.id, breite: W, hoehe: H, saat, gebietVon, boden, deko, gebiete, grenzen, index };
+}
+
+// ---------- Abfragen ----------
+export function gebietNachId(karte, id) { const k = karte.index.get(id); return k == null ? null : karte.gebiete[k]; }
+export function gebietBei(karte, x, y) {
+  const fx = Math.floor(x), fy = Math.floor(y);
+  if (fx < 0 || fy < 0 || fx >= karte.breite || fy >= karte.hoehe) return null;
+  const k = karte.gebietVon[fy * karte.breite + fx];
+  return k < 0 ? null : karte.gebiete[k];
+}
+export function bodenBei(karte, x, y) {
+  const fx = Math.floor(x), fy = Math.floor(y);
+  if (fx < 0 || fy < 0 || fx >= karte.breite || fy >= karte.hoehe) return null;
+  return BODEN[karte.boden[fy * karte.breite + fx]];
+}
+export function bauplatzBei(karte, x, y) {
+  const g = gebietBei(karte, x, y);
+  if (!g) return null;
+  const fx = Math.floor(x), fy = Math.floor(y);
+  const p = g.bauplaetze.find((b) => b.x === fx && b.y === fy);
+  return p ? { gebiet: g, platz: p } : null;
+}
+
+// ---------- Spielzustand (serialisierbar, getrennt von der erzeugten Karte) ----------
+export function startZustand(karte) {
+  const besitz = {}, bebaut = {};
+  for (const g of karte.gebiete) { besitz[g.id] = g.besitz; bebaut[g.id] = g.bauplaetze.map(() => null); }
+  return { karte: karte.id, besitz, bebaut };
+}
+export function eigeneGebiete(karte, zustand) { return karte.gebiete.filter((g) => zustand.besitz[g.id] === "spieler"); }
+// Erkundet = eigene Gebiete + deren direkte Nachbarn. Alles andere liegt im Nebel.
+export function erkundet(karte, zustand) {
+  const s = new Set();
+  for (const g of eigeneGebiete(karte, zustand)) { s.add(g.id); for (const nb of g.nachbarn) s.add(nb); }
+  return s;
+}
+export function sichtbarkeit(karte, zustand, id) {
+  if (zustand.besitz[id] === "spieler") return "eigen";
+  return erkundet(karte, zustand).has(id) ? "erkundet" : "nebel";
+}
+export function grenztAnEigenes(karte, zustand, id) {
+  const g = gebietNachId(karte, id);
+  return !!g && zustand.besitz[id] !== "spieler" && g.nachbarn.some((nb) => zustand.besitz[nb] === "spieler");
+}
+export function bauplaetzeFrei(zustand, id) { return (zustand.bebaut[id] || []).filter((b) => b == null).length; }
+
+// Iso-Rahmen (Weltpixel) um die angegebenen Gebiete – z. B. für den Kamerastart auf eigenem Land + Nachbarn.
+export function gebietsRahmen(karte, ids) {
+  const set = new Set(ids.map((id) => karte.index.get(id)).filter((k) => k != null));
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let y = 0; y < karte.hoehe; y++) for (let x = 0; x < karte.breite; x++) {
+    if (!set.has(karte.gebietVon[y * karte.breite + x])) continue;
+    x0 = Math.min(x0, (x - y - 1) * HW); x1 = Math.max(x1, (x - y + 1) * HW);
+    y0 = Math.min(y0, (x + y) * HH); y1 = Math.max(y1, (x + y + 2) * HH);
+  }
+  return x0 === Infinity ? null : { x0, y0, x1, y1 };
+}

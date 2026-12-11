@@ -1,0 +1,84 @@
+<!doctype html>
+<!-- Bedien-Prüfung der Gebietskarte im echten Browser (Headless-Chrome, --dump-dom).
+     Lädt heerfahrt.html in einen iframe mit echter Handybreite und löst echte
+     Zeiger-/Rad-Ereignisse aus. Ergebnis als JSON in <pre id="erg">.
+     Aufruf: /tests/heerfahrt-probe.html?w=390&h=844 -->
+<meta charset="utf-8">
+<body style="margin:0">
+<iframe id="f" style="border:0;display:block"></iframe>
+<pre id="erg">laeuft</pre>
+<script>
+const q = new URLSearchParams(location.search);
+const W = +(q.get("w") || 390), H = +(q.get("h") || 844);
+const f = document.getElementById("f");
+f.style.width = W + "px"; f.style.height = H + "px";
+f.src = "../heerfahrt.html";
+const warte = (ms) => new Promise((r) => setTimeout(r, ms));
+const erg = {};
+const melde = () => { document.getElementById("erg").textContent = JSON.stringify(erg); };
+f.onload = async () => {
+  try {
+    const win = f.contentWindow, doc = f.contentDocument;
+    for (let i = 0; i < 50 && doc.body.dataset.status !== "bereit"; i++) await warte(100);
+    erg.status = doc.body.dataset.status;
+    const hf = win.heerfahrt, a = hf.ansicht, cv = doc.getElementById("karte");
+    const r = cv.getBoundingClientRect();
+    const P = (typ, id, x, y) => cv.dispatchEvent(new win.PointerEvent(typ, { pointerId: id, clientX: r.left + x, clientY: r.top + y, bubbles: true, pointerType: "touch", isPrimary: id === 1 }));
+    const kam = () => ({ ...a.kamera });
+    await warte(400);
+    // Liefert der Browser hier überhaupt Animationsbilder? (Headless-Chrome tut das in iframes teils nicht)
+    erg.bilder = await new Promise((ok) => { let n = 0; const t0 = performance.now(); const f2 = () => { n++; if (performance.now() - t0 < 500) win.requestAnimationFrame(f2); else ok(n); }; win.requestAnimationFrame(f2); setTimeout(() => ok(n), 1500); });
+    const k0 = kam();
+    erg.start = { zoom: +k0.zoom.toFixed(3), fit: +k0.fit.toFixed(3), canvas: [Math.round(r.width), Math.round(r.height)] };
+
+    // 1) Ziehen mit einem Finger verschiebt die Karte
+    P("pointerdown", 1, 200, 400); for (let i = 1; i <= 5; i++) P("pointermove", 1, 200 - i * 20, 400 - i * 10); P("pointerup", 1, 100, 350);
+    const k1 = kam();
+    erg.ziehen = Math.hypot(k1.x - k0.x, k1.y - k0.y) > 5;
+
+    // 2) Pinch mit zwei Fingern zoomt hinein
+    P("pointerdown", 1, W / 2 - 30, H / 2); P("pointerdown", 2, W / 2 + 30, H / 2);
+    for (let i = 1; i <= 5; i++) { P("pointermove", 1, W / 2 - 30 - i * 15, H / 2); P("pointermove", 2, W / 2 + 30 + i * 15, H / 2); }
+    P("pointerup", 1, W / 2 - 105, H / 2); P("pointerup", 2, W / 2 + 105, H / 2);
+    const k2 = kam();
+    erg.pinch = { vorher: +k1.zoom.toFixed(3), nachher: +k2.zoom.toFixed(3), ok: k2.zoom > k1.zoom * 1.5 };
+
+    // 3) Mausrad zoomt hinaus
+    cv.dispatchEvent(new win.WheelEvent("wheel", { deltaY: 400, clientX: r.left + W / 2, clientY: r.top + H / 2, bubbles: true, cancelable: true }));
+    await warte(450);
+    const k3 = kam();
+    erg.rad = { vorher: +k2.zoom.toFixed(3), nachher: +k3.zoom.toFixed(3), ok: k3.zoom < k2.zoom };
+
+    // 4) Knöpfe: Übersicht, dann +
+    doc.getElementById("b-uebersicht").click(); await warte(500);
+    const k4 = kam();
+    erg.uebersicht = Math.abs(k4.zoom - k4.fit) < 1e-6;
+    doc.getElementById("b-rein").click(); await warte(500);
+    erg.plus = kam().zoom > k4.zoom * 1.5;
+
+    // 5) Tippen auf das Startgebiet wählt es und füllt das Info-Fenster
+    doc.getElementById("b-uebersicht").click(); await warte(500);
+    const g = hf.karte.gebiete.find((x) => x.id === "espenwald");
+    const wx = (g.mitte.x - g.mitte.y) * 16, wy = (g.mitte.x + g.mitte.y + 1) * 8;
+    const k5 = kam();
+    const sx = (wx - k5.x) * k5.zoom + a.vw / 2, sy = (wy - k5.y) * k5.zoom + a.vh / 2;
+    P("pointerdown", 1, sx, sy); P("pointerup", 1, sx, sy);
+    await warte(300);
+    const info = doc.getElementById("info");
+    erg.tippen = { text: (info.innerText || "").slice(0, 60).replace(/\s+/g, " "), ok: /Espenwald/.test(info.innerText || "") };
+    await warte(500);
+    erg.infoSichtbar = (() => { const b = info.getBoundingClientRect(); erg.infoRahmen = [b.left, b.top, b.right, b.bottom].map(Math.round); erg.infoKlasse = info.className; return b.width > 50 && b.height > 50 && b.bottom <= H + 1 && b.right <= W + 1; })();
+
+    // 6) Tippen ins Meer hebt die Auswahl auf
+    await warte(400);
+    P("pointerdown", 1, 4, H - 4); P("pointerup", 1, 4, H - 4);
+    await warte(300);
+    erg.meerAbwahl = a.auswahl === null;
+
+    // 7) Seite hat keine horizontale Scrollbar
+    erg.keinUeberlauf = doc.documentElement.scrollWidth <= W + 1;
+  } catch (e) { erg.fehler = String(e && e.stack || e); }
+  melde();
+};
+</script>
+</body>

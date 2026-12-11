@@ -1,0 +1,36 @@
+{
+  "_hinweis": "Gebietsthemen fuer die Heerfahrt-Karten (Etappe 1). boden = Grundboden des Gebiets, flecken = Anteil anderer Boeden (0..1, per Rauschen verteilt), deko = Dichte der Zierobjekte je Kachel. Boeden: gras, wald, fels, wasser, erde, sand, moor, glut, schnee.",
+  "themen": {
+    "wald":       { "name": "Wald",           "icon": "🌲", "boden": "gras",  "flecken": { "wald": 0.55, "fels": 0.04 },                 "deko": { "baum": 0.38, "tanne": 0.22 } },
+    "weide":      { "name": "Weideland",      "icon": "🐄", "boden": "gras",  "flecken": { "erde": 0.18, "wald": 0.08 },                 "deko": { "baum": 0.04, "busch": 0.08 } },
+    "steinbruch": { "name": "Steinbruch",     "icon": "🪨", "boden": "erde",  "flecken": { "fels": 0.45, "gras": 0.2 },                  "deko": { "felsen": 0.22, "tanne": 0.04 } },
+    "erzberg":    { "name": "Erzberg",        "icon": "⛏️", "boden": "fels",  "flecken": { "erde": 0.35, "gras": 0.1 },                  "deko": { "erz": 0.08, "felsen": 0.14, "tanne": 0.05 } },
+    "kueste":     { "name": "Fischküste",     "icon": "🐟", "boden": "sand",  "flecken": { "wasser": 0.42, "gras": 0.18 },               "deko": { "schilf": 0.06, "felsen": 0.03 } },
+    "hain":       { "name": "Heiliger Hain",  "icon": "ᚱ",  "boden": "gras",  "flecken": { "wald": 0.3 },                               "deko": { "baum": 0.18, "runenstein": 0.015 } },
+    "moor":       { "name": "Moor",           "icon": "🌾", "boden": "moor",  "flecken": { "wasser": 0.22, "gras": 0.2 },                "deko": { "schilf": 0.16, "baum": 0.04 } },
+    "frost":      { "name": "Frostsenke",     "icon": "❄️", "boden": "schnee","flecken": { "fels": 0.18, "wasser": 0.08 },               "deko": { "tanne": 0.16, "felsen": 0.06 } },
+    "glut":       { "name": "Glutspalte",     "icon": "🔥", "boden": "fels",  "flecken": { "glut": 0.3, "erde": 0.2 },                   "deko": { "felsen": 0.12 } }
+  },
+  "boeden": {
+    "gras":   { "begehbar": true,  "bebaubar": true },
+    "wald":   { "begehbar": true,  "bebaubar": false },
+    "fels":   { "begehbar": false, "bebaubar": false },
+    "wasser": { "begehbar": false, "bebaubar": false },
+    "erde":   { "begehbar": true,  "bebaubar": true },
+    "sand":   { "begehbar": true,  "bebaubar": true },
+    "moor":   { "begehbar": true,  "bebaubar": false },
+    "glut":   { "begehbar": false, "bebaubar": false },
+    "schnee": { "begehbar": true,  "bebaubar": true }
+  },
+  "ressourcen": {
+    "holz":      { "name": "Holz",      "icon": "🪵" },
+    "stein":     { "name": "Stein",     "icon": "🪨" },
+    "nahrung":   { "name": "Nahrung",   "icon": "🌾" },
+    "fisch":     { "name": "Fisch",     "icon": "🐟" },
+    "kupfererz": { "name": "Kupfererz", "icon": "🟠" },
+    "zinnerz":   { "name": "Zinnerz",   "icon": "⚪" },
+    "eisenerz":  { "name": "Eisenerz",  "icon": "⚫" },
+    "gluterz":   { "name": "Gluterz",   "icon": "🔥" },
+    "silber":    { "name": "Silber",    "icon": "🪙" }
+  }
+}
