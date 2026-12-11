@@ -1,15 +1,16 @@
-# Skaldenfeld
+# Skaldenfeld – Glut unter dem Frost
 
-Ein nordisches 2D-Skill-RPG: Ein einzelner Charakter steigert durch **Sammeln,
-Handwerk und Kampf** seine Fähigkeiten, stellt bessere Ausrüstung her und schaltet
-neue Gebiete frei. Vorbild fürs Gefühl: RuneScape.
+Ein nordisches **Aufbau- und Eroberungsspiel** (im Stil von Stronghold und Northgard):
+Siedlung bauen, Gebiete erobern, Rohstoffe zu Ausrüstung schmieden, den Rabenclan und
+den Frost zurückschlagen. Gespielt wird die Kampagne „Glut unter dem Frost“ – die erste
+**Heerfahrt „Espenhain“** mit 5 Missionen – oder ein freies Spiel.
 
-Das Spiel wird gerade zu einem Aufbau- und Eroberungsspiel umgebaut (im Stil von
-Stronghold und Northgard) – siehe Abschnitt „Heerfahrt“ unten.
+Das frühere Rollenspiel (Einzelcharakter, Skills, rundenbasierter Kampf) liegt archiviert in
+`_altes Skaldenfeld.zip` (nur lokal, lauffähiger Gesamtstand v0.6.2; außerdem Git-Tag `v0.6.2`).
 
-**Technik:** Web-nativ (HTML + Canvas + ES-Module, kein Build-Tool, keine
-Abhängigkeiten). Läuft in jedem Browser – Desktop, Handy, später als PWA/App
-verpackbar. Daten sind JSON-getrieben, Logik und Darstellung strikt getrennt.
+**Technik:** Web-nativ (HTML + Canvas + ES-Module, kein Build-Tool, keine Abhängigkeiten).
+Läuft in jedem Browser – Desktop, Handy, Tablet – und lässt sich als **Web-App** auf den
+Startbildschirm legen. Daten sind JSON-getrieben, Logik und Darstellung strikt getrennt.
 
 ## Starten
 
@@ -17,32 +18,26 @@ verpackbar. Daten sind JSON-getrieben, Logik und Darstellung strikt getrennt.
 npm start        # startet einen lokalen Server auf http://localhost:8137
 ```
 
-Dann im Browser `http://localhost:8137` öffnen.
-(Direkt die `index.html` per Doppelklick zu öffnen funktioniert **nicht**, weil der
-Browser die JSON-Daten dann aus Sicherheitsgründen nicht lädt – daher der Mini-Server.)
+Am einfachsten: **`start.bat` doppelklicken** – startet den Server und stellt den externen
+Zugriff sicher. Fenster offen lassen = Spiel läuft.
 
-Am einfachsten: **`start.bat` doppelklicken** – startet den Server und stellt den
-externen Zugriff sicher. Fenster offen lassen = Spiel läuft.
-
-## Heerfahrt (neuer Strategie-Modus, im Aufbau)
-
-„Heerfahrt“ ist der neue Aufbau- und Eroberungsmodus. Eine Mission ist eine Karte aus
-einzelnen **Gebieten**. Jedes Gebiet hat **feste Bauplätze**, auf denen man Gebäude
-errichtet; Gebäude lassen sich in **Ausbaustufen** erweitern. Die Karte lässt sich
-per **Zoom** wie in Northgard betrachten: weit weg als Gebietsübersicht, nah heran
-mit Gebäuden und Einheiten.
-
-Aufruf:
-- lokal: `http://localhost:8137/heerfahrt.html`
+- lokal: `http://localhost:8137` (leitet auf `heerfahrt.html` weiter)
 - extern: `https://desktop-rabg6j8.taila43477.ts.net:10000/heerfahrt.html`
 
-Stand:
-- **Etappe 1** (Gebietskarte mit Zoom) ist fertig.
-- **Etappe 2** (Wirtschaft: bauen, ausbauen, Arbeiter, Nahrung, besetzen) ist fertig.
-- **Etappe 3** (Einheiten und Echtzeitkampf) ist fertig und in Prüfung.
+Seiten-Adressen:
+- `heerfahrt.html` – **Kampagnenkarte** (Startseite: Missionen, Sterne, Clan-Ruhm)
+- `heerfahrt.html?mission=m1_ankunft` – eine Mission (Film → Einsatzbesprechung → Spiel)
+- `heerfahrt.html?karte=espenhain_tal` – **freies Spiel** auf einer Karte (auch `frostpass`, `gluttal`)
 
-Die Gesamtplanung für alle Etappen steht in `referenz/konzept-strategie-umbau.md`
-(Abschnitte 1, 2 und 8 sind die wichtigsten).
+Direkt per Doppelklick geöffnet funktioniert es **nicht** (der Browser lädt die JSON-Daten
+dann nicht) – daher der Mini-Server.
+
+## Als App (Startbildschirm)
+
+Auf Handy/Tablet erscheint auf der Startseite eine Einladung „Skaldenfeld als App“
+(iPhone/iPad: Safari → Teilen → „Zum Home-Bildschirm“; Android: „Installieren“), jederzeit
+auch über 📲 oben. Logo/Symbole: `icons/`, Manifest: `manifest.webmanifest`, Service Worker
+(ohne Zwischenspeicher): `sw.js`.
 
 ## Datensicherung (täglich, automatisch)
 
@@ -64,8 +59,7 @@ Standard: Ziel `C:\Linecker\Backups`, 03:00 Uhr, 7 Tage.
 - Funktioniert von jedem Gerät/Netz (Handy mobil, Freunde …), gültiges HTTPS.
 - Voraussetzung: Dieser PC ist an und `start.bat` läuft (Server auf 8137).
 - **Achtung:** Das ist **öffentlich im Internet, ohne Login** – jeder mit der URL
-  kann spielen. Für einen Prototyp ok (keine Geheimnisse; Spielstände liegen nur
-  lokal im Browser des Spielers).
+  kann spielen. Spielstände liegen nur lokal im Browser des Spielers.
 - Abschalten: `tailscale funnel --https=10000 off`
 
 ## Testen
@@ -77,77 +71,65 @@ npm test         # führt alle Logik-Tests headless aus (kein Browser nötig)
 Vorschauseiten zum Ansehen einzelner Teile (im Browser über den lokalen Server öffnen):
 - `tests/einheiten-vorschau.html` – Einheiten
 - `tests/figuren-vorschau.html` – Figuren
-- `tests/gebaeude-vorschau.html` – Gebäude
+- `tests/gebaeude-vorschau.html` – Gebäude (alle Typen und Stufen)
 
-**Bedien-Prüfung im echten Browser** (Heerfahrt): Die Seite
-`tests/heerfahrt-probe.html?w=390&h=844` mit Python-Playwright in Echtzeit ausführen.
-Nicht mit Chrome und `--virtual-time-budget`: Dabei liefert Chrome keine
-Animationsbilder, die Prüfung wäre wertlos.
+**Bedien-Prüfung im echten Browser:** `tests/heerfahrt-probe.html?w=390&h=844` mit
+Python-Playwright in Echtzeit ausführen. Nicht mit Chrome und `--virtual-time-budget`:
+Dabei liefert Chrome keine Animationsbilder, die Prüfung wäre wertlos.
 
 ## Geräte-Support (bei JEDER Änderung prüfen)
 
 Skaldenfeld muss auf **allen** Formaten laufen. Checkliste vor „fertig":
 
-- [ ] **Handy hoch** (iPhone/Android): Karte füllt den Bildschirm, Panel als Bottom-Sheet
-      (scrollbar, runterziehen schließt), Touch-Ziele groß genug.
+- [ ] **Handy hoch** (iPhone/Android): Karte füllt den Bildschirm, Panel als Bottom-Sheet, Touch-Ziele groß genug.
 - [ ] **Handy quer** & **Tablet** (iPad hoch/quer): Layout bricht nicht, Panel lesbar.
 - [ ] **Desktop** (Win/Mac/Linux): Panel als rechte Spalte, Maus **und** Touch bedacht.
-- [ ] Kamera-/Layout-Tests grün: `npm test` (deckt 9 Gerätegrößen ab, `tests/kamera.test.js`).
 - [ ] Safe-Area/Notch beachtet (`env(safe-area-inset-*)`, `dvh` statt `vh`).
 - [ ] Kein Feature nur für einen Formfaktor; Eingabe per Maus **und** Finger möglich.
 
 Hinweis: Pixel/Touch-Gefühl lässt sich nicht headless prüfen – nach UI-Änderungen
 kurz real auf iPhone **und** iPad gegentesten.
 
-## Aufbau (Architektur-Regeln aus dem Briefing)
+## Aufbau
 
 ```
+heerfahrt.html   die Spielseite (Kampagne, Missionen, freies Spiel)
+index.html       Weiterleitung auf heerfahrt.html
 src/
-  logik/         reine Spiellogik – kennt KEINE Darstellung, voll testbar
-    levelkurve.js    Erfahrungskurve
-    spielerdaten.js  EIN serialisierbares Spieler-Objekt (Regel 2)
-    inventar.js      Stapeln, Hinzufügen, Entfernen
-    skills.js        Erfahrung geben + Levelaufstieg
-    schmieden.js     datengetriebenes Herstellen
-    kampf.js         rundenbasierter Kampf
-    wegfindung.js    A*-Pfadsuche auf der Kachelkarte
+  logik/         reine Spiellogik – kennt KEINE Darstellung, voll testbar, deterministisch
     gebietskarte.js  Karte aus Gebietszentren erzeugen: Gebiete, Grenzen, Bauplätze
     zoomkamera.js    Zoom und Verschieben der Karte
-    wirtschaft.js    Bauen, Ausbauen, Produktion, Nahrung, Bevölkerung, Besetzen
-    armee.js         Einheiten, Befehle, Echtzeitkampf, Erobern
-    wege.js          gemeinsame Wegfindung (von Siedlern und Einheiten genutzt)
-    bewohner.js      sichtbare Siedler, Wild, Bäume – Begleit-Simulation (verändert die Wirtschaft nicht)
+    wirtschaft.js    Bauen, Ausbauen, Produktion, Schmelze/Schmiede, Nahrung, Bevölkerung, Winter
+    armee.js         Einheiten, Befehle, Echtzeitkampf, Eroberung (30 s), Aufgebot, Grenzfrieden, Jarl-Fähigkeiten
+    ki.js            Gegner-KI: Rabenclan (baut, wächst, erobert) und Frost-Überfälle
+    mission.js       Kampagne, Missionen, Ziele, Ruhm, Sterne, Sieg/Niederlage, Siegel
+    wege.js          gemeinsame Wegfindung (Siedler und Einheiten)
+    bewohner.js      sichtbare Siedler, Rabenclan-Leute, Wild, Vieh, Bäume – Begleit-Simulation (Anzeige)
     standort.js      Standort-Bonus und Vorschläge für Bauplätze
     vorkommen.js     abbaubare Stein- und Erzbrocken
-  darstellung/   Canvas, Bewegung, UI – nutzt nur /logik und /daten
-    spiel.js
-    gebietskarte.js  zeichnet die Gebietskarte (Heerfahrt)
-    heerfahrt.js     Einstieg der Seite heerfahrt.html
-    gebaeudegrafik.js  Gebäude-Zeichnungen
-    einheitengrafik.js  Einheiten-Zeichnungen
-    figurengrafik.js    Figuren (Siedler, Wild, Bäume …) zeichnen
-  daten/         JSON: Karte, Ressourcen, Gegenstände, Rezepte, Material, Monster, Skills
-    karten/          Missionskarten für Heerfahrten (z. B. espenhain_tal.json)
-    gebietsthemen.json  Gebietsthemen (Wald, Steinbruch, …)
+  darstellung/   Canvas und Oberfläche – nutzt nur /logik und /daten
+    heerfahrt.js     Einstieg der Seite: Spielschleife, Fenster, Meldungen
+    gebietskarte.js  zeichnet die Karte (Gebiete, Gebäude, Figuren, Einheiten, Effekte)
+    kampagne.js      Kampagnenkarte, Einsatzbesprechung, Abschluss
+    film.js          Zwischensequenz (Film) vor jeder Mission
+    installieren.js  „Als App“-Einladung
+    gebaeudegrafik.js / einheitengrafik.js / figurengrafik.js   Zeichnungen
+  daten/         JSON
+    kampagne.json    Missionen, Ziele, Freischaltungen, Story, Filme, Ruhm, Fähigkeiten
+    karten/          Missionskarten (espenhain_tal, frostpass, gluttal)
+    gebietsthemen.json  Gebietsthemen, Böden, Rohstoff-Namen
     gebaeude.json    Gebäude mit Ausbaustufen
-    einheiten.json   Einheiten (Jarl, Krieger, Bogenschütze …) mit Werten
-tests/           headless-Tests + Mini-Webserver
-referenz/        ursprüngliches Briefing + HTML-Mockups
+    einheiten.json   Einheiten mit Werten, Kampf-Regeln
+  version.js     Versionsnummer (muss zu package.json und CHANGELOG.md passen)
+tests/           headless-Tests + Mini-Webserver + Vorschauseiten
+referenz/        konzept-strategie-umbau.md (Spielkonzept, Etappen, Entscheidungen)
 ```
 
-**Regel 1:** Logik weiß nichts über Canvas/Sprites → späterer Wechsel der Grafik
-(z. B. auf eine Engine) bleibt möglich.
-**Regel 2:** Alle Spielerdaten leben in `SpielerDaten` → später serverfähig für Multiplayer.
+**Regel 1:** Logik weiß nichts über Canvas/Sprites → späterer Wechsel der Grafik bleibt möglich.
+**Regel 2:** Der ganze Spielstand ist reines JSON (eine Mission = ein Spielstand) → später serverfähig.
 
-## Aktueller Stand (Prototyp)
+## Stand
 
-- Begehbare Kachelkarte (Espenhain) mit A*-Bewegung per Mausklick
-- Rohstoffknoten abbauen → Rohstoff + Erfahrung, automatische Wiederholung
-- Live-Anzeige: Fähigkeiten mit Level & Fortschrittsbalken, Inventar, Saga-Log
-- Rundenbasierter Kampf mit Animation (Stoß, Trefferblitz, HP-Balken)
-- Speichern/Laden über den Browser (localStorage)
-
-## Nächste Schritte
-
-Siehe `referenz/spiel-projekt-briefing.md` – u. a. Schmiedefenster-UI, Weltkarte
-mit Quest-Bake, Abenteuer/Quests (datengetrieben), weitere Gebiete.
+Siehe `CHANGELOG.md` (jede Version mit Hinzugefügt/Bugs/Getestet) und
+`referenz/konzept-strategie-umbau.md` (Etappen). Nächste Etappen: Spieler-Feedback als Tickets,
+Server/Kauf/Premium, asynchroner Mehrspieler.

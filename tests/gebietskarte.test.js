@@ -153,7 +153,7 @@ test("Fehlerhafte Kartendaten werden klar gemeldet", () => {
 });
 
 test("Erzeugung ist schnell genug für schwache Geräte (< 150 ms hier)", () => {
-  // eigene Uhr: spielwelt.test.js ersetzt globalThis.performance durch eine Attrappe
+  // eigene Uhr (unabhängig von globalThis.performance)
   const t0 = process.hrtime.bigint(); erzeugeKarte(DEF, THEMEN); const ms = Number(process.hrtime.bigint() - t0) / 1e6;
   wahr(ms < 150, "dauerte " + ms.toFixed(1) + " ms");
   console.log("      (Karte erzeugt in " + ms.toFixed(1) + " ms)");

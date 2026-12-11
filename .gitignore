@@ -17,3 +17,5 @@ backup/backup.log
 
 # Laufzeit-Protokolle (Fehler-Waechter, Tester-Feedback) – enthalten Tester-Daten
 logs/
+# Archiv des alten Rollenspiels (nur lokal, Stand v0.6.2 – auch als Git-Tag)
+_altes Skaldenfeld.zip

@@ -4,6 +4,37 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.6.4 — 11.12.2026
+Nachtrag zu 0.6.3: Der Commit von 0.6.3 enthielt nur das Entfernen der alten Dateien, nicht die zugehörigen Anpassungen – diese Version ist der vollständige, lauffähige Stand des Aufräumens.
+
+### Hinzugefügt
+- Alles aus 0.6.3 (siehe dort), jetzt vollständig: Testliste nur noch mit den Tests des neuen Spiels, `index.html` als Weiterleitung, Kopfzeilen-Link „🗺 Kampagne“, neue README, Archiv in .gitignore.
+
+### Bugs
+- Stand v0.6.3 (Git-Tag) ist unvollständig: Dort fehlen die Anpassungen, der Testlauf bricht ab (er lädt die entfernten Tests). Bitte v0.6.4 verwenden. Ursache: Beim Vormerken der Dateien scheiterte ein Git-Befehl an der Schreibweise eines Ausschlusses, der Commit lief trotzdem.
+- Nur Frontend: Seite neu laden genügt.
+
+### Getestet
+- Alle 184 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright, Desktop Chromium und iPhone 13 WebKit): `/` → Kampagne, Mission mit Film, freies Spiel; keine fehlenden Dateien, keine Seitenfehler (geprüft am Arbeitsstand, der jetzt committet ist).
+
+## 0.6.3 — 11.12.2026
+Aufgeräumt: Das alte Rollenspiel ist archiviert, im Ordner liegt nur noch das neue Skaldenfeld.
+
+### Hinzugefügt
+- Archiv `_altes Skaldenfeld.zip` im Skaldenfeld-Ordner: vollständiger, lauffähiger Stand v0.6.2 (altes Rollenspiel + Heerfahrt; nur lokal, zusätzlich Git-Tag `v0.6.2`).
+- `index.html` leitet auf `heerfahrt.html` weiter (Start über `http://localhost:8137` und den Tailscale-Link ohne Pfad); der Kopfzeilen-Link heißt jetzt „🗺 Kampagne“.
+- README beschreibt das neue Spiel (Seiten-Adressen, App, Aufbau).
+
+### Bugs
+- keine
+- Entfernt (nach Rückfrage): welt.html; Darstellung spiel, spielwelt, weltgrafik, grafik, anmeldung, intro, wachter; Logik auftraege, hitze, inventar, kamera, kampf, konten, levelkurve, schmieden, skills, spielerdaten, story, wachter, wegfindung, weltkarte; Daten auftraege, gegenstaende, karte, material, monster, ressourcen, rezepte, schmelzen, skills; die zugehörigen 15 Tests + _smoke.mjs; alte Mockups/Design-Übergaben in referenz/ (Konzept bleibt); „Gui Design Skaldenfeld.zip“. Behalten: Server, start.bat, Datensicherung, logs, ASSETS.md.
+
+### Getestet
+- Alle 184 Tests des neuen Spiels grün (`node tests/lauf.js`; die 113 Tests des alten Rollenspiels sind mit ihm archiviert).
+- Archiv geprüft (214 Dateien, unbeschädigt, enthält index.html, spiel.js, welt.html …).
+- Browser (Playwright, Desktop Chromium und iPhone 13 WebKit): `/` → heerfahrt.html (Kampagne), Mission startet mit Film, freies Spiel läuft; keine fehlenden Dateien (kein 404), keine Seitenfehler.
+
 ## 0.6.2 — 11.12.2026
 Film vor jeder Mission: animierte Zwischensequenz mit Text, danach die Einsatzbesprechung.
 

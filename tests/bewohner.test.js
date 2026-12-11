@@ -149,7 +149,7 @@ test("Leistung: 40 Siedler, 4 Arbeitsstätten, 60 s bei 30 Schritten/s < 400 ms"
   besetzen(K, z, "weidegrund", T); baue(K, z, D, "weidegrund", 0, "hof", T);
   lauf(z, W, 30);
   z.siedler = 40;
-  // eigene Uhr: spielwelt.test.js ersetzt globalThis.performance durch eine Attrappe
+  // eigene Uhr (unabhängig von globalThis.performance)
   const t0 = process.hrtime.bigint();
   lauf(z, W, 60, 1 / 30);
   const ms = Number(process.hrtime.bigint() - t0) / 1e6;
