@@ -63,11 +63,13 @@ test("Rabenclan baut sichtbar, bildet aus und breitet sich aus – aber erst nac
   wahr(kiInfo(K, P, E).raben.gebiete.length >= 3, "Gebiete nach 30 min: " + kiInfo(K, P, E).raben.gebiete);
 });
 
-test("Unverteidigter Weidegrund: Rabenclan greift an, hält ihn 15 s und nimmt ihn – dein Viehhof ist zerstört", () => {
+test("Unverteidigter Weidegrund: Rabenclan greift an, hält ihn 30 s und nimmt ihn – dein Viehhof ist zerstört", () => {
   const angriff = logP.find((e) => e.art === "kiAngriff" && e.gid === "weidegrund");
   const weg = logP.find((e) => e.art === "verloren" && e.gid === "weidegrund");
   wahr(angriff && angriff.t >= 600, "Angriff erst ab ~10 min: " + (angriff && Math.round(angriff.t)));
-  wahr(weg && weg.t - angriff.t >= 15, "verloren nach Angriff");
+  wahr(weg && weg.t - angriff.t >= 30, "verloren frühestens 30 s nach dem Angriff: " + (weg && Math.round(weg.t - angriff.t)));
+  const start = logP.filter((e) => e.art === "eroberungStart" && e.gid === "weidegrund" && e.von === "raben" && e.t <= weg.t).pop();
+  wahr(start && weg.t - start.t >= 29.9, "30 s gehalten");
   gleich(P.besitz.weidegrund, "gegner");
   gleich(P.bebaut.weidegrund.every((b) => b === null), true, "deine Gebäude im Weidegrund zerstört");
   gleich(P.besitz.espenwald, "spieler", "Langhaus-Gebiet kann (noch) nicht genommen werden");

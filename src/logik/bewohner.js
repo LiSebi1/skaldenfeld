@@ -243,6 +243,7 @@ function sync(W, karte, z, D) {
   // Arbeit verteilen: Baustellen → Helfer, sonst laut Wirtschaft g.arbeiter
   const soll = new Map();
   for (const b of geb) {
+    if (z.eroberung?.[b.gid]) continue;   // um das Gebiet wird gekämpft: dort arbeitet niemand
     // Abriss: ein Abrissarbeiter (wie Bauen, gleiche Haltung; zählt in W.amBauen → Wirtschaft: Fortschritt)
     if (b.g.abriss) soll.set(b.key, { n: 1, art: "bauen", typ: b.g.typ });
     else if (b.g.bau) soll.set(b.key, { n: b.g.stufe === 0 ? 2 : Math.max(1, b.g.arbeiter || 0), art: "bauen", typ: b.g.typ });

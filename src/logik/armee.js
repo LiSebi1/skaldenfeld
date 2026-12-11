@@ -203,12 +203,14 @@ function bewege(u, s, tempo) {
 function sichererGrund(karte, z, ok, u, ziel, streng) {
   const B = karte.breite, gv = (x, y) => karte.gebietVon[Math.floor(y) * B + Math.floor(x)];
   const zielGi = gv(ziel.x, ziel.y), hierGi = gv(u.x, u.y);
-  const frei = karte.gebiete.map((g, i) => i === zielGi || i === hierGi || z.besitz[g.id] === "spieler"
-    || ((!streng || z.besitz[g.id] !== "gegner") && !verteidiger(z, g.id).length));
+  // eigenes Land: für dich „spieler“, für den Rabenclan „gegner“; fremdes Land und Lager mit Verteidigern meiden
+  const eigen = fraktion(u) === "raben" ? "gegner" : "spieler", fremd = eigen === "spieler" ? "gegner" : "spieler";
+  const frei = karte.gebiete.map((g, i) => i === zielGi || i === hierGi || z.besitz[g.id] === eigen
+    || ((!streng || z.besitz[g.id] !== fremd) && !verteidiger(z, g.id).length));
   return (x, y) => ok(x, y) && frei[karte.gebietVon[y * B + x]] === true;
 }
 function marschPfad(karte, z, ok, u, ziel, max) {
-  if (u.seite === "spieler") {
+  if (u.seite === "spieler" || fraktion(u) === "raben") {
     for (const streng of [true, false]) {
       const p = findePfadGitter(karte.breite, karte.hoehe, sichererGrund(karte, z, ok, u, ziel, streng), u, ziel, max);
       if (p) return p;
@@ -380,24 +382,88 @@ function schritt(karte, z, D, E, themen, s, ev) {
     u.ziel = nachDemZiel(karte, z, themen, u, verteidiger(z, u.ziel.gid).length > 0);
   }
 
-  // Eroberung durch den Spieler:
-  //  - Wächter-/Festungsgebiet (neutral): alle Verteidiger besiegt UND eine eigene Einheit steht darin → befreit;
-  //    grenzt es an dein Land → gehört dir. (Räumt die Gegner-KI ein Lager, bekommst DU es nicht geschenkt.)
-  //  - Gebiet der Gegner-KI (besitz "gegner"): keine Verteidiger mehr UND eine eigene Einheit steht darin → gehört dir
+  // Wächter-Lager geräumt und eine eigene Einheit steht darin → „befreit“ (Meldung); erobert wird über den Zähler
   for (const g of karte.gebiete) {
     const e = g.eroberung, b = z.besitz[g.id];
-    if (b === "spieler" || b === "gesperrt" || e?.art === "story") continue;
-    const warWache = !!e && (e.art === "waechter" || e.art === "angriff");
-    const leer = verteidiger(z, g.id).length === 0;
-    const drin = leer && einheitenIm(karte, z, g.id, (u) => u.seite === "spieler" && !istTurm(u)).length > 0;
-    if (b !== "gegner" && warWache && leer && drin && !a.befreit[g.id]) { a.befreit[g.id] = true; ev.push({ art: "befreit", gid: g.id }); }
-    if (!leer || !grenztAnEigenes(karte, z, g.id)) continue;
-    if ((b === "gegner" && drin) || (b !== "gegner" && warWache && a.befreit[g.id])) {
-      z.besitz[g.id] = "spieler";
-      if (z.ki?.bebaut?.[g.id]) z.ki.bebaut[g.id] = z.ki.bebaut[g.id].map(() => null);   // Gebäude des Gegners zerstört
-      ev.push({ art: "erobert", gid: g.id, name: g.name });
+    if (b === "spieler" || b === "gegner" || a.befreit[g.id] || !e || !(e.art === "waechter" || e.art === "angriff")) continue;
+    if (verteidiger(z, g.id).length === 0 && einheitenIm(karte, z, g.id, (u) => u.seite === "spieler" && !istTurm(u) && !istLandwehr(u)).length) {
+      a.befreit[g.id] = true; ev.push({ art: "befreit", gid: g.id });
     }
   }
+  eroberungTakt(karte, z, E, s, ev);
+}
+
+// ---------- Eroberung (beide Seiten) ----------
+// Wer ein Gebiet erobern will (du oder der Rabenclan), muss darin erobern_s (30 s) stehen, OHNE dass ein Gegner
+// im Gebiet ist. Kommt ein Gegner hinein (Einheit, Wachturm, Frost …), steht der Zähler, bis er besiegt ist;
+// sind keine Eroberer mehr da (gefallen/abgezogen), läuft er zurück bis 0. Solange ein Zähler läuft, arbeiten
+// die Bürger im Gebiet nicht (siehe wirtschaft.js / bewohner.js / ki.js) – egal, in welche Richtung es geht.
+// Voraussetzungen: Lager-Verteidiger besiegt; du: Gebiet grenzt an dein Land (neutral nur Wächter-/Festungsgebiete);
+// Rabenclan: grenzt an sein Land, nicht dein Langhaus-Gebiet, neutral nur Wächtergebiete (Güter kauft er).
+// Zustand: z.eroberung[gid] = { von: "spieler" | "raben", t, pause?, zurueck? }
+export const erobernDauer = (E) => E.regeln?.erobern_s ?? 30;
+function istEroberer(u) { return u.lp > 0 && !istTurm(u) && !istLandwehr(u) && (fraktion(u) === "spieler" || fraktion(u) === "raben"); }
+function eroberbar(karte, z, gid, F) {
+  const g = gebietNachId(karte, gid), b = z.besitz[gid], e = g.eroberung;
+  if (b === "gesperrt" || e?.art === "story" || verteidiger(z, gid).length) return false;
+  if (F === "spieler") {
+    if (b === "spieler" || (b === "neutral" && !(e && (e.art === "waechter" || e.art === "angriff")))) return false;
+    return grenztAnEigenes(karte, z, gid);
+  }
+  if (b === "gegner" || gid === langhausGebietId(karte, z)) return false;
+  if (b === "neutral" && !(e && e.art === "waechter")) return false;
+  return g.nachbarn.some((nb) => z.besitz[nb] === "gegner");
+}
+function eroberungTakt(karte, z, E, s, ev) {
+  const ero = z.eroberung || (z.eroberung = {}), dauer = erobernDauer(E);
+  // Wer steht wo? je Gebiet: Eroberer je Fraktion und alle Anwesenden je Fraktion (auch Türme, Aufgebot, Monster)
+  const da = new Map();
+  for (const u of z.armee.einheiten) {
+    if (u.lp <= 0) continue;
+    const gid = gebietIdVon(karte, u);
+    if (!gid) continue;
+    const m = da.get(gid) || { ero: {}, alle: {} }, f = fraktion(u);
+    m.alle[f] = (m.alle[f] || 0) + 1;
+    if (istEroberer(u)) m.ero[f] = (m.ero[f] || 0) + 1;
+    da.set(gid, m);
+  }
+  const feindeFuer = (m, F) => Object.entries(m.alle).some(([f, n]) => f !== F && n > 0);
+  const name = (gid) => gebietNachId(karte, gid).name;
+  for (const g of karte.gebiete) {
+    const m = da.get(g.id) || { ero: {}, alle: {} };
+    let e = ero[g.id];
+    if (e && z.besitz[g.id] === (e.von === "spieler" ? "spieler" : "gegner")) { delete ero[g.id]; e = null; }
+    if (!e) {
+      if (z.ki?.uebernahmen?.includes(g.id)) continue;   // gerade gewonnen, die KI übernimmt im nächsten Takt
+      for (const F of ["spieler", "raben"]) if (m.ero[F] && !feindeFuer(m, F) && eroberbar(karte, z, g.id, F)) {
+        ero[g.id] = { von: F, t: 0 };
+        ev.push({ art: "eroberungStart", gid: g.id, name: name(g.id), von: F, dauer });
+        break;
+      }
+      continue;
+    }
+    const drin = (m.ero[e.von] || 0) > 0, feinde = feindeFuer(m, e.von);
+    e.pause = drin && feinde; e.zurueck = !drin;
+    if (drin && !feinde) {
+      e.t += s;
+      if (e.t >= dauer - 1e-9) { delete ero[g.id]; eroberungFertig(karte, z, g, e.von, ev); }
+    } else if (!drin) {
+      e.t -= s;
+      if (e.t <= 1e-9) { delete ero[g.id]; ev.push({ art: "eroberungAbgebrochen", gid: g.id, name: name(g.id), von: e.von }); }
+    }
+  }
+}
+function eroberungFertig(karte, z, g, von, ev) {
+  if (von === "spieler") {
+    z.besitz[g.id] = "spieler";
+    if (z.ki?.bebaut?.[g.id]) z.ki.bebaut[g.id] = z.ki.bebaut[g.id].map(() => null);   // Gebäude des Gegners zerstört
+    ev.push({ art: "erobert", gid: g.id, name: g.name });
+    return;
+  }
+  // Rabenclan: die eigentliche Übernahme (Besatzung, deine Gebäude zerstört, Meldung) macht ki.js
+  if (z.ki) (z.ki.uebernahmen || (z.ki.uebernahmen = [])).push(g.id);
+  else { if (z.besitz[g.id] === "spieler") z.bebaut[g.id] = z.bebaut[g.id].map(() => null); z.besitz[g.id] = "gegner"; }
+  ev.push({ art: "eroberungFertig", gid: g.id, name: g.name, von });
 }
 
 // Angriffsziel gefallen: gehörte es zu einem Lager, weiter die übrigen Verteidiger angreifen; war es der letzte,
@@ -508,7 +574,7 @@ function siedlerGefallen(z, u, ev) {
 function streifGebiet(z, u) {
   if (u.seite !== "gegner" || u.ziel) return null;
   if (u.heim) return u.heim;
-  if (u.rolle === "heer" && z.ki?.raben?.heim) return z.ki.raben.heim;
+  if (u.rolle === "heer" && z.ki?.raben?.heim) return z.ki.raben.feldzug ? null : z.ki.raben.heim;   // im Feldzug: Stellung halten
   return null;
 }
 function gebietMitte(karte, gid) { const g = gebietNachId(karte, gid); return { x: g.mitte.x + 0.5, y: g.mitte.y + 0.5 }; }

@@ -339,3 +339,82 @@ test("Aufgebot: im Langhaus-Gebiet ziehen auch die freien Siedler mit; außerhal
   const z2 = start(); frostIn(z2, "weidegrund", 2);
   gleich(armeeTakt(K, z2, D, E, T, 0.5).filter((e) => e.art === "aufgebot").length, 0);
 });
+
+// ---------- Eroberung: 30 s halten (beide Seiten) ----------
+const ERO = E.regeln.erobern_s;
+function nurArmee(z, sek, ev = []) { for (let t = 0; t < sek - 1e-9; t += 0.1) ev.push(...armeeTakt(K, z, D, E, T, 0.1)); return ev; }
+function geraeumt(gid) {   // Wächter-Lager ohne Verteidiger, Jarl steht in der Mitte
+  const z = start();
+  z.armee.einheiten = z.armee.einheiten.filter((u) => u.heim !== gid);
+  const j = jarl(z); const m = mitte(gid); j.x = m.x; j.y = m.y;
+  return z;
+}
+
+test("Eroberung: Lager geräumt → erst nach 30 s Halten gehört das Gebiet dir", () => {
+  const z = geraeumt("grauer_bruch");
+  const ev = nurArmee(z, 1);
+  wahr(ev.some((e) => e.art === "eroberungStart" && e.gid === "grauer_bruch" && e.von === "spieler"), "Zähler startet");
+  nurArmee(z, ERO - 2);
+  gleich(z.besitz.grauer_bruch, "neutral", "nach " + (ERO - 1) + " s noch nicht");
+  wahr(z.eroberung.grauer_bruch.t > ERO - 3);
+  const ev2 = nurArmee(z, 2.5);
+  gleich(z.besitz.grauer_bruch, "spieler");
+  wahr(ev2.some((e) => e.art === "erobert"));
+  gleich(z.eroberung.grauer_bruch, undefined);
+});
+
+test("Eroberung: Gegner im Gebiet → Zähler steht; besiegt → läuft weiter", () => {
+  const z = geraeumt("grauer_bruch");
+  nurArmee(z, 10);
+  const t0 = z.eroberung.grauer_bruch.t;
+  const j = jarl(z);
+  const f = einheitErzeugen(z, E, "frostkriecher", { x: j.x + 2.5, y: j.y }, { clan: "wild", rolle: "ueberfall" });
+  nurArmee(z, 0.3);
+  wahr(z.eroberung.grauer_bruch.pause, "pausiert");
+  const tp = z.eroberung.grauer_bruch.t;
+  nurArmee(z, 2);
+  wahr(Math.abs(z.eroberung.grauer_bruch.t - tp) < 1e-9 || f.lp <= 0, "steht, solange der Gegner lebt");
+  wahr(tp >= t0 - 1e-9);
+  for (let i = 0; i < 300 && z.armee.einheiten.includes(f); i++) armeeTakt(K, z, D, E, T, 0.1);
+  const t1 = z.eroberung.grauer_bruch.t;
+  nurArmee(z, 3);
+  wahr(z.eroberung.grauer_bruch.t > t1 + 2.5, "läuft weiter nach dem Sieg");
+});
+
+test("Eroberung: Eroberer ziehen ab (oder fallen) → Zähler läuft zurück bis 0", () => {
+  const z = geraeumt("grauer_bruch");
+  nurArmee(z, 12);
+  befehl(K, z, E, T, [jarl(z).id], { art: "gehen", ...mitte("espenwald") });
+  for (let i = 0; i < 100 && !z.eroberung.grauer_bruch?.zurueck; i++) armeeTakt(K, z, D, E, T, 0.1);   // bis er draußen ist
+  wahr(z.eroberung.grauer_bruch?.zurueck, "läuft zurück");
+  const t = z.eroberung.grauer_bruch.t;
+  nurArmee(z, 3);
+  wahr(Math.abs(z.eroberung.grauer_bruch.t - (t - 3)) < 0.05, "sinkt je Sekunde um 1: " + t.toFixed(1) + " → " + z.eroberung.grauer_bruch.t.toFixed(1));
+  const ev = nurArmee(z, 15);
+  gleich(z.eroberung.grauer_bruch, undefined);
+  wahr(ev.some((e) => e.art === "eroberungAbgebrochen"));
+  gleich(z.besitz.grauer_bruch, "neutral");
+});
+
+test("Eroberung durch den Rabenclan: 30 s ohne deine Leute; deine Einheit kommt → stoppt; Arbeit im Gebiet ruht", () => {
+  const z = start();
+  z.besitz.weidegrund = "spieler"; z.lager.nahrung = 500;
+  z.bebaut.weidegrund[1] = { typ: "holzfaeller", stufe: 1, bau: null, arbeiter: 1 };
+  z.siedler = 2;
+  z.armee.einheiten = z.armee.einheiten.filter((u) => u.typ !== "jarl"); z.armee.jarlRueckkehr = 9999;
+  const m = mitte("weidegrund");
+  for (let i = 0; i < 2; i++) einheitErzeugen(z, E, "gegner_krieger", { x: m.x + i * 0.5, y: m.y }, { clan: "raben" });
+  nurArmee(z, 1);
+  gleich(z.eroberung.weidegrund?.von, "raben");
+  // Arbeit ruht, solange erobert wird
+  const h = z.lager.holz; takt(K, z, D, 5);
+  gleich(Math.round(h * 100), Math.round(z.lager.holz * 100), "Holzfäller ruht");
+  // deine Einheit kommt ins Gebiet → Zähler steht
+  const k = einheitErzeugen(z, E, "krieger", { x: m.x + 3, y: m.y });
+  nurArmee(z, 0.2);
+  wahr(z.eroberung.weidegrund.pause, "pausiert, solange dein Krieger dort ist");
+  z.armee.einheiten = z.armee.einheiten.filter((u) => u !== k);
+  nurArmee(z, ERO);
+  gleich(z.besitz.weidegrund, "gegner", "nach 30 s genommen (ohne KI: direkt)");
+  gleich(z.bebaut.weidegrund[1], null, "dein Holzfäller zerstört");
+});

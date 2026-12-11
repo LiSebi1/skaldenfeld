@@ -769,19 +769,17 @@ export class GebietskarteAnsicht {
       ctx.strokeStyle = `rgba(255,236,160,${0.75 + 0.25 * puls})`; ctx.lineWidth = px(3); ctx.stroke(u);
     }
 
-    // 4a) Rabenclan hält ein Gebiet von dir: pulsierender roter Umriss (Fortschrittsanzeige folgt im Bildschirmraum)
+    // 4a) Eroberung läuft (beide Seiten): pulsierender Umriss – rot = der Rabenclan erobert dein/ein Gebiet,
+    //     gold = du eroberst; Zähler im Bildschirmraum (_zeichneHalten)
     this._halten = [];
-    const kiz = this.zustand.ki;
-    if (kiz && kiz.halten) {
-      const lim = kiz.raben?.cfg?.halten_s || 15;
-      for (const gid of Object.keys(kiz.halten)) {
-        const hg = this.karte.gebiete.find((q) => q.id === gid);
-        if (!hg) continue;
-        const u = this.umriss[hg.index], ph = 0.5 + 0.5 * Math.sin(echt / 180);
-        ctx.strokeStyle = `rgba(230,40,30,${0.2 + 0.25 * ph})`; ctx.lineWidth = px(10); ctx.stroke(u);
-        ctx.strokeStyle = `rgba(255,90,70,${0.7 + 0.3 * ph})`; ctx.lineWidth = px(3); ctx.stroke(u);
-        this._halten.push({ g: hg, rest: Math.max(0, lim - kiz.halten[gid]) });
-      }
+    const ero = this.zustand.eroberung || {}, lim = this.E?.regeln?.erobern_s || 30;
+    for (const gid of Object.keys(ero)) {
+      const hg = this.karte.gebiete.find((q) => q.id === gid), e = ero[gid];
+      if (!hg || this.sicht[hg.index] === "nebel") continue;
+      const u = this.umriss[hg.index], ph = e.pause ? 0.3 : 0.5 + 0.5 * Math.sin(echt / 180), rot = e.von !== "spieler";
+      ctx.strokeStyle = rot ? `rgba(230,40,30,${0.2 + 0.25 * ph})` : `rgba(240,200,90,${0.2 + 0.25 * ph})`; ctx.lineWidth = px(10); ctx.stroke(u);
+      ctx.strokeStyle = rot ? `rgba(255,90,70,${0.7 + 0.3 * ph})` : `rgba(255,226,140,${0.7 + 0.3 * ph})`; ctx.lineWidth = px(3); ctx.stroke(u);
+      this._halten.push({ g: hg, rest: Math.max(0, lim - e.t), q: Math.max(0, Math.min(1, e.t / lim)), rot, pause: !!e.pause, zurueck: !!e.zurueck });
     }
 
     // 4b) Getreidefelder (auf dem Boden, unter Bauplätzen, Gebäuden und Figuren)
@@ -1121,14 +1119,13 @@ export class GebietskarteAnsicht {
     for (const h of this._halten) {
       const [wx, wy] = iso(h.g.mitte.x + 0.5, h.g.mitte.y + 0.5), s = weltZuSchirm(k, this.vw, this.vh, wx, wy);
       if (s.x < -80 || s.x > this.vw + 80 || s.y < -40 || s.y > this.vh + 40) continue;
-      const txt = `⚠ ${Math.ceil(h.rest)} s`;
+      const txt = (h.pause ? "⏸ " : h.zurueck ? "↩ " : h.rot ? "⚠ " : "🚩 ") + Math.ceil(h.rest) + " s";
       ctx.font = "800 13px Nunito, sans-serif";
       const bw = ctx.measureText(txt).width + 18, bh = 22, x0 = s.x - bw / 2, y0 = s.y - 34;
       ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x0, y0, bw, bh, 8); else ctx.rect(x0, y0, bw, bh);
-      ctx.fillStyle = "rgba(60,10,8,0.88)"; ctx.fill(); ctx.strokeStyle = "#ff5a46"; ctx.lineWidth = 1.6; ctx.stroke();
-      const lim = this.zustand.ki?.raben?.cfg?.halten_s || 15, q = Math.max(0, Math.min(1, 1 - h.rest / lim));
-      ctx.fillStyle = "rgba(255,90,70,0.55)"; ctx.fillRect(x0 + 4, y0 + bh - 5, (bw - 8) * q, 2.5);
-      ctx.fillStyle = "#ffd6cc"; ctx.fillText(txt, s.x, y0 + bh / 2 - 1);
+      ctx.fillStyle = h.rot ? "rgba(60,10,8,0.88)" : "rgba(40,30,8,0.88)"; ctx.fill(); ctx.strokeStyle = h.pause ? "#a0a0a0" : h.rot ? "#ff5a46" : "#f0c960"; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.fillStyle = h.pause ? "rgba(180,180,180,0.6)" : h.rot ? "rgba(255,90,70,0.55)" : "rgba(240,200,90,0.7)"; ctx.fillRect(x0 + 4, y0 + bh - 5, (bw - 8) * h.q, 2.5);
+      ctx.fillStyle = h.rot ? "#ffd6cc" : "#fff1c8"; ctx.fillText(txt, s.x, y0 + bh / 2 - 1);
     }
     ctx.restore();
   }

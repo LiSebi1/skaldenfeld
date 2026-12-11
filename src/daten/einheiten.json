@@ -14,5 +14,5 @@
     "hoehlenwicht":    { "name": "Höhlenwicht",        "seite": "gegner",  "lp": 170, "angriff": 14, "ruestung": 3, "reichweite": 0.9, "tempo": 1.2, "takt": 1.4, "sicht": 3 },
     "fjordbestie":     { "name": "Fjordbestie",        "seite": "gegner",  "lp": 360, "angriff": 22, "ruestung": 5, "reichweite": 1.0, "tempo": 1.5, "takt": 1.5, "sicht": 3 }
   },
-  "regeln": { "heilen_eigen_s": 3, "heilen_wache_s": 2, "kampfpause_s": 4, "leine": 5, "rekrutier_max_warteschlange": 5, "aufgebot_ruhe_s": 5 }
+  "regeln": { "heilen_eigen_s": 3, "heilen_wache_s": 2, "kampfpause_s": 4, "leine": 5, "rekrutier_max_warteschlange": 5, "aufgebot_ruhe_s": 5, "erobern_s": 30 }
 }

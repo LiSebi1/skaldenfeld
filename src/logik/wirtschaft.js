@@ -250,6 +250,7 @@ function bonusFaktor(karte, gid, ertragId) {
 function sollProMin(karte, z, D, gid, g) {
   const n = arbeiterDa(g);
   if (g.stufe < 1 || g.bau || g.abriss || !n) return null;
+  if (z.eroberung?.[gid]) return null;   // um das Gebiet wird gekämpft: die Bürger dort arbeiten nicht
   const d = gebaeudeDef(D, g.typ), s = stufeDef(D, g.typ, g.stufe);
   // Gebäude, die von ihrer Umgebung leben (Felder, Wasser): kein Vorrat, geht nie aus
   if (d.umgebung && s.rate) {
@@ -316,6 +317,7 @@ function schritt(karte, z, D, s, opts) {
       continue;
     }
     if (!g.bau) continue;
+    if (z.eroberung?.[gid]) continue;   // Eroberung läuft: Baustelle ruht
     if (opts?.bauAktiv && !opts.bauAktiv.has(gid + "/" + nr)) continue;   // niemand baut gerade → ruht
     g.bau.rest -= s; if (g.bau.rest <= 1e-9) fertigstellen(z, D, g);
   }

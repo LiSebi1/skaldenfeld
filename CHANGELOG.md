@@ -4,6 +4,25 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.5.5 — 11.12.2026
+Neue Eroberungsregel für beide Seiten: 30 s halten, ohne Gegner im Gebiet.
+
+### Hinzugefügt
+- Erobern (du wie der Rabenclan): Wer ein Gebiet nehmen will, muss 30 s darin stehen, ohne dass ein Gegner im Gebiet ist. Kommt ein Gegner hinein (Einheit, Wachturm, Frostkriecher …), steht der Zähler, bis er besiegt ist; fallen die Eroberer oder ziehen sie ab, läuft der Zähler zurück bis 0. Wächter-Lager und Besatzungen müssen vorher besiegt sein.
+- Solange um ein Gebiet gekämpft wird, arbeiten die Bürger dort nicht (Produktion und Baustellen ruhen) – egal, in welche Richtung es geht; gilt auch für den Rabenclan.
+- Anzeige: Umriss und Zähler auf der Karte (gold = du eroberst, rot = der Rabenclan; ⏸ gestoppt, ↩ läuft zurück), Warnleiste („🚩 … erobern: noch 18 s halten“ / „⚠ … wird erobert: 18 s bis verloren“), Abschnitt im Gebietsfenster, Meldungen bei Start, Erfolg und Abbruch.
+- Rabenheer hält während eines Feldzugs die Stellung (streift nicht heim), Raben-Einheiten meiden auf dem Weg fremdes Land (wie deine Armee).
+
+### Bugs
+- Ersetzt das alte „Rabenclan hält 15 s“ und die Sofort-Eroberung von geräumten Lagern.
+- Hinweistexte im Gebietsfenster passen zur neuen Regel.
+- Nur Frontend und Spiellogik: Seite neu laden genügt.
+
+### Getestet
+- Alle 227 Tests grün (`node tests/lauf.js`), neu: Lager geräumt → erst nach 30 s deins; Gegner im Gebiet stoppt den Zähler, nach dem Sieg läuft er weiter; Abzug → Zähler sinkt je Sekunde um 1 bis zum Abbruch; Rabenclan erobert in 30 s, dein Krieger stoppt ihn, Holzfäller ruht währenddessen; KI-Test: Weidegrund frühestens 30 s nach dem Angriff verloren.
+- Nachgespielt (Node, 30 min passiv): Rabenclan erobert Weidegrund, Kupferhang, Grauen Bruch jeweils nach 30 s Halten; Feldzug bricht nicht mehr ab, weil das Heer heimläuft.
+- Browser (Playwright, Desktop Chromium und iPhone 13 WebKit): Grauer Bruch – Meldung, Warnleiste, goldener Zähler, Gebietsfenster; nach 30 s erobert. Weidegrund – roter Zähler und Warnung „wird erobert“; keine Seitenfehler.
+
 ## 0.5.4 — 11.12.2026
 Übersichtlichere Bauplätze und Bevölkerung; neue Siedler helfen zuerst beim Bau; Countdown bis zum nächsten Bürger.
 

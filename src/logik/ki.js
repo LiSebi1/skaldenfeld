@@ -8,7 +8,7 @@
 //  Frost-Überfälle: Wellen von Frostkriechern vom Kartenrand; 60 s vorher Warnung. Unverteidigt plündern
 //  sie dein Lager, dann ziehen sie ab.
 //
-// Zustand: z.ki = { zeit, bebaut {gid: [...]}, raben {...}, frost {...}, halten {gid: s} }
+// Zustand: z.ki = { zeit, bebaut {gid: [...]}, raben {...}, frost {...}, uebernahmen [gid] }  (Eroberungs-Zähler: z.eroberung, siehe armee.js)
 // kiTakt liefert Ereignisse für Anzeige/Meldungen.
 
 import { gebietNachId } from "./gebietskarte.js";
@@ -32,7 +32,7 @@ export const KI_STANDARD = {
     je_gebaeude: { holzfaeller: { holz: 0.15 }, jaeger: { nahrung: 0.14 }, hof: { nahrung: 0.18 }, getreidefarm: { nahrung: 0.16 }, steinmetz: { stein: 0.1 } },
     bau_reihenfolge: ["holzfaeller", "jaeger", "hof", "kriegerhalle", "haus", "steinmetz", "haus", "getreidefarm", "holzfaeller"],
     wachstum_s: 45,
-    halten_s: 15,
+    halten_s: 30,   // nur noch Anzeige-Altwert; maßgeblich ist einheiten.json regeln.erobern_s
   },
   frost: { erste_s: 480, abstand_s: 300, warnung_s: 60, basis: 2, zuwachs: 1, pluendern_s: 5, pluendern_menge: 8, max_pluendern_s: 35 },
 };
@@ -61,7 +61,7 @@ export function kiAnlegen(karte, z, D, E, themen, mission) {
   const bebaut = {};
   for (const g of karte.gebiete) bebaut[g.id] = g.bauplaetze.map(() => null);
   const ki = (z.ki = {
-    zeit: 0, bebaut, halten: {},
+    zeit: 0, bebaut, uebernahmen: [],
     raben: { aktiv: !!gebietNachId(karte, cfg.raben.heim) && z.besitz[cfg.raben.heim] === "gegner", heim: cfg.raben.heim, lager: { ...cfg.raben.lager },
       bev: cfg.raben.bevoelkerung, entscheidung: 3, wachstum: 0, ausbildung: [], feldzug: null, naechsterAngriff: cfg.raben.erster_angriff_s, cfg: cfg.raben, besiegt: false },
     frost: { naechste: cfg.frost.erste_s, welle: 0, gewarnt: false, zug: null, cfg: cfg.frost },
@@ -84,7 +84,7 @@ function schritt(karte, z, D, E, themen, s, ev) {
   ki.zeit += s;
   if (ki.raben.aktiv) raben(karte, z, D, E, themen, s, ev);
   frost(karte, z, D, E, themen, s, ev);
-  gebietsVerlust(karte, z, E, themen, s, ev);
+  uebernahmen(karte, z, E, themen, ev);
 }
 
 // ---------- Rabenclan ----------
@@ -96,10 +96,11 @@ function raben(karte, z, D, E, themen, s, ev) {
   const add = (id, n) => { r.lager[id] = Math.min(LAGER_MAX, (r.lager[id] || 0) + n); };
   for (const g of meine) {
     for (const [id, n] of Object.entries(cfg.grund_je_gebiet)) add(id, n * s);
+    if (z.eroberung?.[g.id]) continue;   // Eroberung läuft: die Bürger dort arbeiten nicht
     ki.bebaut[g.id].forEach((b) => { if (b && !b.bau) for (const [id, n] of Object.entries(cfg.je_gebaeude[b.typ] || {})) add(id, n * s); });
   }
   // Baustellen schreiten voran
-  for (const g of meine) ki.bebaut[g.id].forEach((b) => { if (b?.bau) { b.bau.rest -= s; if (b.bau.rest <= 0) b.bau = null; } });
+  for (const g of meine) if (!z.eroberung?.[g.id]) ki.bebaut[g.id].forEach((b) => { if (b?.bau) { b.bau.rest -= s; if (b.bau.rest <= 0) b.bau = null; } });
   // Wachstum
   const cap = 4 + meine.reduce((n, g) => n + ki.bebaut[g.id].filter((b) => b && !b.bau && (b.typ === "haus" || b.typ === "langhaus")).length * 3, 0);
   r.wachstum += s;
@@ -231,13 +232,9 @@ function feldzugTakt(karte, z, E, themen, ev) {
   if (!h.length) return ende("geschlagen");
   if (z.ki.zeit - f.start > 180) return ende("abgebrochen");
   if (f.art === "waechter") {
+    if (z.besitz[f.gid] === "gegner") { r.feldzug = null; const heim = gebietMitte(karte, r.heim); befehlFuer(karte, z, E, themen, heer(z), { art: "gehen", x: heim.x, y: heim.y }); return; }
     if (z.besitz[f.gid] !== "neutral") return ende("vorbei");
-    if (verteidiger(z, f.gid).length === 0 && einheitenIm(karte, z, f.gid, (u) => u.clan === "raben").length) {
-      uebernehmen(karte, z, E, themen, f.gid, ev, "kiErobert");
-      r.feldzug = null;
-      const heim = gebietMitte(karte, r.heim);
-      befehlFuer(karte, z, E, themen, heer(z), { art: "gehen", x: heim.x, y: heim.y });
-    }
+    // Lager geräumt: das Heer bleibt im Gebiet stehen, bis der Eroberungs-Zähler (30 s, armee.js) voll ist
   } else if (f.art === "angriff") {
     if (z.besitz[f.gid] === "gegner") { r.feldzug = null; r.naechsterAngriff = z.ki.zeit + r.cfg.angriff_pause_s; const heim = gebietMitte(karte, r.heim); befehlFuer(karte, z, E, themen, heer(z), { art: "gehen", x: heim.x, y: heim.y }); }
     else if (z.besitz[f.gid] !== "spieler") ende("vorbei");
@@ -254,22 +251,20 @@ function uebernehmen(karte, z, E, themen, gid, ev, art) {
   ev.push({ art, clan: "raben", gid, name: g.name });
 }
 
-// ---------- Gebietsverlust des Spielers ----------
-function gebietsVerlust(karte, z, E, themen, s, ev) {
-  const ki = z.ki, lh = langhausGebiet(karte, z);
-  for (const g of karte.gebiete) {
-    if (z.besitz[g.id] !== "spieler" || g.id === lh) { delete ki.halten[g.id]; continue; }
-    const feinde = einheitenIm(karte, z, g.id, (u) => u.clan === "raben");
-    const freunde = einheitenIm(karte, z, g.id, (u) => u.seite === "spieler");
-    if (feinde.length && !freunde.length) {
-      ki.halten[g.id] = (ki.halten[g.id] || 0) + s;
-      if (ki.halten[g.id] >= ki.raben.cfg.halten_s) {
-        delete ki.halten[g.id];
-        z.bebaut[g.id] = z.bebaut[g.id].map(() => null);   // deine Gebäude dort sind zerstört
-        uebernehmen(karte, z, E, themen, g.id, [], "kiErobert");
-        ev.push({ art: "verloren", gid: g.id, name: g.name });
-      }
-    } else delete ki.halten[g.id];
+// ---------- Übernahmen nach gewonnener Eroberung ----------
+// Den 30-s-Zähler (beide Seiten) führt armee.js (z.eroberung). Hat der Rabenclan ihn voll, steht das Gebiet in
+// z.ki.uebernahmen: hier wird es übernommen – war es deins, sind deine Gebäude dort zerstört.
+function uebernahmen(karte, z, E, themen, ev) {
+  const ki = z.ki, liste = ki.uebernahmen || [];
+  ki.uebernahmen = [];
+  for (const gid of liste) {
+    const g = gebietNachId(karte, gid);
+    if (!g || z.besitz[gid] === "gegner") continue;
+    if (z.besitz[gid] === "spieler") {
+      z.bebaut[gid] = z.bebaut[gid].map(() => null);   // deine Gebäude dort sind zerstört
+      uebernehmen(karte, z, E, themen, gid, [], "kiErobert");
+      ev.push({ art: "verloren", gid, name: g.name });
+    } else uebernehmen(karte, z, E, themen, gid, ev, "kiErobert");
   }
 }
 
@@ -359,6 +354,6 @@ export function kiInfo(karte, z, E) {
     raben: { aktiv: r.aktiv, besiegt: r.besiegt, gebiete: kiGebiete(karte, z).map((g) => g.id), krieger: rabenEinheiten(z).length, heer: heer(z).length,
       lager: { ...r.lager }, bevoelkerung: r.bev, feldzug: r.feldzug, naechsterAngriffIn: Math.max(0, Math.round(r.naechsterAngriff - z.ki.zeit)) },
     frost: { naechsteIn: Math.max(0, Math.round(f.naechste)), welle: f.welle, laeuft: !!f.zug, plan: f.plan || null, ziel: f.zug?.ziel || f.plan?.ziel || null },
-    halten: { ...z.ki.halten },
+    eroberung: { ...(z.eroberung || {}) },
   };
 }

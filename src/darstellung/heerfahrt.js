@@ -241,6 +241,15 @@ async function start() {
     const ga = gebietsArt(g, zustand.besitz[g.id]);
     teile.push(abschnitt("Besitz", el("span", { class: "badge " + bk }, (ga ? ga.icon + " " : "") + (ga && ga.art !== "eigen" ? ga.text + " – " : "") + bt),
       grenztAnEigenes(karte, zustand, g.id) ? el("div", { class: "nachbar" }, "➜ grenzt an dein Gebiet") : null));
+    const ero = zustand.eroberung?.[g.id];
+    if (ero) {   // Eroberung läuft (du oder der Rabenclan): Zähler, Zustand, und dass hier niemand arbeitet
+      const lim = E.regeln.erobern_s || 30, du = ero.von === "spieler";
+      teile.push(abschnitt(du ? "🚩 Du eroberst" : "⚠ Der Rabenclan erobert",
+        el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round(Math.min(1, ero.t / lim) * 100) + "%;background:" + (ero.pause ? "#8a8a8a" : du ? "var(--gold)" : "#c8503c") })),
+        el("div", { class: "kl" }, "Noch ", dyn("b", {}, Math.max(0, Math.ceil(lim - ero.t)) + " s"), " halten",
+          dyn("span", { class: "dim" }, ero.pause ? " – gestoppt: Gegner im Gebiet" : ero.zurueck ? " – läuft zurück: keine Eroberer im Gebiet" : "")),
+        el("div", { class: "dim kl" }, "Solange erobert wird, arbeiten die Bürger hier nicht.")));
+    }
     const e = g.eroberung;
     const rabe = zustand.besitz[g.id] === "gegner";
     if (rabe) teile.push(...rabenGebietAbschnitte(g));
@@ -261,7 +270,9 @@ async function start() {
             el("button", { class: "knopf", type: "button", disabled: !meine.length, onclick: () => schickeArmee(g) }, "⚔️ Armee hinschicken"),
             meine.length ? null : el("div", { class: "warn kl" }, "Keine Einheiten verfügbar")));
         } else if (zustand.armee?.befreit?.[g.id]) {
-          teile.push(abschnitt(titel, el("div", { class: "hinweis" }, "Wächter besiegt – " + g.name + " wird dein, sobald es an dein Land grenzt.")));
+          teile.push(abschnitt(titel, el("div", { class: "hinweis" }, grenztAnEigenes(karte, zustand, g.id)
+            ? "Wächter besiegt – stell eigene Einheiten ins Gebiet und halte es " + (E.regeln.erobern_s || 30) + " s ohne Gegner, dann gehört es dir."
+            : "Wächter besiegt – " + g.name + " kannst du erobern, sobald es an dein Land grenzt.")));
         } else teile.push(abschnitt(titel, el("span", {}, gegnerListe(e.gegner))));
       } else {
         teile.push(abschnitt("Eroberung", el("span", {}, e.art === "story" ? "Durch die Geschichte freizuschalten" : String(e.art))));
@@ -297,7 +308,7 @@ async function start() {
     const bau = (zustand.ki?.bebaut?.[g.id] || []).map((b) => b && D.gebaeude[b.typ] ? { d: D.gebaeude[b.typ], b } : null).filter(Boolean);
     if (bau.length) out.push(abschnitt("Gebäude des Rabenclans",
       el("div", { class: "liste1" }, bau.map(({ d, b }) => el("div", { class: "vert" }, el("span", {}, d.icon + " " + d.name), el("span", { class: "dim kl" }, b.bau ? "im Bau" : "Stufe " + (b.stufe || 1)))))));
-    out.push(el("div", { class: "hinweis" }, "Besiege die Besatzung und stelle eigene Einheiten ins Gebiet, um es zu erobern."));
+    out.push(el("div", { class: "hinweis" }, "Besiege die Besatzung, stell eigene Einheiten ins Gebiet und halte es " + (E.regeln.erobern_s || 30) + " s ohne Gegner – dann gehört es dir."));
     const info = zustand.ki ? KI.kiInfo(karte, zustand, E) : null;
     if (info && g.id === zustand.ki.raben.heim) {
       const r = info.raben;
@@ -665,16 +676,18 @@ async function start() {
         zeilen.push({ text: "⚔️ Rabenclan greift " + gebName(fz.gid) + " an", ziel: fz.gid });
         const m = gebMitte(fz.gid); if (m) punkte.push({ art: "raben", x: m.x, y: m.y, text: "Rabenclan" });
       }
-      const hs = zustand.ki.raben.cfg.halten_s;
-      for (const [gid, t] of Object.entries(info.halten)) {
-        const rest = Math.max(0, Math.ceil(hs - t));
-        zeilen.push({ text: "⚠ " + gebName(gid) + " wird gehalten: " + rest + " s bis verloren", ziel: gid });
-      }
+    }
+    // Eroberungen (beide Seiten): Restzeit; gestoppt, solange Gegner im Gebiet sind; ↩ läuft zurück
+    const lim = E.regeln.erobern_s || 30;
+    for (const [gid, e] of Object.entries(zustand.eroberung || {})) {
+      const rest = Math.max(0, Math.ceil(lim - e.t)), zu = e.pause ? " (gestoppt – Kampf im Gebiet)" : e.zurueck ? " (läuft zurück)" : "";
+      if (e.von === "spieler") zeilen.push({ text: "🚩 " + gebName(gid) + " erobern: noch " + rest + " s halten" + zu, ziel: gid, gut: true });
+      else if (zustand.besitz[gid] === "spieler") zeilen.push({ text: "⚠ " + gebName(gid) + " wird erobert: " + rest + " s bis verloren" + zu, ziel: gid });
     }
     const sig = zeilen.map((q) => q.text).join("|");
     if (sig === warnSig) return;
     warnSig = sig;
-    warnBox.replaceChildren(...zeilen.map((q) => el("button", { class: "wz" + (q.frost ? " frost" : ""), type: "button", onclick: () => ansicht.hinzoomen(q.ziel) }, q.text)));
+    warnBox.replaceChildren(...zeilen.map((q) => el("button", { class: "wz" + (q.frost ? " frost" : "") + (q.gut ? " gut" : ""), type: "button", onclick: () => ansicht.hinzoomen(q.ziel) }, q.text)));
     ansicht.setzeWarnungen?.(punkte);
   }
 
@@ -731,6 +744,9 @@ async function start() {
       else if (e.art === "frostAngriff") toast("❄️ Frostkriecher greifen " + e.zielName + " an!", true, true);
       else if (e.art === "gepluendert") { const t = performance.now(); if (t - pluenderT >= 5000) { pluenderT = t; toast("💰 Geplündert: −" + e.menge, true); } }
       else if (e.art === "ueberfallAbgewehrt") toast("❄️ Überfall abgewehrt!", false, true);
+      else if (e.art === "eroberungStart" && e.von === "spieler") toast("🚩 " + e.name + ": " + e.dauer + " s halten – ohne Gegner im Gebiet!", false, true);
+      else if (e.art === "eroberungStart" && e.von === "raben" && zustand.besitz[e.gid] === "spieler") { toast("⚠ Der Rabenclan will " + e.name + " erobern – " + e.dauer + " s!", true, true); neuZeichnen = true; }
+      else if (e.art === "eroberungAbgebrochen") toast(e.von === "spieler" ? "↩ Eroberung von " + e.name + " gescheitert" : "🛡 " + e.name + " gehalten!", e.von === "spieler");
       else if (e.art === "aufgebot") { toast("🪓 " + e.anzahl + (e.anzahl === 1 ? " Siedler greift" : " Siedler greifen") + " in " + e.name + " zu den Werkzeugen!", true, true); neuZeichnen = true; }
       else if (e.art === "siedlerGefallen") { toast("💀 Ein Siedler ist im Kampf gefallen", true); neuZeichnen = true; }
       else if (e.art === "aufgebotZurueck" && e.rest === 0) toast("🏠 Deine Siedler gehen zurück an die Arbeit");
