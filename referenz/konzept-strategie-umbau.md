@@ -272,3 +272,48 @@ Diese Dinge gibt es schon im Spiel, aber sie **bedeuten noch nichts**. Vor dem B
 ### Ebenso offen (aus früheren Etappen)
 - Silber hat außer beim Besetzen (Hain der Ahnen) kaum eine Verwendung.
 - Mine ist in der ersten Mission gesperrt (`freigeschaltet.mine = 0`) – erst mit der Erz-Bedeutung freischalten.
+
+## 14. Etappe 5: Heerfahrt „Espenhain“ – Entwurf (11.12.2026)
+
+Entscheidungen von Sebastian: **5 Missionen** (ganze erste Heerfahrt inkl. Gluttal-Siegel), **Ruhm = Clan-Fortschritt**,
+**Erze = Schmelze → Ausrüstung**, **Niederlage = Langhaus-Gebiet fällt**.
+
+### Ablauf
+- `heerfahrt.html` zeigt zuerst die **Kampagnenkarte** (5 Missionen, Sterne, gesperrt/offen). Mission wählen → **Einsatzbesprechung**
+  (Story-Text, Ziele, neu freigeschaltet) → Spiel. Oben links: **Ziele** mit Häkchen. Sieg/Niederlage → Abschluss-Fenster
+  (Sterne, Ruhm, Freischaltungen, Story-Nachwort) → zurück zur Kampagnenkarte.
+- Jede Mission fängt neu an (Gebäude, Lager). Dauerhaft bleiben nur: **Freischaltungen** (Gebäude + max. Stufe) und **Clan-Ruhm**
+  (→ Jarl-Fähigkeiten). Fortschritt in localStorage `skaldenfeld-kampagne`.
+- Daten: `src/daten/kampagne.json` (Missionen: karte, Überschreibungen, Ziele, neu, belohnung, sterne, story), Logik `src/logik/mission.js`.
+  Freigeschaltet in Mission k = Basis + Belohnungen der Missionen 1..k−1 + „neu“ von k.
+
+### Missionen
+| # | Titel | Karte | Neu in der Mission | Ziele | Gegner |
+|---|---|---|---|---|---|
+| 1 | Ankunft im Espenhain | espenhain_tal (Rabenfels gesperrt) | Grundgebäude St. 1 | 8 Bürger · Weidegrund besitzen · Grauen Bruch erobern | Frost (erste Welle 10 min) |
+| 2 | Erz am Kupferhang | espenhain_tal | Mine, **Schmelze**, **Schmiede** | Kupferhang erobern · 10 Bronze schmelzen · Bronze-Ausrüstung schmieden | Rabenclan baut, greift nicht an; Frost |
+| 3 | Der Rabenfels | espenhain_tal (voll) | Wachturm St. 2 | Rabenfels erobern (Hrafnkel besiegen) | Rabenclan greift an; Frost |
+| 4 | Der Frostpass | **frostpass** (neu, Schnee) | Eisen (Schmelze/Schmiede St. 2), Winter | Eisengrube erobern · Eisen-Ausrüstung schmieden · Frostherz (Fjordbestie) besiegen | Frost stark (3 je Welle, alle 4 min), Winter: Nahrung −40 % |
+| 5 | Das Gluttal-Siegel | **gluttal** (neu, Glut) | – | Siegel in der Glutspalte öffnen (20 Eisen + 40 Stein, ab 100 Ruhm) | Hrafnkel zurück (Schwarzwacht) + Frost |
+
+Sterne: 1 = geschafft, 2/3 = Ruhm-Schwellen je Mission (z. B. 40/80).
+
+### Ruhm (`src/logik/ruhm.js`)
+- Quellen (je Mission): Gebiet erobert +15, Überfall abgewehrt +10, Gebiet gegen den Rabenclan gehalten +5, besiegte Gegner
+  (Frostkriecher +1, Rabenkrieger +2, Höhlenwicht +5, Fjordbestie +10, Hrafnkel +25), Hain der Ahnen besessen +1/min.
+- Missions-Ruhm → Sterne; nach dem Sieg wird er zum **Clan-Ruhm** addiert.
+- Jarl-Fähigkeiten (dauerhaft ab Clan-Ruhm): **Schlachtruf** (50): eigene Einheiten in 4 Feldern +30 % Schaden für 15 s, Abklingzeit 90 s;
+  **Heilung** (150): Einheiten in 4 Feldern heilen 50 % ihrer Lebenspunkte über 8 s, Abklingzeit 120 s.
+
+### Erz-Kette
+- Mine (fördert Kupfer-/Zinn-/Eisenerz) → **Schmelze** (St. 1: 1 Kupfererz + 1 Zinnerz → 1 Bronze; St. 2: + 1 Eisenerz → 1 Eisen)
+  → **Schmiede** (St. 1: „Bronze-Ausrüstung“ 20 Bronze + 30 Holz, 40 s → alle deine Krieger/Bogenschützen/Jarl +2 Angriff, +1 Rüstung,
+  Waffen/Helme bronzefarben; St. 2: „Eisen-Ausrüstung“ 20 Eisen + 30 Holz, 60 s → +4/+2, eisengrau).
+- Ausrüstung gilt für die ganze Armee (auch später ausgebildete), sichtbar an der Figur.
+
+### Niederlage
+- Das Langhaus-Gebiet kann jetzt erobert werden (30-s-Regel): vom Rabenclan, und von Frost-Überfällen (Frostkriecher, die 30 s
+  ungestört im Langhaus-Gebiet stehen). Fällt es → Mission verloren („Neu versuchen“).
+
+### Winter (ab Mission 4)
+- Missions-Schalter `winter`: Nahrungs-Gebäude −40 %, Schnee-Schimmer über der Karte, Anzeige „❄️ Winter“.

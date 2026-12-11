@@ -491,6 +491,31 @@ async function start() {
       el("div", { class: "warn kl" }, w.art === "hunger" ? "🍖 Hunger! Ohne Nahrung kommen keine neuen Bürger." : "🍖 Zu wenig Nahrung – ab " + w.nahrungMin + " Nahrung geht es weiter (pausiert, noch " + dauer(Math.ceil(w.restS)) + ")."), platz);
   }
 
+  // Was bringt die nächste Stufe? Zeilen „Wert alt → neu“ (besser = grün)
+  function stufenVergleich(typ, von, nach) {
+    const d = typDef(typ), alt = d?.stufen[von - 1] || {}, neu = d?.stufen[nach - 1];
+    if (!neu) return null;
+    const zeilen = [];
+    const zahlDe = (n) => Number(n).toLocaleString("de-DE");
+    const zeile = (text, a, b, einheit = "") => { if (a === b) return; zeilen.push(el("div", { class: "zeile" }, el("span", {}, text), el("b", {}, el("span", { class: "dim" }, zahlDe(a) + einheit + " → "), el("span", { style: "color:#93d982" }, zahlDe(b) + einheit)))); };
+    const ware = d.rohstoff ? d.ertrag?.[d.rohstoff[0]] || d.rohstoff[0] : d.ertrag_umgebung;
+    if (neu.arbeiter != null) zeile("👷 Arbeitsplätze", alt.arbeiter || 0, neu.arbeiter);
+    if (neu.rate != null && ware) {
+      zeile(res(ware).icon + " Ertrag je Arbeiter", alt.rate || 0, neu.rate, "/min");
+      zeile(res(ware).icon + " Ertrag voll besetzt", (alt.rate || 0) * (alt.arbeiter || 0), neu.rate * (neu.arbeiter || 0), "/min");
+    }
+    if (neu.wohnplaetze != null) zeile("🏠 Wohnplätze", alt.wohnplaetze || 0, neu.wohnplaetze);
+    if (neu.lager != null) zeile("📦 Lagerplatz je Ware", alt.lager || 0, neu.lager);
+    const neuAus = (neu.ausbildet || []).filter((t) => !(alt.ausbildet || []).includes(t));
+    if (neuAus.length) zeilen.push(el("div", { class: "zeile" }, el("span", {}, "⚔️ Bildet neu aus"), el("b", { style: "color:#93d982" }, neuAus.map((t) => E.einheiten[t]?.name || t).join(", "))));
+    if (typ === "wachturm") {   // Turm-Werte aus den Einheiten (Stufe 1 = turm, Stufe 2 = turm2)
+      const ta = E.einheiten[von >= 2 ? "turm2" : "turm"], tb = E.einheiten[nach >= 2 ? "turm2" : "turm"];
+      if (ta && tb) { zeile("❤ Lebenspunkte", ta.lp, tb.lp); zeile("⚔ Schaden", ta.angriff, tb.angriff); zeile("🛡 Rüstung", ta.ruestung, tb.ruestung); zeile("🎯 Reichweite", ta.reichweite, tb.reichweite, " Felder"); }
+    }
+    if (!zeilen.length) return null;
+    return el("div", { class: "vergleich" }, el("div", { class: "dim kl" }, "Das wird besser:"), ...zeilen);
+  }
+
   function gebaeudeAnsicht(g, p) {
     const gb = zustand.bebaut[g.id][p.nr];
     const i = W.gebaeudeInfo(karte, zustand, D, g.id, p.nr, themen, { bauAktiv: bew?.amBauen || new Set() });
@@ -572,9 +597,9 @@ async function start() {
     const a = i.ausbau;
     if (!i.bau && !i.abriss) {
       if (a.ende) teile.push(el("div", { class: "hinweis" }, "★ Höchste Stufe erreicht."));
-      else if (a.gesperrt) teile.push(el("div", { class: "hinweis" }, "🔒 Stufe " + a.ziel + " wird in einer späteren Mission freigeschaltet."));
+      else if (a.gesperrt) teile.push(el("div", { class: "hinweis" }, "🔒 Stufe " + a.ziel + " wird in einer späteren Mission freigeschaltet."), stufenVergleich(gb.typ, gb.stufe, a.ziel));
       else if (a.ziel) {
-        teile.push(abschnitt("Ausbau auf Stufe " + a.ziel, el("div", { class: "unten" }, chipsVon(a.kosten, a.fehlt), el("span", { class: "dim kl" }, "⏱ " + dauer(a.bauzeit))),
+        teile.push(abschnitt("Ausbau auf Stufe " + a.ziel, stufenVergleich(gb.typ, gb.stufe, a.ziel), el("div", { class: "unten" }, chipsVon(a.kosten, a.fehlt), el("span", { class: "dim kl" }, "⏱ " + dauer(a.bauzeit))),
           el("button", { class: "knopf", type: "button", disabled: !a.ok, onclick: () => {
             const r = W.ausbauen(zustand, D, g.id, p.nr, themen);
             if (!r.ok) toast(r.grund, true); else nachAktion();

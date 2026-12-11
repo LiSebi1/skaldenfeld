@@ -4,6 +4,20 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.5.11 — 11.12.2026
+Beim Ausbau siehst du, was die nächste Stufe besser macht.
+
+### Hinzugefügt
+- Abschnitt „Ausbau auf Stufe X“ zeigt „Das wird besser:“ mit alt → neu (neu grün): Arbeitsplätze, Ertrag je Arbeiter und voll besetzt (z. B. Holz 12 → 21/min), Wohnplätze, Lagerplatz je Ware, neu ausgebildete Einheiten (Kriegerhalle: Bogenschütze), beim Wachturm Lebenspunkte, Schaden, Rüstung, Reichweite. Auch bei noch gesperrten Stufen sichtbar.
+
+### Bugs
+- keine
+- Nur Frontend: Seite neu laden genügt.
+
+### Getestet
+- Alle 237 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright, Desktop Chromium und iPhone 13 WebKit): Holzfäller (Arbeitsplätze 2 → 3, Ertrag 6 → 7/min, voll besetzt 12 → 21/min), Langhaus (Wohnplätze 5 → 8, Lager 100 → 160), Kriegerhalle (Bogenschütze), Wachturm (LP 300 → 450, Schaden 8 → 11, Rüstung 4 → 5, Reichweite 4,5 → 5 Felder); keine Seitenfehler.
+
 ## 0.5.10 — 11.12.2026
 Seitenfenster friert nicht mehr ein – es zeigte z. B. „Weidegrund neutral“, während der Rabenclan ihn eroberte.
 
