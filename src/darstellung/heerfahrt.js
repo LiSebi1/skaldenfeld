@@ -74,8 +74,7 @@ async function start() {
     zeigeKampagne({ K, D, kamp, version: VERSION,
       gespeichert: (id) => { try { return !!localStorage.getItem(missionSpeicher(id)); } catch (_) { return false; } },
       onStart: (id, neu) => { if (neu) { try { localStorage.removeItem(missionSpeicher(id)); } catch (_) { /* egal */ } } location.href = "heerfahrt.html?mission=" + id; },
-      onFrei: () => { location.href = "heerfahrt.html?karte=espenhain_tal"; },
-      onFilm: (m) => spieleFilm({ szenen: m.film || [], titel: m.titel, untertitel: K.heerfahrten[0].name + " · Mission " + m.nr, knopf: "Zurück zur Kampagne" }) });
+      onFrei: () => { location.href = "heerfahrt.html?karte=espenhain_tal"; } });
     const vEl = document.getElementById("version"); if (vEl) vEl.textContent = "v" + VERSION;
     document.body.dataset.version = VERSION;
     document.body.dataset.status = "kampagne";

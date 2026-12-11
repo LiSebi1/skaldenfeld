@@ -4,6 +4,20 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.6.6 — 11.12.2026
+Der Film gehört fest zum Missionsstart – kein eigener Film-Knopf mehr.
+
+### Hinzugefügt
+- keine neuen Funktionen
+
+### Bugs
+- Knopf „🎬 Film ansehen“ auf der Kampagnenkarte entfernt: Der Film läuft beim Start einer Mission („▶ Mission starten“, „↻ Neu beginnen“, „↻ Neu“) automatisch zuerst, danach die Einsatzbesprechung. Beim „Weiterspielen“ eines gespeicherten Spiels kommt er nicht noch einmal.
+- Nur Frontend: Seite neu laden genügt.
+
+### Getestet
+- Alle 184 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright, Desktop Chromium und iPhone 13 WebKit): Kampagnenkarte zeigt nur „▶ Mission starten“; Mission 1 starten → zuerst der Film (Einsatzbesprechung noch nicht sichtbar), nach dem Film die Einsatzbesprechung; keine Seitenfehler.
+
 ## 0.6.5 — 11.12.2026
 Ordner ganz aufgeräumt: nur noch, was das neue Skaldenfeld braucht.
 

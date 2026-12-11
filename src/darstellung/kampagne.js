@@ -75,8 +75,7 @@ export function zeigeKampagne(opts) {
       el("div", { class: "k-sternregel" }, "★ geschafft · ★★ ab " + m.sterne_ruhm[0] + " Ruhm · ★★★ ab " + m.sterne_ruhm[1] + " Ruhm"),
       el("div", { class: "k-knoepfe" },
         el("button", { type: "button", class: "k-knopf", onclick: () => opts.onStart(m.id, false) }, lauf ? "⏵ Weiterspielen" : "▶ Mission starten"),
-        lauf ? el("button", { type: "button", class: "k-knopf sek", onclick: () => opts.onStart(m.id, true) }, "↻ Neu beginnen") : null,
-        m.film?.length && opts.onFilm ? el("button", { type: "button", class: "k-knopf sek", onclick: () => opts.onFilm(m) }, "🎬 Film ansehen") : null));
+        lauf ? el("button", { type: "button", class: "k-knopf sek", onclick: () => opts.onStart(m.id, true) }, "↻ Neu beginnen") : null));
   }
   function zeichne() { pfad.replaceChildren(...ms.map(karteFuer)); zeichneDetails(); }
   zeichne();
