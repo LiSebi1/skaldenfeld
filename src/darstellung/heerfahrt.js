@@ -49,8 +49,10 @@ const einheitIcon = (typ) => EINHEIT_ICON[typ] || "⚔️";
 const dauer = (s) => (s < 60 ? s + " s" : Math.floor(s / 60) + " min" + (s % 60 ? " " + (s % 60) + " s" : ""));
 
 async function start() {
+  // ?karte=<id> lädt eine andere Missionskarte (nur Kleinbuchstaben/Ziffern/_), Vorgabe: espenhain_tal
+  const kartenId = (/[?&]karte=([a-z0-9_]+)/.exec(location.search) || [])[1] || "espenhain_tal";
   const [def, themen, D, E] = await Promise.all([
-    lade("src/daten/karten/espenhain_tal.json"),
+    lade("src/daten/karten/" + kartenId + ".json"),
     lade("src/daten/gebietsthemen.json"),
     lade("src/daten/gebaeude.json"),
     lade("src/daten/einheiten.json"),
