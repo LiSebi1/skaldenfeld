@@ -4,6 +4,24 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.5.12 — 11.12.2026
+Logo und App-Symbol – fürs Browser-Tab und als Web-App auf dem Startbildschirm.
+
+### Hinzugefügt
+- Logo „Glut unter dem Frost“: glühende Flamme vor einem Frostkristall im goldenen Runenring auf Nachtblau (`icons/logo.svg`, dazu `logo-maskierbar.svg` für Startbildschirme).
+- Symbole in allen Größen: Browser-Tab (SVG, 32/16 px), iPhone-Startbildschirm (`apple-touch-icon.png` 180 px), Web-App/Android (192/512 px, maskierbar 512 px).
+- Web-App-Manifest (`manifest.webmanifest`): Name „Skaldenfeld“, startet mit heerfahrt.html, Vollbild ohne Browserleiste („standalone“), Farben passend zum Spiel. Eingebunden in heerfahrt.html, index.html und welt.html.
+- Spielserver kennt den Dateityp für Manifeste (wirkt nach dem nächsten Server-Neustart; Browser lesen das Manifest auch vorher).
+
+### Bugs
+- keine
+- Nur Frontend: Seite neu laden genügt.
+
+### Getestet
+- Alle 237 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright, Desktop Chromium und iPhone 13 WebKit) auf heerfahrt.html und index.html: alle 5 Symbol-/Manifest-Links und alle Manifest-Symbole laden mit HTTP 200, Manifest gültig („Skaldenfeld → heerfahrt.html“); keine Seitenfehler. Logo in 512 px und 32 px angesehen (Flamme und Ring auch klein erkennbar).
+- Tailscale-Link erreichbar (HTTP 200) und liefert die neuen Symbole aus.
+
 ## 0.5.11 — 11.12.2026
 Beim Ausbau siehst du, was die nächste Stufe besser macht.
 
