@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.5.2 — 11.12.2026
+Armee-Marsch meidet feindliche Lager: zur Fjordküste nicht mehr quer durch den Rabenfels.
+
+### Hinzugefügt
+- Marschweg deiner Armee führt um feindliche Gebiete herum (Rabenclan-Land, Lager mit lebenden Wächtern) – außer um das Zielgebiet und das Gebiet, in dem sie gerade steht. Gibt es keinen solchen Weg, meidet sie wenigstens die Lager mit lebenden Verteidigern; erst dann nimmt sie den direkten Weg.
+
+### Bugs
+- „⚔️ Armee hinschicken“ auf die (vom Rabenclan besetzte) Fjordküste: Der kürzeste Weg führte mitten durch das Rabenlager am Rabenfels, dort blieb die Armee im Kampf hängen – es sah aus, als marschiere sie zum Rabenfels.
+- Nur Spiellogik: Seite neu laden genügt.
+
+### Getestet
+- Alle 217 Tests grün (`node tests/lauf.js`), neu: Marsch zur Fjordküste betritt den Rabenfels nicht, alle kommen an, kein Kampf unterwegs; ist der Rabenfels selbst das Ziel, geht die Armee hinein.
+- Nachgespielt (Node): Rabenclan besetzt nach ~14 min Weidegrund und Fjordküste → Armee läuft Espenwald → Kupferhang/Weidegrund → Fjordküste und besiegt die Besatzung.
+- Browser (Playwright, Desktop Chromium und iPhone 13 WebKit): Fjordküste rabisch, Klick auf „⚔️ Armee hinschicken“ → Weg Espenwald → Weidegrund → Fjordküste, nie Rabenfels; keine Seitenfehler.
+
 ## 0.5.1 — 11.12.2026
 Pause hält alles an und zeigt es an; Gegner und Frost-Wesen streifen in ihrem Gebiet umher.
 

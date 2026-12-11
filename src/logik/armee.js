@@ -165,7 +165,7 @@ export function befehlFuer(karte, z, E, themen, auswahl, ziel) {
     if (i > 0) { const ring = 1 + Math.floor((i - 1) / 6), k = (i - 1) % 6, w = (k / 6) * Math.PI * 2 + ring * 0.5; px += Math.cos(w) * ring * 0.75; py += Math.sin(w) * ring * 0.75; }
     const t = naechsteBegehbare(karte.breite, karte.hoehe, ok, px, py, 3) || { x: mx, y: my };
     u.ziel = { art: ziel.art, x: t.x, y: t.y, gid: ziel.gid };
-    u.pfad = findePfadGitter(karte.breite, karte.hoehe, ok, u, t) || [];
+    u.pfad = marschPfad(karte, z, ok, u, t, 3000) || [];
     u.pfadAlter = 0;
   });
   return auswahl.length;
@@ -193,10 +193,32 @@ function bewege(u, s, tempo) {
   return false;
 }
 
-function laufeZu(karte, themen, z, u, ziel, s, tempo) {
+// Marschweg deiner Armee: um feindliche Gebiete herum (Rabenclan-Land, Lager mit lebenden Wächtern),
+// außer dem Gebiet, in dem sie gerade steht, und dem Zielgebiet. Gibt es keinen solchen Weg, wenigstens
+// um die Lager mit lebenden Verteidigern herum (z. B. Rabenfels); erst dann den direkten.
+// (Sonst läuft die Armee z. B. auf dem Weg zur Fjordküste mitten durch das Lager am Rabenfels und bleibt dort im Kampf hängen.)
+function sichererGrund(karte, z, ok, u, ziel, streng) {
+  const B = karte.breite, gv = (x, y) => karte.gebietVon[Math.floor(y) * B + Math.floor(x)];
+  const zielGi = gv(ziel.x, ziel.y), hierGi = gv(u.x, u.y);
+  const frei = karte.gebiete.map((g, i) => i === zielGi || i === hierGi || z.besitz[g.id] === "spieler"
+    || ((!streng || z.besitz[g.id] !== "gegner") && !verteidiger(z, g.id).length));
+  return (x, y) => ok(x, y) && frei[karte.gebietVon[y * B + x]] === true;
+}
+function marschPfad(karte, z, ok, u, ziel, max) {
+  if (u.seite === "spieler") {
+    for (const streng of [true, false]) {
+      const p = findePfadGitter(karte.breite, karte.hoehe, sichererGrund(karte, z, ok, u, ziel, streng), u, ziel, max);
+      if (p) return p;
+    }
+  }
+  return findePfadGitter(karte.breite, karte.hoehe, ok, u, ziel, max);
+}
+
+function laufeZu(karte, themen, z, u, ziel, s, tempo, marsch = false) {
   u.pfadAlter += s;
   if (!u.pfad.length || u.pfadAlter >= NEU_PFAD_S) {
-    const p = findePfadGitter(karte.breite, karte.hoehe, begehbarFn(karte, themen, z), u, ziel, 1500);
+    const ok = begehbarFn(karte, themen, z);
+    const p = marsch ? marschPfad(karte, z, ok, u, ziel, 1500) : findePfadGitter(karte.breite, karte.hoehe, ok, u, ziel, 1500);
     u.pfad = p || []; u.pfadAlter = 0;
   }
   u.endpunkt = { x: ziel.x, y: ziel.y };
@@ -299,7 +321,7 @@ function schritt(karte, z, D, E, themen, s, ev) {
     if (!feind) {
       u.cd = Math.max(0, u.cd - s);
       if (u.ziel && (u.ziel.art === "gehen" || u.ziel.art === "gebiet")) {
-        if (laufeZu(karte, themen, z, u, u.ziel, s, d.tempo) || dist(u, u.ziel) < 0.05) {
+        if (laufeZu(karte, themen, z, u, u.ziel, s, d.tempo, true) || dist(u, u.ziel) < 0.05) {
           // Gebiets-Angriff endet erst, wenn dort kein Verteidiger mehr lebt
           if (!(u.ziel.art === "gebiet" && u.ziel.gid && verteidiger(z, u.ziel.gid).length)) u.ziel = null;
           u.pose = "stehen";

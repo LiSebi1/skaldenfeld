@@ -254,3 +254,19 @@ test("Jarl erscheint NEBEN dem Langhaus – nicht auf dem Lagerfeuer der Siedler
   for (const [dx, dy] of [[1, 1], [1, 0], [0, 1], [0, 0]]) wahr(!(kachel[0] === lh.x + dx && kachel[1] === lh.y + dy), "Jarl auf Feuer/Tür/Haus: " + kachel);
   wahr(Math.hypot(j.x - lh.x - 0.5, j.y - lh.y - 0.5) < 3.6, "trotzdem nahe am Langhaus");
 });
+
+test("Marschweg: Armee zur Fjordküste läuft um den Rabenfels herum, nicht durch das Rabenlager", () => {
+  const z = start();
+  const j = jarl(z);
+  for (let i = 0; i < 4; i++) einheitErzeugen(z, E, "krieger", { x: j.x, y: j.y });
+  befehl(K, z, E, T, spielerEinheiten(z).map((u) => u.id), { art: "gebiet", gid: "fjordkueste" });
+  const durch = new Set(), ev = [];
+  for (let t = 0; t < 40; t += 0.1) { ev.push(...armeeTakt(K, z, D, E, T, 0.1)); for (const u of spielerEinheiten(z)) durch.add(gebietVon(u)); }
+  wahr(!durch.has("rabenfels"), "Gebiete unterwegs: " + [...durch]);
+  wahr(spielerEinheiten(z).every((u) => gebietVon(u) === "fjordkueste"), "alle angekommen");
+  gleich(ev.filter((e) => e.art === "treffer").length, 0, "kein Kampf unterwegs");
+  // Ziel IST ein Feindgebiet: dann geht es natürlich hinein
+  befehl(K, z, E, T, [jarl(z).id], { art: "gehen", ...mitte("rabenfels") });
+  for (let t = 0; t < 20 && gebietVon(jarl(z)) !== "rabenfels"; t += 0.1) armeeTakt(K, z, D, E, T, 0.1);
+  gleich(gebietVon(jarl(z)), "rabenfels");
+});
