@@ -317,6 +317,14 @@ function fischer(s) {
   sl(pf, "#3a281a", 1.9);
   // Plattform
   box(-pa, -pb, pa, pb, zp - 1.1, zp, s ? { l: "#a5774a", r: "#7a5230", t: "#c0905a" } : HOLZ);
+  if (s >= 1) {   // Ausbau: Steg zum Ufer mit Fischkisten und Pfosten-Laternen
+    box(pa, -1.3, pa + 9, 1.3, zp - 1.1, zp, { l: "#a5774a", r: "#7a5230", t: "#c0905a" });
+    sl([[pa + 3, 1.3, -1.6, pa + 3, 1.3, zp - 1], [pa + 8.5, 1.3, -1.6, pa + 8.5, 1.3, zp - 1]], "#3a281a", 1.6);
+    box(pa + 4, -1, pa + 6.2, 1, zp, zp + 2.2, { l: "#b58650", r: "#8a6238", t: "#c79a5e" });
+    const [lx, ly] = P(pa + 8.4, -1, zp);
+    C.strokeStyle = "#3a281a"; C.lineWidth = 1; C.beginPath(); C.moveTo(lx, ly); C.lineTo(lx, ly - 8); C.stroke();
+    kreis(lx, ly - 9, 1.5, GOLD);
+  }
   // Hütte
   C.save(); C.translate(0, -zp);
   const a = [4.2, 5][s], b = [3.4, 4][s], sh = [0, 1.6][s], wh = [4, 4.6][s], rh = [4, 4.6][s];
@@ -868,7 +876,49 @@ function huette() {
 
 const ZEICHNER = { langhaus, haus, holzfaeller, jaeger, hof, fischer, steinmetz, mine, lager, kriegerhalle, getreidefarm, wachturm, schmelze, schmiede };
 
-function fertig(typ, s) { (ZEICHNER[typ] || huette)(s); }
+// ---------- Ausbau-Merkmale (gelten für alle Typen mit Steinplatte) ----------
+// Stufe 2 (bzw. bei Typen mit nur 2 Stufen der Vollausbau): niedrige Steinplatte, auf der das Gebäude steht.
+// Höchste Stufe: höhere Platte mit goldener (Rabenclan: roter) Kante und zwei Eckpfeilern mit Kappe.
+// [halbe Breite u, halbe Tiefe v, Anhebung des Gebäudes ja/nein]
+const PLATTE = {
+  langhaus: [15, 8.5, 1], haus: [10, 8.5, 1], holzfaeller: [11, 9, 1], jaeger: [11, 8.5, 1], hof: [12.5, 9.5, 1],
+  lager: [15, 10, 1], kriegerhalle: [14, 10, 1], getreidefarm: [13, 9, 1], schmiede: [12, 9.5, 1], steinmetz: [14, 9, 0],
+};
+function platte(typ, s) {
+  const pl = PLATTE[typ], max = MAXSTUFE[typ] || 3;
+  if (!pl || s < 1) return 0;
+  const voll = s >= max - 1;                 // höchste Stufe
+  const h = voll ? 2.2 : 1.3;
+  const [pa, pb] = pl;
+  box(-pa, -pb, pa, pb, 0, h, STEIN);
+  const rot = CLAN, kante = rot ? "#c8503c" : GOLD;
+  if (voll) {
+    sl([[-pa, pb, h, pa, pb, h], [pa, pb, h, pa, -pb, h]], kante, 1.1);
+  } else {
+    sl([[-pa + 2, pb, h * 0.5, pa - 2, pb, h * 0.5]], "rgba(40,36,30,0.35)", 0.6);
+  }
+  return pl[2] ? h : 0;
+}
+
+// Eckpfeiler mit Kappe vorn (nach dem Gebäude gezeichnet, damit sie davor stehen)
+function pfeiler(typ, s) {
+  const pl = PLATTE[typ], max = MAXSTUFE[typ] || 3;
+  if (!pl || s < max - 1 || s < 1) return;
+  const [pa, pb] = pl, h = 2.2;
+  const kappe = CLAN ? { l: "#c8503c", r: "#7e2a20", t: "#e07a62" } : { l: GOLD, r: "#b08a2e", t: "#f4d27a" };
+  for (const u of [-pa + 1.3, pa - 1.3]) {
+    box(u - 1, pb - 2.3, u + 1, pb - 0.3, h, h + 5, STEIN);
+    box(u - 1.25, pb - 2.55, u + 1.25, pb - 0.05, h + 5, h + 6.2, kappe);
+  }
+}
+
+function fertig(typ, s) {
+  const h = platte(typ, s);
+  if (h) { C.save(); C.translate(0, -h); }
+  (ZEICHNER[typ] || huette)(s);
+  if (h) C.restore();
+  pfeiler(typ, s);
+}
 
 // ---------- Baustelle / Ausbau ----------
 function baustelle(typ, s, p) {

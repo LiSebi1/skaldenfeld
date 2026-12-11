@@ -36,6 +36,13 @@ export const WILD = [
   { art: "wildschwein", anteil: 0.2, tempo: 1.2 },
   { art: "hirsch", anteil: 0.15, tempo: 1.6 },
 ];
+// Zahme Tiere am Viehhof (reine Anzeige): Kühe und Schafe grasen auf der Weide ums Gebäude.
+// Stufe 1: 2 Kühe + 2 Schafe, je weitere Stufe eine Kuh und ein Schaf mehr. Sie werden nie gejagt und laufen nicht weg.
+export const VIEH = {
+  kuehe: 2, schafe: 2, jeStufe: 1,
+  rMin: 1.8, rMax: 3.8,                      // Weide: Abstand zur Hofmitte (Kacheln)
+  kuh: { tempo: 0.45 }, schaf: { tempo: 0.6 },
+};
 export const ZEIT = {
   hacken: 4, fallen: 0.9, stumpf: 25, wachsen: 35, spriessen: 3,
   schuss: 1.2, pfeil: 0.45, aufheben: 0.8, rehNeu: 6, ablegen: 0.8, ruhen: 2,
@@ -68,7 +75,7 @@ export function neueBewohner(karte, themen, saat = 1, opts = {}) {
   return {
     clan,
     rng: ((clan ? saat + 7919 : saat) * 2654435761) | 0, zeit: 0, syncRest: 0, naechsteId: 1, dynVersion: 0,
-    begeh, lichtung, figuren: [], rehe: [], baeume: new Map(), feuer: [], pfeile: [], status: new Map(),
+    begeh, lichtung, figuren: [], rehe: [], vieh: [], baeume: new Map(), feuer: [], pfeile: [], status: new Map(),
     _sig: "", _orte: new Map(), _jagd: new Map(), _wald: new Set(),
   };
 }
@@ -359,6 +366,35 @@ function sync(W, karte, z, D) {
     if (b.g.typ === "jaeger" && !W._jagd.has(b.key)) W._jagd.set(b.key, { rest: 0, p: b.p });
   }
   for (const k of [...W._jagd.keys()]) if (!geb.some((b) => b.key === k && b.g.typ === "jaeger")) { W._jagd.delete(k); W.rehe = W.rehe.filter((r) => r.heim !== k || r.zustand === "tot"); }
+  viehAbgleichen(W, karte, geb);
+}
+
+// Kühe und Schafe je fertigem Viehhof: Sollzahl nach Stufe; Abriss / verlorenes Land → Tiere verschwinden.
+// Neu gebaut (Stufe 0 bzw. beim Rabenclan: Baustelle) gibt es noch keine; beim Ausbau bleibt die Herde stehen.
+function viehAbgleichen(W, karte, geb) {
+  const weide = new Map();
+  for (const b of geb) {
+    if (b.g.typ !== "hof" || b.g.abriss || !(W.clan ? !b.g.bau : b.g.stufe >= 1)) continue;
+    const st = Math.max(1, b.g.stufe || 1), mehr = (st - 1) * VIEH.jeStufe;
+    weide.set(b.key, { p: b.p, kuehe: VIEH.kuehe + mehr, schafe: VIEH.schafe + mehr });
+  }
+  if (!weide.size && !W.vieh.length) return;
+  W.vieh = W.vieh.filter((v) => weide.has(v.heim) && istEigen(W, karte, v.x, v.y));
+  for (const [key, w] of weide) {
+    const cx = w.p.x + 0.5, cy = w.p.y + 0.5;
+    for (const [art, soll] of [["kuh", w.kuehe], ["schaf", w.schafe]]) {
+      let n = W.vieh.filter((v) => v.heim === key && v.art === art).length;
+      while (n > soll) { const i = W.vieh.map((v) => v.heim === key && v.art === art).lastIndexOf(true); W.vieh.splice(i, 1); n--; }
+      while (n < soll) {
+        const k = zufallsKachel(W, karte, cx, cy, VIEH.rMin, VIEH.rMax, (x, y) => !W.lichtung.has(schluessel(x, y)));
+        if (!k) break;
+        const id = W.naechsteId++;
+        W.vieh.push({ id, art, tempo: VIEH[art].tempo, heim: key, hx: cx, hy: cy, var: id % 3, x: k.x + zwischen(W, -0.25, 0.25), y: k.y + zwischen(W, -0.25, 0.25),
+          zustand: "grasen", pose: "grasen", blick: zufall(W) < 0.5 ? "links" : "rechts", hinten: false, t: zwischen(W, 1, 10), pfad: [], endziel: null });
+        n++;
+      }
+    }
+  }
 }
 
 function unterbrechen(f) { f.drin = false; f.zustand = "neu"; f.timer = 0; f.dann = null; f.weiter = null; f.danach = null; f.pfad = []; f.endziel = null; f.zzz = false; }
@@ -445,6 +481,20 @@ function schritt(W, karte, z, D, s) {
       }
     } else if (r.zustand === "laufen") {
       if (bewege(r, s, r.tempo || REH_TEMPO)) { r.zustand = "grasen"; r.pose = "grasen"; r.t = zwischen(W, 3, 9); }
+    }
+  }
+  // zahmes Vieh: grasen, ab und zu ein paar Schritte weiterziehen (bleibt auf der Weide am Hof)
+  for (const v of W.vieh) {
+    if (v.zustand === "grasen") {
+      v.t -= s;
+      if (v.t <= 0) {
+        const k = zufallsKachel(W, karte, v.hx, v.hy, VIEH.rMin, VIEH.rMax, (x, y) => !W.lichtung.has(schluessel(x, y)));
+        const pfad = k && findePfad(W, karte, v, k, 300);
+        if (pfad) { v.pfad = pfad; v.endziel = k; v.zustand = "laufen"; v.pose = "laufen"; } else v.t = 3;
+      }
+    } else if (bewege(v, s, v.tempo)) {
+      v.zustand = "grasen"; v.t = zwischen(W, 6, 16);
+      v.pose = zufall(W) < 0.75 ? "grasen" : "stehen";
     }
   }
   // Pfeile
