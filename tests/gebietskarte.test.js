@@ -86,7 +86,7 @@ test("Bauplätze: richtige Anzahl, im eigenen Gebiet, nicht am Rand, bebaubar, o
       gleich(p.nr, i);
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) gleich(KARTE.gebietVon[I(KARTE, p.x + dx, p.y + dy)], g.index, g.id + " Platz " + i + " am Rand");
       wahr(THEMEN.boeden[bodenBei(KARTE, p.x, p.y)].bebaubar, g.id + " Platz " + i + " nicht bebaubar");
-      wahr(!dekoAuf.has(p.x + "," + p.y), g.id + " Deko auf Bauplatz");
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) wahr(!dekoAuf.has((p.x + dx) + "," + (p.y + dy)), g.id + " Deko in der Lichtung um Platz " + i);
     });
     for (let i = 0; i < g.bauplaetze.length; i++) for (let j = i + 1; j < g.bauplaetze.length; j++) {
       const a = g.bauplaetze[i], b = g.bauplaetze[j];
@@ -127,7 +127,7 @@ test("Iso-Projektion: kachelAus ist die Umkehrung von iso, Rahmen umfasst alle E
 test("Zustand: Start-Besitz aus den Daten, Bauplätze leer, Erkundung = eigene + Nachbarn", () => {
   const z = startZustand(KARTE);
   gleich(z.besitz.espenwald, "spieler"); gleich(z.besitz.rabenfels, "gegner"); gleich(z.besitz.glutspalte, "gesperrt");
-  gleich(bauplaetzeFrei(z, "espenwald"), 4);
+  gleich(bauplaetzeFrei(z, "espenwald"), 5);
   const e = erkundet(KARTE, z);
   gleich([...e].sort(), ["espenwald", ...gebietNachId(KARTE, "espenwald").nachbarn].sort());
   gleich(sichtbarkeit(KARTE, z, "espenwald"), "eigen");
@@ -153,8 +153,10 @@ test("Fehlerhafte Kartendaten werden klar gemeldet", () => {
 });
 
 test("Erzeugung ist schnell genug für schwache Geräte (< 150 ms hier)", () => {
-  const t0 = performance.now(); erzeugeKarte(DEF, THEMEN); const ms = performance.now() - t0;
+  // eigene Uhr: spielwelt.test.js ersetzt globalThis.performance durch eine Attrappe
+  const t0 = process.hrtime.bigint(); erzeugeKarte(DEF, THEMEN); const ms = Number(process.hrtime.bigint() - t0) / 1e6;
   wahr(ms < 150, "dauerte " + ms.toFixed(1) + " ms");
+  console.log("      (Karte erzeugt in " + ms.toFixed(1) + " ms)");
 });
 
 console.log("Zoom-Kamera:");

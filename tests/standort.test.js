@@ -1,0 +1,108 @@
+import { readFileSync } from "node:fs";
+import { test, gleich, wahr } from "./pruef.js";
+import { erzeugeKarte, gebietNachId, BODEN } from "../src/logik/gebietskarte.js";
+import { neueWirtschaft, baue } from "../src/logik/wirtschaft.js";
+import { eignung, besterPlatz, standortTipp, standortBonus, nutzungsVorschlaege, platzKurzinfo } from "../src/logik/standort.js";
+
+const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
+const M = lies("../src/daten/karten/espenhain_tal.json");
+const T = lies("../src/daten/gebietsthemen.json");
+const D = lies("../src/daten/gebaeude.json");
+const K = erzeugeKarte(M, T);
+
+console.log("Vorkommen & Standort-Vorschlag:");
+
+test("Jedes Gebiet mit Stein/Erz zeigt sichtbare Vorkommen (Felsgruppen/Erzbrocken)", () => {
+  const ERZ = { kupfererz: "kupfer", zinnerz: "zinn", eisenerz: "eisen", gluterz: "glut" };
+  for (const g of K.gebiete) {
+    for (const [id, menge] of Object.entries(g.ressourcen)) {
+      if (id !== "stein" && !ERZ[id]) continue;
+      const vk = g.vorkommen.filter((v) => v.rohstoff === id);
+      wahr(vk.length >= 1, g.id + ": kein Vorkommen für " + id);
+      gleich(vk.length, menge >= 250 ? 2 : 1, g.id + " " + id + " Gruppenzahl");
+      const teile = K.deko.filter((d) => d.vorkommen === id && K.gebietVon[d.y * K.breite + d.x] === g.index);
+      wahr(teile.length >= 3 * vk.length, g.id + ": zu wenige sichtbare Brocken für " + id + ": " + teile.length);
+      for (const d of teile) {
+        if (ERZ[id]) { gleich(d.art, "erz"); gleich(d.erz, ERZ[id]); }
+        else gleich(d.art, "felsen");
+      }
+    }
+  }
+  // Startgebiet hat 90 Stein → auch dort liegen Findlinge
+  wahr(gebietNachId(K, "espenwald").vorkommen.some((v) => v.rohstoff === "stein"));
+});
+
+test("Vorkommen liegen nicht auf Bauplätzen/Lichtungen und nicht im Wasser", () => {
+  for (const g of K.gebiete) for (const p of g.bauplaetze) for (const d of K.deko.filter((q) => q.vorkommen)) {
+    wahr(Math.max(Math.abs(d.x - p.x), Math.abs(d.y - p.y)) >= 2, g.id + ": Vorkommen zu nah am Bauplatz");
+  }
+  for (const d of K.deko.filter((q) => q.vorkommen)) wahr(BODEN[K.boden[d.y * K.breite + d.x]] !== "wasser");
+});
+
+test("Steinbruch: der Bauplatz am nächsten zum Stein wird vorgeschlagen", () => {
+  const g = gebietNachId(K, "espenwald"), v = g.vorkommen.find((q) => q.rohstoff === "stein");
+  const z = neueWirtschaft(K, M, D);
+  const best = besterPlatz(K, z, "espenwald", "steinmetz");
+  const dist = (nr) => Math.hypot(g.bauplaetze[nr].x - v.x, g.bauplaetze[nr].y - v.y);
+  for (let nr = 1; nr < g.bauplaetze.length; nr++) wahr(dist(best.nr) <= dist(nr) + 1e-9, "Platz " + best.nr + " ist nicht der nächste");
+  wahr(best.nr !== 0, "Platz 0 (Langhaus) ist belegt und darf nicht vorgeschlagen werden");
+  wahr(/Stein \d+ Felder entfernt/.test(best.grund), best.grund);
+  gleich(eignung(K, "weidegrund", 0, "steinmetz").grund, "Kein Stein in diesem Gebiet");
+});
+
+test("Holzfäller/Jäger: mehr Bäume = besserer Platz; Fischer nur am Wasser gut", () => {
+  const z = neueWirtschaft(K, M, D);
+  const g = gebietNachId(K, "espenwald");
+  const werte = g.bauplaetze.map((_, nr) => eignung(K, "espenwald", nr, "holzfaeller"));
+  const best = besterPlatz(K, z, "espenwald", "holzfaeller");
+  for (let nr = 1; nr < werte.length; nr++) wahr(werte[best.nr].anzahl >= werte[nr].anzahl);
+  wahr(werte[best.nr].anzahl > 0, "im Wald stehen Bäume");
+  const fj = gebietNachId(K, "fjordkueste");
+  const fisch = fj.bauplaetze.map((_, nr) => eignung(K, "fjordkueste", nr, "fischer").anzahl);
+  wahr(Math.max(...fisch) > 0, "an der Fjordküste gibt es Wasser in der Nähe: " + fisch);
+  gleich(eignung(K, "espenwald", 1, "haus"), null, "Wohnhaus: Ort egal");
+});
+
+test("Tipp: sagt „passt besser“ mit Nummer, wenn ein anderer Platz deutlich besser ist", () => {
+  const z = neueWirtschaft(K, M, D);
+  const g = gebietNachId(K, "espenwald");
+  const best = besterPlatz(K, z, "espenwald", "steinmetz");
+  const tBest = standortTipp(K, z, "espenwald", best.nr, "steinmetz");
+  wahr(tBest.art !== "besser", "am besten Platz kein Verweis: " + JSON.stringify(tBest));
+  let schlechtester = null;
+  for (let nr = 1; nr < g.bauplaetze.length; nr++) { const e = eignung(K, "espenwald", nr, "steinmetz"); if (!schlechtester || e.wert < schlechtester.wert) schlechtester = { nr, ...e }; }
+  const t = standortTipp(K, z, "espenwald", schlechtester.nr, "steinmetz");
+  if (standortBonus(best.wert) > standortBonus(schlechtester.wert)) {
+    gleich(t.art, "besser"); gleich(t.besserNr, best.nr);
+    wahr(t.text.includes("Bauplatz " + (best.nr + 1) + " passt besser"), t.text);
+  }
+  gleich(standortTipp(K, z, "espenwald", 1, "lager"), null);
+});
+
+test("Bauplatz-Kurzinfo: Symbol je Bonus, ⓘ-Hinweis auf ein Gebäude mit mehr Bonus", () => {
+  const z = neueWirtschaft(K, M, D);
+  // Freier Platz: Vorschläge sortiert, nur Erlaubtes (keine Mine: gesperrt; kein Hof: falsches Thema)
+  const v = nutzungsVorschlaege(K, z, D, "espenwald", 3);
+  wahr(v.length >= 3, "Vorschläge: " + v.map((x) => x.typ));
+  for (let i = 1; i < v.length; i++) wahr(v[i - 1].bonus >= v[i].bonus);
+  wahr(!v.some((x) => x.typ === "mine" || x.typ === "hof" || x.typ === "fischer"), "nur Erlaubtes: " + v.map((x) => x.typ));
+  const frei = platzKurzinfo(K, z, D, "espenwald", 3);
+  gleich(frei.symbol, null); gleich(frei.besser.typ, v[0].typ);
+  // Gebaut an schlechtem Ort: ○ und Hinweis auf Besseres
+  z.lager.holz = 100;
+  let schlecht = null;
+  for (let nr = 1; nr < 5; nr++) if (bonusFuerTest(nr) === 0) { schlecht = nr; break; }
+  function bonusFuerTest(nr) { return nutzungsVorschlaege(K, z, D, "espenwald", nr).find((x) => x.typ === "steinmetz").bonus; }
+  wahr(schlecht != null, "es gibt einen Platz ohne Steinbruch-Bonus");
+  wahr(baue(K, z, D, "espenwald", schlecht, "steinmetz", T).ok);
+  const k = platzKurzinfo(K, z, D, "espenwald", schlecht);
+  gleich(k.symbol, "○");
+  wahr(k.besser && k.besser.bonus > 0 && k.besser.typ !== "steinmetz", "Hinweis auf Besseres: " + JSON.stringify(k.besser));
+  // am besten Steinbruch-Platz: ⭐
+  const best = besterPlatz(K, z, "espenwald", "steinmetz");
+  z.lager.holz = 100; wahr(baue(K, z, D, "espenwald", best.nr, "steinmetz", T).ok);
+  gleich(platzKurzinfo(K, z, D, "espenwald", best.nr).symbol, "⭐");
+  // Langhaus: kein Standort-Symbol (produziert nichts)
+  gleich(platzKurzinfo(K, z, D, "espenwald", 0).symbol, null);
+  gleich(platzKurzinfo(K, z, D, "espenwald", 0).besser, null, "Langhaus: kein Umbau-Hinweis");
+});

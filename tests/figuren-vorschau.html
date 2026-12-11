@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Figuren-Vorschau</title>
+<style>
+  body { margin: 0; background: #1a1410; color: #e8dcc0; font: 14px sans-serif; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<script type="module">
+// Vorschau der Figurengrafik: Zoom 4 (Raster) und Zoom 1,5 (Streifen), animiert.
+try {
+  const { zeichneSiedler, zeichneReh, zeichneFeuer, zeichneBaum, zeichnePfeil, zeichneTier, zeichneZzz, zeichneStatusBlase, zeichnePlatzAbzeichen } = await import("../src/darstellung/figurengrafik.js");
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = 1300, H = 2110;
+  const cv = document.getElementById("cv");
+  cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px";
+  const ctx = cv.getContext("2d");
+  const HW = 16, HH = 8;
+
+  function gras(z, cx, cy) { // eine Gras-Raute (2x2-Kacheln groß), in Bildschirmpixeln
+    const a = HW * z * 1.6, b = HH * z * 1.6;
+    ctx.fillStyle = "#648e48"; ctx.beginPath(); ctx.moveTo(cx, cy - b); ctx.lineTo(cx + a, cy); ctx.lineTo(cx, cy + b); ctx.lineTo(cx - a, cy); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(30,70,30,0.35)"; ctx.lineWidth = 1; ctx.stroke();
+  }
+  function beschrifte(s, x, y) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = "#e8dcc0"; ctx.font = "12px sans-serif"; ctx.fillText(s, x, y); }
+
+  // Elemente: [Beschriftung, Funktion(t)]
+  const sied = (pose, kleid, werkzeug, extra = {}) => (t) => ({ f: zeichneSiedler, o: { pose, kleid, werkzeug, t, blick: "rechts", ...extra } });
+  const reihe1 = [
+    ["stehen", sied("stehen", 0, null)], ["gehen", sied("gehen", 1, null)], ["gehen hinten", sied("gehen", 2, null, { hinten: true })],
+    ["sitzen", sied("sitzen", 3, null)], ["hacken", sied("hacken", 4, "axt")], ["schiessen", sied("schiessen", 5, "bogen")],
+    ["arbeiten", sied("arbeiten", 6, "hacke")], ["angeln", sied("angeln", 7, "angel")], ["bauen", sied("bauen", 0, "hammer")],
+  ];
+  const reihe2 = [
+    ["Spitzhacke", sied("arbeiten", 1, "spitzhacke")], ["links gehen", sied("gehen", 2, null, { blick: "links" })],
+    ["holz", sied("gehen", 3, null, { traegt: "holz" })], ["stein", sied("gehen", 4, null, { traegt: "stein" })],
+    ["fleisch", sied("gehen", 5, null, { traegt: "fleisch" })], ["fisch", sied("gehen", 6, null, { traegt: "fisch" })],
+    ["erz", sied("gehen", 7, null, { traegt: "erz" })], ["Axt tragen", sied("gehen", 0, "axt")], ["Bogen tragen", sied("stehen", 1, "bogen")],
+  ];
+  const reh = (pose, extra = {}) => (t) => ({ f: zeichneReh, o: { pose, t, blick: "rechts", ...extra } });
+  const baum = (art, zustand, p, extra = {}) => (t) => ({ f: zeichneBaum, o: { art, zustand, p, ...extra } });
+  const reihe3 = [
+    ["Reh grasen", reh("grasen")], ["Reh stehen", reh("stehen")], ["Reh laufen", reh("laufen")], ["Reh tot", reh("tot")],
+    ["Hirsch", reh("stehen", { geweih: true, blick: "links" })],
+    ["Feuer klein", (t) => ({ f: zeichneFeuer, o: { t } })], ["Feuer gross", (t) => ({ f: zeichneFeuer, o: { t, gross: true } })],
+    ["Pfeil", (t) => ({ f: (c, x, y, o) => zeichnePfeil(c, x - 30, y, x + 30, y - 4, ((t / 1500) % 1)), o: {} })],
+    ["Setzling", baum("baum", "jung", 0.05)],
+  ];
+  const reihe4 = [
+    ["Laubbaum steht", baum("baum", "steht", 0, { variante: 0.5, variante2: 0.2 })], ["faellt 0.3", baum("baum", "faellt", 0.3)], ["faellt 0.7", baum("baum", "faellt", 0.7)],
+    ["faellt 1", baum("baum", "faellt", 1)], ["Stumpf", baum("baum", "stumpf", 0)], ["jung 0", baum("baum", "jung", 0)],
+    ["jung 0.5", baum("baum", "jung", 0.5)], ["jung 1", baum("baum", "jung", 1)],
+  ];
+  const reihe5 = [
+    ["Tanne steht", baum("tanne", "steht", 0, { variante2: 0.8 })], ["faellt 0.3", baum("tanne", "faellt", 0.3)], ["faellt 0.7", baum("tanne", "faellt", 0.7)],
+    ["faellt 1", baum("tanne", "faellt", 1)], ["Stumpf", baum("tanne", "stumpf", 0)], ["jung 0", baum("tanne", "jung", 0)],
+    ["jung 0.5", baum("tanne", "jung", 0.5)], ["jung 1", baum("tanne", "jung", 1)],
+  ];
+
+  const tier = (art, pose, blick = "rechts") => (t) => ({ f: zeichneTier, o: { art, pose, t, blick } });
+  const reihe6 = [
+    ["Hase grasen", tier("hase", "grasen")], ["Hase stehen", tier("hase", "stehen")], ["Hase laufen", tier("hase", "laufen")], ["Hase tot", tier("hase", "tot")],
+    ["Hase links", tier("hase", "laufen", "links")], ["Hirsch stehen", tier("hirsch", "stehen")], ["Hirsch laufen", tier("hirsch", "laufen")],
+    ["Hirsch grasen", tier("hirsch", "grasen", "links")], ["Hirsch tot", tier("hirsch", "tot")],
+  ];
+  const reihe7 = [
+    ["Schwein grasen", tier("wildschwein", "grasen")], ["Schwein stehen", tier("wildschwein", "stehen")], ["Schwein laufen", tier("wildschwein", "laufen")],
+    ["Schwein tot", tier("wildschwein", "tot")],     ["Siedler + zzz", (t) => ({ f: (c, x, y, o) => { zeichneSiedler(c, x, y, { pose: "sitzen", kleid: 2, t, blick: "rechts" }); zeichneZzz(c, x, y - 12, t); }, o: {} })],
+    ["Blase voll", (t) => ({ f: (c, x, y, o) => zeichneStatusBlase(c, x, y - 4, o), o: { art: "voll", t } })],
+    ["Blase leer", (t) => ({ f: (c, x, y, o) => zeichneStatusBlase(c, x, y - 4, o), o: { art: "leer", t } })],
+    ["Abzeichen +1", (t) => ({ f: (c, x, y, o) => zeichnePlatzAbzeichen(c, x, y - 10, o), o: { frei: 1 } })],
+    ["Blase erschoepft", (t) => ({ f: (c, x, y, o) => zeichneStatusBlase(c, x, y - 4, o), o: { art: "erschoepft", t } })],
+  ];
+
+  function zeichneReihe(reihe, z, y0, zelle, t, nr) {
+    for (let i = 0; i < reihe.length; i++) {
+      const cx = 20 + zelle / 2 + i * zelle, cy = y0;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (z >= 3) gras(z, cx, cy);
+      else gras(z, cx, cy);
+      const e = reihe[i][1](t + i * 137);
+      ctx.setTransform(z * dpr, 0, 0, z * dpr, cx * dpr, cy * dpr);
+      e.f(ctx, 0, 0, e.o);
+      beschrifte(reihe[i][0], cx - zelle / 2 + 4, cy + (z >= 3 ? 82 : 40));
+    }
+  }
+
+  function bild(ms) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = "#1a1410"; ctx.fillRect(0, 0, cv.width, cv.height);
+    zeichneReihe(reihe1, 4, 130, 140, ms);
+    zeichneReihe(reihe2, 4, 330, 140, ms);
+    zeichneReihe(reihe3, 4, 530, 140, ms);
+    zeichneReihe(reihe4, 4, 780, 150, ms);
+    zeichneReihe(reihe5, 4, 1000, 150, ms);
+    zeichneReihe(reihe6, 4, 1210, 140, ms);
+    zeichneReihe(reihe7, 4, 1420, 140, ms);
+    // Zoom 1,5: alle Reihen dicht
+    zeichneReihe(reihe1, 1.5, 1650, 70, ms);
+    zeichneReihe(reihe2, 1.5, 1730, 70, ms);
+    zeichneReihe(reihe3, 1.5, 1810, 70, ms);
+    zeichneReihe(reihe6.concat(reihe7), 1.5, 1910, 70, ms);
+    zeichneReihe(reihe4.concat(reihe5), 1.5, 2010, 70, ms);
+    // Zoom 1 zum Vergleich mit der Karte
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  let t0 = performance.now();
+  window.__setzeZeit = (ms) => { t0 = performance.now() - ms; };
+  window.__halte = false;
+  function lauf() { if (!window.__halte) bild(performance.now() - t0); requestAnimationFrame(lauf); }
+  bild(0);
+  requestAnimationFrame(lauf);
+  document.body.dataset.status = "bereit";
+} catch (e) {
+  document.body.dataset.status = "fehler: " + e.message;
+  document.body.textContent = "fehler: " + e.message;
+}
+</script>
+</body>
+</html>

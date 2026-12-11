@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gebäude-Vorschau</title>
+<style>
+  body { margin: 0; background: #1a1410; color: #e8dcc0; font: 14px sans-serif; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<script type="module">
+// Vorschau aller Gebäude: Raster Typ × (Stufe 1..n, Baustelle 0.3, Ausbau 0.8) bei Zoom 3, dazu ein Streifen bei Zoom 1.
+try {
+  const { GEBAEUDE_TYPEN, zeichneGebaeude } = await import("../src/darstellung/gebaeudegrafik.js");
+  const STUFEN = { langhaus: 3, haus: 3, holzfaeller: 3, jaeger: 2, hof: 3, fischer: 2, steinmetz: 3, mine: 2, lager: 3 };
+  const HW = 16, HH = 8;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const ZELLE = 210, KOPF = 130, ZOOM = 3, SPALTEN = 5;
+  const reihenH = GEBAEUDE_TYPEN.length * ZELLE;
+  const streifenY = 40 + reihenH + 20;
+  const W = KOPF + SPALTEN * ZELLE, H = streifenY + 150;
+  const cv = document.getElementById("cv");
+  cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px";
+  const ctx = cv.getContext("2d");
+  ctx.fillStyle = "#1a1410"; ctx.fillRect(0, 0, cv.width, cv.height);
+
+  // Gras-Raute + Bauplatz-Fundament (wie _bauplatz im Renderer)
+  function boden(cx, cy) {
+    const raute = (f) => { ctx.beginPath(); ctx.moveTo(cx, cy - HH * f); ctx.lineTo(cx + HW * f, cy); ctx.lineTo(cx, cy + HH * f); ctx.lineTo(cx - HW * f, cy); ctx.closePath(); };
+    raute(2.6); ctx.fillStyle = "#648e48"; ctx.fill();
+    ctx.strokeStyle = "rgba(30,70,30,0.4)"; ctx.lineWidth = 1;
+    for (const [dx, dy] of [[-30, 2], [24, -4], [-12, 14], [34, 10], [-34, -6], [8, -14]]) { ctx.beginPath(); ctx.moveTo(cx + dx - 1.5, cy + dy); ctx.lineTo(cx + dx - 2.5, cy + dy - 3); ctx.moveTo(cx + dx, cy + dy); ctx.lineTo(cx + dx, cy + dy - 4); ctx.moveTo(cx + dx + 1.5, cy + dy); ctx.lineTo(cx + dx + 2.5, cy + dy - 3); ctx.stroke(); }
+    raute(0.84); ctx.fillStyle = "rgba(95,88,78,0.82)"; ctx.fill();
+    ctx.strokeStyle = "rgba(20,16,12,0.9)"; ctx.lineWidth = 1.4; ctx.stroke();
+    raute(0.58); ctx.fillStyle = "rgba(168,158,140,0.95)"; ctx.fill();
+    ctx.strokeStyle = "rgba(40,32,24,0.7)"; ctx.lineWidth = 0.9; ctx.stroke();
+  }
+
+  function zelle(typ, stufe, bau, x, y, z, aktiv) {
+    ctx.save();
+    ctx.setTransform(z * dpr, 0, 0, z * dpr, x * dpr, y * dpr);
+    boden(0, 0);
+    zeichneGebaeude(ctx, typ, stufe, 0, 0, { bau, t: 1234, aktiv });
+    ctx.restore();
+  }
+  function text(s, x, y, groesse = 14, farbe = "#e8dcc0") {
+    ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.font = `700 ${groesse}px sans-serif`; ctx.fillStyle = farbe; ctx.textAlign = "center"; ctx.fillText(s, x, y); ctx.restore();
+  }
+
+  text("Gebäude (Zoom 3): Stufen fertig | Bau 0.3 (Stufe 1) | Ausbau 0.8 (Stufe 2)", W / 2, 24, 15, "#e6bc52");
+  GEBAEUDE_TYPEN.forEach((typ, r) => {
+    const y0 = 40 + r * ZELLE;
+    ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.font = "800 16px sans-serif"; ctx.fillStyle = "#e6bc52"; ctx.textAlign = "left"; ctx.fillText(typ, 12, y0 + ZELLE * 0.6); ctx.restore();
+    for (let c = 0; c < SPALTEN; c++) {
+      const x = KOPF + c * ZELLE + ZELLE / 2, y = y0 + ZELLE * 0.72;
+      if (c < 3) {
+        if (c + 1 > STUFEN[typ]) { text("–", x, y - 30, 20, "#555"); continue; }
+        zelle(typ, c + 1, null, x, y, ZOOM, c >= 1);
+        text(`${typ} · Stufe ${c + 1}`, x, y0 + ZELLE - 6, 12);
+      } else if (c === 3) {
+        zelle(typ, 1, 0.3, x, y, ZOOM, false);
+        text(`${typ} · Bau 0.3`, x, y0 + ZELLE - 6, 12);
+      } else {
+        zelle(typ, 2, 0.8, x, y, ZOOM, false);
+        text(`${typ} · Ausbau 0.8`, x, y0 + ZELLE - 6, 12);
+      }
+    }
+  });
+
+  // Streifen bei Zoom 1: alle Typen, Stufe 1 bis max, in Übersichtsgröße
+  text("Zoom 1 (Übersichtsgröße)", W / 2, streifenY - 4, 13, "#e6bc52");
+  let sx = 28;
+  for (const typ of GEBAEUDE_TYPEN) {
+    for (let st = 1; st <= STUFEN[typ]; st++) {
+      if (sx > W - 20) break;
+      zelle(typ, st, null, sx, streifenY + 80, 1, true);
+      sx += 44;
+    }
+    sx += 6;
+  }
+  document.body.dataset.status = "bereit";
+} catch (e) {
+  document.body.dataset.status = "fehler: " + (e && e.message || e);
+  console.error(e);
+}
+</script>
+</body>
+</html>

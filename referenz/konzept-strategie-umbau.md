@@ -187,6 +187,8 @@ meist **ohne Code-Änderung** als neue Mission/Heerfahrt umsetzen.
 | 6 | **Server, Kauf, Premium** | Konten am Server, Einmalkauf, Abo, Standard/Erweitert-Varianten |
 | 7 | **Asynchroner Mehrspieler** | Festungs-Schnappschuss, KI-Verteidigung, Rangliste, Nachrechnen |
 
+Stand 11.12.2026: Etappe 0 und 1 fertig und gesichert, Etappe 2 fertig (Prüfung läuft).
+
 Etappe 5 kann vorgezogen werden, sobald Tester die neue Version spielen.
 
 ## 9. Entschieden am 11.12.2026 (Nachtrag)
@@ -218,3 +220,16 @@ Etappe 5 kann vorgezogen werden, sobald Tester die neue Version spielen.
 ## 10. Offene Punkte
 
 - Preise (Einmalkauf, Abo) und Zahlungsanbieter.
+
+## 11. Umgesetzt in Etappe 2 (Stand 11.12.2026)
+
+- **Wirtschaft:** 9 Gebäude (Langhaus, Wohnhaus, Holzfällerhütte, Jagdhütte, Bauernhof, Fischerhütte, Steinbruch, Mine, Lagerhaus) mit bis zu 3 Stufen. Daten in `src/daten/gebaeude.json`, Logik in `src/logik/wirtschaft.js`.
+- **Freischaltung:** Die Mission legt fest, welche Gebäude bis zu welcher Stufe erlaubt sind (`freigeschaltet` in der Missionskarte). Stufe 2 und 3 kosten Stein.
+- **Rohstoffe:** Rohstoff-Gebäude nur dort, wo der Rohstoff im Gebiet vorkommt. Holz, Wild und Fisch wachsen nach, Stein und Erz nicht.
+- **Lager je Ware:** Das Lager gilt JE WARE (z. B. 100 = bis 100 Holz UND 100 Stein). Grund: Mit einem gemeinsamen Lager hat Stein das Holz verdrängt – Sackgasse, in der Simulation gefunden.
+- **Nahrung:** Jeder Siedler isst. Ohne Nahrung gibt es Hunger, die Produktion sinkt auf die Hälfte. Neue Siedler kommen alle 30 s, wenn ein Wohnplatz frei und Nahrung da ist.
+- **Gebietsbesitz:** Neutrale Gebiete können mit Gütern „besetzt“ werden (💰). Wächter- und Feindgebiete nur durch Angriff (⚔️, Etappe 3). Story-Gebiete sind gesperrt (🔒). Eigene Gebiete sind mit 👑 markiert.
+- **Karte:** Zeigt je Gebiet Abzeichen, „Bauplätze belegt/gesamt“ (voll = rot) und Rohstoff-Symbole.
+- **Sichtbare Bewohner:** Begleit-Simulation in `src/logik/bewohner.js`, verändert die Wirtschaft nicht. Untätige sitzen am Lagerfeuer bzw. an der Feuerstelle ihres Hauses, Bauhelfer an Baustellen. Holzfäller fällen Bäume (Stumpf, Nachwachsen, neue Bäume sprießen). Jäger schießen Rehe und tragen Fleisch heim. Lasten werden zur Hütte getragen.
+- **Spielstand und Tempo:** Der Spielstand wird automatisch im Browser gespeichert. Tempo: ⏸ / 1× / 2× / 4×.
+- **Offen / Nächstes:** Etappe 3 mit Einheiten und Echtzeitkampf (Jarl, Krieger, Erobern von ⚔️-Gebieten). Bessere Erz-Symbole, denn Kupfer, Zinn und Eisen sind derzeit nur farbige Punkte.

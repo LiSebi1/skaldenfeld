@@ -1,7 +1,12 @@
-// Einstieg der Heerfahrt-Vorschau (Etappe 1): Daten laden, Karte erzeugen, Ansicht + Info-Fenster bauen.
+// Einstieg der Heerfahrt (Etappe 2 – Wirtschaft): Daten laden, Spielstand, Spielschleife,
+// Ressourcenleiste, Info-Fenster (Gebiet / Bau-Menü / Gebäude), Meldungen.
+// Die Spielregeln stehen in ../logik/wirtschaft.js – hier ist nur die Oberfläche.
 
-import { erzeugeKarte, startZustand, grenztAnEigenes, bauplaetzeFrei } from "../logik/gebietskarte.js";
-import { GebietskarteAnsicht } from "./gebietskarte.js";
+import { erzeugeKarte, grenztAnEigenes, bauplaetzeFrei } from "../logik/gebietskarte.js";
+import * as W from "../logik/wirtschaft.js";
+import { neueBewohner, bewohnerTakt } from "../logik/bewohner.js";
+import { GebietskarteAnsicht, gebietsArt } from "./gebietskarte.js";
+import { standortTipp, platzKurzinfo } from "../logik/standort.js";
 
 function fehler(text) {
   if (window.__heerfahrtFehler) window.__heerfahrtFehler(text);
@@ -18,11 +23,14 @@ async function lade(url) {
 function el(tag, attr, ...kinder) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attr || {})) {
-    if (k === "class") e.className = v; else if (k === "onclick") e.onclick = v; else e.setAttribute(k, v);
+    if (v === false || v == null) continue;
+    if (k === "class") e.className = v; else if (k === "onclick") e.onclick = v; else if (k === "disabled") e.disabled = true; else e.setAttribute(k, v === true ? "" : v);
   }
   for (const k of kinder.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
   return e;
 }
+// Dynamischer Teil: wird beim Live-Aktualisieren gezielt überschrieben, ohne das Fenster neu aufzubauen.
+const dyn = (tag, attr, ...kinder) => el(tag, { ...attr, "data-dyn": "" }, ...kinder);
 
 const GEGNER_NAMEN = { frostkriecher: "Frostkriecher", hoehlenwicht: "Höhlenwicht", fjordbestie: "Fjordbestie", jarl: "Jarl" };
 const gegnerName = (id) => GEGNER_NAMEN[id] || (id.charAt(0).toUpperCase() + id.slice(1));
@@ -32,18 +40,29 @@ function gegnerListe(liste) {
   return [...z].map(([id, n]) => (n > 1 ? n + "× " : "") + gegnerName(id)).join(", ");
 }
 const zahl = (n) => Number(n).toLocaleString("de-DE");
+const eine = (n) => (Math.round(n * 10) / 10).toLocaleString("de-DE");
+const dauer = (s) => (s < 60 ? s + " s" : Math.floor(s / 60) + " min" + (s % 60 ? " " + (s % 60) + " s" : ""));
 
 async function start() {
-  const [def, themen] = await Promise.all([
+  const [def, themen, D] = await Promise.all([
     lade("src/daten/karten/espenhain_tal.json"),
     lade("src/daten/gebietsthemen.json"),
+    lade("src/daten/gebaeude.json"),
   ]);
   const karte = erzeugeKarte(def, themen);
-  let zustand = startZustand(karte);
+  const SPEICHER = "skaldenfeld-heerfahrt-" + karte.id;
+  const neuerStand = () => W.neueWirtschaft(karte, def, D);
+  const ladeStand = () => { try { const t = localStorage.getItem(SPEICHER); return t ? W.laden(t, karte) : null; } catch (_) { return null; } };
+  const speichere = () => { try { localStorage.setItem(SPEICHER, W.speichern(zustand)); } catch (_) { /* privater Modus o. ä. */ } };
+  let zustand = ladeStand() || neuerStand();
+  // Sichtbare Bewohner: nur Darstellung, wird NICHT gespeichert (Figuren starten nach dem Laden an ihren Häusern)
+  let bew = neueBewohner(karte, themen, karte.saat);
+
   const info = document.getElementById("info");
   document.getElementById("missionsname").textContent = karte.name;
 
   const res = (id) => themen.ressourcen?.[id] || { name: id, icon: "▫️" };
+  const typDef = (typ) => D.gebaeude[typ];
   const besitzText = (g) => {
     const b = zustand.besitz[g.id];
     if (b === "spieler") return ["Dein Gebiet", "spieler"];
@@ -51,11 +70,147 @@ async function start() {
     if (b === "gesperrt") return ["Versiegelt", "gesperrt"];
     return ["Neutral", "neutral"];
   };
+
+  // ---------- Meldungen ----------
+  const toastBox = document.getElementById("toasts");
+  function toast(text, warn) {
+    for (const t of toastBox.children) if (t.textContent === text) return;
+    while (toastBox.children.length >= 3) toastBox.firstChild.remove();
+    const t = el("div", { class: "toast" + (warn ? " warn" : ""), role: "status" }, text);
+    toastBox.append(t);
+    setTimeout(() => t.remove(), 2800);
+  }
+
+  // ---------- Ereignisse erkennen (für Meldungen) ----------
+  let merk = null;
+  const voll = (id) => W.istBegrenzt(D, id) && W.lagerKapazitaet(zustand, D) > 0 && (zustand.lager[id] || 0) > 0 && W.lagerVoll(zustand, D, id);
+  function merkeAlles() {
+    merk = { siedler: zustand.siedler, hunger: !!zustand.hunger, bau: new Map(), voll: new Set() };
+    for (const { gid, nr, g } of W.alleGebaeude(zustand)) merk.bau.set(gid + ":" + nr, { bau: !!g.bau, abriss: !!g.abriss, name: typDef(g.typ).name });
+    for (const id of Object.keys(zustand.lager)) if (voll(id)) merk.voll.add(id);
+  }
+  function ereignisse() {
+    const neu = new Map();
+    for (const { gid, nr, g } of W.alleGebaeude(zustand)) {
+      const key = gid + ":" + nr, vor = merk.bau.get(key);
+      if (vor?.bau && !g.bau) toast(typDef(g.typ).name + (g.stufe > 1 ? ": Stufe " + g.stufe + " fertig" : " fertig"));
+      neu.set(key, { bau: !!g.bau, abriss: !!g.abriss, name: typDef(g.typ).name });
+    }
+    // Abriss abgeschlossen: das Gebäude ist weg (war vorher im Abriss)
+    for (const [key, vor] of merk.bau) if (vor.abriss && !neu.has(key)) toast(vor.name + " abgerissen");
+    merk.bau = neu;
+    if (zustand.siedler > merk.siedler) toast("Ein Siedler ist angekommen");
+    merk.siedler = zustand.siedler;
+    if (zustand.hunger && !merk.hunger) toast("Hunger! Baue Nahrung", true);
+    merk.hunger = !!zustand.hunger;
+    for (const id of Object.keys(zustand.lager)) {
+      const v = voll(id);
+      if (v && !merk.voll.has(id)) { merk.voll.add(id); toast("Lager für " + res(id).name + " voll", true); }
+      else if (!v && merk.voll.has(id) && !W.lagerVoll(zustand, D, id)) merk.voll.delete(id);
+    }
+  }
+
+  // ---------- Ressourcenleiste ----------
+  const resBox = document.getElementById("res");
+  let resSig = "";
+  function bilanzText(v) {
+    if (v > 0.04) return el("span", { class: "pos" }, "+" + eine(v) + "/min");
+    if (v < -0.04) return el("span", { class: "neg" }, "−" + eine(-v) + "/min");
+    return "±0/min";
+  }
+  function leiste() {
+    const z = zustand, bil = W.bilanzProMinute(karte, z, D), kap = W.lagerKapazitaet(z, D);
+    const belegt = W.arbeiterBelegt(z), frei = W.freieSiedler(z), wohn = W.wohnplaetze(z, D);
+    const ids = ["holz", "stein", "nahrung", "silber"];
+    for (const id of Object.keys(z.lager)) if (!ids.includes(id) && (z.lager[id] || 0) >= 1) ids.push(id);
+    const sig = JSON.stringify([ids.map((id) => [Math.floor(z.lager[id] || 0), bil[id] || 0, W.lagerVoll(z, D, id)]), kap, belegt, z.siedler, wohn, !!z.hunger]);
+    if (sig === resSig) return;
+    resSig = sig;
+    const chips = ids.map((id) => {
+      const n = Math.floor(z.lager[id] || 0), begrenzt = W.istBegrenzt(D, id);
+      const istVoll = begrenzt && W.lagerVoll(z, D, id);
+      const hunger = id === "nahrung" && z.hunger;
+      const sub = hunger ? el("span", { class: "neg" }, "Hunger!") : id === "silber" ? "" : bilanzText(bil[id] || 0);
+      return el("div", { class: "rc" + (istVoll ? " voll" : "") + (hunger ? " hunger" : ""), title: res(id).name + (istVoll ? " – Lager voll" : "") },
+        el("div", { class: "w" }, res(id).icon + " " + zahl(n) + (begrenzt && kap ? "/" + zahl(kap) : "")), el("div", { class: "s" }, sub));
+    });
+    chips.push(el("div", { class: "rc", title: "Siedler: arbeitend / gesamt" },
+      el("div", { class: "w" }, "👥 " + belegt + "/" + z.siedler),
+      el("div", { class: "s" }, frei > 0 ? el("span", { class: "frei" }, frei + " frei · ") : "", "Plätze " + wohn)));
+    resBox.replaceChildren(...chips);
+  }
+
+  // ---------- Info-Fenster ----------
+  let aktuell = null;             // { typ, gebiet, platz }
+  let panelSchluessel = "", panelSig = "";
+  let bestaetigung = null;        // { key, t } für „zweiter Tipp“
+  let gedrueckt = false;          // Finger/Maus gerade auf dem Fenster -> nicht neu schreiben
+  const BEST_MS = 3000;
+  const bestaetigt = (key) => bestaetigung && bestaetigung.key === key && performance.now() - bestaetigung.t < BEST_MS;
+
   const abschnitt = (titel, ...inhalt) => el("div", { class: "abs" }, el("div", { class: "t" }, titel), ...inhalt);
   const kopf = (icon, titel, unter) => el("div", { class: "kopf" },
     el("div", { class: "ic" }, icon),
     el("div", { class: "tx" }, el("h2", {}, titel), el("div", { class: "thema" }, unter)),
     el("button", { class: "zu", type: "button", "aria-label": "Schließen", onclick: () => ansicht.waehle(null) }, "✕"));
+  const chipsVon = (kosten, fehlt) => el("div", { class: "chips" },
+    Object.entries(kosten || {}).map(([id, n]) => el("span", { class: "chip" + (fehlt && fehlt[id] ? " fehlt" : "") }, res(id).icon + " " + zahl(n))));
+  const waehlePlatz = (gid, nr) => { ansicht.waehle({ typ: "bauplatz", id: gid, nr }); ansicht.zoomZuPlatz(gid, nr); };
+  const nachAktion = () => { speichere(); aktualisiere(true); ansicht.zeichneNeu(); };
+
+  // ----- a) Gebiet -----
+  // Standort-Hinweise auf den Kacheln: welche Kachel-Hinweiszeile gerade offen ist ("gid:nr" oder null)
+  let offenerHinweis = null;
+  const prozent = (b) => Math.round(b * 100) + " %";
+  const SYMBOL_STIL = {
+    "⭐": { farbe: "var(--gold)", titel: (k) => "Standort-Bonus +" + prozent(k.bonus) },
+    "◐": { farbe: "var(--text)", titel: (k) => "Standort-Bonus +" + prozent(k.bonus) },
+    "○": { farbe: "var(--text-dim)", titel: () => "Kein Standort-Bonus" },
+  };
+  // Hinweistext für die ⓘ-Zeile einer Kachel (null = kein ⓘ)
+  function platzHinweis(k, gebaut) {
+    if (gebaut) {
+      if (k.besser) return "Hier brächte " + k.besser.icon + " " + k.besser.name + " +" + prozent(k.besser.bonus);
+      if (k.symbol === "⭐") return "Bester Standort für dieses Gebäude";
+      if (k.symbol === "◐") return "+" + prozent(k.bonus) + " Standort-Bonus";
+      return null;
+    }
+    const top = (k.vorschlaege || []).filter((v) => v.bonus > 0).slice(0, 3);
+    if (!k.besser || !top.length) return null;
+    return "Hier am besten: " + top.map((v) => v.icon + " " + v.name + " +" + prozent(v.bonus)).join(", ");
+  }
+  function platzKachel(g, p) {
+    const b = zustand.bebaut[g.id][p.nr];
+    let ic = "➕", name = "Frei", sub;
+    if (b) {
+      const d = typDef(b.typ);
+      ic = d.icon; name = d.name;
+      if (b.bau) {
+        const f = b.bau.dauer > 0 ? 1 - b.bau.rest / b.bau.dauer : 1;
+        sub = [b.stufe === 0 ? "Im Bau " : "Ausbau ", dyn("span", {}, Math.floor(f * 100) + " %")];
+      } else if (b.abriss) sub = ["🪓 Abriss"];
+      else sub = ["Stufe " + b.stufe + (b.arbeiter ? " · 👷 " + b.arbeiter : "")];
+    } else sub = ["+ bauen"];
+    const k = platzKurzinfo(karte, zustand, D, g.id, p.nr);
+    const hinweis = platzHinweis(k, !!b);
+    const schluessel = g.id + ":" + p.nr, offen = !!hinweis && offenerHinweis === schluessel;
+    const sym = b && k.symbol && SYMBOL_STIL[k.symbol];
+    const rechts = hinweis ? 34 : sym ? 24 : 8;
+    const kachel = el("button", { class: "kachel" + (b ? "" : " frei"), type: "button", style: "width:100%;padding-right:" + rechts + "px",
+      onclick: () => waehlePlatz(g.id, p.nr) },
+      el("span", { class: "ki" }, ic), el("span", {}, el("b", {}, name), el("span", { class: "dim" }, sub)));
+    // Standort-Symbol oben rechts (nur Anzeige, Antippen geht durch zur Kachel)
+    const symbol = sym ? el("span", { style: "position:absolute;top:4px;right:6px;font-size:14px;line-height:1;pointer-events:none;color:" + sym.farbe,
+      title: sym.titel(k), "aria-label": sym.titel(k) }, k.symbol) : null;
+    // ⓘ-Knopf: eigener Bereich neben der Kachel, damit ein Tipp nicht die Kachel auswählt
+    const knopf = hinweis ? el("button", { class: "info-knopf", type: "button", "aria-label": "Standort-Hinweis", "aria-expanded": offen ? "true" : "false",
+      style: "position:absolute;right:0;bottom:0;width:32px;height:32px;padding:0;border:none;background:transparent;color:var(--gold);font-size:15px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center",
+      onclick: (ev) => { ev.preventDefault(); ev.stopPropagation(); offenerHinweis = offen ? null : schluessel; zeigePanel(true); } }, "ⓘ") : null;
+    const zeile = offen ? el("div", { class: "kl", style: "margin-top:4px;padding:6px 8px;line-height:1.35;color:var(--text);background:#1f1812;border:1px solid #4a3c2e;border-radius:9px" }, hinweis) : null;
+    // Äußere Hülle: Kachel samt Symbol/ⓘ in einem eigenen Bezugsrahmen, die aufgeklappte Zeile darunter
+    return el("div", { style: "min-width:0" },
+      el("div", { style: "position:relative;min-width:0" }, kachel, symbol, knopf), zeile);
+  }
 
   function gebietInhalt(g) {
     const sicht = ansicht.sicht[g.index];
@@ -63,52 +218,375 @@ async function start() {
       return [kopf("❓", "Unbekanntes Gebiet", "Unerkundet"),
         el("div", { class: "inhalt" }, el("div", { class: "hinweis" }, "Unerkundet – erobere ein angrenzendes Gebiet, um es zu erkunden."))];
     }
+    const eigen = zustand.besitz[g.id] === "spieler";
     const [bt, bk] = besitzText(g);
     const frei = bauplaetzeFrei(zustand, g.id), gesamt = g.bauplaetze.length;
     const teile = [];
-    teile.push(abschnitt("Besitz", el("span", { class: "badge " + bk }, bt),
+    const ga = gebietsArt(g, zustand.besitz[g.id]);
+    teile.push(abschnitt("Besitz", el("span", { class: "badge " + bk }, (ga ? ga.icon + " " : "") + (ga && ga.art !== "eigen" ? ga.text + " – " : "") + bt),
       grenztAnEigenes(karte, zustand, g.id) ? el("div", { class: "nachbar" }, "➜ grenzt an dein Gebiet") : null));
-    const rs = Object.entries(g.ressourcen);
-    teile.push(abschnitt("Ressourcen", rs.length
-      ? rs.map(([id, n]) => el("div", { class: "zeile" }, el("span", {}, res(id).icon + " " + res(id).name), el("b", {}, zahl(n))))
-      : el("span", { class: "dim" }, "keine")));
-    teile.push(abschnitt("Bauplätze", el("div", { class: "zeile" }, el("span", {}, "frei / gesamt"), el("b", {}, frei + " / " + gesamt))));
-    if (g.bonus?.text) teile.push(abschnitt("Bonus", el("span", {}, g.bonus.text)));
     const e = g.eroberung;
-    if (e) {
-      let t;
-      if (e.art === "besetzen") t = "Besetzen – Kosten: " + Object.entries(e.kosten || {}).map(([id, n]) => res(id).icon + " " + zahl(n) + " " + res(id).name).join(", ");
-      else if (e.art === "waechter") t = "Wächter besiegen: " + gegnerListe(e.gegner);
-      else if (e.art === "angriff") t = "Angriff auf die Festung: " + gegnerListe(e.gegner);
-      else if (e.art === "story") t = "Durch die Geschichte freizuschalten";
-      else t = String(e.art);
-      teile.push(abschnitt("Eroberung", el("span", {}, t)));
+    if (!eigen && e) {
+      if (e.art === "besetzen") {
+        const p = W.kannBesetzen(karte, zustand, g.id, themen);
+        teile.push(abschnitt("Besetzen", chipsVon(e.kosten, p.fehlt),
+          el("button", { class: "knopf", type: "button", disabled: !p.ok, onclick: () => besetze(g) }, "Besetzen"),
+          p.ok ? null : dyn("div", { class: "warn kl" }, p.grund)));
+      } else {
+        let t;
+        if (e.art === "waechter") t = "Wächter besiegen: " + gegnerListe(e.gegner) + " – Kampf folgt in Etappe 3";
+        else if (e.art === "angriff") t = "Angriff auf die Festung: " + gegnerListe(e.gegner) + " – Kampf folgt in Etappe 3";
+        else if (e.art === "story") t = "Durch die Geschichte freizuschalten";
+        else t = String(e.art);
+        teile.push(abschnitt("Eroberung", el("span", {}, t)));
+      }
     }
-    teile.push(el("button", { class: "knopf", type: "button", onclick: () => ansicht.hinzoomen(g.id) }, "🔍 Hinzoomen"));
+    if (eigen) teile.push(abschnitt(el("span", { style: frei === 0 && gesamt ? "color:#ff7a66" : "" }, "Bauplätze " + (gesamt - frei) + "/" + gesamt + " belegt" + (frei === 0 && gesamt ? " · voll" : "")), el("div", { class: "liste" }, g.bauplaetze.map((p) => platzKachel(g, p)))));
+    const rs = Object.entries(g.ressourcen);
+    teile.push(abschnitt(eigen ? "Vorrat im Gebiet" : "Ressourcen", rs.length
+      ? rs.map(([id, n]) => el("div", { class: "zeile" }, el("span", {}, res(id).icon + " " + res(id).name),
+        eigen ? dyn("b", {}, zahl(Math.floor(zustand.vorrat[g.id]?.[id] ?? n))) : el("b", {}, zahl(n))))
+      : el("span", { class: "dim" }, "keine")));
+    if (g.bonus?.text) teile.push(abschnitt("Bonus", el("span", {}, g.bonus.text)));
+    if (!eigen) teile.push(abschnitt("Bauplätze", el("div", { class: "zeile" }, el("span", {}, "frei / gesamt"), el("b", {}, frei + " / " + gesamt))));
+    teile.push(el("button", { class: "knopf sek", type: "button", onclick: () => ansicht.hinzoomen(g.id) }, "🔍 Hinzoomen"));
     return [kopf(g.themaDef.icon, g.name, g.themaDef.name), el("div", { class: "inhalt" }, teile)];
   }
 
-  function platzInhalt(g, p) {
-    const bebaut = zustand.bebaut[g.id]?.[p.nr];
+  function besetze(g) {
+    const r = W.besetzen(karte, zustand, g.id, themen);
+    if (!r.ok) { toast(r.grund, true); return; }
+    toast(g.name + " besetzt");
+    ansicht.setzeZustand(zustand);
+    nachAktion();
+  }
+
+  // ----- b) Bau-Menü / c) Gebäude -----
+  function zurueck(g) {
+    return el("button", { class: "zurueck", type: "button", onclick: () => ansicht.waehle({ typ: "gebiet", id: g.id }) }, "‹ Zum Gebiet " + g.name);
+  }
+
+  // Standort-Tipp im Bau-Menü (art: gut | mittel | schlecht | besser)
+  function tippZeile(t, g) {
+    const [praefix, farbe] = {
+      gut: ["⭐ Guter Platz: ", "color:#d9e8a0"],
+      mittel: ["◐ ", "color:var(--text)"],
+      schlecht: ["⚠ ", "color:#c9978c"],
+      besser: ["💡 ", "color:#f0d98a"],
+    }[t.art];
+    const teile = [el("div", { class: "kl", style: farbe + ";line-height:1.35" }, praefix + t.text)];
+    if (t.art === "besser") teile.push(el("button", { class: "knopf sek", type: "button", style: "align-self:flex-start", onclick: () => waehlePlatz(g.id, t.besserNr) }, "Zu Bauplatz " + (t.besserNr + 1)));
+    return el("div", { style: "display:flex;flex-direction:column;gap:6px" }, ...teile);
+  }
+
+  function bauMenue(g, p) {
+    const opts = W.bauOptionen(karte, zustand, D, g.id, p.nr, themen);
+    // Reihenfolge: (1) Gebäude, die hier passen (baubar oder nur zu teuer) – davon die mit dem
+    // besten Standort-Bonus ZUERST (+20 % vor +10 % vor ortsunabhängigen wie Wohnhaus vor 0 %),
+    // bei Gleichstand sofort baubare zuerst; (2) unpassende (falsches Gebiet, schon vorhanden …);
+    // (3) noch gesperrte.
+    const passt = (o) => o.ok || (o.fehlt && Object.keys(o.fehlt).length);
+    const gruppe = (o) => (o.gesperrt ? 2 : passt(o) ? 0 : 1);
+    const bonusRang = (o) => { const t = passt(o) ? standortTipp(karte, zustand, g.id, p.nr, o.typ) : null; return t ? t.bonus : 0.05; };
+    opts.forEach((o, i) => { o._g = gruppe(o); o._b = bonusRang(o); o._i = i; });
+    opts.sort((a, b) => a._g - b._g || b._b - a._b || (b.ok ? 1 : 0) - (a.ok ? 1 : 0) || a._i - b._i);
+    const karten = opts.map((o) => {
+      const kopfZ = el("div", { class: "oben" }, el("div", { class: "oi" }, o.icon),
+        el("div", { class: "ot" }, el("b", {}, o.name), el("div", { class: "dim kl" }, o.text)));
+      if (o.gesperrt) {
+        return el("div", { class: "opt gesperrt" }, kopfZ, el("div", { class: "kl dim" }, "🔒 Wird in einer späteren Mission freigeschaltet"));
+      }
+      // Tipp nur für sofort baubare Gebäude oder solche, die nur an Kosten scheitern
+      const tipp = o.ok || (o.fehlt && Object.keys(o.fehlt).length) ? standortTipp(karte, zustand, g.id, p.nr, o.typ) : null;
+      return el("div", { class: "opt" + (o.ok ? "" : " aus") }, kopfZ,
+        el("div", { class: "unten" }, chipsVon(o.kosten, o.fehlt), el("span", { class: "dim kl" }, "⏱ " + dauer(o.bauzeit))),
+        tipp ? tippZeile(tipp, g) : null,
+        el("div", { class: "unten" },
+          el("button", { class: "knopf", type: "button", disabled: !o.ok, onclick: () => baueHier(g, p, o.typ) }, "Bauen"),
+          o.ok ? null : dyn("span", { class: "warn kl" }, o.grund)));
+    });
     return [kopf("🧱", "Bauplatz Nr. " + (p.nr + 1), "in " + g.name),
-      el("div", { class: "inhalt" },
-        abschnitt("Zustand", el("span", { class: "badge " + (bebaut ? "" : "spieler") }, bebaut ? "belegt" : "frei")),
-        el("div", { class: "hinweis" }, "Bauen folgt in Etappe 2."),
-        el("button", { class: "knopf", type: "button", onclick: () => ansicht.waehle({ typ: "gebiet", id: g.id }) }, "Zum Gebiet " + g.name))];
+      el("div", { class: "inhalt" }, zurueck(g), abschnitt("Was soll hier entstehen?"), ...karten)];
+  }
+
+  // Handy (Info-Fenster als Bottom-Sheet, Umschaltpunkt 900 px wie im CSS): Fenster schließen wie ✕ und
+  // die Karte auf den Bauplatz fahren, damit man die Arbeiter kommen sieht. Am Desktop bleibt es offen.
+  // Gibt true zurück, wenn es auf dem Handy so gemacht wurde.
+  function aufHandyZumPlatz(g, p) {
+    if (!(window.matchMedia("(max-width: 899px)").matches && document.body.classList.contains("info-offen"))) return false;
+    ansicht.waehle(null);
+    ansicht.zoomZuPlatz(g.id, p.nr);
+    speichere();
+    aktualisiere(true);
+    ansicht.zeichneNeu();
+    return true;
+  }
+
+  function baueHier(g, p, typ) {
+    const r = W.baue(karte, zustand, D, g.id, p.nr, typ, themen);
+    if (!r.ok) { toast(r.grund, true); aktualisiere(true); return; }
+    if (aufHandyZumPlatz(g, p)) return;
+    nachAktion();
+  }
+
+  function sterne(i) {
+    const out = [];
+    for (let s = 1; s <= i.stufenGesamt; s++) {
+      if (s <= i.stufe) out.push(el("span", {}, "★"));
+      else if (s <= i.maxStufe) out.push(el("span", { class: "leer" }, "☆"));
+      else out.push(el("span", { class: "sperre", title: "Noch nicht freigeschaltet" }, "🔒"));
+    }
+    return el("div", { class: "sterne", "aria-label": "Stufe " + i.stufe + " von " + i.stufenGesamt }, out);
+  }
+
+  function gebaeudeAnsicht(g, p) {
+    const gb = zustand.bebaut[g.id][p.nr];
+    const i = W.gebaeudeInfo(karte, zustand, D, g.id, p.nr, themen, { bauAktiv: bew?.amBauen || new Set() });
+    const teile = [zurueck(g)];
+    teile.push(el("div", { class: "abs" }, sterne(i), el("span", { class: "dim" }, i.text)));
+    if (i.abriss) {   // Abriss läuft: Fortschritt, Restzeit und Status des Abrissarbeiters
+      const ab = i.abriss;
+      teile.push(abschnitt("🪓 Wird abgerissen",
+        el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round(ab.fortschritt * 100) + "%;background:#c8503c" })),
+        el("div", { class: "dim kl" }, "Noch ", dyn("b", {}, dauer(ab.restS))),
+        ab.aktiv === false && ab.wartet ? el("div", { class: "dim kl" }, "⏳ " + ab.wartet)
+          : ab.aktiv === true ? el("div", { class: "kl", style: "color:#e0866e" }, "🔨 Abrissarbeiter am Werk …") : null));
+    }
+    if (i.bau) {
+      teile.push(abschnitt(i.stufe === 0 ? "Wird gebaut" : "Ausbau auf Stufe " + i.bau.ziel,
+        el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round(i.bau.fortschritt * 100) + "%" })),
+        el("div", { class: "dim kl" }, "Noch ", dyn("b", {}, dauer(i.bau.restS))),
+        // Status: wartet auf Bauarbeiter (⏳, gedämpft) oder wird gerade gebaut (🔨); fehlt das Feld, nichts anzeigen
+        i.bau?.aktiv === false && i.bau?.wartet ? el("div", { class: "dim kl" }, "⏳ " + i.bau.wartet)
+          : i.bau?.aktiv === true ? el("div", { class: "kl", style: "color:var(--gold)" }, "🔨 Wird gebaut …") : null));
+    }
+    if (i.arbeiterMax > 0 && !i.abriss) {
+      const frei = W.freieSiedler(zustand);
+      teile.push(abschnitt("Arbeiter",
+        el("div", { class: "arb" },
+          el("button", { type: "button", "aria-label": "Ein Arbeiter weniger", disabled: i.arbeiter <= 0, onclick: () => { W.setzeArbeiter(zustand, D, g.id, p.nr, i.arbeiter - 1); nachAktion(); } }, "−"),
+          el("span", { class: "zahl" }, i.arbeiter + "/" + i.arbeiterMax),
+          el("button", { type: "button", "aria-label": "Ein Arbeiter mehr", disabled: i.arbeiter >= i.arbeiterMax || frei <= 0, onclick: () => { W.setzeArbeiter(zustand, D, g.id, p.nr, i.arbeiter + 1); nachAktion(); } }, "+")),
+        el("div", { class: "dim kl" }, frei > 0 ? frei + " freie Siedler" : "Keine freien Siedler")));
+    }
+    const stat = !i.abriss && bew && bew.status && bew.status.get(g.id + "/" + p.nr);   // Arbeit ruht (Lager voll / Vorrat erschöpft); beim Abriss nicht
+    if (stat && !i.bau && stat.art === "leer") teile.push(el("div", { class: "warn" }, "💤 Niemand arbeitet hier – mit + Siedler zuteilen."));
+    else if (stat && !i.bau && stat.art === "platz") teile.push(el("div", { class: "dim kl" }, "👷 Noch " + stat.frei + (stat.frei === 1 ? " Arbeitsplatz" : " Arbeitsplätze") + " frei."));
+    else if (stat && !i.bau) {
+      const wn = res(stat.ware).name;
+      teile.push(el("div", { class: "warn" }, stat.art === "erschoepft"
+        ? "❓ Kein " + wn + " mehr in diesem Gebiet."
+        : "📦 Lager für " + wn + " voll – die Arbeiter ruhen. Baue ein Lagerhaus oder verbrauche " + wn + "."));
+    }
+    if (i.rohstoff && i.stufe >= 1) {
+      const pr = i.produktion;
+      const zeilen = [];
+      if (pr && !pr.erschoepft) {
+        zeilen.push(i.lageBonus > 0
+          ? el("div", { class: "kl", style: "color:var(--gold)" }, "Standort: +" + Math.round(i.lageBonus * 100) + " % Ertrag")
+          : el("div", { class: "kl dim" }, "Standort: kein Bonus"));
+        zeilen.push(el("div", { class: "zeile" }, el("span", {}, res(pr.ertrag).icon + " " + res(pr.ertrag).name),
+          dyn("b", {}, "+" + eine(pr.proMin) + "/min")));
+        zeilen.push(el("div", { class: "zeile" }, el("span", {}, "Restvorrat im Gebiet"), dyn("b", {}, zahl(pr.rest) + " " + res(pr.quelle).name)));
+        if (W.lagerVoll(zustand, D, pr.ertrag)) zeilen.push(el("div", { class: "warn kl" }, "Lager für " + res(pr.ertrag).name + " voll – Produktion ruht."));
+        if (zustand.hunger) zeilen.push(el("div", { class: "warn kl" }, "Hunger: nur halbe Leistung."));
+      } else if (pr && pr.erschoepft) {
+        zeilen.push(el("div", { class: "warn" }, "⚠ Vorrat erschöpft – hier gibt es nichts mehr zu holen (wächst langsam nach)."));
+      } else if (i.bau) {
+        zeilen.push(el("div", { class: "dim kl" }, "Die Produktion ruht während des Ausbaus."));
+      } else if (i.arbeiter === 0) zeilen.push(el("div", { class: "warn kl" }, "Ohne Arbeiter keine Produktion."));
+      teile.push(abschnitt("Produktion", ...zeilen));
+    }
+    if (i.wohnplaetze > 0 || i.lager > 0) {
+      teile.push(abschnitt("Leistung",
+        i.wohnplaetze > 0 ? el("div", { class: "zeile" }, el("span", {}, "🏠 Wohnplätze"), el("b", {}, "+" + i.wohnplaetze)) : null,
+        i.lager > 0 ? el("div", { class: "zeile" }, el("span", {}, "📦 Lagerplatz je Ware"), el("b", {}, "+" + i.lager)) : null));
+    }
+    // Ausbau
+    const a = i.ausbau;
+    if (!i.bau && !i.abriss) {
+      if (a.ende) teile.push(el("div", { class: "hinweis" }, "★ Höchste Stufe erreicht."));
+      else if (a.gesperrt) teile.push(el("div", { class: "hinweis" }, "🔒 Stufe " + a.ziel + " wird in einer späteren Mission freigeschaltet."));
+      else if (a.ziel) {
+        teile.push(abschnitt("Ausbau auf Stufe " + a.ziel, el("div", { class: "unten" }, chipsVon(a.kosten, a.fehlt), el("span", { class: "dim kl" }, "⏱ " + dauer(a.bauzeit))),
+          el("button", { class: "knopf", type: "button", disabled: !a.ok, onclick: () => {
+            const r = W.ausbauen(zustand, D, g.id, p.nr, themen);
+            if (!r.ok) toast(r.grund, true); else nachAktion();
+          } }, "Ausbauen auf Stufe " + a.ziel),
+          a.ok ? null : dyn("div", { class: "warn kl" }, a.grund)));
+      }
+    }
+    // Abreißen
+    if (i.abreissbar && !i.abriss) {
+      const key = "abriss:" + g.id + ":" + p.nr, wirklich = bestaetigt(key);
+      const f = D.regeln.abriss_rueckgabe ?? 0.5, rueck = {};
+      for (const [id, n] of Object.entries(gb.bezahlt || {})) { const m = Math.floor(n * f); if (m > 0) rueck[id] = m; }
+      teile.push(abschnitt("Abreißen",
+        Object.keys(rueck).length ? el("div", { class: "unten" }, el("span", { class: "dim kl" }, "Rückgabe:"), chipsVon(rueck)) : null,
+        el("button", { class: "knopf gefahr", type: "button", onclick: () => {
+          if (!bestaetigt(key)) { bestaetigung = { key, t: performance.now() }; aktualisiere(true); return; }
+          bestaetigung = null;
+          const r = W.abreissen(zustand, D, g.id, p.nr);
+          if (!r.ok) { toast(r.grund, true); return; }
+          if (r.gestartet) {   // fertiges Gebäude: Abrissarbeiter kommt; Meldung „abgerissen“ folgt beim Abschluss
+            toast("Abriss begonnen – ein Siedler kommt");
+            if (!aufHandyZumPlatz(g, p)) nachAktion();
+            return;
+          }
+          toast(i.name + " abgerissen");   // Baustelle: sofort weg
+          nachAktion();
+        } }, wirklich ? "Wirklich abreißen? Nochmal tippen" : "Abreißen")));
+    }
+    return [kopf(i.icon, i.name, "Bauplatz " + (p.nr + 1) + " in " + g.name + (i.stufe ? " · Stufe " + i.stufe : "")), el("div", { class: "inhalt" }, teile)];
+  }
+
+  function platzInhalt(g, p) {
+    if (zustand.besitz[g.id] !== "spieler") {
+      return [kopf("🧱", "Bauplatz Nr. " + (p.nr + 1), "in " + g.name),
+        el("div", { class: "inhalt" }, zurueck(g), el("div", { class: "hinweis" }, "Dieses Gebiet gehört dir noch nicht – besetze es zuerst, dann kannst du hier bauen."))];
+    }
+    return zustand.bebaut[g.id][p.nr] ? gebaeudeAnsicht(g, p) : bauMenue(g, p);
+  }
+
+  // ----- Anzeigen / Live-Aktualisierung -----
+  function baueInhalt() {
+    if (!aktuell) return null;
+    return aktuell.typ === "bauplatz" ? platzInhalt(aktuell.gebiet, aktuell.platz) : gebietInhalt(aktuell.gebiet);
+  }
+  function auswahlSchluessel() { return aktuell ? aktuell.typ + ":" + aktuell.gebiet.id + ":" + (aktuell.platz ? aktuell.platz.nr : "") : ""; }
+
+  function zeigePanel(erzwingen) {
+    if (!aktuell) return;
+    if (gedrueckt && !erzwingen) return;
+    const teile = baueInhalt();
+    const tmp = el("div", {}, ...teile);
+    const klon = tmp.cloneNode(true);
+    for (const d of klon.querySelectorAll("[data-dyn]")) { d.textContent = ""; d.removeAttribute("style"); }
+    const sig = klon.innerHTML, key = auswahlSchluessel();
+    if (key === panelSchluessel && sig === panelSig) {
+      // Struktur gleich: nur die dynamischen Teile angleichen
+      const alt = info.querySelectorAll("[data-dyn]"), neu = tmp.querySelectorAll("[data-dyn]");
+      if (alt.length === neu.length) {
+        neu.forEach((n, k) => {
+          const a = alt[k];
+          if (a.textContent !== n.textContent) a.textContent = n.textContent;
+          if (a.getAttribute("style") !== n.getAttribute("style")) { if (n.hasAttribute("style")) a.setAttribute("style", n.getAttribute("style")); else a.removeAttribute("style"); }
+        });
+        return;
+      }
+    }
+    const altInhalt = info.querySelector(".inhalt"), scroll = key === panelSchluessel && altInhalt ? altInhalt.scrollTop : 0;
+    info.replaceChildren(...tmp.childNodes);
+    const neuInhalt = info.querySelector(".inhalt");
+    if (neuInhalt && scroll) neuInhalt.scrollTop = scroll;
+    panelSchluessel = key; panelSig = sig;
   }
 
   function zeigeInfo(a) {
+    aktuell = a;
     document.body.classList.toggle("info-offen", !!a);
-    if (!a) { info.classList.remove("offen"); return; }
-    info.replaceChildren(...(a.typ === "bauplatz" ? platzInhalt(a.gebiet, a.platz) : gebietInhalt(a.gebiet)));
+    if (!a) { info.classList.remove("offen"); panelSchluessel = ""; panelSig = ""; return; }
+    zeigePanel(true);
     info.classList.add("offen");
+    const inh = info.querySelector(".inhalt"); if (inh) inh.scrollTop = 0;
   }
 
-  const ansicht = new GebietskarteAnsicht(document.getElementById("karte"), karte, zustand, themen, { onAuswahl: zeigeInfo });
+  // ---------- Hauptanzeige aktualisieren ----------
+  let bauSig = "";
+  function aktualisiere(hart) {
+    ereignisse();
+    leiste();
+    zeigePanel(!!hart);
+    const sig = W.alleGebaeude(zustand).map(({ gid, nr, g }) => gid + nr + g.typ + g.stufe + (g.arbeiter > 0 ? "a" : "") + (g.bau ? "b" + g.bau.ziel : "") + (g.abriss ? "x" : "")).join("|");
+    if (sig !== bauSig) { bauSig = sig; ansicht.zeichneNeu(); }
+  }
+
+  // ---------- Ansicht (Karte) ----------
+  const sichtfeld = () => {
+    if (!document.body.classList.contains("info-offen")) return { rechts: 0, unten: 0 };
+    return window.innerWidth >= 900 ? { rechts: info.offsetWidth + 20, unten: 0 } : { rechts: 0, unten: info.offsetHeight };
+  };
+  // Bewohner-Takt je Animationsbild (Spielzeit = Echtzeit × Tempo; je Bild höchstens 0,1 s Echtzeit)
+  let bewLetzt = performance.now(), tempoFaktor = 1, letztesTempo = 1;
+  function bewohnerSchritt(jetzt, maxDt) {
+    const dt = Math.min(maxDt, Math.max(0, (jetzt - bewLetzt) / 1000));
+    bewLetzt = jetzt;
+    if (tempoFaktor > 0 && dt > 0) bewohnerTakt(bew, karte, zustand, D, dt * tempoFaktor);
+  }
+  const ansicht = new GebietskarteAnsicht(document.getElementById("karte"), karte, zustand, themen, { onAuswahl: zeigeInfo, sichtfeld, daten: D, vorBild: (t) => bewohnerSchritt(performance.now(), 0.1) });
+  ansicht.setzeBewohner(bew);
+  const neueBew = () => { bew = neueBewohner(karte, themen, karte.saat); bewLetzt = performance.now(); ansicht.setzeBewohner(bew); };
   document.getElementById("b-rein").onclick = () => ansicht.zoomRein();
   document.getElementById("b-raus").onclick = () => ansicht.zoomRaus();
   document.getElementById("b-uebersicht").onclick = () => ansicht.uebersicht();
-  window.heerfahrt = { karte, ansicht, setzeZustand: (z) => { zustand = z; ansicht.setzeZustand(z); } };   // für Tests/Konsole
+  info.addEventListener("pointerdown", () => { gedrueckt = true; }, true);
+  for (const ev of ["pointerup", "pointercancel"]) window.addEventListener(ev, () => { gedrueckt = false; }, true);
+
+  // ---------- Tempo ----------
+  const tempoKnoepfe = [...document.querySelectorAll("#tempo button")];
+  function setzeTempo(n) {
+    tempoFaktor = n;
+    if (n > 0) letztesTempo = n;
+    for (const b of tempoKnoepfe) b.classList.toggle("an", Number(b.dataset.t) === n);
+    document.body.dataset.tempo = String(n);
+    bewLetzt = performance.now();
+    ansicht.setzeLaeuft(n > 0);   // Pause: einmal zeichnen, Figuren stehen lassen
+  }
+  for (const b of tempoKnoepfe) b.onclick = () => setzeTempo(Number(b.dataset.t));
+  setzeTempo(1);
+  window.addEventListener("keydown", (e) => {
+    if (e.code !== "Space" || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || "")) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    setzeTempo(tempoFaktor > 0 ? 0 : letztesTempo);
+  });
+  window.addEventListener("keyup", (e) => { if (e.code === "Space") e.preventDefault(); });
+
+  // ---------- Neustart ----------
+  const neuKnopf = document.getElementById("b-neu");
+  let neuT = 0;
+  function neustart() {
+    zustand = neuerStand();
+    try { localStorage.removeItem(SPEICHER); } catch (_) { /* egal */ }
+    ansicht.waehle(null);
+    ansicht.setzeZustand(zustand);
+    neueBew();
+    ansicht.startansicht(true);
+    merkeAlles(); resSig = ""; bauSig = "";
+    speichere();
+    aktualisiere(true);
+    toast("Mission neu gestartet");
+  }
+  neuKnopf.onclick = () => {
+    if (performance.now() - neuT < BEST_MS) { neuT = 0; neuKnopf.classList.remove("sicher"); neuKnopf.textContent = "↻ Neu"; neustart(); return; }
+    neuT = performance.now(); neuKnopf.classList.add("sicher"); neuKnopf.textContent = "Sicher?";
+  };
+
+  // ---------- Spielschleife + Speichern ----------
+  merkeAlles();
+  let letzt = performance.now();
+  setInterval(() => {
+    const jetzt = performance.now(), dt = Math.min(2, Math.max(0, (jetzt - letzt) / 1000));
+    letzt = jetzt;
+    // Baustellen kommen nur voran, an denen gerade ein Siedler baut (Menge aus der Bewohner-Simulation)
+    if (tempoFaktor > 0 && dt > 0) W.takt(karte, zustand, D, dt * tempoFaktor, { bauAktiv: bew?.amBauen || new Set() });
+    if (jetzt - bewLetzt > 200) bewohnerSchritt(jetzt, 0.25);   // läuft gerade kein Bild (nichts zu sehen): Bewohner trotzdem langsam weiterspielen
+    if (neuT && jetzt - neuT >= BEST_MS) { neuT = 0; neuKnopf.classList.remove("sicher"); neuKnopf.textContent = "↻ Neu"; }
+    aktualisiere(false);
+  }, 250);
+  setInterval(speichere, 10000);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) speichere(); });
+  window.addEventListener("pagehide", speichere);
+
+  window.heerfahrt = {   // für Tests/Konsole
+    karte, ansicht, daten: D, zustand: () => zustand,
+    bewohner: () => bew,
+    setzeZustand: (z) => { zustand = z; ansicht.setzeZustand(z); neueBew(); merkeAlles(); resSig = ""; bauSig = ""; aktualisiere(true); },
+    tempo: (n) => setzeTempo(Number(n) || 0),
+    vorspulen: (sek) => { W.takt(karte, zustand, D, sek); aktualisiere(true); },
+    neu: neustart,
+    speichere,
+  };
 
   // Test-/Teilen-Hilfe: heerfahrt.html#wahl=espenwald[,nah] wählt ein Gebiet (und zoomt hin)
   const m = /wahl=([a-z_]+)(,nah)?/.exec(location.hash);
@@ -117,6 +595,7 @@ async function start() {
     if (m[2]) ansicht.hinzoomen(m[1]);
   }
 
+  aktualisiere(true);
   document.body.dataset.gebiete = String(karte.gebiete.length);
   document.body.dataset.status = "bereit";
 }

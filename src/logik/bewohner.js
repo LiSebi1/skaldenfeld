@@ -1,0 +1,519 @@
+// Sichtbare Bewohner der Siedlung (Begleit-Simulation) – reine Logik, kennt keine Darstellung.
+//
+// Die Wirtschaft (wirtschaft.js) bleibt die Rechenbasis: wie viele Siedler es gibt, wer wo
+// arbeitet und wie viel produziert wird. Dieses Modul spielt das SICHTBAR nach:
+//   - jeder Siedler hat ein Zuhause (Langhaus / Wohnhaus) mit Feuerstelle,
+//   - Untätige sitzen am Feuer und schlendern ab und zu herum,
+//   - Arbeiter gehen zu ihrem Gebäude und tun dort ihre Arbeit:
+//       Holzfäller fällen Bäume (Baum fällt → Stumpf → junger Baum wächst nach),
+//       Jäger pirschen sich an Rehe heran und schießen, tragen das Fleisch heim,
+//       Steinbruch/Mine hacken Stein/Erz, Fischer angeln, Bauern hacken das Feld,
+//   - Baustellen bekommen Helfer mit Hammer.
+// Es verändert NIE den Wirtschafts-Zustand. Alles deterministisch (eigene Saat).
+// Koordinaten: Kachelkoordinaten als Kommazahl (Kachelmitte = x + 0.5).
+
+import { BODEN } from "./gebietskarte.js";
+import { alleGebaeude, stufeDef, gebaeudeDef, lagerVoll } from "./wirtschaft.js";
+import { naechsterBrocken } from "./vorkommen.js";
+
+export const TEMPO = 1.8;           // Kacheln je Sekunde (Siedler)
+export const REH_TEMPO = 1.5;
+export const RADIUS_HOLZ = 4;       // Arbeitsumkreis Holzfäller (Kacheln)
+export const RADIUS_JAGD = 5;
+export const BAEUME_MIN = 6;        // so viele Bäume wachsen mindestens um eine Holzfällerhütte
+export const TIERE_JE_HUETTE = 6;          // Wild je Jagdhütte – genug, dass alle Jäger zu tun haben
+export const REHE_JE_HUETTE = TIERE_JE_HUETTE;   // alter Name
+// Wildarten: Anteil beim Nachwachsen und Lauftempo (Kacheln/s)
+export const WILD = [
+  { art: "reh", anteil: 0.35, tempo: 1.5 },
+  { art: "hase", anteil: 0.3, tempo: 2.2 },
+  { art: "wildschwein", anteil: 0.2, tempo: 1.2 },
+  { art: "hirsch", anteil: 0.15, tempo: 1.6 },
+];
+export const ZEIT = {
+  hacken: 4, fallen: 0.9, stumpf: 25, wachsen: 35, spriessen: 3,
+  schuss: 1.2, pfeil: 0.45, aufheben: 0.8, rehNeu: 6, ablegen: 0.8, ruhen: 2,
+  steinHacken: 5, angeln: 6, feld: 4, sync: 0.5,
+};
+const WERKZEUG = { holzfaeller: "axt", jaeger: "bogen", steinmetz: "spitzhacke", mine: "spitzhacke", hof: "hacke", fischer: "angel" };
+const LAST = { holzfaeller: "holz", jaeger: "fleisch", steinmetz: "stein", mine: "erz", fischer: "fisch" };
+const WOHNEN = new Set(["langhaus", "haus"]);
+
+// ---------- Zufall (eigener, speicherbarer Zustand) ----------
+function zufall(W) {
+  let t = (W.rng = (W.rng + 0x6d2b79f5) | 0);
+  t = Math.imul(t ^ (t >>> 15), 1 | t);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const zwischen = (W, a, b) => a + (b - a) * zufall(W);
+const schluessel = (x, y) => x + "," + y;
+
+// ---------- Anlegen ----------
+export function neueBewohner(karte, themen, saat = 1) {
+  const n = karte.breite * karte.hoehe;
+  const begeh = new Uint8Array(n);
+  for (let i = 0; i < n; i++) begeh[i] = karte.gebietVon[i] >= 0 && themen.boeden[BODEN[karte.boden[i]]]?.begehbar ? 1 : 0;
+  // Lichtungen um Bauplätze: dort wachsen keine neuen Bäume
+  const lichtung = new Set();
+  for (const g of karte.gebiete) for (const p of g.bauplaetze) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) lichtung.add(schluessel(p.x + dx, p.y + dy));
+  return {
+    rng: (saat * 2654435761) | 0, zeit: 0, syncRest: 0, naechsteId: 1, dynVersion: 0,
+    begeh, lichtung, figuren: [], rehe: [], baeume: new Map(), feuer: [], pfeile: [], status: new Map(),
+    _sig: "", _orte: new Map(), _jagd: new Map(), _wald: new Set(),
+  };
+}
+
+// ---------- Hilfen Karte ----------
+// Begehbar = Land (kein Wasser/Fels) UND – sobald der Besitz bekannt ist – nur EIGENES Gebiet.
+// Siedler, Wild und neue Bäume bleiben so innerhalb der eigenen Grenzen.
+function begehbar(W, karte, x, y) {
+  if (!(x >= 0 && y >= 0 && x < karte.breite && y < karte.hoehe)) return false;
+  const i = y * karte.breite + x;
+  return W.begeh[i] === 1 && (!W._eigen || W._eigen[karte.gebietVon[i]] === 1);
+}
+export function istEigen(W, karte, x, y) { return begehbar(W, karte, Math.floor(x), Math.floor(y)); }
+function platzVon(karte, gid, nr) { const g = karte.gebiete[karte.index.get(gid)]; return g ? g.bauplaetze[nr] : null; }
+// Türplatz neben dem Gebäude (vorne rechts), sonst ein begehbarer Nachbar.
+// Bei Wohnhäusern bleibt die Kachel direkt vorne (x+1,y+1) für die Feuerstelle frei.
+function tuer(W, karte, p) {
+  for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1], [1, -1], [-1, 0], [0, -1], [-1, -1]]) if (begehbar(W, karte, p.x + dx, p.y + dy)) return { x: p.x + dx + 0.5, y: p.y + dy + 0.5 };
+  return { x: p.x + 0.5, y: p.y + 0.5 };
+}
+// Feuerstelle direkt VOR dem Haus (x+1,y+1 = auf dem Bildschirm genau darunter) – dort ist
+// sie am besten sichtbar und wird nicht von Haus oder Bäumen verdeckt.
+function feuerPlatz(W, karte, p) {
+  for (const [dx, dy] of [[1, 1], [0, 1], [1, 0], [-1, 1], [1, -1]]) if (begehbar(W, karte, p.x + dx, p.y + dy)) return { x: p.x + dx + 0.5, y: p.y + dy + 0.5 };
+  return { x: p.x + 0.5, y: p.y + 1.1 };
+}
+// Nächster begehbarer Kachelmittelpunkt in einem Umkreis, der eine Bedingung erfüllt
+function sucheKachel(W, karte, cx, cy, r, pruef) {
+  let best = null, bd = Infinity;
+  const x0 = Math.floor(cx), y0 = Math.floor(cy);
+  for (let y = y0 - r; y <= y0 + r; y++) for (let x = x0 - r; x <= x0 + r; x++) {
+    if (!begehbar(W, karte, x, y) || !pruef(x, y)) continue;
+    const d = (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2;
+    if (d <= r * r + 1e-9 && d < bd) { bd = d; best = { x: x + 0.5, y: y + 0.5 }; }
+  }
+  return best;
+}
+function zufallsKachel(W, karte, cx, cy, rMin, rMax, pruef = () => true) {
+  for (let i = 0; i < 24; i++) {
+    const w = zufall(W) * Math.PI * 2, r = zwischen(W, rMin, rMax);
+    const x = Math.floor(cx + Math.cos(w) * r), y = Math.floor(cy + Math.sin(w) * r);
+    if (begehbar(W, karte, x, y) && pruef(x, y)) return { x: x + 0.5, y: y + 0.5 };
+  }
+  return null;
+}
+
+// ---------- Wegfindung (A*, 8 Richtungen, keine Ecken abschneiden) ----------
+export function findePfad(W, karte, von, nach, maxKnoten = 2500) {
+  const B = karte.breite, sx = Math.floor(von.x), sy = Math.floor(von.y), zx = Math.floor(nach.x), zy = Math.floor(nach.y);
+  if (sx === zx && sy === zy) return [];
+  if (!begehbar(W, karte, zx, zy)) return null;
+  const start = sy * B + sx, ziel = zy * B + zx;
+  const g = new Map([[start, 0]]), her = new Map();
+  const offen = [[0, start]];      // binärer Haufen nach f
+  const push = (e) => { offen.push(e); let i = offen.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (offen[p][0] <= offen[i][0]) break; [offen[p], offen[i]] = [offen[i], offen[p]]; i = p; } };
+  const pop = () => { const top = offen[0], last = offen.pop(); if (offen.length) { offen[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < offen.length && offen[l][0] < offen[m][0]) m = l; if (r < offen.length && offen[r][0] < offen[m][0]) m = r; if (m === i) break; [offen[m], offen[i]] = [offen[i], offen[m]]; i = m; } } return top; };
+  const h = (i) => { const x = i % B, y = (i - x) / B, dx = Math.abs(x - zx), dy = Math.abs(y - zy); return dx + dy - 0.586 * Math.min(dx, dy); };
+  let gezaehlt = 0;
+  while (offen.length && gezaehlt++ < maxKnoten) {
+    const [, i] = pop();
+    if (i === ziel) {
+      const pfad = []; let k = ziel;
+      while (k !== start) { const x = k % B; pfad.push({ x: x + 0.5, y: (k - x) / B + 0.5 }); k = her.get(k); }
+      return pfad.reverse();
+    }
+    const x = i % B, y = (i - x) / B, gi = g.get(i);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const nx = x + dx, ny = y + dy;
+      if (!begehbar(W, karte, nx, ny)) continue;
+      if (dx && dy && (!begehbar(W, karte, x + dx, y) || !begehbar(W, karte, x, y + dy))) continue;
+      const j = ny * B + nx, ng = gi + (dx && dy ? 1.4142 : 1);
+      if (g.has(j) && g.get(j) <= ng) continue;
+      g.set(j, ng); her.set(j, i); push([ng + h(j), j]);
+    }
+  }
+  return null;
+}
+
+// ---------- Figuren-Bewegung ----------
+function geheZu(W, karte, f, ziel, danach) {
+  const pfad = findePfad(W, karte, f, ziel);
+  // Kein Weg gefunden (sehr selten): direkt hingehen, statt stecken zu bleiben
+  f.pfad = pfad ? pfad : [];
+  f.endziel = { x: ziel.x, y: ziel.y };
+  f.zustand = "gehen"; f.danach = danach;
+}
+function bewege(f, dt, tempo) {
+  let rest = tempo * dt;
+  while (rest > 1e-9) {
+    const z = f.pfad.length ? f.pfad[0] : f.endziel;
+    if (!z) return true;
+    const dx = z.x - f.x, dy = z.y - f.y, d = Math.hypot(dx, dy);
+    if (d > 1e-6) { f.blick = dx - dy >= 0 ? "rechts" : "links"; f.hinten = dx + dy < -1e-6; }
+    if (d <= rest) { f.x = z.x; f.y = z.y; rest -= d; if (f.pfad.length) f.pfad.shift(); else { f.endziel = null; return true; } }
+    else { f.x += (dx / d) * rest; f.y += (dy / d) * rest; rest = 0; }
+  }
+  return false;
+}
+function schaueZu(f, x, y) { const dx = x - f.x, dy = y - f.y; f.blick = dx - dy >= 0 ? "rechts" : "links"; f.hinten = dx + dy < -0.2; }
+
+// ---------- Abgleich mit der Wirtschaft ----------
+function sync(W, karte, z, D) {
+  const geb = alleGebaeude(z).map(({ gid, nr, g }) => ({ gid, nr, g, key: gid + "/" + nr, p: platzVon(karte, gid, nr) })).filter((b) => b.p);
+  geb.sort((a, b) => (a.key < b.key ? -1 : 1));
+  // Orte (Tür, Feuer) je Gebäude – nur neu, wenn sich die Gebäude ändern
+  const sig = geb.map((b) => b.key + b.g.typ + b.g.stufe + (b.g.abriss ? "x" : "")).join("|");
+  if (sig !== W._sig) {
+    W._sig = sig; W._orte = new Map(); W.feuer = [];
+    for (const b of geb) {
+      const o = { tuer: tuer(W, karte, b.p), p: b.p, typ: b.g.typ };
+      if (WOHNEN.has(b.g.typ) && b.g.stufe >= 1 && !b.g.abriss) { o.feuer = feuerPlatz(W, karte, b.p); W.feuer.push({ x: o.feuer.x, y: o.feuer.y, gross: b.g.typ === "langhaus", heim: b.key }); }
+      W._orte.set(b.key, o);
+    }
+  }
+  // Arbeit ruht? Lager für die Ware voll oder Vorrat im Gebiet erschöpft → Status je Gebäude
+  // eigene Gebiete (für Wegfindung, Wild, Bäume)
+  const eigen = new Uint8Array(karte.gebiete.length);
+  karte.gebiete.forEach((g, k) => { eigen[k] = z.besitz[g.id] === "spieler" ? 1 : 0; });
+  W._eigen = eigen;
+  W.status = new Map();
+  for (const b of geb) {
+    const d = gebaeudeDef(D, b.g.typ);
+    if (!d?.rohstoff || b.g.stufe < 1 || b.g.bau || b.g.abriss) continue;
+    let quelle = null, rest = -1;
+    for (const id of d.rohstoff) { const v = z.vorrat[b.gid]?.[id]; if (v != null && v > rest) { rest = v; quelle = id; } }
+    if (!quelle) continue;
+    const ware = d.ertrag?.[quelle] || quelle;
+    const plaetze = stufeDef(D, b.g.typ, b.g.stufe)?.arbeiter || 0, arbeiter = b.g.arbeiter || 0;
+    // Rangfolge: erschöpft / voll  vor  leer (niemand arbeitet)  vor  platz (noch Arbeitsplätze frei)
+    if (rest <= 1e-9) W.status.set(b.key, { art: "erschoepft", ware: quelle, x: b.p.x, y: b.p.y });
+    else if (lagerVoll(z, D, ware)) W.status.set(b.key, { art: "voll", ware, x: b.p.x, y: b.p.y });
+    else if (plaetze > 0 && arbeiter === 0) W.status.set(b.key, { art: "leer", ware, x: b.p.x, y: b.p.y });
+    else if (arbeiter < plaetze) W.status.set(b.key, { art: "platz", frei: plaetze - arbeiter, ware, x: b.p.x, y: b.p.y });
+  }
+  // Häuser und ihre Plätze
+  const heime = [];
+  for (const b of geb) if (WOHNEN.has(b.g.typ) && b.g.stufe >= 1 && !b.g.abriss) heime.push({ key: b.key, platz: stufeDef(D, b.g.typ, b.g.stufe)?.wohnplaetze || 0 });
+  // Anzahl Figuren = Siedler
+  while (W.figuren.length < z.siedler) {
+    const h = heime[0] ? W._orte.get(heime[0].key) : null;
+    const s = h?.feuer || h?.tuer || { x: karte.gebiete[0].mitte.x + 0.5, y: karte.gebiete[0].mitte.y + 0.5 };
+    const id = W.naechsteId++;
+    W.figuren.push({ id, x: s.x + zwischen(W, -0.4, 0.4), y: s.y + zwischen(W, -0.4, 0.4), kleid: (id - 1) % 8, zustand: "neu", pose: "stehen", blick: "rechts", hinten: false, pfad: [], endziel: null, danach: null, timer: 0, job: null, heim: null, traegt: null, werkzeug: null });
+  }
+  while (W.figuren.length > z.siedler) freigeben(W, W.figuren.pop());
+  // Zuhause verteilen (der Reihe nach, Überzählige ins erste Haus)
+  let hi = 0, belegt = 0;
+  for (const f of W.figuren) {
+    while (hi < heime.length && belegt >= heime[hi].platz) { hi++; belegt = 0; }
+    f.heim = (heime[hi] || heime[0])?.key || null; belegt++;
+  }
+  // Arbeit verteilen: Baustellen → Helfer, sonst laut Wirtschaft g.arbeiter
+  const soll = new Map();
+  for (const b of geb) {
+    // Abriss: ein Abrissarbeiter (wie Bauen, gleiche Haltung; zählt in W.amBauen → Wirtschaft: Fortschritt)
+    if (b.g.abriss) soll.set(b.key, { n: 1, art: "bauen", typ: b.g.typ });
+    else if (b.g.bau) soll.set(b.key, { n: b.g.stufe === 0 ? 2 : Math.max(1, b.g.arbeiter || 0), art: "bauen", typ: b.g.typ });
+    else if (b.g.arbeiter > 0) soll.set(b.key, { n: b.g.arbeiter, art: b.g.typ, typ: b.g.typ });
+  }
+  const ist = new Map();
+  for (const f of W.figuren) {
+    const s = f.job && soll.get(f.job.key);
+    const n = ist.get(f.job?.key) || 0;
+    if (!s || s.art !== f.job.art || n >= s.n) { if (f.job) entlassen(W, f); continue; }
+    ist.set(f.job.key, n + 1);
+  }
+  for (const [key, s] of soll) {
+    let n = ist.get(key) || 0;
+    if (n >= s.n) continue;
+    const ort = W._orte.get(key);
+    // nächste untätige Figuren nehmen
+    const frei = W.figuren.filter((f) => !f.job).sort((a, b) => Math.hypot(a.x - ort.tuer.x, a.y - ort.tuer.y) - Math.hypot(b.x - ort.tuer.x, b.y - ort.tuer.y) || a.id - b.id);
+    for (const f of frei) {
+      if (n >= s.n) break;
+      f.job = { key, art: s.art, typ: s.typ }; n++;
+      unterbrechen(f);   // sofort loslaufen – nicht erst fertig sitzen
+    }
+    ist.set(key, n);
+  }
+  // Holzfäller-Wälder und Jagdgründe
+  for (const b of geb) {
+    if (b.g.stufe < 1) continue;
+    if (b.g.typ === "holzfaeller" && !W._wald.has(b.key)) waldAnlegen(W, karte, b);
+    if (b.g.typ === "jaeger" && !W._jagd.has(b.key)) W._jagd.set(b.key, { rest: 0, p: b.p });
+  }
+  for (const k of [...W._jagd.keys()]) if (!geb.some((b) => b.key === k && b.g.typ === "jaeger")) { W._jagd.delete(k); W.rehe = W.rehe.filter((r) => r.heim !== k || r.zustand === "tot"); }
+}
+
+function unterbrechen(f) { f.zustand = "neu"; f.timer = 0; f.dann = null; f.weiter = null; f.danach = null; f.pfad = []; f.endziel = null; f.zzz = false; }
+function entlassen(W, f) { freigeben(W, f); f.job = null; f.traegt = null; f.werkzeug = null; unterbrechen(f); }
+function freigeben(W, f) {
+  if (f.ziel?.baum) { const b = W.baeume.get(f.ziel.baum); if (b && b.reserviert === f.id) b.reserviert = 0; }
+  if (f.ziel?.reh) { const r = W.rehe.find((q) => q.id === f.ziel.reh); if (r && r.reserviert === f.id) r.reserviert = 0; }
+  f.ziel = null;
+}
+
+// Bäume um eine Holzfällerhütte werden „lebendig“ (fällbar, wachsen nach); fehlen welche, sprießen neue.
+function waldAnlegen(W, karte, b) {
+  W._wald.add(b.key);
+  const cx = b.p.x + 0.5, cy = b.p.y + 0.5;
+  let n = 0;
+  for (const d of karte.deko) {
+    if (d.art !== "baum" && d.art !== "tanne") continue;
+    if ((d.x + 0.5 - cx) ** 2 + (d.y + 0.5 - cy) ** 2 > RADIUS_HOLZ * RADIUS_HOLZ) continue;
+    if (W._eigen && W._eigen[karte.gebietVon[d.y * karte.breite + d.x]] !== 1) continue;   // nur Bäume auf eigenem Land
+    const k = schluessel(d.x, d.y);
+    if (!W.baeume.has(k)) { W.baeume.set(k, { x: d.x, y: d.y, art: d.art, zustand: "steht", p: 1, t: 0, deko: true, reserviert: 0 }); W.dynVersion++; }
+    n++;
+  }
+  const art = n && karte.deko.some((d) => d.art === "tanne" && Math.hypot(d.x - cx, d.y - cy) < RADIUS_HOLZ) ? "tanne" : "baum";
+  let verz = 0;
+  for (let i = n; i < BAEUME_MIN; i++) {
+    const k = zufallsKachel(W, karte, cx, cy, 1.6, RADIUS_HOLZ, (x, y) => !W.lichtung.has(schluessel(x, y)) && !W.baeume.has(schluessel(x, y)));
+    if (!k) break;
+    const x = Math.floor(k.x), y = Math.floor(k.y);
+    verz += ZEIT.spriessen;
+    W.baeume.set(schluessel(x, y), { x, y, art: zufall(W) < 0.5 ? art : (art === "baum" ? "tanne" : "baum"), zustand: "keim", p: 0, t: verz, deko: false, reserviert: 0 });
+    W.dynVersion++;
+  }
+}
+
+// ---------- Ein Zeitschritt ----------
+export function bewohnerTakt(W, karte, z, D, dt) {
+  let rest = Math.max(0, dt);
+  while (rest > 1e-9) { const s = Math.min(0.1, rest); schritt(W, karte, z, D, s); rest -= s; }
+}
+
+function schritt(W, karte, z, D, s) {
+  W.zeit += s;
+  // Baustellen, an denen gerade jemand mit dem Hammer arbeitet (→ Wirtschaft: nur dann Baufortschritt)
+  W.amBauen = new Set(W.figuren.filter((f) => f.job?.art === "bauen" && f.pose === "bauen" && f.zustand === "tut").map((f) => f.job.key));
+  W.syncRest -= s;
+  if (W.syncRest <= 0) { W.syncRest = ZEIT.sync; sync(W, karte, z, D); }
+  // Bäume
+  for (const b of W.baeume.values()) {
+    if (b.zustand === "faellt") { b.p = Math.min(1, b.p + s / ZEIT.fallen); if (b.p >= 1) { b.zustand = "stumpf"; b.t = ZEIT.stumpf; b.p = 0; } }
+    else if (b.zustand === "stumpf") { b.t -= s; if (b.t <= 0) { b.zustand = "jung"; b.p = 0; } }
+    else if (b.zustand === "keim") { b.t -= s; if (b.t <= 0) { b.zustand = "jung"; b.p = 0; } }
+    else if (b.zustand === "jung") { b.p = Math.min(1, b.p + s / ZEIT.wachsen); if (b.p >= 1) { b.zustand = "steht"; b.p = 1; } }
+  }
+  // Rehe: Nachschub je Jagdhütte, Grasen/Laufen
+  for (const [key, j] of W._jagd) {
+    const lebend = W.rehe.filter((r) => r.heim === key && r.zustand !== "tot").length;
+    if (lebend < TIERE_JE_HUETTE) {
+      j.rest -= s;
+      if (j.rest <= 0) {
+        const k = zufallsKachel(W, karte, j.p.x + 0.5, j.p.y + 0.5, 2.5, RADIUS_JAGD, (x, y) => !W.lichtung.has(schluessel(x, y)));
+        if (k) {
+          let r = zufall(W), w = WILD[0];
+          for (const q of WILD) { if (r < q.anteil) { w = q; break; } r -= q.anteil; }
+          W.rehe.push({ id: W.naechsteId++, art: w.art, tempo: w.tempo, heim: key, x: k.x, y: k.y, zustand: "grasen", pose: "grasen", blick: zufall(W) < 0.5 ? "links" : "rechts", t: zwischen(W, 2, 6), pfad: [], endziel: null, reserviert: 0 });
+        }
+        // anfangs füllt sich das Revier rasch (alle 0,5 s ein Tier), danach Nachschub alle rehNeu Sekunden
+        if (lebend + 1 >= TIERE_JE_HUETTE) j.gefuellt = true;
+        j.rest = j.gefuellt ? ZEIT.rehNeu : 0.5;
+      }
+    }
+  }
+  // erlegte Rehe, die niemand (mehr) holt, verschwinden nach einer Weile
+  W.rehe = W.rehe.filter((r) => { if (r.zustand !== "tot" || r.reserviert) return true; r.t = (r.t > 0 ? r.t : 30) - s; return r.t > s; });
+  for (const r of W.rehe) {
+    if (r.zustand === "tot") continue;
+    if (r.reserviert) { r.zustand = "grasen"; r.pose = "grasen"; continue; }   // der Jäger pirscht sich an – das Reh merkt nichts
+    if (r.zustand === "grasen") {
+      r.t -= s;
+      if (r.t <= 0) {
+        const j = W._jagd.get(r.heim);
+        const k = j && zufallsKachel(W, karte, j.p.x + 0.5, j.p.y + 0.5, 2, RADIUS_JAGD, (x, y) => !W.lichtung.has(schluessel(x, y)));
+        if (k) { r.pfad = findePfad(W, karte, r, k, 600) || []; r.endziel = k; r.zustand = "laufen"; r.pose = "laufen"; } else r.t = 3;
+      }
+    } else if (r.zustand === "laufen") {
+      if (bewege(r, s, r.tempo || REH_TEMPO)) { r.zustand = "grasen"; r.pose = "grasen"; r.t = zwischen(W, 3, 9); }
+    }
+  }
+  // Pfeile
+  for (const p of W.pfeile) p.p += s / ZEIT.pfeil;
+  W.pfeile = W.pfeile.filter((p) => p.p < 1);
+  // Figuren
+  for (const f of W.figuren) figurTakt(W, karte, z, D, f, s);
+}
+
+function figurTakt(W, karte, z, D, f, s) {
+  if (f.zustand === "gehen") {
+    f.pose = "gehen";
+    if (bewege(f, s, TEMPO)) { const d = f.danach; f.danach = null; f.zustand = "da"; f.timer = 0; if (d) d(); }
+    return;
+  }
+  if (f.timer > 0) { f.timer -= s; if (f.timer > 0) { f.weiter?.(s); return; } f.timer = 0; const n = f.dann; f.dann = null; f.weiter = null; if (n) { n(); return; } }
+  if (f.zustand !== "neu" && f.zustand !== "da" && f.zustand !== "frei") return;
+  f.zustand = "frei";
+  if (!f.job) return untaetig(W, karte, f);
+  const ort = W._orte.get(f.job.key);
+  if (!ort) { f.job = null; return; }
+  // Lager voll / Vorrat leer: Arbeit ruht – an der Hütte hinsetzen und schlafen (zzz)
+  const st = W.status.get(f.job.key);
+  if (f.job.art !== "bauen" && st && (st.art === "voll" || st.art === "erschoepft")) return ruhen(W, karte, f, ort);
+  f.zzz = false;
+  f.werkzeug = f.job.art === "bauen" ? "hammer" : WERKZEUG[f.job.art] || null;
+  switch (f.job.art) {
+    case "bauen": {
+      // Bauarbeiter verteilen sich um die Baustelle (nicht alle auf einen Fleck)
+      const kollegen = W.figuren.filter((q) => q.job?.key === f.job.key);
+      const i = Math.max(0, kollegen.indexOf(f));
+      const PL = [[1, 0.4], [0.4, 1], [1, -0.3], [-0.3, 1]];
+      const [dx, dy] = PL[i % PL.length];
+      let stelle = { x: ort.p.x + 0.5 + dx, y: ort.p.y + 0.5 + dy };
+      if (!istEigen(W, karte, stelle.x, stelle.y)) stelle = ort.tuer;
+      return amOrt(W, karte, f, stelle, () => warte(f, 3, "bauen", ort.p));
+    }
+    case "holzfaeller": return holzfaeller(W, karte, f, ort);
+    case "jaeger": return jaeger(W, karte, f, ort);
+    case "steinmetz": case "mine": return brockenHacken(W, karte, z, f, ort);
+    case "fischer": return sammler(W, karte, f, ort, (x, y) => BODEN[karte.boden[y * karte.breite + x]] === "wasser", "angeln", ZEIT.angeln);
+    case "hof": {
+      const k = zufallsKachel(W, karte, ort.p.x + 0.5, ort.p.y + 0.5, 1, 2.2) || ort.tuer;
+      return geheZu(W, karte, f, k, () => warte(f, ZEIT.feld, "arbeiten"));
+    }
+    default: return amOrt(W, karte, f, ort.tuer, () => warte(f, 4, "arbeiten", ort.p));
+  }
+}
+
+function ruhen(W, karte, f, ort) {
+  freigeben(W, f);
+  f.traegt = null;
+  // Sitzplätze nebeneinander vor der Hütte
+  const kollegen = W.figuren.filter((q) => q.job?.key === f.job.key);
+  const i = Math.max(0, kollegen.indexOf(f));
+  const platz = { x: ort.tuer.x + (i % 2 ? 0.3 : -0.3), y: ort.tuer.y + Math.floor(i / 2) * 0.3 };
+  if (Math.hypot(f.x - platz.x, f.y - platz.y) > 0.15) { f.zzz = false; return geheZu(W, karte, f, platz, () => {}); }
+  f.zustand = "tut"; f.pose = "sitzen"; f.zzz = true; schaueZu(f, ort.p.x + 0.5, ort.p.y + 1.5);
+  f.timer = ZEIT.ruhen; f.dann = () => { f.zustand = "frei"; };
+}
+
+function warte(f, sek, pose, schau) { f.zustand = "tut"; f.pose = pose; f.timer = sek; if (schau) schaueZu(f, schau.x + 0.5, schau.y + 0.5); f.dann = () => { f.zustand = "frei"; }; }
+function amOrt(W, karte, f, ziel, tun) {
+  if (Math.hypot(f.x - ziel.x, f.y - ziel.y) < 0.15) return tun();
+  geheZu(W, karte, f, ziel, tun);
+}
+
+function untaetig(W, karte, f) {
+  f.werkzeug = null; f.traegt = null; f.zzz = false;
+  const ort = f.heim && W._orte.get(f.heim);
+  const feuer = ort?.feuer || ort?.tuer;
+  if (!feuer) { f.pose = "stehen"; f.zustand = "tut"; f.timer = 2; f.dann = () => { f.zustand = "frei"; }; return; }
+  // Sitzplatz im Kreis ums Feuer
+  const amFeuer = W.figuren.filter((q) => q.heim === f.heim && !q.job);
+  const i = Math.max(0, amFeuer.indexOf(f)), n = Math.max(3, amFeuer.length);
+  const w = (i / n) * Math.PI * 2 + 0.4;
+  let platz = { x: feuer.x + Math.cos(w) * 0.62, y: feuer.y + Math.sin(w) * 0.62 };
+  if (!begehbar(W, karte, Math.floor(platz.x), Math.floor(platz.y))) platz = { x: feuer.x + Math.cos(w) * 0.32, y: feuer.y + Math.sin(w) * 0.32 };
+  if (Math.hypot(f.x - platz.x, f.y - platz.y) > 0.2) {
+    geheZu(W, karte, f, platz, () => {});
+    return;
+  }
+  // sitzen, dann ab und zu ein paar Schritte schlendern
+  f.zustand = "tut"; f.pose = "sitzen"; schaueZu(f, feuer.x, feuer.y);
+  f.timer = zwischen(W, 15, 40);
+  f.dann = () => {
+    const k = zufallsKachel(W, karte, feuer.x, feuer.y, 1.2, 3);
+    if (!k) { f.zustand = "frei"; return; }
+    geheZu(W, karte, f, k, () => { f.zustand = "tut"; f.pose = "stehen"; f.timer = zwischen(W, 2, 4); f.dann = () => { f.zustand = "frei"; }; });
+  };
+}
+
+function zurueckUndAblegen(W, karte, f, ort, last) {
+  f.traegt = last;
+  geheZu(W, karte, f, ort.tuer, () => { f.zustand = "tut"; f.pose = "stehen"; f.timer = ZEIT.ablegen; f.dann = () => { f.traegt = null; f.zustand = "frei"; }; });
+}
+
+function holzfaeller(W, karte, f, ort) {
+  const cx = ort.p.x + 0.5, cy = ort.p.y + 0.5;
+  let best = null, bd = Infinity;
+  for (const [k, b] of W.baeume) {
+    if (b.zustand !== "steht" || b.reserviert || !istEigen(W, karte, b.x, b.y)) continue;
+    const d = (b.x + 0.5 - cx) ** 2 + (b.y + 0.5 - cy) ** 2;
+    if (d <= (RADIUS_HOLZ + 0.5) ** 2 && d < bd) { bd = d; best = k; }
+  }
+  if (!best) return amOrt(W, karte, f, ort.tuer, () => warte(f, 5, "hacken", ort.p));   // Holz am Hackklotz spalten
+  const b = W.baeume.get(best); b.reserviert = f.id; f.ziel = { baum: best };
+  // neben den Baum stellen
+  const stand = sucheKachel(W, karte, b.x + 0.5, b.y + 0.5, 1.5, (x, y) => !(x === b.x && y === b.y)) || { x: b.x + 0.5, y: b.y + 1.2 };
+  geheZu(W, karte, f, { x: (stand.x + b.x + 0.5) / 2, y: (stand.y + b.y + 0.5) / 2 }, () => {
+    const bb = W.baeume.get(best);
+    if (!bb || bb.zustand !== "steht") { freigeben(W, f); f.zustand = "frei"; return; }
+    f.zustand = "tut"; f.pose = "hacken"; schaueZu(f, bb.x + 0.5, bb.y + 0.5); f.timer = ZEIT.hacken;
+    f.dann = () => {
+      bb.zustand = "faellt"; bb.p = 0; bb.reserviert = 0; bb.fallRichtung = f.blick === "rechts" ? 1 : -1; f.ziel = null;
+      f.zustand = "tut"; f.pose = "stehen"; f.timer = ZEIT.fallen;
+      f.dann = () => zurueckUndAblegen(W, karte, f, ort, "holz");
+    };
+  });
+}
+
+function jaeger(W, karte, f, ort) {
+  const cx = ort.p.x + 0.5, cy = ort.p.y + 0.5;
+  // liegt noch ein erlegtes Reh, das mir gehört? → holen
+  const tot = W.rehe.find((r) => r.zustand === "tot" && r.reserviert === f.id);
+  if (tot) return geheZu(W, karte, f, { x: tot.x, y: tot.y }, () => { f.zustand = "tut"; f.pose = "arbeiten"; f.timer = ZEIT.aufheben; f.dann = () => { W.rehe = W.rehe.filter((r) => r !== tot); f.ziel = null; zurueckUndAblegen(W, karte, f, ort, "fleisch"); }; });
+  let reh = null, bd = Infinity;
+  for (const r of W.rehe) {
+    if (r.zustand === "tot" || r.reserviert) continue;
+    const d = (r.x - cx) ** 2 + (r.y - cy) ** 2;
+    if (d <= (RADIUS_JAGD + 2) ** 2 && d < bd) { bd = d; reh = r; }
+  }
+  if (!reh) return amOrt(W, karte, f, ort.tuer, () => warte(f, 4, "stehen", ort.p));
+  reh.reserviert = f.id; f.ziel = { reh: reh.id };
+  if (reh.zustand === "laufen") { reh.pfad = []; reh.endziel = null; }
+  // bis auf ~2,5 Kacheln anpirschen
+  const stand = sucheKachel(W, karte, reh.x, reh.y, 3, (x, y) => Math.hypot(x + 0.5 - reh.x, y + 0.5 - reh.y) >= 1.8) || { x: f.x, y: f.y };
+  geheZu(W, karte, f, stand, () => {
+    f.zustand = "tut"; f.pose = "schiessen"; schaueZu(f, reh.x, reh.y); f.timer = ZEIT.schuss;
+    let geschossen = false;
+    f.weiter = () => {
+      if (!geschossen && f.timer <= ZEIT.schuss - 0.6) { geschossen = true; W.pfeile.push({ x0: f.x, y0: f.y, x1: reh.x, y1: reh.y, p: 0 }); }
+    };
+    f.dann = () => { reh.zustand = "tot"; reh.pose = "tot"; reh.t = 0; f.zustand = "frei"; };   // nächster Takt: zum Reh gehen (siehe oben)
+  });
+}
+
+// Steinmetz/Bergmann: zum Brocken, der gerade abgebaut wird (der nächste zur Hütte), hacken, Last heimtragen.
+// Der Brocken schrumpft dabei über den Vorrat der Wirtschaft (siehe vorkommen.js).
+function brockenHacken(W, karte, z, f, ort) {
+  const gid = f.job.key.split("/")[0];
+  const ids = f.job.art === "mine" ? ["kupfererz", "zinnerz", "eisenerz", "gluterz"] : ["stein"];
+  const b = naechsterBrocken(karte, z, gid, ids);
+  if (!b) return amOrt(W, karte, f, ort.tuer, () => warte(f, 4, "stehen", ort.p));
+  // nächstgelegener begehbarer Platz am Brocken (um Brocken liegt oft Fels – daher bis 3 Felder suchen)
+  const stand = sucheKachel(W, karte, b.x + 0.5, b.y + 0.5, 3, (x, y) => !(x === b.x && y === b.y));
+  if (!stand) return amOrt(W, karte, f, ort.tuer, () => warte(f, ZEIT.steinHacken, "arbeiten", ort.p));
+  // vom Standplatz ein Stück auf den Brocken zu (höchstens bis 0,6 Felder vor seine Mitte)
+  const dx = b.x + 0.5 - stand.x, dy = b.y + 0.5 - stand.y, d = Math.hypot(dx, dy);
+  const ran = d > 0.6 ? Math.min(0.45, d - 0.6) / d : 0;
+  const ziel = { x: stand.x + dx * ran, y: stand.y + dy * ran };
+  geheZu(W, karte, f, ziel, () => {
+    f.zustand = "tut"; f.pose = "arbeiten"; schaueZu(f, b.x + 0.5, b.y + 0.5); f.timer = ZEIT.steinHacken;
+    f.dann = () => zurueckUndAblegen(W, karte, f, ort, LAST[f.job?.art] || "stein");
+  });
+}
+
+function sammler(W, karte, f, ort, istQuelle, pose, sek) {
+  const cx = ort.p.x + 0.5, cy = ort.p.y + 0.5;
+  if (!f.platz || f.platz.ort !== ort) {
+    const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const k = sucheKachel(W, karte, cx, cy, 5, (x, y) => nb.some(([dx, dy]) => { const nx = x + dx, ny = y + dy; return nx >= 0 && ny >= 0 && nx < karte.breite && ny < karte.hoehe && istQuelle(nx, ny); }));
+    f.platz = { ort, k: k || ort.tuer };
+  }
+  const ziel = f.platz.k;
+  geheZu(W, karte, f, ziel, () => {
+    f.zustand = "tut"; f.pose = pose; f.timer = sek;
+    f.dann = () => (LAST[f.job?.art] ? zurueckUndAblegen(W, karte, f, ort, LAST[f.job.art]) : (f.zustand = "frei"));
+  });
+}
+
+// ---------- Für die Darstellung ----------
+// Bäume, die dynamisch gezeichnet werden (nicht im vorgebackenen Boden), als Set "x,y"
+export function dynamischeBaumSchluessel(W) { return new Set([...W.baeume.values()].filter((b) => b.deko).map((b) => schluessel(b.x, b.y))); }

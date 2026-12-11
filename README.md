@@ -4,6 +4,9 @@ Ein nordisches 2D-Skill-RPG: Ein einzelner Charakter steigert durch **Sammeln,
 Handwerk und Kampf** seine Fähigkeiten, stellt bessere Ausrüstung her und schaltet
 neue Gebiete frei. Vorbild fürs Gefühl: RuneScape.
 
+Das Spiel wird gerade zu einem Aufbau- und Eroberungsspiel umgebaut (im Stil von
+Stronghold und Northgard) – siehe Abschnitt „Heerfahrt“ unten.
+
 **Technik:** Web-nativ (HTML + Canvas + ES-Module, kein Build-Tool, keine
 Abhängigkeiten). Läuft in jedem Browser – Desktop, Handy, später als PWA/App
 verpackbar. Daten sind JSON-getrieben, Logik und Darstellung strikt getrennt.
@@ -20,6 +23,25 @@ Browser die JSON-Daten dann aus Sicherheitsgründen nicht lädt – daher der Mi
 
 Am einfachsten: **`start.bat` doppelklicken** – startet den Server und stellt den
 externen Zugriff sicher. Fenster offen lassen = Spiel läuft.
+
+## Heerfahrt (neuer Strategie-Modus, im Aufbau)
+
+„Heerfahrt“ ist der neue Aufbau- und Eroberungsmodus. Eine Mission ist eine Karte aus
+einzelnen **Gebieten**. Jedes Gebiet hat **feste Bauplätze**, auf denen man Gebäude
+errichtet; Gebäude lassen sich in **Ausbaustufen** erweitern. Die Karte lässt sich
+per **Zoom** wie in Northgard betrachten: weit weg als Gebietsübersicht, nah heran
+mit Gebäuden und Einheiten.
+
+Aufruf:
+- lokal: `http://localhost:8137/heerfahrt.html`
+- extern: `https://desktop-rabg6j8.taila43477.ts.net:10000/heerfahrt.html`
+
+Stand:
+- **Etappe 1** (Gebietskarte mit Zoom) ist fertig.
+- **Etappe 2** (Wirtschaft: bauen, ausbauen, Arbeiter, Nahrung, besetzen) ist in Arbeit.
+
+Die Gesamtplanung für alle Etappen steht in `referenz/konzept-strategie-umbau.md`
+(Abschnitte 1, 2 und 8 sind die wichtigsten).
 
 ## Datensicherung (täglich, automatisch)
 
@@ -51,6 +73,11 @@ Standard: Ziel `C:\Linecker\Backups`, 03:00 Uhr, 7 Tage.
 npm test         # führt alle Logik-Tests headless aus (kein Browser nötig)
 ```
 
+**Bedien-Prüfung im echten Browser** (Heerfahrt): Die Seite
+`tests/heerfahrt-probe.html?w=390&h=844` mit Python-Playwright in Echtzeit ausführen.
+Nicht mit Chrome und `--virtual-time-budget`: Dabei liefert Chrome keine
+Animationsbilder, die Prüfung wäre wertlos.
+
 ## Geräte-Support (bei JEDER Änderung prüfen)
 
 Skaldenfeld muss auf **allen** Formaten laufen. Checkliste vor „fertig":
@@ -78,9 +105,18 @@ src/
     schmieden.js     datengetriebenes Herstellen
     kampf.js         rundenbasierter Kampf
     wegfindung.js    A*-Pfadsuche auf der Kachelkarte
+    gebietskarte.js  Karte aus Gebietszentren erzeugen: Gebiete, Grenzen, Bauplätze
+    zoomkamera.js    Zoom und Verschieben der Karte
+    wirtschaft.js    Bauen, Ausbauen, Produktion, Nahrung, Bevölkerung, Besetzen
   darstellung/   Canvas, Bewegung, UI – nutzt nur /logik und /daten
     spiel.js
+    gebietskarte.js  zeichnet die Gebietskarte (Heerfahrt)
+    heerfahrt.js     Einstieg der Seite heerfahrt.html
+    gebaeudegrafik.js  Gebäude-Zeichnungen
   daten/         JSON: Karte, Ressourcen, Gegenstände, Rezepte, Material, Monster, Skills
+    karten/          Missionskarten für Heerfahrten (z. B. espenhain_tal.json)
+    gebietsthemen.json  Gebietsthemen (Wald, Steinbruch, …)
+    gebaeude.json    Gebäude mit Ausbaustufen
 tests/           headless-Tests + Mini-Webserver
 referenz/        ursprüngliches Briefing + HTML-Mockups
 ```

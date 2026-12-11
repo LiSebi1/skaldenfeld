@@ -206,7 +206,9 @@ export function erzeugeKarte(def, themenDaten) {
         const basis = g.themaDef.boden;
         boden[I(p.x, p.y)] = BODEN.indexOf(bebaubar(BODEN.indexOf(basis)) ? basis : "erde");
       }
-      for (const [dx, dy] of [[0, 0], ...N4]) {
+      // Lichtung: Bauplatz + alle 8 Nachbarkacheln bleiben frei von Bäumen/Felsen,
+      // damit Gebäude nicht von Deko verdeckt werden
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const nx = p.x + dx, ny = p.y + dy;
         if (nx >= 0 && ny >= 0 && nx < W && ny < H) belegt[I(nx, ny)] = 1;
       }
@@ -236,6 +238,48 @@ export function erzeugeKarte(def, themenDaten) {
         if (art === "erz") o.erz = ERZ[Object.keys(g.ressourcen).find((id) => ERZ[id])] || "kupfer";
         deko.push(o);
         break;
+      }
+    }
+  }
+
+  // 7) Sichtbare Vorkommen: Hat ein Gebiet Stein oder Erz, liegt dort eine erkennbare Gruppe
+  //    aus Felsen/Erzbrocken (je nach Menge 1–2 Gruppen). Bäume/Wald gibt es über das Thema schon.
+  const VORKOMMEN = { stein: { art: "felsen" }, kupfererz: { art: "erz", erz: "kupfer" }, zinnerz: { art: "erz", erz: "zinn" }, eisenerz: { art: "erz", erz: "eisen" }, gluterz: { art: "erz", erz: "glut" } };
+  const VK_BODEN = ["fels", "erde", "gras", "schnee", "sand", "glut", "wald"];
+  const dekoAn = new Map(deko.map((d, i) => [d.y * W + d.x, i]));
+  const setzeDeko = (o) => { const k = o.y * W + o.x, i = dekoAn.get(k); if (i != null) deko[i] = o; else { dekoAn.set(k, deko.length); deko.push(o); } };
+  for (const g of gebiete) {
+    g.vorkommen = [];
+    for (const id of Object.keys(g.ressourcen)) {
+      const vk = VORKOMMEN[id];
+      if (!vk || !(g.ressourcen[id] > 0)) continue;
+      const gruppen = g.ressourcen[id] >= 250 ? 2 : 1;
+      for (let c = 0; c < gruppen; c++) {
+        let best = null, bw = -Infinity;
+        for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+          if (gebietVon[I(x, y)] !== g.index || belegt[I(x, y)] || !VK_BODEN.includes(BODEN[boden[I(x, y)]])) continue;
+          if (!innen(x, y, g.index)) continue;
+          if (g.vorkommen.some((v) => Math.hypot(v.x - x, v.y - y) < 4)) continue;
+          // gern etwas abseits der Mitte, aber nicht am Rand; Fels-/Erdboden bevorzugt
+          const d = Math.hypot(x - g.mitte.x, y - g.mitte.y);
+          const w = -Math.abs(d - 4) + (["fels", "erde"].includes(BODEN[boden[I(x, y)]]) ? 1.5 : 0) + hash2(saat + 313 + c, x, y) * 2;
+          if (w > bw) { bw = w; best = { x, y }; }
+        }
+        if (!best) continue;
+        g.vorkommen.push({ rohstoff: id, x: best.x, y: best.y });
+        const n = 4 + Math.floor(hash2(saat + 919, best.x, best.y) * 3);
+        const ring = [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
+        let gesetzt = 0;
+        for (const [dx, dy] of ring) {
+          if (gesetzt >= n) break;
+          const x = best.x + dx, y = best.y + dy;
+          if (gebietVon[I(x, y)] !== g.index || belegt[I(x, y)] || !VK_BODEN.includes(BODEN[boden[I(x, y)]])) continue;
+          // Erz liegt auf Fels; Findlinge im Wald auf freigeräumter Erde
+          if (vk.art === "erz" && !["fels", "erde"].includes(BODEN[boden[I(x, y)]])) boden[I(x, y)] = BODEN.indexOf("fels");
+          if (vk.art === "felsen" && BODEN[boden[I(x, y)]] === "wald") boden[I(x, y)] = BODEN.indexOf("erde");
+          setzeDeko({ x, y, art: vk.art, ...(vk.erz ? { erz: vk.erz } : {}), vorkommen: id });
+          gesetzt++;
+        }
       }
     }
   }

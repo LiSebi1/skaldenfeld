@@ -19,5 +19,9 @@ await import("./spielerdaten.test.js");
 await import("./wachter.test.js");
 await import("./story.test.js");
 await import("./gebietskarte.test.js");
+await import("./wirtschaft.test.js");
+await import("./bewohner.test.js");
+await import("./standort.test.js");
+await import("./vorkommen.test.js");
 
 bericht();

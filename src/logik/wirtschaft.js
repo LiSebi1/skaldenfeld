@@ -1,0 +1,355 @@
+// Wirtschaft der Heerfahrt (Etappe 2) – reine Logik, kennt keine Darstellung.
+//
+// Zustand (serialisierbar, wird hier direkt verändert):
+//   besitz {gebietId: spieler|neutral|gegner|gesperrt}
+//   bebaut {gebietId: [null | Gebaeude]}   Gebaeude = { typ, stufe, arbeiter, bezahlt, bau: null | { ziel, rest, dauer } }
+//   lager {holz, stein, nahrung, silber, …}, siedler, vorrat {gebietId: {rohstoff: menge}},
+//   freigeschaltet {typ: maxStufe}, zeit, wachstum, hunger
+// Regeln (Gebäudewerte, Verbrauch, Wachstum) kommen aus src/daten/gebaeude.json (= D).
+//
+// Grundsätze: Die Mission schaltet frei, WELCHE Gebäude es gibt und bis zu WELCHER Stufe.
+// In jeder Mission baut man neu: erst Stufe 1, dann mit Rohstoffen (v. a. Stein) ausbauen.
+
+import { startZustand, gebietNachId, grenztAnEigenes } from "./gebietskarte.js";
+import { bonusFuer } from "./standort.js";
+
+export const ZUSTAND_VERSION = 1;
+
+// ---------- Nachschlagen ----------
+export function gebaeudeDef(D, typ) { return D.gebaeude[typ] || null; }
+export function stufeDef(D, typ, stufe) { const d = gebaeudeDef(D, typ); return d && stufe >= 1 ? d.stufen[stufe - 1] || null : null; }
+export function maxStufe(z, D, typ) {
+  const d = gebaeudeDef(D, typ);
+  return d ? Math.min(d.stufen.length, z.freigeschaltet[typ] || 0) : 0;
+}
+const runde = (x) => Math.round(x * 100) / 100;
+
+export function alleGebaeude(z) {
+  const out = [];
+  for (const gid of Object.keys(z.bebaut)) z.bebaut[gid].forEach((g, nr) => { if (g) out.push({ gid, nr, g }); });
+  return out;
+}
+// Werte, die ein Gebäude gerade liefert (während eines Ausbaus: die alte Stufe; während Neubau: nichts)
+// Während des Abrisses liefert ein Gebäude nichts mehr (keine Wohnplätze, kein Lager, keine Arbeit)
+function wirksam(D, g) { return g.stufe >= 1 && !g.abriss ? stufeDef(D, g.typ, g.stufe) : null; }
+
+export function wohnplaetze(z, D) { let s = 0; for (const { g } of alleGebaeude(z)) s += wirksam(D, g)?.wohnplaetze || 0; return s; }
+export function lagerKapazitaet(z, D) { let s = 0; for (const { g } of alleGebaeude(z)) s += wirksam(D, g)?.lager || 0; return s; }
+// Lagerplatz gilt JE WARE (100 Lager = bis zu 100 Holz UND 100 Stein …). So kann eine Ware
+// die andere nicht verdrängen (sonst Sackgasse: Stein füllt das Lager, Holz fürs Ausbauen passt nicht).
+// Nahrung und Silber haben keine Grenze.
+export function istBegrenzt(D, id) { return !(D.regeln.ohne_lagergrenze || []).includes(id); }
+export function lagerPlatzFuer(z, D, id) { return istBegrenzt(D, id) ? Math.max(0, lagerKapazitaet(z, D) - (z.lager[id] || 0)) : Infinity; }
+export function lagerVoll(z, D, id) { return lagerPlatzFuer(z, D, id) <= 1e-9; }
+export function arbeiterBelegt(z) { let s = 0; for (const { g } of alleGebaeude(z)) s += g.arbeiter || 0; return s; }
+export function freieSiedler(z) { return Math.max(0, z.siedler - arbeiterBelegt(z)); }
+
+// ---------- Kosten ----------
+export function fehlendeKosten(z, kosten) {
+  const f = {};
+  for (const [id, n] of Object.entries(kosten || {})) if ((z.lager[id] || 0) + 1e-9 < n) f[id] = n - Math.floor(z.lager[id] || 0);
+  return f;
+}
+function kostenText(fehlt, D, namen) {
+  return "Zu wenig " + Object.entries(fehlt).map(([id, n]) => (namen?.[id]?.name || id) + " (es fehlen " + Math.ceil(n) + ")").join(", ");
+}
+function bezahle(z, kosten) { for (const [id, n] of Object.entries(kosten || {})) z.lager[id] = runde((z.lager[id] || 0) - n); }
+function addiere(a, b, f = 1) { for (const [id, n] of Object.entries(b || {})) a[id] = (a[id] || 0) + n * f; return a; }
+
+// ---------- Anlegen / Speichern ----------
+export function neueWirtschaft(karte, mission, D) {
+  const z = startZustand(karte);
+  z.version = ZUSTAND_VERSION;
+  z.zeit = 0; z.wachstum = 0; z.hunger = false;
+  z.lager = { holz: 0, stein: 0, nahrung: 0, silber: 0, ...(mission.start?.lager || {}) };
+  z.siedler = mission.start?.siedler ?? 3;
+  z.freigeschaltet = { ...(mission.freigeschaltet || {}) };
+  z.vorrat = {};
+  for (const g of karte.gebiete) z.vorrat[g.id] = { ...g.ressourcen };
+  for (const s of mission.start?.gebaeude || []) {
+    const st = Math.max(1, s.stufe || 1);
+    if (!z.bebaut[s.gebiet] || s.platz >= z.bebaut[s.gebiet].length) throw new Error("Startgebäude auf ungültigem Bauplatz: " + s.gebiet + "/" + s.platz);
+    z.bebaut[s.gebiet][s.platz] = { typ: s.typ, stufe: st, arbeiter: s.arbeiter || 0, bezahlt: {}, bau: null };
+  }
+  return z;
+}
+export function speichern(z) { return JSON.stringify(z); }
+// Lädt einen Spielstand; passt er nicht zur Karte/Version, kommt null zurück (dann neu anfangen).
+export function laden(text, karte) {
+  try {
+    const z = JSON.parse(text);
+    if (!z || z.version !== ZUSTAND_VERSION || z.karte !== karte.id) return null;
+    for (const g of karte.gebiete) if (!Array.isArray(z.bebaut?.[g.id]) || z.bebaut[g.id].length !== g.bauplaetze.length || !z.besitz?.[g.id]) return null;
+    return z;
+  } catch { return null; }
+}
+
+// ---------- Bauen ----------
+function rohstoffQuelle(z, d, gid) {
+  // Gebiet muss den Rohstoff haben (Startwert > 0); bei mehreren (Mine) den mit dem meisten Rest
+  if (!d.rohstoff) return null;
+  let best = null;
+  for (const id of d.rohstoff) {
+    const rest = z.vorrat[gid]?.[id];
+    if (rest == null) continue;
+    if (!best || rest > best.rest) best = { id, rest };
+  }
+  return best;
+}
+
+export function kannBauen(karte, z, D, gid, nr, typ, namen) {
+  const g = gebietNachId(karte, gid), d = gebaeudeDef(D, typ);
+  if (!g || !d) return { ok: false, grund: "Unbekanntes Gebiet oder Gebäude" };
+  if (z.besitz[gid] !== "spieler") return { ok: false, grund: "Das Gebiet gehört dir nicht" };
+  if (!(nr >= 0 && nr < g.bauplaetze.length)) return { ok: false, grund: "Kein Bauplatz" };
+  if (z.bebaut[gid][nr]) return { ok: false, grund: "Bauplatz ist belegt" };
+  if (maxStufe(z, D, typ) < 1) return { ok: false, grund: "Noch nicht freigeschaltet", gesperrt: true };
+  if (d.einzigartig && alleGebaeude(z).some((b) => b.g.typ === typ)) return { ok: false, grund: "Gibt es nur einmal" };
+  if (d.themen && !d.themen.includes(g.thema)) return { ok: false, grund: "Nur in: " + d.themen.map((t) => namen?.themen?.[t]?.name || t).join(", ") };
+  if (d.rohstoff && !rohstoffQuelle(z, d, gid)) return { ok: false, grund: "Kein " + d.rohstoff.map((id) => namen?.ressourcen?.[id]?.name || id).join("/") + " in diesem Gebiet" };
+  const fehlt = fehlendeKosten(z, d.stufen[0].kosten);
+  if (Object.keys(fehlt).length) return { ok: false, grund: kostenText(fehlt, D, namen?.ressourcen), fehlt };
+  return { ok: true };
+}
+
+// Alle Gebäude mit Bau-Möglichkeit für einen Bauplatz (für das Bau-Menü)
+export function bauOptionen(karte, z, D, gid, nr, namen) {
+  return Object.keys(D.gebaeude).map((typ) => {
+    const d = D.gebaeude[typ], p = kannBauen(karte, z, D, gid, nr, typ, namen);
+    return { typ, name: d.name, icon: d.icon, text: d.text, kosten: d.stufen[0].kosten, bauzeit: d.stufen[0].bauzeit, maxStufe: maxStufe(z, D, typ), ...p };
+  });
+}
+
+export function baue(karte, z, D, gid, nr, typ, namen) {
+  const p = kannBauen(karte, z, D, gid, nr, typ, namen);
+  if (!p.ok) return p;
+  const s1 = D.gebaeude[typ].stufen[0];
+  bezahle(z, s1.kosten);
+  // lage = Standort-Bonus (z. B. 0.2 = +20 % Ertrag neben dem Vorkommen), beim Bau festgelegt
+  const g = { typ, stufe: 0, arbeiter: 0, lage: bonusFuer(karte, gid, nr, typ), bezahlt: addiere({}, s1.kosten), bau: { ziel: 1, rest: s1.bauzeit, dauer: s1.bauzeit } };
+  z.bebaut[gid][nr] = g;
+  if (s1.bauzeit <= 0) fertigstellen(z, D, g);
+  return { ok: true };
+}
+
+export function kannAusbauen(z, D, gid, nr, namen) {
+  const g = z.bebaut[gid]?.[nr];
+  if (!g) return { ok: false, grund: "Kein Gebäude" };
+  const d = gebaeudeDef(D, g.typ);
+  if (g.abriss) return { ok: false, grund: "Wird abgerissen" };
+  if (g.bau) return { ok: false, grund: g.stufe === 0 ? "Wird noch gebaut" : "Wird schon ausgebaut" };
+  if (g.stufe >= d.stufen.length) return { ok: false, grund: "Höchste Stufe erreicht", ende: true };
+  const ziel = g.stufe + 1, s = d.stufen[ziel - 1];
+  if (ziel > maxStufe(z, D, g.typ)) return { ok: false, grund: "Stufe " + ziel + " noch nicht freigeschaltet", gesperrt: true, ziel, kosten: s.kosten, bauzeit: s.bauzeit };
+  const fehlt = fehlendeKosten(z, s.kosten);
+  if (Object.keys(fehlt).length) return { ok: false, grund: kostenText(fehlt, D, namen?.ressourcen), fehlt, ziel, kosten: s.kosten, bauzeit: s.bauzeit };
+  return { ok: true, ziel, kosten: s.kosten, bauzeit: s.bauzeit };
+}
+
+export function ausbauen(z, D, gid, nr, namen) {
+  const p = kannAusbauen(z, D, gid, nr, namen);
+  if (!p.ok) return p;
+  const g = z.bebaut[gid][nr];
+  bezahle(z, p.kosten);
+  addiere(g.bezahlt, p.kosten);
+  g.bau = { ziel: p.ziel, rest: p.bauzeit, dauer: p.bauzeit };
+  if (p.bauzeit <= 0) fertigstellen(z, D, g);
+  return { ok: true };
+}
+
+function fertigstellen(z, D, g) {
+  g.stufe = g.bau.ziel; g.bau = null;
+  // freie Siedler arbeiten automatisch mit (kein Mikromanagement nötig)
+  const cap = stufeDef(D, g.typ, g.stufe)?.arbeiter || 0;
+  g.arbeiter = Math.min(cap, (g.arbeiter || 0) + freieSiedler(z));
+}
+
+// Abriss: Fertige Gebäude werden von einem Abrissarbeiter (freier Siedler) abgetragen – das dauert
+// die halbe Bauzeit der aktuellen Stufe (mind. 5 s) und läuft (wie der Bau) nur, solange er dort arbeitet.
+// Die Arbeiter des Gebäudes werden sofort frei. Am Ende: Platz frei + Hälfte der Kosten zurück.
+// Eine noch nicht fertige Baustelle (Stufe 0) wird sofort abgebrochen.
+export function abrissDauer(D, g) { return Math.max(5, Math.round((stufeDef(D, g.typ, Math.max(1, g.stufe))?.bauzeit || 10) / 2)); }
+export function abreissen(z, D, gid, nr) {
+  const g = z.bebaut[gid]?.[nr];
+  if (!g) return { ok: false, grund: "Kein Gebäude" };
+  if (gebaeudeDef(D, g.typ)?.abreissbar === false) return { ok: false, grund: "Kann nicht abgerissen werden" };
+  if (g.abriss) return { ok: false, grund: "Wird schon abgerissen" };
+  if (g.stufe === 0) return abrissAbschliessen(z, D, gid, nr);
+  g.bau = null;               // ein laufender Ausbau wird abgebrochen
+  g.arbeiter = 0;             // Arbeiter sofort frei
+  const dauer = abrissDauer(D, g);
+  g.abriss = { rest: dauer, dauer };
+  return { ok: true, gestartet: true, dauer };
+}
+function abrissAbschliessen(z, D, gid, nr) {
+  const g = z.bebaut[gid][nr];
+  const f = D.regeln.abriss_rueckgabe ?? 0.5;
+  z.bebaut[gid][nr] = null;
+  const zurueck = {};
+  for (const [id, n] of Object.entries(g.bezahlt || {})) {
+    const m = Math.min(Math.floor(n * f), Math.floor(lagerPlatzFuer(z, D, id)));
+    if (m > 0) { z.lager[id] = (z.lager[id] || 0) + m; zurueck[id] = m; }
+  }
+  return { ok: true, zurueck };
+}
+
+// ---------- Arbeiter ----------
+export function setzeArbeiter(z, D, gid, nr, anzahl) {
+  const g = z.bebaut[gid]?.[nr];
+  if (!g) return 0;
+  const cap = g.stufe >= 1 ? stufeDef(D, g.typ, g.stufe)?.arbeiter || 0 : 0;
+  const moeglich = (g.arbeiter || 0) + freieSiedler(z);
+  g.arbeiter = Math.max(0, Math.min(cap, moeglich, Math.floor(anzahl)));
+  return g.arbeiter;
+}
+
+// ---------- Gebiete besetzen (ohne Kampf) ----------
+export function kannBesetzen(karte, z, gid, namen) {
+  const g = gebietNachId(karte, gid);
+  if (!g) return { ok: false, grund: "Unbekanntes Gebiet" };
+  if (z.besitz[gid] === "spieler") return { ok: false, grund: "Gehört dir schon" };
+  const e = g.eroberung;
+  if (z.besitz[gid] === "gesperrt" || e?.art === "story") return { ok: false, grund: "Durch die Geschichte freizuschalten" };
+  if (z.besitz[gid] === "gegner" || e?.art === "angriff" || e?.art === "waechter") return { ok: false, grund: "Muss erobert werden – Kampf folgt in Etappe 3", kampf: true };
+  if (!grenztAnEigenes(karte, z, gid)) return { ok: false, grund: "Grenzt nicht an dein Gebiet" };
+  const kosten = e?.kosten || {};
+  const fehlt = fehlendeKosten(z, kosten);
+  if (Object.keys(fehlt).length) return { ok: false, grund: kostenText(fehlt, null, namen?.ressourcen), fehlt, kosten };
+  return { ok: true, kosten };
+}
+export function besetzen(karte, z, gid, namen) {
+  const p = kannBesetzen(karte, z, gid, namen);
+  if (!p.ok) return p;
+  bezahle(z, p.kosten);
+  z.besitz[gid] = "spieler";
+  return { ok: true };
+}
+
+// ---------- Produktion / Zeit ----------
+function bonusFaktor(karte, gid, ertragId) {
+  const b = gebietNachId(karte, gid)?.bonus;
+  return 1 + (b && typeof b[ertragId] === "number" ? b[ertragId] : 0);
+}
+// Was ein Gebäude gerade pro Minute schaffen würde (ohne Lagergrenze/Vorratsende)
+function sollProMin(karte, z, D, gid, g) {
+  if (g.stufe < 1 || g.bau || g.abriss || !g.arbeiter) return null;
+  const d = gebaeudeDef(D, g.typ), s = stufeDef(D, g.typ, g.stufe);
+  if (!d.rohstoff || !s.rate) return null;
+  const q = rohstoffQuelle(z, d, gid);
+  if (!q || q.rest <= 0) return { quelle: q?.id || d.rohstoff[0], ertrag: d.ertrag?.[q?.id] || q?.id || d.rohstoff[0], menge: 0, erschoepft: true };
+  const ertrag = d.ertrag?.[q.id] || q.id;
+  const hunger = z.hunger ? D.regeln.hunger_faktor : 1;
+  return { quelle: q.id, ertrag, menge: g.arbeiter * s.rate * hunger * bonusFaktor(karte, gid, ertrag) * (1 + (g.lage || 0)), erschoepft: false };
+}
+
+export function verbrauchProMin(z, D) { return z.siedler * D.regeln.nahrung_je_siedler_min; }
+
+// Bilanz je Minute für die Anzeige (+ Produktion, − Verbrauch). Volles Lager = 0 für begrenzte Waren.
+export function bilanzProMinute(karte, z, D) {
+  const b = {};
+  for (const { gid, g } of alleGebaeude(z)) {
+    const p = sollProMin(karte, z, D, gid, g);
+    if (!p || p.erschoepft) continue;
+    if (lagerVoll(z, D, p.ertrag)) continue;
+    b[p.ertrag] = (b[p.ertrag] || 0) + p.menge;
+  }
+  b.nahrung = (b.nahrung || 0) - verbrauchProMin(z, D);
+  for (const k of Object.keys(b)) b[k] = runde(b[k]);
+  return b;
+}
+
+// Simuliert dt Sekunden Spielzeit (in Schritten von höchstens 1 s, deterministisch).
+// opts.bauAktiv (Set "gebietId/nr"): Baustellen, an denen GERADE ein Siedler baut (kommt aus der
+// Bewohner-Simulation). Nur diese kommen voran – der Bau startet also erst, wenn jemand da ist.
+// Ohne opts (Tests, Schnellvorlauf) läuft der Bau wie früher allein nach Zeit.
+export function takt(karte, z, D, dt, opts) {
+  let rest = Math.max(0, dt);
+  while (rest > 1e-9) { const s = Math.min(1, rest); schritt(karte, z, D, s, opts); rest -= s; }
+}
+
+function schritt(karte, z, D, s, opts) {
+  const R = D.regeln;
+  // 1) Baustellen
+  for (const { gid, nr, g } of alleGebaeude(z)) {
+    if (g.abriss) {
+      if (opts?.bauAktiv && !opts.bauAktiv.has(gid + "/" + nr)) continue;   // kein Abrissarbeiter da → ruht
+      g.abriss.rest -= s;
+      if (g.abriss.rest <= 1e-9) abrissAbschliessen(z, D, gid, nr);
+      continue;
+    }
+    if (!g.bau) continue;
+    if (opts?.bauAktiv && !opts.bauAktiv.has(gid + "/" + nr)) continue;   // niemand baut gerade → ruht
+    g.bau.rest -= s; if (g.bau.rest <= 1e-9) fertigstellen(z, D, g);
+  }
+  // 2) Hunger
+  z.hunger = (z.lager.nahrung || 0) <= 1e-9;
+  // 3) Produktion
+  for (const { gid, g } of alleGebaeude(z)) {
+    const p = sollProMin(karte, z, D, gid, g);
+    if (!p || p.erschoepft) continue;
+    let m = (p.menge / 60) * s;
+    const quellRest = z.vorrat[gid][p.quelle];
+    m = Math.min(m, quellRest * bonusFaktor(karte, gid, p.ertrag));
+    m = Math.min(m, lagerPlatzFuer(z, D, p.ertrag));
+    if (m <= 0) continue;
+    z.vorrat[gid][p.quelle] = Math.max(0, quellRest - m / bonusFaktor(karte, gid, p.ertrag));
+    z.lager[p.ertrag] = (z.lager[p.ertrag] || 0) + m;
+  }
+  // 4) Nachwachsen (Holz, Wild, Fisch) bis zum Startwert des Gebiets
+  const pct = (R.nachwachsend_prozent_min || 0) / 100 / 60 * s;
+  for (const g of karte.gebiete) for (const id of R.nachwachsend || []) {
+    const max = g.ressourcen[id];
+    if (!max) continue;
+    const v = z.vorrat[g.id];
+    v[id] = Math.min(max, (v[id] || 0) + max * pct);
+  }
+  // 5) Verbrauch
+  z.lager.nahrung = Math.max(0, (z.lager.nahrung || 0) - verbrauchProMin(z, D) / 60 * s);
+  // 6) Wachstum: freie Wohnplätze + genug Nahrung → alle wachstum_s Sekunden ein neuer Siedler
+  if (z.siedler < wohnplaetze(z, D) && (z.lager.nahrung || 0) >= R.wachstum_nahrung_min && !z.hunger) {
+    z.wachstum += s;
+    if (z.wachstum >= R.wachstum_s - 1e-9) {
+      z.wachstum = 0; z.siedler++;
+      // neuer Siedler geht ans Gebäude mit den meisten freien Arbeitsplätzen
+      let best = null, bestFrei = 0;
+      for (const { g } of alleGebaeude(z)) {
+        if (g.stufe < 1 || g.bau) continue;
+        const f = (stufeDef(D, g.typ, g.stufe)?.arbeiter || 0) - (g.arbeiter || 0);
+        if (f > bestFrei) { best = g; bestFrei = f; }
+      }
+      if (best) best.arbeiter++;
+    }
+  } else if (z.siedler >= wohnplaetze(z, D)) z.wachstum = 0;
+  z.zeit += s;
+}
+
+// ---------- Infos für die Anzeige ----------
+export function gebaeudeInfo(karte, z, D, gid, nr, namen, opts) {
+  const g = z.bebaut[gid]?.[nr];
+  if (!g) return null;
+  const d = gebaeudeDef(D, g.typ), s = wirksam(D, g);
+  const p = sollProMin(karte, z, D, gid, g);
+  return {
+    typ: g.typ, name: d.name, icon: d.icon, text: d.text,
+    stufe: g.stufe, stufenGesamt: d.stufen.length, maxStufe: maxStufe(z, D, g.typ),
+    arbeiter: g.arbeiter || 0, arbeiterMax: s?.arbeiter || 0,
+    wohnplaetze: s?.wohnplaetze || 0, lager: s?.lager || 0,
+    produktion: p ? { ertrag: p.ertrag, quelle: p.quelle, proMin: runde(p.menge), erschoepft: p.erschoepft, rest: Math.floor(z.vorrat[gid][p.quelle] || 0) } : null,
+    rohstoff: d.rohstoff || null,
+    lageBonus: g.lage || 0,
+    abriss: g.abriss ? {
+      fortschritt: g.abriss.dauer > 0 ? 1 - g.abriss.rest / g.abriss.dauer : 1, restS: Math.max(0, Math.ceil(g.abriss.rest)),
+      aktiv: opts?.bauAktiv ? opts.bauAktiv.has(gid + "/" + nr) : true,
+      wartet: opts?.bauAktiv && !opts.bauAktiv.has(gid + "/" + nr) ? (freieSiedler(z) === 0 ? "Keine freien Siedler – der Abriss ruht" : "Wartet auf Abrissarbeiter …") : null,
+    } : null,
+    bau: g.bau ? {
+      ziel: g.bau.ziel, fortschritt: g.bau.dauer > 0 ? 1 - g.bau.rest / g.bau.dauer : 1, restS: Math.max(0, Math.ceil(g.bau.rest)),
+      // aktiv/wartet nur sinnvoll, wenn die Anzeige die Liste der aktiven Baustellen mitgibt
+      aktiv: opts?.bauAktiv ? opts.bauAktiv.has(gid + "/" + nr) : true,
+      wartet: opts?.bauAktiv && !opts.bauAktiv.has(gid + "/" + nr)
+        ? (g.stufe === 0 && freieSiedler(z) === 0 ? "Keine freien Siedler – der Bau ruht" : "Wartet auf Bauarbeiter …") : null,
+    } : null,
+    ausbau: kannAusbauen(z, D, gid, nr, namen),
+    abreissbar: d.abreissbar !== false,
+  };
+}

@@ -11,12 +11,16 @@ import {
   neueKamera, anpassen, zoomUm, verschiebe, zentriereAuf, schirmZuWelt, weltZuSchirm,
   detailStufe, naehe, begrenze, kameraAufRahmen, ZOOM_BASIS_MIN,
 } from "../logik/zoomkamera.js";
+import { kannBesetzen } from "../logik/wirtschaft.js";
+import { dynamischeBaumSchluessel } from "../logik/bewohner.js";
+import { zeichneSiedler, zeichneTier, zeichneFeuer, zeichneBaum, zeichnePfeil, zeichneZzz, zeichneStatusBlase, zeichnePlatzAbzeichen, baumVariante } from "./figurengrafik.js";
 
 const CH = 8;                         // Kacheln je Chunk-Kante
 const STUFEN = [0.5, 1, 2, 3.2];      // Zoom-Stufen der vorgebackenen Chunks
 const MARG = { l: 14, r: 14, o: 42, u: 8 };   // Rand um den Chunk (hohe Zierobjekte ragen nach oben)
 const PIXEL_BUDGET = 22e6;            // Summe der Chunk-Pixel im Cache (LRU)
 const MEER = "#1f4560";
+const ZOOM_FIGUREN = 0.7;             // Figuren, Rehe, Pfeile erst ab diesem Zoom (darunter nur Pixel)
 
 const BODEN_RGB = {
   gras: [100, 142, 72], wald: [64, 108, 60], fels: [130, 124, 116], wasser: [56, 102, 134],
@@ -24,7 +28,30 @@ const BODEN_RGB = {
 };
 const GRENZ_FARBE = { gold: "#e6bc52", rot: "#c8503c", neutral: "#c2b295", dim: "rgba(194,178,149,0.45)" };
 
+// Wie bekommt man ein Gebiet? Gemeinsam für Karte und Info-Fenster.
+export function gebietsArt(g, besitz) {
+  const art = g.eroberung?.art;
+  if (besitz === "spieler") return { art: "eigen", icon: "👑", text: "Dein Gebiet", farbe: "#e6bc52" };
+  if (besitz === "gesperrt" || art === "story") return { art: "story", icon: "🔒", text: "Durch die Geschichte", farbe: "#9a90a8" };
+  if (besitz === "gegner" || art === "waechter" || art === "angriff") return { art: "kampf", icon: "⚔️", text: "Nur durch Angriff", farbe: "#c8503c" };
+  if (art === "besetzen") return { art: "guete", icon: "💰", text: "Mit Gütern holbar", farbe: "#d9a441" };
+  return null;
+}
+
 const klammer = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// Gebäudegrafik (eigene Datei) wird dynamisch geladen; fehlt sie, gibt es ein einfaches Häuschen.
+let grafikFn = null;
+// Abbaubare Brocken (Steinbruch/Mine): Logik in vorkommen.js; fehlt sie, bleiben es gewöhnliche Deko-Felsen.
+let vorkommen = null;
+const vorkommenGeladen = import("../logik/vorkommen.js").then((m) => { if (m.alleBrocken && m.brockenSchluessel) vorkommen = m; }).catch(() => {});
+const ERZ_FARBE = { kupfer: "#d98a4e", zinn: "#d3dde2", eisen: "#9a5a44", glut: "#ff7a30" };
+const grafikGeladen = import("./gebaeudegrafik.js").then((m) => { grafikFn = m.zeichneGebaeude; }).catch(() => {});
+function einfachesHaus(ctx, typ, stufe, cx, cy) {
+  const h = 8 + stufe * 3;
+  ctx.fillStyle = "#6b4a2a"; ctx.fillRect(cx - 8, cy - h, 16, h);
+  ctx.fillStyle = "#a8432e"; ctx.beginPath(); ctx.moveTo(cx - 11, cy - h); ctx.lineTo(cx, cy - h - 9); ctx.lineTo(cx + 11, cy - h); ctx.closePath(); ctx.fill();
+}
 
 export class GebietskarteAnsicht {
   constructor(canvas, karte, zustand, themen, opts = {}) {
@@ -32,7 +59,23 @@ export class GebietskarteAnsicht {
     this.ctx = canvas.getContext("2d");
     this.karte = karte;
     this.themen = themen;
+    this.daten = opts.daten || null;   // Spieldaten (für die Brocken-Restmengen)
+    this._brSet = new Set();           // "x,y" der abbaubaren Brocken (nicht vorgebacken, sondern dynamisch gezeichnet)
+    this._brInit = false;
+    this._brListe = null; this._brZeit = 0;
+    this._plaketten = [];
     this.onAuswahl = opts.onAuswahl || (() => {});
+    this.sichtfeld = opts.sichtfeld || (() => ({ rechts: 0, unten: 0 }));   // vom Info-Fenster verdeckter Teil (Pixel)
+    this._dekoVorn = new Map();
+    this.bew = null;                   // Bewohner-Zustand (Logik, bewohner.js)
+    this._dynSet = new Set();          // Deko-Bäume, die dynamisch gezeichnet werden (nicht vorgebacken)
+    this._dynVer = -1;
+    this._laeuft = true;               // false bei Pause: Figuren einfrieren, kein Dauerbild
+    this.vorBild = opts.vorBild || null;   // vor jedem gezeichneten Bild (Bewohner-Takt)
+    this._dekoKachel = null;           // "x,y" -> Zierobjekte der Kachel
+    this._dekoDavorFigur = new Map();  // "tx,ty" -> Zierobjekte vor einer Figur
+    this._hatBau = false;
+    this._hatAnim = false;
     this.rahmen = isoRahmen(karte);
     this.cache = new Map();            // "stufe:cx:cy" -> { canvas, ox, oy, w, h, px }
     this.cachePx = 0;
@@ -49,11 +92,15 @@ export class GebietskarteAnsicht {
     this.setzeZustand(zustand);
     this.startansicht(false);
     this._eingabe();
+    grafikGeladen.then(() => { if (!this._tot) this.zeichneNeu(); });
+    vorkommenGeladen.then(() => { if (!this._tot) this.zeichneNeu(); });
   }
 
   // ---------- Öffentliche Methoden ----------
+  setzeDaten(daten) { this.daten = daten; this._brListe = null; this.zeichneNeu(); }
   setzeZustand(zustand) {
     this.zustand = zustand;
+    this._brListe = null;
     const k = this.karte;
     this.sicht = k.gebiete.map((g) => sichtbarkeit(k, zustand, g.id));
     this.besitzDe = k.gebiete.map((g) => zustand.besitz[g.id]);
@@ -76,6 +123,39 @@ export class GebietskarteAnsicht {
     this.zeichneNeu();
   }
 
+  // Bewohner (Figuren, Rehe, Feuer, dynamische Bäume) anschließen
+  setzeBewohner(bew) {
+    this.bew = bew || null;
+    this._dynVer = -1;
+    this._syncDyn();
+    this.zeichneNeu();
+  }
+  setzeLaeuft(an) { this._laeuft = !!an; this.zeichneNeu(); }
+
+  // Dynamische Deko-Bäume neu abgleichen; nur die betroffenen Chunks neu backen lassen
+  _syncDyn() {
+    const neu = this.bew ? dynamischeBaumSchluessel(this.bew) : new Set();
+    const betroffen = new Set();
+    for (const k of neu) if (!this._dynSet.has(k)) betroffen.add(k);
+    for (const k of this._dynSet) if (!neu.has(k)) betroffen.add(k);
+    this._dynSet = neu;
+    this._dynVer = this.bew ? this.bew.dynVersion : -1;
+    if (!betroffen.size) return;
+    const chunks = new Set();
+    for (const k of betroffen) {
+      const [x, y] = k.split(",").map(Number);
+      chunks.add(Math.floor(y / CH) * this.cxN + Math.floor(x / CH));
+    }
+    for (const ci of chunks) {
+      const cy = Math.floor(ci / this.cxN), cx = ci % this.cxN;
+      for (const st of STUFEN) {
+        const key = st + ":" + cx + ":" + cy, e = this.cache.get(key);
+        if (!e) continue;
+        this.cache.delete(key); this.cachePx -= e.px; e.canvas.width = e.canvas.height = 0;
+      }
+    }
+  }
+
   // Wie Northgard: Start auf eigenem Land + erkundeten Nachbarn
   startansicht(fahren = true) {
     const box = gebietsRahmen(this.karte, [...erkundet(this.karte, this.zustand)]);
@@ -93,7 +173,19 @@ export class GebietskarteAnsicht {
     if (!g) return;
     const [wx, wy] = iso(g.mitte.x + 0.5, g.mitte.y + 0.5);
     const k = this.kamera;
-    this._fahre(zentriereAuf(k, wx, wy, this.vw, this.vh, this.rahmen, Math.max(k.fit, ZOOM_BASIS_MIN) * 2.4));
+    this._fahre(this._zentrum(wx, wy, Math.max(k.fit, ZOOM_BASIS_MIN) * 2.4));
+  }
+  // Hinzoomen auf einen Bauplatz (Gebäude/Bauplatz-Auswahl per Liste)
+  zoomZuPlatz(id, nr) {
+    const g = this.karte.gebiete.find((q) => q.id === id), p = g?.bauplaetze[nr];
+    if (!p) return;
+    const [wx, wy] = iso(p.x + 0.5, p.y + 0.5), k = this.kamera;
+    this._fahre(this._zentrum(wx, wy, Math.max(k.zoom, Math.max(k.fit, ZOOM_BASIS_MIN) * 2.4)));
+  }
+  // Kamera so, dass der Weltpunkt in der Mitte des SICHTBAREN Bereichs liegt (nicht unter Sheet/Panel)
+  _zentrum(wx, wy, zoom) {
+    const k = this.kamera, z = klammer(zoom, k.min, k.max), s = this.sichtfeld() || {};
+    return zentriereAuf(k, wx + (s.rechts || 0) / 2 / z, wy + (s.unten || 0) / 2 / z, this.vw, this.vh, this.rahmen, z);
   }
   waehle(a) {
     this.auswahl = a;
@@ -176,7 +268,7 @@ export class GebietskarteAnsicht {
     if (!bake) return null;
     e = this._bake(c, stufe);
     this.cache.set(key, e); this.cachePx += e.px;
-    while (this.cachePx > PIXEL_BUDGET && this.cache.size > 1) {
+    while (this.cachePx > Math.max(PIXEL_BUDGET, this._budgetSicht || 0) && this.cache.size > 1) {
       const [ak, av] = this.cache.entries().next().value;
       if (ak === key) break;
       this.cache.delete(ak); this.cachePx -= av.px; av.canvas.width = av.canvas.height = 0;
@@ -230,6 +322,8 @@ export class GebietskarteAnsicht {
       if (l) for (const d of l) {
         const k = kt.gebietVon[d.y * W + d.x];
         if (this.sicht[k] === "nebel") continue;
+        if (this._dynSet.size && (d.art === "baum" || d.art === "tanne") && this._dynSet.has(d.x + "," + d.y)) continue;   // wird dynamisch gezeichnet
+        if (this._brSet.size && this._brSet.has(d.x + "," + d.y)) continue;   // abbaubarer Brocken: dynamisch
         this._deko(g, d, BODEN[kt.boden[d.y * W + d.x]], saat);
       }
     }
@@ -268,11 +362,11 @@ export class GebietskarteAnsicht {
   }
 
   // ---------- Zierobjekte (klein, im Code gezeichnet) ----------
-  _deko(g, d, bn, saat) {
+  _deko(g, d, bn, saat, skala = 1) {
     const r = hash2(saat + 77, d.x, d.y), r2 = hash2(saat + 78, d.x, d.y);
     const [mx, my] = iso(d.x + 0.5, d.y + 0.5);
     const cx = mx + (r - 0.5) * 14, cy = my + (r2 - 0.5) * 6 + 2;
-    const s = 0.85 + r * 0.3;
+    const s = (0.85 + r * 0.3) * skala;
     g.save(); g.translate(cx, cy); g.scale(s, s);
     const schatten = (rx) => { g.fillStyle = "rgba(0,0,0,0.25)"; g.beginPath(); g.ellipse(1, 1, rx, rx * 0.42, 0, 0, 7); g.fill(); };
     const kreis = (x, y, rr, f) => { g.fillStyle = f; g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill(); };
@@ -316,7 +410,7 @@ export class GebietskarteAnsicht {
         schatten(8);
         g.fillStyle = "#5f5a55"; g.beginPath(); g.moveTo(-8, 0); g.lineTo(-6, -9); g.lineTo(0, -13); g.lineTo(7, -8); g.lineTo(8, 0); g.closePath(); g.fill();
         g.fillStyle = "rgba(255,255,255,0.14)"; g.beginPath(); g.moveTo(-6, -9); g.lineTo(0, -13); g.lineTo(7, -8); g.lineTo(0, -6); g.closePath(); g.fill();
-        const F = { kupfer: "#d98a4e", zinn: "#d3dde2", eisen: "#9a5a44", glut: "#ff7a30" }[d.erz] || "#d98a4e";
+        const F = ERZ_FARBE[d.erz] || "#d98a4e";
         kreis(-3, -7, 1.9, F); kreis(2, -9, 1.6, F); kreis(3, -4, 1.7, F); kreis(-1, -3, 1.2, F);
         if (d.erz === "glut") { kreis(0, -7, 8, "rgba(255,120,40,0.18)"); }
         break;
@@ -452,10 +546,11 @@ export class GebietskarteAnsicht {
   _bild(t) {
     this._plan = 0;
     if (this._tot) return;
-    const pulsOnly = !this._dirty && !this.tw;
+    const pulsOnly = !this._dirty && !this.tw;   // nur Animation (Puls/Figuren): ~30 Bilder/s
     if (pulsOnly && t - this._letzteZeit < 33) { this._plane(); return; }   // Puls-Animation: ~30 Bilder/s
     this._letzteZeit = t;
     this._dirty = false;
+    if (this.vorBild) { try { this.vorBild(t); } catch (_) { /* Takt darf das Zeichnen nicht stoppen */ } }
     if (this.tw) {
       const w = this.tw, p = klammer((performance.now() - w.t0) / w.ms, 0, 1), e = 1 - Math.pow(1 - p, 3);
       const zoom = Math.exp(Math.log(w.von.zoom) + (Math.log(w.zu.zoom) - Math.log(w.von.zoom)) * e);
@@ -464,7 +559,7 @@ export class GebietskarteAnsicht {
     }
     const fehlt = this._zeichne(t);
     if (this.tw || fehlt) this._dirty = true;
-    if (this._dirty || this.auswahl) this._plane();
+    if (this._dirty || this.auswahl || ((this._hatBau || this._hatAnim) && this._laeuft)) this._plane();   // Pause: nur noch die Auswahl pulsiert
   }
 
   _zeichne(t) {
@@ -475,10 +570,20 @@ export class GebietskarteAnsicht {
     ctx.setTransform(sx, 0, 0, sx, dpr * (vw / 2 - k.x * zoom), dpr * (vh / 2 - k.y * zoom));
     const wx0 = k.x - vw / 2 / zoom, wx1 = k.x + vw / 2 / zoom, wy0 = k.y - vh / 2 / zoom, wy1 = k.y + vh / 2 / zoom;
 
+    if (!this._brInit && vorkommen) {   // Brocken-Schlüssel einmalig holen; schon gebackene Chunks neu backen
+      this._brInit = true;
+      try { this._brSet = vorkommen.brockenSchluessel(this.karte) || new Set(); } catch (_) { this._brSet = new Set(); }
+      if (this._brSet.size) this._leereCache();
+    }
+    if (this.bew && this.bew.dynVersion !== this._dynVer) this._syncDyn();   // vor dem Chunk-Zeichnen: nur betroffene Chunks neu backen
     // 1) vorgebackene Chunks (von oben nach unten)
     const stufe = this._stufe(zoom);
     let fehlt = false, gebacken = 0;
     const t0 = performance.now();
+    // Cache-Budget mindestens so groß, dass alle sichtbaren Chunks hineinpassen (sonst backt jedes Bild neu: Ruckeln/Akku)
+    let sichtPx = 0;
+    for (const c of this.chunks) if (!(c.ox > wx1 || c.ox + c.w < wx0 || c.oy > wy1 || c.oy + c.h < wy0)) sichtPx += c.w * c.h * stufe * stufe * dpr * dpr;
+    this._budgetSicht = sichtPx * 1.25;
     for (const c of this.chunks) {
       if (c.ox > wx1 || c.ox + c.w < wx0 || c.oy > wy1 || c.oy + c.h < wy0) continue;
       let e = this._hole(c, stufe, false);
@@ -524,20 +629,54 @@ export class GebietskarteAnsicht {
       ctx.strokeStyle = `rgba(255,236,160,${0.75 + 0.25 * puls})`; ctx.lineWidth = px(3); ctx.stroke(u);
     }
 
-    // 5) Bauplätze (nur nah, weich eingeblendet)
+    // 5) Bauplätze (nur nah, weich eingeblendet), dann Gebäude (in allen Zoomstufen, tiefensortiert)
+    const sichtbar = [];
+    for (const g of this.karte.gebiete) {
+      if (this.sicht[g.index] === "nebel") continue;
+      for (const p of g.bauplaetze) {
+        const [cx, cy] = iso(p.x + 0.5, p.y + 0.5);
+        if (cx < wx0 - 60 || cx > wx1 + 60 || cy < wy0 - 40 || cy > wy1 + 110) continue;
+        sichtbar.push({ g, p, cx, cy, geb: this.zustand.bebaut[g.id]?.[p.nr] || null });
+      }
+    }
     if (nae > 0.03) {
       ctx.save(); ctx.globalAlpha = nae;
-      for (const g of this.karte.gebiete) {
-        if (this.sicht[g.index] === "nebel") continue;
-        for (const p of g.bauplaetze) {
-          const [cx, cy] = iso(p.x + 0.5, p.y + 0.5);
-          if (cx < wx0 - 40 || cx > wx1 + 40 || cy < wy0 - 40 || cy > wy1 + 40) continue;
-          const bebaut = this.zustand.bebaut[g.id]?.[p.nr];
-          const gewaehlt = a && a.typ === "bauplatz" && a.id === g.id && a.nr === p.nr;
-          this._bauplatz(ctx, cx, cy, !bebaut, gewaehlt, puls, zoom);
-        }
-      }
+      for (const e of sichtbar) this._bauplatz(ctx, e.cx, e.cy, !e.geb);
       ctx.restore();
+    }
+    this._hatBau = false; this._hatAnim = false;
+    const gebs = sichtbar.filter((e) => e.geb);
+    const items = [];
+    for (const e of gebs) items.push({ y: e.cy + 6, x: -e.cx, a: 0, e });
+    this._plaketten = [];
+    const lebt = this._sammleBewohner(items, wx0, wx1, wy0, wy1, zoom, stufe);
+    items.sort((u, v) => u.y - v.y || u.x - v.x);
+    for (const it of items) this._zeichneItem(ctx, it, t, nae);
+    if (this._plaketten.length) this._zeichnePlaketten(ctx, zoom);
+    if (lebt.pfeile) for (const p of this.bew.pfeile) {
+      // Start auf Bogenhöhe auf der Seite, in die der Schütze schaut; Ziel am Körper des Tiers
+      const [ax, ay] = iso(p.x0, p.y0), [bx, by] = iso(p.x1, p.y1);
+      let art = "reh", best = 2.25;
+      for (const r of this.bew.rehe) { const d = (r.x - p.x1) ** 2 + (r.y - p.y1) ** 2; if (d < best) { best = d; art = r.art || "reh"; } }
+      const zh = art === "hase" ? 2 : 4;
+      zeichnePfeil(ctx, ax + (bx >= ax ? 3 : -3), ay - 8.5, bx, by - zh, p.p, ay, by);
+    }
+    if (lebt.leben && this._laeuft) this._hatAnim = true;
+    // Statusblasen (Lager voll / Vorrat erschöpft) ganz oben, in allen Zoomstufen
+    const stat = this.bew && this.bew.status;
+    if (stat && stat.size) {
+      const skala = klammer(1.1 / zoom, 0.5, 2.2);   // Bildschirmgröße etwa gleich halten
+      for (const [key, st] of stat) {
+        const [gid, nr] = key.split("/");
+        const e = sichtbar.find((q) => q.g.id === gid && String(q.p.nr) === nr);
+        if (!e || !e.geb) continue;
+        if (st.art === "platz") zeichnePlatzAbzeichen(ctx, e.cx, e.cy - 26 * Math.max(0.6, Math.min(1, 1.2 / zoom)) - 4, { frei: st.frei, skala: klammer(1.1 / zoom, 0.5, 1.8) });
+        else { zeichneStatusBlase(ctx, e.cx, e.cy - 32, { art: st.art, t, skala }); if (this._laeuft) this._hatAnim = true; }
+      }
+    }
+    if (a && a.typ === "bauplatz") {
+      const e = sichtbar.find((q) => q.g.id === a.id && q.p.nr === a.nr);
+      if (e && nae > 0.03) { ctx.save(); ctx.globalAlpha = nae; this._platzMarke(ctx, e.cx, e.cy, puls); ctx.restore(); }
     }
 
     // 6) Beschriftungen (Bildschirmraum)
@@ -546,8 +685,185 @@ export class GebietskarteAnsicht {
     return fehlt;
   }
 
-  _bauplatz(ctx, cx, cy, frei, gewaehlt, puls, zoom) {
-    const raute = (f) => { ctx.beginPath(); ctx.moveTo(cx, cy - HH * f); ctx.lineTo(cx + HW * f, cy); ctx.lineTo(cx, cy + HH * f); ctx.lineTo(cx - HW * f, cy); ctx.closePath(); };
+  // Sichtbare Bewohner-Objekte in die Tiefenliste (Schlüssel = Boden-y in Weltkoordinaten)
+  _sammleBewohner(items, wx0, wx1, wy0, wy1, zoom, stufe) {
+    const B = this.bew, K = this.karte, res = { leben: false, pfeile: false };
+    if (!B) return res;
+    const BR = K.breite, nebel = (x, y) => { const tx = Math.floor(x), ty = Math.floor(y); return tx >= 0 && ty >= 0 && tx < BR && ty < K.hoehe && this.sicht[K.gebietVon[ty * BR + tx]] === "nebel"; };
+    const innen = (mx, my) => mx > wx0 - 40 && mx < wx1 + 40 && my > wy0 - 30 && my < wy1 + 70;
+    const detail = zoom >= ZOOM_FIGUREN;
+    this._figRects = [];   // Umrisse von Figuren/Tieren dieses Bildes (für durchsichtige Bäume davor)
+    if (stufe >= 1) this._sammleBrocken(items, innen, nebel, zoom, detail);
+    for (const f of B.feuer) {
+      const [mx, my] = iso(f.x, f.y);
+      if (!innen(mx, my) || nebel(f.x, f.y)) continue;
+      items.push({ y: my, x: mx, a: 1, o: f, mx, my });
+      if (detail) res.leben = true;
+    }
+    if (stufe >= 1) {   // bei der Fernsicht (Stufe 0.5) sind auch die vorgebackenen Bäume weggelassen
+      for (const b of B.baeume.values()) {
+        if (b.zustand === "keim") continue;
+        const [mx, my] = iso(b.x + 0.5, b.y + 0.5);
+        if (!innen(mx, my) || nebel(b.x, b.y)) continue;
+        const v = baumVariante(hash2, K.saat, b.x, b.y);
+        const sx = mx + (v.variante - 0.5) * 14, sy = my + (v.variante2 - 0.5) * 6 + 2;
+        items.push({ y: sy, x: sx, a: 2, o: b, mx: sx, my: sy, v });
+        if (detail && (b.zustand === "faellt" || b.zustand === "jung")) res.leben = true;
+      }
+    }
+    if (detail) {
+      for (const r of B.rehe) {
+        const [mx, my] = iso(r.x, r.y);
+        if (!innen(mx, my) || nebel(r.x, r.y)) continue;
+        items.push({ y: my, x: mx, a: 3, o: r, mx, my });
+        this._figRects.push({ x0: mx - 6, x1: mx + 6, y0: my - 11, y1: my, sy: my });
+        res.leben = true;
+      }
+      for (const f of B.figuren) {
+        const [mx, my] = iso(f.x, f.y);
+        if (!innen(mx, my) || nebel(f.x, f.y)) continue;
+        items.push({ y: my, x: mx, a: 4, o: f, mx, my });
+        this._figRects.push({ x0: mx - 5.5, x1: mx + 5.5, y0: my - 15, y1: my, sy: my });
+        res.leben = true;
+      }
+      if (B.pfeile.length) { res.pfeile = true; res.leben = true; }
+    }
+    return res;
+  }
+
+  // Abbaubare Brocken (Restmenge höchstens alle 250 ms neu aus der Logik holen)
+  _brockenListe() {
+    const jetzt = performance.now();
+    if (this._brListe && jetzt - this._brZeit < 250) return this._brListe;
+    this._brZeit = jetzt;
+    let roh = null;
+    if (vorkommen && this.daten && this.zustand) { try { roh = vorkommen.alleBrocken(this.karte, this.zustand, this.daten); } catch (_) { roh = null; } }
+    if (!roh) { this._brListe = this._brListe || []; return this._brListe; }
+    const K = this.karte, alt = new Map((this._brListe || []).map((e) => [e.b.schluessel, e]));
+    this._brListe = roh.map((b) => {
+      const o = alt.get(b.schluessel);
+      if (o) { o.b = b; return o; }   // Lage und Grundwerte bleiben, nur die Menge ändert sich
+      const r = hash2(K.saat + 77, b.x, b.y), r2 = hash2(K.saat + 78, b.x, b.y), [mx, my] = iso(b.x + 0.5, b.y + 0.5);
+      return { b, cx: mx + (r - 0.5) * 14, cy: my + (r2 - 0.5) * 6 + 2, s0: 0.85 + r * 0.3, bn: BODEN[K.boden[b.y * K.breite + b.x]], d: { x: b.x, y: b.y, art: b.art, erz: b.erz }, gi: K.gebietVon[b.y * K.breite + b.x] };
+    });
+    return this._brListe;
+  }
+
+  _sammleBrocken(items, innen, nebel, zoom, detail) {
+    const liste = this._brockenListe();
+    for (const e of liste) {
+      const b = e.b;
+      if (!(b.rest > 0) || !innen(e.cx, e.cy) || this.sicht[e.gi] === "nebel") continue;
+      const sk = 0.35 + 0.65 * Math.sqrt(Math.max(0, Math.min(1, b.rest / Math.max(1e-9, b.max))));
+      const hoch = (b.art === "erz" ? 13 : 12 + 2) * e.s0 * sk;
+      items.push({ y: e.cy, x: e.cx, a: 5, e, sk, hoch, mx: e.cx, my: e.cy });
+      if (detail) this._plaketten.push({ e, sk, hoch, rest: b.rest });
+    }
+  }
+
+  // Zahl-Plaketten (Bildschirmgröße etwa konstant), große Brocken zuerst; Überlappungen werden hochgesetzt oder weggelassen
+  _zeichnePlaketten(ctx, zoom) {
+    const l = this._plaketten.sort((a, b) => b.rest - a.rest || a.e.cy - b.e.cy);
+    const px = 1 / zoom, hh = 7 * px, fs = 10.5, belegt = [];
+    ctx.save(); ctx.font = `bold ${fs * px}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (const p of l) {
+      const txt = String(Math.ceil(p.rest - 1e-9));
+      const hw = (4 + 3.2 * txt.length + 3) * px;
+      const x = p.e.cx;
+      let y = p.e.cy - p.hoch - 8 * px, ok = false;
+      for (let v = 0; v < 3 && !ok; v++, y -= 2 * hh + 1 * px) {
+        ok = !belegt.some((q) => x - hw < q.x1 && x + hw > q.x0 && y - hh < q.y1 && y + hh > q.y0);
+        if (ok) break;
+      }
+      if (!ok) continue;
+      belegt.push({ x0: x - hw, x1: x + hw, y0: y - hh, y1: y + hh });
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x - hw, y - hh, 2 * hw, 2 * hh, hh); else ctx.rect(x - hw, y - hh, 2 * hw, 2 * hh);
+      ctx.fillStyle = "rgba(24,18,14,0.82)"; ctx.fill();
+      ctx.lineWidth = 1.3 * px; ctx.strokeStyle = p.e.b.art === "erz" ? (ERZ_FARBE[p.e.b.erz] || "#d98a4e") : "rgba(220,212,198,0.75)"; ctx.stroke();
+      ctx.fillStyle = "#f6efe0"; ctx.fillText(txt, x, y + 0.4 * px);
+    }
+    ctx.restore();
+  }
+
+  _zeichneItem(ctx, it, t, nae) {
+    switch (it.a) {
+      case 5: {
+        const e = it.e, durch = this._verdecktFigur(e.cx, e.cy, 9 * e.s0 * it.sk + 2, it.hoch);
+        if (durch) ctx.globalAlpha = 0.4;
+        this._deko(ctx, e.d, e.bn, this.karte.saat, it.sk);
+        if (durch) ctx.globalAlpha = 1;
+        break;
+      }
+      case 0: this._gebaeude(ctx, it.e, t, nae); this._dekoDavor(ctx, it.e); break;
+      case 1: zeichneFeuer(ctx, it.mx, it.my, { t, gross: !!it.o.gross }); this._dekoVorFigur(ctx, it.o.x, it.o.y, it.mx, it.my, 24, false); break;
+      case 2: {
+        const b = it.o, K = this.karte;
+        const dicht = b.zustand === "steht" || b.zustand === "jung";
+        const durch = dicht && this._verdecktFigur(it.mx, it.my, 11, 34 * (0.85 + it.v.variante * 0.3));
+        if (durch) ctx.globalAlpha = 0.4;
+        zeichneBaum(ctx, it.mx, it.my, { art: b.art, zustand: b.zustand, p: b.p, richtung: b.fallRichtung, variante: it.v.variante, variante2: it.v.variante2, boden: BODEN[K.boden[b.y * K.breite + b.x]] });
+        if (durch) ctx.globalAlpha = 1;
+        break;
+      }
+      case 3: zeichneTier(ctx, it.mx, it.my, { art: it.o.art || "reh", pose: it.o.pose, blick: it.o.blick, t: t + it.o.id * 211 }); this._dekoVorFigur(ctx, it.o.x, it.o.y, it.mx, it.my); break;
+      case 4: {
+        const f = it.o;
+        zeichneSiedler(ctx, it.mx, it.my, { pose: f.pose, blick: f.blick, hinten: f.hinten, kleid: f.kleid, werkzeug: f.werkzeug, traegt: f.traegt, t: t + f.id * 173 });
+        this._dekoVorFigur(ctx, f.x, f.y, it.mx, it.my);
+        if (f.zzz) zeichneZzz(ctx, it.mx, it.my - 14, t + f.id * 397);
+        break;
+      }
+    }
+  }
+
+  // Steht eine Figur/ein Tier HINTER dem Baum (kleineres Boden-y) und überlappt die Krone (Rechteck hoch × breit über Fußpunkt)?
+  _verdecktFigur(bx, by, halb, hoch) {
+    const l = this._figRects;
+    if (!l) return false;
+    for (const r of l) if (r.sy < by && r.x1 > bx - halb && r.x0 < bx + halb && r.y1 > by - hoch && r.y0 < by - 3) return true;
+    return false;
+  }
+
+  // Vorgebackene Zierobjekte (Bäume, Büsche …) direkt vor einer Figur noch einmal darüberzeichnen.
+  // Bäume, die die Figur überdecken würden, werden nur zu ~40 % gezeichnet (durchsichtig); mit `durchsichtig = false` (Feuer) deckend.
+  _dekoVorFigur(ctx, fx, fy, sx, sy, breite = 14, durchsichtig = true) {
+    const tx = Math.floor(fx), ty = Math.floor(fy), key = tx + "," + ty, K = this.karte;
+    let l = this._dekoDavorFigur.get(key);
+    if (!l) {
+      if (!this._dekoKachel) {
+        this._dekoKachel = new Map();
+        for (const d of K.deko) { const k = d.x + "," + d.y; const a = this._dekoKachel.get(k); if (a) a.push(d); else this._dekoKachel.set(k, [d]); }
+      }
+      l = [];
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const a = this._dekoKachel.get((tx + dx) + "," + (ty + dy));
+        if (!a) continue;
+        for (const d of a) {
+          const r = hash2(K.saat + 77, d.x, d.y), r2 = hash2(K.saat + 78, d.x, d.y), [mx, my] = iso(d.x + 0.5, d.y + 0.5);
+          l.push({ d, cx: mx + (r - 0.5) * 14, cy: my + (r2 - 0.5) * 6 + 2, dyn: d.art === "baum" || d.art === "tanne" });
+        }
+      }
+      this._dekoDavorFigur.set(key, l);
+    }
+    const BR = K.breite;
+    for (const e of l) {
+      if (e.cy <= sy || e.cy - sy > 36 || Math.abs(e.cx - sx) > breite) continue;
+      if (e.dyn && this._dynSet.size && this._dynSet.has(e.d.x + "," + e.d.y)) continue;
+      if (this._brSet.size && this._brSet.has(e.d.x + "," + e.d.y)) continue;   // Brocken sind dynamisch
+      if (this.sicht[K.gebietVon[e.d.y * BR + e.d.x]] === "nebel") continue;
+      const baum = e.d.art === "baum" || e.d.art === "tanne";
+      const durch = durchsichtig && baum && e.cx + 11 > sx - 6 && e.cx - 11 < sx + 6 && e.cy - 34 < sy && e.cy - 3 > sy - 15;
+      if (durch) ctx.globalAlpha = 0.4;
+      this._deko(ctx, e.d, BODEN[K.boden[e.d.y * BR + e.d.x]], K.saat);
+      if (durch) ctx.globalAlpha = 1;
+    }
+  }
+
+  _raute(ctx, cx, cy, f) { ctx.beginPath(); ctx.moveTo(cx, cy - HH * f); ctx.lineTo(cx + HW * f, cy); ctx.lineTo(cx, cy + HH * f); ctx.lineTo(cx - HW * f, cy); ctx.closePath(); }
+
+  _bauplatz(ctx, cx, cy, frei) {
+    const raute = (f) => this._raute(ctx, cx, cy, f);
     raute(0.84); ctx.fillStyle = "rgba(95,88,78,0.82)"; ctx.fill();
     ctx.strokeStyle = "rgba(20,16,12,0.9)"; ctx.lineWidth = 1.4; ctx.stroke();
     raute(0.58); ctx.fillStyle = "rgba(168,158,140,0.95)"; ctx.fill();
@@ -557,30 +873,88 @@ export class GebietskarteAnsicht {
     if (frei) {
       ctx.save(); ctx.setLineDash([3, 2.5]); raute(0.97);
       ctx.strokeStyle = "rgba(230,188,82,0.95)"; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
-    } else {
-      // Platzhalter für ein späteres Gebäude
-      ctx.fillStyle = "#6b4a2a"; ctx.fillRect(cx - 6, cy - 9, 12, 9);
-      ctx.fillStyle = "#a8432e"; ctx.beginPath(); ctx.moveTo(cx - 8, cy - 9); ctx.lineTo(cx, cy - 17); ctx.lineTo(cx + 8, cy - 9); ctx.closePath(); ctx.fill();
     }
-    if (gewaehlt) {
-      const f = 1.02 + 0.16 * puls;
-      raute(f); ctx.strokeStyle = `rgba(255,232,150,${0.7 + 0.3 * puls})`; ctx.lineWidth = 2.6; ctx.stroke();
-      raute(f * 1.18); ctx.strokeStyle = `rgba(255,210,90,${0.25 + 0.3 * puls})`; ctx.lineWidth = 1.4; ctx.stroke();
+  }
+
+  _platzMarke(ctx, cx, cy, puls) {
+    const f = 1.02 + 0.16 * puls;
+    this._raute(ctx, cx, cy, f); ctx.strokeStyle = `rgba(255,232,150,${0.7 + 0.3 * puls})`; ctx.lineWidth = 2.6; ctx.stroke();
+    this._raute(ctx, cx, cy, f * 1.18); ctx.strokeStyle = `rgba(255,210,90,${0.25 + 0.3 * puls})`; ctx.lineWidth = 1.4; ctx.stroke();
+  }
+
+  // Gebäude auf einem Bauplatz. Neubau: Stufe 1 im Bau; Ausbau: Zielstufe im Bau.
+  _gebaeude(ctx, e, t, nae) {
+    // Abriss (g.abriss): wie ein Bau rückwärts – das Gebäude wird von 100 % auf 0 abgetragen
+    const g = e.geb, abr = !!g.abriss;
+    const fort = g.bau ? (g.bau.dauer > 0 ? klammer(1 - g.bau.rest / g.bau.dauer, 0, 1) : 1)
+      : abr ? (g.abriss.dauer > 0 ? klammer(1 - g.abriss.rest / g.abriss.dauer, 0, 1) : 1) : null;
+    const bau = abr ? 1 - fort : fort;   // Grafik: Höhe/Gerüst; bei Abriss rückwärts
+    const stufe = g.bau ? g.bau.ziel : Math.max(1, g.stufe);
+    const aktiv = !g.bau && !abr && g.stufe >= 1 && (g.arbeiter || 0) > 0;
+    const anim = nae > 0.15;
+    if (g.bau || abr) this._hatBau = true;
+    if (anim && (aktiv || g.bau || abr)) this._hatAnim = true;
+    try {
+      if (grafikFn) grafikFn(ctx, g.typ, stufe, e.cx, e.cy, { bau, t, aktiv, anim });
+      else einfachesHaus(ctx, g.typ, stufe, e.cx, e.cy);
+    } catch (_) { einfachesHaus(ctx, g.typ, stufe, e.cx, e.cy); }
+    if (g.bau || abr) {   // Fortschrittsring über der Baustelle (beim Abriss rötlich)
+      const r = 5 + 3 / Math.max(0.5, this.kamera.zoom), ry = e.cy - 46 - 10 / Math.max(0.5, this.kamera.zoom);
+      ctx.save(); ctx.lineWidth = Math.max(2, 2.4 / Math.sqrt(this.kamera.zoom));
+      ctx.fillStyle = "rgba(20,15,11,0.7)"; ctx.beginPath(); ctx.arc(e.cx, ry, r + 1.5, 0, 7); ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.22)"; ctx.beginPath(); ctx.arc(e.cx, ry, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = abr ? "rgba(235,112,92,0.95)" : "rgba(255,236,160,0.95)";
+      ctx.beginPath(); ctx.arc(e.cx, ry, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fort); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // Zierobjekte, die vor dem Gebäude stehen (größere Tiefe), nach dem Gebäude noch einmal darüberzeichnen
+  _dekoDavor(ctx, e) {
+    const key = e.g.id + ":" + e.p.nr;
+    let l = this._dekoVorn.get(key);
+    if (!l) {
+      l = [];
+      const tiefe = e.p.x + e.p.y;
+      for (const d of this.karte.deko) {
+        if (d.x + d.y < tiefe || (d.x + d.y === tiefe && d.y <= e.p.y) || (d.x === e.p.x && d.y === e.p.y)) continue;
+        const [mx, my] = iso(d.x + 0.5, d.y + 0.5);
+        if (Math.abs(mx - e.cx) < 52 && my > e.cy - 4 && my < e.cy + 46) l.push(d);
+      }
+      l.sort((a, b) => (a.x + a.y) - (b.x + b.y) || a.y - b.y);
+      this._dekoVorn.set(key, l);
+    }
+    const W = this.karte.breite;
+    for (const d of l) {
+      if (this.sicht[this.karte.gebietVon[d.y * W + d.x]] === "nebel") continue;
+      if (this._dynSet.size && (d.art === "baum" || d.art === "tanne") && this._dynSet.has(d.x + "," + d.y)) continue;
+      if (this._brSet.size && this._brSet.has(d.x + "," + d.y)) continue;   // Brocken sind dynamisch
+      this._deko(ctx, d, BODEN[this.karte.boden[d.y * W + d.x]], this.karte.saat);
     }
   }
 
   _labels(ctx, k, alpha, gewaehlt) {
     const vw = this.vw, vh = this.vh, klein = vw < 600;
-    const fs = klein ? 10.5 : 13, fs2 = klein ? 9 : 11;
+    const fs = klein ? 10.5 : 13, fs2 = klein ? 9 : 11, fs3 = klein ? 10 : 12, br = klein ? 9 : 10.5;
+    const resDef = this.themen?.ressourcen || {};
     ctx.save();
     ctx.globalAlpha = alpha; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     // Reihenfolge = Wichtigkeit: Auswahl, eigene, erkundete, Nebel. Überlappt eine Beschriftung
-    // eine schon gesetzte, wird sie nur als kleines Symbol gezeigt (oder ganz weggelassen).
+    // eine schon gesetzte, wird erst ohne Rohstoffzeile, dann nur als Symbol-Plakette gezeigt.
     const rang = (g) => (gewaehlt === g ? 0 : this.besitzDe[g.index] === "spieler" ? 1 : this.sicht[g.index] === "nebel" ? 3 : 2);
     const reihe = [...this.karte.gebiete].sort((a, b) => rang(a) - rang(b) || a.index - b.index);
     const belegt = [];
     const platzFrei = (x0, y0, w, h) => !belegt.some((b) => x0 < b.x1 + 3 && x0 + w > b.x0 - 3 && y0 < b.y1 + 3 && y0 + h > b.y0 - 3);
     const nimm = (x0, y0, w, h) => belegt.push({ x0, y0, x1: x0 + w, y1: y0 + h });
+    const rahmenFarbe = (art, besitz) => art?.art === "eigen" ? "#e6bc52" : art?.art === "kampf" ? "#c8503c" : art?.art === "guete" ? "#c9a24e" : besitz === "gesperrt" ? "rgba(154,144,168,0.8)" : "rgba(160,145,120,0.7)";
+    const abzeichen = (cx, cy, r, art, hell) => {
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7);
+      ctx.fillStyle = art.art === "kampf" ? "#4a1a14" : art.art === "story" ? "#2c2736" : art.art === "eigen" ? "#6b4a10" : "#5a4310";
+      ctx.fill();
+      ctx.strokeStyle = hell ? "#fff1b8" : art.farbe; ctx.lineWidth = hell ? 2.4 : 1.5; ctx.stroke();
+      if (hell) { ctx.beginPath(); ctx.arc(cx, cy, r + 3, 0, 7); ctx.strokeStyle = "rgba(255,225,120,0.55)"; ctx.lineWidth = 1.5; ctx.stroke(); }
+      ctx.font = `${Math.round(r * 1.25)}px Nunito, sans-serif`; ctx.fillStyle = "#f0e7d6"; ctx.fillText(art.icon, cx, cy + 1);
+    };
     for (const g of reihe) {
       const [wx, wy] = iso(g.mitte.x + 0.5, g.mitte.y + 0.5);
       const s = weltZuSchirm(k, vw, vh, wx, wy);
@@ -595,40 +969,79 @@ export class GebietskarteAnsicht {
         ctx.fillStyle = "#cdbfa6"; ctx.font = `800 17px Nunito, sans-serif`; ctx.fillText("?", s.x, s.y + 1);
         continue;
       }
-      const kopf = (besitz === "gesperrt" ? "🔒 " : g.themaDef.icon + " ") + g.name;
-      const frei = bauplaetzeFrei(this.zustand, g.id), gesamt = g.bauplaetze.length;
-      const zeile2 = gesamt && besitz !== "gesperrt" ? `Bauplätze ${frei}/${gesamt}` : "";
+      const art = gebietsArt(g, besitz);
+      const eigen = besitz === "spieler";
+      let hell = false;
+      if (art?.art === "guete") { try { hell = kannBesetzen(this.karte, this.zustand, g.id, this.themen).ok; } catch (_) { hell = false; } }
+      const kopf = (g.themaDef.icon ? g.themaDef.icon + " " : "") + g.name;
+      const gesamt = g.bauplaetze.length;
+      let zeile2 = "", voll = false;
+      if (gesamt && besitz !== "gesperrt") {
+        if (eigen) {
+          const bel = (this.zustand.bebaut[g.id] || []).filter((b) => b != null).length;
+          voll = bel >= gesamt;
+          zeile2 = `Bauplätze ${bel}/${gesamt}` + (voll ? " · voll" : "");
+        } else zeile2 = `Bauplätze ${gesamt}`;
+      }
+      const rIcons = Object.keys(g.ressourcen || {}).filter((id) => resDef[id]);
+      const bez = (id) => (this.zustand.vorrat?.[g.id]?.[id] ?? 1) > 0;
       ctx.font = `800 ${fs}px Nunito, sans-serif`;
       const w1 = ctx.measureText(kopf).width;
       ctx.font = `700 ${fs2}px Nunito, sans-serif`;
       const w2 = zeile2 ? ctx.measureText(zeile2).width : 0;
-      const bw = Math.max(w1, w2) + 16, bh = zeile2 ? fs + fs2 + 12 : fs + 10;
-      const x0 = s.x - bw / 2, y0 = s.y - bh / 2;
-      if (!platzFrei(x0, y0, bw, bh)) {
-        // kein Platz: nur Symbol-Plakette
-        if (!platzFrei(s.x - 13, s.y - 13, 26, 26)) continue;
-        nimm(s.x - 13, s.y - 13, 26, 26);
-        ctx.beginPath(); ctx.arc(s.x, s.y, 12, 0, 7);
-        ctx.fillStyle = "rgba(20,15,11,0.78)"; ctx.fill();
-        ctx.strokeStyle = besitz === "spieler" ? "#e6bc52" : besitz === "gegner" ? "#c8503c" : "rgba(160,145,120,0.8)"; ctx.lineWidth = 1.4; ctx.stroke();
-        ctx.font = `13px Nunito, sans-serif`; ctx.fillStyle = "#f0e7d6";
-        ctx.fillText(besitz === "gesperrt" ? "🔒" : g.themaDef.icon, s.x, s.y + 1);
+      const w3 = rIcons.length * (fs3 + 3);
+      const ragt = art ? br + 4 : 0;   // das Abzeichen ragt über den Rahmen
+      const bauen = (mitRes) => {
+        const bw = Math.max(w1, w2, mitRes ? w3 : 0) + 16;
+        const bh = (art ? br - 2 : 0) + fs + 10 + (zeile2 ? fs2 + 3 : 0) + (mitRes ? fs3 + 3 : 0);
+        return { bw, bh, x0: s.x - bw / 2, y0: s.y - bh / 2 };
+      };
+      let m = null;
+      for (const mitRes of rIcons.length ? [true, false] : [false]) {
+        const c = bauen(mitRes);
+        if (platzFrei(c.x0, c.y0 - ragt, c.bw, c.bh + ragt)) { m = { ...c, mitRes }; break; }
+      }
+      if (!m) {
+        // kein Platz: nur Symbol-Plakette mit Abzeichen
+        const r = 12;
+        if (!platzFrei(s.x - r - 1, s.y - r - 1, 2 * r + 2, 2 * r + 2)) continue;
+        nimm(s.x - r - 1, s.y - r - 1, 2 * r + 2, 2 * r + 2);
+        if (art) abzeichen(s.x, s.y, r, art, hell);
+        else {
+          ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, 7); ctx.fillStyle = "rgba(20,15,11,0.78)"; ctx.fill();
+          ctx.strokeStyle = rahmenFarbe(art, besitz); ctx.lineWidth = 1.4; ctx.stroke();
+          ctx.font = `13px Nunito, sans-serif`; ctx.fillStyle = "#f0e7d6"; ctx.fillText(g.themaDef.icon, s.x, s.y + 1);
+        }
         continue;
       }
-      nimm(x0, y0, bw, bh);
+      const { bw, bh, x0, y0 } = m;
+      nimm(x0, y0 - ragt, bw, bh + ragt);
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(x0, y0, bw, bh, 8); else ctx.rect(x0, y0, bw, bh);
-      ctx.fillStyle = "rgba(20,15,11,0.74)"; ctx.fill();
-      ctx.strokeStyle = sel ? "#ffe9a0" : besitz === "spieler" ? "#e6bc52" : besitz === "gegner" ? "#c8503c" : "rgba(160,145,120,0.7)";
+      ctx.fillStyle = art?.art === "kampf" ? "rgba(48,16,12,0.78)" : "rgba(20,15,11,0.74)"; ctx.fill();
+      ctx.strokeStyle = sel ? "#ffe9a0" : rahmenFarbe(art, besitz);
       ctx.lineWidth = sel ? 2 : 1.4; ctx.stroke();
       ctx.font = `800 ${fs}px Nunito, sans-serif`;
       ctx.fillStyle = besitz === "gesperrt" ? "#9a90a8" : "#f0e7d6";
-      ctx.fillText(kopf, s.x, y0 + 5 + fs / 2 + 1);
+      let y = y0 + 5 + (art ? br - 2 : 0) + fs / 2 + 1;
+      ctx.fillText(kopf, s.x, y);
       if (zeile2) {
+        y += fs / 2 + fs2 / 2 + 3;
         ctx.font = `700 ${fs2}px Nunito, sans-serif`;
-        ctx.fillStyle = frei ? "#e6bc52" : "#a99a82";
-        ctx.fillText(zeile2, s.x, y0 + bh - 5 - fs2 / 2);
+        ctx.fillStyle = voll ? "#ff7a66" : eigen ? "#e6bc52" : "#a99a82";
+        ctx.fillText(zeile2, s.x, y);
       }
+      if (m.mitRes) {
+        y += fs2 / 2 + fs3 / 2 + 3;
+        ctx.font = `${fs3}px Nunito, sans-serif`;
+        const sp = fs3 + 3; let x = s.x - (rIcons.length * sp) / 2 + sp / 2;
+        for (const id of rIcons) {
+          ctx.globalAlpha = alpha * (!eigen || bez(id) ? 1 : 0.3);
+          ctx.fillText(resDef[id].icon, x, y); x += sp;
+        }
+        ctx.globalAlpha = alpha;
+      }
+      if (art) abzeichen(s.x, y0 - 1, br, art, hell);
     }
     ctx.restore();
   }

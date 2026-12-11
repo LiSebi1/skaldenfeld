@@ -1,0 +1,500 @@
+// Gebäudegrafik der Heerfahrt (Etappe 2): alle 9 Gebäudetypen komplett im Code gezeichnet (Canvas 2D).
+// Gezeichnet wird in Weltkoordinaten bei Zoom 1; (cx, cy) = Mittelpunkt der Bauplatz-Kachel
+// (Raute mit halber Breite 16 / halber Höhe 8). Keine Bilder, keine Schatten-Blur, keine Verläufe.
+//
+// Zeichenhilfe: Gebäude werden in "u/v/z"-Koordinaten gebaut (u = Richtung rechts-unten,
+// v = Richtung links-unten, z = Höhe), umgerechnet auf den Bildschirm: x = u - v, y = (u + v) / 2 - z.
+
+export const GEBAEUDE_TYPEN = ["langhaus", "haus", "holzfaeller", "jaeger", "hof", "fischer", "steinmetz", "mine", "lager"];
+
+// höchste Ausbaustufe je Typ (aus gebaeude.json); dort bekommt die letzte Stufe den Wimpel
+const MAXSTUFE = { langhaus: 3, haus: 3, holzfaeller: 3, jaeger: 2, hof: 3, fischer: 2, steinmetz: 3, mine: 2, lager: 3 };
+
+// Farben: l = linke (helle) Seite, r = rechte (dunkle) Seite, t = Oberseite
+const HOLZ = { l: "#9a6e3e", r: "#6f4c2a", t: "#b58650" };
+const HOLZ_ROT = { l: "#a9503a", r: "#7e3626", t: "#c0624a" };
+const STEIN = { l: "#a5a197", r: "#7d7970", t: "#bdb9ae" };
+const DACH_B = { l: "#6b4a2e", r: "#4b3220" };
+const BORKE = { l: "#7c5d38", r: "#5a4228" };
+const STROH = { l: "#d3b160", r: "#a98a45" };
+const RASEN = { l: "#6aa24d", r: "#4b7a38" };
+const FELL = { l: "#8d6c46", r: "#6a4e32" };
+const LIN = "rgba(28,18,10,0.6)";
+const GOLD = "#e6bc52";
+
+// aktueller Zeichenzustand (ein Aufruf = ein Gebäude, kein Neueintritt)
+let C = null, T = 0, ANIM = false, FAHNE = false, AKTIV = false;
+
+const P = (u, v, z) => [u - v, (u + v) * 0.5 - z];
+
+function poly(pts, fill, lin = LIN) {
+  C.beginPath();
+  for (let i = 0; i < pts.length; i++) {
+    const q = pts[i], x = q[0] - q[1], y = (q[0] + q[1]) * 0.5 - q[2];
+    if (i) C.lineTo(x, y); else C.moveTo(x, y);
+  }
+  C.closePath();
+  C.fillStyle = fill; C.fill();
+  if (lin) { C.strokeStyle = lin; C.lineWidth = 0.6; C.stroke(); }
+}
+
+// Strecken [u1,v1,z1,u2,v2,z2] in einem Pfad
+function sl(segs, farbe, breite) {
+  C.beginPath();
+  for (const s of segs) {
+    C.moveTo(s[0] - s[1], (s[0] + s[1]) * 0.5 - s[2]);
+    C.lineTo(s[3] - s[4], (s[3] + s[4]) * 0.5 - s[5]);
+  }
+  C.strokeStyle = farbe; C.lineWidth = breite; C.stroke();
+}
+
+function box(u0, v0, u1, v1, z0, z1, m, lin = LIN) {
+  poly([[u0, v1, z0], [u1, v1, z0], [u1, v1, z1], [u0, v1, z1]], m.l, lin);
+  poly([[u1, v0, z0], [u1, v1, z0], [u1, v1, z1], [u1, v0, z1]], m.r, lin);
+  poly([[u0, v0, z1], [u1, v0, z1], [u1, v1, z1], [u0, v1, z1]], m.t, lin);
+}
+
+function kreis(x, y, r, f) { C.fillStyle = f; C.beginPath(); C.arc(x, y, r, 0, 7); C.fill(); }
+function schatten(a, b) { poly([[-a - 2, -b - 2, 0], [a + 2, -b - 2, 0], [a + 2, b + 2, 0], [-a - 2, b + 2, 0]], "rgba(0,0,0,0.15)", null); }
+
+// Rauchwolke aus (x, y): n Wölkchen, steigen und verblassen
+function rauch(x, y, n, farbe = "214,210,204") {
+  if (!ANIM) return;
+  for (let i = 0; i < n; i++) {
+    const ph = (T / 2300 + i / n) % 1;
+    const px = x + ph * 7 + Math.sin(ph * 6 + i) * 1.2, py = y - ph * 15;
+    kreis(px, py, 1.3 + ph * 3, `rgba(${farbe},${(0.55 * (1 - ph)).toFixed(2)})`);
+  }
+}
+
+// Wimpel in Gold an einem Mast, weht leicht
+function fahneXY(x, y, h) {
+  C.strokeStyle = "#4b3220"; C.lineWidth = 1.1;
+  C.beginPath(); C.moveTo(x, y); C.lineTo(x, y - h); C.stroke();
+  const w = ANIM ? Math.sin(T / 260) * 1.3 : 0, w2 = ANIM ? Math.sin(T / 260 + 1.4) * 1.1 : 0;
+  C.fillStyle = GOLD; C.strokeStyle = "rgba(90,60,10,0.7)"; C.lineWidth = 0.5;
+  C.beginPath();
+  C.moveTo(x, y - h); C.lineTo(x + 5 + w, y - h + 0.6 + w2 * 0.4); C.lineTo(x + 9 + w * 1.5, y - h + 2.3 + w2);
+  C.lineTo(x + 6 + w, y - h + 3.6); C.lineTo(x + 9 + w * 1.5, y - h + 5 + w2); C.lineTo(x, y - h + 5.2);
+  C.closePath(); C.fill(); C.stroke();
+}
+function fahne(u, v, z, h) { const [x, y] = P(u, v, z); fahneXY(x, y, h); }
+
+// Wohn-/Hallenkörper: Wände (+ Steinsockel), Giebel, Satteldach mit Überstand; Rückgabe = Hilfswerte
+function halle(o) {
+  const a = o.a, b = o.b, sh = o.sh || 0, top = sh + o.wh, rh = o.rh;
+  const ov = o.ov == null ? 1.5 : o.ov, ku = o.kurve || 0;
+  const W = o.wand || HOLZ, D = o.dach || DACH_B, S = o.sockel || STEIN;
+  const A = a + ov, B = b + ov, ez = top - ov * 0.35;
+  const rz = (u) => top + rh + ku * (u / A) * (u / A);
+  if (sh > 0) {
+    poly([[-a, b, 0], [a, b, 0], [a, b, sh], [-a, b, sh]], S.l);
+    poly([[a, -b, 0], [a, b, 0], [a, b, sh], [a, -b, sh]], S.r);
+  }
+  poly([[-a, b, sh], [a, b, sh], [a, b, top], [-a, b, top]], W.l);
+  poly([[a, -b, sh], [a, b, sh], [a, b, top], [a, 0, top + rh], [a, -b, top]], W.r);
+  const fg = [];
+  for (let u = -a + 2.5; u < a - 1; u += 3) fg.push([u, b, sh, u, b, top]);
+  sl(fg, "rgba(30,18,8,0.2)", 0.6);
+  if (o.tuer !== false) {
+    const tu = o.tu == null ? a * 0.35 : o.tu, tw = o.tw || 1.7, th = o.th || 5;
+    poly([[tu - tw, b, sh], [tu + tw, b, sh], [tu + tw, b, sh + th], [tu - tw, b, sh + th]], "#2b1c10", null);
+    if (o.tuerRahmen) sl([[tu - tw, b, sh, tu - tw, b, sh + th], [tu + tw, b, sh, tu + tw, b, sh + th], [tu - tw, b, sh + th, tu + tw, b, sh + th]], o.tuerRahmen, 0.9);
+  }
+  if (o.fenster) {
+    const fu = o.fenster, z0 = sh + o.wh * 0.45;
+    poly([[fu - 1, b, z0], [fu + 1, b, z0], [fu + 1, b, z0 + 2], [fu - 1, b, z0 + 2]], "#e6bc52", "#2b1c10");
+  }
+  const R = [A, A / 2, 0, -A / 2, -A].map((u) => [u, 0, rz(u)]);
+  poly([[-A, -B, ez], [A, -B, ez], ...R], D.r);
+  poly([[-A, B, ez], [A, B, ez], ...R], D.l);
+  const pl = [];
+  for (let u = -A + 2; u < A - 0.5; u += 3) pl.push([u, B, ez, u, 0, rz(u)]);
+  sl(pl, "rgba(20,10,4,0.2)", 0.6);
+  C.beginPath();
+  for (let i = 0; i < R.length; i++) { const [x, y] = P(R[i][0], R[i][1], R[i][2]); if (i) C.lineTo(x, y); else C.moveTo(x, y); }
+  C.strokeStyle = o.first || "#a98150"; C.lineWidth = 1.3; C.stroke();
+  return { rz, top, A, B, ez };
+}
+
+function drachenkopf(vz, u, rz, gold) {
+  const [x, y] = P(u, 0, rz);
+  C.strokeStyle = "#3a281a"; C.lineWidth = 1.7;
+  C.beginPath(); C.moveTo(x, y); C.quadraticCurveTo(x + vz * 1.2, y - 5, x + vz * 4.5, y - 7); C.stroke();
+  C.fillStyle = gold ? GOLD : "#4b3220";
+  C.beginPath(); C.moveTo(x + vz * 3.6, y - 9.5); C.lineTo(x + vz * 8.8, y - 6.8); C.lineTo(x + vz * 4.2, y - 5.2); C.closePath(); C.fill();
+  C.strokeStyle = "#3a281a"; C.lineWidth = 0.5; C.stroke();
+}
+
+// ---------- Langhaus ----------
+function langhaus(s) {
+  const a = [11, 12.5, 14][s], b = [4.6, 5.4, 6.2][s], sh = [0, 2.5, 4][s], wh = [6, 7, 8.5][s], rh = [5, 6, 7.5][s], ku = [1.2, 2, 2.6][s];
+  schatten(a, b);
+  const h = halle({ a, b, sh, wh, rh, kurve: ku, ov: 1.6, tu: a * 0.3, tw: 1.9, th: 5.2, first: s === 2 ? GOLD : "#a98150", tuerRahmen: s ? "#3a281a" : null });
+  if (s >= 1) {
+    for (let i = 0; i < 3; i++) {
+      const [x, y] = P(-a + 2.8 + i * 3.4, b, sh + wh * 0.55);
+      kreis(x, y, 1.45, i % 2 ? GOLD : "#a8432e");
+    }
+    drachenkopf(1, h.A, h.rz(h.A), s === 2);
+    drachenkopf(-1, -h.A, h.rz(-h.A), s === 2);
+  }
+  const [rx, ry] = P(-a * 0.35, 0, h.rz(-a * 0.35));
+  rauch(rx, ry - 1, AKTIV ? 3 : 2);
+  if (FAHNE) fahne(a * 0.45, 0, h.rz(a * 0.45), 11);
+}
+
+// ---------- Wohnhaus ----------
+function haus(s) {
+  const a = [6, 7.2, 8.4][s], b = [5, 5.8, 6.4][s], sh = [0, 2, 3][s], wh = [5, 5.5, 6.5][s], rh = [4.5, 5.5, 6.5][s];
+  schatten(a, b);
+  const h = halle({ a, b, sh, wh, rh, ov: 1.3, dach: s === 0 ? STROH : RASEN, tu: a * 0.4, tw: 1.5, th: 4.3, fenster: s ? -a * 0.45 : null, first: s === 0 ? "#8a6a2c" : "#3f6a2e" });
+  if (s >= 1) {   // Schornstein aus Stein
+    const u = -a * 0.55, z0 = h.rz(u) - 2;
+    box(u - 1.3, -2.8, u + 1.3, -0.4, z0 - 1, z0 + 4, STEIN);
+    const [x, y] = P(u, -1.6, z0 + 4.2);
+    rauch(x, y, AKTIV ? 3 : 1);
+  } else if (AKTIV) { const [x, y] = P(0, 0, h.rz(0)); rauch(x, y, 2); }
+  if (FAHNE) fahne(a * 0.5, 0, h.rz(a * 0.5), 10);
+}
+
+// ---------- Holzfällerhütte ----------
+function holzfaeller(s) {
+  const a = [5, 6, 7][s], b = [4, 4.6, 5.2][s], sh = [0, 2, 3][s], wh = [4.5, 5.5, 6.5][s], rh = [4, 5, 5.5][s];
+  C.save(); C.translate(-4, -3);
+  schatten(a, b);
+  const h = halle({ a, b, sh, wh, rh, ov: 1.2, dach: BORKE, tu: 0, tw: 1.5, th: 4, first: "#9a7448" });
+  if (FAHNE) fahne(a * 0.4, 0, h.rz(a * 0.4), 10);
+  C.restore();
+  // Holzstapel (Stirnseiten sichtbar)
+  const R = 2 + s, hz = R * 2.1 + 0.4;
+  box(3, -7.5, 9, -3.5, 0, hz, { l: "#8a5e34", r: "#b48250", t: "#9a6e3e" });
+  for (let r = 0; r < R; r++) for (let k = 0; k < 3; k++) {
+    const [x, y] = P(9, -6.6 + k * 1.3, 1.2 + r * 2.1);
+    kreis(x, y, 0.95, "#d9b27a");
+  }
+  C.strokeStyle = "rgba(60,36,16,0.55)"; C.lineWidth = 0.4;
+  for (let r = 0; r < R; r++) for (let k = 0; k < 3; k++) { const [x, y] = P(9, -6.6 + k * 1.3, 1.2 + r * 2.1); C.beginPath(); C.arc(x, y, 0.95, 0, 7); C.stroke(); }
+  if (s >= 2) box(-6, 5.5, 0, 7.5, 0, 1.6, { l: "#8a5e34", r: "#b48250", t: "#a37a48" });   // lose Stämme
+  // Hackklotz + Axt
+  const [x, y] = P(1, 6.5, 0);
+  C.fillStyle = "#6f4c2a"; C.fillRect(x - 3, y - 4.2, 6, 4.4);
+  C.fillStyle = "#c79a5e"; C.beginPath(); C.ellipse(x, y - 4.2, 3, 1.5, 0, 0, 7); C.fill(); C.strokeStyle = LIN; C.lineWidth = 0.5; C.stroke();
+  const sw = AKTIV && ANIM ? Math.max(0, Math.sin(T / 220)) * 1.5 : 0;
+  C.strokeStyle = "#4b3220"; C.lineWidth = 1.4;
+  C.beginPath(); C.moveTo(x + 0.5, y - 4.4); C.lineTo(x + 5 - sw, y - 12 - sw); C.stroke();
+  C.fillStyle = "#b8c0c6";
+  C.beginPath(); C.moveTo(x + 3.6 - sw, y - 9.6 - sw); C.lineTo(x + 8 - sw, y - 12.6 - sw); C.lineTo(x + 7.2 - sw, y - 7.4 - sw); C.lineTo(x + 5 - sw, y - 8.6 - sw); C.closePath(); C.fill();
+  C.strokeStyle = LIN; C.lineWidth = 0.4; C.stroke();
+  if (AKTIV && ANIM) {   // Späne
+    for (let i = 0; i < 2; i++) { const ph = (T / 500 + i / 2) % 1; C.fillStyle = `rgba(230,200,140,${(1 - ph).toFixed(2)})`; C.fillRect(x - 3 + ph * (i ? 9 : -7), y - 6 - Math.sin(ph * 3.1) * 5, 1.4, 1); }
+  }
+}
+
+// ---------- Jagdhütte ----------
+function jaeger(s) {
+  const a = [5, 6.4][s], b = [4, 4.8][s], sh = [0, 2][s], wh = [4.5, 5.5][s], rh = [4.5, 5.5][s];
+  C.save(); C.translate(2, -3);
+  schatten(a, b);
+  const h = halle({ a, b, sh, wh, rh, ov: 1.3, dach: FELL, wand: { l: "#8b6638", r: "#62431f", t: "#a37a48" }, tu: a * 0.2, tw: 1.5, th: 4, first: "#b09068" });
+  // Geweih am Giebel
+  const [x, y] = P(a, 0, h.rz(a) - 0.5);
+  C.fillStyle = "#e8dcc0"; C.fillRect(x - 1.4, y - 1.2, 2.8, 2.2);
+  C.strokeStyle = "#e8dcc0"; C.lineWidth = 1.1;
+  C.beginPath();
+  for (const sg of [-1, 1]) {
+    C.moveTo(x + sg * 0.8, y - 1); C.lineTo(x + sg * 3.2, y - 4.4); C.lineTo(x + sg * 3.6, y - 8.6);
+    C.moveTo(x + sg * 2.4, y - 3.2); C.lineTo(x + sg * 5.4, y - 4.4);
+    C.moveTo(x + sg * 3.3, y - 6.2); C.lineTo(x + sg * 1.8, y - 8.2);
+  }
+  C.stroke();
+  if (AKTIV) { const [rx, ry] = P(-a * 0.3, 0, h.rz(-a * 0.3)); rauch(rx, ry, 2); }
+  if (FAHNE) fahne(-a * 0.5, 0, h.rz(-a * 0.5), 10);
+  C.restore();
+  // Fell-Trockengestell
+  C.save(); C.translate(-9, 6);
+  const nH = s + 1, br = 4.6 * nH + 1.6;
+  C.strokeStyle = "#4b3220"; C.lineWidth = 1.5;
+  C.beginPath(); C.moveTo(-br, 1); C.lineTo(-br, -12); C.moveTo(br, 1); C.lineTo(br, -12); C.moveTo(-br - 1, -11.5); C.lineTo(br + 1, -11.5); C.stroke();
+  for (let i = 0; i < nH; i++) {
+    const cx = -br + 4.6 * i + 4.6;
+    C.fillStyle = i ? "#b9b2a4" : "#c9a272"; C.strokeStyle = LIN; C.lineWidth = 0.5;
+    C.beginPath(); C.moveTo(cx - 3.8, -11); C.lineTo(cx + 3.8, -11); C.lineTo(cx + 3, -6); C.lineTo(cx + 1.4, -3.4); C.lineTo(cx - 0.6, -5.4); C.lineTo(cx - 3, -3.2); C.closePath(); C.fill(); C.stroke();
+    kreis(cx - 1, -8.6, 0.9, "rgba(90,58,30,0.7)"); kreis(cx + 1.6, -7, 0.8, "rgba(90,58,30,0.7)");
+  }
+  C.restore();
+}
+
+// ---------- Bauernhof ----------
+function hof(s) {
+  const a = [8, 9, 10][s], b = [4.4, 5, 5.4][s], sh = [0, 2, 3][s], wh = [5.5, 6.5, 7.5][s], rh = [4.5, 5.5, 6.5][s];
+  // Feldstreifen vorn
+  const nS = 3 + (s > 0 ? 1 : 0);
+  for (let i = 0; i < nS; i++) {
+    const v0 = 3.4 + i * 1.15, wheat = i % 2;
+    poly([[-7, v0, 0], [6.5, v0, 0], [6.5, v0 + 1, 0], [-7, v0 + 1, 0]], wheat ? "#d1b04a" : "#7fa545", null);
+  }
+  const fur = [];
+  for (let u = -6; u < 6.5; u += 1.6) fur.push([u, 3.4, 0, u, 3.4 + nS * 1.15, 0]);
+  sl(fur, "rgba(60,40,10,0.22)", 0.5);
+  if (s >= 2) {   // Silo
+    const [x, y] = P(-11.5, 3, 0);
+    C.fillStyle = "#b9ad96"; C.fillRect(x - 3.4, y - 16, 6.8, 16);
+    C.fillStyle = "#8d836f"; C.fillRect(x + 0.8, y - 16, 2.6, 16);
+    C.fillStyle = "#a8432e"; C.beginPath(); C.moveTo(x - 4, y - 16); C.quadraticCurveTo(x, y - 24, x + 4, y - 16); C.closePath(); C.fill();
+    C.strokeStyle = "#6f654f"; C.lineWidth = 0.6; C.beginPath(); C.moveTo(x - 3.4, y - 10); C.lineTo(x + 3.4, y - 10); C.moveTo(x - 3.4, y - 5); C.lineTo(x + 3.4, y - 5); C.stroke();
+  }
+  // Scheune hinten
+  C.save(); C.translate(3, -2);
+  schatten(a, b);
+  const h = halle({ a, b, sh, wh, rh, ov: 1.3, wand: HOLZ_ROT, dach: STROH, tu: a * 0.25, tw: 2.4, th: 5.4, first: "#8a6a2c", tuerRahmen: "#e8d9b0" });
+  if (FAHNE) fahne(-a * 0.5, 0, h.rz(-a * 0.5), 10);
+  C.restore();
+  // Zaun vorn
+  const pf = [], rl = [];
+  for (let u = -7; u <= 7; u += 3.5) pf.push([u, 8, 0, u, 8, 3.4]);
+  rl.push([-7, 8, 2.8, 7, 8, 2.8], [-7, 8, 1.3, 7, 8, 1.3]);
+  sl(pf, "#4b3220", 1.2); sl(rl, "#8a6238", 0.9);
+  if (s >= 1) {   // Heuhaufen
+    const [x, y] = P(8, -3, 0);
+    C.fillStyle = "#d3b160"; C.beginPath(); C.moveTo(x - 5, y + 1); C.quadraticCurveTo(x - 4.4, y - 8, x, y - 9); C.quadraticCurveTo(x + 4.4, y - 8, x + 5, y + 1); C.closePath(); C.fill();
+    C.strokeStyle = "rgba(100,70,20,0.5)"; C.lineWidth = 0.5; C.stroke();
+    sl([[7, -3.6, 1, 8.6, -3.6, 5]], "rgba(120,86,30,0.45)", 0.6);
+  }
+  if (AKTIV && ANIM) {   // Arbeiter-Pünktchen auf dem Feld
+    const w = (Math.sin(T / 700) + 1) * 0.5 * 8 - 4;
+    kreis(w, 5.8, 1.1, "#e0c9a0"); C.fillStyle = "#a8432e"; C.fillRect(w - 1, 6.7, 2, 1.8);
+  }
+}
+
+// ---------- Fischerhütte ----------
+function fischer(s) {
+  const zp = 4.2, pa = [6, 7][s], pb = [5, 5.6][s];
+  // Wasser
+  C.fillStyle = "rgba(58,112,146,0.78)"; C.beginPath(); C.ellipse(0, 3.5, 18, 9, 0, 0, 7); C.fill();
+  C.strokeStyle = "rgba(205,232,245,0.4)"; C.lineWidth = 0.7; C.stroke();
+  C.strokeStyle = "rgba(205,232,245,0.35)"; C.lineWidth = 0.6;
+  C.beginPath(); C.moveTo(-13, 6); C.lineTo(-8, 6); C.moveTo(8, 8); C.lineTo(14, 8); C.moveTo(11, 0); C.lineTo(15, 0); C.stroke();
+  // Pfähle
+  const pf = [];
+  for (const [u, v] of [[-pa, -pb], [pa, -pb], [pa, pb], [-pa, pb], [0, pb], [pa, 0]]) pf.push([u, v, -1.6, u, v, zp - 1]);
+  sl(pf, "#3a281a", 1.9);
+  // Plattform
+  box(-pa, -pb, pa, pb, zp - 1.1, zp, s ? { l: "#a5774a", r: "#7a5230", t: "#c0905a" } : HOLZ);
+  // Hütte
+  C.save(); C.translate(0, -zp);
+  const a = [4.2, 5][s], b = [3.4, 4][s], sh = [0, 1.6][s], wh = [4, 4.6][s], rh = [4, 4.6][s];
+  const h = halle({ a, b, sh, wh, rh, ov: 1.2, dach: s ? DACH_B : STROH, tu: a * 0.3, tw: 1.4, th: 3.6, first: "#a98150" });
+  if (AKTIV) { const [rx, ry] = P(0, 0, h.rz(0)); rauch(rx, ry, 2); }
+  if (FAHNE) fahne(a * 0.4, 0, h.rz(a * 0.4), 10);
+  C.restore();
+  // Boot (schaukelt leicht)
+  const bob = ANIM ? Math.sin(T / 600) * 0.8 : 0;
+  C.save(); C.translate(-11, 7 + bob);
+  C.fillStyle = "#6b4a2a"; C.strokeStyle = LIN; C.lineWidth = 0.6;
+  C.beginPath(); C.moveTo(-7, -2); C.lineTo(7, 0.5); C.quadraticCurveTo(5, 3.8, 0, 3.4); C.lineTo(-5, 2.2); C.quadraticCurveTo(-7.5, 0.6, -7, -2); C.closePath(); C.fill(); C.stroke();
+  C.fillStyle = "#3a281a"; C.beginPath(); C.moveTo(-6, -1.4); C.lineTo(6, 0.4); C.lineTo(5, 1.2); C.lineTo(-5, -0.4); C.closePath(); C.fill();
+  if (s >= 1) {
+    C.strokeStyle = "#3a281a"; C.lineWidth = 1; C.beginPath(); C.moveTo(0, 0); C.lineTo(0, -12); C.stroke();
+    C.fillStyle = "#ece3cf"; C.strokeStyle = LIN; C.lineWidth = 0.5; C.beginPath(); C.moveTo(0.8, -11.5); C.lineTo(6.2, -3); C.lineTo(0.8, -2.6); C.closePath(); C.fill(); C.stroke();
+  }
+  C.restore();
+  // Netz an zwei Stangen
+  C.strokeStyle = "#4b3220"; C.lineWidth = 1.3;
+  C.beginPath(); C.moveTo(10, 0); C.lineTo(10, -12); C.moveTo(17, 3.5); C.lineTo(17, -8.5); C.stroke();
+  C.fillStyle = "rgba(210,205,180,0.28)";
+  C.beginPath(); C.moveTo(10, -11.5); C.lineTo(17, -8); C.quadraticCurveTo(15.5, -2.5, 17, 2); C.lineTo(10, -1); C.quadraticCurveTo(8.6, -6, 10, -11.5); C.closePath(); C.fill();
+  C.strokeStyle = "rgba(225,220,195,0.7)"; C.lineWidth = 0.5;
+  C.beginPath();
+  for (let i = 1; i < 5; i++) { const f = i / 5; C.moveTo(10 + f * 7, -11.5 + f * 3.5); C.lineTo(10 + f * 7, -1 + f * 3); }
+  for (let i = 1; i < 4; i++) { const f = i / 4; C.moveTo(10, -11.5 + f * 10.5); C.lineTo(17, -8 + f * 10); }
+  C.stroke();
+}
+
+// ---------- Steinbruch ----------
+function steinmetz(s) {
+  // Felswand dahinter
+  C.fillStyle = "#77716a"; C.strokeStyle = LIN; C.lineWidth = 0.6;
+  C.beginPath(); C.moveTo(-15, 1); C.lineTo(-13, -9); C.lineTo(-6, -15 - s * 2); C.lineTo(2, -12); C.lineTo(5, -2); C.closePath(); C.fill(); C.stroke();
+  C.fillStyle = "rgba(255,255,255,0.18)"; C.beginPath(); C.moveTo(-13, -9); C.lineTo(-6, -15 - s * 2); C.lineTo(2, -12); C.lineTo(-4, -6); C.closePath(); C.fill();
+  C.strokeStyle = "rgba(0,0,0,0.25)"; C.lineWidth = 0.6; C.beginPath(); C.moveTo(-9, -8); C.lineTo(-8, 0); C.moveTo(-2, -9); C.lineTo(-3, -1); C.stroke();
+  if (s >= 1) {   // Schuppen
+    C.save(); C.translate(-12, 5);
+    halle({ a: 3.6, b: 3, sh: 1.8, wh: 3.6, rh: 3, ov: 1, dach: DACH_B, tu: 0, tw: 1.1, th: 3 });
+    C.restore();
+  }
+  // Steinblöcke
+  const blk = (u, v, w, d, h) => box(u, v, u + w, v + d, 0, h, STEIN);
+  blk(-1, 1.5, 4.5, 3.2, 3.6);
+  blk(4.5, 3.5, 3.4, 3, 2.6);
+  box(-0.4, 2.1, 3, 4.2, 3.6, 6, { l: "#b0aca2", r: "#868279", t: "#c8c4b9" });
+  if (s >= 1) blk(-5.5, 5, 3.6, 2.8, 2.4);
+  if (s >= 2) { blk(5.5, 6.8, 2.4, 2.2, 2); box(-4.8, 5.4, -2.2, 7.4, 2.4, 4.6, { l: "#b0aca2", r: "#868279", t: "#c8c4b9" }); }
+  // Kran rechts
+  const mh = 21 + s * 3;
+  C.strokeStyle = "rgba(30,18,8,0.7)"; C.lineWidth = 3.2; C.lineJoin = "round";
+  const kran = () => {
+    C.beginPath(); C.moveTo(10, 3); C.lineTo(10, -mh); C.moveTo(10, -mh + 3) ; C.lineTo(-2, -mh + 1); C.moveTo(10, -mh + 9); C.lineTo(2, -mh + 1.4); C.moveTo(5, 2); C.lineTo(10, -4);
+    C.stroke();
+  };
+  kran(); C.strokeStyle = "#b58650"; C.lineWidth = 1.7; kran();
+  const sw = ANIM && AKTIV ? Math.sin(T / 500) * 1.4 : 0;
+  C.strokeStyle = "#4b3220"; C.lineWidth = 0.6;
+  C.beginPath(); C.moveTo(-2, -mh + 1); C.lineTo(-2 + sw * 0.3, -mh + 7 + sw * 0.2); C.stroke();
+  C.fillStyle = "#9a968d"; C.strokeStyle = LIN; C.lineWidth = 0.5;
+  C.beginPath(); C.rect(-5 + sw * 0.3, -mh + 7, 6, 4); C.fill(); C.stroke();
+  // Hammer/Meißel-Staub
+  if (AKTIV && ANIM) { const ph = (T / 600) % 1; kreis(4 + ph * 4, -3 - ph * 6, 1 + ph * 2, `rgba(210,205,195,${(0.5 * (1 - ph)).toFixed(2)})`); }
+  if (FAHNE) fahneXY(-9, -13 - s * 2 - 0, 9);
+}
+
+// ---------- Mine ----------
+function mine(s) {
+  const hh = 21 + s * 5;
+  // Felshügel
+  C.fillStyle = "#6f6a62"; C.strokeStyle = LIN; C.lineWidth = 0.7;
+  C.beginPath(); C.moveTo(-19, 5); C.bezierCurveTo(-19, -6, -9, -hh, 0, -hh); C.bezierCurveTo(9, -hh, 19, -6, 19, 5); C.closePath(); C.fill(); C.stroke();
+  C.fillStyle = "rgba(255,255,255,0.14)";
+  C.beginPath(); C.moveTo(-17, -2); C.bezierCurveTo(-16, -9, -9, -hh + 2, -1, -hh + 1); C.bezierCurveTo(-6, -hh + 8, -10, -8, -9, 2); C.closePath(); C.fill();
+  C.strokeStyle = "rgba(0,0,0,0.2)"; C.lineWidth = 0.6;
+  C.beginPath(); C.moveTo(-12, -10); C.lineTo(-8, -3); C.moveTo(11, -11); C.lineTo(8, -4); C.moveTo(5, -hh + 5); C.lineTo(9, -hh + 12); C.stroke();
+  kreis(-12.5, -6, 1.2, "#d98a4e"); kreis(12.5, -5, 1.1, "#d3dde2"); kreis(9, -12, 1, "#d98a4e"); kreis(-9, -13, 1, "#d3dde2");
+  // Förderturm (nur Stufe 2)
+  if (s >= 1) {
+    const ty = -hh + 1;
+    C.strokeStyle = "rgba(30,18,8,0.7)"; C.lineWidth = 3;
+    const turm = () => { C.beginPath(); C.moveTo(-5, ty + 4); C.lineTo(0, ty - 10); C.lineTo(5, ty + 4); C.moveTo(-3, ty - 3); C.lineTo(3, ty - 3); C.stroke(); };
+    turm(); C.strokeStyle = "#b58650"; C.lineWidth = 1.5; turm();
+    C.strokeStyle = "#3a281a"; C.lineWidth = 1; C.beginPath(); C.arc(0, ty - 8, 2.6, 0, 7); C.stroke();
+    const sp = ANIM && AKTIV ? T / 300 : 0;
+    C.beginPath(); C.moveTo(Math.cos(sp) * 2.6, ty - 8 + Math.sin(sp) * 2.6); C.lineTo(-Math.cos(sp) * 2.6, ty - 8 - Math.sin(sp) * 2.6); C.stroke();
+    if (FAHNE) fahneXY(8, ty + 2, 12);
+  }
+  // Stolleneingang
+  C.fillStyle = "#120c08"; C.beginPath(); C.moveTo(-6, 4); C.lineTo(-6, -5); C.arc(0, -5, 6, Math.PI, 0); C.lineTo(6, 4); C.closePath(); C.fill();
+  C.fillStyle = "#050302"; C.beginPath(); C.moveTo(-4, 4); C.lineTo(-4, -4); C.arc(0, -4, 4, Math.PI, 0); C.lineTo(4, 4); C.closePath(); C.fill();
+  if (s === 0) {
+    C.fillStyle = "#8a6238"; C.strokeStyle = LIN; C.lineWidth = 0.5;
+    for (const x of [-8.2, 5.8]) { C.fillRect(x, -9, 2.4, 13.5); C.strokeRect(x, -9, 2.4, 13.5); }
+    C.fillRect(-9.5, -12, 19, 3); C.strokeRect(-9.5, -12, 19, 3);
+    C.strokeStyle = "#6f4c2a"; C.lineWidth = 1; C.beginPath(); C.moveTo(-6, -9); C.lineTo(-8.2, -6); C.moveTo(6, -9); C.lineTo(8.2, -6); C.stroke();
+  } else {
+    C.strokeStyle = "#a5a197"; C.lineWidth = 3; C.beginPath(); C.arc(0, -5, 7.6, Math.PI, 0); C.moveTo(-7.6, -5); C.lineTo(-7.6, 4.5); C.moveTo(7.6, -5); C.lineTo(7.6, 4.5); C.stroke();
+    C.strokeStyle = "#5a564e"; C.lineWidth = 0.5; C.beginPath(); C.arc(0, -5, 9.1, Math.PI, 0); C.moveTo(-6.1, -5); C.lineTo(-6.1, 4.5); C.stroke();
+    C.fillStyle = "#c8c4b9"; C.fillRect(-1.6, -14.4, 3.2, 3.6);
+    const fl = ANIM ? 0.75 + 0.25 * Math.sin(T / 140) : 1;
+    kreis(0, -9, 4.2, `rgba(255,190,80,${(0.22 * fl).toFixed(2)})`); kreis(0, -9, 1.3, "#ffd27a");
+  }
+  if (AKTIV) rauch(0, -10, 2, "150,145,138");
+  // Schienen + Lore
+  C.strokeStyle = "#3a281a"; C.lineWidth = 0.9;
+  C.beginPath(); C.moveTo(-3, 4); C.lineTo(9, 10); C.moveTo(3, 4); C.lineTo(15, 10);
+  for (const f of [0.15, 0.4, 0.65, 0.9]) { C.moveTo(-3 + f * 12 - 1, 4 + f * 6 + 0.5); C.lineTo(3 + f * 12 + 1, 4 + f * 6 - 0.5); }
+  C.stroke();
+  const cx = ANIM && AKTIV ? Math.sin(T / 900) * 3 : 0;
+  C.save(); C.translate(cx, cx * 0.5);
+  C.fillStyle = "#5b5b61"; C.strokeStyle = LIN; C.lineWidth = 0.6;
+  C.beginPath(); C.moveTo(3, 1.5); C.lineTo(12, 1.5); C.lineTo(10.4, 7); C.lineTo(5, 7); C.closePath(); C.fill(); C.stroke();
+  kreis(5.2, 1.3, 1.5, "#d98a4e"); kreis(8, 0.6, 1.6, "#d98a4e"); kreis(10.4, 1.3, 1.3, "#d3dde2");
+  kreis(5.6, 7.6, 1.3, "#2d2d31"); kreis(9.8, 7.6, 1.3, "#2d2d31");
+  C.restore();
+  if (s === 0 && FAHNE) fahneXY(10, -6, 10);
+}
+
+// ---------- Lagerhaus ----------
+function lager(s) {
+  const a = [9.5, 11, 12.5][s], b = [5.6, 6.4, 7][s], sh = [0, 2, 3.5][s], wh = [5.5, 6.5, 7.5][s], rh = [3.6, 4.4, 5.2][s];
+  C.save(); C.translate(0, -2);
+  schatten(a, b);
+  const h = halle({ a, b, sh, wh, rh, ov: 1.6, wand: { l: "#a37a48", r: "#765330", t: "#b58650" }, dach: s === 2 ? { l: "#7a5236", r: "#583a26" } : DACH_B, tu: -a * 0.2, tw: 3, th: 5.4, first: s === 2 ? GOLD : "#a98150" });
+  // Torbalken (Andreaskreuz)
+  const tu = -a * 0.2;
+  sl([[tu - 3, b, sh, tu + 3, b, sh + 5.4], [tu + 3, b, sh, tu - 3, b, sh + 5.4]], "#c79a5e", 0.8);
+  // Querbalken der Wand
+  sl([[-a, b, sh + wh - 0.8, a, b, sh + wh - 0.8]], "rgba(40,24,10,0.5)", 0.8);
+  if (FAHNE) fahne(a * 0.5, 0, h.rz(a * 0.5), 12);
+  C.restore();
+  // Fässer und Kisten
+  const fass = (x, y) => {
+    C.fillStyle = "#7a5230"; C.strokeStyle = LIN; C.lineWidth = 0.5;
+    C.beginPath(); C.moveTo(x - 2.4, y - 6); C.lineTo(x - 3.1, y - 3); C.lineTo(x - 2.4, y); C.lineTo(x + 2.4, y); C.lineTo(x + 3.1, y - 3); C.lineTo(x + 2.4, y - 6); C.closePath(); C.fill(); C.stroke();
+    C.fillStyle = "#a9794a"; C.beginPath(); C.ellipse(x, y - 6, 2.4, 1.2, 0, 0, 7); C.fill(); C.stroke();
+    C.strokeStyle = "#3a281a"; C.lineWidth = 0.7; C.beginPath(); C.moveTo(x - 2.9, y - 4.4); C.lineTo(x + 2.9, y - 4.4); C.moveTo(x - 2.9, y - 1.6); C.lineTo(x + 2.9, y - 1.6); C.stroke();
+  };
+  const kiste = (u, v, z, w, hz) => {
+    box(u - w, v - w, u + w, v + w, z, z + hz, { l: "#b58650", r: "#8a6238", t: "#c79a5e" });
+    sl([[u - w, v + w, z, u + w, v + w, z + hz]], "rgba(60,36,16,0.5)", 0.6);
+  };
+  fass(-12, 8); fass(-7, 10);
+  kiste(11, 6, 0, 2, 3.4);
+  if (s >= 1) { kiste(8.5, 7.6, 0, 1.7, 3); kiste(10.8, 6, 3.4, 1.5, 2.6); fass(15, 5); }
+  if (s >= 2) { fass(-16, 6); kiste(6.5, 9, 0, 1.6, 2.4); }
+}
+
+// ---------- unbekannter Typ ----------
+function huette() {
+  schatten(5.5, 4.5);
+  halle({ a: 5.5, b: 4.5, wh: 5, rh: 4.5, ov: 1.2, tu: 0, tw: 1.5, th: 4 });
+}
+
+const ZEICHNER = { langhaus, haus, holzfaeller, jaeger, hof, fischer, steinmetz, mine, lager };
+
+function fertig(typ, s) { (ZEICHNER[typ] || huette)(s); }
+
+// ---------- Baustelle / Ausbau ----------
+function baustelle(typ, s, p) {
+  const lang = typ === "langhaus" || typ === "lager" || typ === "hof";
+  const a = Math.min(13, (7 + 2 * s) * (lang ? 1.25 : 1)), b = a * (lang ? 0.62 : 0.8);
+  const H = 18 + 9 * s;
+  poly([[-a - 2, -b - 2, 0], [a + 2, -b - 2, 0], [a + 2, b + 2, 0], [-a - 2, b + 2, 0]], "rgba(125,95,62,0.8)", "rgba(40,28,16,0.45)");
+  const alt = FAHNE;
+  FAHNE = false;
+  if (s > 0) { C.globalAlpha = 0.5; fertig(typ, s - 1); C.globalAlpha = 1; }   // alter Bau scheint durch
+  if (p > 0.05) {
+    C.save();
+    C.beginPath(); C.rect(-40, -H * p, 80, H * p + 16); C.clip();
+    C.globalAlpha = 0.92; fertig(typ, s);
+    C.restore();
+  }
+  FAHNE = alt;
+  // Gerüst: wächst mit dem Fortschritt
+  const hs = H * (0.72 + 0.28 * Math.min(1, p * 2)) + 2;
+  const seg = [];
+  for (const [u, v] of [[-a, -b], [a, -b], [a, b], [-a, b]]) seg.push([u, v, 0, u, v, hs]);
+  for (const z of [hs * 0.55]) seg.push([-a, b, z, a, b, z], [a, b, z, a, -b, z], [a, -b, z, -a, -b, z], [-a, -b, z, -a, b, z]);
+  seg.push([-a, b, 0, a, b, hs * 0.55]);
+  sl(seg, "rgba(30,18,8,0.55)", 2.2);
+  sl(seg, "#c79a5e", 1);
+  const zp = Math.max(1.5, H * p);
+  if (zp < hs) poly([[-a, b, zp], [a, b, zp], [a, b, zp - 1.3], [-a, b, zp - 1.3]], "#d9b27a");   // Arbeitsbühne
+  // Leiter + Bretterstapel
+  sl([[a + 1.5, b + 1, 0, a + 1.5, b + 1, hs * 0.7], [a + 3, b + 1, 0, a + 3, b + 1, hs * 0.7]], "#8a6238", 0.9);
+  const lp = [];
+  for (let z = 2; z < hs * 0.7; z += 3) lp.push([a + 1.5, b + 1, z, a + 3, b + 1, z]);
+  sl(lp, "#8a6238", 0.7);
+  if (p < 0.7) box(-a, b + 2, -a + 5, b + 4, 0, 1.6, HOLZ);
+  if (ANIM) {   // Hammerschlag-Funke
+    const ph = (T / 420) % 1;
+    if (ph < 0.3) kreis(P(a * 0.5, b, zp)[0], P(a * 0.5, b, zp)[1] - 2, 1.6 * (1 - ph * 3), "rgba(255,230,150,0.8)");
+  }
+}
+
+// ---------- Öffentliche Funktion ----------
+export function zeichneGebaeude(ctx, typ, stufe, cx, cy, opts = {}) {
+  const max = MAXSTUFE[typ] || 3;
+  const st = Math.max(1, Math.min(max, Math.floor(stufe) || 1));
+  const s = st - 1;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.globalAlpha = 1;
+  C = ctx; T = opts.t || 0; ANIM = opts.anim !== false; AKTIV = !!opts.aktiv;
+  const bau = typeof opts.bau === "number" ? Math.max(0, Math.min(1, opts.bau)) : null;
+  FAHNE = bau == null && (st >= 3 || (st === 2 && max === 2));
+  try {
+    if (bau == null) fertig(typ, s);
+    else { ANIM = opts.anim !== false; baustelle(typ, s, bau); }
+  } finally {
+    ctx.restore();
+    C = null;
+  }
+}
