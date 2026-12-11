@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.6.1 — 11.12.2026
+Ausgebaute Gebäude sehen anders aus; am Viehhof grasen Kühe und Schafe.
+
+### Hinzugefügt
+- Ausbaustufen sichtbar: Stufe 2 steht auf einer Steinplatte, die höchste Stufe auf einem höheren Sockel mit Goldkante und zwei Eckpfeilern mit Goldkappe (Rabenclan: rot) – für Langhaus, Wohnhaus, Holzfäller, Jäger, Viehhof, Lager, Kriegerhalle, Getreidefarm, Schmiede, Steinbruch (Pflaster); Fischer St. 2 zusätzlich mit Steg, Fischkisten und Laterne. Mine, Wachturm und Schmelze waren schon deutlich verschieden.
+- Viehhof mit Kühen und Schafen (St. 1: je 2, St. 2: je 3, St. 3: je 4): grasen, stehen und ziehen langsam um den Hof, nur auf deinem Land, werden nicht gejagt, verschwinden beim Abriss/Landverlust; auch beim Rabenclan. Reine Anzeige (Wirtschaft unverändert).
+
+### Bugs
+- keine
+- Nur Frontend: Seite neu laden genügt.
+
+### Getestet
+- Alle 297 Tests grün (`node tests/lauf.js`), neu (7): Tiere je Stufe und nah am Hof, Umherziehen nur auf eigenem Land, keine Jagd, Abriss/Ausbau, deterministisch, Rabenclan-Hof, Wirtschaft unverändert und Laufzeit.
+- Browser (Playwright, Desktop Chromium und iPhone 13 WebKit): Viehhof St. 1 und St. 3 → 12 Tiere (Kühe und Schafe) sichtbar; Wohnhaus St. 1 und St. 3 nebeneinander klar unterscheidbar; keine Seitenfehler. (Umgesetzt von einem Hilfs-Agenten, zusammengeführt und nachgeprüft.)
+
 ## 0.6.0 — 11.12.2026
 Etappe 5: Kampagne „Glut unter dem Frost“ – Heerfahrt Espenhain mit 5 Missionen, Ruhm, Sternen, Jarl-Fähigkeiten; App-Einladung.
 
