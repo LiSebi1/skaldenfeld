@@ -59,6 +59,13 @@ function werkzeug(c, name, hx, hy, ang, L) {
     strich(c, () => { c.moveTo(hx - dx, hy - dy); c.lineTo(ex, ey); }, "#8a5e34", 0.9);
     const b = name === "spitzhacke" ? 2.8 : 2.2;
     strich(c, () => { c.moveTo(ex + nx * b - dx * 0.8, ey + ny * b - dy * 0.8); c.lineTo(ex, ey); c.lineTo(ex - nx * b - dx * 0.8, ey - ny * b - dy * 0.8); }, "#aab0b8", 1.0);
+  } else if (name === "schere") {   // Schafschere: zwei Klingen, leicht geöffnet
+    const auf = 0.35;
+    for (const sg of [1, -1]) { const a2 = Math.atan2(dy, dx) + sg * auf, ex2 = hx + Math.cos(a2) * L * 0.75, ey2 = hy + Math.sin(a2) * L * 0.75;
+      strich(c, () => { c.moveTo(hx, hy); c.lineTo(ex2, ey2); }, "#cfd3d8", 0.8); }
+  } else if (name === "messer") {
+    strich(c, () => { c.moveTo(hx - dx * 0.4, hy - dy * 0.4); c.lineTo(hx + dx * 1.2, hy + dy * 1.2); }, "#5a3a22", 1.0);
+    strich(c, () => { c.moveTo(hx + dx * 1.2, hy + dy * 1.2); c.lineTo(hx + dx * 3.6, hy + dy * 3.6); }, "#d7dbe0", 0.8);
   } else if (name === "angel") {
     strich(c, () => { c.moveTo(hx - dx, hy - dy); c.lineTo(ex, ey); }, "#9a7140", 0.7);
     c.strokeStyle = "rgba(235,235,225,0.9)"; c.lineWidth = 0.35;
@@ -87,7 +94,7 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
   if (o.blick === "links") c.scale(-1, 1);
   c.lineCap = "round"; c.lineJoin = "round";
 
-  const sitzen = pose === "sitzen";
+  const sitzen = pose === "sitzen" || pose === "melken";
   let bob = 0, fuss = 0, lift0 = 0, lift1 = 0, armSw = 0;
   if (pose === "gehen") {
     const w = t / 130, s = Math.sin(w);
@@ -110,14 +117,20 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
     c.fillRect(-1.6 - fuss * 0.9, -lift0 - 0.5, 1.6, 0.9); c.fillRect(0.2 + fuss * 0.9, -lift1 - 0.5, 1.7, 0.9);
   }
 
+  if (pose === "melken") {   // Melkeimer am Boden vor der Figur
+    c.fillStyle = "#8a6a44"; c.strokeStyle = KONTUR; c.lineWidth = 0.5;
+    c.beginPath(); c.moveTo(4.4, -3.2); c.lineTo(7.4, -3.2); c.lineTo(7.0, 0); c.lineTo(4.8, 0); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = "#f4f1e8"; c.fillRect(4.6, -3.1, 2.6, 0.7);
+  }
   c.translate(0, drop + bob);
 
   // --- Last auf dem Rücken (hinter dem Körper)
   const traegt = o.traegt;
-  const rucken = traegt && traegt !== "holz" && traegt !== "fisch";
+  const rucken = traegt && traegt !== "holz" && traegt !== "fisch" && traegt !== "milch";
   if (rucken) {
     if (traegt === "stein") { c.fillStyle = "#8f8b82"; c.strokeStyle = KONTUR; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-5, -4.6); c.lineTo(-4.4, -8.6); c.lineTo(-1.6, -9.1); c.lineTo(-1, -4.6); c.closePath(); c.fill(); c.stroke(); }
     else if (traegt === "erz") { c.fillStyle = "#6a6560"; c.strokeStyle = KONTUR; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-5, -4.6); c.lineTo(-4.4, -8.6); c.lineTo(-1.6, -9.1); c.lineTo(-1, -4.6); c.closePath(); c.fill(); c.stroke(); c.fillStyle = "#e0883a"; c.fillRect(-4, -7.6, 1.1, 1.1); c.fillRect(-2.6, -6, 1, 1); }
+    else if (traegt === "wolle") { c.fillStyle = "#f2efe6"; c.strokeStyle = "#b9b4a6"; c.lineWidth = 0.5; for (const [ox, oy, rr] of [[-3.6, -6.2, 2.0], [-2.4, -8.0, 1.8], [-4.4, -7.8, 1.5], [-2.2, -5.6, 1.6]]) { c.beginPath(); c.arc(ox, oy, rr, 0, 7); c.fill(); c.stroke(); } }
     else if (traegt === "fleisch") { c.fillStyle = "#b9503f"; c.strokeStyle = KONTUR; c.lineWidth = 0.6; c.beginPath(); c.ellipse(-3.2, -6.4, 2.3, 2.9, 0.2, 0, 7); c.fill(); c.stroke(); c.fillStyle = "#e8c9a0"; c.fillRect(-3.8, -9.6, 1.2, 1.4); }
   }
 
@@ -173,6 +186,9 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
     hx2 = hx1 - 0.5 - bogZug * 2.6; hy2 = hy1;
   } else if (pose === "angeln") {
     hx1 = sx0 + 1.8; hy1 = sy0 + 2.6; hx2 = sx0 + 0.8; hy2 = sy0 + 3.2; wAng = -0.85 + Math.sin(t / 600) * 0.05; wL = 8;
+  } else if (pose === "melken") {   // Hände abwechselnd am Euter
+    const m = Math.sin(t / 170) * 0.7;
+    hx1 = sx0 + 3.6; hy1 = sy0 + 4.2 + m; hx2 = sx0 + 3.0; hy2 = sy0 + 4.2 - m;
   } else if (pose === "sitzen") {
     hx1 = 2.6; hy1 = -3.4 + 0; hx2 = 2.0; hy2 = -3.2;
   } else if (wz && (pose === "stehen" || pose === "gehen")) {
@@ -181,7 +197,7 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
   }
   if (traegt === "holz" || traegt === "fisch") { // Arm greift zur Schulterlast
     hx1 = sx0 + 1.4; hy1 = sy0 - 1.0;
-  }
+  } else if (traegt === "milch") { hx1 = sx0 + 1.6; hy1 = sy0 + 4.0; }   // Milcheimer hängt an der Hand
   // Ärmel + Hände
   strich(c, () => { c.moveTo(sx0, sy0); c.lineTo(hx2, hy2); c.moveTo(sx0 + 0.4, sy0); c.lineTo(hx1, hy1); }, K.k, 1.3);
   c.fillStyle = HAUT; c.fillRect(hx1 - 0.55, hy1 - 0.55, 1.1, 1.1); c.fillRect(hx2 - 0.55, hy2 - 0.55, 1.1, 1.1);
@@ -196,6 +212,12 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
     werkzeug(c, wz, hx1, hy1, wAng, wL);
   } else if (wz === "bogen" && (pose === "stehen" || pose === "gehen")) {
     bogen(c, hx1 + 0.6, hy1 - 1.6, 0);
+  }
+  if (traegt === "milch") {   // Eimer mit Milch an der Hand
+    strich(c, () => { c.moveTo(hx1 - 1.1, hy1 + 0.6); c.quadraticCurveTo(hx1, hy1 - 0.6, hx1 + 1.1, hy1 + 0.6); }, "#5a4a3a", 0.4);
+    c.fillStyle = "#8a6a44"; c.strokeStyle = KONTUR; c.lineWidth = 0.5;
+    c.beginPath(); c.moveTo(hx1 - 1.4, hy1 + 0.6); c.lineTo(hx1 + 1.4, hy1 + 0.6); c.lineTo(hx1 + 1.1, hy1 + 3.2); c.lineTo(hx1 - 1.1, hy1 + 3.2); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = "#f4f1e8"; c.fillRect(hx1 - 1.2, hy1 + 0.7, 2.4, 0.6);
   }
 
   // --- Last über der Schulter

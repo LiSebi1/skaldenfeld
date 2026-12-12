@@ -512,20 +512,52 @@ test("Viehhof: Tiere grasen und ziehen langsam umher, bleiben auf eigenem, begeh
   wahr(posen.has("grasen") && posen.has("laufen"), "grasen und laufen: " + [...posen]);
   wahr(bewegt, "Tiere ziehen weiter");
   wahr(weitest < 5, "bleiben nah am Hof, weitester Abstand " + weitest.toFixed(1));
-  gleich(vieh(W, null, "espenwald/1").length, 6, "Zahl bleibt konstant");
+  // die Bauern schlachten ab und zu ein Tier – höchstens eins fehlt, bis der Nachwuchs (60 s) da ist
+  const n = vieh(W, null, "espenwald/1").length;
+  wahr(n === 6 || n === 5, "Herde bleibt (höchstens 1 Tier fehlt), sind " + n);
 });
 
-test("Viehhof: Tiere werden nicht gejagt und laufen nicht weg (Jäger daneben)", () => {
+test("Viehhof: Tiere werden nicht gejagt und laufen nicht weg (Jäger daneben) – verschwinden nur über den Stall", () => {
   const { z, W } = hofStart(2);
   baue(K, z, D, "espenwald", 2, "jaeger", T);
   lauf(z, W, 20);
-  const ids = W.vieh.map((v) => v.id).sort().join();
+  const ids = W.vieh.map((v) => v.id);
   gleich(W.vieh.length, 6);
   let schuss = 0;
-  for (let i = 0; i < 1200; i++) { lauf(z, W, 0.1); if (W.pfeile.length) schuss++; for (const r of W.rehe) wahr(r.art !== "kuh" && r.art !== "schaf", "Vieh unter dem Wild"); }
+  const imStall = new Set();
+  for (let i = 0; i < 1200; i++) {
+    lauf(z, W, 0.1); if (W.pfeile.length) schuss++;
+    for (const v of W.vieh) if (v.folgt) imStall.add(v.id);
+    for (const r of W.rehe) wahr(r.art !== "kuh" && r.art !== "schaf", "Vieh unter dem Wild");
+  }
   wahr(schuss > 0, "Jäger schießen tatsächlich (auf Wild)");
-  gleich(W.vieh.map((v) => v.id).sort().join(), ids, "dieselben Tiere, keines erlegt");
-  wahr(W.vieh.every((v) => !v.reserviert && v.pose !== "tot"));
+  const weg = ids.filter((id) => !W.vieh.some((v) => v.id === id));
+  gleich(weg.filter((id) => !imStall.has(id)), [], "nur Tiere, die in den Stall geführt wurden, sind weg");
+  wahr(W.vieh.every((v) => v.pose !== "tot"));
+});
+
+test("Viehhof-Arbeit: Bauern melken Kühe (sitzend, Eimer), scheren Schafe (Schere), tragen Milch/Wolle zum Hof; ab und zu Schlachten", () => {
+  const { z, W } = hofStart(3);
+  z.siedler = 4;
+  lauf(z, W, 1);
+  const gesehen = { melken: 0, scheren: 0, milch: 0, wolle: 0, fleisch: 0, stall: 0, hacke: 0 };
+  let stehtBeimMelken = true;
+  for (let i = 0; i < 2400; i++) {
+    lauf(z, W, 0.1);
+    for (const f of W.figuren) {
+      if (f.job?.art !== "hof") continue;
+      if (f.pose === "melken") { gesehen.melken++; const kuh = W.vieh.find((v) => v.reserviert === f.id); if (!kuh || kuh.art !== "kuh" || kuh.pose !== "stehen") stehtBeimMelken = false; }
+      if (f.pose === "arbeiten" && f.werkzeug === "schere") gesehen.scheren++;
+      if (f.traegt === "milch") gesehen.milch++;
+      if (f.traegt === "wolle") gesehen.wolle++;
+      if (f.traegt === "fleisch") gesehen.fleisch++;
+      if (f.werkzeug === "hacke") gesehen.hacke++;
+    }
+    if (W.vieh.some((v) => v.folgt)) gesehen.stall++;
+  }
+  for (const k of ["melken", "scheren", "milch", "wolle", "fleisch", "stall"]) wahr(gesehen[k] > 0, k + ": " + JSON.stringify(gesehen));
+  gleich(gesehen.hacke, 0, "keine Hacke am Viehhof");
+  wahr(stehtBeimMelken, "die Kuh steht still, solange gemolken wird");
 });
 
 test("Viehhof: nach Abriss sind die Tiere weg; beim Ausbau bleibt die Herde, danach mehr", () => {
@@ -558,6 +590,7 @@ test("Rabenclan-Viehhof: Kühe und Schafe auf Rabenland; Baustelle ohne Tiere, L
   gleich(vieh(R, "schaf", "weidegrund/1").length, 2);
   for (let i = 0; i < 600; i++) { lauf(z, R, 0.1); for (const v of R.vieh) if (!rabenLand(z, v.x, v.y)) wahr(false, "Raben-Tier außerhalb"); }
   z.ki.bebaut.weidegrund[1].stufe = 2;
+  R._viehPause = {};   // evtl. Nachwuchs-Pause nach einem Schlachten – hier geht es nur ums Nachfüllen beim Ausbau
   lauf(z, R, 2);
   gleich(R.vieh.length, 6, "Stufe 2: 3 + 3");
   z.besitz.weidegrund = "spieler";

@@ -385,7 +385,7 @@ function viehAbgleichen(W, karte, geb) {
     for (const [art, soll] of [["kuh", w.kuehe], ["schaf", w.schafe]]) {
       let n = W.vieh.filter((v) => v.heim === key && v.art === art).length;
       while (n > soll) { const i = W.vieh.map((v) => v.heim === key && v.art === art).lastIndexOf(true); W.vieh.splice(i, 1); n--; }
-      while (n < soll) {
+      while (n < soll && !(W._viehPause?.[key] > 0)) {
         const k = zufallsKachel(W, karte, cx, cy, VIEH.rMin, VIEH.rMax, (x, y) => !W.lichtung.has(schluessel(x, y)));
         if (!k) break;
         const id = W.naechsteId++;
@@ -402,6 +402,7 @@ function entlassen(W, f) { freigeben(W, f); f.job = null; f.traegt = null; f.wer
 function freigeben(W, f) {
   if (f.ziel?.baum) { const b = W.baeume.get(f.ziel.baum); if (b && b.reserviert === f.id) b.reserviert = 0; }
   if (f.ziel?.reh) { const r = W.rehe.find((q) => q.id === f.ziel.reh); if (r && r.reserviert === f.id) r.reserviert = 0; }
+  for (const v of W.vieh || []) if (v.reserviert === f.id || v.folgt === f.id) viehLos(W, v);
   f.ziel = null;
 }
 
@@ -484,7 +485,16 @@ function schritt(W, karte, z, D, s) {
     }
   }
   // zahmes Vieh: grasen, ab und zu ein paar Schritte weiterziehen (bleibt auf der Weide am Hof)
+  for (const k of Object.keys(W._viehPause || {})) if ((W._viehPause[k] -= s) <= 0) delete W._viehPause[k];
   for (const v of W.vieh) {
+    if (v.folgt) {   // wird in den Stall geführt: läuft dem Bauern nach
+      const f = W.figuren.find((q) => q.id === v.folgt);
+      if (!f) { viehLos(W, v); continue; }
+      const zx = f.x - 0.55, zy = f.y - 0.25, dx = zx - v.x, dy = zy - v.y, d = Math.hypot(dx, dy);
+      if (d > 0.08) { const w = Math.min(d, TEMPO * 1.05 * s); v.x += (dx / d) * w; v.y += (dy / d) * w; v.pose = "laufen"; v.blick = dx - dy >= 0 ? "rechts" : "links"; } else v.pose = "stehen";
+      continue;
+    }
+    if (v.reserviert) { v.pose = v.zustand === "festgehalten" ? "stehen" : v.pose; continue; }   // wird gemolken/geschoren
     if (v.zustand === "grasen") {
       v.t -= s;
       if (v.t <= 0) {
@@ -520,7 +530,7 @@ function figurTakt(W, karte, z, D, f, s) {
   const st = W.status.get(f.job.key);
   if (f.job.art !== "bauen" && st && (st.art === "voll" || st.art === "erschoepft" || st.art === "zutaten")) return ruhen(W, karte, f, ort);
   f.zzz = false;
-  f.werkzeug = f.job.art === "bauen" ? "hammer" : WERKZEUG[f.job.art] || null;
+  f.werkzeug = f.job.art === "bauen" ? "hammer" : f.job.art === "hof" ? f.werkzeug : WERKZEUG[f.job.art] || null;
   switch (f.job.art) {
     case "bauen": {
       // Bauarbeiter verteilen sich um die Baustelle (nicht alle auf einen Fleck)
@@ -538,7 +548,9 @@ function figurTakt(W, karte, z, D, f, s) {
     case "jaeger": return jaeger(W, karte, f, ort);
     case "steinmetz": case "mine": return brockenHacken(W, karte, z, f, ort);
     case "fischer": return sammler(W, karte, f, ort, (x, y) => BODEN[karte.boden[y * karte.breite + x]] === "wasser", "angeln", ZEIT.angeln);
-    case "hof": case "getreidefarm": {
+    case "hof": if (viehArbeit(W, karte, f, ort)) return; // sonst (noch kein Vieh): Feldarbeit wie die Getreidefarm
+    // falls through
+    case "getreidefarm": {
       const k = zufallsKachel(W, karte, ort.p.x + 0.5, ort.p.y + 0.5, 1, 2.2) || ort.tuer;
       return geheZu(W, karte, f, k, () => warte(f, ZEIT.feld, "arbeiten"));
     }
@@ -556,6 +568,49 @@ function ruhen(W, karte, f, ort) {
   if (Math.hypot(f.x - platz.x, f.y - platz.y) > 0.15) { f.zzz = false; return geheZu(W, karte, f, platz, () => {}); }
   f.zustand = "tut"; f.pose = "sitzen"; f.zzz = true; schaueZu(f, ort.p.x + 0.5, ort.p.y + 1.5);
   f.timer = ZEIT.ruhen; f.dann = () => { f.zustand = "frei"; };
+}
+
+// ---------- Viehhof: melken, scheren, ab und zu schlachten (nur Anzeige) ----------
+// Der Bauer sucht sich ein freies Tier seines Hofs (abwechselnd Kuh/Schaf), geht hin, das Tier bleibt stehen:
+// Kuh → mit dem Eimer melken (sitzend), Milch zum Hof tragen; Schaf → mit der Schere scheren, Wolle zum Hof tragen.
+// Etwa jedes 7. Mal (bei mind. 3 Tieren) führt er ein Tier in den Stall und kommt mit Fleisch heraus; Nachwuchs
+// kommt erst nach einer Minute. Liefert false, wenn der Hof (noch) kein Vieh hat.
+const VIEHZEIT = { melken: 6.5, scheren: 5, stall: 3.5, nachwuchs_s: 60 };
+function viehLos(W, v) { v.reserviert = 0; v.folgt = 0; v.zustand = "grasen"; v.pose = "grasen"; v.t = 2 + (v.id % 3); v.pfad = []; v.endziel = null; }
+function viehArbeit(W, karte, f, ort) {
+  const herde = W.vieh.filter((v) => v.heim === f.job.key && !v.folgt);
+  if (!herde.length) return false;
+  f._viehN = (f._viehN || 0) + 1;
+  // höchstens eine Schlachtung je Hof, bis der Nachwuchs da ist (die Herde hat immer ihre Größe oder 1 Tier weniger)
+  const schlachten = f._viehN % 7 === 0 && herde.length >= 3 && !(W._viehPause?.[f.job.key] > 0);
+  const frei = herde.filter((v) => !v.reserviert || v.reserviert === f.id);
+  if (!frei.length) { f.werkzeug = null; warte(f, 2, "stehen", ort.p); return true; }
+  const gewuenscht = f._viehN % 2 ? "kuh" : "schaf", passend = frei.filter((v) => v.art === gewuenscht);
+  const v = (passend.length ? passend : frei).reduce((a, b) => (Math.hypot(a.x - f.x, a.y - f.y) <= Math.hypot(b.x - f.x, b.y - f.y) ? a : b));
+  v.reserviert = f.id; v.zustand = "festgehalten"; v.pfad = []; v.endziel = null; v.pose = "stehen";
+  // vor dem Tier (wird danach gezeichnet) und links daneben – Eimer/Schere bleiben zwischen Bauer und Tier sichtbar
+  let stelle = { x: v.x - 0.25, y: v.y + 0.55 };
+  if (!istEigen(W, karte, stelle.x, stelle.y)) stelle = { x: v.x, y: v.y };
+  f.werkzeug = schlachten ? "messer" : v.art === "schaf" ? "schere" : null;
+  f.traegt = null;
+  const zumHof = (last) => { f.traegt = last; f.werkzeug = null; f.pose = "gehen"; geheZu(W, karte, f, ort.tuer, () => { f.traegt = null; warte(f, 1.2, "stehen", ort.p); }); };
+  geheZu(W, karte, f, stelle, () => {
+    if (!W.vieh.includes(v) || v.reserviert !== f.id) { f.zustand = "frei"; return; }
+    schaueZu(f, v.x, v.y); v.blick = f.blick === "rechts" ? "links" : "rechts";
+    if (schlachten) {   // Tier in den Stall führen – drinnen geschlachtet, heraus kommt Fleisch
+      v.folgt = f.id; v.reserviert = 0; v.zustand = "folgt";
+      geheZu(W, karte, f, ort.tuer, () => {
+        W.vieh = W.vieh.filter((x) => x !== v);
+        (W._viehPause || (W._viehPause = {}))[f.job?.key] = VIEHZEIT.nachwuchs_s;
+        f.drin = true; f.zustand = "tut"; f.pose = "stehen"; f.timer = VIEHZEIT.stall;
+        f.dann = () => { f.drin = false; zumHof("fleisch"); };
+      });
+      return;
+    }
+    if (v.art === "kuh") { warte(f, VIEHZEIT.melken, "melken", { x: v.x - 0.5, y: v.y - 0.5 }); f.dann = () => { viehLos(W, v); zumHof("milch"); }; }
+    else { warte(f, VIEHZEIT.scheren, "arbeiten", { x: v.x - 0.5, y: v.y - 0.5 }); f.dann = () => { viehLos(W, v); zumHof("wolle"); }; }
+  });
+  return true;
 }
 
 function warte(f, sek, pose, schau) { f.zustand = "tut"; f.pose = pose; f.timer = sek; if (schau) schaueZu(f, schau.x + 0.5, schau.y + 0.5); f.dann = () => { f.zustand = "frei"; }; }

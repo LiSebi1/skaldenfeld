@@ -4,6 +4,23 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.6.12 — 12.12.2026
+Am Viehhof wird jetzt gemolken, geschoren und ab und zu geschlachtet – keine Spitzhacke mehr.
+
+### Hinzugefügt
+- Bauern am Viehhof arbeiten an den Tieren: Kuh melken (sitzend mit Eimer, ca. 6,5 s), Schaf scheren (mit Schere, ca. 5 s) und tragen danach Milch (Eimer) bzw. Wolle (Bündel auf dem Rücken) zum Hof.
+- Ab und zu wird ein Tier geschlachtet: Der Bauer führt es zum Stall, drinnen wird geschlachtet, heraus kommt er mit Fleisch. Höchstens ein Tier je Hof fehlt; nach 60 s kommt Nachwuchs.
+- Während gemolken/geschoren wird, steht das Tier still; neue Werkzeuge „Schere“ und „Messer“.
+- Ohne Vieh (z. B. Hof noch im Aufbau beim Rabenclan) arbeiten die Bauern weiter wie auf dem Feld.
+
+### Bugs
+- keine
+- Nur Anzeige (Begleit-Simulation): Seite neu laden genügt, Spielstände bleiben gültig.
+
+### Getestet
+- Alle 185 Tests grün (`node tests/lauf.js`), neuer Test „Viehhof-Arbeit“ (melken, scheren, Milch/Wolle, Schlachten, keine Hacke, Kuh steht beim Melken).
+- Browser (Playwright): Desktop Chromium und iPhone 13 (WebKit) – melken, scheren, Stall, Milch und Wolle tragen beobachtet, Nahaufnahmen angesehen; keine Seitenfehler.
+
 ## 0.6.11 — 12.12.2026
 Am Handy startet die Karte nah an deiner Siedlung statt weit herausgezoomt.
 
