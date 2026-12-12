@@ -27,6 +27,7 @@ function eck(g, p, m) {
 const ADER = {
   kupfer: { ader: "#4cc2a0", glanz: "#e08a42" },
   zinn: { ader: "#e4eaf0", glanz: "#ffffff" },
+  eisen: { ader: "#b5502e", glanz: "#2a2d33" },   // rostrote Adern, dunkle metallische Einsprengsel
 };
 function adernRumpf(g, ox, w, hh, f, hl) {
   g.fillStyle = f; g.beginPath(); g.moveTo(ox - w, 0); g.lineTo(ox - w * 0.7, -hh * 0.7); g.lineTo(ox - w * 0.1, -hh); g.lineTo(ox + w * 0.7, -hh * 0.8); g.lineTo(ox + w, 0); g.closePath(); g.fill();
@@ -35,8 +36,9 @@ function adernRumpf(g, ox, w, hh, f, hl) {
 function felsMitAdern(g, o) {
   const F = ADER[o.erz], v = o.v || 0, v2 = o.v2 || 0, m = v2 < 0.5 ? 1 : -1;
   // Zinn: etwas dunklerer, kühler Stein, damit die silbrigen Adern sichtbar bleiben (vor allem im Schnee)
-  const zinn = o.erz === "zinn";
-  const stein = o.kalt ? (zinn ? "#66717d" : "#8d9aa6") : o.raben ? "#52453f" : zinn ? "#65676d" : "#77716a";
+  const zinn = o.erz === "zinn", eisen = o.erz === "eisen";
+  // Eisen: leicht rostbraun getönter Stein (im Schnee etwas wärmer als die Felsen, damit er sich abhebt)
+  const stein = o.kalt ? (zinn ? "#66717d" : eisen ? "#857a78" : "#8d9aa6") : o.raben ? "#52453f" : zinn ? "#65676d" : eisen ? "#7a6458" : "#77716a";
   const licht = o.kalt ? (zinn ? "rgba(255,255,255,0.32)" : "rgba(255,255,255,0.6)") : "rgba(255,255,255,0.22)";
   const w = 8, h = 10 + v * 4;
   // kleiner Nebenstein (hinten rechts bzw. links), schlicht
@@ -51,8 +53,14 @@ function felsMitAdern(g, o) {
   g.stroke();
   // Einsprengsel
   g.fillStyle = F.glanz; g.beginPath();
-  for (const [x, y, r] of [[-w * 0.2, -h * 0.25, 1.1], [w * 0.4, -h * 0.4, 1.0], [-w * 0.5, -h * 0.3, 0.8], [w * 0.05, -h * 0.62, 0.9]]) { g.moveTo(x * m + r, y); g.arc(x * m, y, r, 0, 7); }
+  const punkte = [[-w * 0.2, -h * 0.25, 1.1], [w * 0.4, -h * 0.4, 1.0], [-w * 0.5, -h * 0.3, 0.8], [w * 0.05, -h * 0.62, 0.9]];
+  for (const [x, y, r] of punkte) { g.moveTo(x * m + r, y); g.arc(x * m, y, r, 0, 7); }
   g.fill();
+  if (o.erz === "eisen") {   // Metallglanz auf den dunklen Einsprengseln
+    g.fillStyle = "rgba(235,240,245,0.75)"; g.beginPath();
+    for (const [x, y, r] of punkte) { const gx = x * m - r * 0.35, gy = y - r * 0.35; g.moveTo(gx + r * 0.38, gy); g.arc(gx, gy, r * 0.38, 0, 7); }
+    g.fill();
+  }
   if (o.kalt) {   // etwas Schnee auf dem Gipfel
     g.fillStyle = "#f4f8fb"; g.beginPath();
     g.moveTo(-w * 0.7, -h * 0.7); g.lineTo(-w * 0.1, -h); g.lineTo(w * 0.7, -h * 0.8);
@@ -62,7 +70,7 @@ function felsMitAdern(g, o) {
 }
 
 export function zeichneErzBrocken(g, o = {}) {
-  if (o.erz === "kupfer" || o.erz === "zinn") return felsMitAdern(g, o);   // Eisen & Gluterz: kräftige Fassung unten
+  if (o.erz === "kupfer" || o.erz === "zinn" || o.erz === "eisen") return felsMitAdern(g, o);   // Gluterz: kräftige Fassung unten
   const erz = ERZ_FARBEN[o.erz] ? o.erz : "kupfer";
   const C = ERZ_FARBEN[erz];
   const v = o.v || 0, v2 = o.v2 || 0;

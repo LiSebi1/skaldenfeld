@@ -4,6 +4,19 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.23 — 12.12.2026
+Eisenerz im ruhigen Stil wie Kupfer und Zinn.
+
+### Hinzugefügt
+- Eisenerz-Brocken als „Fels mit Adern“: normale Felsgröße, leicht rostbraun getönter Stein, rostrote Adern und dunkle Einsprengsel mit kleinem Metallglanz; im Frost mit Schnee, auf Raben-Land rußig. Gluterz bleibt vorerst in der kräftigen Fassung.
+
+### Bugs
+- keine
+
+### Getestet
+- Alle 228 Tests grün (`node tests/lauf.js`).
+- Im Spiel (Mission 4, Eisengrube im Frost): Desktop Chromium und iPad (WebKit) angesehen – Eisen klar von Kupfer unterscheidbar, keine Seitenfehler.
+
 ## 0.7.22 — 12.12.2026
 Mine und Schmelze passen zusammen: 2 zu 2 (und 1 zu 1).
 
