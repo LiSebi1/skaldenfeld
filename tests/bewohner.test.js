@@ -676,3 +676,21 @@ test("Holzfäller ohne stehenden Baum pflanzen Setzlinge (statt am Hackklotz fes
   const xs = orte.map((o) => o[0]), ys = orte.map((o) => o[1]);
   wahr(Math.max(...xs) - Math.min(...xs) + Math.max(...ys) - Math.min(...ys) > 1.5, "der Holzfäller läuft herum");
 });
+
+test("Schmelze: Zinn holen → in den Ofen, Kupfer holen → in den Ofen, Bronzebarren heraus und ablegen (kein Hauen)", () => {
+  const { z, W } = start();
+  z.siedler = 4; z.lager.kupfererz = 30; z.lager.zinnerz = 30;
+  z.bebaut.espenwald[1] = { typ: "schmelze", stufe: 1, bau: null, arbeiter: 1 };
+  const folge = [], posen = new Set();
+  for (let i = 0; i < 900; i++) {
+    lauf(z, W, 0.1);
+    const f = W.figuren.find((q) => q.job?.art === "schmelze");
+    if (!f) continue;
+    posen.add(f.pose);
+    if (f.traegt && folge[folge.length - 1] !== f.traegt) folge.push(f.traegt);
+  }
+  const text = folge.join(" → ");
+  wahr(text.includes("zinnerz → kupfererz → bronze"), "Reihenfolge: " + text);
+  wahr(posen.has("knien") && posen.has("werfen"), "bückt sich und wirft: " + [...posen]);
+  wahr(!posen.has("arbeiten") && !posen.has("hacken"), "haut nicht: " + [...posen]);
+});

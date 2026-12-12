@@ -846,6 +846,18 @@ function erzHaufen(u, v, n) {
   const [x, y] = P(u, v, 0), f = ["#d98a4e", "#d3dde2", "#c47a40", "#e6eef2", "#b96f3c"];
   for (let i = 0; i < n; i++) { const w = i * 2.4; kreis(x + Math.cos(w) * (1 + i * 0.35), y - 0.8 - Math.sin(w) * 0.6 - (i > 3 ? 1.4 : 0), 1.35, f[i % f.length]); }
 }
+// Vorrats-Haufen vor der Schmelze (Kupfer-, Zinn-, Eisenerz) – die Schmelzer holen hier ihr Erz (bewohner.js SCHMELZE_STELLEN)
+function vorratsHaufen(u, v, grund, punkt) {
+  const [x, y] = P(u, v, 0);
+  C.fillStyle = "rgba(0,0,0,0.18)"; C.beginPath(); C.ellipse(x, y + 0.6, 5.2, 2.2, 0, 0, 7); C.fill();
+  const L = [[-3, 0, 1.6], [0, 0.4, 1.8], [3, 0, 1.6], [-1.5, -1.6, 1.6], [1.6, -1.5, 1.6], [0, -3, 1.5]];
+  for (const [ox, oy, r] of L) {
+    C.fillStyle = grund; C.strokeStyle = LIN; C.lineWidth = 0.5;
+    C.beginPath(); C.arc(x + ox, y + oy - 0.6, r, 0, 7); C.fill(); C.stroke();
+    C.fillStyle = punkt; C.beginPath(); C.arc(x + ox - r * 0.3, y + oy - 0.9 - r * 0.25, r * 0.38, 0, 7); C.fill();
+  }
+}
+function barrenStapel(u, v, m) { barren(u, v, 0, m); barren(u + 0.2, v + 2.2, 0, m); barren(u + 0.3, v + 1.1, 0.9, m); }
 function barren(u, v, z, m) { box(u - 1.6, v - 0.7, u + 1.6, v + 0.7, z, z + 0.9, m, "rgba(40,24,10,0.55)"); }
 
 // ---------- Schmelze ----------
@@ -863,8 +875,9 @@ function schmelze(s) {
     ofen(x, y, 6.2, 12, "#b56c40", "#8c4f2c", "#9a5a34");
     funken(x, y - 13, 3);
     if (AKTIV) rauch(x, y - 13, 3, "120,112,104");
-    erzHaufen(-6, 6, 5);
-    barren(8, 4, 0, BRONZE); barren(8.4, 4.2, 0.9, BRONZE);
+    vorratsHaufen(0, 14, "#b0643a", "#f2a868");   // Kupfererz
+    vorratsHaufen(9, 13, "#8f9296", "#e6eef2");   // Zinnerz
+    barrenStapel(13.5, 0.5, BRONZE);
     return;
   }
   // Stufe 2: Steinplattform, hoher Schornstein hinten
@@ -891,9 +904,11 @@ function schmelze(s) {
   ofen(ex, ey, 4.4, 9, "#6f6a62", "#545049", "#5d5952");
   funken(ex, ey - 9.5, 2);
   if (AKTIV) rauch(ex, ey - 9.5, 2, "110,104,98");
-  erzHaufen(-10, 8, 4);
+  vorratsHaufen(0, 14, "#b0643a", "#f2a868");    // Kupfererz
+  vorratsHaufen(9, 13, "#8f9296", "#e6eef2");    // Zinnerz
+  vorratsHaufen(-6, 10, "#5e4a40", "#a8604a");  // Eisenerz (neben dem Eisenofen)
   // Barren: Bronze und Eisen gestapelt
-  barren(7, 7.5, 1.2, BRONZE); barren(7.3, 7.7, 2.1, BRONZE); barren(3.5, 8.5, 1.2, EISEN); barren(3.8, 8.7, 2.1, EISEN);
+  barrenStapel(13.5, 0.5, BRONZE); barrenStapel(11, 6, EISEN);
   if (FAHNE) fahneXY(-11, -3, 13);
 }
 

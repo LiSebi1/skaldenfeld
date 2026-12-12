@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.8 — 12.12.2026
+Schmelze mit echtem Ablauf: Erz holen, in den Ofen werfen, Barren herausnehmen.
+
+### Hinzugefügt
+- Vor der Schmelze liegen ein Kupfererz- und ein Zinnerz-Haufen sowie ein Barrenstapel (Stufe 2 zusätzlich Eisenerz neben dem Eisenofen und ein Eisenbarren-Stapel).
+- Die Schmelzer arbeiten jetzt Schritt für Schritt: Zinn vom Haufen aufheben (knien) → zum Ofen tragen und hineinwerfen → Kupfer aufheben → hineinwerfen → kurz warten → den Bronzebarren herausnehmen und auf den Stapel legen. Beim Eisen: Eisenerz holen → Ofen → Eisenbarren. Erz und Barren werden sichtbar in den Händen getragen. Kein „Draufhauen“ mehr.
+- Neue Haltung „knien“ (aufheben, einsetzen) – auch Holzfäller pflanzen Setzlinge damit (vorher stand dabei versehentlich ein Melkeimer).
+
+### Bugs
+- Beim Setzlinge-Pflanzen (v0.7.7) wurde ein Melkeimer gezeichnet.
+
+### Getestet
+- Alle 203 Tests grün (`node tests/lauf.js`), neu: „Schmelze: Zinn holen → … → Bronzebarren …“ (Reihenfolge Zinn → Kupfer → Bronze, knien/werfen, kein Hauen).
+- Browser (Playwright): Desktop Chromium und iPhone 13 (WebKit) – Aufheben, Zinn/Kupfer in den Ofen werfen, Bronze tragen und ablegen beobachtet, Nahaufnahmen angesehen; Schmelze Stufe 1/2 freigestellt mit Haufen angesehen; keine Seitenfehler.
+
 ## 0.7.7 — 12.12.2026
 Gegner nicht mehr übermächtig, und Holzfäller stehen nicht mehr fest.
 

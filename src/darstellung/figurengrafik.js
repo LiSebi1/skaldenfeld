@@ -102,7 +102,7 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
   if (o.blick === "links") c.scale(-1, 1);
   c.lineCap = "round"; c.lineJoin = "round";
 
-  const sitzen = pose === "sitzen" || pose === "melken";
+  const sitzen = pose === "sitzen" || pose === "melken" || pose === "knien";   // knien: bücken/aufheben/pflanzen
   let bob = 0, fuss = 0, lift0 = 0, lift1 = 0, armSw = 0;
   if (pose === "gehen") {
     const w = t / 130, s = Math.sin(w);
@@ -134,7 +134,8 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
 
   // --- Last auf dem Rücken (hinter dem Körper)
   const traegt = o.traegt;
-  const rucken = traegt && traegt !== "holz" && traegt !== "fisch" && traegt !== "milch";
+  const inHaenden = traegt === "kupfererz" || traegt === "zinnerz" || traegt === "eisenerz" || traegt === "bronze" || traegt === "eisen";
+  const rucken = traegt && traegt !== "holz" && traegt !== "fisch" && traegt !== "milch" && !inHaenden;
   if (rucken) {
     if (traegt === "stein") { c.fillStyle = "#8f8b82"; c.strokeStyle = KONTUR; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-5, -4.6); c.lineTo(-4.4, -8.6); c.lineTo(-1.6, -9.1); c.lineTo(-1, -4.6); c.closePath(); c.fill(); c.stroke(); }
     else if (traegt === "erz") { c.fillStyle = "#6a6560"; c.strokeStyle = KONTUR; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-5, -4.6); c.lineTo(-4.4, -8.6); c.lineTo(-1.6, -9.1); c.lineTo(-1, -4.6); c.closePath(); c.fill(); c.stroke(); c.fillStyle = "#e0883a"; c.fillRect(-4, -7.6, 1.1, 1.1); c.fillRect(-2.6, -6, 1, 1); }
@@ -211,6 +212,12 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
     // Stiel zeigt schräg nach unten: vorn (≈ 0,9 rad) → hinten (≈ 2,2 rad), das Blatt streicht knapp über den Boden
     hx1 = sx0 + 1.6 - sw * 1.6; hy1 = sy0 + 3.0; hx2 = sx0 + 0.6 - sw * 1.0; hy2 = sy0 + 1.4;
     wAng = 0.9 + sw * 1.3; wL = 3.0;
+  } else if (pose === "knien") {   // beide Hände vorn am Boden (Erz aufheben, Setzling einsetzen)
+    const m = Math.sin(t / 260) * 0.4;
+    hx1 = sx0 + 3.0; hy1 = sy0 + 5.4 + m; hx2 = sx0 + 2.2; hy2 = sy0 + 5.6 - m;
+  } else if (pose === "werfen") {   // Arme nach vorn oben – Erz in den Ofen werfen, Barren ablegen
+    const ph = (t % 900) / 900, a = ph < 0.5 ? ph * 2 : 1 - (ph - 0.5) * 2;
+    hx1 = sx0 + 2.4 + a * 1.2; hy1 = sy0 + 1.6 - a * 1.6; hx2 = sx0 + 1.8 + a * 1.0; hy2 = sy0 + 1.9 - a * 1.4;
   } else if (pose === "melken") {   // Hände abwechselnd am Euter
     const m = Math.sin(t / 170) * 0.7;
     hx1 = sx0 + 3.6; hy1 = sy0 + 4.2 + m; hx2 = sx0 + 3.0; hy2 = sy0 + 4.2 - m;
@@ -223,6 +230,7 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
   if (traegt === "holz" || traegt === "fisch") { // Arm greift zur Schulterlast
     hx1 = sx0 + 1.4; hy1 = sy0 - 1.0;
   } else if (traegt === "milch") { hx1 = sx0 + 1.6; hy1 = sy0 + 4.0; }   // Milcheimer hängt an der Hand
+  else if (inHaenden && pose !== "werfen") { hx1 = sx0 + 2.0; hy1 = sy0 + 2.4; hx2 = sx0 + 1.4; hy2 = sy0 + 2.6; }   // vor der Brust
   // Ärmel + Hände
   strich(c, () => { c.moveTo(sx0, sy0); c.lineTo(hx2, hy2); c.moveTo(sx0 + 0.4, sy0); c.lineTo(hx1, hy1); }, K.k, 1.3);
   c.fillStyle = HAUT; c.fillRect(hx1 - 0.55, hy1 - 0.55, 1.1, 1.1); c.fillRect(hx2 - 0.55, hy2 - 0.55, 1.1, 1.1);
@@ -237,6 +245,19 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
     werkzeug(c, wz, hx1, hy1, wAng, wL, pose === "scheren" ? 0.08 + 0.32 * Math.abs(Math.sin(t / 110)) : 0.35);
   } else if (wz === "bogen" && (pose === "stehen" || pose === "gehen")) {
     bogen(c, hx1 + 0.6, hy1 - 1.6, 0);
+  }
+  if (inHaenden) {   // Erzbrocken bzw. Barren zwischen den Händen
+    const mx = (hx1 + hx2) / 2 + 0.4, my = (hy1 + hy2) / 2 - 0.4;
+    c.strokeStyle = KONTUR; c.lineWidth = 0.45;
+    if (traegt === "bronze" || traegt === "eisen") {
+      c.fillStyle = traegt === "bronze" ? "#c98a42" : "#8a929c";
+      c.beginPath(); c.moveTo(mx - 1.8, my); c.lineTo(mx - 1.2, my - 1.1); c.lineTo(mx + 1.8, my - 1.1); c.lineTo(mx + 1.2, my); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = traegt === "bronze" ? "#e2ac62" : "#b4bcc6"; c.fillRect(mx - 1.1, my - 1.0, 2.6, 0.35);
+    } else {
+      c.fillStyle = "#6f6a64"; c.beginPath(); c.ellipse(mx, my - 0.4, 1.6, 1.2, 0.2, 0, 7); c.fill(); c.stroke();
+      c.fillStyle = traegt === "kupfererz" ? "#d98a4e" : traegt === "zinnerz" ? "#e6eef2" : "#9a5a44";
+      for (const [ox, oy] of [[-0.6, -0.6], [0.5, -0.2], [0.1, -1.1]]) { c.beginPath(); c.arc(mx + ox, my - 0.4 + oy, 0.42, 0, 7); c.fill(); }
+    }
   }
   if (traegt === "milch") {   // Eimer mit Milch an der Hand
     strich(c, () => { c.moveTo(hx1 - 1.1, hy1 + 0.6); c.quadraticCurveTo(hx1, hy1 - 0.6, hx1 + 1.1, hy1 + 0.6); }, "#5a4a3a", 0.4);

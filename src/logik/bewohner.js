@@ -590,6 +590,7 @@ function figurTakt(W, karte, z, D, f, s) {
         f.drin = true; f.pose = "stehen"; f.zustand = "tut"; f.timer = 1; f.dann = () => { f.zustand = "frei"; };
       });
     case "holzfaeller": return holzfaeller(W, karte, f, ort);
+    case "schmelze": return schmelzer(W, karte, z, f, ort);
     case "jaeger": return jaeger(W, karte, f, ort);
     case "steinmetz": case "mine": return brockenHacken(W, karte, z, f, ort);
     case "fischer": return sammler(W, karte, f, ort, (x, y) => BODEN[karte.boden[y * karte.breite + x]] === "wasser", "angeln", ZEIT.angeln);
@@ -718,7 +719,7 @@ function holzfaeller(W, karte, f, ort) {
     const x = Math.floor(k.x), y = Math.floor(k.y);
     f.werkzeug = null;
     return geheZu(W, karte, f, { x: x + 0.5, y: y + 1.05 }, () => {
-      f.zustand = "tut"; f.pose = "melken"; schaueZu(f, x + 0.5, y + 0.5); f.timer = 3.5;   // hinknien und einsetzen
+      f.zustand = "tut"; f.pose = "knien"; schaueZu(f, x + 0.5, y + 0.5); f.timer = 3.5;   // hinknien und einsetzen
       f.dann = () => {
         if (!W.baeume.has(schluessel(x, y))) { W.baeume.set(schluessel(x, y), { x, y, art: zufall(W) < 0.5 ? "baum" : "tanne", zustand: "keim", p: 0, t: 1, deko: false, reserviert: 0 }); W.dynVersion++; }
         f.zustand = "frei";
@@ -738,6 +739,48 @@ function holzfaeller(W, karte, f, ort) {
       f.dann = () => zurueckUndAblegen(W, karte, f, ort, "holz");
     };
   });
+}
+
+// Schmelze: Erz vom Haufen holen und in den Ofen werfen (Bronze: erst Zinn, dann Kupfer; Eisen: Eisenerz),
+// kurz warten, bis es geschmolzen ist, den Barren herausnehmen und auf den Barrenstapel legen.
+// Haufen/Stapel liegen vor dem Gebäude (gleiche Stellen wie in gebaeudegrafik.js „schmelze“), Angaben in Kacheln
+// ab der Platzmitte: Haufen und, wo der Arbeiter dafür steht.
+const SCHMELZE_STELLEN = {
+  kupfererz: { stand: [0.31, 1.19] }, zinnerz: { stand: [0.87, 1.12] }, eisenerz: { stand: [-0.12, 0.98] },
+  ofen: { stand: [0.82, 0.72], blick: [0.05, 0.1] }, barren: { stand: [1.22, 0.42], blick: [0.9, 0.09] },
+};
+function schmelzer(W, karte, z, f, ort) {
+  const [gid, nr] = f.job.key.split("/"), g = z.bebaut[gid]?.[Number(nr)];
+  const ware = g?.schmelz?.ware || "bronze";
+  const zutaten = ware === "eisen" ? ["eisenerz"] : ["zinnerz", "kupfererz"];
+  const mx = ort.p.x + 0.5, my = ort.p.y + 0.5;
+  // mehrere Schmelzer stehen leicht versetzt
+  const i = Math.max(0, W.figuren.filter((q) => q.job?.key === f.job.key).indexOf(f)), ver = [[0, 0], [0.18, -0.12], [-0.14, 0.16]][i % 3];
+  const stelle = (name) => { const s = SCHMELZE_STELLEN[name].stand, p = { x: mx + s[0] + ver[0], y: my + s[1] + ver[1] }; return istEigen(W, karte, p.x, p.y) ? p : ort.tuer; };
+  const blick = (name) => { const b = SCHMELZE_STELLEN[name].blick || SCHMELZE_STELLEN[name].stand; schaueZu(f, mx + b[0] * (SCHMELZE_STELLEN[name].blick ? 1 : 0.6), my + b[1] * (SCHMELZE_STELLEN[name].blick ? 1 : 0.6)); };
+  f.werkzeug = null;
+  const fertig = () => {   // im Ofen schmilzt es – dann den Barren herausnehmen und ablegen
+    f.zustand = "tut"; f.pose = "stehen"; blick("ofen"); f.timer = 2.5;
+    f.dann = () => {
+      f.traegt = ware;
+      geheZu(W, karte, f, stelle("barren"), () => { blick("barren"); f.zustand = "tut"; f.pose = "werfen"; f.timer = 0.8; f.dann = () => { f.traegt = null; f.zustand = "frei"; }; });
+    };
+  };
+  const holen = (k) => {
+    if (k >= zutaten.length) return fertig();
+    const erz = zutaten[k];
+    geheZu(W, karte, f, stelle(erz), () => {
+      blick(erz); f.zustand = "tut"; f.pose = "knien"; f.timer = 0.9;   // bücken und aufheben
+      f.dann = () => {
+        f.traegt = erz;
+        geheZu(W, karte, f, stelle("ofen"), () => {
+          blick("ofen"); f.zustand = "tut"; f.pose = "werfen"; f.timer = 0.9;   // in den Ofen werfen
+          f.dann = () => { f.traegt = null; holen(k + 1); };
+        });
+      };
+    });
+  };
+  holen(0);
 }
 
 function jaeger(W, karte, f, ort) {
