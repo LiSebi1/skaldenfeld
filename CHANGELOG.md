@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.20 — 12.12.2026
+Ton läuft vom ersten Tipp an weiter: Mission startet ohne Seitenwechsel.
+
+### Hinzugefügt
+- Kampagnenkarte → „Mission starten“/„Weiterspielen“ (und „Freies Spiel“) lädt keine neue Seite mehr, sondern startet die Mission auf derselben Seite. Der Tipp auf den Knopf gibt den Ton frei, und Musik/Geräusche laufen in der Mission sofort weiter – vorher musste man dort noch einmal tippen. Die Adresse in der Leiste wechselt trotzdem (`?mission=…`); „Zurück“ führt wieder zur Kampagnenkarte.
+- Hinweis: Ganz ohne Antippen darf ein iPhone/iPad keinen Ton starten (Regel von iOS für alle Web-Apps) – der erste Tipp nach dem App-Start (z. B. auf „Weiterspielen“) reicht jetzt.
+
+### Bugs
+- „Skaldenfeld als App“-Einladung erscheint nur auf der Kampagnenkarte, nicht mitten in einer Mission.
+
+### Getestet
+- Alle 227 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright): Desktop Chromium, iPad und iPhone 13 (WebKit) – Kampagne → „Mission starten“: dieselbe Seite (kein Neuladen), Adresse ?mission=m1_ankunft, Film und Einsatz erscheinen, Karte/Kopfleiste sichtbar, Spiel läuft (vorgespult), „Zurück“ zeigt die Kampagnenkarte; keine Seitenfehler. Desktop: Ton nach dem Klick auf „Mission starten“ an, Musik läuft in der Mission weiter, ohne weiteren Tipp. App-Einladung: auf der Kampagnenkarte ja, in der Mission nein.
+- Nicht prüfbar: Ton auf echtem iPhone/iPad (Test-WebKit ohne Web Audio).
+
 ## 0.7.19 — 12.12.2026
 Arbeitsteilung in der Schmelze.
 

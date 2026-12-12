@@ -36,7 +36,8 @@ export function ladeEvtlEin(verzoegerungMs = 1200) {
   if (istApp() || !istHandyOderTablet()) return;
   let m = null; try { m = JSON.parse(localStorage.getItem(MERKER) || "null"); } catch (_) { /* egal */ }
   if (m?.nie || (m?.bis && Date.now() < m.bis)) return;
-  setTimeout(() => { if (!istApp()) zeigeEinladung({ auto: true }); }, verzoegerungMs);
+  // nur auf der Kampagnenkarte: ist man inzwischen (ohne Seitenwechsel) in einer Mission, stört sie dort nicht
+  setTimeout(() => { if (!istApp() && document.body.classList.contains("auf-kampagne")) zeigeEinladung({ auto: true }); }, verzoegerungMs);
 }
 
 function merke(wert) { try { localStorage.setItem(MERKER, JSON.stringify(wert)); } catch (_) { /* egal */ } }

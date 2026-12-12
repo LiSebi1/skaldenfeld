@@ -82,24 +82,29 @@ function speichereKampagne(k) { speicher.setze(KAMPAGNE_SPEICHER, JSON.stringify
 // Kehrt man zur Seite zurück: dieses Gerät wird wieder das aktive; hat ein anderes Gerät inzwischen
 // weitergespielt, neu laden (= dessen Stand). Übernimmt ein anderes Gerät, während diese Seite offen ist:
 // anhalten (anhalten()) und „Hier weiterspielen“ anbieten.
+// Einmal eingerichtet; ein späterer Aufruf (Kampagne → Mission auf derselben Seite) ersetzt nur Schlüssel und Rückrufe.
+const rueck = { schluessel: [], vorher: null, anhalten: null, an: false };
 function abgleichBeiRueckkehr(schluessel, vorher, anhalten) {
+  Object.assign(rueck, { schluessel, vorher, anhalten });
+  if (rueck.an) return;
+  rueck.an = true;
   document.addEventListener("visibilitychange", async () => {
-    if (document.hidden) { vorher?.(); allesHochladen(); return; }
+    if (document.hidden) { rueck.vorher?.(); allesHochladen(); return; }
     if (!angemeldet()) return;
     const warPassiv = istPassiv();
     await beanspruchen();
     const neu = await abgleich();
-    if (warPassiv || schluessel.some((k) => neu.has(k))) neuLaden();
+    if (warPassiv || rueck.schluessel.some((k) => neu.has(k))) neuLaden();
   });
-  window.addEventListener("pagehide", () => { vorher?.(); allesHochladen(); });
-  beiUeberholt(() => { anhalten?.(); zeigeUeberholt(); });
+  window.addEventListener("pagehide", () => { rueck.vorher?.(); allesHochladen(); });
+  beiUeberholt(() => { rueck.anhalten?.(); zeigeUeberholt(); });
 }
 
 async function start() {
   // Seiten-Adresse: ohne Angabe → Kampagnenkarte; ?mission=<id> → diese Mission; ?karte=<id> → freies Spiel auf der Karte
   const q = new URLSearchParams(location.search);
-  const missionId = (q.get("mission") || "").replace(/[^a-z0-9_]/g, "");
-  const kartenParam = (q.get("karte") || "").replace(/[^a-z0-9_]/g, "");
+  let missionId = (q.get("mission") || "").replace(/[^a-z0-9_]/g, "");
+  let kartenParam = (q.get("karte") || "").replace(/[^a-z0-9_]/g, "");
   const [, themen, D, E, K] = await Promise.all([
     kontoStart().then(() => null),   // angemeldet? dann zuerst den neuesten Stand vom Server holen
     lade("src/daten/gebietsthemen.json"),
@@ -116,17 +121,25 @@ async function start() {
     await Promise.all([...new Set(MI.alleMissionen(K).map((m) => m.karte))].map(async (id) => { try { karten[id] = await lade("src/daten/karten/" + id + ".json"); } catch (_) { /* dann allgemeine Liste */ } }));
     const ruhmFuer = (id) => { const m = MI.alleMissionen(K).find((x) => x.id === id), def = m && karten[m.karte];
       return def ? MI.ruhmQuellen(K, E, MI.missionsKarte(K, id, def).gebiete) : MI.ruhmQuellen(K, E); };
-    zeigeKampagne({ K, D, kamp, version: VERSION, ruhmFuer, tonKnopf: tonKnopf("k-konto k-ton"),
-      gespeichert: (id) => !!speicher.lies(missionSpeicher(id)),
-      onStart: (id, neu) => { if (neu) speicher.loesche(missionSpeicher(id)); allesHochladen(); location.href = "heerfahrt.html?mission=" + id; },
-      onFrei: () => { allesHochladen(); location.href = "heerfahrt.html?karte=espenhain_tal"; },
-      konto: { name: angemeldet(), anmelden: () => zeigeAnmeldung({ onFertig: () => location.reload() }), abmelden: async () => { await abmelden(); location.reload(); } } });
-    abgleichBeiRueckkehr([KAMPAGNE_SPEICHER, ...MI.alleMissionen(K).map((m) => missionSpeicher(m.id))]);
-    const vEl = document.getElementById("version"); if (vEl) vEl.textContent = "v" + VERSION;
-    document.body.dataset.version = VERSION;
-    document.body.dataset.status = "kampagne";
-    ladeEvtlEin();   // Einladung „Skaldenfeld als App“ (Handy/Tablet, nicht als App, nicht kürzlich weggeklickt)
-    return;
+    // Mission/freies Spiel startet OHNE Seitenwechsel: Der Tipp auf „Weiterspielen“ gibt den Ton frei (Browser-Regel),
+    // und er läuft in der Mission einfach weiter – bei einem Seitenwechsel wäre dort erneut ein Antippen nötig.
+    const wahl = await new Promise((weiter) => {
+      zeigeKampagne({ K, D, kamp, version: VERSION, ruhmFuer, tonKnopf: tonKnopf("k-konto k-ton"),
+        gespeichert: (id) => !!speicher.lies(missionSpeicher(id)),
+        onStart: (id, neu) => { if (neu) speicher.loesche(missionSpeicher(id)); allesHochladen(); weiter({ mission: id }); },
+        onFrei: () => { allesHochladen(); weiter({ karte: "espenhain_tal" }); },
+        konto: { name: angemeldet(), anmelden: () => zeigeAnmeldung({ onFertig: () => location.reload() }), abmelden: async () => { await abmelden(); location.reload(); } } });
+      abgleichBeiRueckkehr([KAMPAGNE_SPEICHER, ...MI.alleMissionen(K).map((m) => missionSpeicher(m.id))]);
+      const vEl = document.getElementById("version"); if (vEl) vEl.textContent = "v" + VERSION;
+      document.body.dataset.version = VERSION;
+      document.body.dataset.status = "kampagne";
+      ladeEvtlEin();   // Einladung „Skaldenfeld als App“ (Handy/Tablet, nicht als App, nicht kürzlich weggeklickt)
+    });
+    missionId = wahl.mission || ""; kartenParam = wahl.karte || "";
+    history.pushState(null, "", wahl.mission ? "heerfahrt.html?mission=" + wahl.mission : "heerfahrt.html?karte=" + wahl.karte);
+    window.addEventListener("popstate", () => location.reload());   // „Zurück“ (Browser/Wischgeste) → Kampagnenkarte neu laden
+    for (const e of document.querySelectorAll("#kampagne, #anmeldung, .app-einladung, .app-pfeil, #ton-feld")) e.remove();
+    document.body.classList.remove("auf-kampagne");
   }
   const mission = missionId ? MI.missionNach(K, missionId) : null;
   document.getElementById("b-neu")?.before(tonKnopf("neu"));   // 🔊 Ton: stumm, Lautstärken
