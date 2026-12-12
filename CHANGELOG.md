@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.5 — 12.12.2026
+Meldungen antippen bringt dich zum Ort; Gebäude auf Stufe 3 sehen sichtbar ausgebaut aus.
+
+### Hinzugefügt
+- Meldungen mit Ort (Frost-Überfall, Rabenclan-Angriff, Eroberung, Gebiet verloren/erobert, Eishöhle zerstört …) lassen sich antippen (➜) – die Karte fährt hin. Die Warnzeile („❄️ Frost-Überfall in 50 s → Birkenmoor“) ebenso.
+- Stufe 3 deutlich sichtbar: größere Steinplatte und größere Gebäude; Langhaus länger mit Vorbau und Rauchlaterne, Wohnhaus mit Anbau/Gaube/Brennholz, Holzfäller mit zweitem Holzstapel unter Vordach und Sägebock, Hof mit größerer Scheune, Stall und zweitem Heuhaufen, Steinbruch mit Quaderlager und Obelisk, Lager mit zweitem Speicher, Fässern und Kisten, Getreidefarm mit größerer Mühle, mehr Garben und Erntewagen. Jagdhütte Stufe 2 mit Zielscheibe.
+
+### Bugs
+- Die Warnzeile ließ sich am Handy nicht antippen: Sie wurde wegen des Countdowns jede Sekunde neu gebaut, der Tipp ging dabei verloren. Jetzt ändert sich nur der Text.
+
+### Getestet
+- Alle 199 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright): iPhone 13 (WebKit, Touch) und Desktop Chromium (Maus 1 s gedrückt, Countdown läuft weiter) – Tipp auf Warnzeile und auf Meldung fährt die Karte genau zum Ziel, Meldung verschwindet; keine Seitenfehler.
+- Gebäude Stufe 2/3 aller 3-stufigen Typen nebeneinander mit Bauplatz-Umriss angesehen (bleiben innerhalb der freien Fläche um den Bauplatz); Gebäude-Vorschau ohne Seitenfehler. Grafik teilweise mit Hilfs-Agent (Sonnet) erstellt, von mir geprüft.
+
 ## 0.7.4 — 12.12.2026
 Nach dem Neuladen machen alle dort weiter, wo sie waren – und das Schwein wird jetzt wirklich geschlachtet.
 

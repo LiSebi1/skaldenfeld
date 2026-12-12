@@ -151,7 +151,9 @@ async function start() {
 
   // ---------- Meldungen ----------
   const toastBox = document.getElementById("toasts");
-  function toast(text, warn, lang) {
+  // ziel (Gebiets-ID): Meldung antippen → die Karte fährt dorthin. Ohne Angabe: Ort des gerade gemeldeten Ereignisses.
+  let toastOrt = null;
+  function toast(text, warn, lang, ziel = toastOrt) {
     for (const t of toastBox.children) if (t.textContent === text) return;
     // Handy: höchstens 2 Meldungen gleichzeitig (sonst verdecken sie die Karte), Desktop 3.
     // Wichtige (lang) Meldungen bleiben – zuerst fliegen die älteren unwichtigen raus.
@@ -160,7 +162,9 @@ async function start() {
       const alt = [...toastBox.children].find((c) => !c.classList.contains("lang")) || toastBox.firstChild;
       alt.remove();
     }
-    const t = el("div", { class: "toast" + (warn ? " warn" : "") + (lang ? " lang" : ""), role: "status" }, text);
+    const ort = ziel && karte.gebiete.some((g) => g.id === ziel) ? ziel : null;
+    const t = el(ort ? "button" : "div", { class: "toast" + (warn ? " warn" : "") + (lang ? " lang" : "") + (ort ? " ort" : ""), role: "status", type: ort ? "button" : null,
+      title: ort ? "Hinzoomen" : null, onclick: ort ? () => { ansicht.hinzoomen(ort); t.remove(); } : null }, text);
     toastBox.append(t);
     setTimeout(() => t.remove(), lang ? 6500 : 2800);
   }
@@ -892,7 +896,15 @@ async function start() {
     const sig = zeilen.map((q) => q.text).join("|");
     if (sig === warnSig) return;
     warnSig = sig;
-    warnBox.replaceChildren(...zeilen.map((q) => el("button", { class: "wz" + (q.frost ? " frost" : "") + (q.gut ? " gut" : ""), type: "button", onclick: () => ansicht.hinzoomen(q.ziel) }, q.text)));
+    // Nur der Text ändert sich (Countdown): Knöpfe behalten – sonst ginge ein Tipp verloren, wenn der Knopf genau
+    // zwischen Antippen und Loslassen ersetzt wird (am Handy kam man so nie zum Ziel)
+    const art = (q) => "wz" + (q.frost ? " frost" : "") + (q.gut ? " gut" : "");
+    const alt = [...warnBox.children];
+    if (alt.length === zeilen.length && alt.every((b, i) => b.dataset.ziel === zeilen[i].ziel && b.className === art(zeilen[i]))) {
+      alt.forEach((b, i) => { if (b.textContent !== zeilen[i].text) b.textContent = zeilen[i].text; });
+    } else {
+      warnBox.replaceChildren(...zeilen.map((q) => { const b = el("button", { class: art(q), type: "button", onclick: () => ansicht.hinzoomen(b.dataset.ziel) }, q.text); b.dataset.ziel = q.ziel; return b; }));
+    }
     ansicht.setzeWarnungen?.(punkte);
   }
 
@@ -1022,6 +1034,7 @@ async function start() {
     ansicht.ereignisse?.(ev);
     let neuZeichnen = false;
     for (const e of ev) {
+      toastOrt = e.gid || e.ziel || null;   // Meldungen zu diesem Ereignis führen per Tipp dorthin
       if (e.art === "kiAngriff") toast("⚔️ Der Rabenclan greift " + e.name + " an!", true, true);
       else if (e.art === "verloren") { toast("🏴 " + e.name + " verloren – deine Gebäude dort sind zerstört", true, true); neuZeichnen = true; }
       else if (e.art === "kiBesetzt") { toast("🏴 Rabenclan besetzt " + e.name); neuZeichnen = true; }
@@ -1053,6 +1066,7 @@ async function start() {
         neuZeichnen = true;
       }
     }
+    toastOrt = null;
     if (neuZeichnen) setTimeout(() => { ansicht.setzeZustand(zustand); aktualisiere(true); speichere(); }, 0);
   }
   // Armee rechnet (wie die Bewohner) je Bild mit; ohne Bild im 250-ms-Takt. sek = Spielzeit.

@@ -166,16 +166,29 @@ function drachenkopf(vz, u, rz, gold) {
 
 // ---------- Langhaus ----------
 function langhaus(s) {
-  const a = [11, 12.5, 14][s], b = [4.6, 5.4, 6.2][s], sh = [0, 2.5, 4][s], wh = [6, 7, 8.5][s], rh = [5, 6, 7.5][s], ku = [1.2, 2, 2.6][s];
+  const a = [11, 12.5, 15.5][s], b = [4.6, 5.4, 6.4][s], sh = [0, 2.5, 4][s], wh = [6, 7, 9][s], rh = [5, 6, 8.5][s], ku = [1.2, 2, 3][s];
   schatten(a, b);
   const h = halle({ a, b, sh, wh, rh, kurve: ku, ov: 1.6, tu: a * 0.3, tw: 1.9, th: 5.2, first: s === 2 ? GOLD : "#a98150", tuerRahmen: s ? "#3a281a" : null });
   if (s >= 1) {
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < (s === 2 ? 5 : 3); i++) {
       const [x, y] = P(-a + 2.8 + i * 3.4, b, sh + wh * 0.55);
       kreis(x, y, 1.45, i % 2 ? GOLD : "#a8432e");
     }
     drachenkopf(1, h.A, h.rz(h.A), s === 2);
     drachenkopf(-1, -h.A, h.rz(-h.A), s === 2);
+  }
+  if (s >= 2) {   // Höchste Stufe: Vorbau mit Pultdach vor dem Tor + Dachreiter (Rauchlaterne) auf dem First
+    const D = dachTon(DACH_B), pu = a * 0.3, pw = 3.6, pz = sh + 5.8;
+    sl([[pu - pw, b + 3.6, sh, pu - pw, b + 3.6, pz], [pu + pw, b + 3.6, sh, pu + pw, b + 3.6, pz]], "rgba(28,18,10,0.6)", 2.4);
+    sl([[pu - pw, b + 3.6, sh, pu - pw, b + 3.6, pz], [pu + pw, b + 3.6, sh, pu + pw, b + 3.6, pz]], "#9a6e3e", 1.5);
+    poly([[pu + pw + 0.9, b, pz + 2.4], [pu + pw + 0.9, b + 4.4, pz], [pu + pw + 0.9, b, pz]], D.r);
+    poly([[pu - pw - 0.9, b, pz + 2.4], [pu + pw + 0.9, b, pz + 2.4], [pu + pw + 0.9, b + 4.4, pz], [pu - pw - 0.9, b + 4.4, pz]], D.l);
+    sl([[pu - pw - 0.9, b + 4.4, pz, pu + pw + 0.9, b + 4.4, pz]], "#c79a5e", 0.9);
+    const lu = -1, lz = h.rz(lu);
+    box(lu - 1.7, -1.5, lu + 1.7, 1.5, lz - 0.6, lz + 3.2, HOLZ);
+    poly([[lu - 0.9, 1.5, lz + 0.8], [lu + 0.9, 1.5, lz + 0.8], [lu + 0.9, 1.5, lz + 2.6], [lu - 0.9, 1.5, lz + 2.6]], "#2b1c10", null);
+    poly([[lu - 2.6, 2.2, lz + 3.2], [lu + 2.6, 2.2, lz + 3.2], [lu, 0, lz + 7]], D.l);
+    poly([[lu + 2.6, -2.2, lz + 3.2], [lu + 2.6, 2.2, lz + 3.2], [lu, 0, lz + 7]], D.r);
   }
   const [rx, ry] = P(-a * 0.35, 0, h.rz(-a * 0.35));
   rauch(rx, ry - 1, AKTIV ? 3 : 2);
@@ -184,9 +197,23 @@ function langhaus(s) {
 
 // ---------- Wohnhaus ----------
 function haus(s) {
-  const a = [6, 7.2, 8.4][s], b = [5, 5.8, 6.4][s], sh = [0, 2, 3][s], wh = [5, 5.5, 6.5][s], rh = [4.5, 5.5, 6.5][s];
+  const a = [6, 7.2, 8.6][s], b = [5, 5.8, 6.4][s], sh = [0, 2, 3][s], wh = [5, 5.5, 7.4][s], rh = [4.5, 5.5, 7][s];
   schatten(a, b);
+  if (s >= 2) {   // Höchste Stufe: Anbau hinten rechts mit eigenem Gründach, Brennholzstapel vorn
+    C.save(); C.translate(15, -2);
+    halle({ a: 5, b: 4.2, sh: 3, wh: 5.4, rh: 4.4, ov: 1.1, dach: RASEN, tuer: false, fenster: 0, first: "#3f6a2e" });
+    C.restore();
+    box(-12, 4.5, -6.5, 7.5, 0, 3.6, { l: "#8a5e34", r: "#b48250", t: "#9a6e3e" });
+    for (let r = 0; r < 2; r++) for (let k = 0; k < 2; k++) { const [x, y] = P(-6.5, 5.3 + k * 1.5, 1.1 + r * 1.9); kreis(x, y, 0.8, "#d9b27a"); }
+  }
   const h = halle({ a, b, sh, wh, rh, ov: 1.3, dach: s === 0 ? STROH : RASEN, tu: a * 0.4, tw: 1.5, th: 4.3, fenster: s ? -a * 0.45 : null, first: s === 0 ? "#8a6a2c" : "#3f6a2e" });
+  if (s >= 2) {   // Dachgaube mit Fenster auf der Vorderseite
+    const du = a * 0.1, dv = 3.4, zr = h.top + h.rz(0) - h.top - (h.rz(0) - h.ez) * (dv / h.B) - 0.2, D = dachTon(RASEN);
+    poly([[du + 2, dv, zr], [du + 2, dv, zr + 3.6], [du + 2, dv - 3, zr + 4.6], [du + 2, dv - 3, zr]], HOLZ.r);
+    poly([[du - 2, dv, zr], [du + 2, dv, zr], [du + 2, dv, zr + 3.6], [du - 2, dv, zr + 3.6]], HOLZ.l);
+    poly([[du - 0.9, dv, zr + 0.8], [du + 0.9, dv, zr + 0.8], [du + 0.9, dv, zr + 2.8], [du - 0.9, dv, zr + 2.8]], "#e6bc52", "#2b1c10");
+    poly([[du - 2.6, dv + 0.9, zr + 3.6], [du + 2.6, dv + 0.9, zr + 3.6], [du + 2.6, dv - 3.2, zr + 5], [du - 2.6, dv - 3.2, zr + 5]], D.l);
+  }
   if (s >= 1) {   // Schornstein aus Stein
     const u = -a * 0.55, z0 = h.rz(u) - 2;
     box(u - 1.3, -2.8, u + 1.3, -0.4, z0 - 1, z0 + 4, STEIN);
@@ -198,14 +225,14 @@ function haus(s) {
 
 // ---------- Holzfällerhütte ----------
 function holzfaeller(s) {
-  const a = [5, 6, 7][s], b = [4, 4.6, 5.2][s], sh = [0, 2, 3][s], wh = [4.5, 5.5, 6.5][s], rh = [4, 5, 5.5][s];
+  const a = [5, 6, 7.6][s], b = [4, 4.6, 5.4][s], sh = [0, 2, 3][s], wh = [4.5, 5.5, 7][s], rh = [4, 5, 6.4][s];
   C.save(); C.translate(-4, -3);
   schatten(a, b);
   const h = halle({ a, b, sh, wh, rh, ov: 1.2, dach: BORKE, tu: 0, tw: 1.5, th: 4, first: "#9a7448" });
   if (FAHNE) fahne(a * 0.4, 0, h.rz(a * 0.4), 10);
   C.restore();
   // Holzstapel (Stirnseiten sichtbar)
-  const R = 2 + s, hz = R * 2.1 + 0.4;
+  const R = 2 + s + (s >= 2 ? 1 : 0), hz = R * 2.1 + 0.4;
   box(3, -7.5, 9, -3.5, 0, hz, { l: "#8a5e34", r: "#b48250", t: "#9a6e3e" });
   for (let r = 0; r < R; r++) for (let k = 0; k < 3; k++) {
     const [x, y] = P(9, -6.6 + k * 1.3, 1.2 + r * 2.1);
@@ -213,7 +240,24 @@ function holzfaeller(s) {
   }
   C.strokeStyle = "rgba(60,36,16,0.55)"; C.lineWidth = 0.4;
   for (let r = 0; r < R; r++) for (let k = 0; k < 3; k++) { const [x, y] = P(9, -6.6 + k * 1.3, 1.2 + r * 2.1); C.beginPath(); C.arc(x, y, 0.95, 0, 7); C.stroke(); }
-  if (s >= 2) box(-6, 5.5, 0, 7.5, 0, 1.6, { l: "#8a5e34", r: "#b48250", t: "#a37a48" });   // lose Stämme
+  if (s >= 2) {
+    // zweiter, breiter Holzstapel unter einem Vordach (Pultdach auf vier Pfosten) links vorn
+    const D = dachTon(DACH_B), u0 = -14, u1 = -7.5, v0 = 1, v1 = 7.5;
+    box(u0 + 0.8, v0 + 0.8, u1 - 0.6, v1 - 0.8, 0, 6.6, { l: "#8a5e34", r: "#b48250", t: "#9a6e3e" });
+    for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) { const [x, y] = P(u1 - 0.6, v0 + 2 + k * 1.3, 1.2 + r * 2.1); kreis(x, y, 0.95, "#d9b27a"); }
+    const pst = [[u0, v1], [u1, v1], [u0, v0], [u1, v0]].map(([u, v]) => [u, v, 0, u, v, 8.6]);
+    sl(pst, "rgba(28,18,10,0.6)", 2.2); sl(pst, "#9a6e3e", 1.3);
+    poly([[u1 + 0.8, v0 - 0.8, 9.8], [u1 + 0.8, v1 + 0.8, 8.2], [u1 + 0.8, v1 + 0.8, 7.6]], D.r);
+    poly([[u0 - 0.8, v0 - 0.8, 9.8], [u1 + 0.8, v0 - 0.8, 9.8], [u1 + 0.8, v1 + 0.8, 8.2], [u0 - 0.8, v1 + 0.8, 8.2]], D.l);
+    // Sägebock mit Stamm und Säge vorn rechts
+    const bu = 4, bv = 7.4;
+    sl([[bu, bv - 1.4, 0, bu + 1.6, bv + 1.4, 3.8], [bu + 1.6, bv - 1.4, 0, bu, bv + 1.4, 3.8], [bu + 6.4, bv - 1.4, 0, bu + 8, bv + 1.4, 3.8], [bu + 8, bv - 1.4, 0, bu + 6.4, bv + 1.4, 3.8]], "rgba(28,18,10,0.6)", 2);
+    sl([[bu, bv - 1.4, 0, bu + 1.6, bv + 1.4, 3.8], [bu + 1.6, bv - 1.4, 0, bu, bv + 1.4, 3.8], [bu + 6.4, bv - 1.4, 0, bu + 8, bv + 1.4, 3.8], [bu + 8, bv - 1.4, 0, bu + 6.4, bv + 1.4, 3.8]], "#9a6e3e", 1.2);
+    box(bu - 1.5, bv - 0.9, bu + 9.5, bv + 0.9, 3.6, 5.6, { l: "#8a5e34", r: "#b48250", t: "#c79a5e" });
+    const [sx, sy] = P(bu + 4, bv + 0.9, 5.4);
+    C.strokeStyle = "#c9ced4"; C.lineWidth = 0.9; C.beginPath(); C.moveTo(sx - 3.4, sy - 5.6); C.lineTo(sx + 3, sy - 0.6); C.stroke();
+    C.strokeStyle = "#6f4c2a"; C.lineWidth = 1.2; C.beginPath(); C.moveTo(sx - 3.4, sy - 7); C.lineTo(sx - 3.4, sy - 4.6); C.stroke();
+  }
   // Hackklotz + Axt
   const [x, y] = P(1, 6.5, 0);
   C.fillStyle = "#6f4c2a"; C.fillRect(x - 3, y - 4.2, 6, 4.4);
@@ -261,13 +305,21 @@ function jaeger(s) {
     kreis(cx - 1, -8.6, 0.9, "rgba(90,58,30,0.7)"); kreis(cx + 1.6, -7, 0.8, "rgba(90,58,30,0.7)");
   }
   C.restore();
+  if (s >= 1) {   // Ausbau: Zielscheibe aus Stroh mit Pfeilen auf Holzbock vorn rechts
+    C.save(); C.translate(14, 7);
+    C.strokeStyle = "#4b3220"; C.lineWidth = 1.4; C.beginPath(); C.moveTo(-3, 2); C.lineTo(0, -6); C.lineTo(3, 2); C.moveTo(0, -6); C.lineTo(0, 2.5); C.stroke();
+    C.fillStyle = "#d3b160"; C.strokeStyle = LIN; C.lineWidth = 0.6; C.beginPath(); C.ellipse(0, -9, 5.2, 5.6, 0, 0, 7); C.fill(); C.stroke();
+    kreis(0, -9, 3.6, "#a8432e"); kreis(0, -9, 2.2, "#efe3c4"); kreis(0, -9, 0.9, "#a8432e");
+    C.strokeStyle = "#e8dcc0"; C.lineWidth = 0.8; C.beginPath(); C.moveTo(0.6, -9.4); C.lineTo(-5, -6.4); C.moveTo(-1.6, -10.4); C.lineTo(-6.4, -8.6); C.stroke();
+    C.restore();
+  }
 }
 
 // ---------- Bauernhof ----------
 function hof(s) {
-  const a = [8, 9, 10][s], b = [4.4, 5, 5.4][s], sh = [0, 2, 3][s], wh = [5.5, 6.5, 7.5][s], rh = [4.5, 5.5, 6.5][s];
+  const a = [8, 9, 11.5][s], b = [4.4, 5, 5.8][s], sh = [0, 2, 3][s], wh = [5.5, 6.5, 8][s], rh = [4.5, 5.5, 7.2][s];
   // Feldstreifen vorn
-  const nS = 3 + (s > 0 ? 1 : 0);
+  const nS = 3 + (s > 0 ? 1 : 0) + (s > 1 ? 1 : 0);
   for (let i = 0; i < nS; i++) {
     const v0 = 3.4 + i * 1.15, wheat = i % 2;
     poly([[-7, v0, 0], [6.5, v0, 0], [6.5, v0 + 1, 0], [-7, v0 + 1, 0]], wheat ? "#d1b04a" : "#7fa545", null);
@@ -276,11 +328,16 @@ function hof(s) {
   for (let u = -6; u < 6.5; u += 1.6) fur.push([u, 3.4, 0, u, 3.4 + nS * 1.15, 0]);
   sl(fur, "rgba(60,40,10,0.22)", 0.5);
   if (s >= 2) {   // Silo
-    const [x, y] = P(-11.5, 3, 0);
+    const [x, y] = P(-12.5, 4.5, 0);
     C.fillStyle = "#b9ad96"; C.fillRect(x - 3.4, y - 16, 6.8, 16);
     C.fillStyle = "#8d836f"; C.fillRect(x + 0.8, y - 16, 2.6, 16);
     C.fillStyle = "#a8432e"; C.beginPath(); C.moveTo(x - 4, y - 16); C.quadraticCurveTo(x, y - 24, x + 4, y - 16); C.closePath(); C.fill();
     C.strokeStyle = "#6f654f"; C.lineWidth = 0.6; C.beginPath(); C.moveTo(x - 3.4, y - 10); C.lineTo(x + 3.4, y - 10); C.moveTo(x - 3.4, y - 5); C.lineTo(x + 3.4, y - 5); C.stroke();
+  }
+  if (s >= 2) {   // zweites Gebäude: Stall mit rotem Wänden und Pultdach, links hinten neben der Scheune
+    C.save(); C.translate(-3, -16);
+    halle({ a: 5.6, b: 4.2, sh: 3, wh: 5, rh: 3.8, ov: 1.1, wand: HOLZ_ROT, dach: DACH_B, tu: 1.5, tw: 1.6, th: 3.8, first: "#8a6a2c", tuerRahmen: "#e8d9b0" });
+    C.restore();
   }
   // Scheune hinten
   C.save(); C.translate(3, -2);
@@ -293,6 +350,12 @@ function hof(s) {
   for (let u = -7; u <= 7; u += 3.5) pf.push([u, 8, 0, u, 8, 3.4]);
   rl.push([-7, 8, 2.8, 7, 8, 2.8], [-7, 8, 1.3, 7, 8, 1.3]);
   sl(pf, "#4b3220", 1.2); sl(rl, "#8a6238", 0.9);
+  if (s >= 2) {   // zweiter, größerer Heuhaufen mit Heugabel und Fuhrwerk-Karren
+    const [x, y] = P(12.5, 1, 0);
+    C.fillStyle = "#d3b160"; C.beginPath(); C.moveTo(x - 6, y + 1); C.quadraticCurveTo(x - 5.4, y - 11, x, y - 12.5); C.quadraticCurveTo(x + 5.4, y - 11, x + 6, y + 1); C.closePath(); C.fill();
+    C.strokeStyle = "rgba(100,70,20,0.5)"; C.lineWidth = 0.5; C.stroke();
+    C.strokeStyle = "#6f4c2a"; C.lineWidth = 1; C.beginPath(); C.moveTo(x + 7, y + 1); C.lineTo(x + 5.6, y - 10); C.stroke();
+  }
   if (s >= 1) {   // Heuhaufen
     const [x, y] = P(8, -3, 0);
     C.fillStyle = "#d3b160"; C.beginPath(); C.moveTo(x - 5, y + 1); C.quadraticCurveTo(x - 4.4, y - 8, x, y - 9); C.quadraticCurveTo(x + 4.4, y - 8, x + 5, y + 1); C.closePath(); C.fill();
@@ -375,7 +438,14 @@ function steinmetz(s) {
   blk(4.5, 3.5, 3.4, 3, 2.6);
   box(-0.4, 2.1, 3, 4.2, 3.6, 6, { l: "#b0aca2", r: "#868279", t: "#c8c4b9" });
   if (s >= 1) blk(-5.5, 5, 3.6, 2.8, 2.4);
-  if (s >= 2) { blk(5.5, 6.8, 2.4, 2.2, 2); box(-4.8, 5.4, -2.2, 7.4, 2.4, 4.6, { l: "#b0aca2", r: "#868279", t: "#c8c4b9" }); }
+  if (s >= 2) {
+    const HELL = { l: "#b0aca2", r: "#868279", t: "#c8c4b9" };
+    blk(5.5, 6.8, 2.4, 2.2, 2); box(-4.8, 5.4, -2.2, 7.4, 2.4, 4.6, HELL);
+    // Steinlager vorn rechts: Pyramide aus gesägten Quadern + fertige Säule mit Goldkappe
+    blk(9, 6.5, 3.4, 2.6, 2.4); blk(12.6, 6.5, 3.4, 2.6, 2.4);
+    box(9.6, 6.8, 13, 9.1, 2.4, 4.6, HELL); box(13, 6.8, 15.6, 9.1, 2.4, 4.4, HELL);
+    box(11, 7.2, 13.6, 8.8, 4.6, 6.4, STEIN);
+  }
   // Kran rechts
   const mh = 21 + s * 3;
   C.strokeStyle = "rgba(30,18,8,0.7)"; C.lineWidth = 3.2; C.lineJoin = "round";
@@ -389,6 +459,12 @@ function steinmetz(s) {
   C.beginPath(); C.moveTo(-2, -mh + 1); C.lineTo(-2 + sw * 0.3, -mh + 7 + sw * 0.2); C.stroke();
   C.fillStyle = "#9a968d"; C.strokeStyle = LIN; C.lineWidth = 0.5;
   C.beginPath(); C.rect(-5 + sw * 0.3, -mh + 7, 6, 4); C.fill(); C.stroke();
+  if (s >= 2) {   // Obelisk: fertig behauenes Meisterstück mit goldener Spitze
+    box(3.2, 7.4, 6.8, 11, 0, 3.2, { l: "#b0aca2", r: "#868279", t: "#c8c4b9" });
+    box(4, 8.2, 6, 10.2, 3.2, 15, { l: "#c8c4b9", r: "#9a968d", t: "#d6d2c7" });
+    poly([[3.6, 10.6, 15], [6.4, 10.6, 15], [5, 9.2, 19.5]], GOLD);
+    poly([[6.4, 7.8, 15], [6.4, 10.6, 15], [5, 9.2, 19.5]], "#b08a2e");
+  }
   // Hammer/Meißel-Staub
   if (AKTIV && ANIM) { const ph = (T / 600) % 1; kreis(4 + ph * 4, -3 - ph * 6, 1 + ph * 2, `rgba(210,205,195,${(0.5 * (1 - ph)).toFixed(2)})`); }
   if (FAHNE) fahneXY(-9, -13 - s * 2 - 0, 9);
@@ -449,9 +525,14 @@ function mine(s) {
 
 // ---------- Lagerhaus ----------
 function lager(s) {
-  const a = [9.5, 11, 12.5][s], b = [5.6, 6.4, 7][s], sh = [0, 2, 3.5][s], wh = [5.5, 6.5, 7.5][s], rh = [3.6, 4.4, 5.2][s];
+  const a = [9.5, 11, 13.2][s], b = [5.6, 6.4, 7.4][s], sh = [0, 2, 3.5][s], wh = [5.5, 6.5, 8.4][s], rh = [3.6, 4.4, 6][s];
   C.save(); C.translate(0, -2);
   schatten(a, b);
+  if (s >= 2) {   // zweiter, kleinerer Speicher dahinter rechts (Giebel zum Betrachter)
+    C.save(); C.translate(12, -15);
+    halle({ a: 6, b: 4.6, sh: 3.5, wh: 7, rh: 4.6, ov: 1.3, wand: { l: "#a37a48", r: "#765330", t: "#b58650" }, dach: { l: "#7a5236", r: "#583a26" }, tu: 0, tw: 1.8, th: 4, first: GOLD });
+    C.restore();
+  }
   const h = halle({ a, b, sh, wh, rh, ov: 1.6, wand: { l: "#a37a48", r: "#765330", t: "#b58650" }, dach: s === 2 ? { l: "#7a5236", r: "#583a26" } : DACH_B, tu: -a * 0.2, tw: 3, th: 5.4, first: s === 2 ? GOLD : "#a98150" });
   // Torbalken (Andreaskreuz)
   const tu = -a * 0.2;
@@ -474,7 +555,12 @@ function lager(s) {
   fass(-12, 8); fass(-7, 10);
   kiste(11, 6, 0, 2, 3.4);
   if (s >= 1) { kiste(8.5, 7.6, 0, 1.7, 3); kiste(10.8, 6, 3.4, 1.5, 2.6); fass(15, 5); }
-  if (s >= 2) { fass(-16, 6); kiste(6.5, 9, 0, 1.6, 2.4); }
+  if (s >= 2) {
+    fass(-16, 6); kiste(6.5, 9, 0, 1.6, 2.4); fass(-9.5, 12); fass(-14.5, 11);
+    kiste(14, 9.5, 0, 1.7, 3); kiste(14, 9.5, 3, 1.4, 2.4); kiste(17, 7, 0, 1.6, 2.4);
+    // Kornsäcke
+    for (const [u, v] of [[0, 11], [2.6, 10.4], [1.2, 12.2]]) { const [x, y] = P(u, v, 0); C.fillStyle = "#d9c9a0"; C.strokeStyle = LIN; C.lineWidth = 0.5; C.beginPath(); C.ellipse(x, y - 2, 2.3, 2.6, 0, 0, 7); C.fill(); C.stroke(); C.fillStyle = "#8a6238"; C.fillRect(x - 1.3, y - 4.6, 2.6, 1); }
+  }
 }
 
 // ---------- Kriegerhalle ----------
@@ -573,30 +659,30 @@ function garbe(u, v) {
 }
 
 // kleine Windmühle: Turm + Spitzdach, vier Flügel drehen sich mit T (nur wenn AKTIV)
-function muehle(u, v, hoch) {
-  const w = 2.6;
+function muehle(u, v, hoch, gr = 1) {
+  const w = 2.6 * gr;
   box(u - w, v - w, u + w, v + w, 0, hoch, { l: "#d9cdae", r: "#a99c80", t: "#e8dcc0" });
   poly([[u - w, v + w, 0], [u + w * 0.2, v + w, 0], [u + w * 0.2, v + w, 3.4], [u - w, v + w, 3.4]], "#8a6238", null);
-  poly([[u - w - 0.8, v + w + 0.8, hoch], [u + w + 0.8, v + w + 0.8, hoch], [u, v, hoch + 6]], DACH_B.l);
-  poly([[u + w + 0.8, v - w - 0.8, hoch], [u + w + 0.8, v + w + 0.8, hoch], [u, v, hoch + 6]], DACH_B.r);
+  poly([[u - w - 0.8, v + w + 0.8, hoch], [u + w + 0.8, v + w + 0.8, hoch], [u, v, hoch + 6 * gr]], DACH_B.l);
+  poly([[u + w + 0.8, v - w - 0.8, hoch], [u + w + 0.8, v + w + 0.8, hoch], [u, v, hoch + 6 * gr]], DACH_B.r);
   const [hx, hy] = P(u + w * 0.3, v + w + 1, hoch - 1.2);
   const ang = AKTIV ? T / 650 : 0.5;
   C.save(); C.translate(hx, hy); C.rotate(ang);
   for (let i = 0; i < 4; i++) {
     C.rotate(Math.PI / 2);
-    C.strokeStyle = "#5a3f26"; C.lineWidth = 1.1; C.beginPath(); C.moveTo(0, 0); C.lineTo(0, -9); C.stroke();
+    C.strokeStyle = "#5a3f26"; C.lineWidth = 1.1; C.beginPath(); C.moveTo(0, 0); C.lineTo(0, -9 * gr); C.stroke();
     C.fillStyle = "#efe3c4"; C.strokeStyle = LIN; C.lineWidth = 0.45;
-    C.beginPath(); C.rect(0.3, -9, 2.6, 6); C.fill(); C.stroke();
+    C.beginPath(); C.rect(0.3, -9 * gr, 2.6 * gr, 6 * gr); C.fill(); C.stroke();
   }
   kreis(0, 0, 1.2, "#3a281a");
   C.restore();
 }
 
 function getreidefarm(s) {
-  const a = [8, 9.5, 11][s], b = [5.2, 6, 6.8][s], sh = [0, 1.2, 2][s], wh = [4.8, 5.4, 6][s], rh = [4.2, 5, 5.8][s];
+  const a = [8, 9.5, 12][s], b = [5.2, 6, 7][s], sh = [0, 1.2, 2][s], wh = [4.8, 5.4, 7][s], rh = [4.2, 5, 6.4][s];
   C.save(); C.translate(0, -2);
   schatten(a + 2, b + 2);
-  if (s >= 1) muehle(a * 0.9, -b - 8.5, s === 2 ? 11 : 9);
+  if (s >= 1) muehle(a * 0.9, -b - 8.5, s === 2 ? 14 : 9, s === 2 ? 1.3 : 1);
   const h = halle({ a, b, sh, wh, rh, ov: 1.7, kurve: 0.4, wand: { l: "#b08650", r: "#84603a", t: "#c79a5e" }, dach: STROH, tu: a * 0.1, tw: 2.7, th: 5, tuerRahmen: "#6f4c2a", first: "#efd98c" });
   // Scheunentor mit Kreuzbalken
   const tu = a * 0.1, z0 = sh;
@@ -609,7 +695,15 @@ function getreidefarm(s) {
   // Garbenstapel und Wagenrad am Wegesrand
   garbe(-a * 0.5, b + 5); garbe(-a * 0.5 + 3.2, b + 6); garbe(-a * 0.5 + 1.6, b + 4);
   if (s >= 1) { garbe(a * 0.8, b + 6); garbe(a * 0.8 + 3, b + 5); }
-  if (s >= 2) { garbe(a * 0.8 + 1.5, b + 7.6); garbe(-a * 0.5 + 4.8, b + 4.6); }
+  if (s >= 2) {
+    garbe(a * 0.8 + 1.5, b + 7.6); garbe(-a * 0.5 + 4.8, b + 4.6);
+    garbe(-a * 0.5 + 6.4, b + 5.8); garbe(-a * 0.5 + 8, b + 4.4); garbe(a * 0.8 + 4.6, b + 6.6); garbe(a * 0.8 + 6.2, b + 5.2);
+    // Erntewagen mit Garben
+    const [wx, wy] = P(-a * 0.5 - 6, b + 5, 0);
+    C.fillStyle = "#8a6238"; C.strokeStyle = LIN; C.lineWidth = 0.5; C.fillRect(wx - 5, wy - 4.6, 10, 2.8); C.strokeRect(wx - 5, wy - 4.6, 10, 2.8);
+    C.fillStyle = "#dcbc5c"; C.beginPath(); C.moveTo(wx - 4.4, wy - 4.6); C.quadraticCurveTo(wx, wy - 11, wx + 4.4, wy - 4.6); C.closePath(); C.fill(); C.stroke();
+    kreis(wx - 3, wy - 1.2, 1.8, "#5a3f26"); kreis(wx + 3, wy - 1.2, 1.8, "#5a3f26");
+  }
 }
 
 // ---------- Wachturm ----------
@@ -1050,8 +1144,11 @@ const PLATTE = {
   langhaus: [15, 8.5, 1], haus: [10, 8.5, 1], holzfaeller: [11, 9, 1], jaeger: [11, 8.5, 1], hof: [12.5, 9.5, 1],
   lager: [15, 10, 1], kriegerhalle: [14, 10, 1], getreidefarm: [13, 9, 1], schmiede: [12, 9.5, 1], steinmetz: [14, 9, 0],
 };
+// Höchste Stufe der 3-stufigen Typen: größere Platte, damit die Anbauten darauf Platz haben
+const PLATTE_VOLL = { langhaus: [17.5, 10.5, 1], haus: [14, 9.5, 1], holzfaeller: [15, 10.5, 1], hof: [16.5, 10.5, 1], lager: [17.5, 10.5, 1], getreidefarm: [16.5, 10.5, 1], steinmetz: [16.5, 10.5, 0] };
+const plattenMass = (typ, s) => (((MAXSTUFE[typ] || 3) === 3 && s >= 2 && PLATTE_VOLL[typ]) || PLATTE[typ]);
 function platte(typ, s) {
-  const pl = PLATTE[typ], max = MAXSTUFE[typ] || 3;
+  const pl = plattenMass(typ, s), max = MAXSTUFE[typ] || 3;
   if (!pl || s < 1) return 0;
   const voll = s >= max - 1;                 // höchste Stufe
   const h = voll ? 2.2 : 1.3;
@@ -1068,7 +1165,7 @@ function platte(typ, s) {
 
 // Eckpfeiler mit Kappe vorn (nach dem Gebäude gezeichnet, damit sie davor stehen)
 function pfeiler(typ, s) {
-  const pl = PLATTE[typ], max = MAXSTUFE[typ] || 3;
+  const pl = plattenMass(typ, s), max = MAXSTUFE[typ] || 3;
   if (!pl || s < max - 1 || s < 1) return;
   const [pa, pb] = pl, h = 2.2;
   const kappe = CLAN ? { l: "#c8503c", r: "#7e2a20", t: "#e07a62" } : { l: GOLD, r: "#b08a2e", t: "#f4d27a" };

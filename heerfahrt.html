@@ -126,6 +126,7 @@
   .toast{padding:8px 13px;border-radius:10px;font-size:13.5px;font-weight:800;color:var(--text);
     background:rgba(20,15,11,.92);border:2px solid var(--gold);box-shadow:0 4px 14px rgba(0,0,0,.5);animation:toast 2.8s forwards}
   .toast.warn{border-color:var(--rot);color:#ffd9d2}
+  .toast.ort{pointer-events:auto;cursor:pointer;text-align:left;font-family:inherit} .toast.ort::after{content:" ➜";opacity:.7} .toast.ort:active{filter:brightness(1.25)}
   @keyframes toast{0%{opacity:0;transform:translateY(-6px)}8%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
   @media (max-width:599px){
     .toasts{gap:4px}
