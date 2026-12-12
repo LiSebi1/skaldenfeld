@@ -4,6 +4,19 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.19 — 12.12.2026
+Arbeitsteilung in der Schmelze.
+
+### Hinzugefügt
+- Schmelze mit 2 Arbeitern (Bronze): einer holt nur Kupfer, wirft es in den Ofen und nimmt den Bronzebarren heraus, der andere holt nur Zinn. Ein Arbeiter allein macht weiter alles nacheinander (Zinn, Kupfer, Barren). Eisen (nur ein Erz) unverändert.
+
+### Bugs
+- keine
+
+### Getestet
+- Alle 227 Tests grün (`node tests/lauf.js`), davon 1 neuer; Gegenprobe: mit dem alten Ablauf rot (beide trugen alles).
+- Browser (Playwright): Desktop Chromium und iPad (WebKit), Mission 2 mit Schmelze und 2 Arbeitern, 30 s beobachtet – Arbeiter 1 trug nur Kupfererz und Bronze, Arbeiter 2 nur Zinnerz; keine Seitenfehler.
+
 ## 0.7.18 — 12.12.2026
 Kupfer- und Zinnerz dezenter („Fels mit Adern“).
 

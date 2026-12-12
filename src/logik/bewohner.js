@@ -755,7 +755,13 @@ function schmelzer(W, karte, z, f, ort) {
   const zutaten = ware === "eisen" ? ["eisenerz"] : ["zinnerz", "kupfererz"];
   const mx = ort.p.x + 0.5, my = ort.p.y + 0.5;
   // mehrere Schmelzer stehen leicht versetzt
-  const i = Math.max(0, W.figuren.filter((q) => q.job?.key === f.job.key).indexOf(f)), ver = [[0, 0], [0.18, -0.12], [-0.14, 0.16]][i % 3];
+  const kollegen = W.figuren.filter((q) => q.job?.key === f.job.key);
+  const i = Math.max(0, kollegen.indexOf(f)), ver = [[0, 0], [0.18, -0.12], [-0.14, 0.16]][i % 3];
+  // Bronze mit 2 (oder mehr) Schmelzern: Arbeitsteilung – der eine holt Kupfer (und nimmt den Barren heraus),
+  // der andere holt Zinn. Allein macht einer alles nacheinander (Zinn, Kupfer, Barren). Eisen: nur ein Erz.
+  const geteilt = ware !== "eisen" && kollegen.length >= 2;
+  const meine = geteilt ? [i % 2 === 0 ? "kupfererz" : "zinnerz"] : zutaten;
+  const nimmtBarren = !geteilt || i % 2 === 0;
   const stelle = (name) => { const s = SCHMELZE_STELLEN[name].stand, p = { x: mx + s[0] + ver[0], y: my + s[1] + ver[1] }; return istEigen(W, karte, p.x, p.y) ? p : ort.tuer; };
   const blick = (name) => { const b = SCHMELZE_STELLEN[name].blick || SCHMELZE_STELLEN[name].stand; schaueZu(f, mx + b[0] * (SCHMELZE_STELLEN[name].blick ? 1 : 0.6), my + b[1] * (SCHMELZE_STELLEN[name].blick ? 1 : 0.6)); };
   f.werkzeug = null;
@@ -767,8 +773,12 @@ function schmelzer(W, karte, z, f, ort) {
     };
   };
   const holen = (k) => {
-    if (k >= zutaten.length) return fertig();
-    const erz = zutaten[k];
+    if (k >= meine.length) {
+      if (nimmtBarren) return fertig();
+      f.zustand = "tut"; f.pose = "stehen"; blick("ofen"); f.timer = 2.5; f.dann = () => { f.zustand = "frei"; };   // schaut kurz zu, dann das nächste Zinn
+      return;
+    }
+    const erz = meine[k];
     geheZu(W, karte, f, stelle(erz), () => {
       blick(erz); f.zustand = "tut"; f.pose = "knien"; f.timer = 0.9;   // bücken und aufheben
       f.dann = () => {

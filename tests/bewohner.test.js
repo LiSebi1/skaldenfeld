@@ -677,6 +677,23 @@ test("Holzfäller ohne stehenden Baum pflanzen Setzlinge (statt am Hackklotz fes
   wahr(Math.max(...xs) - Math.min(...xs) + Math.max(...ys) - Math.min(...ys) > 1.5, "der Holzfäller läuft herum");
 });
 
+test("Schmelze mit 2 Arbeitern: einer holt nur Kupfer (und nimmt den Barren), der andere nur Zinn", () => {
+  const { z, W } = start();
+  z.siedler = 6; z.lager.kupfererz = 40; z.lager.zinnerz = 40;
+  z.bebaut.espenwald[1] = { typ: "schmelze", stufe: 1, bau: null, arbeiter: 2 };
+  const traegt = new Map();
+  for (let i = 0; i < 1200; i++) {
+    lauf(z, W, 0.1);
+    for (const f of W.figuren.filter((q) => q.job?.art === "schmelze")) {
+      if (!traegt.has(f.id)) traegt.set(f.id, new Set());
+      if (f.traegt) traegt.get(f.id).add(f.traegt);
+    }
+  }
+  const listen = [...traegt.values()].map((s) => [...s].sort().join("+")).sort();
+  gleich(listen.length, 2, "zwei Schmelzer");
+  gleich(listen, ["bronze+kupfererz", "zinnerz"], "Aufteilung");
+});
+
 test("Schmelze: Zinn holen → in den Ofen, Kupfer holen → in den Ofen, Bronzebarren heraus und ablegen (kein Hauen)", () => {
   const { z, W } = start();
   z.siedler = 4; z.lager.kupfererz = 30; z.lager.zinnerz = 30;
