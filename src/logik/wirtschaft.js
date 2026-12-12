@@ -355,6 +355,11 @@ export function setzeArbeiter(z, D, gid, nr, anzahl) {
   const cap = g.stufe >= 1 ? stufeDef(D, g.typ, g.stufe)?.arbeiter || 0 : 0;
   const moeglich = (g.arbeiter || 0) + freieSiedler(z);
   g.arbeiter = Math.max(0, Math.min(cap, moeglich, Math.floor(anzahl)));
+  if (g.erze) {   // Mine: Aufteilung auf die Erze schrumpft mit (zuletzt Zugeteilte zuerst)
+    let rest = g.arbeiter;
+    for (const k of Object.keys(g.erze)) { g.erze[k] = Math.min(g.erze[k], rest); rest -= g.erze[k]; if (!g.erze[k]) delete g.erze[k]; }
+    if (!Object.keys(g.erze).length) delete g.erze;
+  }
   return g.arbeiter;
 }
 
@@ -406,6 +411,42 @@ function sollProMin(karte, z, D, gid, g) {
   return { quelle: q.id, ertrag, menge: n * s.rate * hunger * bonusFaktor(karte, gid, ertrag) * (1 + (g.lage || 0)), erschoepft: false };
 }
 
+// Mine mit Aufteilung (g.erze = { kupfererz: 1, zinnerz: 1 }): jeder zugeteilte Arbeiter fördert SEIN Erz; wer nicht
+// zugeteilt ist, arbeitet wie bisher automatisch (das Erz, von dem am wenigsten im Lager liegt). Ohne Aufteilung: wie bisher.
+// Liefert die Förder-Teile [{ quelle, ertrag, menge, erschoepft }] (Menge je Minute).
+function foerderTeile(karte, z, D, gid, g) {
+  const p = sollProMin(karte, z, D, gid, g);
+  if (!p) return [];
+  const d = gebaeudeDef(D, g.typ);
+  if (!g.erze || !(d.rohstoff?.length > 1) || p.quelle == null) return [p];
+  const n = arbeiterDa(g), s = stufeDef(D, g.typ, g.stufe);
+  const teile = [];
+  let fest = 0;
+  for (const id of d.rohstoff) {
+    const k = Math.min(Math.max(0, g.erze[id] | 0), n - fest);
+    if (k <= 0 || z.vorrat[gid]?.[id] == null) continue;
+    fest += k;
+    const ertrag = d.ertrag?.[id] || id, hunger = (z.hunger ? D.regeln.hunger_faktor : 1) * winterFaktor(z, D, ertrag);
+    const rest = z.vorrat[gid][id];
+    teile.push(rest > 1e-9 ? { quelle: id, ertrag, menge: k * s.rate * hunger * bonusFaktor(karte, gid, ertrag) * (1 + (g.lage || 0)), erschoepft: false, fest: k }
+      : { quelle: id, ertrag, menge: 0, erschoepft: true, fest: k });
+  }
+  if (fest < n && !p.erschoepft) teile.push({ ...p, menge: (p.menge * (n - fest)) / n, auto: n - fest });
+  return teile;
+}
+// Aufteilung der Mine setzen: anzahl Arbeiter auf dieses Erz (zusammen höchstens so viele, wie Arbeiter da sind)
+export function setzeErze(z, D, gid, nr, id, anzahl) {
+  const g = z.bebaut[gid]?.[nr], d = g && gebaeudeDef(D, g.typ);
+  if (!g || !(d?.rohstoff?.length > 1) || !d.rohstoff.includes(id)) return null;
+  const e = { ...(g.erze || {}) };
+  const andere = Object.entries(e).filter(([k]) => k !== id).reduce((s, [, v]) => s + (v | 0), 0);
+  e[id] = Math.max(0, Math.min((g.arbeiter || 0) - andere, Math.floor(anzahl)));
+  if (!e[id]) delete e[id];
+  g.erze = Object.keys(e).length ? e : undefined;
+  if (!g.erze) delete g.erze;
+  return g.erze || {};
+}
+
 // Kämpfer der Armee (ohne Jarl) zählen zur Bevölkerung und essen mit (siehe armee.js; hier ohne Import,
 // damit es keinen Ring-Import gibt)
 export function kaempfer(z) { let n = 0; for (const u of z.armee?.einheiten || []) if (u.seite === "spieler" && u.typ !== "jarl" && u.typ !== "turm" && u.typ !== "turm2" && u.rolle !== "landwehr") n++; return n; }
@@ -428,6 +469,12 @@ export function verbrauchProMin(z, D) { return bevoelkerung(z) * D.regeln.nahrun
 export function bilanzProMinute(karte, z, D) {
   const b = {};
   for (const { gid, g } of alleGebaeude(z)) {
+    if (g.erze) {   // Mine mit fester Aufteilung: jedes Erz für sich
+      for (const t of foerderTeile(karte, z, D, gid, g)) if (!t.erschoepft && !lagerVoll(z, D, t.ertrag) && !t.auto) b[t.ertrag] = (b[t.ertrag] || 0) + t.menge;
+      const auto = foerderTeile(karte, z, D, gid, g).find((t) => t.auto);
+      if (auto && !lagerVoll(z, D, auto.ertrag)) b[auto.ertrag] = (b[auto.ertrag] || 0) + auto.menge;
+      continue;
+    }
     const p = sollProMin(karte, z, D, gid, g);
     if (!p || p.erschoepft) continue;
     if (lagerVoll(z, D, p.ertrag)) continue;
@@ -487,8 +534,7 @@ function schritt(karte, z, D, s, opts) {
   // 2) Hunger
   z.hunger = (z.lager.nahrung || 0) <= 1e-9;
   // 3) Produktion
-  for (const { gid, g } of alleGebaeude(z)) {
-    const p = sollProMin(karte, z, D, gid, g);
+  for (const { gid, g } of alleGebaeude(z)) for (const p of foerderTeile(karte, z, D, gid, g)) {
     if (!p || p.erschoepft) continue;
     let m = (p.menge / 60) * s;
     if (p.quelle == null) {   // Umgebung (Felder/Wasser): nur Lagergrenze
@@ -557,6 +603,11 @@ export function gebaeudeInfo(karte, z, D, gid, nr, namen, opts) {
     arbeiter: g.arbeiter || 0, arbeiterMax: s?.arbeiter || 0,
     wohnplaetze: s?.wohnplaetze || 0, lager: s?.lager || 0,
     produktion: p ? { ertrag: p.ertrag, quelle: p.quelle, proMin: runde(p.menge), erschoepft: p.erschoepft, rest: p.quelle == null ? null : Math.floor(z.vorrat[gid][p.quelle] || 0) } : null,
+    // Mine: Erze im Gebiet und die Aufteilung der Arbeiter darauf (erze: { id: Anzahl }, Rest = automatisch)
+    erzWahl: gebaeudeDef(D, g.typ)?.rohstoff?.length > 1 ? {
+      erze: gebaeudeDef(D, g.typ).rohstoff.filter((id) => z.vorrat[gid]?.[id] != null).map((id) => ({ id, rest: Math.floor(z.vorrat[gid][id] || 0), arbeiter: g.erze?.[id] || 0 })),
+      teile: foerderTeile(karte, z, D, gid, g).map((t) => ({ ertrag: t.ertrag, proMin: runde(t.menge), erschoepft: t.erschoepft, auto: t.auto || 0, fest: t.fest || 0 })),
+    } : null,
     rohstoff: d.rohstoff || null,
     lageBonus: g.lage || 0,
     abriss: g.abriss ? {

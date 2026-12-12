@@ -4,7 +4,7 @@ import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte } from "../src/logik/gebietskarte.js";
 import {
   neueWirtschaft, takt, schmelzeStatus, kannSchmieden, schmieden, ausruestungsStufe, abreissen,
-  bilanzProMinute, bauOptionen, speichern, laden, gebaeudeInfo, lagerKapazitaet,
+  bilanzProMinute, bauOptionen, speichern, laden, gebaeudeInfo, lagerKapazitaet, setzeErze, setzeArbeiter,
 } from "../src/logik/wirtschaft.js";
 import { armeeAnlegen, armeeTakt, wirksameWerte, einheitErzeugen, ausbilden } from "../src/logik/armee.js";
 import { neueBewohner, bewohnerTakt } from "../src/logik/bewohner.js";
@@ -229,4 +229,26 @@ test("Alter Spielstand ohne Ausrüstung/Schmelze läuft weiter (Stufe 0, Schmelz
   // mit Ausrüstung gespeichert → bleibt nach dem Laden erhalten
   alt.armee.ausruestung = 2;
   gleich(ausruestungsStufe(laden(speichern(alt), K)), 2);
+});
+
+test("Mine: Arbeiter auf Erze verteilen – 2 Kupfer, 1 Kupfer + 1 Zinn, 2 Zinn; Rest automatisch; Abzug kürzt die Aufteilung", () => {
+  const z = mit("lager", 1, 0, {});
+  z.besitz.kupferhang = "spieler"; z.siedler = 6;
+  z.bebaut.kupferhang[0] = { typ: "mine", stufe: 1, arbeiter: 2, bezahlt: {}, bau: null, lage: 0 };
+  const foerdern = () => { const k0 = z.lager.kupfererz || 0, n0 = z.lager.zinnerz || 0; for (let i = 0; i < 60; i++) takt(K, z, D, 1); return [Math.round((z.lager.kupfererz || 0) - k0), Math.round((z.lager.zinnerz || 0) - n0)]; };
+  const leeren = () => { z.lager.kupfererz = 0; z.lager.zinnerz = 0; };
+  gleich(setzeErze(z, D, "kupferhang", 0, "kupfererz", 2), { kupfererz: 2 });
+  leeren(); const a = foerdern(); wahr(a[0] > 0 && a[1] === 0, "2 Kupfer: nur Kupfer " + a);
+  setzeErze(z, D, "kupferhang", 0, "kupfererz", 1); setzeErze(z, D, "kupferhang", 0, "zinnerz", 1);
+  leeren(); const b = foerdern(); wahr(b[0] > 0 && b[0] === b[1], "1 + 1: gleich viel " + b);
+  setzeErze(z, D, "kupferhang", 0, "kupfererz", 0); setzeErze(z, D, "kupferhang", 0, "zinnerz", 2);
+  leeren(); const c = foerdern(); wahr(c[0] === 0 && c[1] > 0, "2 Zinn: nur Zinn " + c);
+  gleich(setzeErze(z, D, "kupferhang", 0, "kupfererz", 1), { zinnerz: 2 }, "nicht mehr zuteilen als Arbeiter da sind");
+  const info = gebaeudeInfo(K, z, D, "kupferhang", 0, T);
+  gleich(info.erzWahl.erze.map((e) => [e.id, e.arbeiter]), [["kupfererz", 0], ["zinnerz", 2]]);
+  setzeArbeiter(z, D, "kupferhang", 0, 1);
+  gleich(z.bebaut.kupferhang[0].erze, { zinnerz: 1 }, "1 Arbeiter weniger → Aufteilung schrumpft");
+  setzeErze(z, D, "kupferhang", 0, "zinnerz", 0);
+  wahr(!("erze" in z.bebaut.kupferhang[0]), "ohne Zuteilung: wieder automatisch");
+  leeren(); const d = foerdern(); wahr(d[0] + d[1] > 0, "automatisch fördert weiter " + d);
 });

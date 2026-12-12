@@ -721,6 +721,21 @@ async function start() {
           el("span", { class: "zahl" }, i.arbeiter + "/" + i.arbeiterMax),
           el("button", { type: "button", "aria-label": "Ein Arbeiter mehr", disabled: i.arbeiter >= i.arbeiterMax || frei <= 0, onclick: () => { W.setzeArbeiter(zustand, D, g.id, p.nr, i.arbeiter + 1); nachAktion(); } }, "+")),
         el("div", { class: "dim kl" }, frei > 0 ? frei + " freie Siedler" : "Keine freien Siedler")));
+      // Mine: Arbeiter auf die Erze verteilen (z. B. 1 Kupfer + 1 Zinn, 2 Kupfer, 2 Zinn); nicht Zugeteilte arbeiten automatisch
+      const ew = i.erzWahl;
+      if (ew && ew.erze.length > 1 && i.stufe >= 1) {
+        const zugeteilt = ew.erze.reduce((n, e) => n + e.arbeiter, 0), auto = Math.max(0, i.arbeiter - zugeteilt);
+        const proMin = (id) => ew.teile.filter((t) => t.ertrag === id && t.fest).reduce((n, t) => n + t.proMin, 0);
+        teile.push(abschnitt("Abbau verteilen",
+          ...ew.erze.map((e) => el("div", { class: "zeile erzwahl" },
+            el("span", {}, res(e.id).icon + " " + res(e.id).name, el("span", { class: "dim kl" }, e.rest > 0 ? " · noch " + zahl(e.rest) : " · erschöpft")),
+            el("div", { class: "arb" },
+              el("button", { type: "button", "aria-label": "Ein Arbeiter weniger auf " + res(e.id).name, disabled: e.arbeiter <= 0, onclick: () => { W.setzeErze(zustand, D, g.id, p.nr, e.id, e.arbeiter - 1); nachAktion(); } }, "−"),
+              el("span", { class: "zahl" }, String(e.arbeiter)),
+              el("button", { type: "button", "aria-label": "Ein Arbeiter mehr auf " + res(e.id).name, disabled: auto <= 0 || e.rest <= 0, onclick: () => { W.setzeErze(zustand, D, g.id, p.nr, e.id, e.arbeiter + 1); nachAktion(); } }, "+")),
+            e.arbeiter && proMin(e.id) > 0 ? dyn("b", { class: "kl" }, "+" + eine(proMin(e.id)) + "/min") : el("span", {}))),
+          el("div", { class: "dim kl" }, auto > 0 ? (zugeteilt ? auto + " Arbeiter ohne Zuteilung: " : "") + "fördern automatisch das Erz, von dem am wenigsten im Lager liegt." : "Alle Arbeiter sind fest zugeteilt.")));
+      }
     }
     if ((gb.typ === "langhaus" || gb.typ === "haus") && gb.stufe >= 1 && !i.abriss) teile.push(buergerAbschnitt());
     if (gb.typ === "kriegerhalle" && gb.stufe >= 1 && !i.abriss) teile.push(...hallenAbschnitte(g, p, gb));
@@ -757,9 +772,15 @@ async function start() {
         zeilen.push(i.lageBonus > 0
           ? el("div", { class: "kl", style: "color:var(--gold)" }, "Standort: +" + Math.round(i.lageBonus * 100) + " % Ertrag")
           : el("div", { class: "kl dim" }, "Standort: kein Bonus"));
-        zeilen.push(el("div", { class: "zeile" }, el("span", {}, res(pr.ertrag).icon + " " + res(pr.ertrag).name),
-          dyn("b", {}, "+" + eine(pr.proMin) + "/min")));
-        zeilen.push(el("div", { class: "zeile" }, el("span", {}, "Restvorrat im Gebiet"), dyn("b", {}, zahl(pr.rest) + " " + res(pr.quelle).name)));
+        if (gb.erze && i.erzWahl) {   // Mine mit Aufteilung: jedes Erz für sich (automatischer Rest: wechselnd)
+          const je = {};
+          for (const t of i.erzWahl.teile) if (!t.erschoepft) je[t.ertrag] = (je[t.ertrag] || 0) + t.proMin;
+          for (const [w, n] of Object.entries(je)) zeilen.push(el("div", { class: "zeile" }, el("span", {}, res(w).icon + " " + res(w).name), dyn("b", {}, "+" + eine(n) + "/min")));
+        } else {
+          zeilen.push(el("div", { class: "zeile" }, el("span", {}, res(pr.ertrag).icon + " " + res(pr.ertrag).name),
+            dyn("b", {}, "+" + eine(pr.proMin) + "/min")));
+          zeilen.push(el("div", { class: "zeile" }, el("span", {}, "Restvorrat im Gebiet"), dyn("b", {}, zahl(pr.rest) + " " + res(pr.quelle).name)));
+        }
         if (W.lagerVoll(zustand, D, pr.ertrag)) zeilen.push(el("div", { class: "warn kl" }, "Lager für " + res(pr.ertrag).name + " voll – Produktion ruht."));
         if (zustand.hunger) zeilen.push(el("div", { class: "warn kl" }, "Hunger: nur halbe Leistung."));
       } else if (pr && pr.erschoepft) {

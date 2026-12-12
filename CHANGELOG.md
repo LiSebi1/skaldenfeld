@@ -4,6 +4,20 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.6 — 12.12.2026
+Mine: Du bestimmst, wer Kupfer und wer Zinn abbaut.
+
+### Hinzugefügt
+- Minenfenster, Abschnitt „Abbau verteilen“: je Erz im Gebiet (z. B. Kupfer, Zinn) mit −/+ festlegen, wie viele Arbeiter es abbauen – 1 Kupfer + 1 Zinn, 2 Kupfer, 2 Zinn usw.; je Erz die Förderung pro Minute. Wer nicht zugeteilt ist, fördert wie bisher automatisch das Erz, von dem am wenigsten im Lager liegt. Ohne Aufteilung (und in alten Spielständen) bleibt alles wie bisher.
+- Zieht man Arbeiter aus der Mine ab, schrumpft die Aufteilung mit. Die sichtbaren Bergleute gehen zu einem Brocken ihres Erzes. „Produktion“ zeigt bei Aufteilung jedes Erz einzeln.
+
+### Bugs
+- keine
+
+### Getestet
+- Alle 200 Tests grün (`node tests/lauf.js`), neu: „Mine: Arbeiter auf Erze verteilen …“ (2 Kupfer → nur Kupfer, 1 + 1 → gleich viel, 2 Zinn → nur Zinn, nicht mehr als Arbeiter, Abzug kürzt, ohne Aufteilung automatisch).
+- Browser (Playwright): Desktop Chromium und iPhone 13 (WebKit) – per −/+ 1 Kupfer + 1 Zinn eingestellt (je +3/min), Bergleute arbeiten am Kupfer- bzw. Zinnbrocken; „2 Zinn“ zeigt Zinnerz +6/min; keine Seitenfehler.
+
 ## 0.7.5 — 12.12.2026
 Meldungen antippen bringt dich zum Ort; Gebäude auf Stufe 3 sehen sichtbar ausgebaut aus.
 

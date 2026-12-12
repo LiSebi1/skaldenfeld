@@ -751,10 +751,17 @@ function jaeger(W, karte, f, ort) {
 // Steinmetz/Bergmann: zum Brocken, der gerade abgebaut wird (der nächste zur Hütte), hacken, Last heimtragen.
 // Der Brocken schrumpft dabei über den Vorrat der Wirtschaft (siehe vorkommen.js).
 function brockenHacken(W, karte, z, f, ort) {
-  const gid = f.job.key.split("/")[0];
-  const ids = f.job.art === "mine" ? ["kupfererz", "zinnerz", "eisenerz", "gluterz"] : ["stein"];
+  const [gid, nrText] = f.job.key.split("/");
+  let ids = f.job.art === "mine" ? ["kupfererz", "zinnerz", "eisenerz", "gluterz"] : ["stein"];
   // jeder Arbeiter an SEINEM Brocken (nur wenn weniger Brocken als Arbeiter übrig sind, teilen sie sich einen)
-  const kollegen = W.figuren.filter((q) => q.job?.key === f.job.key);
+  let kollegen = W.figuren.filter((q) => q.job?.key === f.job.key);
+  // Mine mit Aufteilung (g.erze): der 1. Bergmann aufs erste zugeteilte Erz usw.; Nicht-Zugeteilte wie bisher
+  const erze = !W.clan && f.job.art === "mine" ? z.bebaut[gid]?.[Number(nrText)]?.erze : null;
+  if (erze) {
+    const liste = Object.entries(erze).flatMap(([id, n]) => Array(n | 0).fill(id));
+    const i = kollegen.indexOf(f);
+    if (i >= 0 && i < liste.length) { ids = [liste[i]]; kollegen = kollegen.filter((q, k) => k < liste.length && liste[k] === liste[i]); }
+  }
   // Rabenclan: baut nicht über deine Wirtschaft ab – seine Leute hacken an den Brocken, die seiner Hütte am nächsten liegen
   const akt = W.clan ? rabenBrocken(karte, z, gid, ids, ort.p, kollegen.length) : aktiveBrocken(karte, z, gid, ids);
   const b = akt.length ? akt[Math.max(0, kollegen.indexOf(f)) % akt.length] : null;
