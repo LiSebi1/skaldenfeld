@@ -27,6 +27,7 @@ export const REH_TEMPO = 1.5;
 export const RADIUS_HOLZ = 4;       // Arbeitsumkreis Holzfäller (Kacheln)
 export const RADIUS_JAGD = 5;
 export const BAEUME_MIN = 6;        // so viele Bäume wachsen mindestens um eine Holzfällerhütte
+export const BAEUME_PFLANZ_MAX = 14; // bis zu so vielen Bäumen pflanzen Holzfäller nach, wenn gerade keiner steht
 export const TIERE_JE_HUETTE = 6;          // Wild je Jagdhütte – genug, dass alle Jäger zu tun haben
 export const REHE_JE_HUETTE = TIERE_JE_HUETTE;   // alter Name
 // Wildarten: Anteil beim Nachwachsen und Lauftempo (Kacheln/s)
@@ -706,7 +707,24 @@ function holzfaeller(W, karte, f, ort) {
     const d = (b.x + 0.5 - cx) ** 2 + (b.y + 0.5 - cy) ** 2;
     if (d <= (RADIUS_HOLZ + 0.5) ** 2 && d < bd) { bd = d; best = k; }
   }
-  if (!best) return amOrt(W, karte, f, ort.tuer, () => warte(f, 5, "hacken", ort.p));   // Holz am Hackklotz spalten
+  if (!best) {
+    // Kein fällbarer Baum (alle gefällt, wachsen nach): neuen Setzling pflanzen statt am Hackklotz zu stehen –
+    // so bleibt der Holzfäller in Bewegung und der Wald wächst wieder (Spieler und Rabenclan)
+    const imUmkreis = [...W.baeume.values()].filter((q) => (q.x + 0.5 - cx) ** 2 + (q.y + 0.5 - cy) ** 2 <= (RADIUS_HOLZ + 0.5) ** 2).length;
+    const k = imUmkreis < BAEUME_PFLANZ_MAX
+      ? zufallsKachel(W, karte, cx, cy, 1.6, RADIUS_HOLZ, (x, y) => !W.lichtung.has(schluessel(x, y)) && !W.baeume.has(schluessel(x, y)))
+      : null;
+    if (!k) return amOrt(W, karte, f, ort.tuer, () => warte(f, 5, "hacken", ort.p));   // nichts zu pflanzen: Holz am Hackklotz spalten
+    const x = Math.floor(k.x), y = Math.floor(k.y);
+    f.werkzeug = null;
+    return geheZu(W, karte, f, { x: x + 0.5, y: y + 1.05 }, () => {
+      f.zustand = "tut"; f.pose = "melken"; schaueZu(f, x + 0.5, y + 0.5); f.timer = 3.5;   // hinknien und einsetzen
+      f.dann = () => {
+        if (!W.baeume.has(schluessel(x, y))) { W.baeume.set(schluessel(x, y), { x, y, art: zufall(W) < 0.5 ? "baum" : "tanne", zustand: "keim", p: 0, t: 1, deko: false, reserviert: 0 }); W.dynVersion++; }
+        f.zustand = "frei";
+      };
+    });
+  }
   const b = W.baeume.get(best); b.reserviert = f.id; f.ziel = { baum: best };
   // neben den Baum stellen
   const stand = sucheKachel(W, karte, b.x + 0.5, b.y + 0.5, 1.5, (x, y) => !(x === b.x && y === b.y)) || { x: b.x + 0.5, y: b.y + 1.2 };

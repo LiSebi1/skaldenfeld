@@ -529,3 +529,14 @@ test("Grenzfrieden auch Schulter an Schulter: Wächter und dein Krieger direkt a
   for (let t = 0; t < 20; t += 0.1) ev.push(...armeeTakt(K, z, D, E, T, 0.1));
   gleich(ev.filter((e) => e.art === "treffer").length, 0, "nebeneinander an der Grenze, aber kein Kampf");
 });
+
+test("Ausgeglichen: Rabenkrieger wie dein Axtkrieger, Hrafnkel wie dein Jarl; alte Spielstände werden auf die neuen LP gekappt", () => {
+  const e = (t) => E.einheiten[t];
+  gleich([e("gegner_krieger").lp, e("gegner_krieger").angriff, e("gegner_krieger").ruestung], [e("krieger").lp, e("krieger").angriff, e("krieger").ruestung]);
+  gleich([e("gegner_jarl").lp, e("gegner_jarl").angriff, e("gegner_jarl").ruestung], [e("jarl").lp, e("jarl").angriff, e("jarl").ruestung]);
+  const z = start();
+  const alt = JSON.parse(JSON.stringify(z));
+  for (const u of alt.armee.einheiten) if (u.typ === "gegner_krieger") u.lp = 95;
+  armeeAnlegen(K, alt, E, T);
+  wahr(alt.armee.einheiten.filter((u) => u.typ === "gegner_krieger").every((u) => u.lp === e("gegner_krieger").lp), "gekappt");
+});

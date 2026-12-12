@@ -662,3 +662,17 @@ test("Neuladen: Siedler, Tiere und Bäume machen dort weiter, wo sie waren (niem
   wahr(posen.has("melken") || posen.has("scheren"), "Bauern arbeiten danach weiter: " + [...posen]);
   gleich(bewohnerLaden(neueBewohner(K, T, 7), K, null), false, "ohne Daten: wie bisher");
 });
+
+test("Holzfäller ohne stehenden Baum pflanzen Setzlinge (statt am Hackklotz festzustehen)", () => {
+  const { z, W } = start();
+  z.siedler = 4; z.lager.holz = 0;
+  z.bebaut.espenwald[1] = { typ: "holzfaeller", stufe: 1, bau: null, arbeiter: 1 };
+  lauf(z, W, 2);
+  for (const b of W.baeume.values()) { b.zustand = "stumpf"; b.t = 999; }   // alles gefällt, wächst lange nicht nach
+  const vorher = W.baeume.size;
+  const orte = [];
+  for (let i = 0; i < 400; i++) { lauf(z, W, 0.1); const f = W.figuren.find((q) => q.job?.art === "holzfaeller"); if (f) orte.push([f.x, f.y]); }
+  wahr(W.baeume.size > vorher, "Setzlinge gepflanzt: " + vorher + " → " + W.baeume.size);
+  const xs = orte.map((o) => o[0]), ys = orte.map((o) => o[1]);
+  wahr(Math.max(...xs) - Math.min(...xs) + Math.max(...ys) - Math.min(...ys) > 1.5, "der Holzfäller läuft herum");
+});

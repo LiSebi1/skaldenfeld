@@ -107,7 +107,13 @@ export function einheitErzeugen(z, E, typ, pos, extra) { return neueEinheit(z.ar
 // Clan der Start-Verteidiger: Rabenkrieger/-jarl gehören zum Rabenclan, Monster sind „wild"
 const clanVonTyp = (typ) => (typ.startsWith("gegner_") ? "raben" : "wild");
 export function armeeAnlegen(karte, z, E, themen) {
-  if (z.armee) { for (const u of z.armee.einheiten) if (u.seite === "gegner" && !u.clan) u.clan = clanVonTyp(u.typ); return z.armee; }
+  if (z.armee) {
+    for (const u of z.armee.einheiten) {
+      if (u.seite === "gegner" && !u.clan) u.clan = clanVonTyp(u.typ);
+      const d = einheitDef(E, u.typ); if (d && u.lp > d.lp) u.lp = d.lp;   // geänderte Werte (z. B. Rabenkrieger 95 → 75 LP) gelten auch für gespeicherte Einheiten
+    }
+    return z.armee;
+  }
   const a = (z.armee = { einheiten: [], id: 1, zeit: 0, jarlRueckkehr: 0, befreit: {} });
   neueEinheit(a, E, "jarl", vorDemHaus(karte, themen, langhausPlatz(karte, z), z));
   const ok = begehbarFn(karte, themen, z);

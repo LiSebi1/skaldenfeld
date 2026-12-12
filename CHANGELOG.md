@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.7 — 12.12.2026
+Gegner nicht mehr übermächtig, und Holzfäller stehen nicht mehr fest.
+
+### Hinzugefügt
+- Holzfäller (deine und die des Rabenclans): Steht kein fällbarer Baum mehr, pflanzen sie Setzlinge in der Umgebung (bis 14 Bäume je Hütte), statt am Hackklotz stehen zu bleiben. Der Wald wächst so wieder nach.
+
+### Bugs
+- Rabenkrieger waren stärker als dein Axtkrieger (95 LP/10 Angriff gegen 75/8), Jarl Hrafnkel deutlich stärker als dein Jarl (300/16/4 gegen 200/13/3). Jetzt gleich stark: Rabenkrieger = Axtkrieger, Hrafnkel = dein Jarl. Deine Ausrüstung aus der Schmiede gibt dir den Vorteil. Bestehende Spielstände werden beim Laden auf die neuen Lebenspunkte gekappt.
+- Holzfäller des Rabenclans standen dauerhaft an derselben Stelle (alle Bäume auf seinem Land gefällt).
+
+### Getestet
+- Alle 202 Tests grün (`node tests/lauf.js`), neu: „Holzfäller … pflanzen Setzlinge“ und „Ausgeglichen: Rabenkrieger wie dein Axtkrieger …“ (inkl. Kappen alter Spielstände).
+- Simulation 15 min Rabenclan: Bewegungsbereich der Raben-Holzfäller 7 × 5 Kacheln statt 2 × 4, Wald 15 Bäume (vorher 6, alle gefällt).
+- Browser (Playwright, Chromium + WebKit iPhone 13): Spiel lädt ohne Seitenfehler, Hrafnkel 200 LP, Rabenkrieger 75 LP.
+
 ## 0.7.6 — 12.12.2026
 Mine: Du bestimmst, wer Kupfer und wer Zinn abbaut.
 
