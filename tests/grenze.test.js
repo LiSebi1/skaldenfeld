@@ -1,0 +1,122 @@
+import { readFileSync } from "node:fs";
+import { test, gleich, wahr } from "./pruef.js";
+import { erzeugeKarte, gebietNachId } from "../src/logik/gebietskarte.js";
+import { neueWirtschaft, baue, takt } from "../src/logik/wirtschaft.js";
+import { armeeAnlegen, armeeTakt, befehl, einheitErzeugen, spielerEinheiten, lebend } from "../src/logik/armee.js";
+import { kiAnlegen, kiTakt } from "../src/logik/ki.js";
+
+// Grenz-Regel: Rabenclan und Frost-Überfälle ziehen nur durch ihr eigenes Land und von dort über die gemeinsame
+// Grenze ins Ziel – nie quer durch dritte Gebiete. Geprüft wird das Verhalten in der Simulation, nicht die Umsetzung.
+const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
+const M = lies("../src/daten/karten/espenhain_tal.json");
+const T = lies("../src/daten/gebietsthemen.json");
+const D = lies("../src/daten/gebaeude.json");
+const E = lies("../src/daten/einheiten.json");
+const K = erzeugeKarte(M, T);
+const mitte = (gid) => { const g = gebietNachId(K, gid); return { x: g.mitte.x + 0.5, y: g.mitte.y + 0.5 }; };
+const gebietVon = (u) => { const i = K.gebietVon[Math.floor(u.y) * K.breite + Math.floor(u.x)]; return i >= 0 ? K.gebiete[i].id : null; };
+
+function start(vorbereiten) {
+  const z = neueWirtschaft(K, M, D);
+  z.besitz.weidegrund = "spieler"; z.lager.nahrung = 500;
+  armeeAnlegen(K, z, E, T); kiAnlegen(K, z, D, E, T, M);
+  if (vorbereiten) vorbereiten(z);
+  return z;
+}
+const frostLand = (z) => new Set(K.gebiete.filter((g) => (z.ki.bebaut[g.id] || []).some((b) => b?.clan === "frost")).map((g) => g.id));
+const verteidigt = (z) => {
+  const j = lebend(z).find((u) => u.typ === "jarl");
+  for (let i = 0; i < 4; i++) einheitErzeugen(z, E, "krieger", { x: j.x, y: j.y });
+  z.lager.holz = 200; z.lager.stein = 100;
+  baue(K, z, D, "weidegrund", 0, "wachturm", T);
+  befehl(K, z, E, T, spielerEinheiten(z).map((u) => u.id), { art: "gehen", ...mitte("weidegrund") });
+};
+
+// Simulation in 0,1-s-Schritten; jede Sekunde wird festgehalten, wo Rabenclan und Frost-Trupps stehen
+function lauf(z, sek) {
+  const log = [], verstoesse = { raben: [], frost: [] }, alt = new Map();
+  let eigenAlt = { raben: new Set(), frost: new Set() };
+  for (let t = 0, n = 0; t < sek - 1e-9; t += 0.1, n++) {
+    takt(K, z, D, 0.1);
+    for (const e of [...armeeTakt(K, z, D, E, T, 0.1), ...kiTakt(K, z, D, E, T, 0.1)]) log.push({ ...e, t: z.ki.zeit });
+    if (n % 10 !== 0) continue;
+    const eigen = { raben: new Set(K.gebiete.filter((g) => z.besitz[g.id] === "gegner").map((g) => g.id)), frost: frostLand(z) };
+    const ziele = { raben: new Set([z.ki.raben.feldzug?.gid, ...Object.keys(z.eroberung || {})].filter(Boolean)), frost: new Set([z.ki.frost.zug?.ziel].filter(Boolean)) };
+    for (const u of lebend(z)) {
+      const seite = u.clan === "raben" && u.seite !== "spieler" ? "raben" : u.rolle === "ueberfall" && u.seite !== "spieler" ? "frost" : null;
+      if (!seite || u.lp <= 0) continue;
+      const g = gebietVon(u), vor = alt.get(u.id);
+      alt.set(u.id, g);
+      if (!vor || vor === g || !g) continue;
+      const mein = (gid) => eigen[seite].has(gid) || eigenAlt[seite].has(gid);
+      // erlaubt: ins eigene Land, direkt aus dem eigenen Land über die Grenze, oder zwischen Zielgebieten der laufenden Eroberung
+      const erlaubt = mein(g) || mein(vor) || (ziele[seite].has(g) && ziele[seite].has(vor));
+      if (!erlaubt) verstoesse[seite].push(`${Math.round(z.ki.zeit)} s ${u.typ}#${u.id}: ${vor} -> ${g} (Ziel ${[...ziele[seite]]}, Land ${[...eigen[seite]]})`);
+    }
+    eigenAlt = eigen;
+  }
+  return { log, verstoesse };
+}
+
+console.log("Grenz-Regel (Gegner nur durchs eigene Land):");
+const P = start((z) => { z.lager.holz = 100; baue(K, z, D, "weidegrund", 1, "hof", T); });   // passiv
+const rP = lauf(P, 1800);
+const V = start(verteidigt);                                                                   // verteidigt, Frost aktiv
+const rV = lauf(V, 1200);
+// reicher, früher Rabenclan (viel Lager, sofort Ausbreitung): viele Übernahmen hintereinander – hier zeigt sich die Pause
+const R = start((z) => { z.ki.frost.naechste = 1e9; Object.assign(z.ki.raben.lager, { holz: 900, stein: 900, nahrung: 900, silber: 900 }); z.besitz.weidegrund = "neutral"; z.ki.raben.cfg.erweitern_ab_s = 0; z.ki.raben.naechsterAngriff = 0; });
+const rR = lauf(R, 1500);
+const alleLogs = [...rP.log, ...rV.log, ...rR.log];
+if (process.env.GZ_DEBUG) console.log(rR.log.filter((e) => /^ki(Besetzt|Erobert|Feldzug|Angriff)|verloren/.test(e.art)).map((e) => Math.round(e.t) + " " + e.art + " " + e.gid).join(" / "));
+
+test("Rabenclan zieht nie quer durch dritte Gebiete (passiver Spieler, 30 min)", () => {
+  wahr(rP.log.some((e) => e.art === "kiFeldzug" || e.art === "kiAngriff" || e.art === "kiBesetzt"), "es gab Ausbreitung");
+  gleich(rP.verstoesse.raben.length, 0, "Verstöße: " + rP.verstoesse.raben.slice(0, 5).join(" | "));
+});
+
+test("Rabenclan zieht nie quer durch dritte Gebiete (verteidigter Spieler, 20 min)", () => {
+  gleich(rV.verstoesse.raben.length, 0, "Verstöße: " + rV.verstoesse.raben.slice(0, 5).join(" | "));
+});
+
+test("Rabenclan zieht nie quer durch dritte Gebiete (früh ausbreitend, 25 min)", () => {
+  wahr(rR.log.filter((e) => e.art === "kiBesetzt").length >= 3, "es gab mehrere Besetzungen");
+  gleich(rR.verstoesse.raben.length, 0, "Verstöße: " + rR.verstoesse.raben.slice(0, 5).join(" | "));
+});
+
+test("Frost-Trupps (Überfall) ziehen nur durch Frostland zum Ziel (beide Läufe)", () => {
+  wahr(alleLogs.some((e) => e.art === "frostAngriff"), "es gab Überfälle");
+  gleich(rP.verstoesse.frost.length + rV.verstoesse.frost.length, 0, "Verstöße: " + [...rP.verstoesse.frost, ...rV.verstoesse.frost].slice(0, 5).join(" | "));
+});
+
+test("Pause: nach jeder Übernahme mindestens 90 s bis zum nächsten Feldzug/Angriff/Besetzen", () => {
+  for (const log of [rP.log, rV.log, rR.log]) {
+    const uebern = log.filter((e) => ["kiBesetzt", "kiErobert", "verloren"].includes(e.art));
+    const neu = log.filter((e) => ["kiFeldzug", "kiAngriff", "kiBesetzt"].includes(e.art));
+    for (const n of neu) {
+      const davor = uebern.filter((e) => e.t < n.t - 1e-6 || (e.t === n.t && e !== n)).pop();
+      if (davor) wahr(n.t - davor.t >= 89.9, `${n.art} ${n.gid} nur ${Math.round(n.t - davor.t)} s nach ${davor.art} ${davor.gid}`);
+    }
+  }
+  wahr(rR.log.filter((e) => ["kiBesetzt", "kiErobert"].includes(e.art)).length >= 3, "mehrere Übernahmen, sonst prüft das nichts");
+});
+
+test("Frost-Überfälle zielen nur auf Spielergebiete, die direkt an Frostland grenzen", () => {
+  const z = start();
+  const frost = frostLand(z);
+  const ev = alleLogs.filter((e) => e.art === "frostWarnung" || e.art === "frostAngriff");
+  wahr(ev.length >= 4, "Ereignisse: " + ev.length);
+  for (const e of ev) {
+    wahr((gebietNachId(K, e.ziel).nachbarn || []).some((nb) => frost.has(nb)), `${e.art}: ${e.ziel} grenzt nicht an Frostland (${[...frost]})`);
+  }
+});
+
+test("Gegenprobe: deine Armee darf weiter durch dritte Gebiete marschieren", () => {
+  const z = start((x) => { x.ki.frost.naechste = 1e9; x.ki.raben.aktiv = false; x.besitz.weidegrund = "neutral"; });
+  const ziel = "fjordkueste";   // nicht Nachbar des Startgebiets Espenwald: der Weg führt über Dritte (Weidegrund/Kupferhang)
+  const u = spielerEinheiten(z)[0];
+  const start0 = gebietVon(u), besucht = new Set([start0]);
+  befehl(K, z, E, T, [u.id], { art: "gehen", ...mitte(ziel) });
+  for (let t = 0; t < 300; t += 0.1) { takt(K, z, D, 0.1); armeeTakt(K, z, D, E, T, 0.1); besucht.add(gebietVon(u)); }
+  wahr(besucht.size >= 3, "durchquerte Gebiete: " + [...besucht]);
+  wahr(besucht.has(ziel), "Ziel " + ziel + " erreicht, besucht " + [...besucht]);
+});

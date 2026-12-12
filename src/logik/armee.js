@@ -230,7 +230,39 @@ function sichererGrund(karte, z, ok, u, ziel, streng) {
     || ((!streng || z.besitz[g.id] !== fremd) && !verteidiger(z, g.id).length));
   return (x, y) => ok(x, y) && frei[karte.gebietVon[y * B + x]] === true;
 }
+export const begehbar = (karte, themen, z) => begehbarFn(karte, themen, z);   // für die KI (Frost-Zielwahl)
+// ---------- Grenz-Regel (Wunsch 12.12.2026) ----------
+// Gegner – Rabenclan und Frost-Überfälle – ziehen nur durch ihr EIGENES Land und von dort direkt über die gemeinsame
+// Grenze ins Nachbargebiet, das sie angreifen; nie quer durch dritte Gebiete. Deine Armee ist davon frei.
+// Eigenes Land: Rabenclan = Besitz "gegner"; Frost = Gebiete mit Lagern der Frostwesen (Eishöhle …).
+// Wildtier-Wächter bleiben ohnehin an ihrer Leine im eigenen Lager.
+export const grenzRegelGilt = (u) => u.seite !== "spieler" && (fraktion(u) === "raben" || u.rolle === "ueberfall");
+export function fraktionsLand(karte, z, frost) {
+  const land = new Set();
+  karte.gebiete.forEach((g, i) => {
+    if (frost ? (z.ki?.bebaut?.[g.id] || []).some((b) => b?.clan === "frost") : z.besitz[g.id] === "gegner") land.add(i);
+  });
+  return land;
+}
+// Gebiete (Indizes), die die Einheit u betreten darf, wenn sie ins Gebiet zielGi will: ihr Land, das Gebiet, in dem
+// sie gerade steht (damit sie dort herauskommt), und das Ziel – aber nur, wenn es an ihr Land grenzt.
+export function erlaubteGebiete(karte, z, u, zielGi) {
+  const land = fraktionsLand(karte, z, u.rolle === "ueberfall"), frei = new Set(land);
+  const hier = karte.gebietVon[Math.floor(u.y) * karte.breite + Math.floor(u.x)];
+  if (hier >= 0) frei.add(hier);
+  if (zielGi >= 0 && !frei.has(zielGi) && (karte.gebiete[zielGi].nachbarn || []).some((nb) => land.has(gebietNachId(karte, nb)?.index))) frei.add(zielGi);
+  return frei;
+}
+// Weg nach der Grenz-Regel (null = kein erlaubter Weg)
+export function regelPfad(karte, z, ok, u, ziel, max) {
+  const B = karte.breite, zgi = karte.gebietVon[Math.floor(ziel.y) * B + Math.floor(ziel.x)];
+  const frei = erlaubteGebiete(karte, z, u, zgi);
+  if (zgi >= 0 && !frei.has(zgi)) return null;
+  return findePfadGitter(B, karte.hoehe, (x, y) => ok(x, y) && frei.has(karte.gebietVon[y * B + x]), u, ziel, max);
+}
+
 function marschPfad(karte, z, ok, u, ziel, max) {
+  if (grenzRegelGilt(u)) return regelPfad(karte, z, ok, u, ziel, max);
   if (u.seite === "spieler" || fraktion(u) === "raben") {
     for (const streng of [true, false]) {
       const p = findePfadGitter(karte.breite, karte.hoehe, sichererGrund(karte, z, ok, u, ziel, streng), u, ziel, max);
@@ -242,10 +274,15 @@ function marschPfad(karte, z, ok, u, ziel, max) {
 
 function laufeZu(karte, themen, z, u, ziel, s, tempo, marsch = false) {
   u.pfadAlter += s;
+  const regel = grenzRegelGilt(u);
+  if (regel && u.keinWegBis > z.armee.zeit) { u.pose = "stehen"; return false; }   // kein erlaubter Weg: kurz warten, dann neu suchen
   if (!u.pfad.length || u.pfadAlter >= NEU_PFAD_S) {
     const ok = begehbarFn(karte, themen, z);
-    const p = marsch ? marschPfad(karte, z, ok, u, ziel, 1500) : findePfadGitter(karte.breite, karte.hoehe, ok, u, ziel, 1500);
+    const p = regel ? regelPfad(karte, z, ok, u, ziel, 1500) : marsch ? marschPfad(karte, z, ok, u, ziel, 1500) : findePfadGitter(karte.breite, karte.hoehe, ok, u, ziel, 1500);
     u.pfad = p || []; u.pfadAlter = 0;
+    // Gegner ohne erlaubten Weg bleiben stehen (statt quer über fremdes Land direkt aufs Ziel zuzulaufen)
+    if (regel && !p) { u.keinWegBis = z.armee.zeit + 1; u.endpunkt = null; u.pose = "stehen"; return false; }
+    u.keinWegBis = 0;
   }
   u.endpunkt = { x: ziel.x, y: ziel.y };
   u.pose = "gehen";
@@ -310,6 +347,8 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
     // selbstständig angreifen: ohne Befehl, beim Gebiets-Angriff, und Wächter (an der Leine)
     if (!feind && (!u.ziel || u.ziel.art === "gebiet")) {
       let best = null, bd = Infinity;
+      // Grenz-Regel: Gegner jagen niemanden in dritte Gebiete hinein – dort nur, wer ohnehin in Reichweite steht
+      const erlaubt = grenzRegelGilt(u) ? erlaubteGebiete(karte, z, u, u.ziel?.gid ? (gebietNachId(karte, u.ziel.gid)?.index ?? -1) : -1) : null;
       // Deine Einheiten heben sich den gegnerischen Jarl (den Stärksten) für zuletzt auf: solange ein anderer
       // Gegner in Frage kommt, wird der genommen
       const rang = (v, dd) => dd + (u.seite === "spieler" && v.typ === "gegner_jarl" ? 1e4 : 0);
@@ -323,6 +362,7 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
         // stehen reicht NICHT (umherstreifende Wächter kommen der Grenze nahe – sonst ginge es dort ständig los).
         const gi = karte.gebietVon[Math.floor(v.y) * karte.breite + Math.floor(v.x)];
         const notwehr = a.zeit - u.getroffen < 3 && dd <= d.sicht;
+        if (erlaubt && !erlaubt.has(gi) && dd > d.reichweite + 0.35) continue;
         if (u.wache) {
           // Wächter/Besatzung verteidigen ihr Lager GEMEINSAM (jeder Eindringling in der Leine, nicht nur in Sichtweite –
           // sonst ließen sie sich einzeln besiegen), aber nur in ihrem eigenen Gebiet

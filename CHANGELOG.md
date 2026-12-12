@@ -4,6 +4,24 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.16 — 12.12.2026
+Neue Grenz-Regel für Gegner, Frost greift auch den Rabenclan an, Ton startet zuverlässiger.
+
+### Hinzugefügt
+- Grenz-Regel: Rabenclan und Frost-Überfälle ziehen nur durch ihr EIGENES Land und von dort direkt über die gemeinsame Grenze ins angegriffene Nachbargebiet – nie mehr quer durch dritte Gebiete. Ziele wählen sie nur, wenn sie über eine begehbare Grenze erreichbar sind (an Fjord oder Felsgrat kommt man nicht hinüber). Gegner jagen niemanden in dritte Gebiete hinein. Deine Armee bleibt frei.
+- Rabenclan macht nach jeder Eroberung/Besetzung 90 s Pause, bevor er das nächste Gebiet angeht.
+- Frost-Überfälle greifen nur Gebiete an, die direkt an Frostland grenzen – und jetzt auch den Rabenclan: abwechselnd dich und ihn. Jede Eishöhle kann schicken (die nächste zum Ziel). Beim Rabenclan wird dessen Vorrat geplündert, seine Krieger wehren sich; du bekommst eine eigene Meldung, aber kein Kriegshorn und keinen Ruhm.
+- Folge in Mission 4 (Frostpass): Überfälle beginnen, sobald dein Land an Frostland grenzt (z. B. Ahnenstein besetzt), und treffen dann das Grenzgebiet statt dein Dorf.
+
+### Bugs
+- Ton startete nach dem Neuladen bzw. „Weiterspielen“ erst beim Tippen auf 🔊: Safari (iPad mit Trackpad/Maus) gibt Ton nur bei Klick/Loslassen frei. Jetzt reicht jeder Klick oder Tipp.
+
+### Getestet
+- Alle 226 Tests grün (`node tests/lauf.js`), davon 12 neue (`grenze.test.js`: Durchzug, Pause, Frost-Ziel, Spielerarmee frei; `frostraben.test.js`: abwechselnde Opfer, Plündern beim Richtigen, kein Ruhm für Rabenclan-Abwehr, ruhender Rabenclan). Gegenprobe mit altem Code: Frost-Durchzug, Pause und alle Frost-gegen-Raben-Tests werden rot. Ein alter KI-Test angepasst (Rabenclan nimmt den Kupferhang nicht mehr über den Umweg).
+- Simulation je Mission (40 min ohne Eingreifen): M1 Überfälle auf dich; M2/M3 abwechselnd dich (Espenwald) und den Rabenclan (Fjordküste); M4 erst, wenn du an Frostland grenzt; M5 ohne Eishöhle.
+- Browser (Playwright): Desktop Chromium – nach Neuladen startet der Ton beim Klick auf „1×“; Mission 3 vorgespult: Meldungen „Frostkriecher ziehen gegen den Rabenclan – Fjordküste“ und „… mit Beute vom Rabenclan ab“; iPad (WebKit) dieselben Meldungen, keine Seitenfehler. Ton auf echtem iPad nicht prüfbar (Test-WebKit ohne Web Audio).
+- Tests von zwei Hilfs-Agenten (Sonnet) geschrieben, von mir geprüft; Regel und Umsetzung selbst.
+
 ## 0.7.15 — 12.12.2026
 Bau-Menü springt nicht mehr.
 

@@ -135,7 +135,7 @@ export function missionTakt(karte, z, K, ev, dt) {
   // Ruhm aus Ereignissen
   for (const e of ev || []) {
     if (e.art === "erobert") ruhmDazu(z, Q.erobert || 0, "Gebiet erobert", aus);
-    else if (e.art === "ueberfallAbgewehrt") ruhmDazu(z, Q.ueberfallAbgewehrt || 0, "Überfall abgewehrt", aus);
+    else if (e.art === "ueberfallAbgewehrt" && e.opfer !== "raben") ruhmDazu(z, Q.ueberfallAbgewehrt || 0, "Überfall abgewehrt", aus);
     else if (e.art === "eroberungAbgebrochen" && e.von !== "spieler" && z.besitz[e.gid] === "spieler") ruhmDazu(z, Q.gehalten || 0, "Gebiet gehalten", aus);
     else if (e.art === "tot" && e.seite === "gegner") {
       mz.besiegt[e.typ] = (mz.besiegt[e.typ] || 0) + 1;

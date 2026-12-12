@@ -924,10 +924,10 @@ async function start() {
     if (info) {
       const f = info.frost;
       if (f.laeuft && f.ziel) {
-        zeilen.push({ text: "❄️ Frostkriecher in " + gebName(f.ziel) + "!", ziel: f.ziel, frost: true });
+        zeilen.push({ text: (f.opfer === "raben" ? "❄️ Frost greift den Rabenclan an: " + gebName(f.ziel) : "❄️ Frostkriecher in " + gebName(f.ziel) + "!"), ziel: f.ziel, frost: true });
         const m = gebMitte(f.ziel); if (m) punkte.push({ art: "frost", x: m.x, y: m.y, text: "Frostkriecher" });
       } else if (f.plan) {
-        zeilen.push({ text: "❄️ Frost-Überfall in " + f.naechsteIn + " s → " + gebName(f.plan.ziel), ziel: f.plan.ziel, frost: true });
+        zeilen.push({ text: "❄️ Frost-Überfall in " + f.naechsteIn + " s → " + gebName(f.plan.ziel) + (f.plan.opfer === "raben" ? " (Rabenclan)" : ""), ziel: f.plan.ziel, frost: true });
         punkte.push({ art: "frost", x: f.plan.spawn.x, y: f.plan.spawn.y, text: "Frost-Überfall in " + f.naechsteIn + " s" });
       }
       const fz = info.raben.feldzug;
@@ -1094,6 +1094,11 @@ async function start() {
       else if (e.art === "kiErobert") { toast("🏴 Rabenclan erobert " + e.name); neuZeichnen = true; }
       else if (e.art === "kiRueckzug") { if (e.grund === "geschlagen") toast("Der Rabenclan zieht sich zurück"); }
       else if (e.art === "kiBesiegt") { toast("👑 Der Rabenclan ist besiegt!", false, true); neuZeichnen = true; }
+      else if ((e.art === "frostWarnung" || e.art === "frostAngriff") && e.opfer === "raben") { if (e.art === "frostAngriff") toast("❄️ Frostkriecher ziehen gegen den Rabenclan – " + e.zielName); }
+      else if ((e.art === "gepluendert" || e.art === "ueberfallAbgewehrt" || e.art === "frostAbzug") && e.opfer === "raben") {
+        if (e.art === "ueberfallAbgewehrt") toast("❄️ Der Rabenclan hat die Frostkriecher zurückgeschlagen");
+        else if (e.art === "frostAbzug") toast("❄️ Die Frostkriecher ziehen mit Beute vom Rabenclan ab");
+      }
       else if (e.art === "frostWarnung") toast("❄️ Frost-Überfall in " + e.sekunden + " s – Ziel: " + e.zielName + " (" + e.anzahl + " Frostkriecher)", true, true);
       else if (e.art === "frostAngriff") toast("❄️ Frostkriecher greifen " + e.zielName + " an!", true, true);
       else if (e.art === "gepluendert") { const t = performance.now(); if (t - pluenderT >= 5000) { pluenderT = t; toast("💰 Geplündert: −" + e.menge, true); } }

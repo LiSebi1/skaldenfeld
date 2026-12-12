@@ -71,7 +71,8 @@ function pegelSetzen(sofort) {
 // Erstes Antippen: Ton entsperren (iOS: im selben Ereignis einen stillen Puffer abspielen)
 function entsperren() {
   if (!ctx && !aufbauen()) return;
-  if (ctx.state !== "running") ctx.resume().catch(() => {});
+  if (ctx.state === "running") return;
+  ctx.resume().catch(() => {});
   try { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0); } catch (_) { /* egal */ }
 }
 
@@ -341,7 +342,9 @@ let eingerichtet = false;
 export function tonEinrichten() {
   if (eingerichtet) return;
   eingerichtet = true;
-  for (const ev of ["pointerdown", "touchend", "keydown"]) document.addEventListener(ev, entsperren, { capture: true, passive: true });
+  // Safari (iPad mit Trackpad/Maus, Mac) gibt Ton erst bei einem echten Klick/Loslassen frei – nicht schon beim Drücken.
+  // Darum auf alle Gesten hören; ist der Ton einmal an, kehrt entsperren() sofort zurück.
+  for (const ev of ["pointerdown", "pointerup", "mouseup", "touchend", "click", "keydown"]) document.addEventListener(ev, entsperren, { capture: true, passive: true });
   // Klick auf Knöpfe: weicher Holz-Tick (nicht auf der Karte, nicht im Ton-Feld)
   document.addEventListener("click", (ev) => {
     const b = ev.target.closest?.("button, a, [role=button]");

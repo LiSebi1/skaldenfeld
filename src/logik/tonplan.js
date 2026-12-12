@@ -91,6 +91,7 @@ export function ereignisKlaenge(e, typVon = () => null, besitz = {}) {
     case "eroberungStart":
       return e.von === "raben" && besitz[e.gid] === "spieler" ? [{ stimme: "horn", art: "global", schluessel: "horn", abstand: 9000 }] : [];
     default:
+      if (e.opfer === "raben") return [];   // Frost gegen den Rabenclan: kein Horn, kein Erfolgsklang für dich
       if (HORN_EREIGNISSE.has(e.art)) return [{ stimme: "horn", art: "global", schluessel: "horn", abstand: 9000 }];
       if (ERFOLG_EREIGNISSE.has(e.art)) return [{ stimme: "ziel", art: "ui", schluessel: "ziel", abstand: 1500 }];
       return [];

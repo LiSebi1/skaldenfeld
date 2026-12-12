@@ -15,7 +15,7 @@
 // kiTakt liefert Ereignisse für Anzeige/Meldungen.
 
 import { gebietNachId } from "./gebietskarte.js";
-import { lebend, fraktion, einheitErzeugen, befehlFuer, verteidiger, einheitenIm, einheitDef, istTurm } from "./armee.js";
+import { lebend, fraktion, einheitErzeugen, befehlFuer, verteidiger, einheitenIm, einheitDef, istTurm, fraktionsLand, regelPfad, begehbar } from "./armee.js";
 import { naechsteBegehbare } from "./wege.js";
 import { BODEN } from "./gebietskarte.js";
 import { eignung } from "./standort.js";
@@ -30,6 +30,7 @@ export const KI_STANDARD = {
     erster_angriff_s: 720,
     erweitern_ab_s: 180,
     angriff_pause_s: 240,
+    pause_nach_eroberung_s: 90,   // nach jedem neuen Gebiet sammelt sich der Rabenclan erst, bevor er das nächste angreift
     min_heer_angriff: 4,
     // Einnahmen je Sekunde
     grund_je_gebiet: { holz: 0.07, nahrung: 0.06 },
@@ -192,7 +193,7 @@ function raben(karte, z, D, E, themen, s, ev) {
   for (let i = 0; i < (r.cfg.bauten_je_entscheidung || 1); i++) if (!bauen(karte, z, D, r, meine, ev)) break;
   // Wartet ein Bau aufs Geld und steht schon ein einsatzfähiges Heer, erst sparen statt weiter ausbilden
   if (!r.spart || heer(z).length < r.cfg.min_heer_angriff) rekrutieren(karte, z, E, r);
-  if (!r.feldzug && z.ki.zeit >= r.cfg.erweitern_ab_s) erweitern(karte, z, D, E, themen, r, ev);
+  if (!r.feldzug && z.ki.zeit >= r.cfg.erweitern_ab_s && z.ki.zeit >= (r.naechsteErweiterung || 0)) erweitern(karte, z, D, E, themen, r, ev);
   if (!r.feldzug) angreifen(karte, z, E, themen, r, ev);
 }
 
@@ -286,6 +287,17 @@ function rekrutieren(karte, z, E, r) {
   r.ausbildung.push({ typ: "gegner_krieger", rest: 14 });
 }
 
+// Grenz-Regel: Kommt das Heer über eigenes Land und eine begehbare gemeinsame Grenze ins Gebiet? (Nachbar laut Karte
+// reicht nicht – an Fjord oder Felsgrat kann man nicht hinüber; früher ging das Heer dann quer durch dritte Gebiete.)
+// Ziel: nächste freie Kachel im Gebiet nahe seiner Mitte (die Mitte selbst ist oft von einem Lager belegt).
+export function grenzErreichbar(karte, z, themen, u, gid) {
+  if (!u) return false;
+  const g = gebietNachId(karte, gid), ok = begehbar(karte, themen, z), B = karte.breite, m = gebietMitte(karte, gid);
+  const ziel = naechsteBegehbare(B, karte.hoehe, (x, y) => ok(x, y) && karte.gebietVon[y * B + x] === g.index, m.x, m.y, 8);
+  return !!ziel && !!regelPfad(karte, z, ok, u, ziel, 4000);
+}
+const erreichbar = (karte, z, themen, h, gid) => grenzErreichbar(karte, z, themen, h[0], gid);
+
 // Neutrale Nachbargebiete besetzen (Güter) oder erobern (Wächter mit dem Heer)
 function erweitern(karte, z, D, E, themen, r, ev) {
   const kandidaten = [];
@@ -304,7 +316,7 @@ function erweitern(karte, z, D, E, themen, r, ev) {
       return;
     }
     const h = heer(z);
-    if (k.staerke > 0 && h.length >= 3 && staerke(E, h) >= k.staerke * 1.4) {
+    if (k.staerke > 0 && h.length >= 3 && staerke(E, h) >= k.staerke * 1.4 && erreichbar(karte, z, themen, h, k.g.id)) {
       r.feldzug = { art: "waechter", gid: k.g.id, start: z.ki.zeit };
       befehlFuer(karte, z, E, themen, h, { art: "gebiet", gid: k.g.id });
       ev.push({ art: "kiFeldzug", clan: "raben", gid: k.g.id, ziel: "waechter" });
@@ -321,7 +333,7 @@ function angreifen(karte, z, E, themen, r, ev) {
   const lh = langhausGebiet(karte, z);
   let best = null;
   for (const g of karte.gebiete) {
-    if (z.besitz[g.id] !== "spieler" || g.id === lh || !nachbarnMitBesitz(karte, z, g.id, "gegner").length) continue;
+    if (z.besitz[g.id] !== "spieler" || g.id === lh || !nachbarnMitBesitz(karte, z, g.id, "gegner").length || !erreichbar(karte, z, themen, h, g.id)) continue;
     const abwehr = staerke(E, einheitenIm(karte, z, g.id, (u) => u.seite === "spieler"));
     if (!best || abwehr < best.abwehr) best = { g, abwehr };
   }
@@ -358,6 +370,10 @@ function feldzugTakt(karte, z, E, themen, ev) {
 // Gebiet geht an den Rabenclan; ein Heer-Krieger bleibt als Besatzung
 function uebernehmen(karte, z, E, themen, gid, ev, art) {
   z.besitz[gid] = "gegner";
+  // Pause nach jeder Eroberung: erst sammeln, dann das nächste Ziel (du hast Zeit zu reagieren)
+  const pause = z.ki.raben.cfg.pause_nach_eroberung_s ?? 90;
+  z.ki.raben.naechsteErweiterung = z.ki.zeit + pause;
+  z.ki.raben.naechsterAngriff = Math.max(z.ki.raben.naechsterAngriff || 0, z.ki.zeit + pause);
   if (z.ki.bebaut[gid]) z.ki.bebaut[gid] = z.ki.bebaut[gid].map((b) => (b && b.clan === "raben" && !b.lager ? b : null));   // Lager-Bauten zerstört
   const r = z.ki.raben;
   for (const [id, n] of Object.entries(r.cfg.neues_gebiet || {})) r.lager[id] = Math.min(LAGER_MAX, (r.lager[id] || 0) + n);
@@ -392,6 +408,8 @@ function uebernahmen(karte, z, D, E, themen, ev) {
 }
 
 // ---------- Frost-Überfälle ----------
+// Opfer eines Überfalls: "spieler" (du) oder "raben" (Rabenclan) → Besitz-Kennung seines Landes
+const opferBesitz = (opfer) => (opfer === "raben" ? "gegner" : "spieler");
 function frost(karte, z, D, E, themen, s, ev) {
   const f = z.ki.frost, cfg = f.cfg;
   const lh = langhausGebiet(karte, z);
@@ -401,10 +419,11 @@ function frost(karte, z, D, E, themen, s, ev) {
     if (!f.gewarnt && f.naechste <= cfg.warnung_s) {
       f.plan = frostPlan(karte, z, themen);
       f.gewarnt = true;
-      if (f.plan) ev.push({ art: "frostWarnung", sekunden: Math.round(f.naechste), von: f.plan.spawn, ziel: f.plan.ziel, zielName: gebietNachId(karte, f.plan.ziel).name, anzahl: cfg.basis + f.welle * cfg.zuwachs });
+      if (f.plan) ev.push({ art: "frostWarnung", sekunden: Math.round(f.naechste), von: f.plan.spawn, ziel: f.plan.ziel, zielName: gebietNachId(karte, f.plan.ziel).name, anzahl: cfg.basis + f.welle * cfg.zuwachs, opfer: f.plan.opfer || "spieler" });
     }
     if (f.naechste <= 0) {
-      const plan = f.plan && eishoehlen(karte, z).some((h) => h.gid === f.plan.quelle) ? f.plan : frostPlan(karte, z, themen);
+      const planOk = f.plan && eishoehlen(karte, z).some((h) => h.gid === f.plan.quelle) && z.besitz[f.plan.ziel] === opferBesitz(f.plan.opfer);
+      const plan = planOk ? f.plan : frostPlan(karte, z, themen);
       f.gewarnt = false; f.plan = null; f.naechste = cfg.abstand_s;
       if (!plan) {
         if (!eishoehlen(karte, z).length && !f.ohneHoehle) { f.ohneHoehle = true; ev.push({ art: "frostOhneHoehle" }); }
@@ -421,8 +440,10 @@ function frost(karte, z, D, E, themen, s, ev) {
       }
       const trupp = lebend(z).filter((u) => ids.includes(u.id));
       befehlFuer(karte, z, E, themen, trupp, { art: "gebiet", gid: plan.ziel });
-      f.zug = { ids, ziel: plan.ziel, spawn: plan.spawn, pluendern: 0, takt: 0, beute: 0, abzug: false, alter: 0, abzugAlter: 0 };
-      ev.push({ art: "frostAngriff", ziel: plan.ziel, zielName: gebietNachId(karte, plan.ziel).name, anzahl: n });
+      const opfer = plan.opfer || "spieler";
+      f.letztesOpfer = opfer;
+      f.zug = { ids, ziel: plan.ziel, spawn: plan.spawn, pluendern: 0, takt: 0, beute: 0, abzug: false, alter: 0, abzugAlter: 0, opfer };
+      ev.push({ art: "frostAngriff", ziel: plan.ziel, zielName: gebietNachId(karte, plan.ziel).name, anzahl: n, opfer });
     }
     return;
   }
@@ -430,7 +451,8 @@ function frost(karte, z, D, E, themen, s, ev) {
   const zug = f.zug;
   zug.alter = (zug.alter || 0) + s;
   const trupp = lebend(z).filter((u) => zug.ids.includes(u.id) && u.lp > 0);
-  if (!trupp.length) { f.zug = null; ev.push({ art: zug.abzug ? "frostAbzug" : "ueberfallAbgewehrt", beute: Math.round(zug.beute) }); return; }
+  const opfer = zug.opfer || "spieler", besitzOpfer = opferBesitz(opfer);
+  if (!trupp.length) { f.zug = null; ev.push({ art: zug.abzug ? "frostAbzug" : "ueberfallAbgewehrt", beute: Math.round(zug.beute), opfer, gid: zug.ziel }); return; }
   if (zug.abzug) {
     // abgezogene Frostkriecher verschwinden am Sammelpunkt (spätestens nach 60 s Abzug)
     zug.abzugAlter = (zug.abzugAlter || 0) + s;
@@ -439,20 +461,22 @@ function frost(karte, z, D, E, themen, s, ev) {
     return;
   }
   const imZiel = trupp.filter((u) => einheitenIm(karte, z, zug.ziel, (v) => v.id === u.id).length);
-  const abwehr = lebend(z).some((v) => v.seite === "spieler" && trupp.some((u) => dist(u, v) < 4));
-  if (imZiel.length && !abwehr && z.besitz[zug.ziel] === "spieler") {
+  // Verteidiger: deine Leute – oder beim Überfall auf den Rabenclan dessen Krieger
+  const abwehr = lebend(z).some((v) => (opfer === "raben" ? fraktion(v) === "raben" : v.seite === "spieler") && trupp.some((u) => dist(u, v) < 4));
+  if (imZiel.length && !abwehr && z.besitz[zug.ziel] === besitzOpfer) {
+    const lager = opfer === "raben" ? z.ki.raben.lager : z.lager;
     zug.pluendern += s; zug.takt += s;
     if (zug.takt >= cfg.pluendern_s) {
       zug.takt = 0;
       let menge = 0;
-      for (const id of ["holz", "nahrung"]) { const m = Math.min(z.lager[id] || 0, cfg.pluendern_menge * imZiel.length / 2); z.lager[id] = (z.lager[id] || 0) - m; menge += m; }
+      for (const id of ["holz", "nahrung"]) { const m = Math.min(lager[id] || 0, cfg.pluendern_menge * imZiel.length / 2); lager[id] = (lager[id] || 0) - m; menge += m; }
       zug.beute += menge;
       const p = gebietMitte(karte, zug.ziel);
-      ev.push({ art: "gepluendert", gid: zug.ziel, menge: Math.round(menge), x: p.x, y: p.y });
+      ev.push({ art: "gepluendert", gid: zug.ziel, menge: Math.round(menge), x: p.x, y: p.y, opfer });
     }
   }
   // Ende: genug geplündert, Ziel nicht mehr deins, oder nach 150 s ohne Erfolg (z. B. unterwegs aufgehalten)
-  if (zug.pluendern >= cfg.max_pluendern_s || z.besitz[zug.ziel] !== "spieler" || zug.alter > 150) {
+  if (zug.pluendern >= cfg.max_pluendern_s || z.besitz[zug.ziel] !== besitzOpfer || zug.alter > 150) {
     zug.abzug = true;
     befehlFuer(karte, z, E, themen, trupp, { art: "gehen", x: zug.spawn.x, y: zug.spawn.y });
   }
@@ -461,13 +485,32 @@ function frost(karte, z, D, E, themen, s, ev) {
 // Woher kommt der Frost? Aus einer Eishöhle in einem Gebiet, das nicht dir gehört (die erste in Kartenreihenfolge;
 // ohne Eishöhle kein Überfall). Sammelpunkt = vor dem Höhleneingang; Ziel = dein Gebiet, das ihm am nächsten ist.
 function frostPlan(karte, z, themen) {
-  const hoehle = eishoehlen(karte, z)[0];
-  if (!hoehle || !langhausGebiet(karte, z)) return null;
-  const quelle = gebietNachId(karte, hoehle.gid);
-  const spawn = naechsteBegehbare(karte.breite, karte.hoehe, begehbarFn(karte, themen), hoehle.p.x + 0.5, hoehle.p.y + 1.6, 4) || gebietMitte(karte, quelle.id);
-  const eigene = karte.gebiete.filter((g) => z.besitz[g.id] === "spieler");
-  const ziel = eigene.sort((a, b) => dist(gebietMitte(karte, a.id), spawn) - dist(gebietMitte(karte, b.id), spawn))[0];
-  return { spawn, ziel: ziel.id, quelle: quelle.id };
+  const hoehlen = eishoehlen(karte, z);
+  if (!hoehlen.length || !langhausGebiet(karte, z)) return null;
+  // Grenz-Regel: nur ein Gebiet, das direkt an das Land der Frostwesen grenzt, und nur, wenn der Trupp über
+  // Frostland dorthin kommt (nie quer durch dritte Gebiete). Jede Eishöhle kann schicken – die nächste zum Ziel.
+  const frostLand = fraktionsLand(karte, z, true), ok = begehbarFn(karte, themen);
+  const quellen = hoehlen.map((h) => {
+    const q = gebietNachId(karte, h.gid);
+    const spawn = naechsteBegehbare(karte.breite, karte.hoehe, ok, h.p.x + 0.5, h.p.y + 1.6, 4) || gebietMitte(karte, q.id);
+    return { quelle: q.id, spawn, trupp: { x: spawn.x, y: spawn.y, seite: "gegner", clan: "wild", rolle: "ueberfall" } };
+  });
+  // nächstes erreichbares Gebiet eines Besitzers (über alle Höhlen) → { g, q } oder null
+  const naechstes = (besitz) => {
+    const paare = [];
+    for (const g of karte.gebiete) {
+      if (z.besitz[g.id] !== besitz || !(g.nachbarn || []).some((nb) => frostLand.has(gebietNachId(karte, nb)?.index))) continue;
+      for (const q of quellen) paare.push({ g, q, d: dist(gebietMitte(karte, g.id), q.spawn) });
+    }
+    paare.sort((a, b) => a.d - b.d);
+    return paare.find((p) => grenzErreichbar(karte, z, themen, p.q.trupp, p.g.id)) || null;
+  };
+  // Frostwesen greifen auch den Rabenclan an: abwechselnd dich und ihn (wenn beide erreichbar sind)
+  const r = z.ki.raben, fuerDich = naechstes("spieler"), fuerRaben = r?.aktiv && !r.besiegt ? naechstes("gegner") : null;
+  const opfer = fuerDich && fuerRaben ? (z.ki.frost.letztesOpfer === "spieler" ? "raben" : "spieler") : fuerDich ? "spieler" : fuerRaben ? "raben" : null;
+  if (!opfer) return null;
+  const w = opfer === "raben" ? fuerRaben : fuerDich;
+  return { spawn: w.q.spawn, ziel: w.g.id, quelle: w.q.quelle, opfer };
 }
 
 // ---------- Infos für die Anzeige ----------
@@ -477,7 +520,7 @@ export function kiInfo(karte, z, E) {
   return {
     raben: { aktiv: r.aktiv, besiegt: r.besiegt, gebiete: kiGebiete(karte, z).map((g) => g.id), krieger: rabenEinheiten(z).length, heer: heer(z).length,
       lager: { ...r.lager }, bevoelkerung: r.bev, feldzug: r.feldzug, naechsterAngriffIn: Math.max(0, Math.round(r.naechsterAngriff - z.ki.zeit)) },
-    frost: { naechsteIn: Math.max(0, Math.round(f.naechste)), welle: f.welle, laeuft: !!f.zug, plan: f.plan || null, ziel: f.zug?.ziel || f.plan?.ziel || null, hoehlen: eishoehlen(karte, z).length },
+    frost: { naechsteIn: Math.max(0, Math.round(f.naechste)), welle: f.welle, laeuft: !!f.zug, plan: f.plan || null, ziel: f.zug?.ziel || f.plan?.ziel || null, opfer: f.zug?.opfer || f.plan?.opfer || "spieler", hoehlen: eishoehlen(karte, z).length },
     eroberung: { ...(z.eroberung || {}) },
   };
 }
