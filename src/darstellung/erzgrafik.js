@@ -28,6 +28,7 @@ const ADER = {
   kupfer: { ader: "#4cc2a0", glanz: "#e08a42" },
   zinn: { ader: "#e4eaf0", glanz: "#ffffff" },
   eisen: { ader: "#b5502e", glanz: "#2a2d33" },   // rostrote Adern, dunkle metallische Einsprengsel
+  glut: { ader: "#ff7a30", glanz: "#ffb347" },    // glühende Adern (mit hellem Kern), Glutpunkte
 };
 function adernRumpf(g, ox, w, hh, f, hl) {
   g.fillStyle = f; g.beginPath(); g.moveTo(ox - w, 0); g.lineTo(ox - w * 0.7, -hh * 0.7); g.lineTo(ox - w * 0.1, -hh); g.lineTo(ox + w * 0.7, -hh * 0.8); g.lineTo(ox + w, 0); g.closePath(); g.fill();
@@ -36,21 +37,29 @@ function adernRumpf(g, ox, w, hh, f, hl) {
 function felsMitAdern(g, o) {
   const F = ADER[o.erz], v = o.v || 0, v2 = o.v2 || 0, m = v2 < 0.5 ? 1 : -1;
   // Zinn: etwas dunklerer, kühler Stein, damit die silbrigen Adern sichtbar bleiben (vor allem im Schnee)
-  const zinn = o.erz === "zinn", eisen = o.erz === "eisen";
+  const zinn = o.erz === "zinn", eisen = o.erz === "eisen", glut = o.erz === "glut";
   // Eisen: leicht rostbraun getönter Stein (im Schnee etwas wärmer als die Felsen, damit er sich abhebt)
-  const stein = o.kalt ? (zinn ? "#66717d" : eisen ? "#857a78" : "#8d9aa6") : o.raben ? "#52453f" : zinn ? "#65676d" : eisen ? "#7a6458" : "#77716a";
+  // Glut: dunkler, fast schwarzer Stein – darauf leuchten die Adern
+  const stein = glut ? (o.kalt ? "#5a5250" : "#4a3f3b") : o.kalt ? (zinn ? "#66717d" : eisen ? "#857a78" : "#8d9aa6") : o.raben ? "#52453f" : zinn ? "#65676d" : eisen ? "#7a6458" : "#77716a";
   const licht = o.kalt ? (zinn ? "rgba(255,255,255,0.32)" : "rgba(255,255,255,0.6)") : "rgba(255,255,255,0.22)";
   const w = 8, h = 10 + v * 4;
   // kleiner Nebenstein (hinten rechts bzw. links), schlicht
   if (v2 > 0.25 && v2 < 0.75) adernRumpf(g, 7 * m, 4.5, 6, o.kalt ? "#7f8c98" : o.raben ? "#4a3e38" : "#69645d", o.kalt ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.18)");
   g.save(); g.translate(-2 * m, 0);
-  adernRumpf(g, 0, w, h, stein, licht);
+  if (glut) { g.fillStyle = "rgba(255,120,40,0.16)"; g.beginPath(); g.ellipse(0, -h * 0.45, w * 1.25, h * 0.8, 0, 0, 7); g.fill(); }   // leichter Schein
+  adernRumpf(g, 0, w, h, stein, glut ? "rgba(255,170,110,0.12)" : licht);
   g.lineCap = "round"; g.lineJoin = "round";
   // zwei feine Adern
   g.strokeStyle = F.ader; g.lineWidth = 1.1; g.beginPath();
   g.moveTo(-w * 0.55 * m, -h * 0.55); g.lineTo(-w * 0.15 * m, -h * 0.4); g.lineTo(w * 0.1 * m, -h * 0.12);
   g.moveTo(w * 0.15 * m, -h * 0.72); g.lineTo(w * 0.5 * m, -h * 0.5); g.lineTo(w * 0.62 * m, -h * 0.28);
   g.stroke();
+  if (glut) {   // heller, gelber Kern in den glühenden Adern
+    g.strokeStyle = "#ffe08a"; g.lineWidth = 0.45; g.beginPath();
+    g.moveTo(-w * 0.55 * m, -h * 0.55); g.lineTo(-w * 0.15 * m, -h * 0.4); g.lineTo(w * 0.1 * m, -h * 0.12);
+    g.moveTo(w * 0.15 * m, -h * 0.72); g.lineTo(w * 0.5 * m, -h * 0.5); g.lineTo(w * 0.62 * m, -h * 0.28);
+    g.stroke();
+  }
   // Einsprengsel
   g.fillStyle = F.glanz; g.beginPath();
   const punkte = [[-w * 0.2, -h * 0.25, 1.1], [w * 0.4, -h * 0.4, 1.0], [-w * 0.5, -h * 0.3, 0.8], [w * 0.05, -h * 0.62, 0.9]];
@@ -70,7 +79,7 @@ function felsMitAdern(g, o) {
 }
 
 export function zeichneErzBrocken(g, o = {}) {
-  if (o.erz === "kupfer" || o.erz === "zinn" || o.erz === "eisen") return felsMitAdern(g, o);   // Gluterz: kräftige Fassung unten
+  if (ADER[o.erz]) return felsMitAdern(g, o);   // alle Erze: „Fels mit Adern“ (die kräftige Fassung unten ist nur noch Rückfall)
   const erz = ERZ_FARBEN[o.erz] ? o.erz : "kupfer";
   const C = ERZ_FARBEN[erz];
   const v = o.v || 0, v2 = o.v2 || 0;

@@ -4,6 +4,19 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.24 — 12.12.2026
+Gluterz im ruhigen Stil – jetzt sehen alle Erze einheitlich aus.
+
+### Hinzugefügt
+- Gluterz-Brocken als „Fels mit Adern“: dunkler, fast schwarzer Fels in normaler Felsgröße, glühend orange Adern mit hellem Kern, Glutpunkte und ein leichter Schein; im Frost mit Schnee. Damit haben Kupfer, Zinn, Eisen und Gluterz denselben ruhigen Stil.
+
+### Bugs
+- keine
+
+### Getestet
+- Alle 228 Tests grün (`node tests/lauf.js`).
+- Im Spiel (Mission 5, Erzschlund/Glutspalte): Desktop Chromium und iPad (WebKit) angesehen, keine Seitenfehler.
+
 ## 0.7.23 — 12.12.2026
 Eisenerz im ruhigen Stil wie Kupfer und Zinn.
 
