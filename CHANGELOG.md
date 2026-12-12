@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.18 — 12.12.2026
+Kupfer- und Zinnerz dezenter („Fels mit Adern“).
+
+### Hinzugefügt
+- Kupfer- und Zinnbrocken (gewählt aus drei Varianten: „Fels mit Adern“): Form und Größe wie die normalen Felsen, ohne dunklen Umriss; Kupfer mit feinen türkis-grünen Adern und kupfernen Glanzpunkten, Zinn auf etwas dunklerem, kühlem Stein mit silbrig-weißen Adern. Manchmal liegt ein kleiner Stein daneben; im Frost Schnee obendrauf, auf Raben-Land rußig. Eisen und Gluterz bleiben wie in 0.7.17.
+
+### Bugs
+- Kupfer-/Zinnbrocken aus 0.7.17 wirkten zu wuchtig – ersetzt.
+
+### Getestet
+- Alle 226 Tests grün (`node tests/lauf.js`).
+- Drei Varianten als Vorschau-Tafel (Spielgröße neben normalen Felsen + groß, Schnee, Raben-Land) – Sebastian hat A gewählt.
+- Im Spiel (Mission 3, Grauer Bruch/Kupferhang) im Frost und nach Eroberung (erdiges Land) angesehen: Zinn im Schnee zuerst kaum sichtbar → Stein dunkler gemacht, jetzt gut erkennbar. Desktop Chromium und iPad (WebKit) ohne Seitenfehler; Bildzeit Desktop ≈ 13 ms (nicht höher als 0.7.17).
+- Varianten von einem Hilfs-Agenten (Sonnet) entworfen; Einbau, Größe, Zinn-Kontrast und Prüfung von mir.
+
 ## 0.7.17 — 12.12.2026
 Schönere Erzbrocken auf der Karte.
 
