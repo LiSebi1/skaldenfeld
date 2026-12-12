@@ -4,6 +4,19 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.25 — 12.12.2026
+Gebäude lassen sich am ganzen Umriss antippen.
+
+### Hinzugefügt
+- Antippen eines Gebäudes zählt jetzt am ganzen sichtbaren Umriss (Dach, Turm, Anbauten), nicht nur am Bodenquadrat – vorher landete ein Tipp aufs Dach oft beim Gebiet (oder sogar beim Nachbargebiet). Höhe je Gebäudeart (Wachturm höher als Wohnhaus); überlappen sich zwei, gewinnt das vordere. Leere Bauplätze weiter über ihre Kachel; gilt auch für Gebäude des Rabenclans und Lager der Frostwesen.
+
+### Bugs
+- Tipp aufs Dach wählte das Gebiet statt des Gebäudes – behoben.
+
+### Getestet
+- Alle 231 Tests grün (`node tests/lauf.js`), davon 3 neue (`treffer.test.js`: Dach trifft, daneben/darüber nicht; Wachturm höher; vorderes gewinnt).
+- Browser (Playwright): Desktop Chromium und iPhone 13 (WebKit), Mission 1 – Tipp aufs Dach der Kriegerhalle (+28) und auf die Turmspitze (+48) wählt jeweils das Gebäude; Gegenprobe mit altem Code: beide Male das Gebiet (einmal das Nachbargebiet). Leerer Bauplatz (Desktop) und Gebiet in der Übersicht wie bisher; keine Seitenfehler.
+
 ## 0.7.24 — 12.12.2026
 Gluterz im ruhigen Stil – jetzt sehen alle Erze einheitlich aus.
 

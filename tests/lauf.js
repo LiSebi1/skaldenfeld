@@ -15,6 +15,7 @@ await import("./ki.test.js");
 await import("./mission.test.js");
 await import("./konto.test.js");
 await import("./ton.test.js");
+await import("./treffer.test.js");
 await import("./grenze.test.js");
 await import("./frostraben.test.js");
 await import("./version.test.js");

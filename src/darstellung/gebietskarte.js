@@ -16,6 +16,7 @@ import { dynamischeBaumSchluessel } from "../logik/bewohner.js";
 import { zeichneEinheit, zeichneLebensbalken, einheitHoehe, zeichneAuswahlring, zeichneBefehlsmarker, zeichneTreffer, zeichneSchaden, zeichneFahne, zeichneWarnpfeil, zeichnePluendern, zeichneAusruestungsZeichen } from "./einheitengrafik.js";
 import { istTurm } from "../logik/armee.js";
 import { zeichneErzBrocken } from "./erzgrafik.js";
+import { gebaeudeUnter } from "./treffer.js";
 import { zeichneSiedler, zeichneTier, zeichneFeuer, zeichneBaum, zeichnePfeil, zeichneZzz, zeichneStatusBlase, zeichnePlatzAbzeichen, baumVariante } from "./figurengrafik.js";
 
 const CH = 8;                         // Kacheln je Chunk-Kante
@@ -736,9 +737,25 @@ export class GebietskarteAnsicht {
     const k = this.kamera, w = schirmZuWelt(k, this.vw, this.vh, sx, sy), t = kachelAus(w.x, w.y);
     const g = gebietBei(this.karte, t.x, t.y);
     if (!g) { if (this.auswahl) this.waehle(null); return; }
-    if (detailStufe(k) === "nah" && this.sicht[g.index] !== "nebel") {
-      const bp = bauplatzBei(this.karte, t.x, t.y);
-      if (bp) { this.waehle({ typ: "bauplatz", id: bp.gebiet.id, nr: bp.platz.nr }); return; }
+    if (detailStufe(k) === "nah") {
+      // Gebäude ragen über ihr Bodenquadrat hinaus: der ganze sichtbare Umriss zählt (das vorderste gewinnt);
+      // ein leerer Bauplatz wird über seine Kachel getroffen – liegt er weiter vorn, hat er Vorrang
+      const kand = [];
+      const bp = this.sicht[g.index] !== "nebel" ? bauplatzBei(this.karte, t.x, t.y) : null;
+      if (bp) { const [cx, cy] = iso(bp.platz.x + 0.5, bp.platz.y + 0.5); kand.push({ cx, cy: cy + 1e-3, typ: "_kachel", id: bp.gebiet.id, nr: bp.platz.nr, kachel: true }); }
+      for (const q of this.karte.gebiete) {
+        if (this.sicht[q.index] === "nebel") continue;
+        q.bauplaetze.forEach((p, nr) => {
+          const geb = this.zustand.bebaut[q.id]?.[nr] || this.zustand.ki?.bebaut?.[q.id]?.[nr];
+          if (!geb) return;
+          const [cx, cy] = iso(p.x + 0.5, p.y + 0.5);
+          if (Math.abs(cx - w.x) < 40 && Math.abs(cy - w.y) < 80) kand.push({ cx, cy, typ: geb.typ, id: q.id, nr });
+        });
+      }
+      const kachel = kand.find((c) => c.kachel);
+      const tr = gebaeudeUnter(kand.filter((c) => !c.kachel), w.x, w.y);
+      const wahl = kachel && (!tr || kachel.cy >= tr.cy) ? kachel : tr;
+      if (wahl) { this.waehle({ typ: "bauplatz", id: wahl.id, nr: wahl.nr }); return; }
     }
     this.waehle({ typ: "gebiet", id: g.id });
   }

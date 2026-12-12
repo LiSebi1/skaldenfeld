@@ -135,6 +135,7 @@ src/
     installieren.js  „Als App“-Einladung
     ton.js           Ton & Musik (Web Audio): Busse, Musik, Umgebung, 🔊-Knopf; startet beim ersten Antippen
     tonstimmen.js    die einzelnen Klänge – alle im Code erzeugt, keine Audiodateien
+    treffer.js       Antippen: welches Gebäude liegt unter dem Finger (sichtbarer Umriss, vorderstes gewinnt)
     gebaeudegrafik.js / einheitengrafik.js / figurengrafik.js / erzgrafik.js   Zeichnungen
   daten/         JSON
     kampagne.json    Missionen, Ziele, Freischaltungen, Story, Filme, Ruhm, Fähigkeiten
