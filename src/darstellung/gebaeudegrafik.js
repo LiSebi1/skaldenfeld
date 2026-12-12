@@ -27,18 +27,76 @@ const GOLD = "#e6bc52";
 // aktueller Zeichenzustand (ein Aufruf = ein Gebäude, kein Neueintritt)
 let C = null, T = 0, ANIM = false, FAHNE = false, AKTIV = false, CLAN = false, SCHUSS = 0;
 
-// Rabenclan: Dachfarben werden dunkler/rötlicher (Mischung mit Blutrot, gemerkt je Farbe)
+// Rabenclan: eigener, düsterer Baustil. Alle Farben (Holz, Stein, Stroh, Gras ...) laufen im Rabenmodus durch
+// rabenFarbe() (verkohlt/dunkel; Blutrot, Knochenweiß und sehr Dunkles bleiben), Ergebnis je Farbe gemerkt.
 const _clanCache = new Map();
-function clanTon(hex) {
-  let v = _clanCache.get(hex);
-  if (!v) {
-    const k = 0.5, r = parseInt(hex.substr(1, 2), 16), g = parseInt(hex.substr(3, 2), 16), b = parseInt(hex.substr(5, 2), 16);
-    v = "rgb(" + ((r * (1 - k) + 120 * k) * 0.82 | 0) + "," + ((g * (1 - k) + 34 * k) * 0.8 | 0) + "," + ((b * (1 - k) + 28 * k) * 0.8 | 0) + ")";
-    _clanCache.set(hex, v);
+function rabenFarbe(f) {
+  let v = _clanCache.get(f);
+  if (v !== undefined) return v;
+  v = f;
+  const m = f.charCodeAt(0) === 35 && f.length === 7 ? [0, parseInt(f.substr(1, 2), 16), parseInt(f.substr(3, 2), 16), parseInt(f.substr(5, 2), 16), null]
+    : /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/.exec(f);
+  if (m) {
+    const r = +m[1], g = +m[2], b = +m[3], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    let o = null;
+    if (mn > 195 || (mn > 170 && mx - mn >= 30) || mx < 50 || (r >= 130 && g < 62 && b < 62)) o = null;                      // Knochen, Schwarz, Blutrot bleiben
+    else if (r >= 225 && g >= 170 && g <= 205 && b < 110) o = [210, 73, 46];                    // Gold (Fenster, First) -> Glut
+    else if (mx - mn < 28) o = [r * 0.6, g * 0.6, b * 0.67];                                    // Stein -> dunkles Grau
+    else o = [(r * 0.45 + 34 * 0.55) * 0.9, (g * 0.45 + 24 * 0.55) * 0.9, (b * 0.45 + 26 * 0.55) * 0.9];   // Holz & Co. -> verkohlt
+    if (o) v = m[4] != null ? "rgba(" + (o[0] | 0) + "," + (o[1] | 0) + "," + (o[2] | 0) + "," + m[4] + ")" : "rgb(" + (o[0] | 0) + "," + (o[1] | 0) + "," + (o[2] | 0) + ")";
   }
+  _clanCache.set(f, v);
   return v;
 }
-const dachTon = (D) => CLAN ? { l: clanTon(D.l), r: clanTon(D.r) } : D;
+// Zeichenfläche, die Füll-/Strichfarben durch rabenFarbe() schickt (je Kontext einmal gebaut).
+// Schlanke Hülle mit festen Methoden statt Proxy – ein Proxy machte jedes Bild spürbar langsamer.
+// Nutzt gebaeudegrafik.js einen weiteren Zeichenbefehl, muss er hier ergänzt werden.
+class RabenKontext {
+  constructor(c) { this.c = c; }
+  get fillStyle() { return this.c.fillStyle; }
+  set fillStyle(v) { this.c.fillStyle = typeof v === "string" ? rabenFarbe(v) : v; }
+  get strokeStyle() { return this.c.strokeStyle; }
+  set strokeStyle(v) { this.c.strokeStyle = typeof v === "string" ? rabenFarbe(v) : v; }
+  get shadowColor() { return this.c.shadowColor; }
+  set shadowColor(v) { this.c.shadowColor = v; }
+  get lineWidth() { return this.c.lineWidth; }
+  set lineWidth(v) { this.c.lineWidth = v; }
+  get globalAlpha() { return this.c.globalAlpha; }
+  set globalAlpha(v) { this.c.globalAlpha = v; }
+  get shadowBlur() { return this.c.shadowBlur; }
+  set shadowBlur(v) { this.c.shadowBlur = v; }
+  get lineCap() { return this.c.lineCap; }
+  set lineCap(v) { this.c.lineCap = v; }
+  get lineJoin() { return this.c.lineJoin; }
+  set lineJoin(v) { this.c.lineJoin = v; }
+  beginPath(...a) { return this.c.beginPath(...a); }
+  moveTo(...a) { return this.c.moveTo(...a); }
+  lineTo(...a) { return this.c.lineTo(...a); }
+  stroke(...a) { return this.c.stroke(...a); }
+  fill(...a) { return this.c.fill(...a); }
+  closePath(...a) { return this.c.closePath(...a); }
+  ellipse(...a) { return this.c.ellipse(...a); }
+  quadraticCurveTo(...a) { return this.c.quadraticCurveTo(...a); }
+  save(...a) { return this.c.save(...a); }
+  restore(...a) { return this.c.restore(...a); }
+  translate(...a) { return this.c.translate(...a); }
+  arc(...a) { return this.c.arc(...a); }
+  fillRect(...a) { return this.c.fillRect(...a); }
+  strokeRect(...a) { return this.c.strokeRect(...a); }
+  bezierCurveTo(...a) { return this.c.bezierCurveTo(...a); }
+  rotate(...a) { return this.c.rotate(...a); }
+  rect(...a) { return this.c.rect(...a); }
+  clip(...a) { return this.c.clip(...a); }
+}
+const _rabenCtx = new WeakMap();
+function rabenKontext(ctx) {
+  let p = _rabenCtx.get(ctx);
+  if (!p) { p = new RabenKontext(ctx); _rabenCtx.set(ctx, p); }
+  return p;
+}
+// Dächer: fast schwarz mit leichtem Rotstich (Blutrot kommt als Kante/Streifen dazu)
+const DACH_RABE = { l: "#524044", r: "#382a2e" };
+const dachTon = (D) => CLAN ? DACH_RABE : D;
 
 const P = (u, v, z) => [u - v, (u + v) * 0.5 - z];
 
@@ -75,6 +133,7 @@ function schatten(a, b) { poly([[-a - 2, -b - 2, 0], [a + 2, -b - 2, 0], [a + 2,
 // Rauchwolke aus (x, y): n Wölkchen, steigen und verblassen
 function rauch(x, y, n, farbe = "214,210,204") {
   if (!ANIM) return;
+  if (CLAN && farbe === "214,210,204") farbe = "40,34,36";   // Rabenclan: schwarzer Qualm
   for (let i = 0; i < n; i++) {
     const ph = (T / 2300 + i / n) % 1;
     const px = x + ph * 7 + Math.sin(ph * 6 + i) * 1.2, py = y - ph * 15;
@@ -87,7 +146,7 @@ function fahneXY(x, y, h) {
   C.strokeStyle = "#4b3220"; C.lineWidth = 1.1;
   C.beginPath(); C.moveTo(x, y); C.lineTo(x, y - h); C.stroke();
   const w = ANIM ? Math.sin(T / 260) * 1.3 : 0, w2 = ANIM ? Math.sin(T / 260 + 1.4) * 1.1 : 0;
-  C.fillStyle = CLAN ? "#c8503c" : GOLD; C.strokeStyle = CLAN ? "rgba(30,6,4,0.8)" : "rgba(90,60,10,0.7)"; C.lineWidth = 0.5;
+  C.fillStyle = CLAN ? "#b3261e" : GOLD; C.strokeStyle = CLAN ? "rgba(30,6,4,0.8)" : "rgba(90,60,10,0.7)"; C.lineWidth = 0.5;
   C.beginPath();
   C.moveTo(x, y - h); C.lineTo(x + 5 + w, y - h + 0.6 + w2 * 0.4); C.lineTo(x + 9 + w * 1.5, y - h + 2.3 + w2);
   C.lineTo(x + 6 + w, y - h + 3.6); C.lineTo(x + 9 + w * 1.5, y - h + 5 + w2); C.lineTo(x, y - h + 5.2);
@@ -117,6 +176,45 @@ function rabenBanner() {
   kreis(rx + 2.5, ry - 1.5, 0.28, "#ffd27a");                                                                       // Auge
 }
 function fahne(u, v, z, h) { const [x, y] = P(u, v, z); fahneXY(x, y, h); }
+
+// Rabenclan an jeder Halle: blutrote Traufkante + Streifen auf dem Dach, Schädel mit Hörnern und
+// gekreuzten Knochen am Giebel, rote Kriegsbemalung (Krallenspuren) auf der Giebelwand
+function rabenHalle(a, b, sh, wh, rh, A, B, ez, top, rz) {
+  const ro = "#a3221b";
+  const st = [];
+  for (let u = -A + 3.5; u < A - 1; u += 6) st.push([u, B - 0.2, ez + 0.1, u, 0, rz(u)]);
+  sl(st, "rgba(163,34,27,0.75)", 1.1);
+  sl([[-A, B, ez, A, B, ez], [A, B, ez, A, -B, ez]], ro, 1.5);
+  // Krallenspuren auf der rechten Giebelwand (drei Schrammen)
+  const kz = sh + wh * 0.3, cl = [];
+  for (let k = -1; k <= 1; k++) cl.push([a, k * 1.3 - 0.6, kz + 2.6, a, k * 1.3 + 0.8, kz - 0.4]);
+  sl(cl, ro, 0.9);
+  // Schädel mit Hörnern + gekreuzte Knochen unter dem Giebel
+  const [x, y] = P(a, 0, top + rh * 0.5);
+  C.strokeStyle = "#d9cfb6"; C.lineWidth = 0.9;
+  C.beginPath(); C.moveTo(x - 3.4, y + 3.4); C.lineTo(x + 3.4, y - 0.6); C.moveTo(x + 3.4, y + 3.4); C.lineTo(x - 3.4, y - 0.6); C.stroke();
+  C.strokeStyle = "#cfc4a8"; C.lineWidth = 1;
+  C.beginPath(); C.moveTo(x - 1.4, y - 1.6); C.quadraticCurveTo(x - 4.4, y - 2.4, x - 4.2, y - 5.4); C.moveTo(x + 1.4, y - 1.6); C.quadraticCurveTo(x + 4.4, y - 2.4, x + 4.2, y - 5.4); C.stroke();
+  C.fillStyle = "#e6dcc2"; C.beginPath(); C.ellipse(x, y - 0.4, 2, 1.9, 0, 0, 7); C.fill();
+  C.beginPath(); C.moveTo(x - 1.1, y + 0.8); C.lineTo(x + 1.1, y + 0.8); C.lineTo(x + 0.7, y + 2.4); C.lineTo(x - 0.7, y + 2.4); C.closePath(); C.fill();
+  C.fillStyle = "#1a1214"; C.beginPath(); C.arc(x - 0.8, y - 0.5, 0.55, 0, 7); C.arc(x + 0.8, y - 0.5, 0.55, 0, 7); C.fill();
+  if (AKTIV) { kreis(x - 0.8, y - 0.5, 0.35, "#ff6a3c"); kreis(x + 0.8, y - 0.5, 0.35, "#ff6a3c"); }
+}
+
+// Rabenclan: angespitzte Pfähle (Spitzen blutrot getaucht) an den vorderen Ecken des Bauplatzes
+function rabenPfaehle(typ, s) {
+  const pl = plattenMass(typ, s), vb = Math.max(8.7, (pl ? pl[1] : 0) + 1), ub = Math.max(8.7, (pl ? pl[0] : 0) + 1);
+  const fuss = [], i0 = [];
+  for (let k = 0; k < 4; k++) { fuss.push([-8.5 + k * 1.9 + (k % 2) * 0.4, vb, k % 2 ? 5.2 : 6.6]); fuss.push([ub, -8.5 + k * 1.9 + (k % 2) * 0.4, k % 2 ? 6.2 : 5]); }
+  C.lineCap = "butt";
+  for (const [u, v, h] of fuss) {
+    const [x, y] = P(u, v, 0);
+    C.fillStyle = "#3a2a24"; C.beginPath(); C.moveTo(x - 1.2, y); C.lineTo(x - 1.2, y - h); C.lineTo(x, y - h - 2.8); C.lineTo(x + 1.2, y - h); C.lineTo(x + 1.2, y); C.closePath(); C.fill();
+    C.fillStyle = "#26191a"; C.beginPath(); C.moveTo(x + 0.2, y); C.lineTo(x + 0.2, y - h - 2.4); C.lineTo(x + 1.2, y - h); C.lineTo(x + 1.2, y); C.closePath(); C.fill();
+    C.fillStyle = "#a3221b"; C.beginPath(); C.moveTo(x - 1.2, y - h); C.lineTo(x, y - h - 2.8); C.lineTo(x + 1.2, y - h); C.lineTo(x + 0.3, y - h + 0.7); C.lineTo(x - 0.5, y - h + 0.3); C.closePath(); C.fill();
+  }
+  C.lineCap = "round";
+}
 
 // Wohn-/Hallenkörper: Wände (+ Steinsockel), Giebel, Satteldach mit Überstand; Rückgabe = Hilfswerte
 function halle(o) {
@@ -152,6 +250,7 @@ function halle(o) {
   C.beginPath();
   for (let i = 0; i < R.length; i++) { const [x, y] = P(R[i][0], R[i][1], R[i][2]); if (i) C.lineTo(x, y); else C.moveTo(x, y); }
   C.strokeStyle = o.first || "#a98150"; C.lineWidth = 1.3; C.stroke();
+  if (CLAN) rabenHalle(a, b, sh, o.wh, rh, A, B, ez, top, rz);
   return { rz, top, A, B, ez };
 }
 
@@ -1169,7 +1268,7 @@ function platte(typ, s) {
   const h = voll ? 2.2 : 1.3;
   const [pa, pb] = pl;
   box(-pa, -pb, pa, pb, 0, h, STEIN);
-  const rot = CLAN, kante = rot ? "#c8503c" : GOLD;
+  const rot = CLAN, kante = rot ? "#b3261e" : GOLD;
   if (voll) {
     sl([[-pa, pb, h, pa, pb, h], [pa, pb, h, pa, -pb, h]], kante, 1.1);
   } else {
@@ -1183,7 +1282,7 @@ function pfeiler(typ, s) {
   const pl = plattenMass(typ, s), max = MAXSTUFE[typ] || 3;
   if (!pl || s < max - 1 || s < 1) return;
   const [pa, pb] = pl, h = 2.2;
-  const kappe = CLAN ? { l: "#c8503c", r: "#7e2a20", t: "#e07a62" } : { l: GOLD, r: "#b08a2e", t: "#f4d27a" };
+  const kappe = CLAN ? { l: "#b3261e", r: "#8a1c16", t: "#c83a2c" } : { l: GOLD, r: "#b08a2e", t: "#f4d27a" };
   for (const u of [-pa + 1.3, pa - 1.3]) {
     box(u - 1, pb - 2.3, u + 1, pb - 0.3, h, h + 5, STEIN);
     box(u - 1.25, pb - 2.55, u + 1.25, pb - 0.05, h + 5, h + 6.2, kappe);
@@ -1196,6 +1295,7 @@ function fertig(typ, s) {
   (ZEICHNER[typ] || huette)(s);
   if (h) C.restore();
   pfeiler(typ, s);
+  if (CLAN) rabenPfaehle(typ, s);
 }
 
 // ---------- Baustelle / Ausbau ----------
@@ -1249,9 +1349,10 @@ export function zeichneGebaeude(ctx, typ, stufe, cx, cy, opts = {}) {
   const bau = typeof opts.bau === "number" ? Math.max(0, Math.min(1, opts.bau)) : null;
   FAHNE = bau == null && (st >= 3 || (st === 2 && max === 2));
   try {
+    if (CLAN) C = rabenKontext(ctx);   // alle Farben düster abbilden
     if (bau == null) fertig(typ, s);
     else { ANIM = opts.anim !== false; baustelle(typ, s, bau); }
-    if (CLAN) rabenBanner();
+    if (CLAN) { C = ctx; rabenBanner(); }
   } finally {
     ctx.restore();
     C = null;

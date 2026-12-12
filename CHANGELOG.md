@@ -4,6 +4,24 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.14 — 12.12.2026
+Der Rabenclan sieht anders aus: eigener, düsterer Baustil und dürre Felder.
+
+### Hinzugefügt
+- Raben-Gebäude in eigenem Stil (alle Typen und Stufen): verkohltes, fast schwarzes Holz, dunkler Stein, schwarze Dächer mit blutroter Kante und roten Streifen, gehörnter Schädel mit gekreuzten Knochen am Giebel, rote Krallen-Bemalung, angespitzte Pfähle mit roten Spitzen, schwarzer Rauch, glutrote statt goldene Fenster. Das Raben-Banner bleibt. Deine Gebäude und die Lager der Frostwesen sind unverändert.
+- Getreidehöfe des Rabenclans haben jetzt Felder – dürr und abgestorben: graubraunes, rissiges Beet, lückige, fahle, geknickte Halme, wenige verdorrte Ähren.
+
+### Bugs
+- Raben-Getreidehof stand ohne Feld da (Felder wurden nur für deine Höfe gezeichnet) – behoben.
+
+### Getestet
+- Alle 213 Tests grün (`node tests/lauf.js`).
+- Vorschau aller 14 Gebäudetypen, Spieler gegen Raben, Stufe 1–3, und des Feldes (normal/dürr, Reife 0/0,5/1) angesehen.
+- Im Spiel (Mission 3, Raben-Heimat mit Hof, Holzfäller): Desktop Chromium und iPad (WebKit) angesehen, keine Seitenfehler.
+- Leistung gemessen: Raben-Gebäude kosten praktisch nichts extra; dürres Feld ist günstiger als das normale (2,3 gegen 5,4 ms je 12 Felder). Ein voller Feld-Ring kostet so viel wie bei einem eigenen Hof mit 2 Arbeitern.
+- Feld und Gebäude von zwei Hilfs-Agenten (Sonnet) gezeichnet, von mir geprüft; die Farb-Umleitung der Gebäude habe ich auf eine schlanke Hülle umgebaut. Anbindung der Raben-Felder selbst.
+- Nicht angesehen: Raben-Baustellen (gleicher Code wie fertige Gebäude). Bekannt: Beim Raben-Langhaus Stufe 3 verdeckt das Banner den Schädel teilweise; Wachtürme haben schwarze Dächer, aber keine roten Streifen.
+
 ## 0.7.13 — 12.12.2026
 Neue Standard-Lautstärken (wie am iPad eingestellt).
 

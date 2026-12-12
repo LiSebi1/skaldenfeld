@@ -956,10 +956,79 @@ export function zeichnePlatzAbzeichen(ctx, sx, sy, o = {}) {
   c.restore();
 }
 
+// Dürres Feld (Rabenclan): ausgedörrtes Beet, Risse, lückige fahle Halme (teils geknickt), wenige dunkle Ähren.
+// Lücken/Knicke fest per Position (Hash), nicht zufällig -> kein Flackern.
+function zeichneFeldDuerr(ctx, cx, cy, o = {}) {
+  const c = ctx, t = o.t || 0, q = Math.max(0, Math.min(1, o.reife == null ? 1 : o.reife));
+  const pt = (u, v) => [cx + (u - v) * 16, cy + (u + v) * 8];
+  const hs = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
+  const kr = 0.47;
+  c.save();
+  c.lineCap = "round"; c.lineJoin = "round";
+  // Beet: graubraun, ausgetrocknet
+  c.beginPath();
+  for (const [u, v] of [[-kr, -kr], [kr, -kr], [kr, kr], [-kr, kr]]) { const [x, y] = pt(u, v); if (u < 0 && v < 0) c.moveTo(x, y); else c.lineTo(x, y); }
+  c.closePath(); c.fillStyle = "#7d6850"; c.fill(); c.strokeStyle = "rgba(40,26,16,0.7)"; c.lineWidth = 0.8; c.stroke();
+  // Furchen: dunkler
+  const N = 6, rv = (k) => -0.38 + k * (0.76 / (N - 1));
+  c.beginPath();
+  for (let k = 0; k < N - 1; k++) { const v = (rv(k) + rv(k + 1)) / 2, [x0, y0] = pt(-kr + 0.02, v), [x1, y1] = pt(kr - 0.02, v); c.moveTo(x0, y0); c.lineTo(x1, y1); }
+  c.lineWidth = 1.5; c.strokeStyle = "#42301e"; c.stroke();
+  // Risse: wenige feste Zickzack-Linien quer über das Beet
+  c.beginPath();
+  for (let r = 0; r < 4; r++) {
+    let u = -0.36 + hs(r, 1) * 0.5, v = -0.4 + r * 0.24 + hs(r, 2) * 0.1;
+    let [x, y] = pt(u, v); c.moveTo(x, y);
+    for (let s = 0; s < 3; s++) { u += 0.1 + hs(r, s + 3) * 0.06; v += (hs(r, s + 7) - 0.5) * 0.14; [x, y] = pt(u, v); c.lineTo(x, y); }
+  }
+  c.lineWidth = 0.6; c.strokeStyle = "rgba(34,22,14,0.75)"; c.stroke();
+  // Halme: fahl ocker/graubraun, kürzer, lückig; kaum Wind
+  const m = (a, b) => (a + (b - a) * q) | 0;
+  const halm = "rgb(" + m(120, 168) + "," + m(104, 144) + "," + m(72, 92) + ")";
+  const knick = "rgb(" + m(96, 130) + "," + m(82, 110) + "," + m(60, 74) + ")";
+  const H = 1.0 + q * 2.4;
+  for (let k = 0; k < N; k++) {
+    const v = rv(k);
+    c.beginPath(); const spitzen = [], geknickt = [];
+    for (let i = 0; i < 8; i++) {
+      const h = hs(k, i);
+      if (h < 0.3) continue; // Lücke
+      const u = -0.42 + i * 0.12 + (k % 2) * 0.05, [x, y] = pt(u, v);
+      const sw = Math.sin(t / 900 + u * 5 + k * 0.9) * 0.25;
+      if (h < 0.5) { // umgeknickt: liegt schräg am Boden
+        const d = (hs(i, k + 5) < 0.5 ? -1 : 1) * H * 0.9;
+        geknickt.push([x, y, d]);
+        continue;
+      }
+      const hang = h < 0.75; // oben abgeknickt, hängend
+      for (let j = -1; j <= 1; j++) {
+        const hh = H * (j === 0 ? 1 : 0.75) * (0.8 + 0.3 * hs(i, k)), px = x + j * 1.0;
+        c.moveTo(px, y);
+        if (hang && j === 0) { const ky = y - hh * 0.6; c.lineTo(px + sw, ky); c.lineTo(px + sw + 1.4, ky + hh * 0.3); }
+        else c.lineTo(px + sw + j * 0.4, y - hh);
+        if (j === 0 && !hang && h > 0.8) spitzen.push([px + sw, y - hh]);
+      }
+    }
+    c.lineWidth = 0.7; c.strokeStyle = halm; c.stroke();
+    if (geknickt.length) {
+      c.beginPath();
+      for (const [x, y, d] of geknickt) { c.moveTo(x, y); c.lineTo(x + d, y - H * 0.25); }
+      c.lineWidth = 0.7; c.strokeStyle = knick; c.stroke();
+    }
+    if (q > 0.45 && spitzen.length) { // wenige, dunkle, verdorrte Ähren
+      c.beginPath();
+      for (const [x, y] of spitzen) { c.moveTo(x, y); c.lineTo(x + 0.2, y - 1.0 * q); }
+      c.lineWidth = 1.1; c.strokeStyle = "#5a4630"; c.stroke();
+    }
+  }
+  c.restore();
+}
+
 // ------------------------------------------------------------------ Getreidefeld (eine Kachel)
 // (cx, cy) = Kachelmitte; Raute halbe Breite 16 / halbe Höhe 8. o.reife 0..1 (0 = frisch gepflügt, grüne Halme; 1 = goldene Ähren),
 // o.t = Zeit in ms (Wiegen im Wind). Wenige Pfade: Beet, 6 Furchen, je Reihe ein Halm-Pfad + ein Ähren-Pfad.
 export function zeichneFeld(ctx, cx, cy, o = {}) {
+  if (o.stil === "duerr") return zeichneFeldDuerr(ctx, cx, cy, o);
   const c = ctx, t = o.t || 0, q = Math.max(0, Math.min(1, o.reife == null ? 1 : o.reife));
   const pt = (u, v) => [cx + (u - v) * 16, cy + (u + v) * 8];
   const kr = 0.47;

@@ -1325,29 +1325,31 @@ export class GebietskarteAnsicht {
   }
 
   // Getreidefelder fertiger Getreidefarmen: mehr als 1 Arbeiter = ganzer Ring, sonst jede zweite Kachel. Gibt zurück, ob welche sichtbar sind.
+  // Auch die Höfe des Rabenclans (zustand.ki.bebaut) haben Felder – auf ihrem verbrannten Land dürr und abgestorben.
   _zeichneFelder(ctx, t, zoom, wx0, wx1, wy0, wy1) {
     if (!feldFn || zoom < ZOOM_FIGUREN * 0.8) return false;
     const Z = this.zustand, liste = [], doppelt = new Set(), W = this.karte.breite;
     for (const g of this.karte.gebiete) {
-      const bl = Z.bebaut[g.id];
-      if (!bl) continue;
-      bl.forEach((b, nr) => {
-        if (!b || b.typ !== "getreidefarm" || !(b.stufe >= 1)) return;
-        const p = g.bauplaetze[nr];
-        if (!p) return;
-        const voll = (b.arbeiter || 0) > 1;
-        for (const f of this._feldKacheln(g, p)) {
-          if (!voll && (f.x + f.y) % 2 !== 0) continue;
-          if (this.sicht[f.gi] === "nebel" || doppelt.has(f.y * W + f.x)) continue;
-          if (f.cx < wx0 - 40 || f.cx > wx1 + 40 || f.cy < wy0 - 30 || f.cy > wy1 + 40) continue;
-          doppelt.add(f.y * W + f.x); liste.push(f);
-        }
-      });
+      for (const [bl, raben] of [[Z.bebaut[g.id], false], [Z.ki?.bebaut?.[g.id], true]]) {
+        if (!bl) continue;
+        bl.forEach((b, nr) => {
+          if (!b || b.typ !== "getreidefarm" || !(b.stufe >= 1) || (raben && (b.bau || b.clan !== "raben"))) return;
+          const p = g.bauplaetze[nr];
+          if (!p) return;
+          const voll = raben || (b.arbeiter || 0) > 1;
+          for (const f of this._feldKacheln(g, p)) {
+            if (!voll && (f.x + f.y) % 2 !== 0) continue;
+            if (this.sicht[f.gi] === "nebel" || doppelt.has(f.y * W + f.x)) continue;
+            if (f.cx < wx0 - 40 || f.cx > wx1 + 40 || f.cy < wy0 - 30 || f.cy > wy1 + 40) continue;
+            doppelt.add(f.y * W + f.x); liste.push(raben ? { ...f, duerr: true } : f);
+          }
+        });
+      }
     }
     liste.sort((u, v) => u.cy - v.cy || u.cx - v.cx);
     for (const f of liste) {
       const ph = (t / 1000 / FELD_ZYKLUS + f.v * 0.3) % 1;
-      try { feldFn(ctx, f.cx, f.cy, { reife: Math.min(1, ph / 0.85), t }); } catch (_) { /* Feld darf das Bild nicht stoppen */ }
+      try { feldFn(ctx, f.cx, f.cy, { reife: Math.min(1, ph / 0.85), t, stil: f.duerr ? "duerr" : undefined }); } catch (_) { /* Feld darf das Bild nicht stoppen */ }
     }
     return liste.length > 0;
   }
