@@ -144,6 +144,20 @@ meist **ohne Code-Änderung** als neue Mission/Heerfahrt umsetzen.
 - Premium wirkt hier **nur optisch**.
 - Einzelspieler bleibt offline spielbar (local-first, siehe frühere Vision).
 
+### Ergänzung 12.12.2026 (Sebastian): drei Mehrspieler-Arten
+
+1. **Gemeinsam gegen Bosse (Koop):** Spieler (z. B. Verbündete aus dem „Bündnis“, siehe 6.3) kämpfen
+   zusammen gegen besonders starke Saison-Bosse; Beute/Ruhm wird geteilt. Passt zur Vision
+   „eigene Welt lokal, gemeinsam Handel & Bosskämpfe“.
+2. **Gegeneinander live (PvP in Echtzeit):** zwei (oder mehr) Spieler auf einer Karte zur selben Zeit.
+   Technisch die größte Stufe (Echtzeit-Server, Abgleich, Verbindungsabbrüche) → erst nach Koop und Ranglisten.
+3. **Saison-Ranglisten (indirektes Messen):** jeder spielt für sich, verglichen wird z. B. wer die
+   meisten Stufen/Missionen schafft, die meisten Sterne/Ruhm sammelt, ein Saison-Ziel am schnellsten
+   erreicht. Rangliste gilt **eine Saison**, danach Neustart; Platzierungen bleiben als Abzeichen.
+   Gegen Schummeln: Ergebnisse vom Server aus den Eingaben nachrechnen (deterministische Logik).
+
+Empfohlene Reihenfolge: **Saison-Ranglisten → Koop-Bosse → Live-PvP** (jeweils größerer Aufwand).
+
 ---
 
 ## 6. Bezahlung
@@ -156,6 +170,44 @@ meist **ohne Code-Änderung** als neue Mission/Heerfahrt umsetzen.
 - **Voraussetzung:** echter Server + Zahlungsanbieter + Konten mit Server-Anmeldung
   (heute läuft alles lokal / über Tailscale auf Sebastians PC – reicht dafür nicht).
 - Vor Verkauf prüfen: Widerrufsrecht digitale Inhalte, App-Store-Gebühren, Namensrecht.
+
+### 6.1 Ergänzung 12.12.2026: Abo mit Saisons (Ideenphase, nicht entschieden)
+
+- **Ziel:** monatliches Einkommen. **Premium-Abo** (ca. 3–5 €/Monat) mit Mehrspieler und **monatlicher Saison**
+  (neue Karte/Ereignis, Saison-Herausforderungen, Saison-Rangliste, Saison-Boss).
+- **Saison-Belohnungen bleiben** (Banner, Gebäude-Stile, Farben, Abzeichen) – nichts Gekauftes oder Verdientes
+  verfällt; das „Besondere je Monat“ ist das Sammelstück dieses Monats.
+- **Clan-Stile nur optisch** (z. B. Raben-Lord dunkel, Römer …): einzeln dauerhaft kaufbar oder im Abo enthalten.
+  Kein Spielvorteil gegen Geld im Mehrspieler.
+- **Laufzeiten:** monatlich, 3 Monate, 6 Monate, 1 Jahr – längere Laufzeit günstiger
+  (Vorschlag: 3 M −10 %, 6 M −15 %, 1 Jahr −25 bis −30 %). Bringt Geld im Voraus und weniger Kündigungen.
+- **Grundspiel:** erste Missionen kostenlos, volle Kampagne Einmalkauf oder im Abo.
+- **Technik/Recht:** Zahlungsdienst als „Merchant of Record“ (Paddle/Lemon Squeezy – EU-Mehrwertsteuer),
+  Web-App spart App-Store-Gebühren; Kündigung per Knopf; klar angeben, was enthalten ist und was bleibt.
+
+### 6.2 Saisons mit wenig Aufwand (Vorschlag 12.12.2026)
+
+- **Saison = eine Daten-Datei** (`saisons/<monat>.json`): Karte (bestehende Karte + Abwandlung), 1–2 Regel-Modifikatoren
+  (z. B. „Ewiger Winter“, „Rabenflut“, „Goldrausch“), Saison-Boss, 5–8 Herausforderungen, Belohnungen, Ranglisten-Wertung.
+  Kein neuer Code je Saison – nur ein Baukasten aus Modifikatoren, der einmal gebaut und dann kombiniert wird.
+- **Vorlauf statt Hetze:** 3 Saisons im Voraus fertig; Saison-Länge 4–6 Wochen (muss nicht exakt 1 Monat sein).
+- **Abstimmung mit Kunden:** im Spiel 3 Vorschläge für die übernächste Saison zur Wahl stellen (z. B. „Frost-Saison /
+  Raben-Saison / Glut-Saison“); dazu der 💡-Ideen-Melder (Abschnitt 4). Sebastian wählt aus dem Ergebnis,
+  formuliert den Auftrag → Claude baut die Saison-Datei samt Tests → Sebastian spielt sie auf einem Test-Link an →
+  erst bei „gefällt mir“ wird sie freigeschaltet.
+- **Wiederkehrend statt neu:** Belohnungs-Stile, Boss-Typen und Modifikatoren werden über Saisons neu kombiniert;
+  echte Neuheiten (neue Gebäude/Einheiten) nur gelegentlich als „große Saison“.
+- **Automatisch:** Ranglisten-Neustart, Belohnungsvergabe und Saison-Wechsel laufen nach Kalender, ohne Handarbeit.
+
+### 6.3 Weiterempfehlung / „Bündnis“ (Ideenphase)
+
+- Sebastians Idee: Werber bekommt 1 Monat gratis, wenn der Geworbene kauft; +1 Monat, wenn dieser weiter zahlt.
+- Ergänzung: **beide** belohnen (Freund z. B. erster Monat −50 % oder exklusives Banner); Monat 1 erst nach Ablauf der
+  14-Tage-Widerrufsfrist, Monat 2 nach der 3. Monatszahlung; Obergrenze ca. 12 Gratismonate/Jahr; Selbst-Werbung
+  ausschließen; Werber-Abzeichen (ab 3 Freunden eigenes Banner).
+- Im Spiel als **„Bündnis“**: geworbener Freund + Werber bekommen ein gemeinsames Bündnis-Banner und sind später
+  Verbündete (Handel, gemeinsame Bosskämpfe). Technisch: Einladungslink je Konto (`…/heerfahrt.html?bund=CODE`),
+  Gutschriften über den Zahlungsdienst.
 
 ---
 
