@@ -4,6 +4,22 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.6.15 — 12.12.2026
+Sterne und Ruhm sichtbar: Wie viel Ruhm du für ★★ und ★★★ brauchst und wofür es Ruhm gibt – im Spiel, in der Einsatzbesprechung und auf der Kampagnenkarte.
+
+### Hinzugefügt
+- Ziele-Kasten im Spiel: oben „⭐ Ruhm + aktuelle Sterne“; aufgeklappt ein Abschnitt mit Sternen, „noch X Ruhm bis ★★★“, Fortschrittsbalken mit Marke für ★★ und darunter „Ruhm bekommst du für: 🚩 Gebiet erobert +15 · ❄️ Frost-Überfall abgewehrt +10 · ⚔️ Frostkriecher besiegt +1 …“.
+- Einsatzbesprechung und Kampagnenkarte: Abschnitt „Sterne“ (★ geschafft · ★★ ab … · ★★★ ab … Ruhm) mit derselben Ruhm-Liste; auf der Kampagnenkarte auch das bisher beste Ergebnis.
+- Die Liste nennt nur, was es in der Mission wirklich gibt (z. B. Mission 1 ohne Rabenclan, Mission 3 mit Jarl Hrafnkel und „Gebiet gehalten“, Frostpass mit „Ahnenstein besitzen +1/min“).
+- Fehlende Sterne werden grau statt als ☆ gezeigt (☆ war in kleiner Schrift kaum von ★ zu unterscheiden).
+
+### Bugs
+- keine
+
+### Getestet
+- Alle 189 Tests grün (`node tests/lauf.js`), neu: „Sterne sichtbar machen …“ (Stand zum nächsten Stern; Ruhm-Quellen je Mission 1/3/4).
+- Browser (Playwright): Desktop Chromium und iPhone 13 (WebKit) – Kampagnenkarte, Einsatzbesprechung und Ziele-Kasten angesehen; keine Texte wie null/NaN, keine Seitenfehler.
+
 ## 0.6.14 — 12.12.2026
 Kriegerhalle ohne Warteschlange: Wer an der Halle ankommt, wird sofort zum Krieger.
 

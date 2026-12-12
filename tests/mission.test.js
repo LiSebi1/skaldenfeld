@@ -148,3 +148,26 @@ test("Jarl-Fähigkeiten: Schlachtruf +30 % Schaden in der Nähe, Heilung heilt, 
   for (let t = 0; t < 8.05; t += 0.1) armeeTakt(karte, z, D, E, T, 0.1);
   wahr(weit.lp >= 20 + E.einheiten.krieger.lp * 0.5 - 1, "geheilt: " + Math.round(weit.lp));
 });
+
+test("Sterne sichtbar machen: Stand zum nächsten Stern; Ruhm-Quellen nur mit Gegnern, die es in der Mission gibt", () => {
+  const m1 = MI.missionNach(K, "m1_ankunft");
+  gleich(MI.sternStand(m1, 0), { sterne: 1, naechster: 2, fehlt: 30, schwellen: [30, 60] });
+  gleich(MI.sternStand(m1, 32), { sterne: 2, naechster: 3, fehlt: 28, schwellen: [30, 60] });
+  gleich(MI.sternStand(m1, 60).naechster, null, "alle drei");
+  // Mission 1: Rabenfels gesperrt → kein Rabenclan in der Liste; Frostkriecher, Höhlenwicht, Fjordbestie schon
+  const { karte, z } = missionStart("m1_ankunft");
+  const q1 = MI.ruhmQuellen(K, E, karte.gebiete, (g) => z.besitz[g.id]), typen = q1.filter((q) => q.art === "besiegt").map((q) => q.typ);
+  wahr(typen.includes("frostkriecher") && typen.includes("hoehlenwicht") && typen.includes("fjordbestie"), "Monster: " + typen);
+  wahr(!typen.includes("gegner_krieger") && !typen.includes("gegner_jarl") && !q1.some((q) => q.art === "gehalten"), "kein Rabenclan in Mission 1");
+  gleich(q1.find((q) => q.art === "erobert").n, K.ruhm_quellen.erobert);
+  gleich(q1.find((q) => q.typ === "frostkriecher").text, "Frostkriecher besiegt");
+  // Mission 3: Rabenclan dabei; Mission 4: Ahnenstein gibt Ruhm je Minute
+  const { karte: k3, z: z3 } = missionStart("m3_rabenfels");
+  const q3 = MI.ruhmQuellen(K, E, k3.gebiete, (g) => z3.besitz[g.id]);
+  wahr(q3.some((q) => q.typ === "gegner_jarl") && q3.some((q) => q.art === "gehalten"), "Rabenclan in Mission 3");
+  const { karte: k4, z: z4 } = missionStart("m4_frostpass");
+  const hain = MI.ruhmQuellen(K, E, k4.gebiete, (g) => z4.besitz[g.id]).find((q) => q.art === "gebiet");
+  wahr(hain && hain.proMin && hain.n === 1, "Ahnenstein +1/min");
+  // Kampagnenkarte ohne geladene Karte: alle Quellen
+  gleich(MI.ruhmQuellen(K, E).filter((q) => q.art === "besiegt").length, Object.keys(K.ruhm_quellen.besiegt).length);
+});

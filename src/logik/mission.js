@@ -51,6 +51,29 @@ export function missionOffen(K, kamp, id) {
   const liste = alleMissionen(K), i = liste.findIndex((m) => m.id === id);
   return i === 0 || (i > 0 && !!kamp.missionen[liste[i - 1].id]);
 }
+// Wofür gibt es in dieser Mission Ruhm? Liste [{ art, text, n, proMin? }] – nur Gegner, die man hier auch bekämpfen kann
+// (Wächter/Besatzungen in nicht gesperrten Gebieten, Frostkriecher immer), dazu Ruhm-Gebiete (bonus.ruhm je Minute).
+// gebiete = Kartengebiete (mit eroberung/bonus/name), besitzVon(g) → Besitz; ohne gebiete: alle Quellen.
+export function ruhmQuellen(K, E, gebiete, besitzVon = (g) => g.besitz || "neutral") {
+  const Q = K.ruhm_quellen || {}, out = [];
+  const kaempfbar = new Set(["frostkriecher"]);
+  let raben = !gebiete;
+  for (const g of gebiete || []) {
+    if (besitzVon(g) === "gesperrt" || besitzVon(g) === "spieler") continue;
+    for (const t of g.eroberung?.gegner || []) { kaempfbar.add(t); if (t.startsWith("gegner_")) raben = true; }
+  }
+  if (Q.erobert) out.push({ art: "erobert", text: "Gebiet erobert", n: Q.erobert });
+  if (Q.ueberfallAbgewehrt) out.push({ art: "ueberfall", text: "Frost-Überfall abgewehrt", n: Q.ueberfallAbgewehrt });
+  if (Q.gehalten && raben) out.push({ art: "gehalten", text: "Gebiet gegen den Rabenclan gehalten", n: Q.gehalten });
+  for (const [typ, n] of Object.entries(Q.besiegt || {})) if (n && (!gebiete || kaempfbar.has(typ))) out.push({ art: "besiegt", typ, text: (E?.einheiten?.[typ]?.name || typ) + " besiegt", n });
+  for (const g of gebiete || []) if (g.bonus?.ruhm && besitzVon(g) !== "gesperrt") out.push({ art: "gebiet", text: g.name + " besitzen", n: g.bonus.ruhm, proMin: true });
+  return out;
+}
+// Stand zu den Sternen: wie viele jetzt, wie viel Ruhm bis zum nächsten (null = alle drei erreicht)
+export function sternStand(m, ruhm) {
+  const [a, b] = m.sterne_ruhm || [Infinity, Infinity], st = sterne(m, ruhm);
+  return { sterne: st, naechster: st < 3 ? st + 1 : null, fehlt: st === 1 ? Math.ceil(a - ruhm) : st === 2 ? Math.ceil(b - ruhm) : 0, schwellen: [a, b] };
+}
 export function sterne(m, ruhm) { const [a, b] = m.sterne_ruhm || [Infinity, Infinity]; return ruhm >= b ? 3 : ruhm >= a ? 2 : 1; }
 // Sieg eintragen: beste Sterne merken; Clan-Ruhm wächst nur um die VERBESSERUNG (kein Ruhm-Sammeln durch Wiederholen)
 export function missionAbschliessen(K, kamp, id, ruhm) {

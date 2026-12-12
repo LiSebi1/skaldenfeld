@@ -12,7 +12,7 @@ import * as KI from "../logik/ki.js";
 import { VERSION } from "../version.js";
 import { richteInstallierenEin, ladeEvtlEin } from "./installieren.js";
 import * as MI from "../logik/mission.js";
-import { zeigeKampagne, zeigeEinsatz, zeigeAbschluss, neueFreischaltungen, vorherFrei } from "./kampagne.js";
+import { zeigeKampagne, zeigeEinsatz, zeigeAbschluss, neueFreischaltungen, vorherFrei, ruhmChips, sterneEl } from "./kampagne.js";
 import { spieleFilm } from "./film.js";
 
 function fehler(text) {
@@ -71,7 +71,12 @@ async function start() {
   const kamp = ladeKampagne();
   if (!missionId && !kartenParam) {   // Kampagnenkarte
     document.body.classList.add("auf-kampagne");
-    zeigeKampagne({ K, D, kamp, version: VERSION,
+    // Missionskarten laden, damit „Ruhm bekommst du für …“ nur die Gegner nennt, die es in der Mission wirklich gibt
+    const karten = {};
+    await Promise.all([...new Set(MI.alleMissionen(K).map((m) => m.karte))].map(async (id) => { try { karten[id] = await lade("src/daten/karten/" + id + ".json"); } catch (_) { /* dann allgemeine Liste */ } }));
+    const ruhmFuer = (id) => { const m = MI.alleMissionen(K).find((x) => x.id === id), def = m && karten[m.karte];
+      return def ? MI.ruhmQuellen(K, E, MI.missionsKarte(K, id, def).gebiete) : MI.ruhmQuellen(K, E); };
+    zeigeKampagne({ K, D, kamp, version: VERSION, ruhmFuer,
       gespeichert: (id) => { try { return !!localStorage.getItem(missionSpeicher(id)); } catch (_) { return false; } },
       onStart: (id, neu) => { if (neu) { try { localStorage.removeItem(missionSpeicher(id)); } catch (_) { /* egal */ } } location.href = "heerfahrt.html?mission=" + id; },
       onFrei: () => { location.href = "heerfahrt.html?karte=espenhain_tal"; } });
@@ -870,14 +875,24 @@ async function start() {
     if (!mission || !zustand.mission) { zieleBox.hidden = true; return; }
     const mz = zustand.mission, n = mz.erfuellt.filter(Boolean).length;
     const zeilen = mission.ziele.map((z, i) => ({ ok: mz.erfuellt[i], text: z.text, stand: mz.erfuellt[i] ? "" : MI.zielStatus(karte, zustand, z).stand }));
-    const sig = JSON.stringify([zieleZu, n, Math.floor(mz.ruhm), zeilen.map((z) => z.stand)]);
+    const sig = JSON.stringify([zieleZu, n, Math.floor(mz.ruhm), zeilen.map((z) => z.stand), Object.values(zustand.besitz).join()]);
     if (sig === zieleSig) return;
     zieleSig = sig;
     zieleBox.hidden = false;
     zieleBox.classList.toggle("zu", zieleZu);
+    // Sterne: wie viele es gerade wären und wie viel Ruhm zum nächsten fehlt; dazu, wofür es Ruhm gibt
+    const st = MI.sternStand(mission, mz.ruhm), [s2, s3] = st.schwellen;
+    const sterne = el("div", { class: "zs" },
+      el("div", { class: "zsz" }, el("span", { class: "zst" }, sterneEl(st.sterne)),
+        st.naechster ? el("span", {}, "noch ", el("b", {}, st.fehlt + " Ruhm"), " bis ", sterneEl(st.naechster)) : el("span", {}, "Höchste Wertung erreicht!")),
+      el("div", { class: "zsb" }, el("div", { style: "width:" + Math.min(100, Math.round((mz.ruhm / s3) * 100)) + "%" }),
+        el("i", { style: "left:" + Math.round((s2 / s3) * 100) + "%" })),
+      el("div", { class: "zsl" }, el("span", {}, sterneEl(2), " ab " + s2), el("span", {}, sterneEl(3), " ab " + s3 + " Ruhm")),
+      el("div", { class: "zqt" }, "Ruhm bekommst du für:"),
+      el("div", { class: "zq" }, ruhmChips(MI.ruhmQuellen(K, E, karte.gebiete, (g) => zustand.besitz[g.id]), "zc")));
     zieleBox.replaceChildren(
-      el("div", { class: "zk" }, el("span", {}, "🎯 Ziele " + n + "/" + zeilen.length), el("span", { class: "zr", title: "Ruhm dieser Mission (Sterne: ★★ ab " + mission.sterne_ruhm[0] + ", ★★★ ab " + mission.sterne_ruhm[1] + ")" }, "⭐ " + Math.floor(mz.ruhm)), el("span", { class: "zp" }, zieleZu ? "▾" : "▴")),
-      ...(zieleZu ? [] : [el("ul", {}, zeilen.map((z) => el("li", { class: z.ok ? "ok" : "" }, (z.ok ? "✅ " : "☐ ") + z.text + (z.stand && !z.ok ? " (" + z.stand + ")" : ""))))]));
+      el("div", { class: "zk" }, el("span", {}, "🎯 Ziele " + n + "/" + zeilen.length), el("span", { class: "zr" }, "⭐ " + Math.floor(mz.ruhm) + " ", sterneEl(st.sterne)), el("span", { class: "zp" }, zieleZu ? "▾" : "▴")),
+      ...(zieleZu ? [] : [el("ul", {}, zeilen.map((z) => el("li", { class: z.ok ? "ok" : "" }, (z.ok ? "✅ " : "☐ ") + z.text + (z.stand && !z.ok ? " (" + z.stand + ")" : "")))), sterne]));
   }
   const faehigDefs = () => (K.faehigkeiten || []).filter((f) => (mission ? zustand.mission?.faehigkeiten || [] : MI.faehigkeitenFrei(K, kamp)).includes(f.id));
   function faehigAnzeige() {
@@ -1138,7 +1153,7 @@ async function start() {
   // Einsatzbesprechung vor dem ersten Start einer Mission (Spiel steht so lange)
   function einsatzZeigen() {
     setzeTempo(0);
-    const besprechung = () => zeigeEinsatz({ m: mission, K, D, onLos: () => { zustand.mission.gesehen = true; speichere(); setzeTempo(1); } });
+    const besprechung = () => zeigeEinsatz({ m: mission, K, D, ruhm: MI.ruhmQuellen(K, E, karte.gebiete, (g) => zustand.besitz[g.id]), onLos: () => { zustand.mission.gesehen = true; speichere(); setzeTempo(1); } });
     // zuerst der Film (Zwischensequenz mit Text), dann die Einsatzbesprechung
     if (mission.film?.length && !zustand.mission.filmGesehen) {
       spieleFilm({ szenen: filmSzenen(), titel: mission.titel, untertitel: K.heerfahrten[0].name + " · Mission " + mission.nr })

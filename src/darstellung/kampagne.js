@@ -14,7 +14,26 @@ function el(tag, attr = {}, ...kinder) {
   for (const k of kinder.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
   return e;
 }
-const sterneText = (n, max = 3) => "★".repeat(n) + "☆".repeat(Math.max(0, max - n));
+export const sterneText = (n, max = 3) => "★".repeat(n) + "☆".repeat(Math.max(0, max - n));
+// Sterne als Element: volle gold, fehlende grau (☆ ist in kleiner Schrift kaum von ★ zu unterscheiden)
+export const sterneEl = (n, max = 3) => el("span", { class: "k-st", "aria-label": n + " von " + max + " Sternen" },
+  el("span", { class: "voll" }, "★".repeat(n)), el("span", { class: "leer" }, "★".repeat(Math.max(0, max - n))));
+
+// Wofür gibt es Ruhm? Chips aus mission.js ruhmQuellen(): „🚩 Gebiet erobert +15“, „🌳 Ahnenstein besitzen +1/min“
+const RUHM_ICON = { erobert: "🚩", ueberfall: "❄️", gehalten: "🛡", besiegt: "⚔️", gebiet: "🌳" };
+export function ruhmChips(liste, klasse = "k-chip") {
+  return (liste || []).map((q) => el("span", { class: klasse }, (RUHM_ICON[q.art] || "⭐") + " " + q.text + " ", el("b", {}, "+" + q.n + (q.proMin ? "/min" : ""))));
+}
+// Sterne-Regel + Ruhm-Quellen (Kampagnenkarte und Einsatzbesprechung)
+function sterneBlock(m, ruhm) {
+  return el("div", { class: "k-sternblock" },
+    el("div", { class: "k-sternstufen" },
+      el("span", {}, sterneEl(1), " Mission geschafft"),
+      el("span", {}, sterneEl(2), " ab ", el("b", {}, m.sterne_ruhm[0] + " Ruhm")),
+      el("span", {}, sterneEl(3), " ab ", el("b", {}, m.sterne_ruhm[1] + " Ruhm"))),
+    ruhm?.length ? el("div", { class: "k-ruhmtitel" }, "Ruhm bekommst du für:") : null,
+    ruhm?.length ? el("div", { class: "k-chips" }, ruhmChips(ruhm)) : null);
+}
 
 // Freischaltungen als lesbare Liste: [{icon, name, stufe}] – nur was NEU dazukommt (gegenüber vorher)
 export function neueFreischaltungen(D, vorher, nachher) {
@@ -40,7 +59,7 @@ function storyKurz(absaetze) {
 }
 
 // ---------- Kampagnenkarte ----------
-// opts: { K, D, kamp, gespeichert(id) → bool, onStart(id, neuBeginnen), onFrei() }
+// opts: { K, D, kamp, gespeichert(id) → bool, onStart(id, neuBeginnen), onFrei(), ruhmFuer(id) → Ruhm-Quellen }
 export function zeigeKampagne(opts) {
   const { K, D, kamp } = opts;
   document.getElementById("kampagne")?.remove();
@@ -79,7 +98,8 @@ export function zeigeKampagne(opts) {
       el("h3", {}, "Ziele"), zieleListe(m),
       neu.length ? el("h3", {}, "Neu in dieser Mission") : null,
       neu.length ? el("div", { class: "k-chips" }, neu.map(freiChip)) : null,
-      el("div", { class: "k-sternregel" }, "★ geschafft · ★★ ab " + m.sterne_ruhm[0] + " Ruhm · ★★★ ab " + m.sterne_ruhm[1] + " Ruhm"),
+      el("h3", {}, "Sterne", kamp.missionen[m.id] ? el("span", { class: "k-bisher" }, " – bisher ", sterneEl(kamp.missionen[m.id].sterne), " (" + kamp.missionen[m.id].ruhm + " Ruhm)") : null),
+      sterneBlock(m, opts.ruhmFuer?.(m.id)),
       el("div", { class: "k-knoepfe" },
         el("button", { type: "button", class: "k-knopf", onclick: () => opts.onStart(m.id, false) }, lauf ? "⏵ Weiterspielen" : "▶ Mission starten"),
         lauf ? el("button", { type: "button", class: "k-knopf sek", onclick: () => opts.onStart(m.id, true) }, "↻ Neu beginnen") : null),
@@ -106,7 +126,7 @@ export function vorherFrei(K, m) {
 }
 
 // ---------- Einsatzbesprechung (im Spiel, vor dem Start) ----------
-export function zeigeEinsatz({ m, K, D, onLos }) {
+export function zeigeEinsatz({ m, K, D, ruhm, onLos }) {
   document.getElementById("einsatz")?.remove();
   const neu = m.nr > 1 ? neueFreischaltungen(D, vorherFrei(K, m), freigeschaltetFuer(K, m.id)) : [];
   const box = el("div", { id: "einsatz", class: "k-overlay" },
@@ -116,6 +136,7 @@ export function zeigeEinsatz({ m, K, D, onLos }) {
       el("h3", {}, "Ziele"), zieleListe(m),
       neu.length ? el("h3", {}, "Neu freigeschaltet") : null,
       neu.length ? el("div", { class: "k-chips" }, neu.map(freiChip)) : null,
+      el("h3", {}, "Sterne"), sterneBlock(m, ruhm),
       el("div", { class: "k-hinweis" }, "⚠ Fällt dein Langhaus-Gebiet, ist die Mission verloren."),
       el("button", { type: "button", class: "k-knopf breit", onclick: () => { box.remove(); onLos?.(); } }, "⚔️ Los geht's")));
   document.body.appendChild(box);
