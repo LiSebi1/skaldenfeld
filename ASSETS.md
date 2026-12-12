@@ -26,10 +26,13 @@ oder Ton hier mit Quelle und Lizenz eintragen.
 
 ## Ton und Musik
 
-Noch keine.
+| Was | Quelle | Lizenz |
+|---|---|---|
+| Alle Geräusche (Axt, Spitzhacke, Hammer, Amboss, Sense, Schere, Ofen, Feuer, Kuh, Schaf, Ziege, Schwein, Vögel, Schwerter, Pfeile, Treffer, Frostkriecher-Zischen, Kriegshorn, Klick, Meldungs-, Bau-, Ziel-, Sieg- und Niederlage-Klänge) | **selbst erstellt, im Code erzeugt** (Web-Audio-Synthese, keine Audiodateien) – `src/darstellung/tonstimmen.js` | eigen |
+| Hintergrundmusik (Bordun, Rahmentrommel, Leier, Flöte – Melodien aus fester Saat) und Umgebung (Wind, Schneesturm) | **selbst erstellt, im Code erzeugt** – `src/darstellung/ton.js`, Noten in `src/logik/tonplan.js` | eigen |
 
 ## To-do vor Veröffentlichung
 
 - Emoji in der Oberfläche durch eigene Symbole ersetzen (einheitliches Aussehen auf allen Geräten).
 - Schriften ggf. selbst ausliefern statt von Google Fonts zu laden (Datenschutz/Offline-Betrieb).
-- Musik/Ton: nur mit eindeutiger Lizenz (z. B. selbst erstellt oder CC0) und hier eintragen.
+- Weitere Musik/Töne: nur mit eindeutiger Lizenz (z. B. selbst erstellt oder CC0) und hier eintragen.

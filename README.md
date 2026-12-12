@@ -126,12 +126,15 @@ src/
     bewohner.js      sichtbare Siedler, Rabenclan-Leute, Wild, Vieh, Bäume – Begleit-Simulation (Anzeige, mit dem Spielstand gesichert)
     standort.js      Standort-Bonus und Vorschläge für Bauplätze
     vorkommen.js     abbaubare Stein- und Erzbrocken
+    tonplan.js       Ton-Regeln: welcher Klang wann (Schlag-Takt der Figuren, Ereignisse), Lautstärke nach Zoom/Ort, Musiknoten
   darstellung/   Canvas und Oberfläche – nutzt nur /logik und /daten (+ konto.js: Anmeldung, Abgleich)
     heerfahrt.js     Einstieg der Seite: Spielschleife, Fenster, Meldungen
     gebietskarte.js  zeichnet die Karte (Gebiete, Gebäude, Figuren, Einheiten, Effekte)
     kampagne.js      Kampagnenkarte, Einsatzbesprechung, Abschluss
     film.js          Zwischensequenz (Film) vor jeder Mission
     installieren.js  „Als App“-Einladung
+    ton.js           Ton & Musik (Web Audio): Busse, Musik, Umgebung, 🔊-Knopf; startet beim ersten Antippen
+    tonstimmen.js    die einzelnen Klänge – alle im Code erzeugt, keine Audiodateien
     gebaeudegrafik.js / einheitengrafik.js / figurengrafik.js   Zeichnungen
   daten/         JSON
     kampagne.json    Missionen, Ziele, Freischaltungen, Story, Filme, Ruhm, Fähigkeiten

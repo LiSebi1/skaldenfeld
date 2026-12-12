@@ -4,6 +4,28 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.12 — 12.12.2026
+Ton und Musik – alles im Spiel selbst erzeugt (Web Audio), keine Audiodateien, keine fremden Lizenzen.
+
+### Hinzugefügt
+- Geräusche der Arbeit im Takt der Figuren: Axt, Spitzhacke, Hammer auf der Baustelle, Amboss in der Schmiede, Sense, Schafschere, Erz in den Ofen; Lagerfeuer knistern; Kühe, Schafe, Ziegen und Schweine rufen ab und zu. Leise und nur, was man sieht – je näher hineingezoomt und je mittiger, desto lauter, links/rechts nach Bildseite.
+- Kampf: Schwerter, Bogensehne und Pfeileinschlag, Körpertreffer, Fallen, Zischen der Frostkriecher; Kriegshorn bei Frost-Überfall (Warnung und Angriff), Angriff des Rabenclans und Aufgebot.
+- Oberfläche: Klick auf Knöpfe, Bau bestätigt, Gebäude fertig, Ziel erfüllt, Erfolge (erobert, Eishöhle zerstört …), Meldungs- und Warnton, Sieg- und Niederlage-Fanfare.
+- Musik: ruhige nordische Musik – Bordun, Rahmentrommel, Leier und Flöte in D-dorisch; im Kampf wird die Trommel dichter. Umgebung: Wind (weit draußen stärker), Vögel (nah, nicht im Frost), Schneesturm über Frost-Gebieten.
+- 🔊-Knopf in der Kopfleiste und auf der Kampagnenkarte: Ton an/aus, Regler für Musik, Geräusche, Umgebung. Gilt je Gerät. Der Ton startet beim ersten Antippen (Browser-Regel, v. a. iPhone/iPad) und pausiert, wenn die Seite im Hintergrund ist.
+- Handy: Kopfleiste kompakter (Kampagne und Neu nur als Symbol, auf sehr schmalen Handys ohne das kleine Bild links), damit alle Knöpfe Platz haben.
+
+### Bugs
+- Kopfleiste auf schmalen Handys: „↻ Neu“ ragte rechts hinaus (auf dem iPhone SE schon vorher) – behoben.
+
+### Getestet
+- Alle 212 Tests grün (`node tests/lauf.js`), davon 8 neue für die Ton-Regeln (Schlag-Takt, Lautstärke nach Ort, Drosseln, Ereignis → Klang, Umgebung, Musik, alle Klänge vorhanden).
+- Alle 28 Klänge einzeln in Chromium gerendert (3 Läufe): hörbar, nicht übersteuert, kein NaN.
+- Browser (Playwright, Chromium): Ton startet erst nach dem ersten Antippen; Musik läuft; an einer Baustelle 22 Hammerschläge im Takt, Bau-bestätigt-Ton; Kampf gegen Frostkriecher mit Schwert-, Zisch- und Fall-Klängen; stumm schalten bleibt nach Neuladen; keine Seitenfehler.
+- iPhone 13 / iPhone SE / iPad (WebKit): Kopfleiste vermessen, alles passt; Ton-Feld angesehen; keine Seitenfehler. **Nicht prüfbar:** Das WebKit der Testumgebung (Windows) hat kein Web Audio – ob es auf dem echten iPhone/iPad klingt, bitte selbst ausprobieren.
+- Wie es klingt, konnte ich nicht hören – die Klänge sind nur gemessen, nicht angehört.
+- Klänge von einem Hilfs-Agenten (Sonnet) gebaut, von mir geprüft; Musik, Umgebung, Regeln und Anbindung selbst.
+
 ## 0.7.11 — 12.12.2026
 Ausrüstung sichtbar und schönere Erz-/Barren-Symbole.
 

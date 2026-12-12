@@ -61,7 +61,8 @@
   .titel .neu{flex:none;min-width:44px;height:44px;margin:-6px 0;padding:0 8px;font:800 13px 'Nunito',sans-serif;color:var(--text-dim);
     background:transparent;border:0;border-left:1px solid #3a2f26;cursor:pointer;white-space:nowrap}
   .titel .neu[hidden]{display:none}
-  @media (max-width:599px){.titel .neu .lang{display:none} #b-app{min-width:36px;padding:0 4px}}
+  @media (max-width:599px){.titel .neu .lang,.titel a .lang{display:none} #b-app,.titel .ton-knopf,#b-neu{min-width:36px;padding:0 4px} .titel a{padding:10px 6px 10px 8px}}
+  @media (max-width:359px){.titel .ic{display:none}}
   /* Einladung „Skaldenfeld als App“ (erscheint von selbst auf der Startseite, sonst über 📲) */
   .app-einladung{position:fixed;z-index:60;left:0;right:0;bottom:calc(64px + var(--sab));display:flex;justify-content:center;padding:0 12px;pointer-events:none;animation:ae-rein .35s ease-out}
   .app-einladung.ipad{bottom:auto;top:calc(12px + var(--sat));justify-content:flex-end}
@@ -182,7 +183,15 @@
   @keyframes schneefall{from{background-position:0 0,0 0,0 0,0 0,0 0}to{background-position:30px 200px,-20px 200px,15px 200px,-10px 200px,25px 200px}}
 
   /* ---------- Kampagnenkarte, Einsatzbesprechung, Abschluss ---------- */
-  body.auf-kampagne > *:not(.kampagne):not(.app-einladung):not(.app-pfeil):not(.film):not(#fehler):not(#anmeldung):not(#ueberholt){display:none !important}
+  body.auf-kampagne > *:not(.kampagne):not(.app-einladung):not(.app-pfeil):not(.film):not(#fehler):not(#anmeldung):not(#ueberholt):not(#ton-feld){display:none !important}
+  /* Ton: Knopf (🔊/🔇) und Einstellungsfeld */
+  .k-kopf .k-ton{margin-left:8px;min-width:44px;padding:0 10px;font-size:18px}
+  .k-kopf > .k-ton:nth-child(3){margin-left:auto}
+  .titel .ton-knopf{font-size:17px}
+  .ton-feld{position:fixed;z-index:65;width:min(280px,calc(100vw - 16px));display:flex;flex-direction:column;gap:10px;padding:12px 14px;background:rgba(26,21,18,.97);border:2px solid var(--panel-edge);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.55);color:var(--text);font:700 14px 'Nunito',sans-serif}
+  .ton-feld label{display:flex;flex-direction:column;gap:4px;color:var(--text-dim);font-size:13px}
+  .ton-feld input[type=range]{width:100%;height:28px;accent-color:var(--gold)}
+  .ton-stumm{min-height:44px;padding:0 10px;border-radius:10px;border:2px solid var(--panel-edge);background:rgba(20,15,11,.8);color:var(--gold);font:800 14px 'Nunito',sans-serif;cursor:pointer;text-align:left}
   /* Film (Zwischensequenz vor der Mission) */
   .film{position:fixed;inset:0;z-index:70;background:#07060a;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:pointer}
   .film canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -419,9 +428,9 @@
       <h1 id="missionsname">Espenhain-Tal</h1>
       <div class="sub">Heerfahrt · <span id="version"></span></div>
     </div>
-    <a href="heerfahrt.html">🗺 Kampagne</a>
+    <a href="heerfahrt.html" aria-label="Kampagne" title="Kampagne">🗺<span class="lang"> Kampagne</span></a>
     <button id="b-app" class="neu" type="button" hidden aria-label="Als App installieren" title="Skaldenfeld als App auf dem Startbildschirm">📲<span class="lang"> App</span></button>
-    <button id="b-neu" class="neu" type="button" aria-label="Mission neu starten" title="Mission neu starten">↻ Neu</button>
+    <button id="b-neu" class="neu" type="button" aria-label="Mission neu starten" title="Mission neu starten">↻<span class="lang"> Neu</span></button>
   </div>
   <div id="res" class="res" aria-label="Vorräte"></div>
   <button id="ziele" class="ziele" type="button" hidden aria-label="Missionsziele (antippen zum Auf-/Zuklappen)"></button>

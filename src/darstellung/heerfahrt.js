@@ -15,6 +15,7 @@ import * as MI from "../logik/mission.js";
 import { speicher, kontoStart, abgleich, allesHochladen, angemeldet, zeigeAnmeldung, abmelden, beanspruchen, istPassiv, beiUeberholt, zeigeUeberholt, neuLaden } from "./konto.js";
 import { zeigeKampagne, zeigeEinsatz, zeigeAbschluss, neueFreischaltungen, vorherFrei, ruhmChips, sterneEl } from "./kampagne.js";
 import { spieleFilm } from "./film.js";
+import { tonEinrichten, tonKnopf, spiele, ui, meldungsTon, ereignisTon, karteHoeren, tonStatistik } from "./ton.js";
 
 function fehler(text) {
   if (window.__heerfahrtFehler) window.__heerfahrtFehler(text);
@@ -107,6 +108,7 @@ async function start() {
     lade("src/daten/kampagne.json"),
   ]);
   const kamp = ladeKampagne();
+  tonEinrichten();   // Ton entsteht beim ersten Antippen (Browser-Regel)
   if (!missionId && !kartenParam) {   // Kampagnenkarte
     document.body.classList.add("auf-kampagne");
     // Missionskarten laden, damit „Ruhm bekommst du für …“ nur die Gegner nennt, die es in der Mission wirklich gibt
@@ -114,7 +116,7 @@ async function start() {
     await Promise.all([...new Set(MI.alleMissionen(K).map((m) => m.karte))].map(async (id) => { try { karten[id] = await lade("src/daten/karten/" + id + ".json"); } catch (_) { /* dann allgemeine Liste */ } }));
     const ruhmFuer = (id) => { const m = MI.alleMissionen(K).find((x) => x.id === id), def = m && karten[m.karte];
       return def ? MI.ruhmQuellen(K, E, MI.missionsKarte(K, id, def).gebiete) : MI.ruhmQuellen(K, E); };
-    zeigeKampagne({ K, D, kamp, version: VERSION, ruhmFuer,
+    zeigeKampagne({ K, D, kamp, version: VERSION, ruhmFuer, tonKnopf: tonKnopf("k-konto k-ton"),
       gespeichert: (id) => !!speicher.lies(missionSpeicher(id)),
       onStart: (id, neu) => { if (neu) speicher.loesche(missionSpeicher(id)); allesHochladen(); location.href = "heerfahrt.html?mission=" + id; },
       onFrei: () => { allesHochladen(); location.href = "heerfahrt.html?karte=espenhain_tal"; },
@@ -127,6 +129,7 @@ async function start() {
     return;
   }
   const mission = missionId ? MI.missionNach(K, missionId) : null;
+  document.getElementById("b-neu")?.before(tonKnopf("neu"));   // 🔊 Ton: stumm, Lautstärken
   if (missionId && (!mission || !MI.missionOffen(K, kamp, missionId))) { location.replace("heerfahrt.html"); return; }
   const kartenId = mission ? mission.karte : kartenParam;
   const roh = await lade("src/daten/karten/" + kartenId + ".json");
@@ -154,7 +157,7 @@ async function start() {
   const info = document.getElementById("info");
   document.getElementById("missionsname").textContent = mission ? mission.nr + ". " + mission.titel : karte.name;
   if (mission) {   // in der Kampagne: „Zum Spiel“ wird „Kampagne“, Untertitel = Heerfahrt
-    const zur = document.querySelector(".titel a"); if (zur) { zur.textContent = "🗺 Kampagne"; zur.href = "heerfahrt.html"; }
+    const zur = document.querySelector(".titel a"); if (zur) { zur.replaceChildren("🗺", el("span", { class: "lang" }, " Kampagne")); zur.href = "heerfahrt.html"; }
     const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = K.heerfahrten[0].name + " · ";
   } else { const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = "Freies Spiel · "; }
   if (zustand.winter) document.body.classList.add("winter");
@@ -186,6 +189,7 @@ async function start() {
     const t = el(ort ? "button" : "div", { class: "toast" + (warn ? " warn" : "") + (lang ? " lang" : "") + (ort ? " ort" : ""), role: "status", type: ort ? "button" : null,
       title: ort ? "Hinzoomen" : null, onclick: ort ? () => { ansicht.hinzoomen(ort); t.remove(); } : null }, text);
     t.dataset.text = text; symboleErsetzen(t);
+    meldungsTon(warn);   // ein besonderer Klang kurz davor (Horn, Ziel, Bau fertig) hat Vorrang
     toastBox.append(t);
     setTimeout(() => t.remove(), lang ? 6500 : 2800);
   }
@@ -202,7 +206,7 @@ async function start() {
     const neu = new Map();
     for (const { gid, nr, g } of W.alleGebaeude(zustand)) {
       const key = gid + ":" + nr, vor = merk.bau.get(key);
-      if (vor?.bau && !g.bau) toast(typDef(g.typ).name + (g.stufe > 1 ? ": Stufe " + g.stufe + " fertig" : " fertig"));
+      if (vor?.bau && !g.bau) ui("bauFertig"), toast(typDef(g.typ).name + (g.stufe > 1 ? ": Stufe " + g.stufe + " fertig" : " fertig"));
       neu.set(key, { bau: !!g.bau, abriss: !!g.abriss, name: typDef(g.typ).name });
     }
     // Abriss abgeschlossen: das Gebäude ist weg (war vorher im Abriss)
@@ -546,6 +550,7 @@ async function start() {
   function baueHier(g, p, typ) {
     const r = W.baue(karte, zustand, D, g.id, p.nr, typ, themen);
     if (!r.ok) { toast(r.grund, true); aktualisiere(true); return; }
+    ui("bauStart");
     if (aufHandyZumPlatz(g, p)) return;
     nachAktion();
   }
@@ -833,7 +838,7 @@ async function start() {
         teile.push(abschnitt("Ausbau auf Stufe " + a.ziel, stufenVergleich(gb.typ, gb.stufe, a.ziel), el("div", { class: "unten" }, chipsVon(a.kosten, a.fehlt), el("span", { class: "dim kl" }, "⏱ " + dauer(a.bauzeit))),
           el("button", { class: "knopf", type: "button", disabled: !a.ok, onclick: () => {
             const r = W.ausbauen(zustand, D, g.id, p.nr, themen);
-            if (!r.ok) toast(r.grund, true); else nachAktion();
+            if (!r.ok) toast(r.grund, true); else { ui("bauStart"); nachAktion(); }
           } }, "Ausbauen auf Stufe " + a.ziel),
           a.ok ? null : dyn("div", { class: "warn kl" }, a.grund)));
       }
@@ -1005,7 +1010,7 @@ async function start() {
   function missionsSchritt(ev, sek) {
     if (zustand.mission?.ende) return;
     for (const e of MI.missionTakt(karte, zustand, K, ev, sek)) {
-      if (e.art === "zielErfuellt") toast("✅ Ziel erfüllt: " + e.text, false, true);
+      if (e.art === "zielErfuellt") ui("ziel", 0), toast("✅ Ziel erfüllt: " + e.text, false, true);
       else if (e.art === "ruhm" && e.n >= 5) toast("⭐ +" + e.n + " Ruhm – " + e.grund);
       else if (e.art === "sieg" || e.art === "niederlage") missionEnde();
     }
@@ -1013,6 +1018,7 @@ async function start() {
   function missionEnde() {
     const mz = zustand.mission, ende = mz.ende;
     setzeTempo(0);
+    spiele(ende.art === "sieg" ? "sieg" : "niederlage", { bus: "ui", hoehe: 1 });
     speicher.loesche(SPEICHER);
     let neuFrei = [], neueFaehig = [], vor = kamp.clanRuhm, nach = kamp.clanRuhm;
     if (ende.art === "sieg") {
@@ -1058,7 +1064,7 @@ async function start() {
       armeeSchritt?.(dt * tempoFaktor);
     }
   }
-  const ansicht = new GebietskarteAnsicht(document.getElementById("karte"), karte, zustand, themen, { onAuswahl: zeigeInfo, sichtfeld, daten: D, vorBild: (t) => bewohnerSchritt(performance.now(), 0.1) });
+  const ansicht = new GebietskarteAnsicht(document.getElementById("karte"), karte, zustand, themen, { onAuswahl: zeigeInfo, sichtfeld, daten: D, vorBild: (t) => { bewohnerSchritt(performance.now(), 0.1); karteHoeren(ansicht); } });
   ansicht.setzeBewohner(bew);
   ansicht.setzeRabenBewohner?.(bewRaben);
   const neueBew = () => {
@@ -1082,6 +1088,8 @@ async function start() {
   function armeeEreignisse(ev) {
     if (!ev.length) return;
     ansicht.ereignisse?.(ev);
+    const nachId = new Map((zustand.armee?.einheiten || []).map((u) => [u.id, u.typ]));
+    ereignisTon(ev, { ansicht, typVon: (id) => nachId.get(id), besitz: zustand.besitz });
     let neuZeichnen = false;
     for (const e of ev) {
       toastOrt = e.gid || e.ziel || null;   // Meldungen zu diesem Ereignis führen per Tipp dorthin
@@ -1259,7 +1267,7 @@ async function start() {
     } else besprechung();
   }
   neuKnopf.onclick = () => {
-    if (performance.now() - neuT < BEST_MS) { neuT = 0; neuKnopf.classList.remove("sicher"); neuKnopf.textContent = "↻ Neu"; neustart(); return; }
+    if (performance.now() - neuT < BEST_MS) { neuT = 0; neuKnopf.classList.remove("sicher"); neuKnopf.replaceChildren("↻", el("span", { class: "lang" }, " Neu")); neustart(); return; }
     neuT = performance.now(); neuKnopf.classList.add("sicher"); neuKnopf.textContent = "Sicher?";
   };
 
@@ -1272,13 +1280,14 @@ async function start() {
     // Baustellen kommen nur voran, an denen gerade ein Siedler baut (Menge aus der Bewohner-Simulation)
     if (tempoFaktor > 0 && dt > 0) W.takt(karte, zustand, D, dt * tempoFaktor, { bauAktiv: bew?.amBauen || new Set() });
     if (jetzt - bewLetzt > 200) bewohnerSchritt(jetzt, 0.25);   // läuft gerade kein Bild (nichts zu sehen): Bewohner trotzdem langsam weiterspielen
-    if (neuT && jetzt - neuT >= BEST_MS) { neuT = 0; neuKnopf.classList.remove("sicher"); neuKnopf.textContent = "↻ Neu"; }
+    if (neuT && jetzt - neuT >= BEST_MS) { neuT = 0; neuKnopf.classList.remove("sicher"); neuKnopf.replaceChildren("↻", el("span", { class: "lang" }, " Neu")); }
     aktualisiere(false);
   }, 250);
   setInterval(speichere, 10000);
   abgleichBeiRueckkehr([SPEICHER, KAMPAGNE_SPEICHER], speichere, () => setzeTempo(0));   // beim Verlassen speichern + hochladen, beim Zurückkommen abgleichen
 
   window.heerfahrt = {   // für Tests/Konsole
+    ton: tonStatistik,
     karte, ansicht, daten: D, zustand: () => zustand,
     bewohner: () => bew,
     rabenBewohner: () => bewRaben,
