@@ -123,7 +123,7 @@ src/
     ki.js            Gegner-KI: Rabenclan (baut, wächst, erobert), Lager der Frostwesen (Eishöhlen …) und Frost-Überfälle
     mission.js       Kampagne, Missionen, Ziele, Ruhm, Sterne, Sieg/Niederlage, Siegel
     wege.js          gemeinsame Wegfindung (Siedler und Einheiten)
-    bewohner.js      sichtbare Siedler, Rabenclan-Leute, Wild, Vieh, Bäume – Begleit-Simulation (Anzeige)
+    bewohner.js      sichtbare Siedler, Rabenclan-Leute, Wild, Vieh, Bäume – Begleit-Simulation (Anzeige, mit dem Spielstand gesichert)
     standort.js      Standort-Bonus und Vorschläge für Bauplätze
     vorkommen.js     abbaubare Stein- und Erzbrocken
   darstellung/   Canvas und Oberfläche – nutzt nur /logik und /daten (+ konto.js: Anmeldung, Abgleich)

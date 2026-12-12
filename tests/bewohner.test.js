@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte, BODEN } from "../src/logik/gebietskarte.js";
 import { neueWirtschaft, baue, takt, abreissen, setzeArbeiter, besetzen, gebaeudeInfo } from "../src/logik/wirtschaft.js";
-import { neueBewohner, bewohnerTakt, findePfad, RADIUS_HOLZ, BAEUME_MIN, TIERE_JE_HUETTE, WILD, dynamischeBaumSchluessel, RABEN_MAX } from "../src/logik/bewohner.js";
+import { neueBewohner, bewohnerTakt, bewohnerSichern, bewohnerLaden, findePfad, RADIUS_HOLZ, BAEUME_MIN, TIERE_JE_HUETTE, WILD, dynamischeBaumSchluessel, RABEN_MAX } from "../src/logik/bewohner.js";
 import { armeeAnlegen, armeeTakt, ausbilden } from "../src/logik/armee.js";
 import { kiAnlegen, kiTakt } from "../src/logik/ki.js";
 
@@ -617,4 +617,48 @@ test("Viehhof beeinflusst die Wirtschaft nicht und kostet kaum Zeit (60 s)", () 
   for (let t = 0; t < 60 - 1e-9; t += 0.1) takt(K, b.z, D, 0.1);   // ganz ohne Bewohner
   gleich(JSON.stringify(a.z.lager), JSON.stringify(b.z.lager), "Lager identisch mit und ohne Tiere");
   wahr(dt < 600, "60 s in " + dt + " ms");
+});
+
+test("Schwein wird regelmäßig geschlachtet – auch das einzige auf Stufe 1, nie zwei gleichzeitig", () => {
+  const { z, W } = hofStart(1);
+  z.bebaut.espenwald[1].arbeiter = 2;
+  let weg = 0, maxFehlt = 0, alt = new Set();
+  for (let i = 0; i < 3000; i++) {   // 5 Minuten
+    lauf(z, W, 0.1);
+    const jetzt = new Set(W.vieh.filter((v) => v.art === "schwein").map((v) => v.id));
+    for (const id of alt) if (!jetzt.has(id)) weg++;
+    alt = jetzt;
+    maxFehlt = Math.max(maxFehlt, 6 - vieh(W, null, "espenwald/1").length);
+  }
+  wahr(weg >= 2, "in 5 min mindestens 2 Schweine geschlachtet: " + weg);
+  wahr(maxFehlt <= 1, "höchstens 1 Tier fehlt gleichzeitig: " + maxFehlt);
+});
+
+test("Neuladen: Siedler, Tiere und Bäume machen dort weiter, wo sie waren (niemand kommt neu aus dem Langhaus)", () => {
+  const { z, W } = start();
+  z.siedler = 6; z.lager.holz = 300;
+  baue(K, z, D, "espenwald", 1, "holzfaeller", T);
+  z.bebaut.espenwald[2] = { typ: "hof", stufe: 1, bau: null, arbeiter: 2 };
+  lauf(z, W, 90);
+  setzeArbeiter(z, D, "espenwald", 1, 2);
+  lauf(z, W, 60);
+  const text = JSON.stringify(bewohnerSichern(W));   // so steht es im Spielstand
+  const vorher = new Map(W.figuren.filter((f) => !f.drin).map((f) => [f.id, { x: f.x, y: f.y, job: f.job?.key || null }]));
+  const stumpf = [...W.baeume.values()].filter((b) => b.zustand === "stumpf" || b.zustand === "faellt").length;
+  const W2 = neueBewohner(K, T, 7);
+  wahr(bewohnerLaden(W2, K, JSON.parse(text)), "geladen");
+  lauf(z, W2, 0.2);
+  gleich(W2.figuren.length, vorher.size, "gleich viele Siedler");
+  for (const f of W2.figuren) {
+    const v = vorher.get(f.id);
+    wahr(v, "Siedler " + f.id + " bekannt");
+    wahr(Math.hypot(f.x - v.x, f.y - v.y) < 0.6, "Siedler " + f.id + " steht noch an seinem Platz");
+    gleich(f.job?.key || null, v.job, "Siedler " + f.id + " hat dieselbe Arbeit");
+  }
+  gleich(W2.vieh.length, W.vieh.filter((v) => !v.folgt).length, "Tiere");
+  gleich([...W2.baeume.values()].filter((b) => b.zustand === "stumpf").length, stumpf, "gefällte Bäume bleiben Stümpfe");
+  const posen = new Set();
+  for (let i = 0; i < 300; i++) { lauf(z, W2, 0.1); for (const f of W2.figuren) if (f.job?.art === "hof") posen.add(f.pose); }
+  wahr(posen.has("melken") || posen.has("scheren"), "Bauern arbeiten danach weiter: " + [...posen]);
+  gleich(bewohnerLaden(neueBewohner(K, T, 7), K, null), false, "ohne Daten: wie bisher");
 });

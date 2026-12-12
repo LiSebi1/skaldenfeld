@@ -4,7 +4,7 @@
 
 import { erzeugeKarte, grenztAnEigenes, bauplaetzeFrei } from "../logik/gebietskarte.js";
 import * as W from "../logik/wirtschaft.js";
-import { neueBewohner, bewohnerTakt } from "../logik/bewohner.js";
+import { neueBewohner, bewohnerTakt, bewohnerSichern, bewohnerLaden } from "../logik/bewohner.js";
 import { GebietskarteAnsicht, gebietsArt } from "./gebietskarte.js";
 import { standortTipp, platzKurzinfo } from "../logik/standort.js";
 import * as A from "../logik/armee.js";
@@ -115,15 +115,21 @@ async function start() {
   const SPEICHER = mission ? missionSpeicher(mission.id) : "skaldenfeld-heerfahrt-" + karte.id;
   const neuerStand = () => W.neueWirtschaft(karte, def, D);
   const ladeStand = () => { try { const t = speicher.lies(SPEICHER); return t ? W.laden(t, karte) : null; } catch (_) { return null; } };
-  const speichere = () => { if (zustand?.mission?.ende) return; try { speicher.setze(SPEICHER, W.speichern(zustand)); } catch (_) { /* privater Modus o. ä. */ } };
+  const speichere = () => {
+    if (zustand?.mission?.ende) return;
+    try { if (bew) zustand.anzeige = { bew: bewohnerSichern(bew), raben: bewRaben ? bewohnerSichern(bewRaben) : null }; } catch (_) { /* nur Anzeige */ }
+    try { speicher.setze(SPEICHER, W.speichern(zustand)); } catch (_) { /* privater Modus o. ä. */ }
+  };
   let zustand = ladeStand() || neuerStand();
   A.armeeAnlegen(karte, zustand, E, themen);   // auch für alte Spielstände ohne Armee
   KI.kiAnlegen(karte, zustand, D, E, themen, def);   // Gegner-KI (Etappe 4), ebenfalls für alte Spielstände
   if (mission) MI.missionAnlegen(karte, zustand, K, mission.id, kamp);   // Ziele, Ruhm (Etappe 5)
-  // Sichtbare Bewohner: nur Darstellung, wird NICHT gespeichert (Figuren starten nach dem Laden an ihren Häusern)
+  // Sichtbare Bewohner: Darstellung; ihr Stand (wo wer steht, Arbeit, Last, Tiere, Bäume) wird mit dem Spielstand
+  // gespeichert (zustand.anzeige) – nach dem Neuladen oder auf einem anderen Gerät machen alle dort weiter
   let bew = neueBewohner(karte, themen, karte.saat);
   // Leute des Rabenclans: eigene Begleit-Simulation (nur Anzeige, ändert die KI-Wirtschaft nicht)
   let bewRaben = neueBewohner(karte, themen, karte.saat, { clan: "raben" });
+  bewohnerLaden(bew, karte, zustand.anzeige?.bew); bewohnerLaden(bewRaben, karte, zustand.anzeige?.raben);
 
   const info = document.getElementById("info");
   document.getElementById("missionsname").textContent = mission ? mission.nr + ". " + mission.titel : karte.name;
@@ -995,6 +1001,7 @@ async function start() {
   ansicht.setzeRabenBewohner?.(bewRaben);
   const neueBew = () => {
     bew = neueBewohner(karte, themen, karte.saat); bewRaben = neueBewohner(karte, themen, karte.saat, { clan: "raben" });
+    bewohnerLaden(bew, karte, zustand.anzeige?.bew); bewohnerLaden(bewRaben, karte, zustand.anzeige?.raben);
     bewLetzt = performance.now(); ansicht.setzeBewohner(bew); ansicht.setzeRabenBewohner?.(bewRaben);
   };
   document.getElementById("b-rein").onclick = () => ansicht.zoomRein();

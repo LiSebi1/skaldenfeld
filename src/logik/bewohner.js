@@ -81,6 +81,38 @@ export function neueBewohner(karte, themen, saat = 1, opts = {}) {
   };
 }
 
+// ---------- Sichern & Wiederherstellen (mit dem Spielstand gespeichert) ----------
+// Damit nach dem Neuladen (oder auf einem anderen Gerät) niemand aus dem Langhaus kommt: Wo jeder Siedler steht,
+// welche Arbeit er hat, was er trägt; dazu Tiere und Bäume (gefällt, nachwachsend). Laufende Handgriffe werden
+// nicht gespeichert – jeder macht ab seinem Platz mit der nächsten Tätigkeit weiter, wer etwas trägt, bringt es heim.
+const SICHER_VERSION = 1;
+const r2 = (n) => Math.round(n * 100) / 100;
+export function bewohnerSichern(W) {
+  const tier = (t) => ({ id: t.id, art: t.art, heim: t.heim, hx: t.hx, hy: t.hy, var: t.var, tempo: t.tempo, x: r2(t.x), y: r2(t.y), blick: t.blick });
+  return {
+    v: SICHER_VERSION, zeit: r2(W.zeit), rng: W.rng, naechsteId: W.naechsteId,
+    figuren: W.figuren.filter((f) => !f.drin).map((f) => ({ id: f.id, x: r2(f.x), y: r2(f.y), kleid: f.kleid, blick: f.blick,
+      job: f.job ? { key: f.job.key, art: f.job.art, typ: f.job.typ } : null, heim: f.heim, traegt: f.traegt || null })),
+    vieh: W.vieh.filter((v) => !v.folgt).map(tier),
+    rehe: W.rehe.filter((r) => r.zustand !== "tot").map(tier),
+    baeume: [...W.baeume.values()].map((b) => ({ x: b.x, y: b.y, art: b.art, zustand: b.zustand === "faellt" ? "stumpf" : b.zustand, p: r2(b.p || 0), t: r2(b.t || 0), deko: !!b.deko })),
+    viehPause: W._viehPause ? { ...W._viehPause } : null,
+  };
+}
+export function bewohnerLaden(W, karte, s) {
+  if (!s || s.v !== SICHER_VERSION) return false;
+  W.zeit = s.zeit || 0; W.rng = s.rng | 0; W.naechsteId = Math.max(W.naechsteId, s.naechsteId || 1);
+  W.figuren = (s.figuren || []).map((o) => ({ ...o, zustand: "neu", pose: "stehen", hinten: false, pfad: [], endziel: null, danach: null, timer: 0,
+    werkzeug: null, _geladen: true, ...(W.clan ? { clan: W.clan } : {}) }));
+  const tier = (o, zustand) => ({ ...o, zustand, pose: zustand, t: 1 + (o.id % 3), pfad: [], endziel: null, reserviert: 0, hinten: false });
+  W.vieh = (s.vieh || []).map((o) => tier(o, "grasen"));
+  W.rehe = (s.rehe || []).map((o) => tier(o, "grasen"));
+  W.baeume = new Map((s.baeume || []).map((b) => [schluessel(b.x, b.y), { ...b, reserviert: 0 }]));
+  W._viehPause = s.viehPause || {};
+  W.dynVersion++;
+  return true;
+}
+
 // ---------- Hilfen Karte ----------
 // Begehbar = Land (kein Wasser/Fels) UND – sobald der Besitz bekannt ist – nur EIGENES Gebiet.
 // Siedler, Wild und neue Bäume bleiben so innerhalb der eigenen Grenzen.
@@ -529,9 +561,11 @@ function figurTakt(W, karte, z, D, f, s) {
   if (f.timer > 0) { f.timer -= s; if (f.timer > 0) { f.weiter?.(s); return; } f.timer = 0; const n = f.dann; f.dann = null; f.weiter = null; if (n) { n(); return; } }
   if (f.zustand !== "neu" && f.zustand !== "da" && f.zustand !== "frei") return;
   f.zustand = "frei";
-  if (!f.job) return untaetig(W, karte, f);
+  if (!f.job) { f._geladen = false; return untaetig(W, karte, f); }
   const ort = W._orte.get(f.job.key);
   if (!ort) { f.job = null; return; }
+  // gerade geladen und trug etwas: erst heimbringen, dann weiter wie gewohnt
+  if (f._geladen) { f._geladen = false; if (f.traegt && f.job.art !== "bauen" && f.job.art !== "rekrut") return zurueckUndAblegen(W, karte, f, ort, f.traegt); f.traegt = null; }
   // Lager voll / Vorrat leer: Arbeit ruht – an der Hütte hinsetzen und schlafen (zzz)
   const st = W.status.get(f.job.key);
   if (f.job.art !== "bauen" && st && (st.art === "voll" || st.art === "erschoepft" || st.art === "zutaten")) return ruhen(W, karte, f, ort);
@@ -587,21 +621,22 @@ function ruhen(W, karte, f, ort) {
 // Etwa jedes 7. Mal (bei mind. 3 Tieren) führt er ein Tier in den Stall und kommt mit Fleisch heraus; Nachwuchs
 // kommt erst nach einer Minute. Liefert false, wenn der Hof (noch) kein Vieh hat.
 const VIEHZEIT = { melken: 6.5, scheren: 5, stall: 3.5, nachwuchs_s: 60 };
-function viehLos(W, v) { v.reserviert = 0; v.folgt = 0; v.zustand = "grasen"; v.pose = "grasen"; v.t = 2 + (v.id % 3); v.pfad = []; v.endziel = null; }
+function viehLos(W, v) { v.reserviert = 0; v.folgt = 0; v.schlachten = false; v.zustand = "grasen"; v.pose = "grasen"; v.t = 2 + (v.id % 3); v.pfad = []; v.endziel = null; }
 function viehArbeit(W, karte, f, ort) {
   const herde = W.vieh.filter((v) => v.heim === f.job.key && !v.folgt);
   if (!herde.length) return false;
   f._viehN = (f._viehN || 0) + 1;
   const frei = herde.filter((v) => !v.reserviert || v.reserviert === f.id);
-  // Geschlachtet werden nur Schweine – jedes 5. Mal, wenn noch eins übrig bleibt; höchstens eins je Hof, bis der
-  // Nachwuchs da ist (die Herde hat immer ihre Größe oder 1 Tier weniger)
+  // Geschlachtet werden nur Schweine – jedes 4. Mal (auch das einzige Schwein auf Stufe 1); höchstens eins je Hof,
+  // bis nach 60 s der Nachwuchs da ist (die Herde hat immer ihre Größe oder 1 Tier weniger)
   const schweine = frei.filter((v) => v.art === "schwein");
-  const schlachten = f._viehN % 5 === 0 && schweine.length && herde.filter((v) => v.art === "schwein").length >= 2 && !(W._viehPause?.[f.job.key] > 0);
+  const unterwegs = W.vieh.some((v) => v.heim === f.job.key && (v.folgt || v.schlachten));   // ein anderer Bauer holt/führt schon eins
+  const schlachten = f._viehN % 4 === 0 && schweine.length > 0 && !unterwegs && !(W._viehPause?.[f.job.key] > 0);
   const nutz = frei.filter((v) => v.art !== "schwein");   // melken (Kuh, Ziege) oder scheren (Schaf)
   if (!(schlachten ? schweine : nutz).length) { f.werkzeug = null; warte(f, 2, "stehen", ort.p); return true; }
   const gewuenscht = ["kuh", "schaf", "ziege"][f._viehN % 3], passend = nutz.filter((v) => v.art === gewuenscht);
   const v = (schlachten ? schweine : passend.length ? passend : nutz).reduce((a, b) => (Math.hypot(a.x - f.x, a.y - f.y) <= Math.hypot(b.x - f.x, b.y - f.y) ? a : b));
-  v.reserviert = f.id; v.zustand = "festgehalten"; v.pfad = []; v.endziel = null; v.pose = "stehen";
+  v.reserviert = f.id; v.zustand = "festgehalten"; v.pfad = []; v.endziel = null; v.pose = "stehen"; v.schlachten = !!schlachten;
   // vor dem Tier (wird danach gezeichnet) und links daneben – Eimer/Schere bleiben zwischen Bauer und Tier sichtbar
   let stelle = { x: v.x - 0.25, y: v.y + 0.55 };
   if (!istEigen(W, karte, stelle.x, stelle.y)) stelle = { x: v.x, y: v.y };

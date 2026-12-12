@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.4 — 12.12.2026
+Nach dem Neuladen machen alle dort weiter, wo sie waren – und das Schwein wird jetzt wirklich geschlachtet.
+
+### Hinzugefügt
+- Der Stand der sichtbaren Bewohner wird mit dem Spielstand gespeichert: wo jeder Siedler steht, welche Arbeit er hat und was er trägt, dazu Kühe/Schafe/Ziegen/Schweine, Wild und Bäume (Stümpfe, nachwachsende) – auch für die Rabenclan-Leute. Nach dem Neuladen (und mit Konto auf einem anderen Gerät) kommt niemand mehr aus dem Langhaus; wer etwas trug, bringt es zuerst heim.
+- Schwein schlachten: etwa jedes 4. Mal holt ein Bauer ein Schwein – auch das einzige auf Stufe 1 (vorher erst ab 2 Schweinen, also nie auf Stufe 1). Danach nach 60 s Nachwuchs; ~8 Schlachtungen in 10 min.
+
+### Bugs
+- Auf Stufe 1 wurde das Schwein nie geschlachtet.
+- Zwei Bauern konnten gleichzeitig ein Schwein holen (dann fehlten zwei Tiere) – jetzt wird die Entscheidung sofort am Tier vermerkt.
+
+### Getestet
+- Alle 199 Tests grün (`node tests/lauf.js`), neu: „Schwein wird regelmäßig geschlachtet …“ und „Neuladen: Siedler, Tiere und Bäume machen dort weiter …“ (gleiche Siedler, Plätze < 0,6 Kacheln, gleiche Arbeit, gleiche Stümpfe und Tiere, arbeiten danach weiter).
+- Browser (Playwright): Desktop Chromium und iPhone 13 (WebKit) – 40 s gespielt, Seite neu geladen: dieselben Siedler mit derselben Arbeit an ihren Plätzen (Abstand höchstens ~0,6 Kacheln durch die Zeit zwischen Speichern und Messen); keine Seitenfehler.
+
 ## 0.7.3 — 12.12.2026
 Was es in einer Mission nicht zu holen gibt, ist dort auch nicht zu sehen – Mission 1 ohne Stein, Kupfer, Zinn.
 
