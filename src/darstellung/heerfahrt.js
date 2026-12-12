@@ -12,6 +12,7 @@ import * as KI from "../logik/ki.js";
 import { VERSION } from "../version.js";
 import { richteInstallierenEin, ladeEvtlEin } from "./installieren.js";
 import * as MI from "../logik/mission.js";
+import { speicher, kontoStart, abgleich, allesHochladen, angemeldet, zeigeAnmeldung, abmelden, beanspruchen, istPassiv, beiUeberholt, zeigeUeberholt, neuLaden } from "./konto.js";
 import { zeigeKampagne, zeigeEinsatz, zeigeAbschluss, neueFreischaltungen, vorherFrei, ruhmChips, sterneEl } from "./kampagne.js";
 import { spieleFilm } from "./film.js";
 
@@ -54,15 +55,32 @@ const dauer = (s) => (s < 60 ? s + " s" : Math.floor(s / 60) + " min" + (s % 60 
 
 const KAMPAGNE_SPEICHER = "skaldenfeld-kampagne";
 const missionSpeicher = (id) => "skaldenfeld-mission-" + id;
-function ladeKampagne() { try { return MI.kampagneLaden(localStorage.getItem(KAMPAGNE_SPEICHER) || ""); } catch (_) { return MI.neueKampagne(); } }
-function speichereKampagne(k) { try { localStorage.setItem(KAMPAGNE_SPEICHER, JSON.stringify(k)); } catch (_) { /* egal */ } }
+// Speichern über konto.js: im Browser und – wenn angemeldet – auf dem Server (gleicher Stand auf allen Geräten)
+function ladeKampagne() { try { return MI.kampagneLaden(speicher.lies(KAMPAGNE_SPEICHER) || ""); } catch (_) { return MI.neueKampagne(); } }
+function speichereKampagne(k) { speicher.setze(KAMPAGNE_SPEICHER, JSON.stringify(k)); }
+// Kehrt man zur Seite zurück: dieses Gerät wird wieder das aktive; hat ein anderes Gerät inzwischen
+// weitergespielt, neu laden (= dessen Stand). Übernimmt ein anderes Gerät, während diese Seite offen ist:
+// anhalten (anhalten()) und „Hier weiterspielen“ anbieten.
+function abgleichBeiRueckkehr(schluessel, vorher, anhalten) {
+  document.addEventListener("visibilitychange", async () => {
+    if (document.hidden) { vorher?.(); allesHochladen(); return; }
+    if (!angemeldet()) return;
+    const warPassiv = istPassiv();
+    await beanspruchen();
+    const neu = await abgleich();
+    if (warPassiv || schluessel.some((k) => neu.has(k))) neuLaden();
+  });
+  window.addEventListener("pagehide", () => { vorher?.(); allesHochladen(); });
+  beiUeberholt(() => { anhalten?.(); zeigeUeberholt(); });
+}
 
 async function start() {
   // Seiten-Adresse: ohne Angabe → Kampagnenkarte; ?mission=<id> → diese Mission; ?karte=<id> → freies Spiel auf der Karte
   const q = new URLSearchParams(location.search);
   const missionId = (q.get("mission") || "").replace(/[^a-z0-9_]/g, "");
   const kartenParam = (q.get("karte") || "").replace(/[^a-z0-9_]/g, "");
-  const [themen, D, E, K] = await Promise.all([
+  const [, themen, D, E, K] = await Promise.all([
+    kontoStart().then(() => null),   // angemeldet? dann zuerst den neuesten Stand vom Server holen
     lade("src/daten/gebietsthemen.json"),
     lade("src/daten/gebaeude.json"),
     lade("src/daten/einheiten.json"),
@@ -77,9 +95,11 @@ async function start() {
     const ruhmFuer = (id) => { const m = MI.alleMissionen(K).find((x) => x.id === id), def = m && karten[m.karte];
       return def ? MI.ruhmQuellen(K, E, MI.missionsKarte(K, id, def).gebiete) : MI.ruhmQuellen(K, E); };
     zeigeKampagne({ K, D, kamp, version: VERSION, ruhmFuer,
-      gespeichert: (id) => { try { return !!localStorage.getItem(missionSpeicher(id)); } catch (_) { return false; } },
-      onStart: (id, neu) => { if (neu) { try { localStorage.removeItem(missionSpeicher(id)); } catch (_) { /* egal */ } } location.href = "heerfahrt.html?mission=" + id; },
-      onFrei: () => { location.href = "heerfahrt.html?karte=espenhain_tal"; } });
+      gespeichert: (id) => !!speicher.lies(missionSpeicher(id)),
+      onStart: (id, neu) => { if (neu) speicher.loesche(missionSpeicher(id)); allesHochladen(); location.href = "heerfahrt.html?mission=" + id; },
+      onFrei: () => { allesHochladen(); location.href = "heerfahrt.html?karte=espenhain_tal"; },
+      konto: { name: angemeldet(), anmelden: () => zeigeAnmeldung({ onFertig: () => location.reload() }), abmelden: async () => { await abmelden(); location.reload(); } } });
+    abgleichBeiRueckkehr([KAMPAGNE_SPEICHER, ...MI.alleMissionen(K).map((m) => missionSpeicher(m.id))]);
     const vEl = document.getElementById("version"); if (vEl) vEl.textContent = "v" + VERSION;
     document.body.dataset.version = VERSION;
     document.body.dataset.status = "kampagne";
@@ -94,8 +114,8 @@ async function start() {
   const karte = erzeugeKarte(def, themen);
   const SPEICHER = mission ? missionSpeicher(mission.id) : "skaldenfeld-heerfahrt-" + karte.id;
   const neuerStand = () => W.neueWirtschaft(karte, def, D);
-  const ladeStand = () => { try { const t = localStorage.getItem(SPEICHER); return t ? W.laden(t, karte) : null; } catch (_) { return null; } };
-  const speichere = () => { if (zustand?.mission?.ende) return; try { localStorage.setItem(SPEICHER, W.speichern(zustand)); } catch (_) { /* privater Modus o. ä. */ } };
+  const ladeStand = () => { try { const t = speicher.lies(SPEICHER); return t ? W.laden(t, karte) : null; } catch (_) { return null; } };
+  const speichere = () => { if (zustand?.mission?.ende) return; try { speicher.setze(SPEICHER, W.speichern(zustand)); } catch (_) { /* privater Modus o. ä. */ } };
   let zustand = ladeStand() || neuerStand();
   A.armeeAnlegen(karte, zustand, E, themen);   // auch für alte Spielstände ohne Armee
   KI.kiAnlegen(karte, zustand, D, E, themen, def);   // Gegner-KI (Etappe 4), ebenfalls für alte Spielstände
@@ -918,7 +938,7 @@ async function start() {
   function missionEnde() {
     const mz = zustand.mission, ende = mz.ende;
     setzeTempo(0);
-    try { localStorage.removeItem(SPEICHER); } catch (_) { /* egal */ }
+    speicher.loesche(SPEICHER);
     let neuFrei = [], neueFaehig = [], vor = kamp.clanRuhm, nach = kamp.clanRuhm;
     if (ende.art === "sieg") {
       const fVor = new Set(MI.faehigkeitenFrei(K, kamp));
@@ -932,7 +952,7 @@ async function start() {
     }
     zeigeAbschluss({ m: mission, ende, ruhmLog: mz.ruhmLog, neuFrei, clanRuhmVorher: vor, clanRuhm: nach, neueFaehig,
       onKampagne: () => { location.href = "heerfahrt.html"; },
-      onNochmal: () => { try { localStorage.removeItem(SPEICHER); } catch (_) { /* egal */ } location.href = "heerfahrt.html?mission=" + mission.id; } });
+      onNochmal: () => { speicher.loesche(SPEICHER); location.href = "heerfahrt.html?mission=" + mission.id; } });
   }
 
   function aktualisiere(hart) {
@@ -1122,7 +1142,7 @@ async function start() {
     zustand = neuerStand();
     armeeNeu?.();
     if (mission) { MI.missionAnlegen(karte, zustand, K, mission.id, kamp); zieleSig = ""; }
-    try { localStorage.removeItem(SPEICHER); } catch (_) { /* egal */ }
+    speicher.loesche(SPEICHER);
     ansicht.waehle(null);
     ansicht.setzeZustand(zustand);
     neueBew();
@@ -1177,8 +1197,7 @@ async function start() {
     aktualisiere(false);
   }, 250);
   setInterval(speichere, 10000);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) speichere(); });
-  window.addEventListener("pagehide", speichere);
+  abgleichBeiRueckkehr([SPEICHER, KAMPAGNE_SPEICHER], speichere, () => setzeTempo(0));   // beim Verlassen speichern + hochladen, beim Zurückkommen abgleichen
 
   window.heerfahrt = {   // für Tests/Konsole
     karte, ansicht, daten: D, zustand: () => zustand,

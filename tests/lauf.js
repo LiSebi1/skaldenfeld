@@ -13,6 +13,7 @@ await import("./armee.test.js");
 await import("./erzkette.test.js");
 await import("./ki.test.js");
 await import("./mission.test.js");
+await import("./konto.test.js");
 await import("./version.test.js");
 
 bericht();

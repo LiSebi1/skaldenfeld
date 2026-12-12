@@ -19,3 +19,4 @@ backup/backup.log
 logs/
 # Archiv des alten Rollenspiels (nur lokal, Stand v0.6.2 – auch als Git-Tag)
 _altes Skaldenfeld.zip
+kontodaten/

@@ -39,6 +39,25 @@ Auf Handy/Tablet erscheint auf der Startseite eine Einladung „Skaldenfeld als 
 auch über 📲 oben. Logo/Symbole: `icons/`, Manifest: `manifest.webmanifest`, Service Worker
 (ohne Zwischenspeicher): `sw.js`.
 
+## Konto: auf jedem Gerät weiterspielen
+
+Mit einem Konto ist der Spielstand (Kampagne, Missionen, freies Spiel) auf Handy, Tablet und PC derselbe.
+
+1. **Konto anlegen** (einmalig, hier am PC): `Konto anlegen.bat` doppelklicken, Name und Passwort eingeben.
+   Das Passwort wird nicht angezeigt und nur als Hash (scrypt) gespeichert. Gleiche Datei = Passwort ändern
+   (danach müssen sich alle Geräte neu anmelden). Über das Internet kann sich niemand selbst ein Konto anlegen.
+2. Auf jedem Gerät auf der Kampagnenkarte oben rechts **„👤 Anmelden“** – die Anmeldung hält 60 Tage.
+3. Gespeichert wird weiter im Browser (geht auch ohne Netz) und zusätzlich auf dem Server: beim Spielen
+   spätestens alle 10 s, beim Verlassen der Seite sofort.
+4. **Ein aktives Gerät:** Wer das Spiel öffnet oder zu ihm zurückkehrt, ist das aktive Gerät und bekommt den
+   neuesten Stand. Ist auf einem anderen Gerät das Spiel noch offen, hält es dort an („Anderes Gerät – Hier
+   weiterspielen“), damit es nichts überschreibt.
+
+Ablage: `kontodaten/` (nicht in Git, nicht über das Web abrufbar, aber in der täglichen Datensicherung).
+Code: `server/konto.js` (Server), `src/darstellung/konto.js` (Abgleich im Browser).
+Der Server liefert nur Spieldateien aus – `kontodaten/`, `server/`, `backup/`, `referenz/`, `.git`,
+`_…`, `.bat`/`.zip`/`.md` usw. sind gesperrt.
+
 ## Datensicherung (täglich, automatisch)
 
 **`Datensicherung.bat` doppelklicken** öffnet das Entwickler-Menü:
@@ -58,8 +77,8 @@ Standard: Ziel `C:\Linecker\Backups`, 03:00 Uhr, 7 Tage.
 
 - Funktioniert von jedem Gerät/Netz (Handy mobil, Freunde …), gültiges HTTPS.
 - Voraussetzung: Dieser PC ist an und `start.bat` läuft (Server auf 8137).
-- **Achtung:** Das ist **öffentlich im Internet, ohne Login** – jeder mit der URL
-  kann spielen. Spielstände liegen nur lokal im Browser des Spielers.
+- **Achtung:** Das ist **öffentlich im Internet** – jeder mit der URL kann spielen (ohne Konto nur
+  lokal im eigenen Browser). Spielstände auf dem Server gibt es nur mit Konto (siehe oben).
 - Abschalten: `tailscale funnel --https=10000 off`
 
 ## Testen
@@ -107,7 +126,7 @@ src/
     bewohner.js      sichtbare Siedler, Rabenclan-Leute, Wild, Vieh, Bäume – Begleit-Simulation (Anzeige)
     standort.js      Standort-Bonus und Vorschläge für Bauplätze
     vorkommen.js     abbaubare Stein- und Erzbrocken
-  darstellung/   Canvas und Oberfläche – nutzt nur /logik und /daten
+  darstellung/   Canvas und Oberfläche – nutzt nur /logik und /daten (+ konto.js: Anmeldung, Abgleich)
     heerfahrt.js     Einstieg der Seite: Spielschleife, Fenster, Meldungen
     gebietskarte.js  zeichnet die Karte (Gebiete, Gebäude, Figuren, Einheiten, Effekte)
     kampagne.js      Kampagnenkarte, Einsatzbesprechung, Abschluss
@@ -121,7 +140,8 @@ src/
     gebaeude.json    Gebäude mit Ausbaustufen
     einheiten.json   Einheiten mit Werten, Kampf-Regeln
   version.js     Versionsnummer (muss zu package.json und CHANGELOG.md passen)
-tests/           headless-Tests + Mini-Webserver + Vorschauseiten
+server/          Konten & Spielstände (konto.js), Konto anlegen (konto-anlegen.js)
+tests/           headless-Tests + Webserver (statischer-server.js) + Vorschauseiten
 referenz/        konzept-strategie-umbau.md (Spielkonzept, Etappen, Entscheidungen)
 ```
 

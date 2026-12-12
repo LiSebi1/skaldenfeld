@@ -1,0 +1,200 @@
+// Konten und Spielstände auf dem Server – damit du auf jedem Gerät (Handy, Tablet, Desktop) genau dort
+// weiterspielst, wo du aufgehört hast. Ohne Abhängigkeiten (nur Node-Bordmittel).
+//
+// Ablage (Ordner, NICHT im Web erreichbar, nicht in Git):
+//   konten.json            { name: { salz, hash, erstellt } }      Passwort nur als scrypt-Hash
+//   sitzungen.json         { sha256(token): { name, bis } }        angemeldete Geräte (60 Tage, verlängert sich)
+//   spielstaende/<name>.json  { eintraege: { schluessel: { wert, zeit } }, aktiv: { geraet, seit } }   wert null = gelöscht
+//
+// Ein aktives Gerät: Wer das Spiel öffnet (oder zu ihm zurückkehrt), meldet sich als aktives Gerät. Nur das darf
+// Spielstände schreiben – ein anderes, noch offenes Gerät bekommt 409 und hält an (sonst überschreibt ein im
+// Hintergrund weiterlaufendes Spiel den Fortschritt vom anderen Gerät).
+//
+// Sicherheit (der Server ist über Tailscale Funnel öffentlich erreichbar):
+//   - Konten nur lokal anlegen (Skript server/konto-anlegen.js), keine Registrierung über das Netz
+//   - Sitzungs-Cookie httpOnly + SameSite=Strict; ändernde Anfragen brauchen den Kopf „X-Skaldenfeld: 1“
+//   - Fehlversuche begrenzt (je Adresse und insgesamt), Größenlimits für Anfragen und Spielstände
+
+import { scryptSync, randomBytes, timingSafeEqual, createHash } from "node:crypto";
+import { readFileSync, writeFileSync, mkdirSync, renameSync } from "node:fs";
+import { join } from "node:path";
+
+export const NAME_MUSTER = /^[a-z0-9][a-z0-9_.-]{1,31}$/;
+export const SCHLUESSEL_MUSTER = /^skaldenfeld-(kampagne|mission-[a-z0-9_]{1,40}|heerfahrt-[a-z0-9_]{1,40})$/;
+export const PASSWORT_MIN = 8;
+export const GERAET_MUSTER = /^[A-Za-z0-9_-]{8,64}$/;
+const SITZUNG_TAGE = 60;
+const MAX_KOERPER = 4 * 1024 * 1024;       // eine Anfrage
+const MAX_WERT = 3 * 1024 * 1024;          // ein Spielstand
+const MAX_GESAMT = 40 * 1024 * 1024;       // alle Spielstände eines Kontos
+const SCRYPT = { N: 16384, r: 8, p: 1 };
+
+const sha256 = (s) => createHash("sha256").update(s).digest("hex");
+export const nameNormal = (n) => String(n || "").trim().toLowerCase();
+
+// ---------- Ablage ----------
+export function kontoAblage(verzeichnis) {
+  mkdirSync(join(verzeichnis, "spielstaende"), { recursive: true });
+  const pfad = (n) => join(verzeichnis, n);
+  const lies = (n, std) => { try { return JSON.parse(readFileSync(pfad(n), "utf8")); } catch { return std; } };
+  const schreib = (n, obj) => { const tmp = pfad(n) + ".tmp"; writeFileSync(tmp, JSON.stringify(obj)); renameSync(tmp, pfad(n)); };   // atomar
+  return {
+    konten: () => lies("konten.json", {}),
+    kontenSchreiben: (k) => schreib("konten.json", k),
+    sitzungen: () => lies("sitzungen.json", {}),
+    sitzungenSchreiben: (s) => schreib("sitzungen.json", s),
+    stand: (name) => lies(join("spielstaende", name + ".json"), { eintraege: {} }),
+    standSchreiben: (name, st) => schreib(join("spielstaende", name + ".json"), st),
+  };
+}
+
+// ---------- Konten ----------
+export function kontoAnlegen(ablage, name, passwort) {
+  name = nameNormal(name);
+  if (!NAME_MUSTER.test(name)) return { ok: false, grund: "Name: 2–32 Zeichen, nur a–z, 0–9, _ . -" };
+  if (String(passwort || "").length < PASSWORT_MIN) return { ok: false, grund: "Passwort: mindestens " + PASSWORT_MIN + " Zeichen" };
+  const k = ablage.konten();
+  const salz = randomBytes(16).toString("hex");
+  const hash = scryptSync(String(passwort), salz, 64, SCRYPT).toString("hex");
+  const neu = !k[name];
+  k[name] = { salz, hash, erstellt: k[name]?.erstellt || new Date().toISOString() };
+  ablage.kontenSchreiben(k);
+  if (!neu) {   // Passwort geändert: alle angemeldeten Geräte abmelden
+    const s = ablage.sitzungen();
+    for (const [t, v] of Object.entries(s)) if (v.name === name) delete s[t];
+    ablage.sitzungenSchreiben(s);
+  }
+  return { ok: true, neu, name };
+}
+export function passwortPruefen(ablage, name, passwort) {
+  const k = ablage.konten()[nameNormal(name)];
+  // Auch bei unbekanntem Namen einen Hash rechnen – gleiche Antwortzeit, man erfährt nicht, ob es den Namen gibt
+  const salz = k?.salz || "0".repeat(32), soll = Buffer.from(k?.hash || "0".repeat(128), "hex");
+  const ist = scryptSync(String(passwort || ""), salz, 64, SCRYPT);
+  return !!k && soll.length === ist.length && timingSafeEqual(soll, ist);
+}
+
+// ---------- Sitzungen ----------
+export function sitzungStarten(ablage, name, jetzt = Date.now()) {
+  const token = randomBytes(32).toString("base64url");
+  const s = ablage.sitzungen();
+  for (const [t, v] of Object.entries(s)) if (v.bis < jetzt) delete s[t];   // abgelaufene aufräumen
+  s[sha256(token)] = { name: nameNormal(name), bis: jetzt + SITZUNG_TAGE * 864e5 };
+  ablage.sitzungenSchreiben(s);
+  return token;
+}
+export function sitzungPruefen(ablage, token, jetzt = Date.now()) {
+  if (!token) return null;
+  const s = ablage.sitzungen(), h = sha256(token), e = s[h];
+  if (!e || e.bis < jetzt || !ablage.konten()[e.name]) return null;
+  if (e.bis - jetzt < (SITZUNG_TAGE - 1) * 864e5) { e.bis = jetzt + SITZUNG_TAGE * 864e5; ablage.sitzungenSchreiben(s); }   // höchstens 1× am Tag schreiben
+  return e.name;
+}
+export function sitzungBeenden(ablage, token) {
+  const s = ablage.sitzungen(), h = sha256(token || "");
+  if (s[h]) { delete s[h]; ablage.sitzungenSchreiben(s); }
+}
+
+// ---------- Spielstände ----------
+// Zuletzt geändert gewinnt (zeit = Uhrzeit der Änderung auf dem Gerät). Ein älterer Stand überschreibt nie einen neueren.
+export function aktivSetzen(ablage, name, geraet, jetzt = Date.now()) {
+  if (!GERAET_MUSTER.test(String(geraet || ""))) return { ok: false, code: 400, grund: "Gerät fehlt" };
+  const st = ablage.stand(name);
+  st.aktiv = { geraet, seit: jetzt };
+  ablage.standSchreiben(name, st);
+  return { ok: true };
+}
+export function standSetzen(ablage, name, schluessel, wert, zeit, geraet) {
+  if (!SCHLUESSEL_MUSTER.test(schluessel)) return { ok: false, code: 400, grund: "Unbekannter Schlüssel" };
+  if (!GERAET_MUSTER.test(String(geraet || ""))) return { ok: false, code: 400, grund: "Gerät fehlt" };
+  if (wert !== null && typeof wert !== "string") return { ok: false, code: 400, grund: "Wert muss Text sein" };
+  if (wert && wert.length > MAX_WERT) return { ok: false, code: 413, grund: "Spielstand zu groß" };
+  zeit = Number(zeit);
+  if (!Number.isFinite(zeit) || zeit <= 0) return { ok: false, code: 400, grund: "Zeit fehlt" };
+  const st = ablage.stand(name), alt = st.eintraege[schluessel];
+  if (st.aktiv && st.aktiv.geraet !== geraet) return { ok: false, code: 409, grund: "Auf einem anderen Gerät wird gerade gespielt" };
+  if (alt && alt.zeit > zeit) return { ok: true, uebernommen: false, eintrag: alt };   // Server hat Neueres
+  st.eintraege[schluessel] = { wert, zeit };
+  const gesamt = Object.values(st.eintraege).reduce((n, e) => n + (e.wert ? e.wert.length : 0), 0);
+  if (gesamt > MAX_GESAMT) return { ok: false, code: 413, grund: "Speicher voll" };
+  ablage.standSchreiben(name, st);
+  return { ok: true, uebernommen: true, eintrag: st.eintraege[schluessel] };
+}
+
+// ---------- HTTP ----------
+function cookieWert(req, n) {
+  for (const teil of String(req.headers.cookie || "").split(";")) {
+    const i = teil.indexOf("="); if (i < 0) continue;
+    if (teil.slice(0, i).trim() === n) return decodeURIComponent(teil.slice(i + 1).trim());
+  }
+  return null;
+}
+function sende(res, code, obj, kopf = {}) {
+  res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...kopf });
+  res.end(JSON.stringify(obj));
+}
+function koerper(req) {
+  return new Promise((ok, fehler) => {
+    let n = 0; const teile = [];
+    req.on("data", (c) => { n += c.length; if (n > MAX_KOERPER) { fehler(Object.assign(new Error("zu groß"), { code: 413 })); req.destroy(); } else teile.push(c); });
+    req.on("end", () => { try { ok(n ? JSON.parse(Buffer.concat(teile).toString("utf8")) : {}); } catch { fehler(Object.assign(new Error("kein JSON"), { code: 400 })); } });
+    req.on("error", fehler);
+  });
+}
+const COOKIE = "skaldenfeld_sitzung";
+const cookieSetzen = (token) => COOKIE + "=" + token + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" + SITZUNG_TAGE * 86400;
+
+// Fehlversuche: je Adresse 6 in 15 min, insgesamt 40 in 15 min → kurz gesperrt
+export function bremse(jetzt = () => Date.now()) {
+  const fenster = 15 * 60e3, je = new Map(); let alle = [];
+  const frisch = (l) => l.filter((t) => jetzt() - t < fenster);
+  return {
+    gesperrt(ip) { alle = frisch(alle); const l = frisch(je.get(ip) || []); je.set(ip, l); return l.length >= 6 || alle.length >= 40; },
+    fehlversuch(ip) { const l = je.get(ip) || []; l.push(jetzt()); je.set(ip, l); alle.push(jetzt()); },
+    erfolg(ip) { je.delete(ip); },
+  };
+}
+
+// Bearbeitet /api/…; liefert false, wenn die Anfrage keine API-Anfrage ist
+export function apiHandler(ablage, opts = {}) {
+  const br = opts.bremse || bremse();
+  return async function api(req, res) {
+    const url = req.url.split("?")[0];
+    if (!url.startsWith("/api/")) return false;
+    const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket.remoteAddress || "?";
+    try {
+      const aendernd = req.method !== "GET";
+      if (aendernd && req.headers["x-skaldenfeld"] !== "1") return sende(res, 403, { fehler: "Nicht erlaubt" }), true;   // gegen fremde Seiten
+      const token = cookieWert(req, COOKIE);
+      if (url === "/api/anmelden" && req.method === "POST") {
+        if (br.gesperrt(ip)) return sende(res, 429, { fehler: "Zu viele Fehlversuche – bitte 15 Minuten warten." }), true;
+        const b = await koerper(req);
+        if (!passwortPruefen(ablage, b.name, b.passwort)) { br.fehlversuch(ip); return sende(res, 401, { fehler: "Name oder Passwort falsch." }), true; }
+        br.erfolg(ip);
+        const name = nameNormal(b.name);
+        return sende(res, 200, { name }, { "Set-Cookie": cookieSetzen(sitzungStarten(ablage, name)) }), true;
+      }
+      if (url === "/api/abmelden" && req.method === "POST") {
+        sitzungBeenden(ablage, token);
+        return sende(res, 200, { ok: true }, { "Set-Cookie": COOKIE + "=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0" }), true;
+      }
+      const name = sitzungPruefen(ablage, token);
+      if (url === "/api/ich" && req.method === "GET") return sende(res, name ? 200 : 401, name ? { name } : { fehler: "Nicht angemeldet" }), true;
+      if (!name) return sende(res, 401, { fehler: "Nicht angemeldet" }), true;
+      if (url === "/api/stand" && req.method === "GET") return sende(res, 200, ablage.stand(name)), true;
+      if (url === "/api/aktiv" && req.method === "POST") {
+        const r = aktivSetzen(ablage, name, (await koerper(req)).geraet);
+        return sende(res, r.ok ? 200 : r.code, r.ok ? { ok: true } : { fehler: r.grund }), true;
+      }
+      const m = url.match(/^\/api\/stand\/([^/]+)$/);
+      if (m && req.method === "PUT") {
+        const b = await koerper(req);
+        const r = standSetzen(ablage, name, decodeURIComponent(m[1]), b.wert ?? null, b.zeit, b.geraet);
+        return sende(res, r.ok ? 200 : r.code, r.ok ? { uebernommen: r.uebernommen, zeit: r.eintrag.zeit } : { fehler: r.grund }), true;
+      }
+      return sende(res, 404, { fehler: "Unbekannt" }), true;
+    } catch (e) {
+      return sende(res, e.code === 413 ? 413 : 400, { fehler: e.code === 413 ? "Zu groß" : "Fehlerhafte Anfrage" }), true;
+    }
+  };
+}

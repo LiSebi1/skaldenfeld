@@ -4,6 +4,26 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.0 — 12.12.2026
+Konto: Mit deinem Konto spielst du auf Handy, Tablet und PC genau dort weiter, wo du aufgehört hast.
+
+### Hinzugefügt
+- Anmeldung (Name + Passwort) auf der Kampagnenkarte oben rechts („👤 Anmelden“ / „👤 name ☁︎“, Antippen = abmelden); bleibt 60 Tage angemeldet.
+- Konto anlegen bzw. Passwort ändern nur lokal am PC: `Konto anlegen.bat` (Passwort verdeckt, nur als scrypt-Hash gespeichert). Keine Registrierung über das Internet.
+- Spielstände (Kampagne, Missionen, freies Spiel) werden zusätzlich auf dem Server gespeichert (`kontodaten/`), beim Spielen spätestens alle 10 s und beim Verlassen der Seite sofort; beim Öffnen und beim Zurückkehren holt jedes Gerät den neuesten Stand.
+- Ein aktives Gerät: Wer öffnet oder zurückkehrt, übernimmt. Ein anderes, noch offenes Gerät hält an und zeigt „Anderes Gerät – Hier weiterspielen“ (holt dann den neuesten Stand) – ein im Hintergrund weiterlaufendes Spiel kann so nichts überschreiben.
+- Ohne Anmeldung läuft alles wie bisher nur im Browser des Geräts.
+- Sicherheit (der Server ist über Tailscale öffentlich): Sitzungs-Cookie httpOnly/SameSite=Strict, ändernde Anfragen brauchen einen eigenen Kopf, Fehlversuch-Sperre (6 je Adresse / 40 insgesamt in 15 min), Größenlimits, nur Spielstand-Schlüssel erlaubt.
+
+### Bugs
+- Der Webserver lieferte bisher **jede** Datei im Projektordner aus – auch `.git`, `_altes Skaldenfeld.zip`, `backup/` und `referenz/` (über den öffentlichen Tailscale-Zugang). Jetzt nur noch Spieldateien; private Ordner und Dateien liefern 404.
+
+### Getestet
+- Alle 194 Tests grün (`node tests/lauf.js`), neu `tests/konto.test.js`: Passwort nur als Hash, Sitzungen (60 Tage, Abmelden, Passwortwechsel), Spielstände (Neueres gewinnt, nur erlaubte Schlüssel, Größenlimit), ein aktives Gerät (409 für das alte Gerät), Fehlversuch-Sperre.
+- Eigener Test-Server (Port 8139, Wegwerf-Daten, Test-Konto): gesperrte Pfade 404, ohne Anmeldung 401, ohne Schutz-Kopf 403, 7. Fehlversuch 429; kein Klartext-Passwort in den Dateien.
+- Zwei Geräte (Playwright): Desktop Chromium spielt → iPhone 13 (WebKit) meldet sich an und hat denselben Stand; iPhone spielt weiter → Desktop hält mit Hinweis an, „Hier weiterspielen“ → iPhone-Stand; Desktop spielt → iPhone kehrt zurück → Desktop-Stand. Falsches Passwort zeigt Meldung, Abmelden geht. WebKit meldet beim Neuladen einmal eine abgebrochene Anfrage (`/api/aktiv`) – ohne Auswirkung.
+- Der laufende Server (Port 8137) wurde nicht angefasst: die Neuerungen wirken dort erst nach einem Neustart.
+
 ## 0.6.19 — 12.12.2026
 Am Tablet startet die Karte im gewünschten Ausschnitt: dein Gebiet mit den Nachbarn ringsum.
 

@@ -179,7 +179,7 @@
   @keyframes schneefall{from{background-position:0 0,0 0,0 0,0 0,0 0}to{background-position:30px 200px,-20px 200px,15px 200px,-10px 200px,25px 200px}}
 
   /* ---------- Kampagnenkarte, Einsatzbesprechung, Abschluss ---------- */
-  body.auf-kampagne > *:not(.kampagne):not(.app-einladung):not(.app-pfeil):not(.film):not(#fehler){display:none !important}
+  body.auf-kampagne > *:not(.kampagne):not(.app-einladung):not(.app-pfeil):not(.film):not(#fehler):not(#anmeldung):not(#ueberholt){display:none !important}
   /* Film (Zwischensequenz vor der Mission) */
   .film{position:fixed;inset:0;z-index:70;background:#07060a;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:pointer}
   .film canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -194,6 +194,15 @@
   .k-inhalt{max-width:980px;margin:0 auto}
   .k-kopf{display:flex;gap:14px;align-items:center}
   .k-kopf img{border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+  .k-konto{margin-left:auto;align-self:flex-start;min-height:40px;padding:0 14px;font:800 14px 'Nunito',sans-serif;color:var(--gold);cursor:pointer;background:rgba(20,15,11,.7);border:2px solid var(--panel-edge);border-radius:12px;white-space:nowrap}
+  .k-konto.an{color:#93d982;border-color:rgba(104,194,88,.5)}
+  .k-anmeldung{max-width:380px;display:flex;flex-direction:column;gap:10px}
+  .k-anmeldung h2{margin:0;font:700 28px/1.1 'Grenze Gotisch',serif;color:var(--gold)}
+  .k-anmeldung label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:800;color:var(--text-dim)}
+  .k-anmeldung input{min-height:44px;padding:0 12px;font:700 16px 'Nunito',sans-serif;color:var(--text);background:#14100c;border:2px solid var(--panel-edge);border-radius:10px}
+  .k-anmeldung input:focus{outline:2px solid var(--gold);outline-offset:1px}
+  .k-fehler{padding:8px 10px;border-radius:9px;font-size:13px;font-weight:800;color:#ffb4a4;background:rgba(200,80,60,.18);border:1px solid rgba(200,80,60,.5)}
+  .k-fehler[hidden]{display:none}
   .k-kopf h1{margin:0;font:700 40px/1 'Grenze Gotisch',serif;color:var(--gold);text-shadow:0 3px 0 #12100b}
   .k-unter{color:var(--text-dim);font-size:13px;font-weight:700}
   .k-clan{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}

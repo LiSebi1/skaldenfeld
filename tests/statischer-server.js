@@ -1,6 +1,8 @@
-// Minimaler statischer Webserver ohne Abhängigkeiten – nur zum lokalen Spielen.
-// Start: npm start   ->   http://localhost:8137
+// Minimaler Webserver ohne Abhängigkeiten: liefert das Spiel aus und bietet unter /api/ Anmeldung und
+// Spielstände (server/konto.js), damit man auf jedem Gerät weiterspielt.
+// Start: npm start   ->   http://localhost:8137   (Port/Datenordner für Tests: SKALDENFELD_PORT, SKALDENFELD_DATEN)
 import { createServer } from "node:http";
+import { kontoAblage, apiHandler } from "../server/konto.js";
 import { readFile, stat, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join, extname, normalize } from "node:path";
@@ -35,7 +37,10 @@ async function versioniere(text) {
 }
 
 const wurzel = join(dirname(fileURLToPath(import.meta.url)), "..");
-const PORT = 8137;
+const PORT = Number(process.env.SKALDENFELD_PORT) || 8137;
+const api = apiHandler(kontoAblage(process.env.SKALDENFELD_DATEN || join(wurzel, "kontodaten")));
+// Nie ausliefern: Kontodaten, Git, Archive, Server-Code, Sicherungs-Skripte, Referenz – alles, was mit . oder _ beginnt
+const GESPERRT = /^\/(kontodaten|server|backup|referenz|logs|node_modules)(\/|$)|\/[._][^/]*|\.(bat|zip|ps1|md|log)$/i;
 const typen = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -48,8 +53,10 @@ const typen = {
 
 createServer(async (req, res) => {
   try {
-    let pfad = decodeURIComponent(req.url.split("?")[0]);
+    if (await api(req, res)) return;
+    let pfad = decodeURIComponent(req.url.split("?")[0]).replace(/\\/g, "/");
     if (pfad === "/") pfad = "/index.html";
+    if (GESPERRT.test(pfad)) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Nicht gefunden"); return; }
     // Ausbruch aus dem Projektordner verhindern.
     const datei = normalize(join(wurzel, pfad));
     if (!datei.startsWith(wurzel)) {
