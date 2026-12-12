@@ -4,6 +4,23 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.11 — 12.12.2026
+Ausrüstung sichtbar und schönere Erz-/Barren-Symbole.
+
+### Hinzugefügt
+- Ausrüstung aus der Schmiede ist an den Einheiten zu sehen: Bronze = Schuppenbrust und runde Schulterstücke in Bronze (dazu Helm/Waffe bronzefarben), Eisen = Stahl-Brustplatte mit Nieten, Kettenhemd-Saum, Schulterplatten und Armschienen (dazu Helmkamm und Nackenschutz). Gilt je Truppenart.
+- Abzeichen über dem Kopf ausgerüsteter Einheiten: Wappen-Schild in Bronze bzw. Eisen (mit Nieten) – verdeckt den Lebensbalken nicht.
+- Eigene, detaillierte Symbole statt Emoji für Kupfererz (Malachit + Kupfer), Zinnerz (silbrige Kristalle), Eisenerz, Gluterz (glühende Risse), Bronze und Eisen (je ein Stapel Barren) – in Leiste, Fenstern, Kosten, Meldungen, Armee-Knopf und auf den Gebietsschildern der Karte.
+- Schmiede-Beschreibung: „je Truppenart (Axtkrieger, Bogenschützen, Jarl)“.
+
+### Bugs
+- keine
+
+### Getestet
+- Alle 204 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright): Desktop Chromium und iPhone 13 (WebKit) – Rüstung Stufe 0/1/2 für Axtkrieger, Bogenschütze, Jarl samt Abzeichen angesehen (Vorschau und im Spiel); Rohstoff-Bilder in Leiste (4) und Schmiedefenster (6) geladen, keines defekt; Symbole bei 16–64 px auf hellem und dunklem Grund angesehen; keine Seitenfehler.
+- Rüstung/Abzeichen und Symbole mit Hilfs-Agenten (Sonnet) erstellt, von mir geprüft; Barren nach meiner Rückmeldung höher gestapelt.
+
 ## 0.7.10 — 12.12.2026
 Schmiede je Truppenart: Axtkrieger, Bogenschützen und Jarl einzeln mit Bronze bzw. Eisen ausrüsten.
 

@@ -53,6 +53,26 @@ const EINHEIT_ICON = { jarl: "👑", krieger: "🪓", bogenschuetze: "🏹", geg
 const einheitIcon = (typ) => EINHEIT_ICON[typ] || "⚔️";
 const dauer = (s) => (s < 60 ? s + " s" : Math.floor(s / 60) + " min" + (s % 60 ? " " + (s % 60) + " s" : ""));
 
+// Eigene Rohstoff-Symbole (icons/rohstoffe/*.svg) statt Emoji: nach dem Aufbau werden die Erz-/Barren-Emoji in
+// Textknoten durch Bilder ersetzt (Tooltips/Meldungstexte behalten das Emoji als Ersatz).
+const BILD_SYMBOLE = { "🟠": "kupfererz", "⚪": "zinnerz", "⚫": "eisenerz", "🌋": "gluterz", "🟫": "bronze", "🔩": "eisen" };
+const SYMBOL_TEIL = /(🟠|⚪|⚫|🌋|🟫|🔩)/u;
+function symboleErsetzen(wurzel) {
+  if (!wurzel) return wurzel;
+  const w = document.createTreeWalker(wurzel, NodeFilter.SHOW_TEXT), liste = [];
+  while (w.nextNode()) if (SYMBOL_TEIL.test(w.currentNode.nodeValue)) liste.push(w.currentNode);
+  for (const t of liste) {
+    const frag = document.createDocumentFragment();
+    for (const s of t.nodeValue.split(SYMBOL_TEIL)) {
+      if (!s) continue;
+      if (BILD_SYMBOLE[s]) { const i = document.createElement("img"); i.className = "ri"; i.src = "icons/rohstoffe/" + BILD_SYMBOLE[s] + ".svg"; i.alt = s; i.draggable = false; frag.append(i); }
+      else frag.append(s);
+    }
+    t.replaceWith(frag);
+  }
+  return wurzel;
+}
+
 const KAMPAGNE_SPEICHER = "skaldenfeld-kampagne";
 const missionSpeicher = (id) => "skaldenfeld-mission-" + id;
 // Speichern über konto.js: im Browser und – wenn angemeldet – auf dem Server (gleicher Stand auf allen Geräten)
@@ -154,7 +174,7 @@ async function start() {
   // ziel (Gebiets-ID): Meldung antippen → die Karte fährt dorthin. Ohne Angabe: Ort des gerade gemeldeten Ereignisses.
   let toastOrt = null;
   function toast(text, warn, lang, ziel = toastOrt) {
-    for (const t of toastBox.children) if (t.textContent === text) return;
+    for (const t of toastBox.children) if (t.dataset.text === text) return;
     // Handy: höchstens 2 Meldungen gleichzeitig (sonst verdecken sie die Karte), Desktop 3.
     // Wichtige (lang) Meldungen bleiben – zuerst fliegen die älteren unwichtigen raus.
     const max = window.matchMedia("(max-width: 599px)").matches ? 2 : 3;
@@ -165,6 +185,7 @@ async function start() {
     const ort = ziel && karte.gebiete.some((g) => g.id === ziel) ? ziel : null;
     const t = el(ort ? "button" : "div", { class: "toast" + (warn ? " warn" : "") + (lang ? " lang" : "") + (ort ? " ort" : ""), role: "status", type: ort ? "button" : null,
       title: ort ? "Hinzoomen" : null, onclick: ort ? () => { ansicht.hinzoomen(ort); t.remove(); } : null }, text);
+    t.dataset.text = text; symboleErsetzen(t);
     toastBox.append(t);
     setTimeout(() => t.remove(), lang ? 6500 : 2800);
   }
@@ -237,6 +258,7 @@ async function start() {
       el("div", { class: "w" }, "👥 " + z.siedler + (kaempfer ? " + ⚔️ " + kaempfer + " = " + (z.siedler + kaempfer) : "")),
       el("div", { class: "s" }, frei > 0 ? el("span", { class: "frei" }, frei + " frei · ") : "", "Plätze " + wohn)));
     resBox.replaceChildren(...chips);
+    symboleErsetzen(resBox);
   }
 
   // ---------- Info-Fenster ----------
@@ -860,7 +882,7 @@ async function start() {
     if (gedrueckt && !erzwingen && performance.now() - gedruecktSeit < 1500) return;
     gedrueckt = false;
     const teile = baueInhalt();
-    const tmp = el("div", {}, ...teile);
+    const tmp = symboleErsetzen(el("div", {}, ...teile));
     const klon = tmp.cloneNode(true);
     for (const d of klon.querySelectorAll("[data-dyn]")) { d.textContent = ""; d.removeAttribute("style"); }
     const sig = klon.innerHTML, key = auswahlSchluessel();
@@ -870,7 +892,7 @@ async function start() {
       if (alt.length === neu.length) {
         neu.forEach((n, k) => {
           const a = alt[k];
-          if (a.textContent !== n.textContent) a.textContent = n.textContent;
+          if (a.innerHTML !== n.innerHTML) a.innerHTML = n.innerHTML;   // (mit Rohstoff-Bildern)
           if (a.getAttribute("style") !== n.getAttribute("style")) { if (n.hasAttribute("style")) a.setAttribute("style", n.getAttribute("style")); else a.removeAttribute("style"); }
         });
         return;
@@ -1119,7 +1141,7 @@ async function start() {
     // Ausrüstung aus der Schmiede je Truppenart, kurz: „· 🪓🟫 🏹🟫“
     const aus = W.ausruestungObjekt(zustand), kurz = W.AUSRUESTUNG_TYPEN.filter((t) => aus[t] > 0).map((t) => einheitIcon(t) + ausruestungName(aus[t]).split(" ")[0]).join(" ");
     const txt = "⚔️ Armee (" + n + ")" + (kurz ? " · " + kurz : "");
-    if (armeeText.textContent !== txt) armeeText.textContent = txt;
+    if (armeeText.dataset.text !== txt) { armeeText.dataset.text = txt; armeeText.textContent = txt; symboleErsetzen(armeeText); }
     const jt = !hatJarl && rk > 0 ? "Jarl kehrt in " + Math.ceil(rk) + " s zurück" : "";
     for (const e of [armeeJarl, befehlJarl]) { e.hidden = !jt; if (e.textContent !== jt) e.textContent = jt; }
     armeeKnopf.hidden = !!modus; leisteBefehl.hidden = !modus;

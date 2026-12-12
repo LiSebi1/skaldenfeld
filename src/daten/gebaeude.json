@@ -46,7 +46,7 @@
                      "stufen": [ { "kosten": { "holz": 40, "stein": 30 },  "bauzeit": 30, "arbeiter": 2, "rate": 2, "stellt_her": ["bronze"] },
                                  { "kosten": { "holz": 40, "stein": 50 },  "bauzeit": 45, "arbeiter": 3, "rate": 2, "stellt_her": ["bronze", "eisen"] } ] },
     "schmiede":    { "name": "Schmiede",          "icon": "⚒️", "einzigartig": true,
-                     "text": "Schmiedet Waffen und Helme für deine ganze Armee.",
+                     "text": "Schmiedet Waffen, Helme und Rüstung – je Truppenart (Axtkrieger, Bogenschützen, Jarl).",
                      "auftraege": { "1": { "name": "Bronze-Ausrüstung", "kosten": { "bronze": 20, "holz": 30 }, "dauer": 40 },
                                     "2": { "name": "Eisen-Ausrüstung",  "kosten": { "eisen": 20, "holz": 30 },  "dauer": 60 } },
                      "stufen": [ { "kosten": { "holz": 50, "stein": 30 },  "bauzeit": 35, "arbeiter": 1, "schmiedet": [1] },

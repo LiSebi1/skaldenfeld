@@ -56,6 +56,40 @@ function helmGlanz(c, hx, hy) {
   c.beginPath(); c.arc(hx, hy - 0.2, 1.6, Math.PI * 1.12, Math.PI * 1.42); c.stroke();
 }
 
+// Körperrüstung (nur mit Ausrüstung): Bronze = Schuppenbrust, Eisen = Stahl-Brustplatte mit Kettenhemd und Nieten
+function ruestungKoerper(c) {
+  if (!_M) return;
+  const eisen = _stufe >= 2;
+  const f = eisen ? "#6b7480" : "#c98a3e", hell = eisen ? "#dfe6ee" : "#f6cf88", dunkel = eisen ? "#3c444e" : "#8a5424";
+  if (eisen) {   // Kettenhemd: Saum unter der Platte
+    poly(c, [[-2.5, -5.8], [2.7, -5.8], [2.9, -3.7], [-2.7, -3.7]], "#8d96a1", 0.6);
+    c.strokeStyle = fc("#4a525c"); c.lineWidth = 0.3;
+    for (let i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(i * 1.05 + 0.1, -5.6); c.lineTo(i * 1.05 + 0.1, -3.9); c.stroke(); }
+  }
+  poly(c, [[-2.3, -8.3], [0.2, -9.1], [2.5, -8.3], [2.4, -5.6], [-2.1, -5.6]], f, 0.7);
+  c.save(); c.beginPath(); c.moveTo(-2.3, -8.3); c.lineTo(0.2, -9.1); c.lineTo(2.5, -8.3); c.lineTo(2.4, -5.6); c.lineTo(-2.1, -5.6); c.closePath(); c.clip();
+  c.strokeStyle = fc(dunkel); c.lineWidth = 0.35;
+  if (!eisen) {   // Schuppenreihen
+    for (let r = 0; r < 3; r++) for (let i = -2; i <= 2; i++) { c.beginPath(); c.arc(i * 1.0 + 0.2 + (r % 2) * 0.5, -8.1 + r * 1.0, 0.55, 0, Math.PI); c.stroke(); }
+  } else {        // Mittelgrat + Nieten
+    c.beginPath(); c.moveTo(0.1, -9.0); c.lineTo(0.1, -5.6); c.stroke();
+    c.fillStyle = fc(hell); c.fillRect(-1.3, -7.4, 0.5, 0.5); c.fillRect(1.4, -7.4, 0.5, 0.5); c.fillRect(-1.3, -6.2, 0.5, 0.5); c.fillRect(1.4, -6.2, 0.5, 0.5);
+  }
+  c.strokeStyle = fc(hell); c.lineWidth = 0.55; c.beginPath(); c.moveTo(-1.6, -8.1); c.lineTo(-0.9, -6.2); c.stroke();   // Glanz
+  c.restore();
+}
+function ruestungSchulter(c, x, y) {
+  if (!_M) return;
+  const eisen = _stufe >= 2;
+  oval(c, x, y, eisen ? 1.5 : 1.3, eisen ? 1.1 : 0.95, eisen ? "#6b7480" : "#c98a3e", 0, 0.55);
+  c.strokeStyle = fc(_M.hell); c.lineWidth = 0.4; c.beginPath(); c.arc(x, y, 0.8, Math.PI * 1.1, Math.PI * 1.6); c.stroke();
+  if (eisen) { c.fillStyle = fc("#e4eaf0"); c.fillRect(x - 0.2, y + 0.1, 0.45, 0.45); }
+}
+function ruestungArm(c, x0, y0, x1, y1) {   // Armschiene (Eisen) auf dem Unterarm
+  if (_stufe < 2) return;
+  strich(c, () => { c.moveTo(x0 + (x1 - x0) * 0.5, y0 + (y1 - y0) * 0.5); c.lineTo(x1, y1); }, "#7b8591", 1.55);
+}
+
 // ------------------------------------------------------------------ Typen
 const MENSCH = {
   jarl: { s: 1.22, tunika: "#2f4f8a", hose: "#4a3a2c", haar: "#c9822a", bart: 2, helm: "horn", cape: "#e6bc52", capeD: "#a97a22", waffe: "schwert", schild: "gold", rand: GOLD, kragen: "#eee6d0", schuh: "#2c2118", ring: [6.8, 2.6] },
@@ -244,6 +278,7 @@ function mensch(c, D, pose, t) {
   c.fillStyle = fc(D.rand === GOLD ? GOLD : "#c8503c"); c.fillRect(-2.5, -4.1, 5.1, 0.6); // Saum
   c.strokeStyle = "#3a2a1a"; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-2.2, -5.5); c.lineTo(2.4, -5.5); c.stroke(); // Gürtel
   if (D.s > 1.2) { c.fillStyle = fc(GOLD === D.rand ? GOLD : "#c8503c"); c.fillRect(0.0, -6.0, 0.9, 1.0); } // Schnalle
+  ruestungKoerper(c);
 
   // Schild vor dem Körper
   const sr = D.s > 1.2 ? 4.0 : 3.4;
@@ -265,6 +300,8 @@ function mensch(c, D, pose, t) {
     hx2 = 1.6; hy2 = -6.2; // Schildhand
   }
   strich(c, () => { c.moveTo(sx0, sy0); c.lineTo(hx2, hy2); c.moveTo(sx0 + 0.4, sy0); c.lineTo(hx1, hy1); }, D.tunika, 1.35);
+  ruestungArm(c, sx0, sy0, hx2, hy2); ruestungArm(c, sx0 + 0.4, sy0, hx1, hy1);
+  ruestungSchulter(c, -2.2, -8.3); ruestungSchulter(c, 2.5, -8.2);
   c.fillStyle = fc(HAUT); c.fillRect(hx1 - 0.55, hy1 - 0.55, 1.1, 1.1); c.fillRect(hx2 - 0.55, hy2 - 0.55, 1.1, 1.1);
 
   if (D.bogen) {
@@ -495,6 +532,24 @@ export function zeichneLebensbalken(ctx, sx, sy, anteil, o = {}) {
     c.lineTo(k, r); c.lineTo(-k, r); c.lineTo(-k, k); c.lineTo(-r, k); c.lineTo(-r, -k); c.lineTo(-k, -k);
     c.closePath(); c.stroke(); c.fill();
   }
+  c.restore();
+}
+
+// ------------------------------------------------------------------ Ausrüstungs-Abzeichen (Schild-Wappen über dem Kopf)
+// stufe 1 = Bronze, 2 = Eisen (mit Nieten). (x, y) = Mitte des Abzeichens. opts: { skala }
+export function zeichneAusruestungsZeichen(ctx, x, y, stufe, opts = {}) {
+  if (!(stufe > 0)) return;
+  const c = ctx, k = opts.skala || 1, eisen = stufe >= 2;
+  const fl = eisen ? "#7d8792" : "#c98a3e", rd = eisen ? "#c4ccd5" : "#f0c27a", dk = eisen ? "#3c444e" : "#7a4a1c";
+  c.save(); c.translate(x, y); c.scale(k, k); c.lineJoin = "round"; c.lineCap = "round";
+  const pfad = () => { c.beginPath(); c.moveTo(-2.7, -3.1); c.lineTo(2.7, -3.1); c.lineTo(2.7, 0.3); c.quadraticCurveTo(2.5, 2.2, 0, 3.5); c.quadraticCurveTo(-2.5, 2.2, -2.7, 0.3); c.closePath(); };
+  pfad(); c.fillStyle = "rgba(255,244,214,0.35)"; c.lineWidth = 2.3; c.strokeStyle = "rgba(14,10,8,0.9)"; c.stroke();   // dunkle Kontur
+  pfad(); c.fillStyle = fc(fl); c.fill(); c.lineWidth = 0.8; c.strokeStyle = fc(rd); c.stroke();                       // Rand
+  c.save(); pfad(); c.clip();
+  c.fillStyle = fc(dk); c.fillRect(-0.5, -3.1, 1.0, 7); c.fillRect(-2.8, -1.1, 5.6, 0.9);                               // Kreuz
+  c.fillStyle = "rgba(255,255,255,0.4)"; c.fillRect(-2.7, -3.1, 1.3, 7);                                                // Glanz
+  c.restore();
+  if (eisen) { c.fillStyle = "#f2f6fa"; for (const [px, py] of [[-1.9, -2.3], [1.9, -2.3], [-1.6, 0.9], [1.6, 0.9]]) c.fillRect(px - 0.3, py - 0.3, 0.6, 0.6); }
   c.restore();
 }
 

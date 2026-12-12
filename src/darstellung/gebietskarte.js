@@ -13,7 +13,7 @@ import {
 } from "../logik/zoomkamera.js";
 import { kannBesetzen, nutzbareRohstoffe, ausruestungsStufe } from "../logik/wirtschaft.js";
 import { dynamischeBaumSchluessel } from "../logik/bewohner.js";
-import { zeichneEinheit, zeichneLebensbalken, einheitHoehe, zeichneAuswahlring, zeichneBefehlsmarker, zeichneTreffer, zeichneSchaden, zeichneFahne, zeichneWarnpfeil, zeichnePluendern } from "./einheitengrafik.js";
+import { zeichneEinheit, zeichneLebensbalken, einheitHoehe, zeichneAuswahlring, zeichneBefehlsmarker, zeichneTreffer, zeichneSchaden, zeichneFahne, zeichneWarnpfeil, zeichnePluendern, zeichneAusruestungsZeichen } from "./einheitengrafik.js";
 import { istTurm } from "../logik/armee.js";
 import { zeichneSiedler, zeichneTier, zeichneFeuer, zeichneBaum, zeichnePfeil, zeichneZzz, zeichneStatusBlase, zeichnePlatzAbzeichen, baumVariante } from "./figurengrafik.js";
 
@@ -60,6 +60,10 @@ function einfachesHaus(ctx, typ, stufe, cx, cy) {
   ctx.fillStyle = "#6b4a2a"; ctx.fillRect(cx - 8, cy - h, 16, h);
   ctx.fillStyle = "#a8432e"; ctx.beginPath(); ctx.moveTo(cx - 11, cy - h); ctx.lineTo(cx, cy - h - 9); ctx.lineTo(cx + 11, cy - h); ctx.closePath(); ctx.fill();
 }
+
+// Eigene Rohstoff-Symbole für die Gebietsschilder (wie in der Oberfläche); fehlt eins, bleibt das Emoji
+const ROH_BILD = {};
+if (typeof Image !== "undefined") for (const id of ["kupfererz", "zinnerz", "eisenerz", "gluterz", "bronze", "eisen"]) { const i = new Image(); i.src = "icons/rohstoffe/" + id + ".svg"; ROH_BILD[id] = i; }
 
 // Tablet-Startansicht: so viel Karte (Breite × Höhe in Karteneinheiten) ist zu sehen
 const TABLET_SICHT = [470, 350];
@@ -1065,6 +1069,7 @@ export class GebietskarteAnsicht {
         else zeichneEinheit(ctx, it.mx, it.my, { typ: u.typ, pose: u.pose, blick: u.blick, t: ta, getroffen: gt, seite: u.seite, ausruestung: ausruestungsStufe({ armee: this.armee }, u.typ) });
         this._dekoVorFigur(ctx, u.x, u.y, it.mx, it.my);
         zeichneLebensbalken(ctx, it.mx, it.my, max ? u.lp / max : 1, { typ: u.typ, seite: u.seite, immer: sel, heilt: this._heilt(u), t: this._echtT });
+        if (u.seite === "spieler" && u.rolle !== "landwehr") { const st = ausruestungsStufe({ armee: this.armee }, u.typ); if (st > 0) zeichneAusruestungsZeichen(ctx, it.mx, it.my - einheitHoehe(u.typ) - 9.5, st); }
         break;
       }
       case 9: {   // Lebensbalken über einem Wachturm
@@ -1594,7 +1599,10 @@ export class GebietskarteAnsicht {
         const sp = fs3 + 3; let x = s.x - (rIcons.length * sp) / 2 + sp / 2;
         for (const id of rIcons) {
           ctx.globalAlpha = alpha * (!eigen || bez(id) ? 1 : 0.3);
-          ctx.fillText(resDef[id].icon, x, y); x += sp;
+          const bild = ROH_BILD[id];
+          if (bild && bild.complete && bild.naturalWidth) ctx.drawImage(bild, x - fs3 * 0.6, y - fs3 * 0.6, fs3 * 1.2, fs3 * 1.2);
+          else ctx.fillText(resDef[id].icon, x, y);
+          x += sp;
         }
         ctx.globalAlpha = alpha;
       }
