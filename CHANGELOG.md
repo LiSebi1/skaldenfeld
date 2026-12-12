@@ -4,6 +4,20 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.6.19 — 12.12.2026
+Am Tablet startet die Karte im gewünschten Ausschnitt: dein Gebiet mit den Nachbarn ringsum.
+
+### Hinzugefügt
+- Tablet-Startansicht (Touch-Gerät ab 700 px Breite): Langhaus-Gebiet mit den Nachbarn ringsum, etwa 470 × 350 Karteneinheiten sichtbar, Mitte leicht nach oben versetzt – nach Sebastians Wunsch-Bild vom iPad. Passt sich an Tablet-Größe und Ausrichtung an (hochkant: gleiche Breite, mehr Karte nach oben/unten).
+- Handy (Zoom wie „Hinzoomen“) und Desktop (eigenes Land samt erkundeter Nachbarn) unverändert.
+
+### Bugs
+- keine
+
+### Getestet
+- Alle 189 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright, Mission 1): iPad (7. Gen.) quer Zoom 2,30 / Mitte 64,298 (Wunsch-Bild: 2,30 / 70,298), iPad Pro 11 quer 2,38, iPad Pro 11 hoch 1,77 – Bilder angesehen; iPhone 13 unverändert 1,49, Desktop unverändert 1,16; keine Seitenfehler.
+
 ## 0.6.18 — 12.12.2026
 Gegner-Land sieht nach seinem Herrn aus: Frost-Gebiete sind verschneit weiß, Rabenclan-Land ist rot verbrannt mit kahlen Bäumen.
 

@@ -60,7 +60,9 @@ function einfachesHaus(ctx, typ, stufe, cx, cy) {
   ctx.fillStyle = "#6b4a2a"; ctx.fillRect(cx - 8, cy - h, 16, h);
   ctx.fillStyle = "#a8432e"; ctx.beginPath(); ctx.moveTo(cx - 11, cy - h); ctx.lineTo(cx, cy - h - 9); ctx.lineTo(cx + 11, cy - h); ctx.closePath(); ctx.fill();
 }
-
+
+// Tablet-Startansicht: so viel Karte (Breite × Höhe in Karteneinheiten) ist zu sehen
+const TABLET_SICHT = [470, 350];
 export class GebietskarteAnsicht {
   constructor(canvas, karte, zustand, themen, opts = {}) {
     this.cv = canvas;
@@ -300,7 +302,9 @@ export class GebietskarteAnsicht {
   // Wie Northgard: Start auf eigenem Land + erkundeten Nachbarn
   startansicht(fahren = true) {
     // Handy/schmal: nah an deine Siedlung (Zoom wie „Hinzoomen“ auf ein Gebiet, Mitte = Gebiet mit dem Langhaus) –
-    // Siedler, Gebäude und Jarl sind gleich gut zu sehen. Desktop: eigenes Land samt erkundeter Nachbarn.
+    // Siedler, Gebäude und Jarl sind gleich gut zu sehen. Tablet (Touch, ab 700 px): Langhaus-Gebiet mit den
+    // Nachbarn ringsum (Ausschnitt nach Sebastians Wunsch-Bild, ~470 × 350 Karteneinheiten, Mitte etwas nach oben
+    // versetzt). Desktop: eigenes Land samt erkundeter Nachbarn.
     let ziel;
     const lh = this.karte.gebiete.find((g) => (this.zustand.bebaut[g.id] || []).some((b) => b?.typ === "langhaus"))
       || this.karte.gebiete.find((g) => this.zustand.besitz[g.id] === "spieler");
@@ -309,6 +313,10 @@ export class GebietskarteAnsicht {
       const nr = (this.zustand.bebaut[lh.id] || []).findIndex((b) => b?.typ === "langhaus"), p = lh.bauplaetze[nr] || lh.mitte;
       const [wx, wy] = iso((lh.mitte.x + p.x) / 2 + 0.5, (lh.mitte.y + p.y) / 2 + 0.5);
       ziel = this._zentrum(wx, wy, Math.max(this.kamera.fit, ZOOM_BASIS_MIN) * 2.4);
+    } else if (lh && this.vw >= 700 && typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) {
+      const [wx, wy] = iso(lh.mitte.x + 0.5, lh.mitte.y + 0.5);
+      const zoom = Math.min(this.vw / TABLET_SICHT[0], this.vh / TABLET_SICHT[1]);
+      ziel = this._zentrum(wx, wy - 0.13 * (this.vh / zoom), zoom);
     } else {
       const box = gebietsRahmen(this.karte, [...erkundet(this.karte, this.zustand)]);
       ziel = kameraAufRahmen(this.kamera, box, this.vw, this.vh, this.rahmen, { rand: 24 });
