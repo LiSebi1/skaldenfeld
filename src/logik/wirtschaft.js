@@ -505,6 +505,10 @@ export function bilanzProMinute(karte, z, D) {
     for (const w of waren) b[w] = (b[w] || 0) + p.menge / waren.length;
   }
   // Schmelzen: + Ergebnis, − Zutaten. Wechselt sie gerade ab (Bronze/Eisen), teilt sich der Ertrag auf beide auf.
+  // Liegt von einer Zutat weniger im Lager, als die Schmelzen in einer Minute brauchen, und kommt etwas nach (z. B. aus
+  // der Mine), schaffen sie auf Dauer nur, was nachkommt – dann zeigt die Anzeige den wirklichen Fluss (±0 Erz, weniger Bronze) statt
+  // eines Minus, das das leere Lager gar nicht hergibt.
+  const zufluss = { ...b }, laeufe = [], bedarf = {};
   for (const { gid, g } of alleGebaeude(z)) {
     const st = gebaeudeDef(D, g.typ)?.rezepte ? schmelzeStatus(z, D, g) : null;
     const proMin = st && (st.art === "laeuft" || st.art === "bereit") ? schmelzeProMin(z, D, gid, g) : 0;
@@ -512,9 +516,18 @@ export function bilanzProMinute(karte, z, D) {
     const rz = schmelzRezepte(D, g.typ, g.stufe);
     const wechsel = rz.filter((r) => r.ware === st.ware || (hatZutaten(z, r.zutaten) && lagerPlatzFuer(z, D, r.ware) >= 1 - 1e-9));
     for (const r of wechsel) {
-      b[r.ware] = (b[r.ware] || 0) + proMin / wechsel.length;
-      for (const [id, n] of Object.entries(r.zutaten)) b[id] = (b[id] || 0) - proMin * n / wechsel.length;
+      const rate = proMin / wechsel.length;
+      laeufe.push({ r, rate });
+      for (const [id, n] of Object.entries(r.zutaten)) bedarf[id] = (bedarf[id] || 0) + rate * n;
     }
+  }
+  const anteil = {};   // je Zutat: welcher Teil des Bedarfs wirklich gedeckt ist (1 = alles)
+  // Kommt gar nichts nach, wird der Rest im Lager wirklich verbraucht (dann bleibt das Minus, bis die Schmelze steht).
+  for (const [id, n] of Object.entries(bedarf)) anteil[id] = (z.lager[id] || 0) >= n || !((zufluss[id] || 0) > 0) ? 1 : Math.min(1, zufluss[id] / n);
+  for (const { r, rate } of laeufe) {
+    const f = Math.min(1, ...Object.keys(r.zutaten).map((id) => anteil[id]));
+    b[r.ware] = (b[r.ware] || 0) + rate * f;
+    for (const [id, n] of Object.entries(r.zutaten)) b[id] = (b[id] || 0) - rate * f * n;
   }
   b.nahrung = (b.nahrung || 0) - verbrauchProMin(z, D);
   for (const k of Object.keys(b)) b[k] = runde(b[k]);

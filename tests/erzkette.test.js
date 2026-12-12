@@ -123,6 +123,24 @@ test("Ressourcenleiste: Schmelze zeigt + Bronze und − Erz je Minute", () => {
   gleich([n.kupfererz, n.zinnerz], [-4, 2]);
 });
 
+test("Ressourcenleiste: Lager fast leer – Schmelze schafft nur, was die Mine liefert (±0 Erz statt Minus, weniger Bronze)", () => {
+  const z = mit("schmelze", 1, 2, { kupfererz: 3, zinnerz: 3 });
+  z.besitz.kupferhang = "spieler";
+  z.bebaut.kupferhang[0] = { typ: "mine", stufe: 1, arbeiter: 2, bezahlt: {}, bau: null, lage: 0 };
+  const b = bilanzProMinute(K, z, D);
+  gleich([b.kupfererz, b.zinnerz, b.bronze], [0, 0, 3], "Mine 3+3/min, Schmelze will 4+4 → 3 Bronze");
+  // stimmt mit dem echten Ablauf überein: über 5 Minuten entstehen etwa 3 Bronze je Minute, das Erz bleibt nahe 0
+  const vor = z.lager.bronze || 0;
+  takt(K, z, D, 300);
+  const proMin = ((z.lager.bronze || 0) - vor) / 5;
+  wahr(proMin >= 2.6 && proMin <= 3.4, "Bronze je Minute im Ablauf: " + proMin);
+  wahr(z.lager.kupfererz < 4 && z.lager.zinnerz < 4, "Erz bleibt knapp: " + z.lager.kupfererz + "/" + z.lager.zinnerz);
+  // ohne Mine und mit leerem Lager: nichts
+  const leer = mit("schmelze", 1, 2, { kupfererz: 0.5, zinnerz: 0.5 });
+  const l = bilanzProMinute(K, leer, D);
+  wahr(!(l.bronze > 0) && !(l.kupfererz < 0), "leer: " + JSON.stringify(l));
+});
+
 test("Schmiede: Bronze-Ausrüstung (für die Axtkrieger) kostet 20 Bronze + 30 Holz, dauert 40 s, setzt Stufe 1 nur für sie", () => {
   const z = mit("schmiede", 1, 1, { holz: 100, bronze: 5 });
   armeeAnlegen(K, z, E, T);

@@ -4,6 +4,19 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.21 — 12.12.2026
+Ressourcenleiste: kein falsches Minus bei Mine + Schmelze.
+
+### Hinzugefügt
+- keine neuen Funktionen
+
+### Bugs
+- Mit Mine und Schmelze zeigten Kupfer- und Zinnerz −1/min (und Bronze +4/min), obwohl das Lager fast leer war: Die Schmelze wollte mehr, als die Mine liefert, und wartete in Wirklichkeit auf Erz. Jetzt zeigt die Leiste den echten Fluss – ±0/min Erz und z. B. +3 Bronze/min. Liegt genug Erz im Lager, bleibt das Minus (der Vorrat schrumpft wirklich); kommt gar nichts nach, ebenfalls (der Rest wird verbraucht).
+
+### Getestet
+- Alle 228 Tests grün (`node tests/lauf.js`), davon 1 neuer (Anzeige ±0/+3 und echter Ablauf über 5 min ≈ 3 Bronze/min); Gegenprobe: mit der alten Rechnung rot (−1/−1/+4).
+- Browser (Playwright): Desktop Chromium und iPad (WebKit), Mission 2 mit Mine (2 Arbeiter) und Schmelze (2 Arbeiter), Lager 3/3 – Leiste: Kupfer ±0/min, Zinn ±0/min, Bronze +3/min; keine Seitenfehler.
+
 ## 0.7.20 — 12.12.2026
 Ton läuft vom ersten Tipp an weiter: Mission startet ohne Seitenwechsel.
 
