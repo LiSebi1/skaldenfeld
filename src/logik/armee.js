@@ -310,6 +310,9 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
     // selbstständig angreifen: ohne Befehl, beim Gebiets-Angriff, und Wächter (an der Leine)
     if (!feind && (!u.ziel || u.ziel.art === "gebiet")) {
       let best = null, bd = Infinity;
+      // Deine Einheiten heben sich den gegnerischen Jarl (den Stärksten) für zuletzt auf: solange ein anderer
+      // Gegner in Frage kommt, wird der genommen
+      const rang = (v, dd) => dd + (u.seite === "spieler" && v.typ === "gegner_jarl" ? 1e4 : 0);
       for (const v of feindeVon(u)) {
         const dd = dist(u, v);
         // Wächter verteidigen ihr Lager GEMEINSAM: jeder Eindringling im Lagerbereich (Leine) wird angegriffen,
@@ -339,8 +342,9 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
             const selbesGebiet = gi === karte.gebietVon[Math.floor(u.y) * karte.breite + Math.floor(u.x)];
             if (u.seite === "spieler" ? !(dd <= 7 || selbesGebiet) : dd > d.sicht) continue;
           }
-        } else if (dd > d.sicht) continue;   // Gebiets-Angriff (dein Befehl): alles in Sichtweite
-        if (dd < bd) { bd = dd; best = v; }
+        } else if (dd > d.sicht && !(gi >= 0 && karte.gebiete[gi].id === u.ziel.gid)) continue;   // Gebiets-Angriff (dein Befehl): alles in Sichtweite und JEDER Gegner im Zielgebiet – sofort hin, nicht erst zur Mitte
+        const r = rang(v, dd);
+        if (r < bd) { bd = r; best = v; }
       }
       feind = best;
       // Eigene Einheit ohne Befehl zieht in den Kampf: Posten merken – danach kehrt sie dorthin zurück
@@ -349,7 +353,7 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
       // Gebiets-Angriff: auch Verteidiger dieses Gebiets außerhalb der Sichtweite angreifen
       if (!feind && u.ziel?.art === "gebiet" && u.ziel.gid) {
         let bd2 = Infinity;
-        for (const v of verteidiger(z, u.ziel.gid)) { const dd = dist(u, v); if (dd < bd2) { bd2 = dd; feind = v; } }
+        for (const v of verteidiger(z, u.ziel.gid)) { const r = rang(v, dist(u, v)); if (r < bd2) { bd2 = r; feind = v; } }
       }
     }
     if ((feind || u.ziel) && u.streif) u.streif.ziel = null;

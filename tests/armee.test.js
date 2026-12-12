@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte, gebietNachId, BODEN } from "../src/logik/gebietskarte.js";
 import { neueWirtschaft, baue, takt, verbrauchProMin, bevoelkerung, kannBesetzen, freieSiedler } from "../src/logik/wirtschaft.js";
-import { armeeAnlegen, armeeTakt, befehl, kannAusbilden, ausbilden, verteidiger, spielerEinheiten, armeeKoepfe, einheitErzeugen, aufgebot } from "../src/logik/armee.js";
+import { armeeAnlegen, armeeTakt, befehl, kannAusbilden, ausbilden, verteidiger, spielerEinheiten, armeeKoepfe, einheitErzeugen, aufgebot, lebend } from "../src/logik/armee.js";
 
 const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const M = lies("../src/daten/karten/espenhain_tal.json");
@@ -539,4 +539,35 @@ test("Ausgeglichen: Rabenkrieger wie dein Axtkrieger, Hrafnkel wie dein Jarl; al
   for (const u of alt.armee.einheiten) if (u.typ === "gegner_krieger") u.lp = 95;
   armeeAnlegen(K, alt, E, T);
   wahr(alt.armee.einheiten.filter((u) => u.typ === "gegner_krieger").every((u) => u.lp === e("gegner_krieger").lp), "gekappt");
+});
+
+test("Angriff aufs Gebiet: jeder Gegner im Gebiet ist sofort Ziel (auch außer Sichtweite); der gegnerische Jarl kommt zuletzt dran", () => {
+  const z = start();
+  z.besitz.weidegrund = "spieler";   // Rabenfels grenzt an
+  const j = jarl(z);
+  for (let i = 0; i < 9; i++) einheitErzeugen(z, E, "krieger", { x: j.x, y: j.y });
+  z.armee.ausruestung = 2;
+  // Besatzung weg bis auf Jarl Hrafnkel; er steht am NAHEN Rand, ein Rabenkrieger ohne Posten am FERNEN Rand
+  const rf = K.gebiete.find((g) => g.id === "rabenfels"), wg = mitte("weidegrund");
+  for (const u of z.armee.einheiten) if (u.heim === "rabenfels" && u.typ !== "gegner_jarl") u.lp = 0;
+  z.armee.einheiten = z.armee.einheiten.filter((u) => u.lp > 0);
+  const kacheln = [];
+  for (let y = 0; y < K.hoehe; y++) for (let x = 0; x < K.breite; x++) if (K.gebietVon[y * K.breite + x] === rf.index && begehbar({ x: x + 0.5, y: y + 0.5 })) kacheln.push({ x: x + 0.5, y: y + 0.5, d: Math.hypot(x + 0.5 - wg.x, y + 0.5 - wg.y) });
+  kacheln.sort((a, b) => a.d - b.d);
+  const hj = z.armee.einheiten.find((u) => u.typ === "gegner_jarl");
+  Object.assign(hj, { x: kacheln[0].x, y: kacheln[0].y }); hj.wache = { x: hj.x, y: hj.y };
+  const fern = kacheln[kacheln.length - 1];
+  const streuner = einheitErzeugen(z, E, "gegner_krieger", { x: fern.x, y: fern.y }, { clan: "raben", rolle: "heer" });
+  wahr(Math.hypot(fern.x - kacheln[0].x, fern.y - kacheln[0].y) > 5, "Streuner weit weg vom Jarl");
+  befehl(K, z, E, T, spielerEinheiten(z).map((u) => u.id), { art: "gebiet", gid: "rabenfels" });
+  const lp0 = hj.lp;
+  let streunerGetroffen = null, jarlGetroffen = null;
+  for (let t = 0; t < 180 && (streunerGetroffen == null || jarlGetroffen == null); t += 0.1) {
+    for (const e of armeeTakt(K, z, D, E, T, 0.1)) {
+      if (e.art === "treffer" && e.zielId === streuner.id && streunerGetroffen == null) streunerGetroffen = t;
+      if (e.art === "treffer" && e.zielId === hj.id && jarlGetroffen == null && spielerEinheiten(z).some((u) => u.id === e.vonId)) jarlGetroffen = t;
+    }
+  }
+  wahr(streunerGetroffen != null, "der Streuner am fernen Rand wird angegriffen");
+  wahr(jarlGetroffen == null || jarlGetroffen > streunerGetroffen, "erst der Rabenkrieger (" + streunerGetroffen + " s), dann der Jarl (" + jarlGetroffen + " s)");
 });

@@ -4,6 +4,20 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.9 — 12.12.2026
+Klügere Armee: Gegner im Zielgebiet sofort angreifen, den gegnerischen Jarl zuletzt.
+
+### Hinzugefügt
+- „Armee hinschicken“ (Gebiet angreifen): Jeder Gegner, der im Zielgebiet steht, ist sofort ein Ziel – auch außerhalb der Sichtweite und auch umherziehende ohne festen Posten (z. B. Raben-Heer). Die Armee läuft direkt zu ihnen, nicht erst zur Gebietsmitte.
+- Zielwahl deiner Einheiten: Der gegnerische Jarl (der Stärkste) wird erst angegriffen, wenn kein anderer Gegner mehr in Frage kommt.
+
+### Bugs
+- Gegner im Zielgebiet außer Sichtweite und ohne festen Posten wurden erst bemerkt, wenn die Armee in der Mitte ankam.
+
+### Getestet
+- Alle 204 Tests grün (`node tests/lauf.js`), neu: „Angriff aufs Gebiet: jeder Gegner im Gebiet ist sofort Ziel …; der gegnerische Jarl kommt zuletzt dran“ (Hrafnkel am nahen Rand, ein Rabenkrieger am fernen Rand → erst der Rabenkrieger). Gegenprobe: mit der alten Logik ist dieser Test rot.
+- Browser (Playwright, Chromium + WebKit iPhone 13): „Armee hinschicken“ auf den Rabenfels – Armee marschiert los, keine Seitenfehler.
+
 ## 0.7.8 — 12.12.2026
 Schmelze mit echtem Ablauf: Erz holen, in den Ofen werfen, Barren herausnehmen.
 
