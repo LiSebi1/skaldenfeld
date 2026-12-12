@@ -876,6 +876,38 @@ function flaeche(pts, fill, lin = LIN) {
   C.beginPath(); pts.forEach(([x, y], i) => (i ? C.lineTo(x, y) : C.moveTo(x, y))); C.closePath();
   C.fillStyle = fill; C.fill(); if (lin) { C.strokeStyle = lin; C.lineWidth = 0.6; C.stroke(); }
 }
+// Unregelmäßiger Bodenfleck, der die (eckige) Bauplatz-Kachel überdeckt: weicher Außenrand + Kern + Tupfen.
+// Form fest je Typ (Saat), damit nichts flackert.
+function fleck(saat, rx, ry, innen, rand, tupfen) {
+  const pkt = (sk, phase) => {
+    const out = [];
+    for (let i = 0; i < 14; i++) {
+      const w = (i / 14) * Math.PI * 2, r = 1 + 0.13 * Math.sin(i * 2.3 + saat + phase) + 0.08 * Math.sin(i * 5.1 + saat * 1.7);
+      out.push([Math.cos(w) * rx * sk * r, 1.5 + Math.sin(w) * ry * sk * r]);
+    }
+    return out;
+  };
+  const glatt = (pts) => {   // weiche Kurve durch die Punkte
+    C.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      if (i === 0) C.moveTo(mx, my); else C.quadraticCurveTo(a[0], a[1], mx, my);
+    }
+    const a = pts[0], b = pts[1]; C.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+    C.closePath();
+  };
+  glatt(pkt(1.22, 0.9)); C.fillStyle = rand; C.fill();
+  glatt(pkt(1, 0)); C.fillStyle = innen; C.fill();
+  for (let i = 0; i < tupfen.length; i++) {
+    const w = saat * 2.1 + i * 2.39, r = 0.35 + ((i * 37) % 10) / 18;
+    C.fillStyle = tupfen[i]; C.beginPath(); C.ellipse(Math.cos(w) * rx * r, 1.5 + Math.sin(w) * ry * r, 1.6 + (i % 3) * 0.6, 0.8 + (i % 2) * 0.3, 0, 0, 7); C.fill();
+  }
+}
+const schneeFleck = (saat, rx = 21, ry = 11) => fleck(saat, rx, ry, "rgba(232,241,247,0.94)", "rgba(222,236,245,0.42)",
+  ["rgba(255,255,255,0.9)", "rgba(190,214,230,0.7)", "rgba(255,255,255,0.8)", "rgba(176,204,224,0.6)", "rgba(255,255,255,0.85)"]);
+const geroellFleck = (saat) => fleck(saat, 31, 16.5, "rgba(118,110,100,0.97)", "rgba(108,101,92,0.9)",
+  ["#9a9186", "#5e574f", "#a39a8e", "#6f8a4a", "#8a8176", "#5e574f"]);
+
 function bodenSchatten(rx, ry) { C.fillStyle = "rgba(0,0,0,0.16)"; C.beginPath(); C.ellipse(0, 1.5, rx, ry, 0, 0, 7); C.fill(); }
 // Eiskristall: Prisma mit heller linker und dunkler rechter Fläche
 function kristall(x, y, h, w, neig, hell = "#dff5ff", dunkel = "#86c4e4") {
@@ -903,6 +935,7 @@ function augen(x, y, farbe, abstand = 2.2) {
 
 // Eishöhle: verschneiter Felsbuckel mit dunklem Schlund, aus dem kalter Hauch und blaues Glühen kommt
 function eishoehle() {
+  schneeFleck(1.3, 22, 11.5);
   bodenSchatten(17, 7.5);
   const fels = [[-16, 4], [-15, -3], [-11, -10], [-6, -16], [0, -20], [6, -17], [11, -11], [15, -4], [16, 3], [10, 7.5], [-9, 7.5]];
   flaeche(fels, "#7d8a97");
@@ -930,6 +963,7 @@ function eishoehle() {
 
 // Eishütte: Iglu aus Eisblöcken mit Eingangstunnel, Fellvorhang und Eiszacke auf dem Dach
 function eishuette() {
+  schneeFleck(4.1);
   bodenSchatten(13, 6);
   const cx = 1, cy = 4, rx = 11.5, ry = 13.5;
   C.fillStyle = "#d7e9f4"; C.strokeStyle = "rgba(70,110,145,0.7)"; C.lineWidth = 0.7;
@@ -959,6 +993,7 @@ function eishuette() {
 
 // Eiszacke: Gruppe großer Frost-Kristalle, die von innen bläulich glühen
 function eiszacke() {
+  schneeFleck(7.7);
   bodenSchatten(12, 5.5);
   const puls = ANIM ? 0.5 + 0.5 * Math.sin(T / 900) : 0.6;
   C.fillStyle = `rgba(120,210,255,${(0.12 + 0.16 * puls).toFixed(2)})`;
@@ -979,6 +1014,7 @@ function eiszacke() {
 
 // Felshöhle des Höhlenwichts: moosiger, dunkler Felsen mit Höhleneingang, Knochen davor, gelbe Augen
 function felshoehle() {
+  geroellFleck(2.6);
   bodenSchatten(16, 7);
   flaeche([[-15, 5], [-14, -4], [-9, -12], [-2, -17], [5, -15], [11, -9], [15, -2], [15, 5], [9, 8], [-8, 8]], "#6f675e");
   flaeche([[-15, 5], [-14, -4], [-9, -12], [-2, -17], [-2, -4], [-6, 8], [-8, 8]], "#8c8378", null);

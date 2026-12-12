@@ -4,6 +4,20 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.6.17 — 12.12.2026
+Die Lager der Frostwesen passen sich ins Gelände ein – keine eckige Stellfläche mehr.
+
+### Hinzugefügt
+- Eishöhle, Eishütte und Eiszacke stehen auf einem unregelmäßigen Schneefleck mit weichem Rand (Frost breitet sich aus), die Felshöhle auf einem Geröllfleck; der Fleck überdeckt die Bauplatz-Kachel.
+- Das steinerne Bauplatz-Fundament (Raute mit Eckpunkten) wird unter den Bauten der Frostwesen nicht mehr gezeichnet. Der Boden selbst bleibt unverändert (1:1 wie im Prototyp).
+
+### Bugs
+- Unter den Frost-Bauten war die quadratische Stellfläche des Bauplatzes zu sehen.
+
+### Getestet
+- Alle 189 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright): Nahaufnahmen Grauer Bruch, Frostsenke, Kupferhang (Desktop Chromium) vorher/nachher verglichen; Mission 2 am iPhone 13 (WebKit) wie auf Sebastians Bild – keine eckigen Flächen mehr; keine Seitenfehler. Am Kupferhang liegt die Felshöhle im Gelände auf einem kleinen Grasfleck (2×2 Kacheln) – der Geröllfleck deckt ihn bis auf eine kleine Spitze ab.
+
 ## 0.6.16 — 12.12.2026
 In einer Mission siehst du nur noch, was dort auch geht – Gesperrtes ist ausgeblendet statt mit 🔒 angezeigt.
 

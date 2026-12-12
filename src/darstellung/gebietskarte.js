@@ -824,7 +824,8 @@ export class GebietskarteAnsicht {
     }
     if (nae > 0.03) {
       ctx.save(); ctx.globalAlpha = nae;
-      for (const e of sichtbar) this._bauplatz(ctx, e.cx, e.cy, !e.geb);
+      // Lager der Frostwesen stehen ohne Bauplatz-Fundament – ihr eigener Schnee-/Geröllfleck deckt die Fläche ab
+      for (const e of sichtbar) if (e.geb?.clan !== "frost") this._bauplatz(ctx, e.cx, e.cy, !e.geb);
       ctx.restore();
     }
     this._hatBau = false; this._hatAnim = false;
