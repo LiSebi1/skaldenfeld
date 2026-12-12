@@ -10,10 +10,9 @@ import * as P from "../logik/tonplan.js";
 import { naehe } from "../logik/zoomkamera.js";
 
 const SPEICHER = "skaldenfeld-ton";
-const STANDARD = { aus: false, musik: 0.5, effekte: 0.8, umgebung: 0.6 };
-let einst = { ...STANDARD };
-try { einst = { ...STANDARD, ...(JSON.parse(localStorage.getItem(SPEICHER) || "{}") || {}) }; } catch (_) { /* privater Modus */ }
-function sichern() { try { localStorage.setItem(SPEICHER, JSON.stringify(einst)); } catch (_) { /* egal */ } }
+let einst = { ...P.TON_STANDARD };
+try { einst = P.tonEinstellungLaden(localStorage.getItem(SPEICHER)); } catch (_) { /* privater Modus */ }
+function sichern() { try { localStorage.setItem(SPEICHER, JSON.stringify({ ...einst, v: P.TON_FASSUNG })); } catch (_) { /* egal */ } }
 
 let ctx = null, gesamt = null, stimmen = null, rauschen = null;
 const bus = {};

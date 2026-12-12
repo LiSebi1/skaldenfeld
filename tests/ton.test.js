@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
 import {
   ARBEIT, arbeitsStimme, schlagFaellig, lautAmOrt, neueDrossel, darf, imBudget,
-  ereignisKlaenge, umgebungsMix, musikTakt, midiHz, ACHTEL,
+  ereignisKlaenge, umgebungsMix, musikTakt, midiHz, ACHTEL, TON_STANDARD, TON_FASSUNG, tonEinstellungLaden,
 } from "../src/logik/tonplan.js";
 
 console.log("Ton");
@@ -87,6 +87,16 @@ test("Musik: fester Ablauf (gleiche Saat → gleiche Noten), Trommel jeden Takt,
   const erlaubt = new Set([2, 4, 5, 7, 9, 11, 0]);
   for (let nr = 0; nr < 64; nr++) for (const e of musikTakt(nr, 3)) if (e.art !== "trommel") wahr(erlaubt.has(e.ton % 12), "Ton " + e.ton + " in D-dorisch");
   wahr(Math.abs(midiHz(69) - 440) < 1e-9 && ACHTEL > 0.3 && ACHTEL < 0.5, "Stimmung/Tempo");
+});
+
+test("Ton-Einstellungen: Standard 50/40/5 %, alte Fassung behält nur „stumm“, eigene Werte bleiben", () => {
+  gleich(TON_STANDARD, { aus: false, musik: 0.5, effekte: 0.4, umgebung: 0.05 });
+  gleich(tonEinstellungLaden(null), TON_STANDARD, "nichts gespeichert");
+  gleich(tonEinstellungLaden("kaputt{"), TON_STANDARD, "unlesbar");
+  gleich(tonEinstellungLaden(JSON.stringify({ aus: false, musik: 0.5, effekte: 0.8, umgebung: 0.6 })), TON_STANDARD, "alte Standardwerte → neuer Standard");
+  gleich(tonEinstellungLaden({ aus: true, musik: 0.5, effekte: 0.8, umgebung: 0.6 }).aus, true, "stumm bleibt");
+  gleich(tonEinstellungLaden({ v: TON_FASSUNG, aus: false, musik: 0.2, effekte: 0.9, umgebung: 0 }), { aus: false, musik: 0.2, effekte: 0.9, umgebung: 0 }, "eigene Werte");
+  gleich(tonEinstellungLaden({ v: TON_FASSUNG, musik: 7, effekte: "x" }).effekte, 0.4, "Unsinn → Standard");
 });
 
 test("Klang-Stimmen: jede Stimme aus den Regeln gibt es in tonstimmen.js", () => {

@@ -4,6 +4,20 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.13 — 12.12.2026
+Neue Standard-Lautstärken (wie am iPad eingestellt).
+
+### Hinzugefügt
+- Standard: Musik 50 %, Geräusche 40 %, Umgebung 5 %.
+- Geräte mit den alten Standardwerten bekommen automatisch die neuen; „stumm“ bleibt erhalten. Ab jetzt selbst verstellte Werte bleiben je Gerät gespeichert.
+
+### Bugs
+- keine
+
+### Getestet
+- Alle 213 Tests grün (`node tests/lauf.js`), davon 1 neuer (Standard, Übernahme alter Einstellungen, ungültige Werte).
+- Browser (Playwright): Desktop Chromium und iPad (WebKit) – neues Gerät startet mit 50/40/5, Regler im Ton-Feld zeigen 50/40/5; altes Gerät (stumm, alte Werte) bleibt stumm und bekommt 50/40/5; keine Seitenfehler.
+
 ## 0.7.12 — 12.12.2026
 Ton und Musik – alles im Spiel selbst erzeugt (Web Audio), keine Audiodateien, keine fremden Lizenzen.
 

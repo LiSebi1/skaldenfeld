@@ -2,6 +2,21 @@
 // Arbeitsschlag fällt (im Takt der Figuren-Animation), wie laut ein Geräusch an seinem Ort klingt,
 // Drosseln gegen Klangbrei und die Noten der Hintergrundmusik. Abgespielt wird in ../darstellung/ton.js.
 
+// ---------- Einstellungen ----------
+// Standard-Lautstärken (von Sebastian am iPad eingestellt, 12.12.2026): Musik 50 %, Geräusche 40 %, Umgebung 5 %.
+// Gespeichert je Gerät mit Fassung v. Ältere Fassungen (gespeichert mit den alten Standardwerten) übernehmen nur
+// „stumm“ – die Lautstärken kommen dann vom neuen Standard.
+export const TON_FASSUNG = 2;
+export const TON_STANDARD = Object.freeze({ aus: false, musik: 0.5, effekte: 0.4, umgebung: 0.05 });
+export function tonEinstellungLaden(roh) {
+  let g = null;
+  try { g = typeof roh === "string" ? JSON.parse(roh) : roh; } catch (_) { g = null; }
+  if (!g || typeof g !== "object") return { ...TON_STANDARD };
+  const z = (v, s) => (typeof v === "number" && v >= 0 && v <= 1 ? v : s);
+  if (g.v !== TON_FASSUNG) return { ...TON_STANDARD, aus: g.aus === true };
+  return { aus: g.aus === true, musik: z(g.musik, TON_STANDARD.musik), effekte: z(g.effekte, TON_STANDARD.effekte), umgebung: z(g.umgebung, TON_STANDARD.umgebung) };
+}
+
 // ---------- Arbeitsgeräusche ----------
 // Pose → Takt der Animation (ms, wie in figurengrafik.js), Phase des Schlags (0..1) und Klang je Werkzeug.
 // Die Figuren-Animation läuft mit t = Spielzeit + id × 173 (gebietskarte.js) – derselbe Wert ergibt hier den Schlag.
