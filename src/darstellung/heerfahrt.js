@@ -444,23 +444,20 @@ async function start() {
 
   function bauMenue(g, p) {
     const bestand = bestandJeTyp();
-    // Das Langhaus gibt es nur einmal – es erscheint gar nicht erst in der Auswahl
-    const opts = W.bauOptionen(karte, zustand, D, g.id, p.nr, themen).filter((o) => o.typ !== "langhaus");
+    // Das Langhaus gibt es nur einmal – es erscheint gar nicht erst in der Auswahl. Was in dieser Mission noch
+    // nicht freigeschaltet ist, wird ganz ausgeblendet (kommt mit der Mission, in der es freigeschaltet wird).
+    const opts = W.bauOptionen(karte, zustand, D, g.id, p.nr, themen).filter((o) => o.typ !== "langhaus" && !o.gesperrt);
     // Reihenfolge: (1) Gebäude, die hier passen (baubar oder nur zu teuer) – davon die mit dem
     // besten Standort-Bonus ZUERST (+20 % vor +10 % vor ortsunabhängigen wie Wohnhaus vor 0 %),
-    // bei Gleichstand sofort baubare zuerst; (2) unpassende (falsches Gebiet, schon vorhanden …);
-    // (3) noch gesperrte.
+    // bei Gleichstand sofort baubare zuerst; (2) unpassende (falsches Gebiet, schon vorhanden …).
     const passt = (o) => o.ok || (o.fehlt && Object.keys(o.fehlt).length);
-    const gruppe = (o) => (o.gesperrt ? 2 : passt(o) ? 0 : 1);
+    const gruppe = (o) => (passt(o) ? 0 : 1);
     const bonusRang = (o) => { const t = passt(o) ? standortTipp(karte, zustand, g.id, p.nr, o.typ) : null; return t ? t.bonus : 0.05; };
     opts.forEach((o, i) => { o._g = gruppe(o); o._b = bonusRang(o); o._i = i; });
     opts.sort((a, b) => a._g - b._g || b._b - a._b || (b.ok ? 1 : 0) - (a.ok ? 1 : 0) || a._i - b._i);
     const karten = opts.map((o) => {
       const kopfZ = el("div", { class: "oben" }, el("div", { class: "oi" }, o.icon),
-        el("div", { class: "ot" }, el("b", {}, o.name), o.gesperrt ? null : bestandAbzeichen(o.typ, o.name, bestand), el("div", { class: "dim kl" }, o.text)));
-      if (o.gesperrt) {
-        return el("div", { class: "opt gesperrt" }, kopfZ, el("div", { class: "kl dim" }, "🔒 Wird in einer späteren Mission freigeschaltet"));
-      }
+        el("div", { class: "ot" }, el("b", {}, o.name), bestandAbzeichen(o.typ, o.name, bestand), el("div", { class: "dim kl" }, o.text)));
       // Tipp nur für sofort baubare Gebäude oder solche, die nur an Kosten scheitern
       const tipp = o.ok || (o.fehlt && Object.keys(o.fehlt).length) ? standortTipp(karte, zustand, g.id, p.nr, o.typ) : null;
       return el("div", { class: "opt" + (o.ok ? "" : " aus") }, kopfZ,
@@ -496,18 +493,17 @@ async function start() {
 
   function sterne(i) {
     const out = [];
-    for (let s = 1; s <= i.stufenGesamt; s++) {
-      if (s <= i.stufe) out.push(el("span", {}, "★"));
-      else if (s <= i.maxStufe) out.push(el("span", { class: "leer" }, "☆"));
-      else out.push(el("span", { class: "sperre", title: "Noch nicht freigeschaltet" }, "🔒"));
-    }
-    return el("div", { class: "sterne", "aria-label": "Stufe " + i.stufe + " von " + i.stufenGesamt }, out);
+    // nur die Stufen, die es in dieser Mission gibt (spätere sind ausgeblendet)
+    const bis = Math.min(i.stufenGesamt, Math.max(i.stufe, i.maxStufe));
+    for (let s = 1; s <= bis; s++) out.push(s <= i.stufe ? el("span", {}, "★") : el("span", { class: "leer" }, "☆"));
+    return el("div", { class: "sterne", "aria-label": "Stufe " + i.stufe + " von " + bis }, out);
   }
 
   // Kriegerhalle: Einheiten ausbilden (keine Warteschlange – wer ankommt, wird sofort Krieger) + wer gerade unterwegs ist
   function hallenAbschnitte(g, p, gb) {
     const out = [];
-    const zeilen = Object.entries(E.einheiten).filter(([, d]) => d.seite === "spieler" && d.kosten).map(([typ, d]) => {
+    // Einheiten, deren Hallen-Stufe es in dieser Mission nicht gibt, sind ausgeblendet
+    const zeilen = Object.entries(E.einheiten).filter(([, d]) => d.seite === "spieler" && d.kosten && (d.halleStufe || 1) <= W.maxStufe(zustand, D, "kriegerhalle")).map(([typ, d]) => {
       const k = A.kannAusbilden(zustand, D, E, g.id, p.nr, typ, themen);
       const w = A.wirksameWerte(zustand, E, { typ, seite: "spieler" });   // mit Ausrüstung aus der Schmiede
       return el("div", { class: "opt" + (k.ok ? "" : " aus") + (k.gesperrt ? " gesperrt" : "") },
@@ -548,13 +544,14 @@ async function start() {
     if (sm.proMin > 0 && (sm.art === "laeuft" || sm.art === "bereit")) zeilen.push(el("div", { class: "zeile" }, el("span", {}, "Ertrag"), dyn("b", {}, "+" + eine(sm.proMin) + " Stück/min")));
     else if (i.arbeiter === 0) zeilen.push(el("div", { class: "warn kl" }, "Ohne Arbeiter ruht die Schmelze."));
     out.push(abschnitt("🔥 Schmelzen", ...zeilen));
-    // Rezepte mit Lagerbestand (gesperrte mit Schloss)
+    // Rezepte mit Lagerbestand (erst mit Ausbau: Schloss; in dieser Mission gar nicht möglich: ausgeblendet)
     const kann = new Set(sm.rezepte.map((r) => r.ware));
+    const rezeptStufe = (r) => typDef(i.typ).stufen.findIndex((s) => (s.stellt_her || []).includes(r.ware)) + 1;
     const lagerZeile = (r) => Object.keys(r.zutaten).map((id) => res(id).icon + " " + zahl(Math.floor(zustand.lager[id] || 0))).join(" · ");
     out.push(abschnitt("Rezepte (aus dem Lager)",
-      ...sm.alleRezepte.map((r) => kann.has(r.ware)
+      ...sm.alleRezepte.filter((r) => kann.has(r.ware) || rezeptStufe(r) <= W.maxStufe(zustand, D, i.typ)).map((r) => kann.has(r.ware)
         ? el("div", { style: "display:flex;flex-direction:column;gap:2px" }, el("div", { class: "kl" }, rezeptText(r)), el("div", { class: "dim kl" }, "Im Lager: ", dyn("span", {}, lagerZeile(r))))
-        : el("div", { class: "kl dim" }, "🔒 " + rezeptText(r) + " – ab Stufe " + (typDef(i.typ).stufen.findIndex((s) => (s.stellt_her || []).includes(r.ware)) + 1))),
+        : el("div", { class: "kl dim" }, "🔒 " + rezeptText(r) + " – ab Stufe " + rezeptStufe(r))),
       sm.rezepte.length > 1 ? el("div", { class: "hinweis" }, "Geht beides, wechselt die Schmelze ab (" + sm.rezepte.map((r) => res(r.ware).name).join(", ") + ", …).") : null));
     return out;
   }
@@ -571,7 +568,9 @@ async function start() {
         i.arbeiter === 0 ? el("div", { class: "warn kl" }, "Kein Schmied da – der Auftrag ruht. Teile einen Siedler zu (+).") : null));
     }
     const auftraege = typDef("schmiede")?.auftraege || {};
-    const karten = Object.keys(auftraege).map((st) => {
+    // Aufträge, für die die Schmiede in dieser Mission nicht hoch genug ausgebaut werden kann: ausgeblendet
+    const schmiedeStufe = (st) => typDef("schmiede").stufen.findIndex((s) => (s.schmiedet || []).includes(Number(st))) + 1;
+    const karten = Object.keys(auftraege).filter((st) => schmiedeStufe(st) <= W.maxStufe(zustand, D, "schmiede")).map((st) => {
       const k = W.kannSchmieden(zustand, D, g.id, p.nr, Number(st), themen), w = E.ausruestung?.stufen?.[st] || {};
       return el("div", { class: "opt" + (k.ok ? "" : " aus") + (k.gesperrt ? " gesperrt" : "") },
         el("div", { class: "oben" }, el("div", { class: "oi" }, res((w.name || "").toLowerCase()).icon),
@@ -742,7 +741,7 @@ async function start() {
     const a = i.ausbau;
     if (!i.bau && !i.abriss) {
       if (a.ende) teile.push(el("div", { class: "hinweis" }, "★ Höchste Stufe erreicht."));
-      else if (a.gesperrt) teile.push(el("div", { class: "hinweis" }, "🔒 Stufe " + a.ziel + " wird in einer späteren Mission freigeschaltet."), stufenVergleich(gb.typ, gb.stufe, a.ziel));
+      else if (a.gesperrt) teile.push(el("div", { class: "hinweis" }, "★ Höchste Stufe in dieser Mission erreicht."));   // spätere Stufen: ausgeblendet
       else if (a.ziel) {
         teile.push(abschnitt("Ausbau auf Stufe " + a.ziel, stufenVergleich(gb.typ, gb.stufe, a.ziel), el("div", { class: "unten" }, chipsVon(a.kosten, a.fehlt), el("span", { class: "dim kl" }, "⏱ " + dauer(a.bauzeit))),
           el("button", { class: "knopf", type: "button", disabled: !a.ok, onclick: () => {

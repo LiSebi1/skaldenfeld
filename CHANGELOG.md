@@ -4,6 +4,22 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.6.16 — 12.12.2026
+In einer Mission siehst du nur noch, was dort auch geht – Gesperrtes ist ausgeblendet statt mit 🔒 angezeigt.
+
+### Hinzugefügt
+- Baumenü: Gebäude, die in dieser Mission noch nicht freigeschaltet sind, erscheinen gar nicht mehr (Mission 1: keine Schmelze, Schmiede, Mine, Wachturm).
+- Gebäudestufen: Die Sterne zeigen nur die Stufen dieser Mission (kein 🔒 mehr für spätere); ist die Höchststufe der Mission erreicht, steht „★ Höchste Stufe in dieser Mission erreicht.“ statt Ausbau-Vorschau auf die gesperrte Stufe.
+- Kriegerhalle, Schmiede, Schmelze: Einheiten, Schmiede-Aufträge und Rezepte, für die die nötige Ausbaustufe in dieser Mission nicht möglich ist, sind ausgeblendet (Mission 1: nur Axtkrieger). Was durch Ausbau in der Mission erreichbar ist, bleibt mit Hinweis sichtbar.
+- Sobald eine spätere Mission etwas freischaltet, erscheint es dort automatisch. Freies Spiel unverändert (alles offen).
+
+### Bugs
+- keine
+
+### Getestet
+- Alle 189 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright): Desktop Chromium und iPhone 13 (WebKit) – Mission 1: Baumenü mit genau den 9 freigeschalteten Gebäuden, kein 🔒, Langhaus 1 Stern + „Höchste Stufe in dieser Mission erreicht“, Kriegerhalle nur Axtkrieger; freies Spiel: alle 13 Gebäude, Ausbau auf Stufe 2, Bogenschütze mit Hinweis; keine Seitenfehler.
+
 ## 0.6.15 — 12.12.2026
 Sterne und Ruhm sichtbar: Wie viel Ruhm du für ★★ und ★★★ brauchst und wofür es Ruhm gibt – im Spiel, in der Einsatzbesprechung und auf der Kampagnenkarte.
 
