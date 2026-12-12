@@ -207,7 +207,7 @@ test("Ausrüstung gilt auch für später ausgebildete Krieger", () => {
   armeeAnlegen(K, z, E, T);
   z.armee.ausruestung = 1;
   wahr(ausbilden(z, D, E, "espenwald", 1, "krieger", T).ok);
-  for (let t = 0; t < E.einheiten.krieger.ausbildung + 0.5; t += 0.1) armeeTakt(K, z, D, E, T, 0.1);
+  for (let t = 0; t < 20 && !z.armee.einheiten.some((v) => v.typ === "krieger"); t += 0.1) armeeTakt(K, z, D, E, T, 0.1);
   const k = z.armee.einheiten.find((v) => v.typ === "krieger");
   wahr(k, "Krieger ausgebildet");
   gleich([wirksameWerte(z, E, k).angriff, wirksameWerte(z, E, k).ruestung], [E.einheiten.krieger.angriff + 2, E.einheiten.krieger.ruestung + 1]);

@@ -1,9 +1,9 @@
 {
-  "_hinweis": "Kampf-Einheiten (Etappe 3). lp = Lebenspunkte, angriff/ruestung → Schaden = max(1, angriff − ruestung des Ziels), reichweite in Kacheln (Nahkampf ~0.9), tempo Kacheln/s, takt = Sekunden zwischen zwei Angriffen, sicht = ab dieser Entfernung greift die Einheit von selbst an. Spieler-Einheiten werden in der Kriegerhalle aus einem freien Siedler ausgebildet (kosten, ausbildung in s, halleStufe = nötige Stufe der Halle). landwehr = Siedler, die bei einem Frost-Überfall ihre Arbeit fallen lassen und mit ihrem Werkzeug kämpfen (schwächer als Krieger; Jäger mit Bogen); sie kehren danach an die Arbeit zurück, fällt einer, ist der Siedler tot.",
+  "_hinweis": "Kampf-Einheiten (Etappe 3). lp = Lebenspunkte, angriff/ruestung → Schaden = max(1, angriff − ruestung des Ziels), reichweite in Kacheln (Nahkampf ~0.9), tempo Kacheln/s, takt = Sekunden zwischen zwei Angriffen, sicht = ab dieser Entfernung greift die Einheit von selbst an. Spieler-Einheiten werden in der Kriegerhalle aus einem freien Siedler ausgebildet (kosten, halleStufe = nötige Stufe der Halle; keine Ausbildungszeit: er wird Krieger, sobald er an der Halle ist). landwehr = Siedler, die bei einem Frost-Überfall ihre Arbeit fallen lassen und mit ihrem Werkzeug kämpfen (schwächer als Krieger; Jäger mit Bogen); sie kehren danach an die Arbeit zurück, fällt einer, ist der Siedler tot.",
   "einheiten": {
     "jarl":            { "name": "Jarl",               "seite": "spieler", "lp": 200, "angriff": 13, "ruestung": 3, "reichweite": 0.9, "tempo": 1.7, "takt": 1.1, "sicht": 3.5, "einzigartig": true, "rueckkehr": 45 },
-    "krieger":         { "name": "Axtkrieger",         "seite": "spieler", "lp": 75, "angriff": 8, "ruestung": 2, "reichweite": 0.9, "tempo": 1.6, "takt": 1.2, "sicht": 3,   "kosten": { "holz": 20, "nahrung": 10 }, "ausbildung": 12, "halleStufe": 1 },
-    "bogenschuetze":   { "name": "Bogenschütze",       "seite": "spieler", "lp": 45,  "angriff": 7,  "ruestung": 0, "reichweite": 3.5, "tempo": 1.6, "takt": 1.6, "sicht": 4,   "kosten": { "holz": 30 },                "ausbildung": 14, "halleStufe": 2 },
+    "krieger":         { "name": "Axtkrieger",         "seite": "spieler", "lp": 75, "angriff": 8, "ruestung": 2, "reichweite": 0.9, "tempo": 1.6, "takt": 1.2, "sicht": 3,   "kosten": { "holz": 20, "nahrung": 10 }, "halleStufe": 1 },
+    "bogenschuetze":   { "name": "Bogenschütze",       "seite": "spieler", "lp": 45,  "angriff": 7,  "ruestung": 0, "reichweite": 3.5, "tempo": 1.6, "takt": 1.6, "sicht": 4,   "kosten": { "holz": 30 },                "halleStufe": 2 },
     "landwehr":        { "name": "Siedler (Aufgebot)", "seite": "spieler", "lp": 50, "angriff": 6, "ruestung": 0, "reichweite": 0.9, "tempo": 1.6, "takt": 1.3, "sicht": 3, "landwehr": true },
     "landwehr_bogen":  { "name": "Jäger (Aufgebot)",   "seite": "spieler", "lp": 40,  "angriff": 5,  "ruestung": 0, "reichweite": 3,   "tempo": 1.6, "takt": 1.7, "sicht": 3.5, "landwehr": true },
     "turm":            { "name": "Wachturm",           "seite": "spieler", "lp": 300, "angriff": 8,  "ruestung": 4, "reichweite": 4.5, "tempo": 0,   "takt": 1.6, "sicht": 4.5, "stationaer": true },
@@ -18,5 +18,5 @@
                    "fuer": ["jarl", "krieger", "bogenschuetze"],
                    "stufen": { "1": { "name": "Bronze", "angriff": 2, "ruestung": 1 },
                                "2": { "name": "Eisen",  "angriff": 4, "ruestung": 2 } } },
-  "regeln": { "heilen_eigen_s": 3, "heilen_wache_s": 2, "kampfpause_s": 4, "leine": 5, "rekrutier_max_warteschlange": 5, "aufgebot_ruhe_s": 5, "erobern_s": 30 }
+  "regeln": { "heilen_eigen_s": 3, "heilen_wache_s": 2, "kampfpause_s": 4, "leine": 5, "aufgebot_ruhe_s": 5, "erobern_s": 30 }
 }

@@ -499,7 +499,7 @@ async function start() {
     return el("div", { class: "sterne", "aria-label": "Stufe " + i.stufe + " von " + i.stufenGesamt }, out);
   }
 
-  // Kriegerhalle: Einheiten ausbilden + Warteschlange
+  // Kriegerhalle: Einheiten ausbilden (keine Warteschlange – wer ankommt, wird sofort Krieger) + wer gerade unterwegs ist
   function hallenAbschnitte(g, p, gb) {
     const out = [];
     const zeilen = Object.entries(E.einheiten).filter(([, d]) => d.seite === "spieler" && d.kosten).map(([typ, d]) => {
@@ -510,20 +510,15 @@ async function start() {
           el("div", { class: "ot" }, el("b", {}, d.name),
             el("div", { class: "dim kl" }, "❤ " + d.lp + " · ⚔ " + w.angriff + " · 🛡 " + w.ruestung + " · Reichweite " + eine(d.reichweite)
               + (w.ausruestung ? " · " + ausruestungName(w.ausruestung) : "")))),
-        el("div", { class: "unten" }, chipsVon(d.kosten, k.fehlt), el("span", { class: "dim kl" }, "⏱ " + dauer(d.ausbildung))),
+        el("div", { class: "unten" }, chipsVon(d.kosten, k.fehlt)),
         el("div", { class: "unten" },
           el("button", { class: "knopf", type: "button", disabled: !k.ok, onclick: () => bilde(g, p, typ) }, "Ausbilden"),
           k.ok ? null : k.gesperrt ? el("span", { class: "dim kl" }, "🔒 " + k.grund) : dyn("span", { class: "warn kl" }, k.grund)));
     });
-    out.push(abschnitt("Ausbilden", el("div", { class: "dim kl" }, "Ein freier Siedler wird zum Krieger."), ...zeilen));
+    out.push(abschnitt("Ausbilden", el("div", { class: "dim kl" }, "Ein freier Siedler läuft zur Halle – sobald er dort ist, wird er zum Krieger."), ...zeilen));
     const q = gb.ausbildung || [];
-    out.push(abschnitt("Warteschlange " + q.length + "/" + (E.regeln.rekrutier_max_warteschlange || 5),
-      q.length ? q.map((a, n) => {
-        const d = E.einheiten[a.typ];
-        return el("div", { style: "display:flex;flex-direction:column;gap:3px" },
-          el("div", { class: "zeile" }, el("span", {}, einheitIcon(a.typ) + " " + (d?.name || a.typ)), n === 0 ? dyn("b", {}, dauer(Math.ceil(a.rest))) : el("span", { class: "dim" }, "wartet")),
-          n === 0 ? el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round((a.dauer > 0 ? 1 - a.rest / a.dauer : 1) * 100) + "%" })) : null);
-      }) : el("span", { class: "dim kl" }, "Leer")));
+    if (q.length) out.push(abschnitt("Unterwegs zur Halle",
+      el("div", { class: "liste1" }, q.map((a) => el("div", { class: "vert" }, el("span", {}, "🚶 " + einheitIcon(a.typ) + " " + (E.einheiten[a.typ]?.name || a.typ)), el("span", { class: "dim kl" }, "unterwegs"))))));
     return out;
   }
   // ----- Erz-Kette: Schmelze und Schmiede -----
@@ -1015,7 +1010,7 @@ async function start() {
   // Armee rechnet (wie die Bewohner) je Bild mit; ohne Bild im 250-ms-Takt. sek = Spielzeit.
   function armeeSchritt(sek) {
     if (!(sek > 0)) return;
-    const ev = A.armeeTakt(karte, zustand, D, E, themen, sek);
+    const ev = A.armeeTakt(karte, zustand, D, E, themen, sek, { rekrutDa: bew ? (bew.rekrutDa ||= new Map()) : undefined });
     const kev = KI.kiTakt(karte, zustand, D, E, themen, sek);
     const alle = kev.length ? ev.concat(kev) : ev;
     armeeEreignisse(alle);

@@ -50,7 +50,7 @@ test("Ausbilden: nur mit Kriegerhalle, freiem Siedler und Rohstoffen; Bogenschü
   gleich(z.siedler, siedler, "noch Siedler – er geht erst in die Halle");
   gleich(freieSiedler(z), frei0 - 1, "aber reserviert (nicht mehr frei)");
   gleich(z.lager.holz, holz - 20); wahr(Math.abs(z.lager.nahrung - (nahrung - 10)) < 1e-9);
-  const ev = lauf(z, 12.1);
+  const ev = lauf(z, 6);   // keine Ausbildungszeit: nur der Weg vom Langhaus zur Halle
   wahr(ev.some((e) => e.art === "ausgebildet" && e.typ === "krieger"), "Krieger fertig");
   gleich(z.siedler, siedler - 1, "aus dem Siedler ist der Krieger geworden");
   gleich(armeeKoepfe(z), 1);
@@ -58,6 +58,26 @@ test("Ausbilden: nur mit Kriegerhalle, freiem Siedler und Rohstoffen; Bogenschü
   wahr(Math.abs(verbrauchProMin(z, D) - bevoelkerung(z) * D.regeln.nahrung_je_siedler_min) < 1e-9, "Krieger essen mit");
   z.siedler = 0;
   gleich(kannAusbilden(z, D, E, "espenwald", 1, "krieger", T).grund, "Kein freier Siedler");
+});
+
+test("Kriegerhalle ohne Warteschlange: mehrere Siedler laufen gleichzeitig los und werden Krieger, sobald sie da sind", () => {
+  const z = start(); z.lager.holz = 300; z.lager.nahrung = 300; z.siedler = 8;
+  z.bebaut.espenwald[1] = { typ: "kriegerhalle", stufe: 2, bau: null, arbeiter: 0 };
+  for (const typ of ["krieger", "krieger", "bogenschuetze", "krieger", "krieger", "krieger"]) wahr(ausbilden(z, D, E, "espenwald", 1, typ, T).ok, typ + " (keine Grenze von 5)");
+  // ohne sichtbare Figuren: alle zugleich nach der Laufzeit vom Langhaus
+  const ev = lauf(z, 6);
+  gleich(ev.filter((e) => e.art === "ausgebildet").length, 6, "alle 6 zugleich fertig");
+  gleich(z.bebaut.espenwald[1].ausbildung.length, 0);
+  // mit Figuren: nur wer gemeldet ist (angekommen), wird Krieger – genau so viele, sofort
+  wahr(ausbilden(z, D, E, "espenwald", 1, "krieger", T).ok && ausbilden(z, D, E, "espenwald", 1, "krieger", T).ok);
+  const da = new Map();
+  let n = armeeTakt(K, z, D, E, T, 10, { rekrutDa: da }).filter((e) => e.art === "ausgebildet").length;
+  gleich(n, 0, "noch keiner angekommen → keiner fertig (auch nicht nach der Laufzeit)");
+  da.set("espenwald/1", 1);
+  n = armeeTakt(K, z, D, E, T, 0.1, { rekrutDa: da }).filter((e) => e.art === "ausgebildet").length;
+  gleich([n, da.get("espenwald/1"), z.bebaut.espenwald[1].ausbildung.length], [1, 0, 1], "einer angekommen → sofort einer Krieger");
+  n = armeeTakt(K, z, D, E, T, 30, { rekrutDa: da }).filter((e) => e.art === "ausgebildet").length;
+  gleich(n, 1, "hängt eine Figur fest: nach der Notfallzeit trotzdem Krieger");
 });
 
 test("Befehl „gehen“: Einheiten laufen hin, nur über Land, in Formation (nicht übereinander)", () => {

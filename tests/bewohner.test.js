@@ -463,8 +463,11 @@ test("Kriegerhalle: ein Siedler läuft zur Halle, geht hinein und kommt als Krie
   wahr(drin, "in die Halle gegangen");
   const p = K.gebiete.find((g) => g.id === "espenwald").bauplaetze[1];
   wahr(Math.hypot(r.x - p.x - 1, r.y - p.y - 1) < 1.6, "an der Tür der Halle");
-  for (let t = 0; t < 14; t += 0.1) { takt(K, z, D, 0.1); armeeTakt(K, z, D, E, T, 0.1); bewohnerTakt(W, K, z, D, 0.1); }
-  gleich(z.siedler, s0 - 1, "Siedler → Krieger");
+  // keine Ausbildungszeit: kaum ist er drin, ist er Krieger
+  armeeTakt(K, z, D, E, T, 0.5, { rekrutDa: W.rekrutDa });
+  gleich(z.siedler, s0 - 1, "Siedler → Krieger (sofort bei Ankunft)");
+  for (let t = 0; t < 3; t += 0.1) { takt(K, z, D, 0.1); armeeTakt(K, z, D, E, T, 0.1, { rekrutDa: W.rekrutDa }); bewohnerTakt(W, K, z, D, 0.1); }
+  gleich(z.siedler, s0 - 1, "nur EIN Krieger aus EINEM Siedler");
   gleich(W.figuren.length, n0 - 1, "Figur verschwunden");
   wahr(!W.figuren.includes(r), "genau der Rekrut ist es");
   wahr(z.armee.einheiten.some((u) => u.typ === "krieger"), "Krieger da");

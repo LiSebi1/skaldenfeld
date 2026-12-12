@@ -134,21 +134,26 @@ export function kannAusbilden(z, D, E, gid, nr, typ, namen) {
   if (!d || !d.kosten) return { ok: false, grund: "Kann hier nicht ausgebildet werden" };
   if (g.stufe < 1 || g.bau || g.abriss) return { ok: false, grund: "Die Halle ist nicht bereit" };
   if (!(stufeDef(D, g.typ, g.stufe)?.ausbildet || []).includes(typ)) return { ok: false, grund: "Braucht Kriegerhalle Stufe " + (d.halleStufe || 2), gesperrt: true };
-  if ((g.ausbildung || []).length >= (E.regeln.rekrutier_max_warteschlange || 5)) return { ok: false, grund: "Warteschlange voll" };
   if (freieSiedler(z) < 1) return { ok: false, grund: "Kein freier Siedler" };
   const fehlt = fehlendeKosten(z, d.kosten);
   if (Object.keys(fehlt).length) return { ok: false, grund: "Zu wenig " + Object.entries(fehlt).map(([id, n]) => (namen?.ressourcen?.[id]?.name || id) + " (es fehlen " + Math.ceil(n) + ")").join(", "), fehlt };
-  return { ok: true, kosten: d.kosten, dauer: d.ausbildung };
+  return { ok: true, kosten: d.kosten };
 }
 export function ausbilden(z, D, E, gid, nr, typ, namen) {
   const p = kannAusbilden(z, D, E, gid, nr, typ, namen);
   if (!p.ok) return p;
   bezahle(z, p.kosten);
-  // Ein freier Siedler wird für die Halle reserviert (rekrut): er läuft hin und geht hinein (bewohner.js);
-  // erst wenn die Ausbildung fertig ist, wird aus dem Siedler der Krieger (armee.js schritt)
+  // Keine Warteschlange: ein freier Siedler wird für die Halle reserviert (rekrut) und läuft sofort los
+  // (bewohner.js); sobald er an der Halle ist, wird aus ihm der Krieger (schritt). Mehrere laufen gleichzeitig.
   const g = z.bebaut[gid][nr];
-  (g.ausbildung ||= []).push({ typ, rest: p.dauer, dauer: p.dauer, rekrut: true });
+  (g.ausbildung ||= []).push({ typ, rekrut: true, t: 0 });
   return { ok: true };
+}
+// Wie lange braucht ein Siedler vom Langhaus zur Halle? (ohne sichtbare Figuren, z. B. in Tests/Vorspulen)
+const SIEDLER_TEMPO = 1.8, REKRUT_NOTFALL_S = 30;
+function rekrutLaufzeit(karte, z, p) {
+  const l = langhausPlatz(karte, z);
+  return Math.max(2, (Math.hypot(p.x - l.x, p.y - l.y) * 1.3) / SIEDLER_TEMPO + 1);
 }
 
 // ---------- Befehle ----------
@@ -184,11 +189,12 @@ export function befehlFuer(karte, z, E, themen, auswahl, ziel) {
 }
 
 // ---------- Ein Zeitschritt ----------
-export function armeeTakt(karte, z, D, E, themen, dt) {
+// opts.rekrutDa: Map „gid/nr“ → Anzahl Siedler, die gerade an der Kriegerhalle angekommen sind (aus bewohner.js)
+export function armeeTakt(karte, z, D, E, themen, dt, opts = {}) {
   const ereignisse = [];
   if (!z.armee) return ereignisse;
   let rest = Math.max(0, dt);
-  while (rest > 1e-9) { const s = Math.min(SCHRITT, rest); schritt(karte, z, D, E, themen, s, ereignisse); rest -= s; }
+  while (rest > 1e-9) { const s = Math.min(SCHRITT, rest); schritt(karte, z, D, E, themen, s, ereignisse, opts); rest -= s; }
   return ereignisse;
 }
 
@@ -240,7 +246,7 @@ function laufeZu(karte, themen, z, u, ziel, s, tempo, marsch = false) {
   return bewege(u, s, tempo);
 }
 
-function schritt(karte, z, D, E, themen, s, ev) {
+function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
   const a = z.armee, R = E.regeln;
   a.zeit += s;
 
@@ -257,13 +263,19 @@ function schritt(karte, z, D, E, themen, s, ev) {
   turmAbgleich(karte, z, E, a);
   // Siedler-Aufgebot gegen Frost-Überfälle in deinem Land
   aufgebotTakt(karte, z, E, themen, s, ev);
-  // Ausbildung in Kriegerhallen
+  // Kriegerhallen: kein Warten – wer an der Halle ankommt, wird sofort zum Krieger. Mit sichtbaren Figuren meldet
+  // die Bewohner-Simulation die Ankunft (opts.rekrutDa: Halle → Anzahl angekommener Siedler); ohne Figuren zählt die
+  // Laufzeit vom Langhaus. Hängt eine Figur fest, wird sie nach 30 s Notfallzeit trotzdem Krieger.
   for (const g of karte.gebiete) (z.bebaut[g.id] || []).forEach((b, nr) => {
     if (!b || b.typ !== "kriegerhalle" || !b.ausbildung?.length || b.abriss) return;
-    const q = b.ausbildung[0];
-    q.rest -= s;
-    if (q.rest <= 1e-9) {
-      b.ausbildung.shift();
+    const key = g.id + "/" + nr, da = opts.rekrutDa, lauf = rekrutLaufzeit(karte, z, g.bauplaetze[nr]);
+    for (const q of [...b.ausbildung]) {
+      q.t = (q.t || 0) + s;
+      let fertig = q.t >= lauf + REKRUT_NOTFALL_S;
+      if (da) { const n = da.get(key) || 0; if (n > 0) { fertig = true; da.set(key, n - 1); } }
+      else if (q.t >= lauf) fertig = true;
+      if (!fertig) continue;
+      b.ausbildung.splice(b.ausbildung.indexOf(q), 1);
       if (q.rekrut) z.siedler = Math.max(0, (z.siedler || 0) - 1);   // aus dem Siedler wird der Krieger (ältere Spielstände: schon abgezogen)
       const u = neueEinheit(a, E, q.typ, vorDemHaus(karte, themen, g.bauplaetze[nr], z));
       ev.push({ art: "ausgebildet", typ: q.typ, id: u.id, x: u.x, y: u.y });

@@ -4,6 +4,22 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.6.14 — 12.12.2026
+Kriegerhalle ohne Warteschlange: Wer an der Halle ankommt, wird sofort zum Krieger.
+
+### Hinzugefügt
+- „Ausbilden“ schickt sofort einen freien Siedler zur Kriegerhalle – sobald er dort ist, kommt er als Krieger heraus. Keine Ausbildungszeit und keine Warteschlange mehr; mehrere Siedler laufen gleichzeitig los (keine Grenze von 5, nur freie Siedler und Rohstoffe zählen).
+- Fenster der Kriegerhalle: statt „Warteschlange“ der Abschnitt „Unterwegs zur Halle“ (verschwindet, wenn alle da sind); die ⏱-Zeit beim Ausbilden entfällt.
+- Hängt ein Siedler unterwegs fest, wird er nach 30 s trotzdem Krieger (Notfall); ohne sichtbare Figuren (Tests, Vorspulen) zählt die Laufzeit vom Langhaus zur Halle.
+
+### Bugs
+- keine
+- Laufende Spielstände: bereits bestellte Krieger werden nach dem Laden wie neue behandelt (Siedler läuft hin).
+
+### Getestet
+- Alle 188 Tests grün (`node tests/lauf.js`), neu: „Kriegerhalle ohne Warteschlange …“ (6 gleichzeitig, sofort bei Ankunft, Notfall nach 30 s); Bewohner-Test: Siedler ist sofort bei Ankunft Krieger, aus einem Siedler genau ein Krieger.
+- Browser (Playwright): Desktop Chromium und iPhone 13 (WebKit) – 3 Krieger bestellt, alle 3 Siedler laufen zugleich los und werden in dem Moment Krieger, in dem sie an der Tür sind (nach ca. 4 s); Fenster zeigt „Unterwegs zur Halle“ und danach nichts mehr; keine Seitenfehler.
+
 ## 0.6.13 — 12.12.2026
 Die Gegner haben jetzt sichtbare Lager: Eishöhlen und Eishütten der Frostwesen, ein fertiges Dorf des Rabenclans.
 

@@ -225,6 +225,11 @@ function sync(W, karte, z, D) {
   const geb = (W.clan ? rabenGebaeude(karte, z) : alleGebaeude(z)).map(({ gid, nr, g }) => ({ gid, nr, g, key: gid + "/" + nr, p: platzVon(karte, gid, nr) })).filter((b) => b.p);
   geb.sort((a, b) => (a.key < b.key ? -1 : 1));
   if (W.clan) rabenArbeiter(geb, D, rabenAnzahl(z));
+  // Ankunftsmeldungen an Kriegerhallen nie höher als die Rekruten, die wirklich drin sind (veraltete Meldungen weg)
+  if (W.rekrutDa) for (const [key, n] of W.rekrutDa) {
+    const drin = W.figuren.filter((f) => f.job?.art === "rekrut" && f.drin && f.job.key === key).length;
+    if (Math.min(n, drin) > 0) W.rekrutDa.set(key, Math.min(n, drin)); else W.rekrutDa.delete(key);
+  }
   // Orte (Tür, Feuer) je Gebäude – nur neu, wenn sich die Gebäude ändern
   const sig = geb.map((b) => b.key + b.g.typ + b.g.stufe + (b.g.abriss ? "x" : "")).join("|");
   if (sig !== W._sig) {
@@ -319,7 +324,7 @@ function sync(W, karte, z, D) {
   const soll = new Map();
   for (const b of geb) {
     if (z.eroberung?.[b.gid]) continue;   // um das Gebiet wird gekämpft: dort arbeitet niemand
-    // Kriegerhalle: je Rekrut in der Warteschlange läuft ein Siedler hin und geht hinein
+    // Kriegerhalle: je bestelltem Krieger läuft ein Siedler hin und geht hinein (wird dort sofort Krieger)
     const rek = !W.clan && b.g.typ === "kriegerhalle" ? (b.g.ausbildung || []).filter((q) => q.rekrut).length : 0;
     if (rek && !b.g.abriss) { soll.set(b.key, { n: rek, art: "rekrut", typ: b.g.typ }); continue; }
     // Abriss: ein Abrissarbeiter (wie Bauen, gleiche Haltung; zählt in W.amBauen → Wirtschaft: Fortschritt)
@@ -542,8 +547,12 @@ function figurTakt(W, karte, z, D, f, s) {
       if (!istEigen(W, karte, stelle.x, stelle.y)) stelle = ort.tuer;
       return amOrt(W, karte, f, stelle, () => warte(f, 3, "bauen", ort.p));
     }
-    case "rekrut":   // zur Kriegerhalle laufen und hineingehen (unsichtbar, bis er als Krieger herauskommt)
-      return amOrt(W, karte, f, ort.tuer, () => { f.drin = true; f.pose = "stehen"; f.zustand = "tut"; f.timer = 1; f.dann = () => { f.zustand = "frei"; }; });
+    case "rekrut":   // zur Kriegerhalle laufen und hineingehen – dort wird er sofort zum Krieger (armee.js, über W.rekrutDa)
+      return amOrt(W, karte, f, ort.tuer, () => {
+        // Ankunft einmal melden: W.rekrutDa (Halle → Anzahl) liest armee.js und zählt es beim Umwandeln herunter
+        if (!f.drin) { const m = (W.rekrutDa ||= new Map()); m.set(f.job.key, (m.get(f.job.key) || 0) + 1); }
+        f.drin = true; f.pose = "stehen"; f.zustand = "tut"; f.timer = 1; f.dann = () => { f.zustand = "frei"; };
+      });
     case "holzfaeller": return holzfaeller(W, karte, f, ort);
     case "jaeger": return jaeger(W, karte, f, ort);
     case "steinmetz": case "mine": return brockenHacken(W, karte, z, f, ort);
