@@ -187,9 +187,10 @@ test("Rabenclan bebaut auch eroberte/besetzte Gebiete (nicht nur die Startliste)
   // übernommene Lager: die Bauten der Frostwesen sind weg, dort steht nur noch, was der Rabenclan baut
   const fremd = meine.flatMap((g) => P.ki.bebaut[g.id].filter((b) => b && (b.clan !== "raben" || b.lager)).map((b) => g.id + ":" + b.typ));
   gleich(fremd, [], "Lager-Bauten in Raben-Gebieten");
-  // Grenz-Regel (12.12.2026): Lager nur über eine begehbare gemeinsame Grenze – den Kupferhang erreicht er von der
-  // Fjordküste aus nicht (Fjord dazwischen); früher nahm er ihn auf dem Umweg durch fremde Gebiete
-  wahr(P.besitz.kupferhang !== "gegner", "Kupferhang nicht über Umweg erobert");
+  // Grenz-Regel (12.12.2026): Lager nur über eine gemeinsame Grenze – jedes eroberte Lager grenzt an ein anderes
+  // Raben-Gebiet (seit 0.7.27 hat jedes Lager einen begehbaren Zugang, z. B. der Kupferhang von der Fjordküste aus)
+  for (const gid of ["grauer_bruch", "kupferhang", "frostsenke", "eisgrat"]) if (P.besitz[gid] === "gegner")
+    wahr(gebietNachId(K, gid).nachbarn.some((nb) => P.besitz[nb] === "gegner"), gid + " grenzt an kein Raben-Gebiet");
   wahr(lebend(P).filter((u) => u.clan === "raben" && u.typ === "gegner_krieger").length <= 16, "Heer bleibt im Rahmen (≤ 16): " + lebend(P).filter((u) => u.clan === "raben" && u.typ === "gegner_krieger").length);
 });
 

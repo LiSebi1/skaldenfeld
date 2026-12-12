@@ -284,8 +284,83 @@ export function erzeugeKarte(def, themenDaten) {
     }
   }
 
+  // 8) Zugänge: Jeder Bauplatz (dort stehen auch die Lager der Wächter) muss vom übrigen Land aus begehbar sein.
+  //    Fels/Glut kann ihn einschließen (Erzbrocken machen ihre Kachel zu Fels). Dann wird der kürzeste Weg durch
+  //    Fels/Glut zur großen Landmasse freigeschlagen (diese Kacheln werden Erde). Wasser bleibt Wasser.
+  zugaengeFreischlagen(W, H, gebietVon, boden, gebiete, deko, themenDaten);
+
   const index = new Map(gebiete.map((g) => [g.id, g.index]));
   return { id: def.id, name: def.name || def.id, breite: W, hoehe: H, saat, gebietVon, boden, deko, gebiete, grenzen, index };
+}
+
+function zugaengeFreischlagen(W, H, gebietVon, boden, gebiete, deko, themenDaten) {
+  const geht = BODEN.map((b) => !!themenDaten.boeden?.[b]?.begehbar);
+  const I = (x, y) => y * W + x, ERDE = BODEN.indexOf("erde"), WASSER = BODEN.indexOf("wasser");
+  const begehbar = (i) => gebietVon[i] >= 0 && geht[boden[i]];
+  // Bauplätze sind später oft bebaut (Gebäude sperren die Kachel): Sie zählen nicht als Verbindung, und ein
+  // Zugang darf nicht über einen fremden Bauplatz führen
+  const plaetze = new Set(gebiete.flatMap((g) => g.bauplaetze.map((p) => I(p.x, p.y))));
+  const frei = (i) => begehbar(i) && !plaetze.has(i);
+  // Zusammenhangsgebiete (4er-Nachbarschaft, ohne Bauplätze); die größte ist „das Land“
+  const komp = new Int32Array(W * H).fill(-1), groesse = [];
+  const fuelle = (start, n) => {
+    const q = [start]; komp[start] = n; let m = 1;
+    while (q.length) {
+      const j = q.pop(), x = j % W, y = (j - x) / W;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const k = I(nx, ny);
+        if (komp[k] < 0 && frei(k)) { komp[k] = n; q.push(k); m++; }
+      }
+    }
+    return m;
+  };
+  const zerlegen = () => { komp.fill(-1); groesse.length = 0; for (let i = 0; i < W * H; i++) if (komp[i] < 0 && frei(i)) groesse.push(fuelle(i, groesse.length)); return groesse.length ? groesse.indexOf(Math.max(...groesse)) : -1; };
+  let land = zerlegen();
+  if (land < 0) return;
+  const brocken = new Set(deko.filter((d) => d.vorkommen).map((d) => I(d.x, d.y)));
+  const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  // Hat der Bauplatz eine freie Nachbarkachel (Tür, Wächter, Arbeiter), die zum Land gehört?
+  const amLand = (p) => N4.some(([dx, dy]) => { const x = p.x + dx, y = p.y + dy; return x >= 0 && y >= 0 && x < W && y < H && komp[I(x, y)] === land; });
+  // Weg von einer Startkachel zur ersten Land-Kachel (nicht über andere Bauplätze): begehbar kostet 1,
+  // Fels/Glut 6 (+3, wenn dort ein Brocken liegt) – Wasser bleibt Wasser. Die Fels-/Glut-Kacheln werden Erde.
+  const verbinde = (s) => {
+    const kosten = new Float64Array(W * H).fill(Infinity), her = new Int32Array(W * H).fill(-1), offen = [[0, s]];
+    kosten[s] = 0;
+    let ziel = -1;
+    while (offen.length) {
+      let bi = 0;
+      for (let k = 1; k < offen.length; k++) if (offen[k][0] < offen[bi][0]) bi = k;
+      const [c, j] = offen.splice(bi, 1)[0];
+      if (c > kosten[j]) continue;
+      if (komp[j] === land) { ziel = j; break; }
+      const x = j % W, y = (j - x) / W;
+      for (const [dx, dy] of N4) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const k = I(nx, ny);
+        if (gebietVon[k] < 0 || boden[k] === WASSER || plaetze.has(k)) continue;
+        const nc = c + (begehbar(k) ? 1 : 6 + (brocken.has(k) ? 3 : 0));
+        if (nc < kosten[k]) { kosten[k] = nc; her[k] = j; offen.push([nc, k]); }
+      }
+    }
+    if (ziel < 0) return false;   // nur über Wasser erreichbar – so lassen
+    for (let k = her[ziel]; k >= 0 && k !== s; k = her[k]) if (!begehbar(k)) boden[k] = ERDE;
+    land = zerlegen();
+    return true;
+  };
+  for (const g of gebiete) for (const p of g.bauplaetze) {
+    // ohne Zugang: vom Bauplatz selbst aus freischlagen
+    if (!amLand(p)) verbinde(I(p.x, p.y));
+    // jede freie Kachel rundum (dort stehen Wächter, Arbeiter, die Tür) gehört zum Land – keine Nischen
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = p.x + dx, y = p.y + dy;
+      if ((!dx && !dy) || x < 0 || y < 0 || x >= W || y >= H) continue;
+      const k = I(x, y);
+      if (frei(k) && komp[k] !== land) verbinde(k);
+    }
+  }
 }
 
 // ---------- Abfragen ----------
