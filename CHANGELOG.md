@@ -4,6 +4,24 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.6.13 — 12.12.2026
+Die Gegner haben jetzt sichtbare Lager: Eishöhlen und Eishütten der Frostwesen, ein fertiges Dorf des Rabenclans.
+
+### Hinzugefügt
+- Lager der Frostwesen: In jedem Wächter-Gebiet stehen eigene Bauten – in den Frostgebieten **Eishöhle** (dunkler Schlund mit glühenden Augen und kaltem Hauch), **Eishütte** (Iglu aus Eisblöcken) und **Eiszacke** (glühende Frost-Kristalle); beim Höhlenwicht eine **Felshöhle** mit Knochen vor dem Eingang. Alles im Code gezeichnet.
+- Die Frost-Überfälle kommen **aus den Eishöhlen** (Sammelpunkt vor dem Höhleneingang). Eroberst du ein Gebiet, sind die Bauten dort zerstört und die Bauplätze frei („🧊 Die Eishöhle … ist zerstört“). Ist keine Eishöhle mehr übrig, gibt es **keine Frost-Überfälle mehr** („🔥 Keine Eishöhle mehr“).
+- Ruhender Rabenclan (Mission 1: Rabenfels noch gesperrt): Sein Dorf steht trotzdem – Langhaus, Kriegerhalle, Wohnhaus. In den späteren Missionen baut der Clan wie bisher selbst; übernimmt er ein Lager der Frostwesen, sind deren Bauten dort weg.
+- Gebietsfenster: Abschnitt „Bauten der Frostwesen“ (Eishöhle = Ursprung der Überfälle) auch bei neutralen Lagern; freie Bauplätze zählen Gegner-Bauten nicht mehr als frei.
+- Laufende Spielstände bekommen die Lager beim Laden nachträglich.
+
+### Bugs
+- Wächter standen zum Teil auf einem bebauten Feld (auch schon beim Raben-Langhaus) und blieben dort hängen – sie werden jetzt aufs nächste freie Feld gesetzt.
+
+### Getestet
+- Alle 187 Tests grün (`node tests/lauf.js`), neu: „Lager der Gegner …“ und „Frost-Überfälle kommen aus der Eishöhle … ohne Eishöhle keine Überfälle mehr“; Raben-Test prüft, dass übernommene Lager keine Frost-Bauten behalten (Gegenprobe: ohne Aufräumen rot).
+- Simulation aller Missionskarten (Mission 1, 3, 4, 5, je 700 s): kein Wächter auf einem Bau-Feld, Überfälle starten vor der Eishöhle.
+- Browser (Playwright): Mission 1 auf Desktop Chromium und iPhone 13 (WebKit) – Frostsenke, Grauer Bruch, Kupferhang und Rabenfels angesehen, Gebietsfenster geprüft; keine Seitenfehler.
+
 ## 0.6.12 — 12.12.2026
 Am Viehhof wird jetzt gemolken, geschoren und ab und zu geschlachtet – keine Spitzhacke mehr.
 

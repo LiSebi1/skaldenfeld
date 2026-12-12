@@ -101,7 +101,7 @@ src/
     zoomkamera.js    Zoom und Verschieben der Karte
     wirtschaft.js    Bauen, Ausbauen, Produktion, Schmelze/Schmiede, Nahrung, Bevölkerung, Winter
     armee.js         Einheiten, Befehle, Echtzeitkampf, Eroberung (30 s), Aufgebot, Grenzfrieden, Jarl-Fähigkeiten
-    ki.js            Gegner-KI: Rabenclan (baut, wächst, erobert) und Frost-Überfälle
+    ki.js            Gegner-KI: Rabenclan (baut, wächst, erobert), Lager der Frostwesen (Eishöhlen …) und Frost-Überfälle
     mission.js       Kampagne, Missionen, Ziele, Ruhm, Sterne, Sieg/Niederlage, Siegel
     wege.js          gemeinsame Wegfindung (Siedler und Einheiten)
     bewohner.js      sichtbare Siedler, Rabenclan-Leute, Wild, Vieh, Bäume – Begleit-Simulation (Anzeige)

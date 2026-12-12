@@ -498,8 +498,10 @@ function eroberungTakt(karte, z, E, s, ev) {
 function eroberungFertig(karte, z, g, von, ev) {
   if (von === "spieler") {
     z.besitz[g.id] = "spieler";
-    if (z.ki?.bebaut?.[g.id]) z.ki.bebaut[g.id] = z.ki.bebaut[g.id].map(() => null);   // Gebäude des Gegners zerstört
+    const alt = z.ki?.bebaut?.[g.id] || [];
+    if (z.ki?.bebaut?.[g.id]) z.ki.bebaut[g.id] = alt.map(() => null);   // Gebäude des Gegners (auch Lager-Bauten) zerstört
     ev.push({ art: "erobert", gid: g.id, name: g.name });
+    if (alt.some((b) => b?.typ === "eishoehle")) ev.push({ art: "eishoehleZerstoert", gid: g.id, name: g.name });
     return;
   }
   const lh = z.besitz[g.id] === "spieler" && (z.bebaut[g.id] || []).some((b) => b?.typ === "langhaus");

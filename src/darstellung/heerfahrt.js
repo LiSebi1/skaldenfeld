@@ -282,7 +282,8 @@ async function start() {
     }
     const eigen = zustand.besitz[g.id] === "spieler";
     const [bt, bk] = besitzText(g);
-    const frei = bauplaetzeFrei(zustand, g.id), gesamt = g.bauplaetze.length;
+    // Plätze mit Bauten des Gegners (Rabenclan, Lager der Frostwesen) sind nicht frei
+    const frei = bauplaetzeFrei(zustand, g.id) - (eigen ? 0 : (zustand.ki?.bebaut?.[g.id] || []).filter(Boolean).length), gesamt = g.bauplaetze.length;
     const teile = [];
     const ga = gebietsArt(g, zustand.besitz[g.id]);
     teile.push(abschnitt("Besitz", el("span", { class: "badge " + bk }, (ga ? ga.icon + " " : "") + (ga && ga.art !== "eigen" ? ga.text + " – " : "") + bt),
@@ -320,6 +321,7 @@ async function start() {
             ? "Wächter besiegt – stell eigene Einheiten ins Gebiet und halte es " + (E.regeln.erobern_s || 30) + " s ohne Gegner, dann gehört es dir."
             : "Wächter besiegt – " + g.name + " kannst du erobern, sobald es an dein Land grenzt.")));
         } else teile.push(abschnitt(titel, el("span", {}, gegnerListe(e.gegner))));
+        teile.push(...lagerBautenAbschnitte(g));
       } else {
         const sz = mission?.ziele.find((x) => x.art === "siegel" && x.gebiet === g.id);
         if (sz) {   // Mission 5: das Siegel öffnen
@@ -344,6 +346,21 @@ async function start() {
     return [kopf(g.themaDef.icon, g.name, g.themaDef.name + (rabe ? " · 🏴 Rabenclan" : "")), el("div", { class: "inhalt" }, teile)];
   }
 
+  // Bauten der Gegner im Gebiet: Rabenclan (Gebäude mit Stufe/Bau) oder Lager der Frostwesen (Eishöhle …)
+  function lagerBautenAbschnitte(g) {
+    const out = [];
+    const bau = (zustand.ki?.bebaut?.[g.id] || []).map((b) => { const d = b && (D.gebaeude[b.typ] || KI.LAGER_BAUTEN[b.typ]); return d ? { d, b } : null; }).filter(Boolean);
+    if (!bau.length) return out;
+    const frostBau = bau.every(({ b }) => b.clan === "frost");
+    out.push(abschnitt(frostBau ? "Bauten der Frostwesen" : "Gebäude des Rabenclans",
+      el("div", { class: "liste1" }, bau.map(({ d, b }) => el("div", { class: "vert" }, el("span", {}, d.icon + " " + d.name),
+        el("span", { class: "dim kl" }, b.clan === "frost" ? (b.typ === "eishoehle" ? "Ursprung der Überfälle" : "") : b.bau ? "im Bau" : "Stufe " + (b.stufe || 1)))))));
+    if (frostBau) out.push(el("div", { class: "hinweis" }, bau.some(({ b }) => b.typ === "eishoehle")
+      ? "Aus der Eishöhle kriechen die Frost-Überfälle. Eroberst du das Gebiet, ist sie zerstört."
+      : "Eroberst du das Gebiet, sind die Bauten der Frostwesen zerstört und die Bauplätze frei."));
+    return out;
+  }
+
   // Gebiet des Rabenclans: Besatzung, Gebäude, Angriffsknopf (+ beim Rabenfels der Clan-Überblick)
   function rabenGebietAbschnitte(g) {
     const out = [];
@@ -359,9 +376,7 @@ async function start() {
         : el("span", { class: "dim" }, "Niemand – das Gebiet ist unverteidigt."),
       el("button", { class: "knopf", type: "button", disabled: !meine.length, onclick: () => schickeArmee(g) }, "⚔️ Armee hinschicken"),
       meine.length ? null : el("div", { class: "warn kl" }, "Keine Einheiten verfügbar")));
-    const bau = (zustand.ki?.bebaut?.[g.id] || []).map((b) => b && D.gebaeude[b.typ] ? { d: D.gebaeude[b.typ], b } : null).filter(Boolean);
-    if (bau.length) out.push(abschnitt("Gebäude des Rabenclans",
-      el("div", { class: "liste1" }, bau.map(({ d, b }) => el("div", { class: "vert" }, el("span", {}, d.icon + " " + d.name), el("span", { class: "dim kl" }, b.bau ? "im Bau" : "Stufe " + (b.stufe || 1)))))));
+    out.push(...lagerBautenAbschnitte(g));
     out.push(el("div", { class: "hinweis" }, "Besiege die Besatzung, stell eigene Einheiten ins Gebiet und halte es " + (E.regeln.erobern_s || 30) + " s ohne Gegner – dann gehört es dir."));
     const info = zustand.ki ? KI.kiInfo(karte, zustand, E) : null;
     if (info && g.id === zustand.ki.raben.heim) {
@@ -987,6 +1002,8 @@ async function start() {
       else if (e.art === "jarlGefallen") toast("Der Jarl ist gefallen – er kehrt in " + Math.round(e.rueckkehr) + " s zurück", true);
       else if (e.art === "jarlZurueck") toast("Der Jarl ist zurück");
       else if (e.art === "erobert") { toast("⚔️ " + e.name + " erobert!"); neuZeichnen = true; }
+      else if (e.art === "eishoehleZerstoert") toast("🧊 Die Eishöhle in " + e.name + " ist zerstört" + (KI.eishoehlen(karte, zustand).length ? "" : " – von hier kommt kein Frost mehr"), false, true);
+      else if (e.art === "frostOhneHoehle") toast("🔥 Keine Eishöhle mehr – die Frost-Überfälle sind vorbei!", false, true);
       else if (e.art === "befreit" && zustand.besitz[e.gid] !== "spieler") {
         const g = karte.gebiete.find((x) => x.id === e.gid);
         toast("Wächter besiegt – " + (g ? g.name : "das Gebiet") + " wird dein, sobald es an dein Land grenzt");

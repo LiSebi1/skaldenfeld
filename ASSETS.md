@@ -16,7 +16,7 @@ oder Ton hier mit Quelle und Lizenz eintragen.
 | Asset | Herkunft | Lizenz |
 |---|---|---|
 | Karte, Böden, Bäume, Felsen, Erz, Wasser | **selbst erstellt** – im Code gezeichnet (`src/logik/gebietskarte.js`, `src/darstellung/gebietskarte.js`) | eigen |
-| Gebäude aller Stufen (inkl. Rabenclan) | **selbst erstellt** – `src/darstellung/gebaeudegrafik.js` | eigen |
+| Gebäude aller Stufen (inkl. Rabenclan) und Lager der Frostwesen (Eishöhle, Eishütte, Eiszacke, Felshöhle) | **selbst erstellt** – `src/darstellung/gebaeudegrafik.js` | eigen |
 | Siedler, Tiere (Wild, Kühe, Schafe), Feuer | **selbst erstellt** – `src/darstellung/figurengrafik.js` | eigen |
 | Einheiten (Jarl, Krieger, Bogenschützen, Rabenclan, Frostkriecher, Höhlenwicht, Fjordbestie) | **selbst erstellt** – `src/darstellung/einheitengrafik.js` | eigen |
 | Filme vor den Missionen (Zwischensequenzen) | **selbst erstellt** – Canvas-Animation `src/darstellung/film.js` | eigen |

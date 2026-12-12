@@ -5,8 +5,11 @@
 //  aus, besetzt/erobert neutrale Gebiete und greift deine Grenzgebiete an. Hält er ein Gebiet von dir
 //  15 s ohne Gegenwehr, gehört es ihm (deine Gebäude dort sind zerstört). Dein Langhaus-Gebiet kann er
 //  (noch) nicht nehmen.
-//  Frost-Überfälle: Wellen von Frostkriechern vom Kartenrand; 60 s vorher Warnung. Unverteidigt plündern
-//  sie dein Lager, dann ziehen sie ab.
+//  Frost-Überfälle: Wellen von Frostkriechern aus den Eishöhlen der Frostgebiete; 60 s vorher Warnung.
+//  Unverteidigt plündern sie dein Lager, dann ziehen sie ab. Ist keine Eishöhle mehr übrig, kommt kein Überfall mehr.
+//  Lager der Gegner: Wächter-/Angriffsgebiete haben sichtbare Bauten (z.ki.bebaut, clan "frost" bzw. "raben"):
+//  Frostwesen Eishöhle/Eishütte/Eiszacke, Höhlenwicht Felshöhle; ein ruhender (gesperrter) Rabenclan ein fertiges Dorf.
+//  Wer das Gebiet erobert, zerstört die Bauten – die Bauplätze werden frei.
 //
 // Zustand: z.ki = { zeit, bebaut {gid: [...]}, raben {...}, frost {...}, uebernahmen [gid] }  (Eroberungs-Zähler: z.eroberung, siehe armee.js)
 // kiTakt liefert Ereignisse für Anzeige/Meldungen.
@@ -64,6 +67,7 @@ export function kiAnlegen(karte, z, D, E, themen, mission) {
   const cfg = { raben: { ...KI_STANDARD.raben, ...(mission?.ki?.raben || {}) }, frost: { ...KI_STANDARD.frost, ...(mission?.ki?.frost || {}) } };
   if (z.ki) {   // geladener Spielstand: immer die aktuellen Spielwerte (Balance-Änderungen wirken auch in laufenden Spielen)
     z.ki.raben.cfg = cfg.raben; z.ki.frost.cfg = cfg.frost; z.ki.uebernahmen ||= [];
+    if (!z.ki.lagerBauten) { lagerBautenAnlegen(karte, z); wachenFreistellen(karte, z, themen); }   // ältere Spielstände bekommen die Lager-Bauten nachträglich
     return z.ki;
   }
   const bebaut = {};
@@ -75,7 +79,59 @@ export function kiAnlegen(karte, z, D, E, themen, mission) {
     frost: { naechste: cfg.frost.erste_s, welle: 0, gewarnt: false, zug: null, cfg: cfg.frost },
   });
   if (ki.raben.aktiv) bebaut[ki.raben.heim][0] = { typ: "langhaus", stufe: 1, bau: null, clan: "raben" };
+  lagerBautenAnlegen(karte, z);
+  wachenFreistellen(karte, z, themen);
   return ki;
+}
+
+// ---------- Lager der Gegner ----------
+// Bauten der Frostwesen (nur Anzeige + Herkunft der Überfälle); die Raben-Bauten stehen in gebaeude.json
+export const LAGER_BAUTEN = {
+  eishoehle: { name: "Eishöhle", icon: "🧊", text: "Aus ihr kriechen die Frost-Überfälle. Erobere das Gebiet, dann ist sie zerstört." },
+  eishuette: { name: "Eishütte", icon: "❄️", text: "Unterschlupf der Frostkriecher." },
+  eiszacke: { name: "Eiszacke", icon: "💠", text: "Ein Frost-Kristall – hier sammelt sich die Kälte." },
+  felshoehle: { name: "Felshöhle", icon: "🕳️", text: "Bau des Höhlenwichts." },
+};
+const RABEN_DORF = ["langhaus", "kriegerhalle", "haus", "lager", "haus", "holzfaeller"];
+function lagerBautenAnlegen(karte, z) {
+  const ki = z.ki;
+  ki.lagerBauten = true;
+  for (const g of karte.gebiete) {
+    const besitz = z.besitz[g.id], liste = ki.bebaut[g.id];
+    if (!liste || besitz === "spieler" || liste.some(Boolean)) continue;
+    if (besitz === "gegner" && ki.raben.aktiv) continue;   // Land des aktiven Rabenclans: er baut selbst
+    const e = g.eroberung, gegner = e && (e.art === "waechter" || e.art === "angriff") ? e.gegner || [] : [];
+    let typen = [], clan = "frost";
+    if (gegner.some((t) => t.startsWith("gegner_"))) { typen = RABEN_DORF; clan = "raben"; }   // ruhender Rabenclan: fertiges Dorf
+    else if (g.thema === "frost" && (gegner.length || besitz === "gesperrt")) typen = ["eishoehle", "eishuette", "eiszacke"];
+    else if (gegner.length) {
+      const n = Math.max(1, Math.ceil(gegner.length / 2));
+      typen = (gegner.includes("hoehlenwicht") ? ["felshoehle", "eishuette", "eiszacke"] : ["eishuette", "eiszacke", "eishuette"]).slice(0, n);
+    }
+    typen.slice(0, liste.length).forEach((typ, nr) => { liste[nr] = { typ, stufe: clan === "raben" && typ === "langhaus" ? 2 : 1, bau: null, clan, lager: true }; });
+  }
+}
+// Wächter, die auf einem bebauten Feld stehen (oder dorthin zurückwollen), aufs nächste freie Feld setzen –
+// sonst stecken sie im Gebäude fest
+function wachenFreistellen(karte, z, themen) {
+  if (!z.armee) return;
+  const b = karte.breite, belegt = new Set();
+  for (const g of karte.gebiete) for (const liste of [z.bebaut[g.id], z.ki.bebaut[g.id]]) (liste || []).forEach((x, nr) => { if (x) { const p = g.bauplaetze[nr]; belegt.add(p.y * b + p.x); } });
+  const ok0 = begehbarFn(karte, themen), ok = (x, y) => ok0(x, y) && !belegt.has(y * b + x);
+  const drauf = (q) => q && belegt.has(Math.floor(q.y) * b + Math.floor(q.x));
+  for (const u of lebend(z)) {
+    if (u.seite !== "gegner" || !(drauf(u) || drauf(u.wache))) continue;
+    const p = naechsteBegehbare(karte.breite, karte.hoehe, ok, u.x, u.y, 4);
+    if (!p) continue;
+    if (drauf(u)) { u.x = p.x; u.y = p.y; u.pfad = []; }
+    if (drauf(u.wache)) u.wache = { x: p.x, y: p.y };
+  }
+}
+// Eishöhlen, aus denen Überfälle kommen können (in Gebieten, die nicht dir gehören)
+export function eishoehlen(karte, z) {
+  const out = [];
+  for (const g of karte.gebiete) if (z.besitz[g.id] !== "spieler") (z.ki?.bebaut?.[g.id] || []).forEach((b, nr) => { if (b?.typ === "eishoehle") out.push({ gid: g.id, nr, p: g.bauplaetze[nr] }); });
+  return out;
 }
 
 // ---------- Takt ----------
@@ -302,6 +358,7 @@ function feldzugTakt(karte, z, E, themen, ev) {
 // Gebiet geht an den Rabenclan; ein Heer-Krieger bleibt als Besatzung
 function uebernehmen(karte, z, E, themen, gid, ev, art) {
   z.besitz[gid] = "gegner";
+  if (z.ki.bebaut[gid]) z.ki.bebaut[gid] = z.ki.bebaut[gid].map((b) => (b && b.clan === "raben" && !b.lager ? b : null));   // Lager-Bauten zerstört
   const r = z.ki.raben;
   for (const [id, n] of Object.entries(r.cfg.neues_gebiet || {})) r.lager[id] = Math.min(LAGER_MAX, (r.lager[id] || 0) + n);
   const g = gebietNachId(karte, gid);
@@ -347,9 +404,12 @@ function frost(karte, z, D, E, themen, s, ev) {
       if (f.plan) ev.push({ art: "frostWarnung", sekunden: Math.round(f.naechste), von: f.plan.spawn, ziel: f.plan.ziel, zielName: gebietNachId(karte, f.plan.ziel).name, anzahl: cfg.basis + f.welle * cfg.zuwachs });
     }
     if (f.naechste <= 0) {
-      const plan = f.plan || frostPlan(karte, z, themen);
+      const plan = f.plan && eishoehlen(karte, z).some((h) => h.gid === f.plan.quelle) ? f.plan : frostPlan(karte, z, themen);
       f.gewarnt = false; f.plan = null; f.naechste = cfg.abstand_s;
-      if (!plan) return;
+      if (!plan) {
+        if (!eishoehlen(karte, z).length && !f.ohneHoehle) { f.ohneHoehle = true; ev.push({ art: "frostOhneHoehle" }); }
+        return;
+      }
       const n = cfg.basis + f.welle * cfg.zuwachs;
       f.welle++;
       const ids = [];
@@ -398,15 +458,13 @@ function frost(karte, z, D, E, themen, s, ev) {
   }
 }
 
-// Woher kommt der Frost? Aus dem Frost-Gebiet, das nicht dir gehört (sonst vom entferntesten Land);
-// Ziel = dein Gebiet, das dem Sammelpunkt am nächsten ist.
+// Woher kommt der Frost? Aus einer Eishöhle in einem Gebiet, das nicht dir gehört (die erste in Kartenreihenfolge;
+// ohne Eishöhle kein Überfall). Sammelpunkt = vor dem Höhleneingang; Ziel = dein Gebiet, das ihm am nächsten ist.
 function frostPlan(karte, z, themen) {
-  const lh = langhausGebiet(karte, z);
-  const lhM = gebietMitte(karte, lh);
-  const fremd = karte.gebiete.filter((g) => z.besitz[g.id] !== "spieler");
-  if (!fremd.length) return null;
-  const quelle = fremd.find((g) => g.thema === "frost") || [...fremd].sort((a, b) => dist(gebietMitte(karte, b.id), lhM) - dist(gebietMitte(karte, a.id), lhM))[0];
-  const spawn = naechsteBegehbare(karte.breite, karte.hoehe, begehbarFn(karte, themen), quelle.mitte.x + 0.5, quelle.mitte.y + 0.5, 5) || gebietMitte(karte, quelle.id);
+  const hoehle = eishoehlen(karte, z)[0];
+  if (!hoehle || !langhausGebiet(karte, z)) return null;
+  const quelle = gebietNachId(karte, hoehle.gid);
+  const spawn = naechsteBegehbare(karte.breite, karte.hoehe, begehbarFn(karte, themen), hoehle.p.x + 0.5, hoehle.p.y + 1.6, 4) || gebietMitte(karte, quelle.id);
   const eigene = karte.gebiete.filter((g) => z.besitz[g.id] === "spieler");
   const ziel = eigene.sort((a, b) => dist(gebietMitte(karte, a.id), spawn) - dist(gebietMitte(karte, b.id), spawn))[0];
   return { spawn, ziel: ziel.id, quelle: quelle.id };
@@ -419,7 +477,7 @@ export function kiInfo(karte, z, E) {
   return {
     raben: { aktiv: r.aktiv, besiegt: r.besiegt, gebiete: kiGebiete(karte, z).map((g) => g.id), krieger: rabenEinheiten(z).length, heer: heer(z).length,
       lager: { ...r.lager }, bevoelkerung: r.bev, feldzug: r.feldzug, naechsterAngriffIn: Math.max(0, Math.round(r.naechsterAngriff - z.ki.zeit)) },
-    frost: { naechsteIn: Math.max(0, Math.round(f.naechste)), welle: f.welle, laeuft: !!f.zug, plan: f.plan || null, ziel: f.zug?.ziel || f.plan?.ziel || null },
+    frost: { naechsteIn: Math.max(0, Math.round(f.naechste)), welle: f.welle, laeuft: !!f.zug, plan: f.plan || null, ziel: f.zug?.ziel || f.plan?.ziel || null, hoehlen: eishoehlen(karte, z).length },
     eroberung: { ...(z.eroberung || {}) },
   };
 }

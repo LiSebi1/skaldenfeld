@@ -6,9 +6,11 @@
 // v = Richtung links-unten, z = Höhe), umgerechnet auf den Bildschirm: x = u - v, y = (u + v) / 2 - z.
 
 export const GEBAEUDE_TYPEN = ["langhaus", "haus", "holzfaeller", "jaeger", "hof", "fischer", "steinmetz", "mine", "schmelze", "schmiede", "lager", "kriegerhalle", "getreidefarm", "wachturm"];
+// Bauten der Frostwesen in ihren Lagern (nur eine Stufe, nicht baubar)
+export const LAGER_TYPEN = ["eishoehle", "eishuette", "eiszacke", "felshoehle"];
 
 // höchste Ausbaustufe je Typ (aus gebaeude.json); dort bekommt die letzte Stufe den Wimpel
-const MAXSTUFE = { langhaus: 3, haus: 3, holzfaeller: 3, jaeger: 2, hof: 3, fischer: 2, steinmetz: 3, mine: 2, schmelze: 2, schmiede: 2, lager: 3, kriegerhalle: 2, getreidefarm: 3, wachturm: 2 };
+const MAXSTUFE = { eishoehle: 1, eishuette: 1, eiszacke: 1, felshoehle: 1, langhaus: 3, haus: 3, holzfaeller: 3, jaeger: 2, hof: 3, fischer: 2, steinmetz: 3, mine: 2, schmelze: 2, schmiede: 2, lager: 3, kriegerhalle: 2, getreidefarm: 3, wachturm: 2 };
 
 // Farben: l = linke (helle) Seite, r = rechte (dunkle) Seite, t = Oberseite
 const HOLZ = { l: "#9a6e3e", r: "#6f4c2a", t: "#b58650" };
@@ -868,13 +870,143 @@ function schmiede(s) {
   else { const [bx, by] = P(9.5, 2.5, 0); C.fillStyle = "#7a5230"; C.strokeStyle = LIN; C.lineWidth = 0.5; C.beginPath(); C.ellipse(bx, by - 3, 2.2, 1, 0, 0, 7); C.fill(); C.stroke(); C.fillRect(bx - 2.2, by - 3, 4.4, 3); C.strokeRect(bx - 2.2, by - 3, 4.4, 3); C.fillStyle = "#3d6e8a"; C.beginPath(); C.ellipse(bx, by - 3, 1.7, 0.7, 0, 0, 7); C.fill(); }   // Löschfass
 }
 
+// ---------- Bauten der Frostwesen ----------
+// Zeichnen direkt in Bildschirmkoordinaten um die Platzmitte (Raute: halbe Breite 16, halbe Höhe 8).
+function flaeche(pts, fill, lin = LIN) {
+  C.beginPath(); pts.forEach(([x, y], i) => (i ? C.lineTo(x, y) : C.moveTo(x, y))); C.closePath();
+  C.fillStyle = fill; C.fill(); if (lin) { C.strokeStyle = lin; C.lineWidth = 0.6; C.stroke(); }
+}
+function bodenSchatten(rx, ry) { C.fillStyle = "rgba(0,0,0,0.16)"; C.beginPath(); C.ellipse(0, 1.5, rx, ry, 0, 0, 7); C.fill(); }
+// Eiskristall: Prisma mit heller linker und dunkler rechter Fläche
+function kristall(x, y, h, w, neig, hell = "#dff5ff", dunkel = "#86c4e4") {
+  const tx = x + neig, ty = y - h;
+  flaeche([[x - w, y], [tx, ty], [x, y + w * 0.45]], hell, "rgba(40,90,130,0.55)");
+  flaeche([[x, y + w * 0.45], [tx, ty], [x + w, y]], dunkel, "rgba(40,90,130,0.55)");
+  C.strokeStyle = "rgba(255,255,255,0.75)"; C.lineWidth = 0.5;
+  C.beginPath(); C.moveTo(x - w * 0.45, y - h * 0.1); C.lineTo(tx - w * 0.15, ty + h * 0.25); C.stroke();
+}
+function eiszapfen(x0, x1, y, n, lang) {
+  for (let i = 0; i < n; i++) {
+    const x = x0 + ((x1 - x0) * (i + 0.5)) / n, l = lang * (0.6 + ((i * 7) % 5) / 10);
+    flaeche([[x - 0.9, y], [x + 0.9, y], [x, y + l]], "#e4f6ff", "rgba(60,110,150,0.45)");
+  }
+}
+function kaelteHauch(x, y, n) { rauch(x, y, n, "226,242,255"); }
+// Glühende Augen im Dunkeln: blinzeln ab und zu
+function augen(x, y, farbe, abstand = 2.2) {
+  const ph = ANIM ? (T / 3100 + x * 0.07) % 1 : 0.5;
+  if (ph > 0.93) return;   // Lidschlag
+  C.fillStyle = farbe; C.shadowColor = farbe; C.shadowBlur = 3;
+  C.beginPath(); C.ellipse(x - abstand / 2, y, 0.75, 0.5, 0, 0, 7); C.ellipse(x + abstand / 2, y, 0.75, 0.5, 0, 0, 7); C.fill();
+  C.shadowBlur = 0;
+}
+
+// Eishöhle: verschneiter Felsbuckel mit dunklem Schlund, aus dem kalter Hauch und blaues Glühen kommt
+function eishoehle() {
+  bodenSchatten(17, 7.5);
+  const fels = [[-16, 4], [-15, -3], [-11, -10], [-6, -16], [0, -20], [6, -17], [11, -11], [15, -4], [16, 3], [10, 7.5], [-9, 7.5]];
+  flaeche(fels, "#7d8a97");
+  flaeche([[-16, 4], [-15, -3], [-11, -10], [-6, -16], [0, -20], [-1, -6], [-5, 7.5], [-9, 7.5]], "#9fb0bf", null);   // Lichtseite
+  flaeche([[6, -17], [11, -11], [15, -4], [16, 3], [10, 7.5], [5, 4], [4, -8]], "#5f6c79", null);                     // Schattenseite
+  // Schneekappe
+  flaeche([[-12, -9], [-7, -15.5], [0, -20], [6, -17], [10.5, -11.5], [7, -10.5], [4, -12.5], [0.5, -11], [-3, -12.5], [-6.5, -9.5], [-9.5, -10.5]], "#eef6fc", "rgba(90,120,150,0.5)");
+  // Schlund
+  const mx = -2.5, my = 7;
+  C.fillStyle = "#151d28";
+  C.beginPath(); C.moveTo(mx - 7.5, my); C.quadraticCurveTo(mx - 7, my - 13, mx + 0.5, my - 13.5); C.quadraticCurveTo(mx + 7.5, my - 12.5, mx + 7.5, my); C.closePath(); C.fill();
+  C.strokeStyle = "rgba(200,230,250,0.85)"; C.lineWidth = 1.4; C.stroke();
+  const puls = ANIM ? 0.5 + 0.5 * Math.sin(T / 700) : 0.6;
+  C.fillStyle = `rgba(110,200,255,${(0.18 + 0.22 * puls).toFixed(2)})`;
+  C.beginPath(); C.ellipse(mx, my - 3, 5.2, 3.6, 0, 0, 7); C.fill();
+  augen(mx - 1.2, my - 6.5, "#8ff0ff"); augen(mx + 2.6, my - 4.2, "#8ff0ff", 1.8);
+  eiszapfen(mx - 6, mx + 6.5, my - 12.6, 6, 3.2);
+  // Eiskristalle am Hang
+  kristall(-12.5, 4.5, 8, 2.2, -1.5); kristall(11.5, 4, 10, 2.6, 1.2); kristall(13.5, 6, 5.5, 1.7, 0.6);
+  kristall(7.5, -12, 6, 1.6, 0.8);
+  // Schnee am Fuß
+  flaeche([[-11, 7.5], [-6, 6], [-3, 8.5], [3, 8.5], [6, 6.5], [10, 7.5], [4, 10], [-5, 10]], "#e8f2f8", null);
+  kaelteHauch(mx + 1, my - 6, 3);
+}
+
+// Eishütte: Iglu aus Eisblöcken mit Eingangstunnel, Fellvorhang und Eiszacke auf dem Dach
+function eishuette() {
+  bodenSchatten(13, 6);
+  const cx = 1, cy = 4, rx = 11.5, ry = 13.5;
+  C.fillStyle = "#d7e9f4"; C.strokeStyle = "rgba(70,110,145,0.7)"; C.lineWidth = 0.7;
+  C.beginPath(); C.ellipse(cx, cy, rx, ry, 0, Math.PI, 0); C.closePath(); C.fill(); C.stroke();
+  // Schattenseite rechts
+  C.save(); C.beginPath(); C.ellipse(cx, cy, rx, ry, 0, Math.PI, 0); C.closePath(); C.clip();
+  C.fillStyle = "rgba(90,140,180,0.32)"; C.beginPath(); C.ellipse(cx + 7, cy, rx * 0.75, ry * 1.1, 0, 0, 7); C.fill();
+  // Blockfugen
+  C.strokeStyle = "rgba(80,125,160,0.55)"; C.lineWidth = 0.55; C.beginPath();
+  for (let k = 1; k <= 3; k++) { const yy = cy - (ry * k) / 4; C.moveTo(cx - rx, yy); C.lineTo(cx + rx, yy); }
+  for (let k = 0; k < 4; k++) for (let j = -3; j <= 3; j++) {
+    const yy0 = cy - (ry * k) / 4, yy1 = cy - (ry * (k + 1)) / 4, xx = cx + j * 3.6 + (k % 2) * 1.8;
+    C.moveTo(xx, yy0); C.lineTo(xx, yy1);
+  }
+  C.stroke(); C.restore();
+  // Eingangstunnel (vorn links) mit Fellvorhang
+  const tx = -5, ty = 7;
+  C.fillStyle = "#e6f2f9"; C.strokeStyle = "rgba(70,110,145,0.7)"; C.lineWidth = 0.7;
+  C.beginPath(); C.moveTo(tx - 5, ty + 1); C.lineTo(tx - 5, ty - 4); C.quadraticCurveTo(tx, ty - 9.5, tx + 5, ty - 4); C.lineTo(tx + 5, ty + 1); C.closePath(); C.fill(); C.stroke();
+  C.fillStyle = "#1d2632"; C.beginPath(); C.moveTo(tx - 2.8, ty + 1); C.lineTo(tx - 2.8, ty - 3.2); C.quadraticCurveTo(tx, ty - 6.6, tx + 2.8, ty - 3.2); C.lineTo(tx + 2.8, ty + 1); C.closePath(); C.fill();
+  C.fillStyle = "#7a6048"; C.beginPath(); C.moveTo(tx - 2.8, ty - 3.2); C.quadraticCurveTo(tx - 1.2, ty - 6, tx + 0.6, ty - 5.4); C.lineTo(tx - 0.6, ty + 0.4); C.lineTo(tx - 2.8, ty + 0.6); C.closePath(); C.fill();
+  augen(tx + 1.4, ty - 2.2, "#8ff0ff", 1.5);
+  eiszapfen(tx - 4, tx + 4, ty - 6.3, 4, 1.8);
+  kristall(cx + 2, cy - ry + 1.2, 7, 1.8, 0.5);
+  kristall(11, 7, 6, 1.8, 1); kristall(-12, 6, 4.5, 1.4, -0.6);
+}
+
+// Eiszacke: Gruppe großer Frost-Kristalle, die von innen bläulich glühen
+function eiszacke() {
+  bodenSchatten(12, 5.5);
+  const puls = ANIM ? 0.5 + 0.5 * Math.sin(T / 900) : 0.6;
+  C.fillStyle = `rgba(120,210,255,${(0.12 + 0.16 * puls).toFixed(2)})`;
+  C.beginPath(); C.ellipse(0, 1, 14, 7, 0, 0, 7); C.fill();
+  // Ring aus verschneiten Steinen
+  for (const [x, y, r] of [[-11, 2, 2.2], [-7, 6, 1.8], [7, 6, 2], [11, 2, 2.1], [0, 8, 1.7]]) {
+    C.fillStyle = "#8a95a0"; C.beginPath(); C.ellipse(x, y, r * 1.3, r, 0, 0, 7); C.fill();
+    C.fillStyle = "#eef6fc"; C.beginPath(); C.ellipse(x - 0.3, y - r * 0.5, r * 1.05, r * 0.5, 0, 0, 7); C.fill();
+  }
+  kristall(-4, 2, 15, 3, -2.5); kristall(4.5, 2.5, 12, 2.8, 2.2, "#d4f0ff", "#7ab9dc");
+  kristall(0, 4, 24, 3.8, 0.4, "#e8f9ff", "#8fd0ee");
+  kristall(-7.5, 5.5, 7, 2, -1.5); kristall(8, 6, 8, 2.2, 1.6);
+  if (ANIM) {   // Funkeln
+    const ph = (T / 1300) % 1, x = -2 + Math.sin(T / 2100) * 4, y = -10 - ph * 8;
+    C.fillStyle = `rgba(255,255,255,${(0.9 * (1 - ph)).toFixed(2)})`; C.beginPath(); C.arc(x, y, 0.9, 0, 7); C.fill();
+  }
+}
+
+// Felshöhle des Höhlenwichts: moosiger, dunkler Felsen mit Höhleneingang, Knochen davor, gelbe Augen
+function felshoehle() {
+  bodenSchatten(16, 7);
+  flaeche([[-15, 5], [-14, -4], [-9, -12], [-2, -17], [5, -15], [11, -9], [15, -2], [15, 5], [9, 8], [-8, 8]], "#6f675e");
+  flaeche([[-15, 5], [-14, -4], [-9, -12], [-2, -17], [-2, -4], [-6, 8], [-8, 8]], "#8c8378", null);
+  flaeche([[5, -15], [11, -9], [15, -2], [15, 5], [9, 8], [5, 3], [4, -7]], "#544d46", null);
+  // Moos und Schneereste oben
+  flaeche([[-10, -11], [-5, -14.5], [-2, -17], [3, -15.5], [0, -12.5], [-4, -12], [-7, -9.5]], "#6f8a4a", null);
+  flaeche([[3, -15.3], [6, -14.5], [9.5, -10.5], [7, -10], [5, -12]], "#e9f1f6", null);
+  // Eingang
+  const mx = -1.5, my = 7.5;
+  C.fillStyle = "#16120f";
+  C.beginPath(); C.moveTo(mx - 6.5, my); C.quadraticCurveTo(mx - 6.5, my - 11.5, mx + 0.5, my - 12); C.quadraticCurveTo(mx + 7, my - 11, mx + 6.5, my); C.closePath(); C.fill();
+  C.strokeStyle = "rgba(40,30,22,0.9)"; C.lineWidth = 1.1; C.stroke();
+  augen(mx + 0.5, my - 5.5, "#ffd34a", 2.4);
+  // Knochen und Schädel vor dem Eingang
+  C.strokeStyle = "#e9e1cc"; C.lineWidth = 1.1;
+  C.beginPath(); C.moveTo(mx - 9, my + 1); C.lineTo(mx - 5, my + 2.5); C.moveTo(mx + 6, my + 2.2); C.lineTo(mx + 9.5, my + 0.6); C.stroke();
+  kreis(mx + 9.8, my + 0.4, 0.8, "#e9e1cc"); kreis(mx - 9.3, my + 1, 0.8, "#e9e1cc");
+  kreis(mx - 6.5, my - 0.6, 1.6, "#ebe4d2"); kreis(mx - 7, my - 0.9, 0.4, "#2a2018"); kreis(mx - 6, my - 0.9, 0.4, "#2a2018");
+  kristall(11, 6, 6, 1.7, 1);
+}
+
 // ---------- unbekannter Typ ----------
 function huette() {
   schatten(5.5, 4.5);
   halle({ a: 5.5, b: 4.5, wh: 5, rh: 4.5, ov: 1.2, tu: 0, tw: 1.5, th: 4 });
 }
 
-const ZEICHNER = { langhaus, haus, holzfaeller, jaeger, hof, fischer, steinmetz, mine, lager, kriegerhalle, getreidefarm, wachturm, schmelze, schmiede };
+const ZEICHNER = { eishoehle, eishuette, eiszacke, felshoehle, langhaus, haus, holzfaeller, jaeger, hof, fischer, steinmetz, mine, lager, kriegerhalle, getreidefarm, wachturm, schmelze, schmiede };
 
 // ---------- Ausbau-Merkmale (gelten für alle Typen mit Steinplatte) ----------
 // Stufe 2 (bzw. bei Typen mit nur 2 Stufen der Vollausbau): niedrige Steinplatte, auf der das Gebäude steht.

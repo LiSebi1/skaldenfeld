@@ -3,7 +3,7 @@ import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte, gebietNachId } from "../src/logik/gebietskarte.js";
 import { neueWirtschaft, baue, takt } from "../src/logik/wirtschaft.js";
 import { armeeAnlegen, armeeTakt, befehl, einheitErzeugen, spielerEinheiten, tuerme, verteidiger, lebend } from "../src/logik/armee.js";
-import { kiAnlegen, kiTakt, kiInfo } from "../src/logik/ki.js";
+import { kiAnlegen, kiTakt, kiInfo, eishoehlen } from "../src/logik/ki.js";
 
 const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const M = lies("../src/daten/karten/espenhain_tal.json");
@@ -184,5 +184,63 @@ test("Rabenclan bebaut auch eroberte/besetzte Gebiete (nicht nur die Startliste)
     wahr(P.ki.bebaut[g.id].filter(Boolean).length >= Math.min(2, g.bauplaetze.length), g.id + ": " + P.ki.bebaut[g.id].filter(Boolean).length + " Gebäude");
   const plaetze = meine.reduce((n, g) => n + g.bauplaetze.length, 0), belegt = meine.reduce((n, g) => n + P.ki.bebaut[g.id].filter(Boolean).length, 0);
   wahr(belegt / plaetze >= 0.6, "Bauplätze belegt: " + belegt + "/" + plaetze);
+  // übernommene Lager: die Bauten der Frostwesen sind weg, dort steht nur noch, was der Rabenclan baut
+  const fremd = meine.flatMap((g) => P.ki.bebaut[g.id].filter((b) => b && (b.clan !== "raben" || b.lager)).map((b) => g.id + ":" + b.typ));
+  gleich(fremd, [], "Lager-Bauten in Raben-Gebieten");
+  wahr(["grauer_bruch", "kupferhang", "frostsenke", "eisgrat"].some((gid) => P.besitz[gid] === "gegner"), "Rabenclan hat ein Lager übernommen");
   wahr(lebend(P).filter((u) => u.clan === "raben" && u.typ === "gegner_krieger").length <= 16, "Heer bleibt im Rahmen (≤ 16): " + lebend(P).filter((u) => u.clan === "raben" && u.typ === "gegner_krieger").length);
+});
+
+// ---------- Lager der Gegner: Bauten der Frostwesen und des ruhenden Rabenclans ----------
+const lagerTypen = (z, gid) => z.ki.bebaut[gid].filter(Boolean).map((b) => b.typ);
+function aufBau(Kx, z) {
+  const belegt = new Set();
+  for (const g of Kx.gebiete) for (const l of [z.bebaut[g.id], z.ki.bebaut[g.id]]) (l || []).forEach((b, nr) => { if (b) belegt.add(g.bauplaetze[nr].y * Kx.breite + g.bauplaetze[nr].x); });
+  return lebend(z).filter((u) => u.seite === "gegner" && (belegt.has(Math.floor(u.y) * Kx.breite + Math.floor(u.x)) || (u.wache && belegt.has(Math.floor(u.wache.y) * Kx.breite + Math.floor(u.wache.x)))));
+}
+
+test("Lager der Gegner: Frostwesen haben Eishöhle/Eishütte/Eiszacke, Höhlenwicht eine Felshöhle; ruhender Rabenclan ein fertiges Dorf; kein Wächter steckt in einem Bau", () => {
+  const z = start();
+  wahr(lagerTypen(z, "frostsenke").includes("eishoehle") && lagerTypen(z, "eisgrat").includes("eishoehle"), "Eishöhlen in den Frostgebieten");
+  wahr(lagerTypen(z, "kupferhang").includes("felshoehle"), "Felshöhle beim Höhlenwicht: " + lagerTypen(z, "kupferhang"));
+  wahr(lagerTypen(z, "grauer_bruch").length >= 2 && !lagerTypen(z, "grauer_bruch").includes("eishoehle"), "Frost-Außenposten ohne Höhle: " + lagerTypen(z, "grauer_bruch"));
+  gleich(lagerTypen(z, "rabenfels"), ["langhaus"], "aktiver Rabenclan baut selbst");
+  for (const gid of ["weidegrund", "fjordkueste", "espenwald"]) gleich(lagerTypen(z, gid), [], gid + " ohne Lager");
+  gleich(aufBau(K, z).map((u) => u.typ + "@" + u.heim), [], "Wächter auf Bau-Feld");
+  // Mission 1: Rabenfels gesperrt – der Rabenclan ruht, sein Dorf steht trotzdem
+  const M1 = JSON.parse(JSON.stringify(M)); M1.gebiete.find((g) => g.id === "rabenfels").besitz = "gesperrt";
+  const K1 = erzeugeKarte(M1, T), z1 = neueWirtschaft(K1, M1, D);
+  armeeAnlegen(K1, z1, E, T); kiAnlegen(K1, z1, D, E, T, M1);
+  gleich(z1.ki.raben.aktiv, false);
+  wahr(lagerTypen(z1, "rabenfels").includes("langhaus") && lagerTypen(z1, "rabenfels").includes("kriegerhalle"), "Raben-Dorf: " + lagerTypen(z1, "rabenfels"));
+  wahr(z1.ki.bebaut.rabenfels.filter(Boolean).every((b) => b.clan === "raben" && !b.bau), "fertig, Rabenclan");
+  gleich(aufBau(K1, z1).length, 0, "Wächter auf Bau-Feld (Mission 1)");
+  // alter Spielstand ohne Lager-Bauten bekommt sie beim Laden
+  const alt = JSON.parse(JSON.stringify(z)); delete alt.ki.lagerBauten;
+  for (const gid of Object.keys(alt.ki.bebaut)) if (gid !== "rabenfels") alt.ki.bebaut[gid] = alt.ki.bebaut[gid].map(() => null);
+  kiAnlegen(K, alt, D, E, T, M);
+  wahr(lagerTypen(alt, "frostsenke").includes("eishoehle"), "nachgetragen");
+});
+
+test("Frost-Überfälle kommen aus der Eishöhle; Lager erobert → Bauten zerstört; ohne Eishöhle keine Überfälle mehr", () => {
+  const z = start();
+  const h = eishoehlen(K, z)[0];
+  z.ki.frost.naechste = 61;
+  const log = lauf(z, 3);
+  const w = log.find((e) => e.art === "frostWarnung");
+  wahr(w && Math.hypot(w.von.x - h.p.x - 0.5, w.von.y - h.p.y - 0.5) < 3, "Sammelpunkt vor der Eishöhle in " + h.gid);
+  // Grauer Bruch erobern: Wächter besiegen und halten → die Frost-Bauten dort sind weg, die Plätze frei
+  const j = lebend(z).find((u) => u.typ === "jarl");
+  for (let i = 0; i < 9; i++) einheitErzeugen(z, E, "krieger", { x: j.x, y: j.y });
+  befehl(K, z, E, T, spielerEinheiten(z).map((u) => u.id), { art: "gebiet", gid: "grauer_bruch" });
+  for (let t = 0; t < 200 && z.besitz.grauer_bruch !== "spieler"; t += 0.1) { armeeTakt(K, z, D, E, T, 0.1); kiTakt(K, z, D, E, T, 0.1); }
+  gleich(z.besitz.grauer_bruch, "spieler");
+  gleich(lagerTypen(z, "grauer_bruch"), [], "Frost-Bauten zerstört");
+  // alle Frostgebiete mit Eishöhle gehören dir → kein Überfall mehr, einmal Meldung
+  z.besitz.frostsenke = "spieler"; z.besitz.eisgrat = "spieler";
+  gleich(eishoehlen(K, z).length, 0);
+  z.ki.frost.zug = null; z.ki.frost.gewarnt = false; z.ki.frost.plan = null; z.ki.frost.naechste = 0.5;
+  const log2 = lauf(z, 700);
+  gleich(log2.filter((e) => e.art === "frostAngriff" || e.art === "frostWarnung").length, 0, "keine Überfälle");
+  gleich(log2.filter((e) => e.art === "frostOhneHoehle").length, 1, "eine Meldung");
 });

@@ -818,7 +818,7 @@ export class GebietskarteAnsicht {
         if (cx < wx0 - 60 || cx > wx1 + 60 || cy < wy0 - 40 || cy > wy1 + 110) continue;
         let geb = this.zustand.bebaut[g.id]?.[p.nr] || null;
         const kb = !geb && ki ? ki.bebaut?.[g.id]?.[p.nr] : null;
-        if (kb) geb = { ...kb, clan: "raben", bau: kb.bau ? { rest: kb.bau.rest, dauer: kb.bau.dauer, ziel: kb.stufe } : null };
+        if (kb) geb = { ...kb, clan: kb.clan || "raben", bau: kb.bau ? { rest: kb.bau.rest, dauer: kb.bau.dauer, ziel: kb.stufe } : null };
         sichtbar.push({ g, p, cx, cy, geb });
       }
     }
@@ -1383,7 +1383,7 @@ export class GebietskarteAnsicht {
     if (g.bau || abr) this._hatBau = true;
     if (anim && (aktiv || g.bau || abr)) this._hatAnim = true;
     try {
-      if (grafikFn) grafikFn(ctx, g.typ, stufe, e.cx, e.cy, g.clan === "raben" ? { bau, t, aktiv, anim, clan: "raben", schuss } : { bau, t, aktiv, anim, schuss });
+      if (grafikFn) grafikFn(ctx, g.typ, stufe, e.cx, e.cy, g.clan ? { bau, t, aktiv, anim, clan: g.clan, schuss } : { bau, t, aktiv, anim, schuss });
       else einfachesHaus(ctx, g.typ, stufe, e.cx, e.cy);
     } catch (_) { einfachesHaus(ctx, g.typ, stufe, e.cx, e.cy); }
     if (g.bau || abr) {   // Fortschrittsring über der Baustelle (beim Abriss rötlich)
