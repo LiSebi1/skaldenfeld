@@ -11,7 +11,7 @@ import {
   neueKamera, anpassen, zoomUm, verschiebe, zentriereAuf, schirmZuWelt, weltZuSchirm,
   detailStufe, naehe, begrenze, kameraAufRahmen, ZOOM_BASIS_MIN,
 } from "../logik/zoomkamera.js";
-import { kannBesetzen } from "../logik/wirtschaft.js";
+import { kannBesetzen, nutzbareRohstoffe } from "../logik/wirtschaft.js";
 import { dynamischeBaumSchluessel } from "../logik/bewohner.js";
 import { zeichneEinheit, zeichneLebensbalken, einheitHoehe, zeichneAuswahlring, zeichneBefehlsmarker, zeichneTreffer, zeichneSchaden, zeichneFahne, zeichneWarnpfeil, zeichnePluendern } from "./einheitengrafik.js";
 import { istTurm } from "../logik/armee.js";
@@ -131,6 +131,8 @@ export class GebietskarteAnsicht {
     const k = this.karte;
     this.sicht = k.gebiete.map((g) => sichtbarkeit(k, zustand, g.id));
     this.besitzDe = k.gebiete.map((g) => zustand.besitz[g.id]);
+    // in dieser Mission gewinnbare Rohstoffe (Erz-Felsen ohne nutzbares Erz werden als gewöhnliche Felsen gezeichnet)
+    this._nutzbar = this.daten ? nutzbareRohstoffe(zustand, this.daten) : null;
     // Prägung je Gebiet nach seinem Herrn: "frost" (Lager der Frostwesen → verschneit, weiß), "raben" (Rabenclan →
     // rot verbranntes Land, kahle Bäume), sonst null. Erobert jemand das Gebiet, ändert sich die Prägung mit.
     this.praegung = k.gebiete.map((g) => {
@@ -549,6 +551,7 @@ export class GebietskarteAnsicht {
       return;
     }
     if (pr === "frost") bn = "schnee";   // Felsen/Tannen kalt
+    if (d.art === "erz" && this._nutzbar && !this._nutzbar.has(d.erz + "erz")) d = { ...d, art: "felsen" };   // Erz hier (noch) nicht abbaubar
     const s = (0.85 + r * 0.3) * skala;
     g.save(); g.translate(cx, cy); g.scale(s, s);
     const schatten = (rx) => { g.fillStyle = "rgba(0,0,0,0.25)"; g.beginPath(); g.ellipse(1, 1, rx, rx * 0.42, 0, 0, 7); g.fill(); };
@@ -1001,8 +1004,16 @@ export class GebietskarteAnsicht {
 
   _sammleBrocken(items, innen, nebel, zoom, detail) {
     const liste = this._brockenListe();
+    // Rohstoff in dieser Mission nicht abbaubar (z. B. Stein/Erz in Mission 1): ein gewöhnlicher Felsen, ohne Zahl und Erzpunkte
+    const nutzbar = this.daten && this.zustand ? nutzbareRohstoffe(this.zustand, this.daten) : null;
     for (const e of liste) {
       const b = e.b;
+      if (nutzbar && !nutzbar.has(b.rohstoff)) {
+        if (!innen(e.cx, e.cy) || this.sicht[e.gi] === "nebel") continue;
+        e.fels ||= { x: b.x, y: b.y, art: "felsen" };
+        items.push({ y: e.cy, x: e.cx, a: 5, e, sk: 1, hoch: 14 * e.s0, mx: e.cx, my: e.cy, d: e.fels });
+        continue;
+      }
       if (!(b.rest > 0) || !innen(e.cx, e.cy) || this.sicht[e.gi] === "nebel") continue;
       const sk = 0.35 + 0.65 * Math.sqrt(Math.max(0, Math.min(1, b.rest / Math.max(1e-9, b.max))));
       const hoch = (b.art === "erz" ? 13 : 12 + 2) * e.s0 * sk;
@@ -1041,7 +1052,7 @@ export class GebietskarteAnsicht {
       case 5: {
         const e = it.e, durch = this._verdecktFigur(e.cx, e.cy, 9 * e.s0 * it.sk + 2, it.hoch);
         if (durch) ctx.globalAlpha = 0.4;
-        this._deko(ctx, e.d, e.bn, this.karte.saat, it.sk);
+        this._deko(ctx, it.d || e.d, e.bn, this.karte.saat, it.sk);
         if (durch) ctx.globalAlpha = 1;
         break;
       }
@@ -1521,7 +1532,8 @@ export class GebietskarteAnsicht {
         const bel = (this.zustand.ki.bebaut?.[g.id] || []).filter((b) => b != null).length;
         zeile2 = `Bauplätze ${bel}/${gesamt}`;
       }
-      const rIcons = Object.keys(g.ressourcen || {}).filter((id) => resDef[id]);
+      const nutzbar = this.daten ? nutzbareRohstoffe(this.zustand, this.daten) : null;
+      const rIcons = Object.keys(g.ressourcen || {}).filter((id) => resDef[id] && (!nutzbar || nutzbar.has(id)));
       const bez = (id) => (this.zustand.vorrat?.[g.id]?.[id] ?? 1) > 0;
       ctx.font = `800 ${fs}px Nunito, sans-serif`;
       const w1 = ctx.measureText(kopf).width;

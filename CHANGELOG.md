@@ -4,6 +4,20 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.3 — 12.12.2026
+Was es in einer Mission nicht zu holen gibt, ist dort auch nicht zu sehen – Mission 1 ohne Stein, Kupfer, Zinn.
+
+### Hinzugefügt
+- Regel „nutzbare Rohstoffe“: Holz, Nahrung, Silber immer; sonst nur, was ein freigeschaltetes Gebäude abbaut oder herstellt (Mission 1: zusätzlich Fisch; ab Mission 2 Stein und Erze, Bronze; ab Mission 4 Eisen). Was schon im Lager liegt, bleibt sichtbar.
+- Ausgeblendet, wenn nicht nutzbar: Rohstoff in der Leiste oben (Mission 1: kein Stein), Zahlen an den Stein-/Erzbrocken (sie sind dann gewöhnliche Felsen), farbige Erzpunkte an den Erzfelsen, Rohstoffe und Erz-/Stein-Bonus im Gebietsfenster, Rohstoff-Symbole auf den Gebietsschildern. Felsen als Landschaft bleiben.
+
+### Bugs
+- keine
+
+### Getestet
+- Alle 197 Tests grün (`node tests/lauf.js`), neu: „Nutzbare Rohstoffe …“ je Mission.
+- Browser (Playwright): Mission 1 vs. freies Spiel auf Desktop Chromium und iPhone 13 (WebKit) – Leiste ohne Stein, Brocken ohne Zahl, Erzfelsen ohne Erzpunkte, Kupferhang „Ressourcen: keine“; freies Spiel unverändert; keine Seitenfehler.
+
 ## 0.7.2 — 12.12.2026
 Der Steinbruch kommt erst mit Mission 2 – in Mission 1 gibt es nichts, wofür man Stein braucht.
 

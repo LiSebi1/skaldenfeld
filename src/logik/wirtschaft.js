@@ -24,6 +24,22 @@ export function maxStufe(z, D, typ) {
   return d ? Math.min(d.stufen.length, z.freigeschaltet[typ] || 0) : 0;
 }
 const runde = (x) => Math.round(x * 100) / 100;
+// Welche Rohstoffe kann man mit dem, was freigeschaltet ist, überhaupt gewinnen? Holz, Nahrung, Silber immer;
+// sonst nur, was ein freigeschaltetes Gebäude abbaut oder herstellt (Steinbruch → Stein, Mine → Erze, Fischer → Fisch,
+// Schmelze → Barren). Was nicht nutzbar ist, zeigt die Oberfläche in einer Mission gar nicht erst an.
+export function nutzbareRohstoffe(z, D) {
+  const s = new Set(["holz", "nahrung", "silber"]);
+  for (const [typ, d] of Object.entries(D.gebaeude || {})) {
+    const max = maxStufe(z, D, typ);
+    if (max < 1) continue;
+    for (const id of d.rohstoff || []) s.add(id);
+    if (d.ertrag_umgebung) s.add(d.ertrag_umgebung);
+    if (d.umgebung?.art === "wasser") s.add("fisch");
+    for (let i = 0; i < max; i++) for (const w of d.stufen[i]?.stellt_her || []) s.add(w);
+  }
+  for (const [id, n] of Object.entries(z.lager || {})) if (n >= 1) s.add(id);   // was schon im Lager liegt, bleibt sichtbar
+  return s;
+}
 
 export function alleGebaeude(z) {
   const out = [];

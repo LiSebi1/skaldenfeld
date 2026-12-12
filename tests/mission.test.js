@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte, gebietNachId } from "../src/logik/gebietskarte.js";
-import { neueWirtschaft, takt, winterFaktor } from "../src/logik/wirtschaft.js";
+import { neueWirtschaft, takt, winterFaktor, nutzbareRohstoffe } from "../src/logik/wirtschaft.js";
 import { armeeAnlegen, armeeTakt, einheitErzeugen, faehigkeitNutzen, faehigkeitRestS, lebend } from "../src/logik/armee.js";
 import { kiAnlegen } from "../src/logik/ki.js";
 import * as MI from "../src/logik/mission.js";
@@ -177,4 +177,15 @@ test("Steinbruch erst ab Mission 2 (in Mission 1 kostet nichts Stein)", () => {
   gleich(frei1.steinmetz || 0, 0, "kein Steinbruch in Mission 1");
   for (const [typ, st] of Object.entries(frei1)) for (let s = 0; s < st; s++) wahr(!(D.gebaeude[typ].stufen[s].kosten.stein > 0), typ + " Stufe " + (s + 1) + " kostet in Mission 1 Stein");
   wahr((MI.freigeschaltetFuer(K, "m2_kupferhang").steinmetz || 0) >= 1, "ab Mission 2 da");
+});
+
+test("Nutzbare Rohstoffe: Mission 1 nur Holz/Nahrung/Silber/Fisch, ab Mission 2 Stein und Erze, Mission 4 Eisen", () => {
+  const n = (id) => { const { z } = missionStart(id); return nutzbareRohstoffe(z, D); };
+  const m1 = n("m1_ankunft");
+  gleich([...m1].sort(), ["fisch", "holz", "nahrung", "silber"]);
+  const m2 = n("m2_kupferhang");
+  for (const id of ["stein", "kupfererz", "zinnerz", "bronze"]) wahr(m2.has(id), "Mission 2: " + id);
+  wahr(n("m4_frostpass").has("eisen"), "Mission 4: Eisen");
+  const { z } = missionStart("m1_ankunft"); z.lager.stein = 5;
+  wahr(nutzbareRohstoffe(z, D).has("stein"), "was schon im Lager liegt, bleibt sichtbar");
 });

@@ -206,7 +206,9 @@ async function start() {
   function leiste() {
     const z = zustand, bil = W.bilanzProMinute(karte, z, D), kap = W.lagerKapazitaet(z, D);
     const belegt = W.arbeiterBelegt(z), frei = W.freieSiedler(z), wohn = W.wohnplaetze(z, D);
-    const ids = ["holz", "stein", "nahrung", "silber"];
+    // nur Rohstoffe, die man in dieser Mission gewinnen kann (Mission 1: kein Stein, keine Erze)
+    const nutzbar = W.nutzbareRohstoffe(z, D);
+    const ids = ["holz", "stein", "nahrung", "silber"].filter((id) => nutzbar.has(id));
     for (const id of Object.keys(z.lager)) if (!ids.includes(id) && (z.lager[id] || 0) >= 1) ids.push(id);
     const kaempfer = W.kaempfer(z);
     const sig = JSON.stringify([ids.map((id) => [Math.floor(z.lager[id] || 0), bil[id] || 0, W.lagerVoll(z, D, id)]), kap, belegt, z.siedler, wohn, !!z.hunger, kaempfer]);
@@ -360,12 +362,17 @@ async function start() {
       }
     }
     if (eigen) teile.push(abschnitt(el("span", { style: frei === 0 && gesamt ? "color:#ff7a66" : "" }, "Bauplätze " + (gesamt - frei) + "/" + gesamt + " belegt" + (frei === 0 && gesamt ? " · voll" : "")), el("div", { class: "liste" }, g.bauplaetze.map((p) => platzKachel(g, p)))));
-    const rs = Object.entries(g.ressourcen);
+    // Rohstoffe, die man in dieser Mission nicht gewinnen kann, und Boni dazu werden nicht gezeigt
+    const nutzbar = W.nutzbareRohstoffe(zustand, D);
+    const rs = Object.entries(g.ressourcen).filter(([id]) => nutzbar.has(id));
+    const bonusRoh = Object.keys(g.bonus || {}).filter((k) => k !== "text" && k !== "ruhm");
+    const bonusZeigen = !!g.bonus?.text && (bonusRoh.length ? bonusRoh.some((k) => nutzbar.has(k))
+      : !/erz|stein|eisen|kupfer|zinn|bronze/i.test(g.bonus.text) || Object.keys(g.ressourcen).some((id) => nutzbar.has(id) && /erz|stein/.test(id)));
     teile.push(abschnitt(eigen ? "Vorrat im Gebiet" : "Ressourcen", rs.length
       ? rs.map(([id, n]) => el("div", { class: "zeile" }, el("span", {}, res(id).icon + " " + res(id).name),
         eigen ? dyn("b", {}, zahl(Math.floor(zustand.vorrat[g.id]?.[id] ?? n))) : el("b", {}, zahl(n))))
       : el("span", { class: "dim" }, "keine")));
-    if (g.bonus?.text) teile.push(abschnitt("Bonus", el("span", {}, g.bonus.text)));
+    if (bonusZeigen) teile.push(abschnitt("Bonus", el("span", {}, g.bonus.text)));
     if (!eigen) teile.push(abschnitt("Bauplätze", el("div", { class: "zeile" }, el("span", {}, "frei / gesamt"), el("b", {}, frei + " / " + gesamt))));
     teile.push(el("button", { class: "knopf sek", type: "button", onclick: () => ansicht.hinzoomen(g.id) }, "🔍 Hinzoomen"));
     return [kopf(g.themaDef.icon, g.name, g.themaDef.name + (rabe ? " · 🏴 Rabenclan" : "")), el("div", { class: "inhalt" }, teile)];
