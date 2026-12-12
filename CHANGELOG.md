@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.17 — 12.12.2026
+Schönere Erzbrocken auf der Karte.
+
+### Hinzugefügt
+- Neue Erzbrocken (eigene Datei `src/darstellung/erzgrafik.js`): Kupfer mit grünem Malachit und kupferroten Nuggets, Zinn mit silbrigen Kristallen, Eisen rostrot mit schwarz-metallischen Einschlüssen, Gluterz mit glühenden Rissen und leichtem Schein. Fels mit heller Oberseite und Schattenseite; jeder Brocken etwas anders (Form, gespiegelt, manchmal ein kleiner zweiter Brocken). Im Frost mit Schnee obendrauf, auf Raben-Land rußig.
+
+### Bugs
+- keine
+
+### Getestet
+- Alle 226 Tests grün (`node tests/lauf.js`).
+- Vorschau alt/neu aller vier Erzarten (Abwandlungen, Schnee, Raben-Land, klein ×1,5) angesehen.
+- Im Spiel (Mission 3, Kupferhang/Eisgrat): Desktop Chromium und iPad (WebKit) angesehen, keine Seitenfehler. Bildzeit Desktop 14,3 statt 13,3 ms (≈ +1 ms), iPad-WebKit kein messbarer Unterschied.
+- Zeichnung von einem Hilfs-Agenten (Sonnet) erstellt, von mir geprüft; Auslagerung und Anbindung selbst.
+
 ## 0.7.16 — 12.12.2026
 Neue Grenz-Regel für Gegner, Frost greift auch den Rabenclan an, Ton startet zuverlässiger.
 

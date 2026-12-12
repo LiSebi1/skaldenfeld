@@ -135,7 +135,7 @@ src/
     installieren.js  „Als App“-Einladung
     ton.js           Ton & Musik (Web Audio): Busse, Musik, Umgebung, 🔊-Knopf; startet beim ersten Antippen
     tonstimmen.js    die einzelnen Klänge – alle im Code erzeugt, keine Audiodateien
-    gebaeudegrafik.js / einheitengrafik.js / figurengrafik.js   Zeichnungen
+    gebaeudegrafik.js / einheitengrafik.js / figurengrafik.js / erzgrafik.js   Zeichnungen
   daten/         JSON
     kampagne.json    Missionen, Ziele, Freischaltungen, Story, Filme, Ruhm, Fähigkeiten
     karten/          Missionskarten (espenhain_tal, frostpass, gluttal)

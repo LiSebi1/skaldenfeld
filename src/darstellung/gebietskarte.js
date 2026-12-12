@@ -15,6 +15,7 @@ import { kannBesetzen, nutzbareRohstoffe, ausruestungsStufe } from "../logik/wir
 import { dynamischeBaumSchluessel } from "../logik/bewohner.js";
 import { zeichneEinheit, zeichneLebensbalken, einheitHoehe, zeichneAuswahlring, zeichneBefehlsmarker, zeichneTreffer, zeichneSchaden, zeichneFahne, zeichneWarnpfeil, zeichnePluendern, zeichneAusruestungsZeichen } from "./einheitengrafik.js";
 import { istTurm } from "../logik/armee.js";
+import { zeichneErzBrocken } from "./erzgrafik.js";
 import { zeichneSiedler, zeichneTier, zeichneFeuer, zeichneBaum, zeichnePfeil, zeichneZzz, zeichneStatusBlase, zeichnePlatzAbzeichen, baumVariante } from "./figurengrafik.js";
 
 const CH = 8;                         // Kacheln je Chunk-Kante
@@ -598,13 +599,9 @@ export class GebietskarteAnsicht {
         if (r2 > 0.4) st(7, 2, 4.5, 6, kalt ? "#7f8c98" : pr === "raben" ? "#54483f" : "#69645d", kalt ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.18)");
         break;
       }
-      case "erz": {
+      case "erz": {   // Zeichnung in erzgrafik.js
         schatten(8);
-        g.fillStyle = "#5f5a55"; g.beginPath(); g.moveTo(-8, 0); g.lineTo(-6, -9); g.lineTo(0, -13); g.lineTo(7, -8); g.lineTo(8, 0); g.closePath(); g.fill();
-        g.fillStyle = "rgba(255,255,255,0.14)"; g.beginPath(); g.moveTo(-6, -9); g.lineTo(0, -13); g.lineTo(7, -8); g.lineTo(0, -6); g.closePath(); g.fill();
-        const F = ERZ_FARBE[d.erz] || "#d98a4e";
-        kreis(-3, -7, 1.9, F); kreis(2, -9, 1.6, F); kreis(3, -4, 1.7, F); kreis(-1, -3, 1.2, F);
-        if (d.erz === "glut") { kreis(0, -7, 8, "rgba(255,120,40,0.18)"); }
+        zeichneErzBrocken(g, { erz: d.erz, v: r, v2: r2, kalt: bn === "schnee", raben: pr === "raben" });
         break;
       }
       case "schilf": {

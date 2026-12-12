@@ -21,6 +21,7 @@ oder Ton hier mit Quelle und Lizenz eintragen.
 | Einheiten (Jarl, Krieger, Bogenschützen, Rabenclan, Frostkriecher, Höhlenwicht, Fjordbestie) | **selbst erstellt** – `src/darstellung/einheitengrafik.js` | eigen |
 | Filme vor den Missionen (Zwischensequenzen) | **selbst erstellt** – Canvas-Animation `src/darstellung/film.js` | eigen |
 | Logo und App-Symbole | **selbst erstellt** – `icons/logo.svg`, `icons/logo-maskierbar.svg`, daraus erzeugte PNGs | eigen |
+| Erzbrocken auf der Karte (Kupfer, Zinn, Eisen, Gluterz) | **selbst erstellt** – `src/darstellung/erzgrafik.js` | eigen |
 | Rohstoff-Symbole Kupfererz, Zinnerz, Eisenerz, Gluterz, Bronze, Eisen | **selbst erstellt** – SVG `icons/rohstoffe/*.svg` | eigen |
 | Emoji in der Oberfläche (übrige Rohstoffe, Knöpfe, Meldungen) | System-/Browser-Emoji | vom Betriebssystem gestellt – Platzhalter, Darstellung je Gerät verschieden |
 
