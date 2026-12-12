@@ -60,7 +60,7 @@ function einfachesHaus(ctx, typ, stufe, cx, cy) {
   ctx.fillStyle = "#6b4a2a"; ctx.fillRect(cx - 8, cy - h, 16, h);
   ctx.fillStyle = "#a8432e"; ctx.beginPath(); ctx.moveTo(cx - 11, cy - h); ctx.lineTo(cx, cy - h - 9); ctx.lineTo(cx + 11, cy - h); ctx.closePath(); ctx.fill();
 }
-
+
 // Tablet-Startansicht: so viel Karte (Breite × Höhe in Karteneinheiten) ist zu sehen
 const TABLET_SICHT = [470, 350];
 export class GebietskarteAnsicht {
@@ -891,7 +891,7 @@ export class GebietskarteAnsicht {
     }
     if (lebt.leben && this._laeuft) this._hatAnim = true;
     this._zeichneEffekte(ctx, performance.now());
-    if (arm.fx || (this._laeuft && (arm.leben || arm.ring))) this._hatAnim = true;   // Effekte laufen immer zu Ende
+    if (arm.fx || (this._laeuft && (arm.leben || arm.ring || arm.heilt))) this._hatAnim = true;   // Effekte laufen immer zu Ende
     // Selten neu zeichnen, wenn sonst nichts animiert: Lebensbalken (Heilung) und wachsende Felder
     if ((arm.verletzt || felder) && this._laeuft && !this._hatAnim && !this._tm) {
       this._tm = setTimeout(() => { this._tm = 0; if (!this._tot) this.zeichneNeu(); }, arm.verletzt ? 500 : 1500);
@@ -1053,7 +1053,7 @@ export class GebietskarteAnsicht {
         if (u.rolle === "landwehr") this._landwehr(ctx, it.mx, it.my, u, ta, gt);
         else zeichneEinheit(ctx, it.mx, it.my, { typ: u.typ, pose: u.pose, blick: u.blick, t: ta, getroffen: gt, seite: u.seite, ausruestung: this.armee.ausruestung || 0 });
         this._dekoVorFigur(ctx, u.x, u.y, it.mx, it.my);
-        zeichneLebensbalken(ctx, it.mx, it.my, max ? u.lp / max : 1, { typ: u.typ, seite: u.seite, immer: sel });
+        zeichneLebensbalken(ctx, it.mx, it.my, max ? u.lp / max : 1, { typ: u.typ, seite: u.seite, immer: sel, heilt: this._heilt(u), t: this._echtT });
         break;
       }
       case 9: {   // Lebensbalken über einem Wachturm
@@ -1134,6 +1134,8 @@ export class GebietskarteAnsicht {
     ctx.restore();
   }
 
+  _heilt(u) { return !!(u.heiltBis && this.armee && u.heiltBis > this.armee.zeit); }   // Logik setzt heiltBis, solange wirklich Lebenspunkte dazukommen
+
   _sammleArmee(items, wx0, wx1, wy0, wy1, zoom, t) {
     const res = { leben: false, fx: false, ring: false, verletzt: false };
     this._punkte = [];
@@ -1167,6 +1169,7 @@ export class GebietskarteAnsicht {
         if (u.pose !== "stehen") res.leben = true;
         if (sel) res.ring = true;
         if (max && u.lp < max) res.verletzt = true;
+        if (max && u.lp < max && this._heilt(u)) res.heilt = true;
       }
       if (detail) for (const [gid, l] of lager) {
         const gi = K.index.get(gid);

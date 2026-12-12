@@ -394,6 +394,7 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
       } else { u.pose = "stehen"; u.pfad = []; }
     }
     // Jarl-Heilung: wirkt auch im Kampf, über die Dauer verteilt
+    const lp0 = u.lp;
     if (u.heilen && u.heilen.bis > a.zeit) u.lp = Math.min(d.lp, u.lp + u.heilen.rate * s);
     // Heilen außerhalb des Kampfes
     if (a.zeit - u.imKampf > R.kampfpause_s) {
@@ -402,6 +403,7 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
       const rate = u.seite === "spieler" ? (eigen ? R.heilen_eigen_s : 0) : (u.wache && dist(u, lagerMitte(u)) <= R.leine ? R.heilen_wache_s : 0);
       if (rate) u.lp = Math.min(d.lp, u.lp + rate * s);
     }
+    if (u.lp > lp0 && u.seite === "spieler") u.heiltBis = a.zeit + 0.7;   // nur Anzeige: „+“ über dem Lebensbalken
   }
 
   // Einheiten nicht übereinander (sanft auseinanderschieben, nur auf begehbaren Boden)

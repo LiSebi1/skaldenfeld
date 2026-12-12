@@ -4,6 +4,24 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.1 — 12.12.2026
+Mehr Leben am Hof: Ziegen und Schweine am Viehhof, Sense auf der Getreidefarm, Schere zwickt; Heilung sichtbar.
+
+### Hinzugefügt
+- Viehhof: neu **Ziegen** (werden wie Kühe gemolken, Milch zum Hof) und **Schweine** (werden ab und zu in den Stall geführt und geschlachtet → Fleisch). Geschlachtet werden nur noch Schweine. Herde Stufe 1: 2 Kühe, 2 Schafe, 1 Ziege, 1 Schwein; je Stufe von jeder Art eines mehr.
+- Ziege (Hörner, Kinnbart, 3 Fellfarben) und Schwein (rosa, Rüssel, Ringelschwanz, 3 Varianten) im Code gezeichnet – grasen, laufen, stehen.
+- Getreidefarm: Bauern mähen mit der **Sense** (flache Schwünge über den Boden) statt mit der Hacke und tragen danach eine **Garbe** auf dem Rücken zum Hof.
+- Schafe scheren: eigene Haltung – die Hände bleiben am Schaf, die **Schere zwickt** auf und zu (vorher wurde wie mit der Hacke zugeschlagen).
+- Heilung: Heilt eine deiner Einheiten (Rast außerhalb des Kampfes oder Jarl-Fähigkeit), pulsiert ein grünes **„+“** über ihrem Lebensbalken.
+
+### Bugs
+- Schere: Beim Scheren wurde mit der Schere „hingehauen“.
+
+### Getestet
+- Alle 195 Tests grün (`node tests/lauf.js`): Viehhof-Test prüft jetzt Kuh **und** Ziege gemolken, Scheren in eigener Haltung, niemand haut zu, nur Schweine geschlachtet; Herdengrößen angepasst; neuer Test „Heilanzeige“.
+- Browser (Playwright): Desktop Chromium und iPhone 13 (WebKit) – melken (Kuh/Ziege), scheren, Schwein zum Stall, mähen, Garbe/Milch/Wolle tragen beobachtet; Einzelbilder Sense/Garbe/Mähen/Schere angesehen; Heil-„+“ über dem Jarl (Chromium + WebKit); keine Seitenfehler.
+- Teilweise mit Hilfs-Agenten (Sonnet) erstellt (Ziege/Schwein-Grafik, Heil-„+“), von mir geprüft.
+
 ## 0.7.0 — 12.12.2026
 Konto: Mit deinem Konto spielst du auf Handy, Tablet und PC genau dort weiter, wo du aufgehört hast.
 

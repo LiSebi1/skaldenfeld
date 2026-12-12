@@ -36,19 +36,20 @@ export const WILD = [
   { art: "wildschwein", anteil: 0.2, tempo: 1.2 },
   { art: "hirsch", anteil: 0.15, tempo: 1.6 },
 ];
-// Zahme Tiere am Viehhof (reine Anzeige): Kühe und Schafe grasen auf der Weide ums Gebäude.
-// Stufe 1: 2 Kühe + 2 Schafe, je weitere Stufe eine Kuh und ein Schaf mehr. Sie werden nie gejagt und laufen nicht weg.
+// Zahme Tiere am Viehhof (reine Anzeige): Kühe, Schafe, Ziegen und Schweine grasen auf der Weide ums Gebäude.
+// Stufe 1: 2 Kühe + 2 Schafe + 1 Ziege + 1 Schwein, je weitere Stufe von jeder Art eines mehr.
+// Kühe und Ziegen werden gemolken, Schafe geschoren, Schweine ab und zu geschlachtet. Nie gejagt, laufen nicht weg.
 export const VIEH = {
-  kuehe: 2, schafe: 2, jeStufe: 1,
+  kuehe: 2, schafe: 2, ziegen: 1, schweine: 1, jeStufe: 1,
   rMin: 1.8, rMax: 3.8,                      // Weide: Abstand zur Hofmitte (Kacheln)
-  kuh: { tempo: 0.45 }, schaf: { tempo: 0.6 },
+  kuh: { tempo: 0.45 }, schaf: { tempo: 0.6 }, ziege: { tempo: 0.7 }, schwein: { tempo: 0.5 },
 };
 export const ZEIT = {
   hacken: 4, fallen: 0.9, stumpf: 25, wachsen: 35, spriessen: 3,
   schuss: 1.2, pfeil: 0.45, aufheben: 0.8, rehNeu: 6, ablegen: 0.8, ruhen: 2,
   steinHacken: 5, angeln: 6, feld: 4, sync: 0.5,
 };
-const WERKZEUG = { holzfaeller: "axt", jaeger: "bogen", steinmetz: "spitzhacke", mine: "spitzhacke", hof: "hacke", getreidefarm: "hacke", fischer: "angel", schmiede: "hammer" };
+const WERKZEUG = { holzfaeller: "axt", jaeger: "bogen", steinmetz: "spitzhacke", mine: "spitzhacke", hof: "sense", getreidefarm: "sense", fischer: "angel", schmiede: "hammer" };
 const LAST = { holzfaeller: "holz", jaeger: "fleisch", steinmetz: "stein", mine: "erz", fischer: "fisch" };
 const WOHNEN = new Set(["langhaus", "haus"]);
 export const RABEN_MAX = 30;        // höchstens so viele Raben-Figuren (Leistung, z. B. iPhone)
@@ -381,13 +382,13 @@ function viehAbgleichen(W, karte, geb) {
   for (const b of geb) {
     if (b.g.typ !== "hof" || b.g.abriss || !(W.clan ? !b.g.bau : b.g.stufe >= 1)) continue;
     const st = Math.max(1, b.g.stufe || 1), mehr = (st - 1) * VIEH.jeStufe;
-    weide.set(b.key, { p: b.p, kuehe: VIEH.kuehe + mehr, schafe: VIEH.schafe + mehr });
+    weide.set(b.key, { p: b.p, kuehe: VIEH.kuehe + mehr, schafe: VIEH.schafe + mehr, ziegen: VIEH.ziegen + mehr, schweine: VIEH.schweine + mehr });
   }
   if (!weide.size && !W.vieh.length) return;
   W.vieh = W.vieh.filter((v) => weide.has(v.heim) && istEigen(W, karte, v.x, v.y));
   for (const [key, w] of weide) {
     const cx = w.p.x + 0.5, cy = w.p.y + 0.5;
-    for (const [art, soll] of [["kuh", w.kuehe], ["schaf", w.schafe]]) {
+    for (const [art, soll] of [["kuh", w.kuehe], ["schaf", w.schafe], ["ziege", w.ziegen], ["schwein", w.schweine]]) {
       let n = W.vieh.filter((v) => v.heim === key && v.art === art).length;
       while (n > soll) { const i = W.vieh.map((v) => v.heim === key && v.art === art).lastIndexOf(true); W.vieh.splice(i, 1); n--; }
       while (n < soll && !(W._viehPause?.[key] > 0)) {
@@ -559,9 +560,10 @@ function figurTakt(W, karte, z, D, f, s) {
     case "fischer": return sammler(W, karte, f, ort, (x, y) => BODEN[karte.boden[y * karte.breite + x]] === "wasser", "angeln", ZEIT.angeln);
     case "hof": if (viehArbeit(W, karte, f, ort)) return; // sonst (noch kein Vieh): Feldarbeit wie die Getreidefarm
     // falls through
-    case "getreidefarm": {
+    case "getreidefarm": {   // mit der Sense mähen, dann die Garbe zum Hof tragen
+      f.werkzeug = "sense";
       const k = zufallsKachel(W, karte, ort.p.x + 0.5, ort.p.y + 0.5, 1, 2.2) || ort.tuer;
-      return geheZu(W, karte, f, k, () => warte(f, ZEIT.feld, "arbeiten"));
+      return geheZu(W, karte, f, k, () => { warte(f, ZEIT.feld, "maehen"); f.dann = () => zurueckUndAblegen(W, karte, f, ort, "getreide"); });
     }
     default: return amOrt(W, karte, f, ort.tuer, () => warte(f, 4, "arbeiten", ort.p));
   }
@@ -590,12 +592,15 @@ function viehArbeit(W, karte, f, ort) {
   const herde = W.vieh.filter((v) => v.heim === f.job.key && !v.folgt);
   if (!herde.length) return false;
   f._viehN = (f._viehN || 0) + 1;
-  // höchstens eine Schlachtung je Hof, bis der Nachwuchs da ist (die Herde hat immer ihre Größe oder 1 Tier weniger)
-  const schlachten = f._viehN % 7 === 0 && herde.length >= 3 && !(W._viehPause?.[f.job.key] > 0);
   const frei = herde.filter((v) => !v.reserviert || v.reserviert === f.id);
-  if (!frei.length) { f.werkzeug = null; warte(f, 2, "stehen", ort.p); return true; }
-  const gewuenscht = f._viehN % 2 ? "kuh" : "schaf", passend = frei.filter((v) => v.art === gewuenscht);
-  const v = (passend.length ? passend : frei).reduce((a, b) => (Math.hypot(a.x - f.x, a.y - f.y) <= Math.hypot(b.x - f.x, b.y - f.y) ? a : b));
+  // Geschlachtet werden nur Schweine – jedes 5. Mal, wenn noch eins übrig bleibt; höchstens eins je Hof, bis der
+  // Nachwuchs da ist (die Herde hat immer ihre Größe oder 1 Tier weniger)
+  const schweine = frei.filter((v) => v.art === "schwein");
+  const schlachten = f._viehN % 5 === 0 && schweine.length && herde.filter((v) => v.art === "schwein").length >= 2 && !(W._viehPause?.[f.job.key] > 0);
+  const nutz = frei.filter((v) => v.art !== "schwein");   // melken (Kuh, Ziege) oder scheren (Schaf)
+  if (!(schlachten ? schweine : nutz).length) { f.werkzeug = null; warte(f, 2, "stehen", ort.p); return true; }
+  const gewuenscht = ["kuh", "schaf", "ziege"][f._viehN % 3], passend = nutz.filter((v) => v.art === gewuenscht);
+  const v = (schlachten ? schweine : passend.length ? passend : nutz).reduce((a, b) => (Math.hypot(a.x - f.x, a.y - f.y) <= Math.hypot(b.x - f.x, b.y - f.y) ? a : b));
   v.reserviert = f.id; v.zustand = "festgehalten"; v.pfad = []; v.endziel = null; v.pose = "stehen";
   // vor dem Tier (wird danach gezeichnet) und links daneben – Eimer/Schere bleiben zwischen Bauer und Tier sichtbar
   let stelle = { x: v.x - 0.25, y: v.y + 0.55 };
@@ -616,8 +621,8 @@ function viehArbeit(W, karte, f, ort) {
       });
       return;
     }
-    if (v.art === "kuh") { warte(f, VIEHZEIT.melken, "melken", { x: v.x - 0.5, y: v.y - 0.5 }); f.dann = () => { viehLos(W, v); zumHof("milch"); }; }
-    else { warte(f, VIEHZEIT.scheren, "arbeiten", { x: v.x - 0.5, y: v.y - 0.5 }); f.dann = () => { viehLos(W, v); zumHof("wolle"); }; }
+    if (v.art === "kuh" || v.art === "ziege") { warte(f, v.art === "ziege" ? VIEHZEIT.melken * 0.7 : VIEHZEIT.melken, "melken", { x: v.x - 0.5, y: v.y - 0.5 }); f.dann = () => { viehLos(W, v); zumHof("milch"); }; }
+    else { warte(f, VIEHZEIT.scheren, "scheren", { x: v.x - 0.5, y: v.y - 0.5 }); f.dann = () => { viehLos(W, v); zumHof("wolle"); }; }
   });
   return true;
 }

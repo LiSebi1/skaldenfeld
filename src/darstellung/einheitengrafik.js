@@ -485,6 +485,16 @@ export function zeichneLebensbalken(ctx, sx, sy, anteil, o = {}) {
   c.fillStyle = q > 0.6 ? "#6fc24a" : q > 0.3 ? "#e8c23c" : "#e04030";
   c.fillRect(x, y, w * q, hh);
   c.fillStyle = "rgba(255,255,255,0.28)"; c.fillRect(x, y, w * q, hh * 0.38);
+  if (o.heilt) {   // heilt gerade: grünes Plus über dem Balken, pulsiert (~1 s)
+    const p = 0.5 + 0.5 * Math.sin((o.t || 0) / 1000 * 2 * Math.PI), r = 2.3 + p * 0.9, k = r * 0.38;
+    c.translate(sx, y - 4.2 - r * 0.4);
+    c.globalAlpha = 0.65 + p * 0.35;
+    c.fillStyle = "#6fe05a"; c.strokeStyle = "rgba(14,10,8,0.95)"; c.lineWidth = 0.9; c.lineJoin = "round";
+    c.beginPath();
+    c.moveTo(-k, -r); c.lineTo(k, -r); c.lineTo(k, -k); c.lineTo(r, -k); c.lineTo(r, k); c.lineTo(k, k);
+    c.lineTo(k, r); c.lineTo(-k, r); c.lineTo(-k, k); c.lineTo(-r, k); c.lineTo(-r, -k); c.lineTo(-k, -k);
+    c.closePath(); c.stroke(); c.fill();
+  }
   c.restore();
 }
 

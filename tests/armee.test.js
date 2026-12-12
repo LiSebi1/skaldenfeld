@@ -206,6 +206,17 @@ test("Verwundete heilen außerhalb des Kampfes auf eigenem Land", () => {
   gleich(j.lp, E.einheiten.jarl.lp);
 });
 
+test("Heilanzeige: heiltBis nur solange wirklich geheilt wird", () => {
+  const z = start();
+  const j = jarl(z); j.lp = 100;
+  lauf(z, 6);
+  wahr(j.heiltBis > z.armee.zeit, "heilt sichtbar");
+  lauf(z, 60);
+  gleich(j.lp, E.einheiten.jarl.lp);
+  lauf(z, 2);
+  wahr(!(j.heiltBis > z.armee.zeit), "nach voller Heilung keine Anzeige mehr");
+});
+
 test("Balance: Der Jarl ALLEIN verliert in jedem ⚔️-Gebiet, mit 8 Kriegern ist jedes zu schaffen", () => {
   const kampf = (gid, krieger) => {
     const z = start(); const j = jarl(z); z.siedler = 0;   // nur Jarl und Krieger (kein Siedler-Aufgebot, wenn Wächter ins eigene Land nachsetzen)

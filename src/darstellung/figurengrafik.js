@@ -42,7 +42,7 @@ function strich(c, pfad, farbe, breite) {
 }
 
 // ------------------------------------------------------------------ Siedler
-function werkzeug(c, name, hx, hy, ang, L) {
+function werkzeug(c, name, hx, hy, ang, L, auf = 0.35) {
   const dx = Math.cos(ang), dy = Math.sin(ang);
   const ex = hx + dx * L, ey = hy + dy * L; // Ende des Stiels
   const nx = -dy, ny = dx;                  // Normale
@@ -59,10 +59,18 @@ function werkzeug(c, name, hx, hy, ang, L) {
     strich(c, () => { c.moveTo(hx - dx, hy - dy); c.lineTo(ex, ey); }, "#8a5e34", 0.9);
     const b = name === "spitzhacke" ? 2.8 : 2.2;
     strich(c, () => { c.moveTo(ex + nx * b - dx * 0.8, ey + ny * b - dy * 0.8); c.lineTo(ex, ey); c.lineTo(ex - nx * b - dx * 0.8, ey - ny * b - dy * 0.8); }, "#aab0b8", 1.0);
-  } else if (name === "schere") {   // Schafschere: zwei Klingen, leicht geöffnet
-    const auf = 0.35;
+  } else if (name === "schere") {   // Schafschere: zwei Klingen; auf = Öffnung (beim Scheren zwickt sie auf und zu)
     for (const sg of [1, -1]) { const a2 = Math.atan2(dy, dx) + sg * auf, ex2 = hx + Math.cos(a2) * L * 0.75, ey2 = hy + Math.sin(a2) * L * 0.75;
       strich(c, () => { c.moveTo(hx, hy); c.lineTo(ex2, ey2); }, "#cfd3d8", 0.8); }
+  } else if (name === "sense") {   // langer Stiel mit Griff, unten das gebogene Sensenblatt
+    const sx = hx - dx * L * 0.35, sy = hy - dy * L * 0.35;               // oberes Stielende hinter der Hand
+    const bx = hx + dx * L * 1.25, by = hy + dy * L * 1.25;               // unteres Ende mit Blatt
+    strich(c, () => { c.moveTo(sx, sy); c.lineTo(bx, by); }, "#8a5e34", 0.8);
+    strich(c, () => { c.moveTo(hx + dx * 1.2 - nx * 0.9, hy + dy * 1.2 - ny * 0.9); c.lineTo(hx + dx * 1.2 + nx * 0.9, hy + dy * 1.2 + ny * 0.9); }, "#8a5e34", 0.6);
+    const s0 = dx >= 0 ? 1 : -1;   // Blatt zeigt nach vorn (in Blickrichtung)
+    c.fillStyle = "#d7dbe0"; c.strokeStyle = KONTUR; c.lineWidth = 0.45;
+    c.beginPath(); c.moveTo(bx, by); c.quadraticCurveTo(bx + s0 * 2.6, by - 1.6, bx + s0 * 5.2, by + 0.2);
+    c.quadraticCurveTo(bx + s0 * 2.6, by - 0.4, bx, by + 0.7); c.closePath(); c.fill(); c.stroke();
   } else if (name === "messer") {
     strich(c, () => { c.moveTo(hx - dx * 0.4, hy - dy * 0.4); c.lineTo(hx + dx * 1.2, hy + dy * 1.2); }, "#5a3a22", 1.0);
     strich(c, () => { c.moveTo(hx + dx * 1.2, hy + dy * 1.2); c.lineTo(hx + dx * 3.6, hy + dy * 3.6); }, "#d7dbe0", 0.8);
@@ -131,6 +139,15 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
     if (traegt === "stein") { c.fillStyle = "#8f8b82"; c.strokeStyle = KONTUR; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-5, -4.6); c.lineTo(-4.4, -8.6); c.lineTo(-1.6, -9.1); c.lineTo(-1, -4.6); c.closePath(); c.fill(); c.stroke(); }
     else if (traegt === "erz") { c.fillStyle = "#6a6560"; c.strokeStyle = KONTUR; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-5, -4.6); c.lineTo(-4.4, -8.6); c.lineTo(-1.6, -9.1); c.lineTo(-1, -4.6); c.closePath(); c.fill(); c.stroke(); c.fillStyle = "#e0883a"; c.fillRect(-4, -7.6, 1.1, 1.1); c.fillRect(-2.6, -6, 1, 1); }
     else if (traegt === "wolle") { c.fillStyle = "#f2efe6"; c.strokeStyle = "#b9b4a6"; c.lineWidth = 0.5; for (const [ox, oy, rr] of [[-3.6, -6.2, 2.0], [-2.4, -8.0, 1.8], [-4.4, -7.8, 1.5], [-2.2, -5.6, 1.6]]) { c.beginPath(); c.arc(ox, oy, rr, 0, 7); c.fill(); c.stroke(); } }
+    else if (traegt === "getreide") {   // Garbe auf dem Rücken: goldene Halme, in der Mitte gebunden
+      c.save(); c.translate(-3.2, -6.6); c.rotate(-0.35);
+      c.fillStyle = "#e2bf5c"; c.strokeStyle = "#9c7a2e"; c.lineWidth = 0.45;
+      c.beginPath(); c.moveTo(-1.6, 3.6); c.lineTo(-0.7, 0); c.lineTo(-2.0, -3.8); c.lineTo(2.0, -3.8); c.lineTo(0.7, 0); c.lineTo(1.6, 3.6); c.closePath(); c.fill(); c.stroke();
+      c.strokeStyle = "rgba(150,110,40,0.7)"; c.lineWidth = 0.35; c.beginPath(); c.moveTo(-1.2, -3.6); c.lineTo(-0.3, 0); c.moveTo(0, -3.7); c.lineTo(0, 0); c.moveTo(1.2, -3.6); c.lineTo(0.3, 0); c.stroke();
+      c.fillStyle = "#c9a245"; for (const ox of [-1.6, -0.5, 0.6, 1.6]) { c.beginPath(); c.ellipse(ox, -4.2, 0.55, 0.9, 0, 0, 7); c.fill(); }   // Ähren
+      c.fillStyle = "#7a5a2a"; c.fillRect(-0.9, -0.4, 1.8, 0.8);   // Band
+      c.restore();
+    }
     else if (traegt === "fleisch") { c.fillStyle = "#b9503f"; c.strokeStyle = KONTUR; c.lineWidth = 0.6; c.beginPath(); c.ellipse(-3.2, -6.4, 2.3, 2.9, 0.2, 0, 7); c.fill(); c.stroke(); c.fillStyle = "#e8c9a0"; c.fillRect(-3.8, -9.6, 1.2, 1.4); }
   }
 
@@ -186,6 +203,14 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
     hx2 = hx1 - 0.5 - bogZug * 2.6; hy2 = hy1;
   } else if (pose === "angeln") {
     hx1 = sx0 + 1.8; hy1 = sy0 + 2.6; hx2 = sx0 + 0.8; hy2 = sy0 + 3.2; wAng = -0.85 + Math.sin(t / 600) * 0.05; wL = 8;
+  } else if (pose === "scheren") {   // Hände vorn am Schaf, die Schere zwickt auf und zu (kein Schwingen)
+    hx1 = sx0 + 3.3; hy1 = sy0 + 3.4 + Math.sin(t / 900) * 0.4; hx2 = sx0 + 2.6; hy2 = sy0 + 2.6;
+    wAng = 0.25 + Math.sin(t / 1300) * 0.15; wL = 3.4;
+  } else if (pose === "maehen") {   // Sense in flachen Bögen über den Boden ziehen
+    const ph = (t % 1100) / 1100, sw = ph < 0.55 ? ph / 0.55 : 1 - (ph - 0.55) / 0.45;   // durchziehen, dann zurück
+    // Stiel zeigt schräg nach unten: vorn (≈ 0,9 rad) → hinten (≈ 2,2 rad), das Blatt streicht knapp über den Boden
+    hx1 = sx0 + 1.6 - sw * 1.6; hy1 = sy0 + 3.0; hx2 = sx0 + 0.6 - sw * 1.0; hy2 = sy0 + 1.4;
+    wAng = 0.9 + sw * 1.3; wL = 3.0;
   } else if (pose === "melken") {   // Hände abwechselnd am Euter
     const m = Math.sin(t / 170) * 0.7;
     hx1 = sx0 + 3.6; hy1 = sy0 + 4.2 + m; hx2 = sx0 + 3.0; hy2 = sy0 + 4.2 - m;
@@ -209,7 +234,7 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
       if (ph2 < 0.7) { c.strokeStyle = "#e6dcc0"; c.lineWidth = 0.5; c.beginPath(); c.moveTo(sehne, hy1); c.lineTo(hx1 + 1.6, hy1); c.stroke(); c.fillStyle = "#cfd3d8"; c.fillRect(hx1 + 1.5, hy1 - 0.4, 0.9, 0.8); }
     }
   } else if (wz && wz !== "bogen" && wAng !== null) {
-    werkzeug(c, wz, hx1, hy1, wAng, wL);
+    werkzeug(c, wz, hx1, hy1, wAng, wL, pose === "scheren" ? 0.08 + 0.32 * Math.abs(Math.sin(t / 110)) : 0.35);
   } else if (wz === "bogen" && (pose === "stehen" || pose === "gehen")) {
     bogen(c, hx1 + 0.6, hy1 - 1.6, 0);
   }
@@ -691,9 +716,118 @@ export function zeichneSchaf(ctx, sx, sy, o = {}) {
   c.restore();
 }
 
-// Einheitlicher Einstieg: o.art = "reh" | "hirsch" | "hase" | "wildschwein" | "kuh" | "schaf" (sonst Reh)
+// ------------------------------------------------------------------ Ziege (zahm, Viehhof)
+// o.var 0..2: weiß / braun-weiß / schwarz-braun; pose: stehen | grasen | laufen
+export function zeichneZiege(ctx, sx, sy, o = {}) {
+  const pose = o.pose || "stehen", t = o.t || 0, c = ctx, vr = (o.var | 0) % 3;
+  c.save();
+  c.translate(sx, sy);
+  schattenOval(c, 4.6, 1.7, 0.26, 8);
+  if (o.blick === "links") c.scale(-1, 1);
+  c.lineCap = "round"; c.lineJoin = "round";
+  const FELL = ["#f1ece0", "#a8714a", "#2e2824"][vr], ZWEIT = ["#d6cfbd", "#efe8d8", "#8a5a38"][vr], DUNKEL = vr === 0 ? "#6a5a48" : "#2a1e16", HORN = "#d8caa4";
+  let bob = 0, v0 = 0, v1 = 0, kopfy = -8.0, kopfx = 5.0;
+  if (pose === "laufen") {
+    const w = t / 260, s = Math.sin(w);
+    bob = -Math.abs(s) * 1.0; v0 = Math.cos(w) * 1.8; v1 = -Math.cos(w) * 1.8; kopfy = -8.0 + bob * 0.3;
+  } else if (pose === "grasen") {
+    kopfy = -2.2 + Math.max(0, Math.sin(t / 850)) * 0.6; kopfx = 5.6;
+  } else {
+    kopfy = -8.0 + Math.sin(t / 1600) * 0.3;
+  }
+  c.translate(0, bob);
+  const lb = pose === "laufen" ? 1 : 0;
+  // schlanke Beine
+  strich(c, () => {
+    c.moveTo(-2.9, -4.2); c.lineTo(-2.9 + v1 * lb, -bob * 0.9);
+    c.moveTo(-1.7, -4.2); c.lineTo(-1.7 + v0 * lb, -bob * 0.9 - 0.2);
+    c.moveTo(2.0, -4.2); c.lineTo(2.0 + v0 * lb, -bob * 0.9);
+    c.moveTo(3.2, -4.2); c.lineTo(3.2 + v1 * lb, -bob * 0.9 - 0.2);
+  }, DUNKEL, 0.8);
+  // kurzer hochstehender Schwanz
+  strich(c, () => { c.moveTo(-4.0, -6.2); c.lineTo(-4.9, -8.0); }, FELL, 0.9);
+  // Hals
+  strich(c, () => { c.moveTo(3.0, -5.6); c.lineTo(kopfx - 0.8, kopfy + 0.4); }, FELL, 2.0);
+  // Körper
+  c.fillStyle = FELL; c.strokeStyle = KONTUR; c.lineWidth = 0.65;
+  c.beginPath(); c.ellipse(-0.2, -5.4, 4.4, 2.0, 0, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = ZWEIT;
+  if (vr === 1) { c.beginPath(); c.ellipse(1.0, -4.6, 2.2, 1.0, 0, 0, 7); c.fill(); }
+  else if (vr === 2) { c.beginPath(); c.ellipse(-0.4, -6.2, 3.2, 0.9, 0, 0, 7); c.fill(); }
+  else { c.beginPath(); c.ellipse(-0.4, -4.4, 3.0, 0.8, 0, 0, 7); c.fill(); }
+  // kleines Euter
+  c.fillStyle = "#eaa9a0"; c.beginPath(); c.ellipse(-2.0, -3.4, 0.9, 0.7, 0, 0, 7); c.fill();
+  // Kopf: schmal, Kinnbart, Hörner nach hinten, Ohr
+  c.fillStyle = FELL; c.strokeStyle = KONTUR; c.lineWidth = 0.55;
+  c.beginPath(); c.ellipse(kopfx, kopfy, 1.7, 1.2, 0.4, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = vr === 2 ? "#4a3a30" : "#e6c4b0"; c.beginPath(); c.ellipse(kopfx + 1.3, kopfy + 0.6, 0.7, 0.6, 0.4, 0, 7); c.fill();
+  c.fillStyle = "#140c06"; c.fillRect(kopfx + 0.2, kopfy - 0.4, 0.5, 0.5);
+  // Hörner: lang, nach hinten gebogen
+  strich(c, () => { c.moveTo(kopfx - 0.5, kopfy - 0.9); c.quadraticCurveTo(kopfx - 1.4, kopfy - 2.4, kopfx - 3.0, kopfy - 2.3); }, HORN, 0.55);
+  // Ohr seitlich
+  c.fillStyle = ZWEIT; c.strokeStyle = KONTUR; c.lineWidth = 0.45;
+  c.beginPath(); c.moveTo(kopfx - 0.6, kopfy - 0.2); c.lineTo(kopfx - 2.5, kopfy + 0.2); c.lineTo(kopfx - 0.8, kopfy + 0.7); c.closePath(); c.fill(); c.stroke();
+  // Kinnbart
+  strich(c, () => { c.moveTo(kopfx + 1.2, kopfy + 1.0); c.lineTo(kopfx + 1.0, kopfy + 2.2); }, vr === 0 ? "#cfc7b2" : DUNKEL, 0.6);
+  c.restore();
+}
+
+// ------------------------------------------------------------------ Schwein (zahm, Viehhof)
+// o.var 0..2: rosa / rosa mit dunklen Flecken / braun (Weideschwein); pose: stehen | grasen | laufen
+export function zeichneSchwein(ctx, sx, sy, o = {}) {
+  const pose = o.pose || "stehen", t = o.t || 0, c = ctx, vr = (o.var | 0) % 3;
+  c.save();
+  c.translate(sx, sy);
+  schattenOval(c, 4.8, 1.8, 0.28, 6);
+  if (o.blick === "links") c.scale(-1, 1);
+  c.lineCap = "round"; c.lineJoin = "round";
+  const HAUTF = ["#f0b4aa", "#efb8ae", "#9a6a48"][vr], DUNK = ["#d98d84", "#d98d84", "#6e4628"][vr], RUESSEL = vr === 2 ? "#c89478" : "#f6c6bc";
+  let bob = 0, v0 = 0, v1 = 0, kopfy = -3.8, kopfx = 5.0;
+  if (pose === "laufen") {
+    const w = t / 250, s = Math.sin(w);
+    bob = -Math.abs(s) * 0.9; v0 = Math.cos(w) * 1.5; v1 = -Math.cos(w) * 1.5; kopfy = -3.8 + bob * 0.3;
+  } else if (pose === "grasen") {
+    kopfy = -1.8 + Math.max(0, Math.sin(t / 700)) * 0.6; kopfx = 5.4;
+  } else {
+    kopfy = -3.8 + Math.sin(t / 1500) * 0.25;
+  }
+  c.translate(0, bob);
+  const lb = pose === "laufen" ? 1 : 0;
+  // kurze Beine mit dunklen Klauen
+  strich(c, () => {
+    c.moveTo(-2.9, -2.4); c.lineTo(-2.9 + v1 * lb, -bob * 0.9);
+    c.moveTo(-1.6, -2.4); c.lineTo(-1.6 + v0 * lb, -bob * 0.9 - 0.2);
+    c.moveTo(2.0, -2.4); c.lineTo(2.0 + v0 * lb, -bob * 0.9);
+    c.moveTo(3.3, -2.4); c.lineTo(3.3 + v1 * lb, -bob * 0.9 - 0.2);
+  }, DUNK, 1.1);
+  // Ringelschwanz
+  strich(c, () => { c.moveTo(-4.4, -4.4); c.bezierCurveTo(-5.8, -5.0, -5.2, -6.4, -4.4, -5.8); c.bezierCurveTo(-4.0, -5.5, -4.6, -5.0, -4.9, -5.3); }, DUNK, 0.55);
+  // Körper: rund und rundlich
+  c.fillStyle = HAUTF; c.strokeStyle = KONTUR; c.lineWidth = 0.7;
+  c.beginPath(); c.ellipse(-0.3, -3.9, 4.7, 2.7, 0, 0, 7); c.fill(); c.stroke();
+  if (vr === 1) {
+    c.fillStyle = "#6a4a40";
+    c.beginPath(); c.ellipse(-2.0, -4.9, 1.6, 1.0, 0.2, 0, 7); c.fill();
+    c.beginPath(); c.ellipse(1.8, -3.0, 1.3, 0.9, -0.2, 0, 7); c.fill();
+  } else {
+    c.fillStyle = DUNK; c.globalAlpha = 0.35; c.beginPath(); c.ellipse(-0.3, -2.4, 3.8, 0.9, 0, 0, 7); c.fill(); c.globalAlpha = 1;
+  }
+  // Kopf: rund, Rüssel vorn, Schlappohr
+  c.fillStyle = HAUTF; c.strokeStyle = KONTUR; c.lineWidth = 0.6;
+  c.beginPath(); c.ellipse(kopfx, kopfy, 2.2, 1.9, 0.2, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = RUESSEL; c.beginPath(); c.ellipse(kopfx + 1.9, kopfy + 0.5, 1.1, 1.0, 0.2, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = "#6a3a38"; c.fillRect(kopfx + 1.7, kopfy + 0.2, 0.4, 0.5); c.fillRect(kopfx + 2.4, kopfy + 0.3, 0.4, 0.5);
+  c.fillStyle = "#140c06"; c.fillRect(kopfx + 0.3, kopfy - 0.7, 0.55, 0.55);
+  c.fillStyle = DUNK; c.strokeStyle = KONTUR; c.lineWidth = 0.5;
+  c.beginPath(); c.moveTo(kopfx - 0.9, kopfy - 1.7); c.lineTo(kopfx - 2.0, kopfy - 0.2); c.lineTo(kopfx - 0.2, kopfy - 0.5); c.closePath(); c.fill(); c.stroke();
+  c.restore();
+}
+
+// Einheitlicher Einstieg: o.art = "reh" | "hirsch" | "hase" | "wildschwein" | "kuh" | "schaf" | "ziege" | "schwein" (sonst Reh)
 export function zeichneTier(ctx, sx, sy, o = {}) {
   const art = o.art;
+  if (art === "ziege") return zeichneZiege(ctx, sx, sy, o);
+  if (art === "schwein") return zeichneSchwein(ctx, sx, sy, o);
   if (art === "hase") return zeichneHase(ctx, sx, sy, o);
   if (art === "wildschwein") return zeichneWildschwein(ctx, sx, sy, o);
   if (art === "kuh") return zeichneKuh(ctx, sx, sy, o);
