@@ -4,6 +4,19 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.15 — 12.12.2026
+Bau-Menü springt nicht mehr.
+
+### Hinzugefügt
+- keine neuen Funktionen
+
+### Bugs
+- Bau-Menü: Wurde ein Gebäude bezahlbar (z. B. weil Holz kam), rutschte seine Karte nach oben und alles verschob sich. Jetzt bleibt die Reihenfolge fest: passende Gebäude mit dem besten Standort-Bonus zuerst, dann die übrigen, dann unpassende – ob bezahlbar oder nicht, ändert nichts mehr. Die Sortierung steht jetzt in der Logik (`standort.bauMenueReihenfolge`).
+
+### Getestet
+- Alle 214 Tests grün (`node tests/lauf.js`), davon 1 neuer; Gegenprobe: mit der alten Regel wird er rot (Steinbruch sprang über die Getreidefarm).
+- Browser (Playwright): Desktop Chromium und iPhone 13 (WebKit) – Bau-Menü offen, Holz von 5 auf 32, 37, 300: Reihenfolge jedes Mal gleich, Scroll-Position bleibt (250 → 250), keine Seitenfehler.
+
 ## 0.7.14 — 12.12.2026
 Der Rabenclan sieht anders aus: eigener, düsterer Baustil und dürre Felder.
 

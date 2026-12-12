@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte, gebietNachId, BODEN } from "../src/logik/gebietskarte.js";
 import { neueWirtschaft, baue } from "../src/logik/wirtschaft.js";
-import { eignung, besterPlatz, standortTipp, standortBonus, nutzungsVorschlaege, platzKurzinfo } from "../src/logik/standort.js";
+import { eignung, besterPlatz, standortTipp, standortBonus, nutzungsVorschlaege, platzKurzinfo, bauMenueReihenfolge } from "../src/logik/standort.js";
 
 const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const M = lies("../src/daten/karten/espenhain_tal.json");
@@ -120,4 +120,26 @@ test("Jedes Gebiet, das Holz anzeigt, hat einen Bauplatz mit Holzfäller-Bonus (
     const boni = g.bauplaetze.map((_, nr) => standortBonus(eignung(K, g.id, nr, "holzfaeller").wert));
     wahr(boni.some((b) => b > 0), g.id + ": kein Bauplatz mit Holz-Bonus (" + g.bauplaetze.map((_, nr) => eignung(K, g.id, nr, "holzfaeller").anzahl) + " Bäume)");
   }
+});
+
+test("Bau-Menü: Reihenfolge bleibt gleich, wenn ein Gebäude bezahlbar wird (nichts springt nach oben)", () => {
+  const bonus = { getreidefarm: 0.1, steinmetz: 0.1, haus: 0.05, schmelze: 0 };
+  const teuer = [
+    { typ: "getreidefarm", ok: false, fehlt: { holz: 25 } },
+    { typ: "steinmetz", ok: false, fehlt: { holz: 25 } },
+    { typ: "haus", ok: false, fehlt: { holz: 20 } },
+    { typ: "schmelze", ok: false, fehlt: { holz: 30 } },
+    { typ: "mine", ok: false, grund: "Kein Erz in diesem Gebiet" },
+  ];
+  const vorher = bauMenueReihenfolge(teuer, (o) => bonus[o.typ]).map((o) => o.typ);
+  gleich(vorher, ["getreidefarm", "steinmetz", "haus", "schmelze", "mine"]);
+  // Holz kommt: Wohnhaus wird zuerst bezahlbar, dann alle – die Reihenfolge bleibt
+  const haus = teuer.map((o) => (o.typ === "haus" ? { typ: "haus", ok: true } : o));
+  gleich(bauMenueReihenfolge(haus, (o) => bonus[o.typ]).map((o) => o.typ), vorher, "nur Wohnhaus bezahlbar");
+  const stein = teuer.map((o) => (o.typ === "steinmetz" ? { typ: "steinmetz", ok: true } : o));
+  gleich(bauMenueReihenfolge(stein, (o) => bonus[o.typ]).map((o) => o.typ), vorher, "nur Steinbruch bezahlbar (gleicher Bonus wie Getreidefarm)");
+  const alle = teuer.map((o) => (o.fehlt ? { typ: o.typ, ok: true } : o));
+  gleich(bauMenueReihenfolge(alle, (o) => bonus[o.typ]).map((o) => o.typ), vorher, "alle bezahlbar");
+  // Bester Standort-Bonus zuerst, unpassende zuletzt
+  gleich(bauMenueReihenfolge([{ typ: "a", ok: false, grund: "x" }, { typ: "b", ok: true }, { typ: "c", ok: true }], (o) => ({ b: 0, c: 0.2 })[o.typ]).map((o) => o.typ), ["c", "b", "a"]);
 });

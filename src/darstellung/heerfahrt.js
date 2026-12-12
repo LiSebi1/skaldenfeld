@@ -6,7 +6,7 @@ import { erzeugeKarte, grenztAnEigenes, bauplaetzeFrei } from "../logik/gebietsk
 import * as W from "../logik/wirtschaft.js";
 import { neueBewohner, bewohnerTakt, bewohnerSichern, bewohnerLaden } from "../logik/bewohner.js";
 import { GebietskarteAnsicht, gebietsArt } from "./gebietskarte.js";
-import { standortTipp, platzKurzinfo } from "../logik/standort.js";
+import { standortTipp, platzKurzinfo, bauMenueReihenfolge } from "../logik/standort.js";
 import * as A from "../logik/armee.js";
 import * as KI from "../logik/ki.js";
 import { VERSION } from "../version.js";
@@ -510,15 +510,10 @@ async function start() {
     // Das Langhaus gibt es nur einmal – es erscheint gar nicht erst in der Auswahl. Was in dieser Mission noch
     // nicht freigeschaltet ist, wird ganz ausgeblendet (kommt mit der Mission, in der es freigeschaltet wird).
     const opts = W.bauOptionen(karte, zustand, D, g.id, p.nr, themen).filter((o) => o.typ !== "langhaus" && !o.gesperrt);
-    // Reihenfolge: (1) Gebäude, die hier passen (baubar oder nur zu teuer) – davon die mit dem
-    // besten Standort-Bonus ZUERST (+20 % vor +10 % vor ortsunabhängigen wie Wohnhaus vor 0 %),
-    // bei Gleichstand sofort baubare zuerst; (2) unpassende (falsches Gebiet, schon vorhanden …).
-    const passt = (o) => o.ok || (o.fehlt && Object.keys(o.fehlt).length);
-    const gruppe = (o) => (passt(o) ? 0 : 1);
-    const bonusRang = (o) => { const t = passt(o) ? standortTipp(karte, zustand, g.id, p.nr, o.typ) : null; return t ? t.bonus : 0.05; };
-    opts.forEach((o, i) => { o._g = gruppe(o); o._b = bonusRang(o); o._i = i; });
-    opts.sort((a, b) => a._g - b._g || b._b - a._b || (b.ok ? 1 : 0) - (a.ok ? 1 : 0) || a._i - b._i);
-    const karten = opts.map((o) => {
+    // Reihenfolge (standort.bauMenueReihenfolge): passende zuerst, davon bester Standort-Bonus zuerst (+20 % vor
+    // +10 % vor ortsunabhängigen wie Wohnhaus vor 0 %), dann unpassende. Bezahlbar-Werden verschiebt nichts.
+    const bonusRang = (o) => { const t = standortTipp(karte, zustand, g.id, p.nr, o.typ); return t ? t.bonus : 0.05; };
+    const karten = bauMenueReihenfolge(opts, bonusRang).map((o) => {
       const kopfZ = el("div", { class: "oben" }, el("div", { class: "oi" }, o.icon),
         el("div", { class: "ot" }, el("b", {}, o.name), bestandAbzeichen(o.typ, o.name, bestand), el("div", { class: "dim kl" }, o.text)));
       // Tipp nur für sofort baubare Gebäude oder solche, die nur an Kosten scheitern

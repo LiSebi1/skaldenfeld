@@ -141,3 +141,13 @@ export function platzKurzinfo(karte, z, D, gid, nr) {
   const top = D.gebaeude[b.typ]?.abreissbar === false ? null : vor.find((v) => v.typ !== b.typ && v.bonus > bonus) || null;
   return { symbol: produziert ? (bonus >= 0.2 ? "⭐" : bonus > 0 ? "◐" : "○") : null, bonus, besser: top, vorschlaege: vor };
 }
+
+// Reihenfolge im Bau-Menü (stabil – sie ändert sich NICHT, wenn ein Gebäude bezahlbar wird, sonst springen
+// die Karten beim Live-Aktualisieren nach oben): (1) Gebäude, die hier passen (baubar oder nur zu teuer),
+// davon die mit dem besten Standort-Bonus zuerst; (2) unpassende (falsches Gebiet, schon vorhanden …);
+// sonst die Grundreihenfolge. opts: bauOptionen-Einträge; bonus(o) → Standort-Bonus (nur für passende gefragt).
+export function bauMenueReihenfolge(opts, bonus) {
+  const passt = (o) => !!(o.ok || (o.fehlt && Object.keys(o.fehlt).length));
+  return opts.map((o, i) => ({ o, g: passt(o) ? 0 : 1, b: passt(o) ? bonus(o) : 0, i }))
+    .sort((a, c) => a.g - c.g || c.b - a.b || a.i - c.i).map((e) => e.o);
+}
