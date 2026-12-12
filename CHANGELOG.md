@@ -4,6 +4,19 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.22 — 12.12.2026
+Mine und Schmelze passen zusammen: 2 zu 2 (und 1 zu 1).
+
+### Hinzugefügt
+- Schmelze: 1,5 statt 2 Stück je Arbeiter und Minute (Stufe 1 und 2). Damit versorgt eine Mine mit 2 Arbeitern (3 Kupfer + 3 Zinn/min) eine Schmelze mit 2 Arbeitern genau – 3 Bronze/min, Erz ±0. Auch 1 zu 1 geht auf (3 Erz ↔ 1,5 + 1,5). Das Bronze-Tempo mit 2 + 2 bleibt wie bisher tatsächlich (3/min); die Mine ist unverändert.
+
+### Bugs
+- keine
+
+### Getestet
+- Alle 228 Tests grün (`node tests/lauf.js`); Schmelze-Tests auf die neue Rate umgestellt (20 s je Bronze bei 2 Arbeitern, 13,3 s bei 3), neuer Prüfpunkt „2 zu 2 → Kupfer/Zinn ±0, Bronze +3“ und „1 zu 1 → ±0, +1,5“.
+- Browser (Playwright): Desktop Chromium und iPad (WebKit), Mission 2, Mine 2 + Schmelze 2 mit vollem Erzlager – Leiste: Kupfer ±0/min, Zinn ±0/min, Bronze +3/min; keine Seitenfehler.
+
 ## 0.7.21 — 12.12.2026
 Ressourcenleiste: kein falsches Minus bei Mine + Schmelze.
 

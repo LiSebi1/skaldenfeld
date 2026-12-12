@@ -41,18 +41,18 @@ test("Daten: Schmelze/Schmiede je 2 Stufen, Bronze/Eisen als Waren, Espenhain sc
   gleich(E.ausruestung.stufen["2"].angriff, 4); gleich(E.ausruestung.stufen["2"].ruestung, 2);
 });
 
-test("Schmelze St. 1: 1 Kupfererz + 1 Zinnerz → 1 Bronze, aus dem Lager, 2 je Arbeiter/min", () => {
+test("Schmelze St. 1: 1 Kupfererz + 1 Zinnerz → 1 Bronze, aus dem Lager, 1,5 je Arbeiter/min", () => {
   const z = mit("schmelze", 1, 2, { kupfererz: 3, zinnerz: 2 });
   const vorrat = JSON.stringify(z.vorrat);
   takt(K, z, D, 1);
   gleich([z.lager.kupfererz, z.lager.zinnerz], [2, 1], "Zutaten kommen beim Start aus dem Lager");
   gleich(g1(z).schmelz.ware, "bronze");
-  takt(K, z, D, 13);
-  gleich(z.lager.bronze || 0, 0, "nach 14 s noch nicht fertig (2 Arbeiter × 2/min = 1 Stück je 15 s)");
+  takt(K, z, D, 18);
+  gleich(z.lager.bronze || 0, 0, "nach 19 s noch nicht fertig (2 Arbeiter × 1,5/min = 1 Stück je 20 s)");
   takt(K, z, D, 1);
-  gleich(z.lager.bronze, 1, "nach 15 s: 1 Bronze");
+  gleich(z.lager.bronze, 1, "nach 20 s: 1 Bronze");
   gleich([z.lager.kupfererz, z.lager.zinnerz], [1, 0], "das nächste Stück ist schon im Ofen");
-  takt(K, z, D, 15);
+  takt(K, z, D, 20);
   gleich(z.lager.bronze, 2);
   gleich(JSON.stringify(z.vorrat), vorrat, "der Gebietsvorrat bleibt unberührt");
 });
@@ -74,7 +74,7 @@ test("Schmelze ruht ohne Zutaten (Status „zutaten“), ohne Arbeiter und bei v
   const ofen = mit("schmelze", 1, 2, { kupfererz: 5, zinnerz: 5 });
   takt(K, ofen, D, 5); ofen.lager.bronze = 100; takt(K, ofen, D, 60);
   gleich([ofen.lager.bronze, ofen.lager.kupfererz], [100, 4], "ruht mit Stück im Ofen");
-  ofen.lager.bronze = 50; takt(K, ofen, D, 10);
+  ofen.lager.bronze = 50; takt(K, ofen, D, 20);
   gleich(ofen.lager.bronze, 51, "geht weiter, sobald Platz ist");
 });
 
@@ -90,37 +90,44 @@ test("Bewohner zeigen „zutaten“ an der Schmelze und ruhen dort", () => {
 test("Schmelze St. 2: zusätzlich 1 Eisenerz → 1 Eisen; geht beides, wechselt sie ab", () => {
   const z1 = mit("schmelze", 1, 2, { eisenerz: 5 });
   gleich(schmelzeStatus(z1, D, g1(z1)).art, "zutaten", "Stufe 1 kann kein Eisen");
-  const z = mit("schmelze", 2, 3, { kupfererz: 3, zinnerz: 3, eisenerz: 3 });   // 3 × 2 = 6 Stück/min → 10 s je Stück
-  takt(K, z, D, 10);
+  const z = mit("schmelze", 2, 3, { kupfererz: 3, zinnerz: 3, eisenerz: 3 });   // 3 × 1,5 = 4,5 Stück/min → 13,3 s je Stück
+  takt(K, z, D, 14);
   gleich([z.lager.bronze || 0, z.lager.eisen || 0], [1, 0], "erst Bronze");
-  takt(K, z, D, 10);
+  takt(K, z, D, 13.4);
   gleich([z.lager.bronze, z.lager.eisen], [1, 1], "dann Eisen");
-  takt(K, z, D, 10);
+  takt(K, z, D, 13.4);
   gleich([z.lager.bronze, z.lager.eisen], [2, 1], "dann wieder Bronze");
   const bil = bilanzProMinute(K, z, D);
-  gleich([bil.bronze, bil.eisen, bil.kupfererz, bil.eisenerz], [3, 3, -3, -3], "Bilanz: Wechsel = halbe-halbe");
+  gleich([bil.bronze, bil.eisen, bil.kupfererz, bil.eisenerz], [2.25, 2.25, -2.25, -2.25], "Bilanz: Wechsel = halbe-halbe");
   const nurEisen = mit("schmelze", 2, 3, { eisenerz: 2 });
-  takt(K, nurEisen, D, 20);
+  takt(K, nurEisen, D, 27);   // 2 Stück à 13,3 s
   gleich(nurEisen.lager.eisen, 2, "fehlt Zinn, macht sie nur Eisen");
 });
 
-test("Ressourcenleiste: Schmelze zeigt + Bronze und − Erz je Minute", () => {
+test("Ressourcenleiste: Schmelze zeigt + Bronze und − Erz je Minute; Mine 2 Arbeiter versorgt Schmelze 2 Arbeiter genau (2 zu 2)", () => {
   const z = mit("schmelze", 1, 2, { kupfererz: 10, zinnerz: 10 });
   takt(K, z, D, 1);
   const b = bilanzProMinute(K, z, D);
-  gleich([b.bronze, b.kupfererz, b.zinnerz], [4, -4, -4]);
-  // mit Mine (2 Arbeiter × 3/min): Ertrag gleichmäßig auf Kupfer und Zinn, also je +3 − 4 = −1 (springt nicht hin und her)
+  gleich([b.bronze, b.kupfererz, b.zinnerz], [3, -3, -3]);
+  // mit Mine (2 Arbeiter × 3/min): Ertrag gleichmäßig auf Kupfer und Zinn, also je +3 − 3 = ±0 – 2 zu 2 geht genau auf
   z.besitz.kupferhang = "spieler";
   z.bebaut.kupferhang[0] = { typ: "mine", stufe: 1, arbeiter: 2, bezahlt: {}, bau: null, lage: 0 };
   for (let i = 0; i < 4; i++) {
     takt(K, z, D, 1);
     const m = bilanzProMinute(K, z, D);
-    gleich([m.kupfererz, m.zinnerz], [-1, -1], "Sekunde " + i);
+    gleich([m.kupfererz, m.zinnerz, m.bronze], [0, 0, 3], "Sekunde " + i);
   }
   // liegt deutlich mehr Kupfer im Lager, geht alles ins Zinn
   z.lager.kupfererz = 40;
   const n = bilanzProMinute(K, z, D);
-  gleich([n.kupfererz, n.zinnerz], [-4, 2]);
+  gleich([n.kupfererz, n.zinnerz], [-3, 3]);
+  // 1 zu 1 geht ebenfalls auf: 1 Minen-Arbeiter (3 Erz/min, wechselnd) ↔ 1 Schmelz-Arbeiter (1,5 + 1,5)
+  const e = mit("schmelze", 1, 1, { kupfererz: 10, zinnerz: 10 });
+  e.besitz.kupferhang = "spieler";
+  e.bebaut.kupferhang[0] = { typ: "mine", stufe: 1, arbeiter: 1, bezahlt: {}, bau: null, lage: 0 };
+  takt(K, e, D, 1);
+  const ee = bilanzProMinute(K, e, D);
+  gleich([ee.kupfererz, ee.zinnerz, ee.bronze], [0, 0, 1.5], "1 zu 1");
 });
 
 test("Ressourcenleiste: Lager fast leer – Schmelze schafft nur, was die Mine liefert (±0 Erz statt Minus, weniger Bronze)", () => {
