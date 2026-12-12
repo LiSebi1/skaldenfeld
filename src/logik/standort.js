@@ -1,13 +1,16 @@
 // Standort: Welcher Bauplatz eines Gebiets passt am besten für ein Gebäude?
 // Reine Logik. Ein guter Standort bringt mehr Ertrag (standortBonus, beim Bau festgelegt):
 //   Wert ≥ 0.75 → +20 %, Wert ≥ 0.45 → +10 %, sonst kein Bonus (kein Abzug).
-//   Steinbruch → nah am Steinvorkommen, Mine → nah am Erz,
+//   Steinbruch → viele Steinbrocken in der Nähe, Mine → viele Erzbrocken in der Nähe,
 //   Holzfäller → viele Bäume im Umkreis, Jagdhütte → viel Wald,
-//   Fischerhütte → Wasser in der Nähe, Bauernhof → freie, ebene Fläche.
+//   Fischerhütte → Wasser in der Nähe, Bauernhof/Feld → freie, fruchtbare Fläche (im Steinbruch/Erzberg nur Gras –
+//   der Erdboden dort ist Geröll).
 
 import { BODEN, gebietNachId } from "./gebietskarte.js";
 
 const ERZE = ["kupfererz", "zinnerz", "eisenerz", "gluterz"];
+const STEINIG = new Set(["steinbruch", "erzberg"]);   // Gebietsthemen mit Geröllboden: dort taugt nur Gras als Acker
+const BROCKEN_R = 5;                                    // so weit zählen Brocken für Steinbruch/Mine (Felder)
 
 function umkreis(karte, p, r, fn) {
   let n = 0;
@@ -34,18 +37,24 @@ export function eignung(karte, gid, nr, typ) {
   if (!p) return null;
   const W = karte.breite, deko = dekoAuf(karte), bn = (x, y) => BODEN[karte.boden[y * W + x]];
   const baum = (x, y) => { const d = deko.get(y * W + x); return !!d && (d.art === "baum" || d.art === "tanne"); };
-  const naechstesVorkommen = (ids) => {
-    let best = Infinity;
-    for (const v of g.vorkommen || []) if (ids.includes(v.rohstoff)) best = Math.min(best, Math.hypot(v.x - p.x, v.y - p.y));
-    return best;
-  };
+  // Die sichtbaren Brocken des Gebiets (Deko mit „vorkommen“) – nicht nur der eine Vorkommen-Punkt je Rohstoff
+  const brocken = (ids) => karte.deko.filter((d) => d.vorkommen && ids.includes(d.vorkommen) && karte.gebietVon[d.y * W + d.x] === g.index);
   switch (typ) {
     case "steinmetz": case "mine": {
-      const ids = typ === "mine" ? ERZE : ["stein"];
-      const d = naechstesVorkommen(ids);
-      if (!Number.isFinite(d)) return { wert: 0, grund: typ === "mine" ? "Kein Erz in diesem Gebiet" : "Kein Stein in diesem Gebiet" };
-      // ≤ ~2,7 Felder → +20 %, ≤ ~4,2 Felder → +10 %
-      return { wert: begrenze(1 - (d - 1.5) / 5), grund: (typ === "mine" ? "Erz" : "Stein") + " " + Math.round(d) + " Felder entfernt", entfernung: d };
+      const ids = typ === "mine" ? ERZE : ["stein"], wort = typ === "mine" ? "Erz" : "Stein";
+      const liste = brocken(ids);
+      if (!liste.length && !(g.vorkommen || []).some((v) => ids.includes(v.rohstoff))) return { wert: 0, grund: "Kein " + wort + " in diesem Gebiet" };
+      // Jeder Brocken im Umkreis zählt, nahe mehr als ferne (1 Feld = voll, 5 Felder = nichts):
+      // etwa 3 nahe Brocken (oder 5–6 in mittlerer Entfernung) → +20 %, etwa 2 nahe → +10 %
+      let summe = 0, n = 0, naechster = Infinity;
+      for (const b of liste) {
+        const d = Math.hypot(b.x - p.x, b.y - p.y);
+        naechster = Math.min(naechster, d);
+        if (d <= BROCKEN_R) { n++; summe += Math.max(0, 1 - (d - 1) / (BROCKEN_R - 1)); }
+      }
+      const grund = n ? n + " " + wort + "brocken in der Nähe" + (Number.isFinite(naechster) ? " (nächster " + Math.max(1, Math.round(naechster)) + " Felder)" : "")
+        : wort + (Number.isFinite(naechster) ? " " + Math.round(naechster) + " Felder entfernt" : " zu weit weg");
+      return { wert: begrenze(summe / 2.4), grund, anzahl: n, entfernung: naechster };
     }
     case "holzfaeller": {
       const n = umkreis(karte, p, 4, baum);
@@ -61,8 +70,10 @@ export function eignung(karte, gid, nr, typ) {
       return { wert: begrenze(n / 10), grund: n ? n + " Wasser-Felder in der Nähe" : "Kein Wasser in der Nähe", anzahl: n };
     }
     case "hof": case "getreidefarm": {
-      const n = umkreis(karte, p, 2, (x, y) => ["gras", "erde"].includes(bn(x, y)) && !deko.has(y * W + x));
-      return { wert: begrenze(n / 13), grund: n + " freie Felder fürs Feld", anzahl: n };
+      // im Steinbruch/Erzberg ist der Erdboden Geröll – dort zählt nur Gras
+      const steinig = STEINIG.has(g.thema), fruchtbar = steinig ? ["gras"] : ["gras", "erde"];
+      const n = umkreis(karte, p, 2, (x, y) => fruchtbar.includes(bn(x, y)) && !deko.has(y * W + x));
+      return { wert: begrenze(n / 13), grund: n + " freie Felder fürs Feld" + (steinig ? " (steiniger Boden)" : ""), anzahl: n };
     }
     default: return null;
   }

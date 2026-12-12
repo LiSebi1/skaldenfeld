@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.26 — 12.12.2026
+Standort-Bonus für Steinbruch und Mine nach den Brocken ringsum; kein Feld im Geröll.
+
+### Hinzugefügt
+- Steinbruch und Mine: Der Standort-Bonus zählt jetzt alle Stein- bzw. Erzbrocken des Gebiets im Umkreis (nahe mehr als ferne) statt nur den Abstand zu einem einzigen Vorkommen-Punkt. Viele Brocken rundum → +20 %. Der Tipp nennt „N Steinbrocken in der Nähe (nächster X Felder)“.
+- Feld/Getreidefarm und Hof: In Steinbruch- und Erzberg-Gebieten zählt nur Gras als fruchtbar – der Erdboden dort ist Geröll. Felder werden dort darum kaum noch vorgeschlagen (meist gar nicht baubar).
+
+### Bugs
+- Mitten im Steingebiet (z. B. Grauhang, Grauer Bruch, Basaltbruch) schlug der Bauplatz Feld/Weide mit +20 % vor, den Steinbruch nur mit +10 % oder ohne Bonus – behoben.
+
+### Getestet
+- Alle 232 Tests grün (`node tests/lauf.js`), davon 1 neuer (Grauer Bruch: Steinbruch überall vorn, mind. ein Platz +20 %, Feld nennt steinigen Boden), 1 angepasster; Gegenprobe: neuer Test mit der alten Bewertung rot.
+- Alle Stein-/Erzgebiete der Missionen 3–5 nachgerechnet: Steinbruch bzw. Mine steht jetzt an erster Stelle, meist +20 %.
+- Browser (Playwright): Desktop Chromium und iPhone 13 (WebKit), Mission 4, Grauhang Bauplatz 1 – „Steinbruch: Guter Platz: 10 Steinbrocken in der Nähe · +20 % Ertrag“ zuerst; keine Seitenfehler.
+
 ## 0.7.25 — 12.12.2026
 Gebäude lassen sich am ganzen Umriss antippen.
 

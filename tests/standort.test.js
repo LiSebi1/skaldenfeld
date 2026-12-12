@@ -39,15 +39,31 @@ test("Vorkommen liegen nicht auf Bauplätzen/Lichtungen und nicht im Wasser", ()
   for (const d of K.deko.filter((q) => q.vorkommen)) wahr(BODEN[K.boden[d.y * K.breite + d.x]] !== "wasser");
 });
 
-test("Steinbruch: der Bauplatz am nächsten zum Stein wird vorgeschlagen", () => {
-  const g = gebietNachId(K, "espenwald"), v = g.vorkommen.find((q) => q.rohstoff === "stein");
+test("Steinbruch: der Bauplatz mit den meisten/nächsten Steinbrocken wird vorgeschlagen", () => {
+  const g = gebietNachId(K, "espenwald");
   const z = neueWirtschaft(K, M, D);
   const best = besterPlatz(K, z, "espenwald", "steinmetz");
-  const dist = (nr) => Math.hypot(g.bauplaetze[nr].x - v.x, g.bauplaetze[nr].y - v.y);
-  for (let nr = 1; nr < g.bauplaetze.length; nr++) wahr(dist(best.nr) <= dist(nr) + 1e-9, "Platz " + best.nr + " ist nicht der nächste");
+  for (let nr = 1; nr < g.bauplaetze.length; nr++) wahr(best.wert >= eignung(K, "espenwald", nr, "steinmetz").wert - 1e-9, "Platz " + nr + " wäre besser als " + best.nr);
   wahr(best.nr !== 0, "Platz 0 (Langhaus) ist belegt und darf nicht vorgeschlagen werden");
-  wahr(/Stein \d+ Felder entfernt/.test(best.grund), best.grund);
+  wahr(/Steinbrocken in der Nähe|Stein \d+ Felder entfernt/.test(best.grund), best.grund);
   gleich(eignung(K, "weidegrund", 0, "steinmetz").grund, "Kein Stein in diesem Gebiet");
+});
+
+test("Steinbruch-Gebiet (Grauer Bruch): viele Steinbrocken → Steinbruch +20 %; Feld zählt dort nur Gras (Geröllboden)", () => {
+  const g = gebietNachId(K, "grauer_bruch");
+  gleich(g.thema, "steinbruch");
+  const z = neueWirtschaft(K, M, D);
+  z.freigeschaltet = Object.fromEntries(Object.keys(D.gebaeude).map((t) => [t, 3]));
+  let steinVorn = 0;
+  g.bauplaetze.forEach((_, nr) => {
+    const st = eignung(K, "grauer_bruch", nr, "steinmetz"), fe = eignung(K, "grauer_bruch", nr, "getreidefarm");
+    wahr(/steiniger Boden/.test(fe.grund), "Feld-Grund nennt steinigen Boden: " + fe.grund);
+    if (st.wert >= fe.wert) steinVorn++;
+    const vor = nutzungsVorschlaege(K, z, D, "grauer_bruch", nr);
+    if (vor.length) wahr(vor[0].typ === "steinmetz", "Platz " + (nr + 1) + ": zuerst " + vor[0].typ + " (" + vor[0].grund + ")");
+  });
+  gleich(steinVorn, g.bauplaetze.length, "überall Steinbruch mindestens so gut wie Feld");
+  wahr(g.bauplaetze.some((_, nr) => standortBonus(eignung(K, "grauer_bruch", nr, "steinmetz").wert) === 0.2), "mindestens ein Platz mit +20 %");
 });
 
 test("Holzfäller/Jäger: mehr Bäume = besserer Platz; Fischer nur am Wasser gut", () => {
