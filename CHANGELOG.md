@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.2 — 12.12.2026
+Der Steinbruch kommt erst mit Mission 2 – in Mission 1 gibt es nichts, wofür man Stein braucht.
+
+### Hinzugefügt
+- Mission 1 ohne Steinbruch (kein Gebäude dort kostet Stein, und Steine nimmt man nicht in die nächste Mission mit). Nach Mission 1 wird er freigeschaltet (bis Stufe 2) und steht ab Mission 2 im Baumenü.
+- Entschieden: Sind alle Eishöhlen einer Karte erobert, hören die Frost-Überfälle auf (so seit v0.6.13).
+
+### Bugs
+- keine
+
+### Getestet
+- Alle 196 Tests grün (`node tests/lauf.js`), neu: „Steinbruch erst ab Mission 2“ (prüft auch, dass in Mission 1 nichts Stein kostet).
+- Browser (Playwright, Desktop Chromium + iPhone 13 WebKit): Mission 1 Baumenü 8 Gebäude ohne Steinbruch, freies Spiel unverändert 13; keine Seitenfehler.
+- Server auf Port 8137 nach Sebastians Ja neu gestartet: Spiel 200, `/api/ich` 401 (Konto aktiv), `.git`/Archiv/`kontodaten` 404 – lokal und über Tailscale geprüft.
+
 ## 0.7.1 — 12.12.2026
 Mehr Leben am Hof: Ziegen und Schweine am Viehhof, Sense auf der Getreidefarm, Schere zwickt; Heilung sichtbar.
 

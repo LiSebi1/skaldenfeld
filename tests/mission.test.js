@@ -171,3 +171,10 @@ test("Sterne sichtbar machen: Stand zum nächsten Stern; Ruhm-Quellen nur mit Ge
   // Kampagnenkarte ohne geladene Karte: alle Quellen
   gleich(MI.ruhmQuellen(K, E).filter((q) => q.art === "besiegt").length, Object.keys(K.ruhm_quellen.besiegt).length);
 });
+
+test("Steinbruch erst ab Mission 2 (in Mission 1 kostet nichts Stein)", () => {
+  const frei1 = MI.freigeschaltetFuer(K, "m1_ankunft");
+  gleich(frei1.steinmetz || 0, 0, "kein Steinbruch in Mission 1");
+  for (const [typ, st] of Object.entries(frei1)) for (let s = 0; s < st; s++) wahr(!(D.gebaeude[typ].stufen[s].kosten.stein > 0), typ + " Stufe " + (s + 1) + " kostet in Mission 1 Stein");
+  wahr((MI.freigeschaltetFuer(K, "m2_kupferhang").steinmetz || 0) >= 1, "ab Mission 2 da");
+});
