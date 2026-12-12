@@ -356,18 +356,49 @@ function baumKreis(c, x, y, rr, f) { c.fillStyle = f; c.beginPath(); c.arc(x, y,
 function baumDreieck(c, x, y, w, hh, f) { c.fillStyle = f; c.beginPath(); c.moveTo(x, y - hh); c.lineTo(x + w, y); c.lineTo(x - w, y); c.closePath(); c.fill(); }
 
 // Wie _deko, jedoch ohne Schatten (dieser wird separat gezeichnet)
-function baumKrone(c, art, r2, bn, schnee) {
+// Prägung des Gebiets: "frost" = verschneit, "kahl" = Rabenland (Nadeln/Blätter abgefallen, Stamm angekohlt)
+function baumKroneKahl(c, art, r2) {
+  const stamm = r2 > 0.5 ? "#3d2b20" : "#4a3426";
+  c.lineCap = "round";
+  if (art === "tanne") {
+    c.fillStyle = stamm; c.beginPath(); c.moveTo(-1.6, 1); c.lineTo(-0.5, -30); c.lineTo(0.5, -30); c.lineTo(1.6, 1); c.closePath(); c.fill();
+    c.strokeStyle = stamm; c.lineWidth = 0.9; c.beginPath();
+    for (let i = 0; i < 6; i++) { const y = -6 - i * 4, w = 7.5 - i * 1.1; c.moveTo(0, y); c.lineTo(-w, y + 3); c.moveTo(0, y - 1); c.lineTo(w, y + 2); }
+    c.stroke();
+    c.fillStyle = "rgba(150,84,40,0.75)";   // letzte, rostrote Nadeln
+    for (let i = 0; i < 5; i++) { const y = -8 - i * 4.4, w = 5.5 - i * 0.8; c.beginPath(); c.ellipse((i % 2 ? 1 : -1) * w * 0.6, y + 2, 1.8, 0.8, 0, 0, 7); c.fill(); }
+  } else {
+    c.fillStyle = stamm; c.beginPath(); c.moveTo(-1.8, 1); c.lineTo(-1, -12); c.lineTo(1, -12); c.lineTo(1.8, 1); c.closePath(); c.fill();
+    c.strokeStyle = stamm; c.lineWidth = 1.3;
+    c.beginPath(); c.moveTo(0, -11); c.lineTo(-6, -18); c.moveTo(0, -11); c.lineTo(6, -19); c.moveTo(0, -12); c.lineTo(0.5, -22); c.stroke();
+    c.lineWidth = 0.7;
+    c.beginPath(); c.moveTo(-4, -15.5); c.lineTo(-8, -16); c.moveTo(-6, -18); c.lineTo(-6.5, -22); c.moveTo(4, -16); c.lineTo(8.5, -15);
+    c.moveTo(6, -19); c.lineTo(5, -23); c.moveTo(0.3, -18); c.lineTo(-3, -21.5); c.moveTo(0.4, -19); c.lineTo(3.5, -22.5); c.stroke();
+    c.fillStyle = "rgba(176,98,44,0.8)";   // ein paar welke Blätter
+    for (const [x, y] of [[-7.5, -16.5], [5.5, -23], [8, -15.5], [-3, -21.8]]) { c.beginPath(); c.ellipse(x, y, 1.2, 0.8, 0.4, 0, 7); c.fill(); }
+  }
+}
+function baumKrone(c, art, r2, bn, schnee, stil) {
+  if (stil === "kahl") return baumKroneKahl(c, art, r2);
+  if (stil === "frost") schnee = true;
   if (art === "tanne") {
     c.fillStyle = "#4a3320"; c.fillRect(-1.2, -5, 2.4, 6);
     const col = r2 > 0.5 ? "#2c5a3a" : "#356644";
     baumDreieck(c, 0, -5, 9, 12, col); baumDreieck(c, 0, -13, 7.2, 12, col); baumDreieck(c, 0, -21, 5, 11, col);
     c.fillStyle = "rgba(255,255,255,0.1)"; c.beginPath(); c.moveTo(0, -32); c.lineTo(5, -21); c.lineTo(0, -21); c.fill();
     if (schnee) { c.fillStyle = "rgba(240,246,250,0.85)"; c.beginPath(); c.moveTo(0, -32); c.lineTo(3.4, -25); c.lineTo(-3.4, -25); c.fill(); }
+    if (stil === "frost") {   // Schnee auf jeder Astlage
+      c.fillStyle = "rgba(242,247,251,0.92)";
+      for (const [y, w] of [[-5, 9], [-13, 7.2], [-21, 5]]) { c.beginPath(); c.moveTo(-w * 0.55, y - 3.2); c.lineTo(0, y - 6.5); c.lineTo(w * 0.55, y - 3.2); c.lineTo(w * 0.2, y - 2.6); c.lineTo(-w * 0.25, y - 2.9); c.closePath(); c.fill(); }
+    }
   } else {
     c.fillStyle = "#5a3f26"; c.fillRect(-1.5, -9, 3, 10);
-    const dunkel = bn === "moor" ? "#3d5a35" : r2 > 0.5 ? "#3f7a3c" : "#4a8442";
+    const dunkel = stil === "frost" ? (r2 > 0.5 ? "#4f6e5a" : "#58785f") : bn === "moor" ? "#3d5a35" : r2 > 0.5 ? "#3f7a3c" : "#4a8442";
     baumKreis(c, 0, -15, 8.5, dunkel); baumKreis(c, -5, -11.5, 6, dunkel); baumKreis(c, 5, -11.5, 6, dunkel);
-    baumKreis(c, -2, -18, 4.6, "rgba(190,230,130,0.35)");
+    if (stil === "frost") {   // Schneehauben
+      c.fillStyle = "rgba(242,247,251,0.95)";
+      c.beginPath(); c.ellipse(0, -20.5, 7, 3.2, 0, Math.PI, 0); c.ellipse(-5.5, -15.5, 4.5, 2.2, 0, Math.PI, 0); c.ellipse(5.5, -15.5, 4.5, 2.2, 0, Math.PI, 0); c.fill();
+    } else baumKreis(c, -2, -18, 4.6, "rgba(190,230,130,0.35)");
   }
 }
 
@@ -379,14 +410,14 @@ export function zeichneBaum(ctx, sx, sy, o = {}) {
   const art = o.art === "tanne" ? "tanne" : "baum", zustand = o.zustand || "steht";
   const p = Math.max(0, Math.min(1, o.p == null ? 0 : o.p));
   const r = o.variante == null ? 0.5 : o.variante, r2 = o.variante2 == null ? (o.variante == null ? 0.2 : o.variante) : o.variante2;
-  const bn = o.boden || "", schnee = bn === "schnee";
+  const bn = o.boden || "", schnee = bn === "schnee", stil = o.stil || null;   // stil: "frost" | "kahl"
   const s = 0.85 + r * 0.3, srx = art === "tanne" ? 7 : 8;
   const c = ctx;
   c.save();
   c.translate(sx, sy);
 
   if (zustand === "steht") {
-    c.scale(s, s); baumSchatten(c, art, srx); baumKrone(c, art, r2, bn, schnee);
+    c.scale(s, s); baumSchatten(c, art, srx); baumKrone(c, art, r2, bn, schnee, stil);
   } else if (zustand === "faellt") {
     c.scale(s, s);
     baumSchatten(c, art, srx * (1 - 0.3 * p));
@@ -395,7 +426,7 @@ export function zeichneBaum(ctx, sx, sy, o = {}) {
     const dir = o.richtung === -1 ? -1 : 1;
     const ang = (p * p * 1.5 + (p > 0.9 ? Math.sin((p - 0.9) * 30) * 0.03 * (1 - p) * 10 : 0)) * dir;
     c.rotate(ang);
-    baumKrone(c, art, r2, bn, schnee);
+    baumKrone(c, art, r2, bn, schnee, stil);
   } else if (zustand === "stumpf") {
     c.scale(s, s);
     c.fillStyle = "rgba(0,0,0,0.22)"; c.beginPath(); c.ellipse(1, 1, 4.5, 1.9, 0, 0, 7); c.fill();
@@ -415,7 +446,7 @@ export function zeichneBaum(ctx, sx, sy, o = {}) {
       c.beginPath(); c.ellipse(-1.3 * k, -2.6 * k - 0.4, 1.4 * k, 0.8 * k, -0.5, 0, 7); c.ellipse(1.3 * k, -3.4 * k - 0.4, 1.4 * k, 0.8 * k, 0.5, 0, 7); c.fill();
     } else {
       const k = (0.2 + 0.75 * ((p - 0.22) / 0.78)) * s;
-      c.scale(k, k); baumSchatten(c, art, srx); baumKrone(c, art, r2, bn, schnee);
+      c.scale(k, k); baumSchatten(c, art, srx); baumKrone(c, art, r2, bn, schnee, stil);
     }
   }
   c.restore();

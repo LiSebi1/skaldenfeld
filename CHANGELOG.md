@@ -4,6 +4,22 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.6.18 — 12.12.2026
+Gegner-Land sieht nach seinem Herrn aus: Frost-Gebiete sind verschneit weiß, Rabenclan-Land ist rot verbrannt mit kahlen Bäumen.
+
+### Hinzugefügt
+- Prägung je Gebiet: **Frost** (Gebiete mit Lager der Frostwesen) – Boden fast weiß, Wasser vereist, Schneeverwehungen statt Grasbüscheln, Tannen mit Schnee auf jeder Astlage, Laubbäume und Büsche mit Schneehauben, Felsen kalt mit hellen Kappen.
+- **Rabenclan** (sein Land, auch das ruhende Dorf in Mission 1) – rot-braun verbrannter Boden mit glimmenden Glutrissen und Asche, kahle Bäume (Nadeln/Blätter abgefallen, Stamm angekohlt, letzte rostrote Nadeln), verdorrte Büsche, dunklere Felsen. Holz fällen geht dort weiterhin.
+- Erobert jemand ein Gebiet, ändert sich die Prägung mit (deins = normal grün, Raben = rot, Frost-Lager zerstört = normal).
+- Die Felshöhle steht jetzt ebenfalls auf einem Schneefleck (passt ins weiße Frost-Gebiet).
+
+### Bugs
+- keine
+
+### Getestet
+- Alle 189 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright): Desktop Chromium – Übersicht und Nahaufnahmen Frostsenke, Grauer Bruch, Kupferhang, Rabenfels; iPhone 13 (WebKit) – Rabenfels (nach dem Backen der Kartenstücke vollständig); keine Seitenfehler.
+
 ## 0.6.17 — 12.12.2026
 Die Lager der Frostwesen passen sich ins Gelände ein – keine eckige Stellfläche mehr.
 

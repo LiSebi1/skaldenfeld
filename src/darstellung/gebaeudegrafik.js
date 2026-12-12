@@ -905,8 +905,6 @@ function fleck(saat, rx, ry, innen, rand, tupfen) {
 }
 const schneeFleck = (saat, rx = 21, ry = 11) => fleck(saat, rx, ry, "rgba(232,241,247,0.94)", "rgba(222,236,245,0.42)",
   ["rgba(255,255,255,0.9)", "rgba(190,214,230,0.7)", "rgba(255,255,255,0.8)", "rgba(176,204,224,0.6)", "rgba(255,255,255,0.85)"]);
-const geroellFleck = (saat) => fleck(saat, 31, 16.5, "rgba(118,110,100,0.97)", "rgba(108,101,92,0.9)",
-  ["#9a9186", "#5e574f", "#a39a8e", "#6f8a4a", "#8a8176", "#5e574f"]);
 
 function bodenSchatten(rx, ry) { C.fillStyle = "rgba(0,0,0,0.16)"; C.beginPath(); C.ellipse(0, 1.5, rx, ry, 0, 0, 7); C.fill(); }
 // Eiskristall: Prisma mit heller linker und dunkler rechter Fläche
@@ -1014,7 +1012,7 @@ function eiszacke() {
 
 // Felshöhle des Höhlenwichts: moosiger, dunkler Felsen mit Höhleneingang, Knochen davor, gelbe Augen
 function felshoehle() {
-  geroellFleck(2.6);
+  schneeFleck(2.6, 31, 16.5);   // das Lager-Gebiet ist verschneit (Prägung „frost“) – der Fleck deckt auch Grasreste ab
   bodenSchatten(16, 7);
   flaeche([[-15, 5], [-14, -4], [-9, -12], [-2, -17], [5, -15], [11, -9], [15, -2], [15, 5], [9, 8], [-8, 8]], "#6f675e");
   flaeche([[-15, 5], [-14, -4], [-9, -12], [-2, -17], [-2, -4], [-6, 8], [-8, 8]], "#8c8378", null);
