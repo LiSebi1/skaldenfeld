@@ -4,6 +4,20 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.6.11 — 12.12.2026
+Am Handy startet die Karte nah an deiner Siedlung statt weit herausgezoomt.
+
+### Hinzugefügt
+- Startansicht auf schmalen Bildschirmen (Handy): Zoom wie „Hinzoomen“ auf ein Gebiet, Mitte zwischen Langhaus und Gebietsmitte – Siedler, Gebäude, Feuer und Jarl sind sofort zu sehen. Desktop unverändert (eigenes Land samt erkundeter Nachbarn). „⌂“ zeigt weiterhin die ganze Karte.
+
+### Bugs
+- keine
+- Nur Frontend: Seite neu laden genügt.
+
+### Getestet
+- Alle 184 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright): Mission 1 gestartet und neu geladen – iPhone 13 und iPhone SE (WebKit) Zoom 1,49 statt 0,79, Siedlung mittig (Bilder angesehen, entspricht Sebastians Wunsch-Bild); Desktop Chromium unverändert 1,16; keine Seitenfehler.
+
 ## 0.6.10 — 12.12.2026
 Lagekarte im Film auch am Handy gut lesbar.
 

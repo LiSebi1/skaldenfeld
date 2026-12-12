@@ -290,8 +290,20 @@ export class GebietskarteAnsicht {
 
   // Wie Northgard: Start auf eigenem Land + erkundeten Nachbarn
   startansicht(fahren = true) {
-    const box = gebietsRahmen(this.karte, [...erkundet(this.karte, this.zustand)]);
-    const ziel = kameraAufRahmen(this.kamera, box, this.vw, this.vh, this.rahmen, { rand: 24 });
+    // Handy/schmal: nah an deine Siedlung (Zoom wie „Hinzoomen“ auf ein Gebiet, Mitte = Gebiet mit dem Langhaus) –
+    // Siedler, Gebäude und Jarl sind gleich gut zu sehen. Desktop: eigenes Land samt erkundeter Nachbarn.
+    let ziel;
+    const lh = this.karte.gebiete.find((g) => (this.zustand.bebaut[g.id] || []).some((b) => b?.typ === "langhaus"))
+      || this.karte.gebiete.find((g) => this.zustand.besitz[g.id] === "spieler");
+    if (this.vw < 700 && lh) {
+      // Mitte zwischen Langhaus und Gebietsmitte: die Siedlung liegt mittig, das Gebiet drumherum ist zu sehen
+      const nr = (this.zustand.bebaut[lh.id] || []).findIndex((b) => b?.typ === "langhaus"), p = lh.bauplaetze[nr] || lh.mitte;
+      const [wx, wy] = iso((lh.mitte.x + p.x) / 2 + 0.5, (lh.mitte.y + p.y) / 2 + 0.5);
+      ziel = this._zentrum(wx, wy, Math.max(this.kamera.fit, ZOOM_BASIS_MIN) * 2.4);
+    } else {
+      const box = gebietsRahmen(this.karte, [...erkundet(this.karte, this.zustand)]);
+      ziel = kameraAufRahmen(this.kamera, box, this.vw, this.vh, this.rahmen, { rand: 24 });
+    }
     if (fahren) this._fahre(ziel); else { this.kamera = ziel; this.zeichneNeu(); }
   }
   zoomRein() { this._zoomMitte(1.7); }
