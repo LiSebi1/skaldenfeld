@@ -15,7 +15,7 @@
 
 import { BODEN, gebietNachId, grenztAnEigenes, hash2 } from "./gebietskarte.js";
 import { findePfadGitter, naechsteBegehbare } from "./wege.js";
-import { stufeDef, freieSiedler, fehlendeKosten } from "./wirtschaft.js";
+import { stufeDef, freieSiedler, fehlendeKosten, ausruestungsStufe } from "./wirtschaft.js";
 
 const SCHRITT = 0.1;
 const NEU_PFAD_S = 0.6;
@@ -52,7 +52,7 @@ export function einheitDef(E, typ) { return E.einheiten[typ] || null; }
 // für deine Krieger, Bogenschützen und den Jarl (E.ausruestung.fuer). Gegner, Türme und Aufgebot: nur Grundwerte.
 export function wirksameWerte(z, E, u) {
   const d = einheitDef(E, u.typ);
-  const st = d && u.seite === "spieler" && (E.ausruestung?.fuer || []).includes(u.typ) ? z.armee?.ausruestung || 0 : 0;
+  const st = d && u.seite === "spieler" && (E.ausruestung?.fuer || []).includes(u.typ) ? ausruestungsStufe(z, u.typ) : 0;   // je Truppenart
   const b = st ? E.ausruestung?.stufen?.[st] : null;
   return b ? { ...d, angriff: d.angriff + (b.angriff || 0), ruestung: (d.ruestung || 0) + (b.ruestung || 0), ausruestung: st } : d;
 }

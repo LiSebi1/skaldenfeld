@@ -173,7 +173,7 @@ async function start() {
   let merk = null;
   const voll = (id) => W.istBegrenzt(D, id) && W.lagerKapazitaet(zustand, D) > 0 && (zustand.lager[id] || 0) > 0 && W.lagerVoll(zustand, D, id);
   function merkeAlles() {
-    merk = { siedler: zustand.siedler, hunger: !!zustand.hunger, bau: new Map(), voll: new Set(), ausruestung: zustand.armee?.ausruestung || 0 };
+    merk = { siedler: zustand.siedler, hunger: !!zustand.hunger, bau: new Map(), voll: new Set(), ausruestung: W.ausruestungObjekt(zustand) };
     for (const { gid, nr, g } of W.alleGebaeude(zustand)) merk.bau.set(gid + ":" + nr, { bau: !!g.bau, abriss: !!g.abriss, name: typDef(g.typ).name });
     for (const id of Object.keys(zustand.lager)) if (voll(id)) merk.voll.add(id);
   }
@@ -191,11 +191,11 @@ async function start() {
     merk.siedler = zustand.siedler;
     if (zustand.hunger && !merk.hunger) toast("Hunger! Baue Nahrung", true);
     merk.hunger = !!zustand.hunger;
-    // Schmiede fertig: neue Ausrüstung für die ganze Armee
-    const aus = zustand.armee?.ausruestung || 0;
-    if (aus > merk.ausruestung) {
-      const w = E.ausruestung?.stufen?.[aus];
-      toast("⚒️ " + (typDef("schmiede")?.auftraege?.[aus]?.name || "Ausrüstung") + " fertig – deine Armee: ⚔ +" + (w?.angriff || 0) + " Angriff, 🛡 +" + (w?.ruestung || 0) + " Rüstung", false, true);
+    // Schmiede fertig: neue Ausrüstung für eine Truppenart
+    const aus = W.ausruestungObjekt(zustand);
+    for (const t of W.AUSRUESTUNG_TYPEN) if ((aus[t] || 0) > (merk.ausruestung[t] || 0)) {
+      const w = E.ausruestung?.stufen?.[aus[t]];
+      toast("⚒️ " + (typDef("schmiede")?.auftraege?.[aus[t]]?.name || "Ausrüstung") + " fertig – " + einheitIcon(t) + " " + (E.einheiten[t]?.name || t) + ": ⚔ +" + (w?.angriff || 0) + " Angriff, 🛡 +" + (w?.ruestung || 0) + " Rüstung", false, true);
     }
     merk.ausruestung = aus;
     for (const id of Object.keys(zustand.lager)) {
@@ -593,36 +593,43 @@ async function start() {
     return out;
   }
 
+  // Truppenarten, für die geschmiedet werden kann (Bogenschützen nur, wenn es sie in dieser Mission gibt)
+  const schmiedeTypen = () => W.AUSRUESTUNG_TYPEN.filter((t) => t === "jarl" || (E.einheiten[t]?.halleStufe || 1) <= W.maxStufe(zustand, D, "kriegerhalle"));
   function schmiedeAbschnitte(g, p, i) {
     const sd = i.schmiede, out = [];
-    out.push(abschnitt("🛡 Ausrüstung deiner Armee",
-      el("div", { class: "zeile" }, el("span", {}, "Stufe"), el("b", {}, ausruestungText(sd.ausruestung))),
-      el("div", { class: "dim kl" }, "Gilt für alle Krieger, Bogenschützen und den Jarl – auch für später ausgebildete.")));
+    out.push(abschnitt("🛡 Ausrüstung je Truppenart",
+      ...schmiedeTypen().map((t) => el("div", { class: "zeile" }, el("span", {}, einheitIcon(t) + " " + (E.einheiten[t]?.name || t)), el("b", {}, ausruestungText(sd.ausruestung[t] || 0)))),
+      el("div", { class: "dim kl" }, "Gilt für alle Einheiten dieser Art – auch für später ausgebildete.")));
     if (sd.auftrag) {
       out.push(abschnitt("⚒️ Wird geschmiedet: " + sd.auftrag.name,
         el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round(sd.auftrag.fortschritt * 100) + "%;background:#e0803a" })),
+        el("div", { class: "kl" }, "Für: " + einheitIcon(sd.auftrag.typ || "krieger") + " " + (sd.auftrag.typ ? E.einheiten[sd.auftrag.typ]?.name : "die ganze Armee")),
         el("div", { class: "dim kl" }, "Noch ", dyn("b", {}, dauer(sd.auftrag.restS))),
         i.arbeiter === 0 ? el("div", { class: "warn kl" }, "Kein Schmied da – der Auftrag ruht. Teile einen Siedler zu (+).") : null));
     }
     const auftraege = typDef("schmiede")?.auftraege || {};
     // Aufträge, für die die Schmiede in dieser Mission nicht hoch genug ausgebaut werden kann: ausgeblendet
     const schmiedeStufe = (st) => typDef("schmiede").stufen.findIndex((s) => (s.schmiedet || []).includes(Number(st))) + 1;
-    const karten = Object.keys(auftraege).filter((st) => schmiedeStufe(st) <= W.maxStufe(zustand, D, "schmiede")).map((st) => {
-      const k = W.kannSchmieden(zustand, D, g.id, p.nr, Number(st), themen), w = E.ausruestung?.stufen?.[st] || {};
+    // je Truppenart eine Karte: die nächste Stufe, die es in dieser Mission gibt (Bronze, dann Eisen)
+    const stufen = Object.keys(auftraege).map(Number).filter((st) => schmiedeStufe(st) <= W.maxStufe(zustand, D, "schmiede")).sort((a, b) => a - b);
+    const karten = schmiedeTypen().map((t) => {
+      const hat = sd.ausruestung[t] || 0, st = stufen.find((x) => x > hat), name = E.einheiten[t]?.name || t;
+      if (st == null) return el("div", { class: "opt" }, el("div", { class: "oben" }, el("div", { class: "oi" }, einheitIcon(t)),
+        el("div", { class: "ot" }, el("b", {}, E.einheiten[t]?.name || t), el("div", { class: "gut kl" }, "✔ " + (hat ? ausruestungName(hat) : "–") + " – mehr geht in dieser Mission nicht"))));
+      const k = W.kannSchmieden(zustand, D, g.id, p.nr, st, themen, t), w = E.ausruestung?.stufen?.[st] || {};
       return el("div", { class: "opt" + (k.ok ? "" : " aus") + (k.gesperrt ? " gesperrt" : "") },
-        el("div", { class: "oben" }, el("div", { class: "oi" }, res((w.name || "").toLowerCase()).icon),
-          el("div", { class: "ot" }, el("b", {}, k.name), el("div", { class: "dim kl" }, "Ganze Armee: ⚔ +" + w.angriff + " Angriff · 🛡 +" + w.ruestung + " Rüstung"))),
+        el("div", { class: "oben" }, el("div", { class: "oi" }, einheitIcon(t)),
+          el("div", { class: "ot" }, el("b", {}, name + " → " + ausruestungName(st)), el("div", { class: "dim kl" }, "⚔ +" + w.angriff + " Angriff · 🛡 +" + w.ruestung + " Rüstung" + (hat ? " (statt " + ausruestungName(hat) + ")" : "")))),
         el("div", { class: "unten" }, chipsVon(k.kosten, k.fehlt), el("span", { class: "dim kl" }, "⏱ " + dauer(k.dauer))),
-        k.erledigt ? el("div", { class: "gut kl" }, "✔ Deine Armee trägt sie schon")
-          : el("div", { class: "unten" },
-            el("button", { class: "knopf", type: "button", disabled: !k.ok, onclick: () => schmiedeAuftrag(g, p, Number(st)) }, k.name + " schmieden"),
-            k.ok ? null : k.gesperrt ? el("span", { class: "dim kl" }, "🔒 " + k.grund) : dyn("span", { class: "warn kl" }, k.grund)));
+        el("div", { class: "unten" },
+          el("button", { class: "knopf", type: "button", disabled: !k.ok, onclick: () => schmiedeAuftrag(g, p, st, t) }, k.name + " schmieden"),
+          k.ok ? null : k.gesperrt ? el("span", { class: "dim kl" }, "🔒 " + k.grund) : dyn("span", { class: "warn kl" }, k.grund)));
     });
     out.push(abschnitt("Schmieden", ...karten));
     return out;
   }
-  function schmiedeAuftrag(g, p, stufe) {
-    const r = W.schmieden(zustand, D, g.id, p.nr, stufe, themen);
+  function schmiedeAuftrag(g, p, stufe, typ) {
+    const r = W.schmieden(zustand, D, g.id, p.nr, stufe, themen, typ);
     if (!r.ok) { toast(r.grund, true); aktualisiere(true); return; }
     toast("⚒️ Der Schmied macht sich an die Arbeit");
     nachAktion();
@@ -1109,8 +1116,9 @@ async function start() {
   function armeeAnzeige() {
     const n = A.spielerEinheiten(zustand).length, rk = zustand.armee?.jarlRueckkehr || 0;
     const hatJarl = A.spielerEinheiten(zustand).some((u) => u.typ === "jarl");
-    const st = zustand.armee?.ausruestung || 0;   // Ausrüstung aus der Schmiede: „· 🟫 Bronze“
-    const txt = "⚔️ Armee (" + n + ")" + (st ? " · " + ausruestungName(st) : "");
+    // Ausrüstung aus der Schmiede je Truppenart, kurz: „· 🪓🟫 🏹🟫“
+    const aus = W.ausruestungObjekt(zustand), kurz = W.AUSRUESTUNG_TYPEN.filter((t) => aus[t] > 0).map((t) => einheitIcon(t) + ausruestungName(aus[t]).split(" ")[0]).join(" ");
+    const txt = "⚔️ Armee (" + n + ")" + (kurz ? " · " + kurz : "");
     if (armeeText.textContent !== txt) armeeText.textContent = txt;
     const jt = !hatJarl && rk > 0 ? "Jarl kehrt in " + Math.ceil(rk) + " s zurück" : "";
     for (const e of [armeeJarl, befehlJarl]) { e.hidden = !jt; if (e.textContent !== jt) e.textContent = jt; }

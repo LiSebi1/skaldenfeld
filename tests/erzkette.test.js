@@ -123,7 +123,7 @@ test("Ressourcenleiste: Schmelze zeigt + Bronze und − Erz je Minute", () => {
   gleich([n.kupfererz, n.zinnerz], [-4, 2]);
 });
 
-test("Schmiede: Bronze-Ausrüstung kostet 20 Bronze + 30 Holz, dauert 40 s, setzt Stufe 1", () => {
+test("Schmiede: Bronze-Ausrüstung (für die Axtkrieger) kostet 20 Bronze + 30 Holz, dauert 40 s, setzt Stufe 1 nur für sie", () => {
   const z = mit("schmiede", 1, 1, { holz: 100, bronze: 5 });
   armeeAnlegen(K, z, E, T);
   const p0 = kannSchmieden(z, D, "espenwald", 1, 1, T);
@@ -134,11 +134,16 @@ test("Schmiede: Bronze-Ausrüstung kostet 20 Bronze + 30 Holz, dauert 40 s, setz
   gleich([z.lager.bronze, z.lager.holz], [5, 70], "Kosten sofort bezahlt");
   wahr(!kannSchmieden(z, D, "espenwald", 1, 1, T).ok, "nur ein Auftrag zugleich");
   takt(K, z, D, 39);
-  gleich(ausruestungsStufe(z), 0, "nach 39 s noch nicht fertig");
+  gleich(ausruestungsStufe(z, "krieger"), 0, "nach 39 s noch nicht fertig");
   gleich(gebaeudeInfo(K, z, D, "espenwald", 1, T).schmiede.auftrag.restS, 1);
   takt(K, z, D, 1);
-  gleich([ausruestungsStufe(z), z.armee.ausruestung, g1(z).schmieden], [1, 1, null]);
+  gleich([ausruestungsStufe(z, "krieger"), ausruestungsStufe(z, "bogenschuetze"), ausruestungsStufe(z, "jarl"), g1(z).schmieden], [1, 0, 0, null], "nur die Axtkrieger");
   gleich(kannSchmieden(z, D, "espenwald", 1, 1, T).erledigt, true);
+  gleich(kannSchmieden(z, D, "espenwald", 1, 1, T, "bogenschuetze").erledigt, undefined, "Bogenschützen noch nicht");
+  z.lager.bronze = 20;
+  wahr(schmieden(z, D, "espenwald", 1, 1, T, "bogenschuetze").ok, "jetzt die Bogenschützen");
+  takt(K, z, D, 40);
+  gleich([ausruestungsStufe(z, "krieger"), ausruestungsStufe(z, "bogenschuetze"), ausruestungsStufe(z, "jarl")], [1, 1, 0]);
 });
 
 test("Schmiede: ohne Schmied ruht der Auftrag; Eisen-Ausrüstung (St. 2) 20 Eisen + 30 Holz, 60 s → Stufe 2", () => {
@@ -147,11 +152,14 @@ test("Schmiede: ohne Schmied ruht der Auftrag; Eisen-Ausrüstung (St. 2) 20 Eise
   wahr(schmieden(z, D, "espenwald", 1, 2, T).ok, "Eisen direkt (ohne Bronze vorher) geht");
   gleich([z.lager.eisen, z.lager.holz], [0, 70]);
   takt(K, z, D, 120);
-  gleich(ausruestungsStufe(z), 0, "kein Schmied – nichts passiert");
+  gleich(ausruestungsStufe(z, "krieger"), 0, "kein Schmied – nichts passiert");
   g1(z).arbeiter = 1;
   takt(K, z, D, 60);
-  gleich(ausruestungsStufe(z), 2);
-  gleich(kannSchmieden(z, D, "espenwald", 1, 1, T).grund, "Deine Armee hat sie schon", "Bronze lohnt nicht mehr");
+  gleich(ausruestungsStufe(z, "krieger"), 2);
+  gleich(kannSchmieden(z, D, "espenwald", 1, 1, T).grund, "Haben sie schon", "Bronze lohnt für die Axtkrieger nicht mehr");
+  // alter Spielstand: eine Zahl für alle Arten gilt weiter für alle
+  z.armee.ausruestung = 1;
+  gleich([ausruestungsStufe(z, "krieger"), ausruestungsStufe(z, "bogenschuetze"), ausruestungsStufe(z, "jarl")], [1, 1, 1]);
 });
 
 test("Abriss: Erz im Ofen und Kosten eines laufenden Auftrags kommen zurück", () => {

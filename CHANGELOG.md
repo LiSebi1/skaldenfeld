@@ -4,6 +4,22 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.10 — 12.12.2026
+Schmiede je Truppenart: Axtkrieger, Bogenschützen und Jarl einzeln mit Bronze bzw. Eisen ausrüsten.
+
+### Hinzugefügt
+- Schmiede: je Truppenart eine Karte (🪓 Axtkrieger, 🏹 Bogenschützen – wenn es sie in der Mission gibt –, 👑 Jarl) mit der nächsten Stufe (Bronze, dann Eisen), Kosten und Dauer wie bisher je Auftrag. „Ausrüstung je Truppenart“ zeigt den Stand jeder Art; der laufende Auftrag zeigt, für wen geschmiedet wird.
+- Fertig-Meldung nennt die Truppenart; der Armee-Knopf zeigt die Ausrüstung je Art (z. B. „· 🪓🟫 🏹🟫“); auf der Karte trägt jede Einheit ihre eigene Ausrüstung.
+- Missionsziele „Bronze-/Eisen-Ausrüstung für deine Krieger“ zählen die Axtkrieger.
+- Alte Spielstände: schon geschmiedete Ausrüstung gilt weiter für alle Arten.
+
+### Bugs
+- keine
+
+### Getestet
+- Alle 204 Tests grün (`node tests/lauf.js`); Schmiede-Tests prüfen jetzt: Bronze nur für die Axtkrieger, danach für die Bogenschützen, Jarl noch ohne; alter Spielstand (eine Zahl) gilt für alle.
+- Browser (Playwright): Desktop Chromium und iPhone 13 (WebKit) – drei Karten, Bronze für die Axtkrieger geschmiedet → Ausrüstung {krieger: 1}, Meldung „… 🪓 Axtkrieger: ⚔ +2, 🛡 +1“, Armee-Knopf „· 🪓🟫“, danach Karte „Axtkrieger → Eisen“; keine Seitenfehler.
+
 ## 0.7.9 — 12.12.2026
 Klügere Armee: Gegner im Zielgebiet sofort angreifen, den gegnerischen Jarl zuletzt.
 

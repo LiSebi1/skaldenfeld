@@ -301,19 +301,31 @@ function schmelzeSchritt(z, D, gid, g, s) {
   schmelzBeginnen(z, D, g, ueber);   // gleich das nächste Stück (der Rest der Zeit zählt mit)
 }
 
-// Schmiede: Ein Auftrag „Bronze-/Eisen-Ausrüstung“ (Kosten beim Start, Dauer in Sekunden) läuft wie eine Ausbildung
-// (g.schmieden = { stufe, rest, dauer }) – nur, solange der Schmied (1 Arbeiter) da ist; Hunger halbiert das Tempo.
-// Fertig → z.armee.ausruestung = Stufe: ALLE Krieger, Bogenschützen und der Jarl bekommen die Werte aus
-// einheiten.json „ausruestung“ dazu (siehe armee.js wirksameWerte), auch später ausgebildete.
-export function ausruestungsStufe(z) { return z.armee?.ausruestung || 0; }
+// Schmiede: Ein Auftrag „Bronze-/Eisen-Ausrüstung“ für EINE Truppenart (Axtkrieger, Bogenschützen oder Jarl; Kosten
+// beim Start, Dauer in Sekunden) läuft wie eine Ausbildung (g.schmieden = { stufe, typ, rest, dauer }) – nur, solange
+// der Schmied (1 Arbeiter) da ist; Hunger halbiert das Tempo. Fertig → z.armee.ausruestung[typ] = Stufe: alle Einheiten
+// dieser Art bekommen die Werte aus einheiten.json „ausruestung“ dazu (armee.js wirksameWerte), auch später ausgebildete.
+// Alte Spielstände: z.armee.ausruestung war EINE Zahl für alle Arten – gilt weiter für alle.
+export const AUSRUESTUNG_TYPEN = ["krieger", "bogenschuetze", "jarl"];
+export function ausruestungsStufe(z, typ) {
+  const a = z.armee?.ausruestung;
+  if (typeof a === "number") return a;
+  if (!a) return 0;
+  if (typ) return a[typ] || 0;
+  return Math.min(...AUSRUESTUNG_TYPEN.map((t) => a[t] || 0));   // ganze Armee: die niedrigste Stufe
+}
+export function ausruestungObjekt(z) {
+  const a = z.armee?.ausruestung;
+  return typeof a === "number" ? Object.fromEntries(AUSRUESTUNG_TYPEN.map((t) => [t, a])) : { ...(a || {}) };
+}
 function schmiedeLaeuft(z) { return alleGebaeude(z).find(({ g }) => g.schmieden) || null; }
-export function kannSchmieden(z, D, gid, nr, stufe, namen) {
+export function kannSchmieden(z, D, gid, nr, stufe, namen, typ = "krieger") {
   const g = z.bebaut[gid]?.[nr], d = g && gebaeudeDef(D, g.typ);
   if (!g || !d?.auftraege) return { ok: false, grund: "Keine Schmiede" };
   const a = d.auftraege[stufe];
   if (!a) return { ok: false, grund: "Unbekannte Ausrüstung" };
-  const basis = { stufe: Number(stufe), name: a.name, kosten: a.kosten, dauer: a.dauer };
-  if (ausruestungsStufe(z) >= stufe) return { ...basis, ok: false, erledigt: true, grund: "Deine Armee hat sie schon" };
+  const basis = { stufe: Number(stufe), typ, name: a.name, kosten: a.kosten, dauer: a.dauer };
+  if (ausruestungsStufe(z, typ) >= stufe) return { ...basis, ok: false, erledigt: true, grund: "Haben sie schon" };
   if (g.stufe < 1 || g.bau || g.abriss) return { ...basis, ok: false, grund: "Die Schmiede ist nicht bereit" };
   if (!(stufeDef(D, g.typ, g.stufe)?.schmiedet || []).includes(Number(stufe))) return { ...basis, ok: false, gesperrt: true, grund: "Braucht Schmiede Stufe " + stufe };
   const lauf = schmiedeLaeuft(z);
@@ -322,11 +334,11 @@ export function kannSchmieden(z, D, gid, nr, stufe, namen) {
   if (Object.keys(fehlt).length) return { ...basis, ok: false, grund: kostenText(fehlt, D, namen?.ressourcen), fehlt };
   return { ...basis, ok: true };
 }
-export function schmieden(z, D, gid, nr, stufe, namen) {
-  const p = kannSchmieden(z, D, gid, nr, stufe, namen);
+export function schmieden(z, D, gid, nr, stufe, namen, typ = "krieger") {
+  const p = kannSchmieden(z, D, gid, nr, stufe, namen, typ);
   if (!p.ok) return p;
   bezahle(z, p.kosten);
-  z.bebaut[gid][nr].schmieden = { stufe: p.stufe, rest: p.dauer, dauer: p.dauer };
+  z.bebaut[gid][nr].schmieden = { stufe: p.stufe, typ, rest: p.dauer, dauer: p.dauer };
   return { ok: true };
 }
 function schmiedeSchritt(z, D, gid, g, s) {
@@ -336,7 +348,9 @@ function schmiedeSchritt(z, D, gid, g, s) {
   if (a.rest > 1e-9) return;
   a.rest = 0;
   if (!z.armee) return;   // ohne Armee (nur in Tests denkbar) wartet die fertige Ausrüstung
-  z.armee.ausruestung = Math.max(ausruestungsStufe(z), a.stufe);
+  const neu = ausruestungObjekt(z);
+  for (const t of a.typ ? [a.typ] : AUSRUESTUNG_TYPEN) neu[t] = Math.max(neu[t] || 0, a.stufe);   // alter Auftrag ohne Art: für alle
+  z.armee.ausruestung = neu;
   g.schmieden = null;
 }
 // Abriss: Erz im Ofen und die Kosten eines laufenden Auftrags gehen zurück ins Lager (soweit Platz ist)
@@ -631,7 +645,7 @@ export function gebaeudeInfo(karte, z, D, gid, nr, namen, opts) {
     } : null,
     schmiede: d.auftraege && g.stufe >= 1 ? {
       auftrag: g.schmieden ? { ...g.schmieden, name: d.auftraege[g.schmieden.stufe]?.name, fortschritt: g.schmieden.dauer > 0 ? 1 - g.schmieden.rest / g.schmieden.dauer : 1, restS: Math.max(0, Math.ceil(g.schmieden.rest)) } : null,
-      ausruestung: ausruestungsStufe(z),
+      ausruestung: Object.fromEntries(AUSRUESTUNG_TYPEN.map((t) => [t, ausruestungsStufe(z, t)])),
     } : null,
   };
 }

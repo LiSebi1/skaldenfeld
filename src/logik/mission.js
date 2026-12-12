@@ -10,6 +10,7 @@
 // und liefert eigene Ereignisse: zielErfuellt, ruhm, sieg, niederlage.
 
 import { gebietNachId, grenztAnEigenes } from "./gebietskarte.js";
+import { ausruestungsStufe } from "./wirtschaft.js";
 
 export const KAMPAGNE_VERSION = 1;
 
@@ -106,7 +107,7 @@ export function zielStatus(karte, z, ziel) {
       return { ok: n >= (ziel.anzahl || 1), stand: Math.min(n, ziel.anzahl || 1) + "/" + (ziel.anzahl || 1) };
     }
     case "lager": { const n = Math.floor(z.lager[ziel.ware] || 0); return { ok: n >= ziel.menge, stand: Math.min(n, ziel.menge) + "/" + ziel.menge }; }
-    case "ausruestung": return { ok: (z.armee?.ausruestung || 0) >= ziel.stufe, stand: "" };
+    case "ausruestung": return { ok: ausruestungsStufe(z, ziel.typ || "krieger") >= ziel.stufe, stand: "" };   // je Truppenart (Standard: Axtkrieger)
     case "besiegen": { const n = mz.besiegt?.[ziel.typ] || 0; return { ok: n >= (ziel.anzahl || 1), stand: "" }; }
     case "siegel": return { ok: z.besitz[ziel.gebiet] === "spieler", stand: Math.floor(mz.ruhm || 0) + "/" + ziel.ruhm + " Ruhm" };
     case "ueberleben": { const t = Math.floor(z.zeit || 0); return { ok: t >= ziel.sekunden, stand: Math.min(t, ziel.sekunden) + "/" + ziel.sekunden + " s" }; }

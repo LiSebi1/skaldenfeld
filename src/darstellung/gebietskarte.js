@@ -11,7 +11,7 @@ import {
   neueKamera, anpassen, zoomUm, verschiebe, zentriereAuf, schirmZuWelt, weltZuSchirm,
   detailStufe, naehe, begrenze, kameraAufRahmen, ZOOM_BASIS_MIN,
 } from "../logik/zoomkamera.js";
-import { kannBesetzen, nutzbareRohstoffe } from "../logik/wirtschaft.js";
+import { kannBesetzen, nutzbareRohstoffe, ausruestungsStufe } from "../logik/wirtschaft.js";
 import { dynamischeBaumSchluessel } from "../logik/bewohner.js";
 import { zeichneEinheit, zeichneLebensbalken, einheitHoehe, zeichneAuswahlring, zeichneBefehlsmarker, zeichneTreffer, zeichneSchaden, zeichneFahne, zeichneWarnpfeil, zeichnePluendern } from "./einheitengrafik.js";
 import { istTurm } from "../logik/armee.js";
@@ -1062,7 +1062,7 @@ export class GebietskarteAnsicht {
         const gt = Math.max(0, 1 - (this.armee.zeit - u.getroffen) / 0.25);
         const ta = (u.schlendern ? t * 0.55 : t) + u.id * 173;   // Schlendern: langsamere Schritte, kein „Rutschen“
         if (u.rolle === "landwehr") this._landwehr(ctx, it.mx, it.my, u, ta, gt);
-        else zeichneEinheit(ctx, it.mx, it.my, { typ: u.typ, pose: u.pose, blick: u.blick, t: ta, getroffen: gt, seite: u.seite, ausruestung: this.armee.ausruestung || 0 });
+        else zeichneEinheit(ctx, it.mx, it.my, { typ: u.typ, pose: u.pose, blick: u.blick, t: ta, getroffen: gt, seite: u.seite, ausruestung: ausruestungsStufe({ armee: this.armee }, u.typ) });
         this._dekoVorFigur(ctx, u.x, u.y, it.mx, it.my);
         zeichneLebensbalken(ctx, it.mx, it.my, max ? u.lp / max : 1, { typ: u.typ, seite: u.seite, immer: sel, heilt: this._heilt(u), t: this._echtT });
         break;
@@ -1080,7 +1080,7 @@ export class GebietskarteAnsicht {
           ctx.save(); ctx.translate(it.mx, it.my - 1); ctx.rotate(f.blick === "links" ? -1.45 : 1.45); ctx.translate(0, 4);
           zeichneSiedler(ctx, 0, 0, { pose: "stehen", blick: f.blick, kleid: f.kleid, t: 0 });
           ctx.restore();
-        } else zeichneEinheit(ctx, it.mx, it.my, { typ: f.typ, pose: "tot", blick: f.blick, t, getroffen: 0, seite: f.seite, ausruestung: this.armee?.ausruestung || 0 });
+        } else zeichneEinheit(ctx, it.mx, it.my, { typ: f.typ, pose: "tot", blick: f.blick, t, getroffen: 0, seite: f.seite, ausruestung: ausruestungsStufe({ armee: this.armee }, f.typ) });
         ctx.globalAlpha = 1;
         break;
       }

@@ -172,6 +172,7 @@
             {
               "art": "ausruestung",
               "stufe": 1,
+              "typ": "krieger",
               "text": "Schmiede Bronze-Ausrüstung für deine Krieger"
             }
           ],
@@ -292,7 +293,8 @@
             {
               "art": "ausruestung",
               "stufe": 2,
-              "text": "Schmiede Eisen-Ausrüstung"
+              "typ": "krieger",
+              "text": "Schmiede Eisen-Ausrüstung für deine Krieger"
             },
             {
               "art": "besiegen",
