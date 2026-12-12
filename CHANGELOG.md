@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.28 — 12.12.2026
+Jedes Lager hat einen begehbaren Zugang – Armeen laufen nicht mehr durch Fels. (Enthält auch den Stand des Tags v0.7.27: der wurde versehentlich ohne Versionsnummer/Changelog gesetzt – kein eigenes Release.)
+
+### Hinzugefügt
+- Kartenbau schlägt fehlende Zugänge frei: Ist ein Bauplatz (dort stehen auch die Wächter-Lager) oder eine Kachel rund um ihn vom Land aus nicht begehbar erreichbar – eingeschlossen von Fels oder Glut (Erzbrocken machen ihre Kachel zu Fels) –, wird der kürzeste Weg zur Landmasse zu Erdboden; nie über andere Bauplätze, Wasser bleibt Wasser. Betraf Kupferhang (Missionen 1–3), Erzschlund und Flammenhang (Mission 5), Eisengrube Platz 2/3 (Mission 4) und die Glutspalte.
+- Werkzeug `werkzeuge/durchspielen.mjs`: Spieler-Bot für Balance-Prüfungen (spielt eine Mission rein rechnerisch durch, drei Spielweisen, Bericht mit Zeitleiste, Verlauf, Stau-Hinweisen). Für den Server gesperrt (wirkt nach dem nächsten Server-Neustart); Berichte nicht im Repo.
+
+### Bugs
+- Wächter-Lager auf „Inseln“: Armeen erreichten sie nur, indem sie geradewegs durch Fels liefen – behoben.
+
+### Getestet
+- Alle 242 Tests grün (`node tests/lauf.js`), davon 10 neue (`zugang.test.js`: je Mission jeder Bauplatz und jeder Wächter vom Start aus begehbar erreichbar, mit Lagergebäuden als Hindernis); Gegenprobe mit altem Kartenbau: 8 davon rot. KI-Test angepasst (Kupferhang ist jetzt von der Fjordküste aus über die gemeinsame Grenze erreichbar).
+- Browser (Playwright): Desktop Chromium und iPad (WebKit) – Armee (Jarl + 6) nach Kupferhang (M2) bzw. Erzschlund (M5) geschickt: 0 von 280 bzw. 244 Positionen auf Fels/Glut/Wasser, Gebiet erobert, keine Seitenfehler.
+- Spieler-Bot (Stil normal): M1 11 min, M2 27 min, M3 27 min (vorher 42), M4 37 min (vorher 64) – Siege. **M5: Zeitlimit in allen drei Spielweisen (vorher Siege nach 46–77 min)**, weil der Rabenclan den Flammenhang jetzt erreicht und 6–13-mal angreift. Wird mit Sebastian abgestimmt.
+
 ## 0.7.26 — 12.12.2026
 Standort-Bonus für Steinbruch und Mine nach den Brocken ringsum; kein Feld im Geröll.
 

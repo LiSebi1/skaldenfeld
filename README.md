@@ -113,6 +113,9 @@ kurz real auf iPhone **und** iPad gegentesten.
 
 ```
 heerfahrt.html   die Spielseite (Kampagne, Missionen, freies Spiel)
+werkzeuge/       Entwickler-Werkzeuge (nicht über den Server abrufbar):
+  durchspielen.mjs  Spieler-Bot für die Balance-Prüfung – spielt eine Mission rein rechnerisch durch
+                    (node werkzeuge/durchspielen.mjs m3_rabenfels --stil normal --json bericht.json)
 index.html       Weiterleitung auf heerfahrt.html
 src/
   logik/         reine Spiellogik – kennt KEINE Darstellung, voll testbar, deterministisch
