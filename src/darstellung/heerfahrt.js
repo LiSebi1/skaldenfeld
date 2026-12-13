@@ -262,20 +262,43 @@ async function start() {
     const sig = JSON.stringify([ids.map((id) => [Math.floor(z.lager[id] || 0), bil[id] || 0, W.lagerVoll(z, D, id)]), kap, belegt, z.siedler, wohn, !!z.hunger, kaempfer]);
     if (sig === resSig) return;
     resSig = sig;
-    const chips = ids.map((id) => {
+    // Die Kästchen bleiben bestehen – nur geänderte Zahlen/Texte werden ersetzt. (Vorher wurde die ganze Leiste
+    // jedes Mal neu gebaut; die Erz-Bildchen luden dabei neu und die Leiste flackerte, v. a. auf iPhone/iPad.)
+    const roots = ids.map((id) => {
       const n = Math.floor(z.lager[id] || 0), begrenzt = W.istBegrenzt(D, id);
       const istVoll = begrenzt && W.lagerVoll(z, D, id);
       const hunger = id === "nahrung" && z.hunger;
-      const sub = hunger ? el("span", { class: "neg" }, "Hunger!") : id === "silber" ? "" : bilanzText(bil[id] || 0);
-      return el("div", { class: "rc" + (istVoll ? " voll" : "") + (hunger ? " hunger" : ""), title: res(id).name + (istVoll ? " – Lager voll" : "") },
-        el("div", { class: "w" }, res(id).icon + " " + zahl(n) + (begrenzt && kap ? "/" + zahl(kap) : "")), el("div", { class: "s" }, sub));
+      const c = leistenChip(id, res(id).icon);
+      setzeChip(c, "rc" + (istVoll ? " voll" : "") + (hunger ? " hunger" : ""), res(id).name + (istVoll ? " – Lager voll" : ""),
+        zahl(n) + (begrenzt && kap ? "/" + zahl(kap) : ""),
+        hunger ? "hunger" : id === "silber" ? "" : "b:" + (bil[id] || 0),
+        () => (hunger ? [el("span", { class: "neg" }, "Hunger!")] : id === "silber" ? [] : [bilanzText(bil[id] || 0)]));
+      return c.root;
     });
     // Bürger zuerst, dann + Krieger, dann die Summe (zählt gegen die Wohnplätze)
-    chips.push(el("div", { class: "rc", title: "Bürger " + z.siedler + " (davon " + belegt + " bei der Arbeit, " + frei + " frei)" + (kaempfer ? " + Krieger " + kaempfer + " = " + (z.siedler + kaempfer) : "") + " · Wohnplätze " + wohn },
-      el("div", { class: "w" }, "👥 " + z.siedler + (kaempfer ? " + ⚔️ " + kaempfer + " = " + (z.siedler + kaempfer) : "")),
-      el("div", { class: "s" }, frei > 0 ? el("span", { class: "frei" }, frei + " frei · ") : "", "Plätze " + wohn)));
-    resBox.replaceChildren(...chips);
-    symboleErsetzen(resBox);
+    const bc = leistenChip("_bev", "👥");
+    setzeChip(bc, "rc", "Bürger " + z.siedler + " (davon " + belegt + " bei der Arbeit, " + frei + " frei)" + (kaempfer ? " + Krieger " + kaempfer + " = " + (z.siedler + kaempfer) : "") + " · Wohnplätze " + wohn,
+      z.siedler + (kaempfer ? " + ⚔️ " + kaempfer + " = " + (z.siedler + kaempfer) : ""),
+      frei + "|" + wohn, () => [frei > 0 ? el("span", { class: "frei" }, frei + " frei · ") : "", "Plätze " + wohn]);
+    roots.push(bc.root);
+    if (roots.length !== resBox.children.length || roots.some((r, i) => resBox.children[i] !== r)) resBox.replaceChildren(...roots);
+  }
+  // Ein Kästchen der Ressourcenleiste (einmal gebaut, danach nur aktualisiert)
+  const leistenChips = new Map();
+  function leistenChip(key, icon) {
+    let c = leistenChips.get(key);
+    if (!c) {
+      const ic = symboleErsetzen(el("span", { class: "ic" }, icon)), zahlEl = el("span", {}), sub = el("div", { class: "s" });
+      c = { root: el("div", { class: "rc" }, el("div", { class: "w" }, ic, " ", zahlEl), sub), zahlEl, sub, subSig: null };
+      leistenChips.set(key, c);
+    }
+    return c;
+  }
+  function setzeChip(c, klasse, titel, zahlText, subSig, subInhalt) {
+    if (c.root.className !== klasse) c.root.className = klasse;
+    if (c.root.title !== titel) c.root.title = titel;
+    if (c.zahlEl.textContent !== zahlText) c.zahlEl.textContent = zahlText;
+    if (c.subSig !== subSig) { c.subSig = subSig; c.sub.replaceChildren(...subInhalt()); }
   }
 
   // ---------- Info-Fenster ----------

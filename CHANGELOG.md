@@ -4,6 +4,19 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.34 — 13.12.2026
+Ressourcenleiste flackert nicht mehr.
+
+### Hinzugefügt
+- keine neuen Funktionen
+
+### Bugs
+- Ressourcenleiste flackerte: Sie wurde bei jeder Änderung (fast jede Sekunde) komplett neu gebaut, die Erz-/Barren-Bildchen luden dabei jedes Mal neu (v. a. iPhone/iPad sichtbar). Jetzt bleiben die Kästchen und Bildchen stehen, nur geänderte Zahlen und Texte werden ersetzt.
+
+### Getestet
+- Alle 247 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright), Mission 4 mit Mine, Schmelze, Tempo 4×, 15 s gemessen: alt 12 Neuaufbauten und 120 neu geladene Bildchen, neu 0 und 0 – iPad (WebKit) und Desktop (Chromium) gleich; Leiste sieht aus wie vorher; keine Seitenfehler.
+
 ## 0.7.33 — 13.12.2026
 Schmelze Stufe 2: Arbeiter auf Bronze und Eisen aufteilen.
 
