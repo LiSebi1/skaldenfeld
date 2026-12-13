@@ -247,3 +247,23 @@ test("Frost-Überfälle kommen aus der Eishöhle; Lager erobert → Bauten zerst
   gleich(log2.filter((e) => e.art === "frostAngriff" || e.art === "frostWarnung").length, 0, "keine Überfälle");
   gleich(log2.filter((e) => e.art === "frostOhneHoehle").length, 1, "eine Meldung");
 });
+
+test("Frost-Warnung: wird die Höhle während der Warnung erobert, plant der Frost neu – ohne Höhle verschwindet die Warnung", () => {
+  const z = start((zz) => { verteidigt(zz); });
+  z.ki.raben.aktiv = false;
+  z.ki.frost.naechste = 70;
+  for (let t = 0; t < 15; t += 0.5) kiTakt(K, z, D, E, T, 0.5);
+  const plan1 = kiInfo(K, z, E).frost.plan;
+  wahr(plan1, "Warnung geplant");
+  const erobere = (gid) => { z.besitz[gid] = "spieler"; z.ki.bebaut[gid] = z.ki.bebaut[gid].map(() => null); };
+  erobere(plan1.quelle);
+  for (let t = 0; t < 1; t += 0.5) kiTakt(K, z, D, E, T, 0.5);
+  const plan2 = kiInfo(K, z, E).frost.plan;
+  wahr(!plan2 || plan2.quelle !== plan1.quelle, "Warnung zeigt nicht mehr die eroberte Höhle: " + JSON.stringify(plan2?.quelle));
+  for (const h of eishoehlen(K, z)) erobere(h.gid);
+  for (let t = 0; t < 1; t += 0.5) kiTakt(K, z, D, E, T, 0.5);
+  gleich(kiInfo(K, z, E).frost.plan, null, "ohne Höhle keine Warnung mehr");
+  const ev = [];
+  for (let t = 0; t < 90; t += 0.5) ev.push(...kiTakt(K, z, D, E, T, 0.5));
+  wahr(!ev.some((e) => e.art === "frostAngriff" || e.art === "frostWarnung"), "kein Überfall, keine neue Warnung");
+});

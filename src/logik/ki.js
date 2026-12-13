@@ -410,6 +410,8 @@ function uebernahmen(karte, z, D, E, themen, ev) {
 // ---------- Frost-Überfälle ----------
 // Opfer eines Überfalls: "spieler" (du) oder "raben" (Rabenclan) → Besitz-Kennung seines Landes
 const opferBesitz = (opfer) => (opfer === "raben" ? "gegner" : "spieler");
+// Gilt ein geplanter Überfall noch? Seine Eishöhle steht noch und das Ziel gehört noch dem Opfer.
+const planGilt = (karte, z, plan) => eishoehlen(karte, z).some((h) => h.gid === plan.quelle) && z.besitz[plan.ziel] === opferBesitz(plan.opfer);
 function frost(karte, z, D, E, themen, s, ev) {
   const f = z.ki.frost, cfg = f.cfg;
   const lh = langhausGebiet(karte, z);
@@ -420,10 +422,14 @@ function frost(karte, z, D, E, themen, s, ev) {
       f.plan = frostPlan(karte, z, themen);
       f.gewarnt = true;
       if (f.plan) ev.push({ art: "frostWarnung", sekunden: Math.round(f.naechste), von: f.plan.spawn, ziel: f.plan.ziel, zielName: gebietNachId(karte, f.plan.ziel).name, anzahl: cfg.basis + f.welle * cfg.zuwachs, opfer: f.plan.opfer || "spieler" });
+    } else if (f.gewarnt && f.plan && !planGilt(karte, z, f.plan)) {
+      // Lage hat sich während der Warnung geändert (Höhle erobert, Ziel nicht mehr Land des Opfers):
+      // neu planen – geht nichts mehr, wird die Warnung zurückgenommen (sonst zeigte sie einen Überfall, der nie kommt)
+      f.plan = frostPlan(karte, z, themen);
+      if (f.plan) ev.push({ art: "frostWarnung", sekunden: Math.round(f.naechste), von: f.plan.spawn, ziel: f.plan.ziel, zielName: gebietNachId(karte, f.plan.ziel).name, anzahl: cfg.basis + f.welle * cfg.zuwachs, opfer: f.plan.opfer || "spieler" });
     }
     if (f.naechste <= 0) {
-      const planOk = f.plan && eishoehlen(karte, z).some((h) => h.gid === f.plan.quelle) && z.besitz[f.plan.ziel] === opferBesitz(f.plan.opfer);
-      const plan = planOk ? f.plan : frostPlan(karte, z, themen);
+      const plan = f.plan && planGilt(karte, z, f.plan) ? f.plan : frostPlan(karte, z, themen);
       f.gewarnt = false; f.plan = null; f.naechste = cfg.abstand_s;
       if (!plan) {
         if (!eishoehlen(karte, z).length && !f.ohneHoehle) { f.ohneHoehle = true; ev.push({ art: "frostOhneHoehle" }); }

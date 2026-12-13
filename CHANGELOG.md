@@ -4,6 +4,20 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.31 — 13.12.2026
+Frost-Warnung verschwindet, wenn ihre Eishöhle erobert ist.
+
+### Hinzugefügt
+- Während eine Frost-Warnung läuft, prüft das Spiel laufend, ob ihre Eishöhle noch steht und das Ziel noch dem Opfer gehört. Ändert sich das, wird neu geplant (andere Höhle) oder die Warnung zurückgenommen.
+
+### Bugs
+- Nach dem Erobern der letzten Eishöhlen (z. B. Mission 4: Weiße Öde, Frostherz) zeigte das Spiel weiter „Frost-Überfall in … s → Kupferkluft“ – die Warnung war vorher geplant worden und blieb stehen; kommen konnte nichts. Behoben.
+
+### Getestet
+- Alle 245 Tests grün (`node tests/lauf.js`), davon 1 neuer (Warnung wechselt die Höhle bzw. verschwindet, danach kein Überfall); Gegenprobe: mit dem alten Code rot.
+- Nachgestellt (Mission 4, alles erobert außer den Höhlen, Warnung läuft, dann Höhlen erobert): vorher Warnung bleibt mit 0 Höhlen stehen, jetzt sofort weg.
+- Browser (Playwright): Desktop Chromium und iPad (WebKit) – „❄️ Frost-Überfall in 39 s → Kupferkluft“ vor der Eroberung, danach keine Frost-Warnung; keine Seitenfehler.
+
 ## 0.7.30 — 13.12.2026
 Mine teilt die Arbeiter von selbst gleichmäßig auf die Erze auf.
 
