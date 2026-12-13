@@ -254,6 +254,23 @@ function abrissAbschliessen(z, D, gid, nr) {
 // sie ab (g.zuletzt = zuletzt begonnene Ware); sonst das, wofür die Zutaten reichen.
 // Sie ruht ohne Arbeiter, bei vollem Lager für das Ergebnis („voll“; das Stück bleibt im Ofen) und ohne
 // Zutaten („zutaten“).
+// Rohstoffleiste (Wunsch 13.12.2026): Zusammengehöriges steht beieinander – die Zutaten eines Rezepts, dann das
+// Ergebnis (Kupfererz + Zinnerz → Bronze, Eisenerz → Eisen). Die Gruppen ergeben sich aus den Rezepten in den Daten.
+// ids = sichtbare Rohstoffe in Anzeigereihenfolge → [{ ids, ziel }] (ziel = Ergebnis der Gruppe, null = einzeln).
+// Eine Gruppe steht dort, wo ihr erstes Mitglied stand; sie entsteht nur, wenn mindestens 2 Mitglieder sichtbar sind.
+export function leistenReihen(D, ids) {
+  const rezepte = Object.values(D.gebaeude).flatMap((d) => Object.entries(d.rezepte || {}).map(([ziel, zut]) => ({ ziel, glieder: [...Object.keys(zut), ziel] })));
+  const da = new Set(ids), vergeben = new Set(), aus = [];
+  for (const id of ids) {
+    if (vergeben.has(id)) continue;
+    const r = rezepte.find((q) => q.glieder.includes(id) && q.glieder.filter((g) => da.has(g) && !vergeben.has(g)).length >= 2);
+    if (!r) { vergeben.add(id); aus.push({ ids: [id], ziel: null }); continue; }
+    const glieder = r.glieder.filter((g) => da.has(g) && !vergeben.has(g));
+    for (const g of glieder) vergeben.add(g);
+    aus.push({ ids: glieder, ziel: glieder.includes(r.ziel) ? r.ziel : null });
+  }
+  return aus;
+}
 export function schmelzRezepte(D, typ, stufe) {
   const d = gebaeudeDef(D, typ), s = stufeDef(D, typ, stufe);
   return (s?.stellt_her || []).map((ware) => ({ ware, zutaten: d.rezepte?.[ware] || {} }));

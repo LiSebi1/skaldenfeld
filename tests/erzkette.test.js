@@ -5,6 +5,7 @@ import { erzeugeKarte } from "../src/logik/gebietskarte.js";
 import {
   neueWirtschaft, takt, schmelzeStatus, kannSchmieden, schmieden, ausruestungsStufe, abreissen,
   bilanzProMinute, bauOptionen, speichern, laden, gebaeudeInfo, lagerKapazitaet, setzeErze, setzeArbeiter, erzVerteilung, verschiebeErz, erzeAutomatisch, schmelzVerteilung, verschiebeWare, warenAutomatisch,
+  leistenReihen,
 } from "../src/logik/wirtschaft.js";
 import { armeeAnlegen, armeeTakt, wirksameWerte, einheitErzeugen, ausbilden } from "../src/logik/armee.js";
 import { neueBewohner, bewohnerTakt } from "../src/logik/bewohner.js";
@@ -366,4 +367,20 @@ test("Abbau verteilen: −/+ schiebt Arbeiter zwischen den Erzen, ↺ Automatisc
   erzeAutomatisch(e, "kupferhang", 0);
   verschiebeErz(e, D, "kupferhang", 0, "zinnerz", -1);
   gleich(je1(), [1, 0], "− Zinn → ganz aufs Kupfer");
+});
+
+test("Rohstoffleiste: Kupfererz + Zinnerz → Bronze und Eisenerz → Eisen stehen als Gruppe beieinander", () => {
+  const reihe = (ids) => leistenReihen(D, ids).map((r) => r.ids.join("+") + (r.ziel ? "→" + r.ziel : ""));
+  // wie auf Sebastians Bild
+  gleich(reihe(["holz", "stein", "nahrung", "silber", "kupfererz", "zinnerz", "bronze", "eisenerz", "eisen"]),
+    ["holz", "stein", "nahrung", "silber", "kupfererz+zinnerz+bronze→bronze", "eisenerz+eisen→eisen"]);
+  // durcheinander im Lager → trotzdem zusammen, an der Stelle des ersten Mitglieds; Zutaten vor dem Ergebnis
+  gleich(reihe(["holz", "bronze", "eisen", "nahrung", "zinnerz", "kupfererz", "eisenerz"]),
+    ["holz", "kupfererz+zinnerz+bronze→bronze", "eisenerz+eisen→eisen", "nahrung"]);
+  // nur Erze, noch kein Barren: Kupfer + Zinn trotzdem zusammen (ohne Ergebnis); ein einzelnes Mitglied bleibt einzeln
+  gleich(reihe(["holz", "kupfererz", "zinnerz", "eisenerz"]), ["holz", "kupfererz+zinnerz", "eisenerz"]);
+  gleich(reihe(["holz", "nahrung"]), ["holz", "nahrung"]);
+  // nichts geht verloren, nichts doppelt
+  const alle = ["holz", "stein", "kupfererz", "gluterz", "zinnerz", "bronze", "eisenerz", "eisen", "silber"];
+  gleich(leistenReihen(D, alle).flatMap((r) => r.ids).sort(), [...alle].sort());
 });

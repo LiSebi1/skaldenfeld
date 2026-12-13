@@ -114,6 +114,16 @@
   .kopfzeile.kompakt{gap:5px} .kopfzeile.kompakt .titel{gap:7px;padding:4px 6px} .kopfzeile.kompakt .titel .ic{width:28px;height:28px;font-size:15px}
   .kopfzeile.kompakt .titel > div:nth-child(2){min-width:0} .kopfzeile.kompakt .titel h1{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .kopfzeile.kompakt .titel .sub{font-size:9.5px;margin-top:1px;white-space:nowrap}
   .res .rc .pos{color:#9bd88a}
+  /* Gruppen zusammengehöriger Rohstoffe (Erz → Barren): ein Stück mit goldenem Rand, „+“ bzw. „→“ als Plakette dazwischen */
+  .res .rgruppe{display:flex;gap:10px;border-radius:12px;background:rgba(26,21,18,.85);box-shadow:0 0 0 2px rgba(240,201,96,.55),0 4px 12px rgba(0,0,0,.45)}
+  .res .rgruppe > .rc{position:relative;box-shadow:none}
+  .res .rgruppe > .rc + .rc::before,.res .rgruppe > .rc.ziel::before{position:absolute;z-index:1;left:-14px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;font:900 11px/1 Nunito,sans-serif;color:#1a1208;background:linear-gradient(180deg,#f0c960,#c9962f)}
+  .res .rgruppe > .rc + .rc::before{content:"+"}
+  .res .rgruppe > .rc.ziel::before{content:"→"}
+  .res.kompakt{grid-auto-flow:row dense}
+  .res.kompakt .rgruppe{grid-column:span var(--n);display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px;border-radius:9px;box-shadow:0 0 0 1.5px rgba(240,201,96,.55)}
+  .res.kompakt .rgruppe > .rc + .rc::before,.res.kompakt .rgruppe > .rc.ziel::before{left:-10px;width:12px;height:12px;margin-top:-6px;font-size:10px}
   .res .rc .frei{color:var(--gold)}
   @keyframes blink{from{box-shadow:0 4px 12px rgba(0,0,0,.45)}to{box-shadow:0 0 14px rgba(200,80,60,.8)}}
 

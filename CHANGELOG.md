@@ -4,6 +4,22 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.40 — 13.12.2026
+Rohstoffleiste: Zusammengehöriges steht als Gruppe beieinander (Kupfer + Zinn → Bronze, Eisenerz → Eisen).
+
+### Hinzugefügt
+- Rohstoffe, die zusammengehören, bilden in der Leiste eine Gruppe mit goldenem Rand: Zutaten zuerst, dann das Ergebnis, dazwischen kleine Plaketten „+“ und „→“ (`[Kupfererz] + [Zinnerz] → [Bronze]`, `[Eisenerz] → [Eisen]`). Die Gruppen ergeben sich aus den Schmelz-Rezepten in den Daten – ein neues Rezept wird von selbst gruppiert.
+- Eine Gruppe erscheint, sobald mindestens zwei ihrer Rohstoffe sichtbar sind (z. B. Kupfer + Zinn auch schon vor dem ersten Bronzebarren).
+- Funktioniert in der normalen Leiste (iPad/PC) und in der kompakten Leiste am Handy (Gruppe nimmt dort so viele Rasterplätze ein, wie sie Kästchen hat; Lücken werden aufgefüllt).
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 253 Tests grün (`node tests/lauf.js`), davon 1 neuer (Gruppen wie auf dem Bild; durcheinander im Lager → trotzdem zusammen, Zutaten vor Ergebnis; nur Erze ohne Barren; nichts geht verloren oder doppelt). Gegenprobe mit wirkungsloser Gruppierung: rot.
+- Browser (Playwright): Desktop, iPad quer, iPhone 13, iPhone SE, iPhone quer – je 2 Gruppen (3 und 2 Kästchen), nichts abgeschnitten, Höhe der Leiste unverändert (Handy weiter 2 Zeilen, quer 1), in 4 s kein Kästchen neu gebaut (kein Flackern), keine Seitenfehler.
+- Ohne Hilfs-Agenten umgesetzt (eine Stelle in Leiste, Stil und Wirtschaft).
+
 ## 0.7.39 — 13.12.2026
 Handy: kompakte Kopfzeile, sobald es viele verschiedene Rohstoffe gibt.
 

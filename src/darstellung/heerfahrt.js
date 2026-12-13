@@ -277,17 +277,22 @@ async function start() {
     resBox.parentElement.classList.toggle("kompakt", kompakt);   // Kopfzeile: auch der Titel wird schlanker
     // Die Kästchen bleiben bestehen – nur geänderte Zahlen/Texte werden ersetzt. (Vorher wurde die ganze Leiste
     // jedes Mal neu gebaut; die Erz-Bildchen luden dabei neu und die Leiste flackerte, v. a. auf iPhone/iPad.)
-    const roots = ids.map((id) => {
+    // Zusammengehöriges als Gruppe (Kupfererz + Zinnerz → Bronze, Eisenerz → Eisen): gemeinsamer Rahmen, „+“/„→“ dazwischen
+    const reihen = W.leistenReihen(D, ids), rolle = new Map();
+    for (const rh of reihen) if (rh.ids.length > 1) for (const id of rh.ids) rolle.set(id, id === rh.ziel ? " ziel" : " zutat");
+    const chipRoots = ids.map((id) => {
       const n = Math.floor(z.lager[id] || 0), begrenzt = W.istBegrenzt(D, id);
       const istVoll = begrenzt && W.lagerVoll(z, D, id);
       const hunger = id === "nahrung" && z.hunger;
       const c = leistenChip(id, res(id).icon);
-      setzeChip(c, "rc" + (istVoll ? " voll" : "") + (hunger ? " hunger" : ""), res(id).name + " " + zahl(n) + (begrenzt && kap ? "/" + zahl(kap) : "") + (istVoll ? " – Lager voll" : ""),
+      setzeChip(c, "rc" + (rolle.get(id) || "") + (istVoll ? " voll" : "") + (hunger ? " hunger" : ""), res(id).name + " " + zahl(n) + (begrenzt && kap ? "/" + zahl(kap) : "") + (istVoll ? " – Lager voll" : ""),
         zahl(n) + (begrenzt && kap && !kompakt ? "/" + zahl(kap) : ""),
         hunger ? "hunger" : id === "silber" ? "" : "b:" + (bil[id] || 0),
         () => (hunger ? [el("span", { class: "neg" }, "Hunger!")] : id === "silber" ? [] : [bilanzText(bil[id] || 0)]));
       return c.root;
     });
+    const wurzel = new Map(ids.map((id, i) => [id, chipRoots[i]]));
+    const roots = reihen.map((rh) => (rh.ids.length === 1 ? wurzel.get(rh.ids[0]) : leistenGruppe(rh.ids.map((id) => wurzel.get(id)), rh.ids.join("+"))));
     // Bürger zuerst, dann + Krieger, dann die Summe (zählt gegen die Wohnplätze)
     const bc = leistenChip("_bev", "👥");
     setzeChip(bc, "rc bev", "Bürger " + z.siedler + " (davon " + belegt + " bei der Arbeit, " + frei + " frei)" + (kaempfer ? " + Krieger " + kaempfer + " = " + (z.siedler + kaempfer) : "") + " · Wohnplätze " + wohn,
@@ -307,6 +312,14 @@ async function start() {
       leistenChips.set(key, c);
     }
     return c;
+  }
+  // Rahmen um eine Gruppe zusammengehöriger Kästchen (einmal gebaut; Inhalt nur bei Änderung neu gesetzt)
+  const leistenGruppen = new Map();
+  function leistenGruppe(kinder, key) {
+    let g = leistenGruppen.get(key);
+    if (!g) { g = el("div", { class: "rgruppe" }); g.style.setProperty("--n", kinder.length); leistenGruppen.set(key, g); }
+    if (kinder.length !== g.children.length || kinder.some((k, i) => g.children[i] !== k)) g.replaceChildren(...kinder);
+    return g;
   }
   function setzeChip(c, klasse, titel, zahlText, subSig, subInhalt) {
     if (c.root.className !== klasse) c.root.className = klasse;
