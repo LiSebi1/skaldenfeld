@@ -6,7 +6,7 @@
   "breite": 50,
   "hoehe": 38,
   "rand": 2,
-  "ki": { "raben": { "heim": "schwarzwacht" }, "frost": { "erste_s": 480, "abstand_s": 300, "basis": 3, "zuwachs": 0 } },
+  "ki": { "raben": { "heim": "schwarzwacht", "angriff_pause_s": 420 }, "frost": { "erste_s": 480, "abstand_s": 300, "basis": 3, "zuwachs": 0 } },
   "freigeschaltet": { "langhaus": 2, "haus": 2, "holzfaeller": 2, "jaeger": 2, "hof": 2, "fischer": 2, "getreidefarm": 2, "steinmetz": 2, "mine": 2, "lager": 2, "kriegerhalle": 2, "wachturm": 2 },
   "start": {
     "lager": { "holz": 80, "stein": 0, "nahrung": 60, "silber": 40 },

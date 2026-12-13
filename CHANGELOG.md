@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.29 — 13.12.2026
+Mission 5: Rabenclan greift seltener an.
+
+### Hinzugefügt
+- Mission 5 (Gluttal): Pause zwischen den Angriffen des Rabenclans 420 statt 240 s. Seit 0.7.28 erreicht er den Flammenhang über einen echten Zugang und griff ihn sehr oft an; das Siegel war dadurch kaum noch zu schaffen. Gilt auch für laufende Spielstände.
+- Spiel-Server neu gestartet: `werkzeuge/` ist jetzt über das Netz gesperrt (404).
+
+### Bugs
+- keine
+
+### Getestet
+- Alle 242 Tests grün (`node tests/lauf.js`).
+- Spieler-Bot Mission 5: Sieg in allen drei Spielweisen – vorsichtig 42 min, normal 65 min, schnell 45 min (mit 240 s Pause: in allen dreien Zeitlimit nach 90 min).
+- Browser (Playwright): Desktop Chromium und iPad (WebKit) – Mission 5 lädt, Raben-Pause 420 s, keine Seitenfehler. Nach dem Server-Neustart: Spiel und Konto-Schnittstelle antworten, werkzeuge/, kontodaten/, referenz/ liefern 404.
+
 ## 0.7.28 — 12.12.2026
 Jedes Lager hat einen begehbaren Zugang – Armeen laufen nicht mehr durch Fels. (Enthält auch den Stand des Tags v0.7.27: der wurde versehentlich ohne Versionsnummer/Changelog gesetzt – kein eigenes Release.)
 
