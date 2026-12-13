@@ -1118,7 +1118,7 @@ export class GebietskarteAnsicht {
       case 3: zeichneTier(ctx, it.mx, it.my, { art: it.o.art || "reh", pose: it.o.pose, blick: it.o.blick, var: it.o.var, t: t + it.o.id * 211 }); this._dekoVorFigur(ctx, it.o.x, it.o.y, it.mx, it.my); break;
       case 4: {
         const f = it.o;
-        zeichneSiedler(ctx, it.mx, it.my, { pose: f.pose, blick: f.blick, hinten: f.hinten, kleid: f.kleid, werkzeug: f.werkzeug, traegt: f.traegt, t: t + f.id * 173, clan: f.clan });
+        zeichneSiedler(ctx, it.mx, it.my, { pose: f.pose, blick: f.blick, hinten: f.hinten, kleid: f.kleid, werkzeug: f.werkzeug, traegt: f.traegt, t: t + f.id * 173, clan: f.clan, boot: !!f.boot || BODEN[this.karte.boden[Math.floor(f.y) * this.karte.breite + Math.floor(f.x)]] === "wasser" });
         this._dekoVorFigur(ctx, f.x, f.y, it.mx, it.my);
         if (f.zzz) zeichneZzz(ctx, it.mx, it.my - 14, t + f.id * 397);
         break;

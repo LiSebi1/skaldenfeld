@@ -4,6 +4,23 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.35 — 13.12.2026
+Fischer fahren mit dem Boot hinaus; Krieger können wieder Bürger werden.
+
+### Hinzugefügt
+- Fischer: Jeder hat seinen eigenen Fangplatz auf offenem Wasser (mind. 2,5 Felder auseinander). Er geht zum Anleger, steigt ins Boot, rudert hinaus, angelt (Schwimmer wippt), fängt einen Fisch (Angel biegt sich, Fisch zappelt, Spritzer), rudert mit dem Fisch im Boot zurück, steigt am Ufer aus und bringt ihn zur Hütte. Ohne offenes Wasser (schmaler Bach) angelt jeder von einer eigenen Uferstelle.
+- Kriegerhalle: „↩ Zurück zum Bürger“ je Truppenart – ein Krieger/Bogenschütze, der gerade nicht kämpft, geht zur Halle, legt die Waffen ab und arbeitet wieder als Siedler (zählt weiter zur Bevölkerung; Ausbildungskosten gibt es nicht zurück). Unter „Unterwegs zur Halle“ steht „wird Bürger“, danach die Meldung „… ist wieder Bürger“. Der Jarl bleibt.
+
+### Bugs
+- Beide Fischer standen auf derselben Uferkachel übereinander – behoben.
+
+### Getestet
+- Alle 249 Tests grün (`node tests/lauf.js`), davon 2 neue (Fischer: eigene Fangplätze, rudern/angeln/fangen im Boot, nie ohne Boot auf dem Wasser; Zurückbilden: Krieger weniger, Siedler mehr, Bevölkerung gleich, kein Gefallener). Gegenprobe Fischer mit altem Code: rot.
+- Simulation Mission 4 (Eisfjord, 2 Fischer, 4 min): 28 Fische abgeliefert, kein Schritt ohne Boot auf dem Wasser.
+- Zeichnung (Boot, Rudern, Angeln, Fang, Fisch im Boot) als Vorschau angesehen; im Spiel (Desktop) zwei Boote an verschiedenen Fangplätzen.
+- Browser (Playwright): Desktop Chromium, iPad quer und iPhone 13 (WebKit) – Kriegerhalle „↩ Zurück zum Bürger“: 2 → 1 Krieger, 12 → 13 Siedler; keine Seitenfehler.
+- Boot/Fang von einem Hilfs-Agenten (Sonnet) gezeichnet, von mir geprüft; Fischer-Ablauf und Zurückbilden selbst.
+
 ## 0.7.34 — 13.12.2026
 Ressourcenleiste flackert nicht mehr.
 

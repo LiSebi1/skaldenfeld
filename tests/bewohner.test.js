@@ -5,6 +5,7 @@ import { neueWirtschaft, baue, takt, abreissen, setzeArbeiter, besetzen, gebaeud
 import { neueBewohner, bewohnerTakt, bewohnerSichern, bewohnerLaden, findePfad, RADIUS_HOLZ, BAEUME_MIN, TIERE_JE_HUETTE, WILD, dynamischeBaumSchluessel, RABEN_MAX } from "../src/logik/bewohner.js";
 import { armeeAnlegen, armeeTakt, ausbilden } from "../src/logik/armee.js";
 import { kiAnlegen, kiTakt } from "../src/logik/ki.js";
+import { alleMissionen, missionsKarte } from "../src/logik/mission.js";
 
 const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const M = lies("../src/daten/karten/espenhain_tal.json");
@@ -726,4 +727,29 @@ test("Schmelze Stufe 2 mit 3 Arbeitern: zwei machen Bronze (Kupfer/Zinn geteilt)
   }
   gleich([...traegt.values()].map((s) => [...s].sort().join("+")).sort(), ["bronze+kupfererz", "eisen+eisenerz", "zinnerz"], "Aufteilung");
   wahr((z.lager.bronze || 0) >= 5 && (z.lager.eisen || 0) >= 2, "beide Öfen liefern: " + z.lager.bronze + " Bronze, " + z.lager.eisen + " Eisen");
+});
+
+test("Fischer: jeder hat seinen eigenen Fangplatz, rudert im Boot hinaus, fängt, steigt erst am Ufer aus", () => {
+  const Kp = lies("../src/daten/kampagne.json"), m4 = alleMissionen(Kp).find((x) => x.id === "m4_frostpass");
+  const def = missionsKarte(Kp, m4.id, lies("../src/daten/karten/" + m4.karte + ".json"));
+  const K4 = erzeugeKarte(def, T), z = neueWirtschaft(K4, def, D);
+  z.siedler = 8; z.lager.nahrung = 500; z.besitz.eisfjord = "spieler";
+  z.bebaut.eisfjord[0] = { typ: "fischer", stufe: 1, bau: null, arbeiter: 2, bezahlt: {}, lage: 0 };
+  const W = neueBewohner(K4, T, K4.saat);
+  const posen = new Set(), plaetze = new Map();
+  let ohneBoot = 0, minAbstand = Infinity;
+  for (let i = 0; i < 1500; i++) {
+    takt(K4, z, D, 0.1); bewohnerTakt(W, K4, z, D, 0.1);
+    const fs = W.figuren.filter((q) => q.job?.art === "fischer");
+    for (const f of fs) {
+      posen.add(f.pose + (f.boot ? "+boot" : ""));
+      if (f.pose === "angeln" && f.boot) plaetze.set(f.id, Math.floor(f.x) + "," + Math.floor(f.y));
+      if (BODEN[K4.boden[Math.floor(f.y) * K4.breite + Math.floor(f.x)]] === "wasser" && !f.boot) ohneBoot++;
+    }
+    if (fs.length === 2 && fs.every((f) => f.pose === "angeln")) minAbstand = Math.min(minAbstand, Math.hypot(fs[0].x - fs[1].x, fs[0].y - fs[1].y));
+  }
+  wahr(posen.has("gehen+boot") && posen.has("angeln+boot") && posen.has("fang+boot"), "rudern, angeln, fangen im Boot: " + [...posen]);
+  gleich(new Set(plaetze.values()).size, 2, "zwei verschiedene Fangplätze");
+  wahr(minAbstand >= 2.5, "beim Angeln mind. 2,5 Felder auseinander: " + minAbstand);
+  gleich(ohneBoot, 0, "nie ohne Boot auf dem Wasser");
 });

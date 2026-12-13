@@ -21,6 +21,7 @@
 import { BODEN } from "./gebietskarte.js";
 import { alleGebaeude, stufeDef, gebaeudeDef, lagerVoll, foerderQuelle, schmelzeStatus, erzVerteilung, schmelzVerteilung } from "./wirtschaft.js";
 import { aktiveBrocken, alleBrocken } from "./vorkommen.js";
+import { findePfadGitter } from "./wege.js";
 
 export const TEMPO = 1.8;           // Kacheln je Sekunde (Siedler)
 export const REH_TEMPO = 1.5;
@@ -567,7 +568,8 @@ function figurTakt(W, karte, z, D, f, s) {
   const ort = W._orte.get(f.job.key);
   if (!ort) { f.job = null; return; }
   // gerade geladen und trug etwas: erst heimbringen, dann weiter wie gewohnt
-  if (f._geladen) { f._geladen = false; if (f.traegt && f.job.art !== "bauen" && f.job.art !== "rekrut") return zurueckUndAblegen(W, karte, f, ort, f.traegt); f.traegt = null; }
+  // (Fischer auf dem Wasser regelt das selbst: erst zurückrudern)
+  if (f._geladen) { f._geladen = false; if (f.traegt && f.job.art !== "bauen" && f.job.art !== "rekrut" && !(f.job.art === "fischer" && !begehbar(W, karte, Math.floor(f.x), Math.floor(f.y)))) return zurueckUndAblegen(W, karte, f, ort, f.traegt); if (f.job.art !== "fischer") f.traegt = null; }
   // Lager voll / Vorrat leer: Arbeit ruht – an der Hütte hinsetzen und schlafen (zzz)
   const st = W.status.get(f.job.key);
   if (f.job.art !== "bauen" && st && (st.art === "voll" || st.art === "erschoepft" || st.art === "zutaten")) return ruhen(W, karte, f, ort);
@@ -594,7 +596,7 @@ function figurTakt(W, karte, z, D, f, s) {
     case "schmelze": return schmelzer(W, karte, z, f, ort);
     case "jaeger": return jaeger(W, karte, f, ort);
     case "steinmetz": case "mine": return brockenHacken(W, karte, z, f, ort);
-    case "fischer": return sammler(W, karte, f, ort, (x, y) => BODEN[karte.boden[y * karte.breite + x]] === "wasser", "angeln", ZEIT.angeln);
+    case "fischer": return fischer(W, karte, f, ort);
     case "hof": if (viehArbeit(W, karte, f, ort)) return; // sonst (noch kein Vieh): Feldarbeit wie die Getreidefarm
     // falls through
     case "getreidefarm": {   // mit der Sense mähen, dann die Garbe zum Hof tragen
@@ -878,6 +880,66 @@ function sammler(W, karte, f, ort, istQuelle, pose, sek) {
     f.zustand = "tut"; f.pose = pose; f.timer = sek;
     f.dann = () => (LAST[f.job?.art] ? zurueckUndAblegen(W, karte, f, ort, LAST[f.job.art]) : (f.zustand = "frei"));
   });
+}
+
+// Fischer (Wunsch 13.12.2026): Jeder hat seinen EIGENEN Fangplatz auf offenem Wasser. Er geht zum Anleger am Ufer,
+// steigt ins Boot (f.boot), rudert hinaus, angelt, fängt einen Fisch (Pose „fang“), rudert zurück, steigt aus
+// und bringt den Fisch zur Hütte. Gibt es kein offenes Wasser in der Nähe (schmaler Bach), angelt er vom Ufer –
+// auch dann jeder an einer eigenen Stelle.
+function fischer(W, karte, f, ort) {
+  const B = karte.breite, H = karte.hoehe, cx = ort.p.x + 0.5, cy = ort.p.y + 0.5;
+  const wasser = (x, y) => x >= 0 && y >= 0 && x < B && y < H && BODEN[karte.boden[y * B + x]] === "wasser";
+  const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const kollegen = W.figuren.filter((q) => q.job?.key === f.job.key), i = Math.max(0, kollegen.indexOf(f));
+  if (!f.fang || f.fang.ort !== ort || f.fang.i !== i) {
+    const anleger = sucheKachel(W, karte, cx, cy, 5, (x, y) => N4.some(([dx, dy]) => wasser(x + dx, y + dy)));
+    let einstieg = null;
+    if (anleger) for (const [dx, dy] of N4) { const x = Math.floor(anleger.x) + dx, y = Math.floor(anleger.y) + dy; if (wasser(x, y)) { einstieg = { x: x + 0.5, y: y + 0.5 }; break; } }
+    // offenes Wasser (mind. 3 Wasser-Nachbarn) im Umkreis 7, je Fischer ein eigener Platz, mind. 2,5 Felder auseinander
+    const kand = [];
+    for (let y = Math.floor(cy) - 7; y <= Math.floor(cy) + 7; y++) for (let x = Math.floor(cx) - 7; x <= Math.floor(cx) + 7; x++) {
+      if (!wasser(x, y) || (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 > 49) continue;
+      if (N4.filter(([dx, dy]) => wasser(x + dx, y + dy)).length < 3) continue;
+      kand.push({ x: x + 0.5, y: y + 0.5, d: Math.hypot(x + 0.5 - cx, y + 0.5 - cy) });
+    }
+    kand.sort((a, b) => a.d - b.d || a.x - b.x || a.y - b.y);
+    const plaetze = [];
+    for (const k of kand) { if (plaetze.every((p) => Math.hypot(p.x - k.x, p.y - k.y) >= 2.5)) plaetze.push(k); if (plaetze.length > i) break; }
+    const platz = plaetze[i] || null;
+    const weg = platz && einstieg ? findePfadGitter(B, H, wasser, einstieg, platz, 3000) : null;
+    // Uferstelle (falls kein Boot möglich): je Fischer eine eigene Kachel am Wasser
+    const ufer = [];
+    for (let y = Math.floor(cy) - 5; y <= Math.floor(cy) + 5; y++) for (let x = Math.floor(cx) - 5; x <= Math.floor(cx) + 5; x++)
+      if (begehbar(W, karte, x, y) && N4.some(([dx, dy]) => wasser(x + dx, y + dy))) ufer.push({ x: x + 0.5, y: y + 0.5, d: Math.hypot(x + 0.5 - cx, y + 0.5 - cy) });
+    ufer.sort((a, b) => a.d - b.d || a.x - b.x || a.y - b.y);
+    f.fang = { ort, i, anleger, einstieg, platz: weg ? platz : null, ufer: ufer[i % Math.max(1, ufer.length)] || anleger || ort.tuer };
+  }
+  const F = f.fang;
+  const fx = Math.floor(f.x), fy = Math.floor(f.y), aufDemWasser = !begehbar(W, karte, fx, fy) && wasser(fx, fy);
+  const schauAufsWasser = (p) => { for (const [dx, dy] of N4) if (wasser(Math.floor(p.x) + dx, Math.floor(p.y) + dy)) { schaueZu(f, p.x + dx, p.y + dy); return; } };
+  // kein Boot möglich: vom Ufer angeln, jeder an seiner Stelle
+  if (!F.platz) {
+    f.boot = false;
+    return geheZu(W, karte, f, F.ufer, () => {
+      schauAufsWasser(F.ufer); f.zustand = "tut"; f.pose = "angeln"; f.timer = ZEIT.angeln;
+      f.dann = () => zurueckUndAblegen(W, karte, f, ort, "fisch");
+    });
+  }
+  const rudern = (ziel, danach) => {
+    f.boot = true;
+    f.pfad = findePfadGitter(B, H, wasser, f, ziel, 3000) || [];
+    f.endziel = { x: ziel.x, y: ziel.y }; f.zustand = "gehen"; f.danach = danach;
+  };
+  // zurück zum Anleger rudern, erst AM UFER aussteigen, dann den Fisch zur Hütte bringen
+  const anLand = () => rudern(F.einstieg, () => geheZu(W, karte, f, F.anleger, () => { f.boot = false; zurueckUndAblegen(W, karte, f, ort, "fisch"); }));
+  const angeln = () => {
+    schaueZu(f, F.platz.x + (i % 2 ? -1 : 1), F.platz.y);
+    f.zustand = "tut"; f.pose = "angeln"; f.timer = ZEIT.angeln + zwischen(W, 0, 3);
+    f.dann = () => { f.zustand = "tut"; f.pose = "fang"; f.timer = 1.4; f.dann = () => { f.traegt = "fisch"; anLand(); }; };
+  };
+  if (aufDemWasser) return f.traegt === "fisch" ? anLand() : rudern(F.platz, angeln);   // z. B. nach dem Laden
+  f.boot = false;
+  geheZu(W, karte, f, F.anleger, () => rudern(F.platz, angeln));   // zum Anleger, einsteigen, hinausrudern
 }
 
 // ---------- Für die Darstellung ----------

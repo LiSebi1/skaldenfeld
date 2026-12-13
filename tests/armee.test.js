@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte, gebietNachId, BODEN } from "../src/logik/gebietskarte.js";
 import { neueWirtschaft, baue, takt, verbrauchProMin, bevoelkerung, kannBesetzen, freieSiedler } from "../src/logik/wirtschaft.js";
-import { armeeAnlegen, armeeTakt, befehl, kannAusbilden, ausbilden, verteidiger, spielerEinheiten, armeeKoepfe, einheitErzeugen, aufgebot, lebend } from "../src/logik/armee.js";
+import { armeeAnlegen, armeeTakt, befehl, kannAusbilden, ausbilden, verteidiger, spielerEinheiten, armeeKoepfe, einheitErzeugen, aufgebot, lebend, kannZurueckbilden, zurueckbilden } from "../src/logik/armee.js";
 
 const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const M = lies("../src/daten/karten/espenhain_tal.json");
@@ -570,4 +570,28 @@ test("Angriff aufs Gebiet: jeder Gegner im Gebiet ist sofort Ziel (auch außer S
   }
   wahr(streunerGetroffen != null, "der Streuner am fernen Rand wird angegriffen");
   wahr(jarlGetroffen == null || jarlGetroffen > streunerGetroffen, "erst der Rabenkrieger (" + streunerGetroffen + " s), dann der Jarl (" + jarlGetroffen + " s)");
+});
+
+test("Kriegerhalle: Krieger zurückbilden – er geht zur Halle und ist danach wieder Siedler (kein Gefallener)", () => {
+  const z = start();
+  z.lager.holz = 200; z.lager.nahrung = 300; z.siedler = 6;
+  const r0 = baue(K, z, D, "espenwald", 1, "kriegerhalle", T);
+  wahr(r0.ok, "Halle gebaut: " + r0.grund);
+  lauf(z, 120);
+  const j = jarl(z);
+  for (let i = 0; i < 2; i++) einheitErzeugen(z, E, "krieger", { x: j.x + 3, y: j.y + 1 });
+  const vorher = { siedler: z.siedler, krieger: spielerEinheiten(z).filter((u) => u.typ === "krieger").length, bev: bevoelkerung(z) };
+  wahr(kannZurueckbilden(z, E, "krieger").ok, "geht");
+  gleich(kannZurueckbilden(z, E, "jarl").ok, false, "Jarl nicht");
+  const r = zurueckbilden(K, z, E, T, "espenwald", 1, "krieger");
+  wahr(r.ok, "zurückbilden: " + r.grund);
+  const ev = lauf(z, 60);
+  wahr(ev.some((e) => e.art === "zurueckgebildet" && e.typ === "krieger"), "Meldung „zurückgebildet“");
+  wahr(!ev.some((e) => e.art === "tot"), "kein Gefallener");
+  gleich(spielerEinheiten(z).filter((u) => u.typ === "krieger").length, vorher.krieger - 1, "ein Krieger weniger");
+  gleich(z.siedler, vorher.siedler + 1, "ein Siedler mehr");
+  gleich(bevoelkerung(z), vorher.bev, "Bevölkerung gleich");
+  // ohne Krieger: nicht möglich
+  zurueckbilden(K, z, E, T, "espenwald", 1, "krieger"); lauf(z, 60);
+  gleich(kannZurueckbilden(z, E, "krieger").ok, false, "keiner mehr da");
 });

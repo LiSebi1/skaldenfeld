@@ -155,6 +155,29 @@ export function ausbilden(z, D, E, gid, nr, typ, namen) {
   (g.ausbildung ||= []).push({ typ, rekrut: true, t: 0 });
   return { ok: true };
 }
+// Zurückbilden (Wunsch 13.12.2026): Ein Krieger/Bogenschütze geht zur Kriegerhalle, legt die Waffen ab und ist
+// wieder ein Siedler (arbeitet, zählt weiter zur Bevölkerung). Die Ausbildungskosten gibt es nicht zurück.
+// Gewählt wird einer, der gerade nicht kämpft – am liebsten der, der der Halle am nächsten steht.
+export function kannZurueckbilden(z, E, typ) {
+  if (!(E.einheiten[typ]?.kosten) || typ === "jarl") return { ok: false, grund: "Nicht möglich" };
+  const alle = spielerEinheiten(z).filter((u) => u.typ === typ);
+  if (!alle.length) return { ok: false, grund: "Keine " + (E.einheiten[typ]?.name || typ) + " da" };
+  const frei = alle.filter((u) => !u.zurueck && !(z.armee.zeit - (u.imKampf ?? -99) < 3) && u.ziel?.art !== "angriff");
+  if (!frei.length) return { ok: false, grund: alle.some((u) => !u.zurueck) ? "Alle sind gerade im Kampf" : "Schon alle auf dem Weg zur Halle" };
+  return { ok: true, frei };
+}
+export function zurueckbilden(karte, z, E, themen, gid, nr, typ) {
+  const p = kannZurueckbilden(z, E, typ);
+  if (!p.ok) return p;
+  const g = gebietNachId(karte, gid), platz = g?.bauplaetze[nr];
+  if (!platz || z.bebaut[gid]?.[nr]?.typ !== "kriegerhalle") return { ok: false, grund: "Keine Kriegerhalle" };
+  const tuer = vorDemHaus(karte, themen, platz, z);
+  const u = p.frei.sort((a, b) => Math.hypot(a.x - tuer.x, a.y - tuer.y) - Math.hypot(b.x - tuer.x, b.y - tuer.y))[0];
+  u.zurueck = { gid, nr, x: tuer.x, y: tuer.y, seit: z.armee.zeit };
+  befehlFuer(karte, z, E, themen, [u], { art: "gehen", x: tuer.x, y: tuer.y });
+  return { ok: true, id: u.id };
+}
+
 // Wie lange braucht ein Siedler vom Langhaus zur Halle? (ohne sichtbare Figuren, z. B. in Tests/Vorspulen)
 const SIEDLER_TEMPO = 1.8, REKRUT_NOTFALL_S = 30;
 function rekrutLaufzeit(karte, z, p) {
@@ -472,8 +495,18 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
     if (ok(Math.floor(qn.x), Math.floor(qn.y))) { q.x = qn.x; q.y = qn.y; }
   }
 
+  // Zurückgebildet: an der Halle angekommen (oder nach 60 s, falls der Weg hakt) → wieder Siedler
+  for (const u of L) if (u.zurueck && u.lp > 0) {
+    const da = Math.hypot(u.x - u.zurueck.x, u.y - u.zurueck.y) < 0.8, halle = z.bebaut[u.zurueck.gid]?.[u.zurueck.nr]?.typ === "kriegerhalle";
+    if (!halle) { u.zurueck = null; continue; }   // Halle weg: bleibt Krieger
+    if (da || a.zeit - u.zurueck.seit > 60) {
+      u.lp = 0; u.entlassen = true; z.siedler += 1;
+      ev.push({ art: "zurueckgebildet", typ: u.typ, gid: u.zurueck.gid, x: u.x, y: u.y });
+    }
+  }
   // Gefallene
   for (const u of L) if (u.lp <= 0) {
+    if (u.entlassen) continue;   // zurückgebildet, nicht gefallen
     if (istLandwehr(u)) { siedlerGefallen(z, u, ev); continue; }
     ev.push({ art: "tot", id: u.id, typ: u.typ, seite: u.seite, x: u.x, y: u.y, blick: u.blick });
     if (u.typ === "jarl") { a.jarlRueckkehr = einheitDef(E, "jarl").rueckkehr || 45; ev.push({ art: "jarlGefallen", rueckkehr: a.jarlRueckkehr }); }

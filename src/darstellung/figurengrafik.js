@@ -90,6 +90,137 @@ function bogen(c, bx, by, zug) {
   return sehnex;
 }
 
+// ------------------------------------------------------------------ Boot (Fischer auf dem Wasser)
+// Alles in Bildschirm-Koordinaten der Figur (Boot-Mitte ≈ Bodenpunkt). Das Boot ist eine flache Iso-Ellipse mit Bug;
+// rot = Neigung der Längsachse (vorwärts ≈ +0,46 rad, von hinten gesehen −0,46). Nur Pfade, keine Verläufe.
+const BOOT_HOLZ = "#8a5e34", BOOT_DUNKEL = "#5a3a1c", BOOT_INNEN = "#3f2a18", BOOT_HELL = "#b98a52";
+const BOOT_ROT = 0.46;
+
+function bootPfad(c) {   // Rumpfumriss im Bootsrahmen: x = Längsachse (Bug rechts), y = quer
+  c.moveTo(-11, -1.2); c.quadraticCurveTo(-5, -4.2, 3, -3.6); c.quadraticCurveTo(9, -3, 13.5, -0.4);
+  c.quadraticCurveTo(9, 3.6, 2, 4); c.quadraticCurveTo(-6, 4.2, -11, 1.4); c.closePath();
+}
+
+function fischGrafik(c, x, y, ang, s, wedel) {   // kleiner Fisch, Kopf zeigt nach +x
+  c.save(); c.translate(x, y); c.rotate(ang); c.scale(s, s);
+  c.fillStyle = "#8fb1c4"; c.strokeStyle = KONTUR; c.lineWidth = 0.5;
+  c.beginPath(); c.ellipse(0, 0, 3.0, 1.25, 0, 0, 7); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(-2.6, 0); c.lineTo(-4.5, -1.3 + wedel); c.lineTo(-4.5, 1.3 + wedel); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = "#dbe8ee"; c.beginPath(); c.ellipse(0.1, 0.5, 2.1, 0.45, 0, 0, 7); c.fill();
+  c.fillStyle = "#1c120a"; c.fillRect(1.7, -0.5, 0.6, 0.6);
+  c.restore();
+}
+
+// Ruderstellung: Winkel der Ruder im Takt
+function ruderWinkel(t) { return Math.sin(t / 330) * 0.55; }
+
+// Rumpf, Wasserringe, Innenraum, ferne Ruderseite, Fisch im Boot (vor der Figur)
+function bootHinten(c, t, rot, rudern, fisch) {
+  c.save();
+  c.translate(0, 0.2); c.rotate(rot); c.lineWidth = 0.5;   // Wasserringe um den Rumpf
+  for (let i = 0; i < 2; i++) {
+    const k = ((t / 1700) + i * 0.5) % 1;
+    c.strokeStyle = "rgba(235,245,250," + (0.55 * (1 - k)).toFixed(2) + ")";
+    c.beginPath(); c.ellipse(1, 0, 14.5 + k * 4.5, 5.6 + k * 2, 0, 0, 7); c.stroke();
+  }
+  c.restore();
+  if (rudern) {   // Bugwelle
+    c.save(); c.translate(0, 0); c.rotate(rot);
+    c.strokeStyle = "rgba(240,248,252,0.7)"; c.lineWidth = 0.6;
+    c.beginPath(); c.moveTo(13.8, 0.4); c.lineTo(9.8, -4.6); c.moveTo(13.8, 0.4); c.lineTo(9.8, 5.0); c.stroke();
+    c.restore();
+  }
+  c.save(); c.rotate(rot);   // Rumpfseite (unten, dunkel)
+  c.fillStyle = BOOT_DUNKEL; c.strokeStyle = KONTUR; c.lineWidth = 0.6;
+  c.beginPath(); bootPfad(c); c.fill(); c.stroke();
+  c.restore();
+  c.save(); c.translate(0, -2.2); c.rotate(rot);   // Deck/Innenraum + Rand
+  c.fillStyle = BOOT_INNEN; c.beginPath(); bootPfad(c); c.fill();
+  c.strokeStyle = "rgba(0,0,0,0.28)"; c.lineWidth = 0.4;
+  c.beginPath(); for (const x of [-7, -4, 4, 7]) { c.moveTo(x, -3.2); c.lineTo(x, 3.4); } c.stroke();
+  c.strokeStyle = BOOT_HOLZ; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-1.4, -3.4); c.lineTo(-1.4, 3.6); c.stroke();   // Ruderbank
+  c.beginPath(); bootPfad(c); c.lineWidth = 1.7; c.strokeStyle = KONTUR; c.stroke(); c.lineWidth = 0.8; c.strokeStyle = BOOT_HELL; c.stroke();
+  if (fisch) fischGrafik(c, 6.4, 0.3, 0.12, 0.95, 0);   // gefangener Fisch liegt im Boot
+  c.restore();
+}
+
+// Nähere Bootswand, Ruder/Angel, Spritzer (nach der Figur). hx/hy = Hand (Figurkoordinaten), off = Versatz der Figur.
+function bootVorn(c, t, rot, off, pose, ph, hx, hy, fisch) {
+  c.save(); c.translate(0, -off);   // zurück in Boots-/Bildkoordinaten (Figur ist um off verschoben)
+  const cs = Math.cos(rot), sn = Math.sin(rot);
+  const abb = (x, y) => [x * cs - y * sn, -2.2 + x * sn + y * cs];   // Bootsrahmen -> Bild
+  // nahe Bordwand: Band zwischen Deckrand und Rumpfunterkante
+  c.fillStyle = BOOT_HOLZ; c.strokeStyle = KONTUR; c.lineWidth = 0.6;
+  c.beginPath();
+  c.save(); c.translate(0, -2.2); c.rotate(rot); c.moveTo(-11, 1.4); c.quadraticCurveTo(-6, 4.2, 2, 4); c.quadraticCurveTo(9, 3.6, 13.5, -0.4); c.restore();
+  c.save(); c.rotate(rot); c.lineTo(13.5, -0.4); c.quadraticCurveTo(9, 3.6, 2, 4); c.quadraticCurveTo(-6, 4.2, -11, 1.4); c.restore();
+  c.closePath(); c.fill(); c.stroke();
+  c.save(); c.translate(0, -1.1); c.rotate(rot);   // Plankenlinie
+  c.strokeStyle = "rgba(30,18,10,0.45)"; c.lineWidth = 0.35;
+  c.beginPath(); c.moveTo(-10.6, 1.4); c.quadraticCurveTo(-6, 4.2, 2, 4); c.quadraticCurveTo(9, 3.6, 13.1, -0.4); c.stroke();
+  c.restore();
+  c.save(); c.translate(0, -2.2); c.rotate(rot);   // heller Rand oben
+  c.strokeStyle = BOOT_HELL; c.lineWidth = 0.8;
+  c.beginPath(); c.moveTo(-11, 1.4); c.quadraticCurveTo(-6, 4.2, 2, 4); c.quadraticCurveTo(9, 3.6, 13.5, -0.4); c.stroke();
+  c.restore();
+
+  if (pose === "gehen") {   // nahes Ruder + Spritzer an den Blättern
+    const a = ruderWinkel(t);
+    for (const sg of [1, -1]) {
+      const px = 0.5, py = 3.9 * sg, dx = Math.sin(a), dy = Math.cos(a) * sg;
+      const i0 = abb(px - dx * 3.2, py - dy * 3.2), o0 = abb(px + dx * 7, py + dy * 7), o1 = abb(px + dx * 9.6, py + dy * 9.6);
+      if (sg < 0) continue;   // fernes Ruder wird unten (vor dem Körper) nicht nochmals gezeichnet
+      strich(c, () => { c.moveTo(i0[0], i0[1]); c.lineTo(o0[0], o0[1]); }, "#9a7140", 0.7);
+      strich(c, () => { c.moveTo(o0[0], o0[1]); c.lineTo(o1[0], o1[1]); }, "#c9a468", 1.5);
+      if (Math.cos(t / 330) > 0.35) {   // Blatt taucht ein: kleine Spritzer
+        c.fillStyle = "rgba(235,245,250,0.85)";
+        c.beginPath(); c.arc(o1[0] + 0.8, o1[1] + 0.9, 0.5, 0, 7); c.arc(o1[0] - 0.8, o1[1] + 1.2, 0.4, 0, 7); c.arc(o1[0] + 0.1, o1[1] - 0.2, 0.4, 0, 7); c.fill();
+      }
+    }
+  }
+
+  if (pose === "angeln" || pose === "fang") {
+    const B = [hx, hy + off];   // Hand im Bild
+    const W = abb(17.5, 0.6);   // Schwimmer/Fangplatz vor dem Bug
+    const fang = pose === "fang";
+    const bend = fang ? (ph < 0.8 ? 0.8 + Math.sin(t / 55) * 0.2 : 0.4) : 0.0;
+    const ang = -0.95, L = 9.5;
+    const tx = B[0] + Math.cos(ang) * L * (1 - 0.14 * bend), ty = B[1] + Math.sin(ang) * L + bend * 5.2;
+    const qx = B[0] + Math.cos(ang) * 5.5, qy = B[1] + Math.sin(ang) * 5.5 - bend * 0.6;
+    strich(c, () => { c.moveTo(B[0] - 1, B[1] + 0.8); c.quadraticCurveTo(qx, qy, tx, ty); }, "#9a7140", 0.7);
+    const wy0 = W[1], wx0 = W[0];
+    if (!fang) {
+      const wy = wy0 + Math.sin(t / 520) * 0.5;   // Schwimmer wippt
+      c.strokeStyle = "rgba(240,238,225,0.9)"; c.lineWidth = 0.35;
+      c.beginPath(); c.moveTo(tx, ty); c.quadraticCurveTo((tx + wx0) / 2 + 1, Math.max(ty, wy) + 1.5, wx0, wy - 0.6); c.stroke();
+      const k = (t / 1400) % 1;   // Wasserringe um den Schwimmer
+      c.strokeStyle = "rgba(235,245,250," + (0.6 * (1 - k)).toFixed(2) + ")"; c.lineWidth = 0.4;
+      c.beginPath(); c.ellipse(wx0, wy0 + 0.4, 1.4 + k * 3, 0.7 + k * 1.4, 0, 0, 7); c.stroke();
+      c.fillStyle = "#f4f1e8"; c.beginPath(); c.arc(wx0, wy, 0.95, 0, 7); c.fill();
+      c.fillStyle = "#c8402e"; c.beginPath(); c.arc(wx0, wy - 0.5, 0.8, Math.PI, Math.PI * 2); c.fill();
+    } else {
+      // Fisch: zappelt über dem Wasser (0..0.55), wird hochgezogen (0.55..0.8), dann in der Hand hochgehalten
+      let fx, fy, fa, fs = 1;
+      if (ph < 0.55) { const s2 = Math.abs(Math.sin(ph * 17)); fx = wx0 + Math.sin(ph * 40) * 1.2; fy = wy0 - 1.5 - s2 * 7; fa = -0.9 + Math.sin(ph * 40) * 0.9 + Math.PI * 0.5; }
+      else if (ph < 0.8) { const u = (ph - 0.55) / 0.25, e = u * u * (3 - 2 * u); fx = wx0 + (hx + 4.5 - wx0) * e; fy = wy0 - 1.5 + (-11 - wy0 + 1.5) * e - Math.sin(u * Math.PI) * 3; fa = Math.PI * 0.5 + Math.sin(t / 60) * 0.5; }
+      else { fx = hx + 4.5 + Math.sin(t / 90) * 0.3; fy = -11 + Math.sin(t / 110) * 0.25; fa = Math.PI * 0.5 + Math.sin(t / 70) * 0.25; fs = 1.1; }
+      // Schnur zum Fischmaul (Fisch hängt senkrecht, Maul oben)
+      c.strokeStyle = "rgba(240,238,225,0.9)"; c.lineWidth = 0.35;
+      c.beginPath(); c.moveTo(tx, ty); c.lineTo(fx + Math.cos(fa) * -0.0, fy - 2.4); c.stroke();
+      fischGrafik(c, fx, fy, fa + Math.PI, fs, Math.sin(t / 45) * 1.1);
+      if (ph < 0.62) {   // Spritzer + Wasserringe an der Fangstelle
+        const k = (ph * 3.2) % 1;
+        c.strokeStyle = "rgba(235,245,250," + (0.8 * (1 - k)).toFixed(2) + ")"; c.lineWidth = 0.45;
+        c.beginPath(); c.ellipse(wx0, wy0 + 0.4, 1.5 + k * 4, 0.8 + k * 1.8, 0, 0, 7); c.stroke();
+        c.fillStyle = "rgba(235,245,250,0.9)"; c.beginPath();
+        for (let i = 0; i < 4; i++) { const dxs = (i - 1.5) * 1.5 * (0.4 + k), dys = -Math.sin(k * Math.PI) * (2 + i * 0.8); c.moveTo(wx0 + dxs + 0.5, wy0 + dys); c.arc(wx0 + dxs, wy0 + dys, 0.5, 0, 7); }
+        c.fill();
+      }
+    }
+  }
+  c.restore();
+}
+
 export function zeichneSiedler(ctx, sx, sy, o = {}) {
   const pose = o.pose || "stehen", t = o.t || 0, hinten = !!o.hinten;
   // o.clan === "raben": Kleidung des Rabenclans (Gegner)
@@ -98,9 +229,22 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
   c.save();
   c.translate(sx, sy);
   c.scale(1.12, 1.12);   // etwas größer: besser erkennbar
-  schattenOval(c, 4.6, 1.8, 0.28, 12);
+  const boot = o.boot === true;   // Fischer im Ruderboot auf dem Wasser (sitzt, Beine verdeckt)
+  if (!boot) schattenOval(c, 4.6, 1.8, 0.28, 12);
   if (o.blick === "links") c.scale(-1, 1);
   c.lineCap = "round"; c.lineJoin = "round";
+  const bRot = hinten ? -BOOT_ROT : BOOT_ROT;
+  if (boot) {   // Boot schaukelt leicht auf den Wellen
+    c.translate(0, Math.sin(t / 700) * 0.5); c.rotate(Math.sin(t / 900) * 0.018);
+    bootHinten(c, t, bRot, pose === "gehen", o.traegt === "fisch");
+    if (pose === "gehen") {   // fernes Ruder hinter dem Körper
+      const a = ruderWinkel(t), cs = Math.cos(bRot), sn = Math.sin(bRot), dx = Math.sin(a), dy = -Math.cos(a);
+      const m = (x, y) => [x * cs - y * sn, -2.2 + x * sn + y * cs];
+      const i0 = m(0.5 - dx * 3.2, -3.9 - dy * 3.2), o0 = m(0.5 + dx * 7, -3.9 + dy * 7), o1 = m(0.5 + dx * 9.6, -3.9 + dy * 9.6);
+      strich(c, () => { c.moveTo(i0[0], i0[1]); c.lineTo(o0[0], o0[1]); }, "#9a7140", 0.7);
+      strich(c, () => { c.moveTo(o0[0], o0[1]); c.lineTo(o1[0], o1[1]); }, "#c9a468", 1.5);
+    }
+  }
 
   const sitzen = pose === "sitzen" || pose === "melken" || pose === "knien";   // knien: bücken/aufheben/pflanzen
   let bob = 0, fuss = 0, lift0 = 0, lift1 = 0, armSw = 0;
@@ -110,10 +254,11 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
     bob = -(1 - Math.abs(s)) * 0.55; armSw = s;
   } else if (sitzen) bob = Math.sin(t / 700) * 0.25;
   else bob = Math.sin(t / 900) * 0.15;
-  const drop = sitzen ? 3.0 : 0;
+  const drop = boot ? 3.7 : sitzen ? 3.0 : 0;
+  if (boot) bob = Math.sin(t / 700) * 0.2;
 
   // --- Beine
-  if (sitzen) {
+  if (boot) { /* Beine im Boot verdeckt */ } else if (sitzen) {
     strich(c, () => { c.moveTo(-0.8, -1.7); c.lineTo(3.6, -1.6); c.lineTo(3.8, -0.2); }, K.h, 1.5);
   } else {
     strich(c, () => {
@@ -227,7 +372,23 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
     wAng = wz === "angel" ? -1.0 : wz === "bogen" ? null : -1.1; wL = 5;
     hx1 = sx0 + 1.4; hy1 = sy0 + 2.4;
   }
-  if (traegt === "holz" || traegt === "fisch") { // Arm greift zur Schulterlast
+  let fangPh = 0;
+  if (boot) {   // Hände im Boot: Ruder greifen bzw. Angel halten (Hand in Figurkoordinaten)
+    const sw = Math.cos(t / 330), a = ruderWinkel(t);
+    if (pose === "gehen") {
+      hx1 = sx0 + 0.9 + a * 1.6; hy1 = sy0 + 2.6 - sw * 0.5; hx2 = hx1 - 0.7; hy2 = hy1 + 0.5;
+    } else if (pose === "angeln" || pose === "fang") {
+      hx1 = sx0 + 1.8; hy1 = sy0 + 2.6; hx2 = sx0 + 0.8; hy2 = sy0 + 3.2;
+      if (pose === "fang") {
+        fangPh = Math.min(1, (t % 1400) / 1400);
+        const up = fangPh < 0.6 ? 0 : Math.min(1, (fangPh - 0.6) / 0.2);   // zweite Hand greift/hält den Fisch hoch
+        hx2 = hx2 + (sx0 + 4.2 - hx2) * up; hy2 = hy2 + (-11.8 - (drop + bob) - hy2) * up;
+        hx1 += Math.sin(t / 55) * 0.3 * (fangPh < 0.8 ? 1 : 0);
+      }
+    }
+  }
+  if (boot) { /* Haltung der Hände oben festgelegt */ }
+  else if (traegt === "holz" || traegt === "fisch") { // Arm greift zur Schulterlast
     hx1 = sx0 + 1.4; hy1 = sy0 - 1.0;
   } else if (traegt === "milch") { hx1 = sx0 + 1.6; hy1 = sy0 + 4.0; }   // Milcheimer hängt an der Hand
   else if (inHaenden && pose !== "werfen") { hx1 = sx0 + 2.0; hy1 = sy0 + 2.4; hx2 = sx0 + 1.4; hy2 = sy0 + 2.6; }   // vor der Brust
@@ -241,9 +402,9 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
       const ph2 = (t % 1800) / 1800;
       if (ph2 < 0.7) { c.strokeStyle = "#e6dcc0"; c.lineWidth = 0.5; c.beginPath(); c.moveTo(sehne, hy1); c.lineTo(hx1 + 1.6, hy1); c.stroke(); c.fillStyle = "#cfd3d8"; c.fillRect(hx1 + 1.5, hy1 - 0.4, 0.9, 0.8); }
     }
-  } else if (wz && wz !== "bogen" && wAng !== null) {
+  } else if (!boot && wz && wz !== "bogen" && wAng !== null) {
     werkzeug(c, wz, hx1, hy1, wAng, wL, pose === "scheren" ? 0.08 + 0.32 * Math.abs(Math.sin(t / 110)) : 0.35);
-  } else if (wz === "bogen" && (pose === "stehen" || pose === "gehen")) {
+  } else if (!boot && wz === "bogen" && (pose === "stehen" || pose === "gehen")) {
     bogen(c, hx1 + 0.6, hy1 - 1.6, 0);
   }
   if (inHaenden) {   // Erzbrocken bzw. Barren zwischen den Händen
@@ -266,13 +427,15 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
     c.fillStyle = "#f4f1e8"; c.fillRect(hx1 - 1.2, hy1 + 0.7, 2.4, 0.6);
   }
 
+  if (boot) bootVorn(c, t, bRot, drop + bob, pose, fangPh, hx1, hy1, traegt === "fisch");
+
   // --- Last über der Schulter
   if (traegt === "holz") {
     c.save(); c.translate(0.2, -8.6); c.rotate(-0.12);
     strich(c, () => { c.moveTo(-4.2, 0); c.lineTo(4.2, 0); }, "#8a5e34", 1.9);
     c.fillStyle = "#d7b27a"; c.beginPath(); c.arc(4.2, 0, 0.8, 0, 7); c.fill();
     c.restore();
-  } else if (traegt === "fisch") {
+  } else if (traegt === "fisch" && !boot) {
     c.save(); c.translate(-1.8, -6.8); c.rotate(0.15);
     c.fillStyle = "#8fb1c4"; c.strokeStyle = KONTUR; c.lineWidth = 0.5;
     c.beginPath(); c.ellipse(0, 0, 1.2, 3.0, 0, 0, 7); c.fill(); c.stroke();

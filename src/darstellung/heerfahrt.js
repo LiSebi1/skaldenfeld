@@ -612,9 +612,24 @@ async function start() {
           k.ok ? null : k.gesperrt ? el("span", { class: "dim kl" }, "🔒 " + k.grund) : dyn("span", { class: "warn kl" }, k.grund)));
     });
     out.push(abschnitt("Ausbilden", el("div", { class: "dim kl" }, "Ein freier Siedler läuft zur Halle – sobald er dort ist, wird er zum Krieger."), ...zeilen));
+    // Zurückbilden: ein Krieger geht zur Halle, legt die Waffen ab und ist wieder Siedler
+    const arten = Object.entries(E.einheiten).filter(([t, d]) => d.seite === "spieler" && d.kosten && t !== "jarl" && A.spielerEinheiten(zustand).some((u) => u.typ === t));
+    if (arten.length) out.push(abschnitt("Zurück zum Bürger",
+      el("div", { class: "dim kl" }, "Er geht zur Halle, legt die Waffen ab und arbeitet wieder als Siedler. Die Ausbildungskosten gibt es nicht zurück."),
+      ...arten.map(([t, d]) => {
+        const n = A.spielerEinheiten(zustand).filter((u) => u.typ === t).length, k = A.kannZurueckbilden(zustand, E, t);
+        return el("div", { class: "zeile", style: "align-items:center" },
+          el("span", {}, einheitIcon(t) + " " + d.name + " ", dyn("span", { class: "dim kl" }, "(" + n + ")")),
+          el("button", { class: "knopf sek", type: "button", disabled: !k.ok, title: k.ok ? "" : k.grund, onclick: () => {
+            const r = A.zurueckbilden(karte, zustand, E, themen, g.id, p.nr, t);
+            if (!r.ok) toast(r.grund, true); else { toast("↩ Ein " + d.name + " geht zur Halle und wird wieder Bürger"); nachAktion(); }
+          } }, "↩ Zurück zum Bürger"));
+      })));
+    const heim = A.spielerEinheiten(zustand).filter((u) => u.zurueck && u.zurueck.gid === g.id && u.zurueck.nr === p.nr);
     const q = gb.ausbildung || [];
-    if (q.length) out.push(abschnitt("Unterwegs zur Halle",
-      el("div", { class: "liste1" }, q.map((a) => el("div", { class: "vert" }, el("span", {}, "🚶 " + einheitIcon(a.typ) + " " + (E.einheiten[a.typ]?.name || a.typ)), el("span", { class: "dim kl" }, "unterwegs"))))));
+    if (q.length || heim.length) out.push(abschnitt("Unterwegs zur Halle",
+      el("div", { class: "liste1" }, q.map((a) => el("div", { class: "vert" }, el("span", {}, "🚶 " + einheitIcon(a.typ) + " " + (E.einheiten[a.typ]?.name || a.typ)), el("span", { class: "dim kl" }, "wird Krieger"))),
+        heim.map((u) => el("div", { class: "vert" }, el("span", {}, "↩ " + einheitIcon(u.typ) + " " + (E.einheiten[u.typ]?.name || u.typ)), el("span", { class: "dim kl" }, "wird Bürger"))))));
     return out;
   }
   // ----- Erz-Kette: Schmelze und Schmiede -----
@@ -1167,6 +1182,7 @@ async function start() {
       else if (e.art === "aufgebotZurueck" && e.rest === 0) toast("🏠 Deine Siedler gehen zurück an die Arbeit");
       else if (e.art === "frostAbzug") toast("❄️ Die Frostkriecher ziehen mit Beute ab (−" + e.beute + ")", true);
       else if (e.art === "turmZerstoert") { toast("🗼 Wachturm zerstört", true); neuZeichnen = true; }
+      else if (e.art === "zurueckgebildet") { toast("🏠 " + (E.einheiten[e.typ]?.name || e.typ) + " ist wieder Bürger"); neuZeichnen = true; }
       else if (e.art === "ausgebildet") toast((E.einheiten[e.typ]?.name || e.typ) + " ist bereit");
       else if (e.art === "jarlGefallen") toast("Der Jarl ist gefallen – er kehrt in " + Math.round(e.rueckkehr) + " s zurück", true);
       else if (e.art === "jarlZurueck") toast("Der Jarl ist zurück");
