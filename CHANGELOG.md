@@ -4,6 +4,22 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.39 — 13.12.2026
+Handy: kompakte Kopfzeile, sobald es viele verschiedene Rohstoffe gibt.
+
+### Hinzugefügt
+- Kompakte Rohstoffleiste am Handy (schmal, oder quer mit wenig Höhe) ab 7 Kästchen (Rohstoffe + Bürger): kleinere Kästchen im Raster über die ganze Breite, nur Menge und Zuwachs (ohne „/100“ und „/min“; ein volles Lager bleibt rot, die volle Angabe steht im Tooltip). Bürger-Kästchen: Bürger und freie Bürger (sonst die Wohnplätze) – die Krieger stehen auf „Armee (n)“.
+- Im Kompaktmodus ist auch der Titelblock schlanker (kleinere Schrift, Missionsname einzeilig).
+- Bei wenigen Rohstoffen (z. B. Mission 1) und auf iPad/PC bleibt alles wie bisher.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 252 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright), Mission 4 mit 9 Rohstoffen + 7 Kriegern, Titel + Leiste vorher → nachher: iPhone 13 238 → 124 px (2 Zeilen), iPhone SE (320 px breit) 284 → 124 px, iPhone quer 155 → 84 px (1 Zeile); kein Kästchen abgeschnitten; Mission 1 (4 Kästchen) und iPad/Desktop unverändert; keine Seitenfehler.
+- Ohne Hilfs-Agenten umgesetzt (eine Stelle in Leiste und Stil).
+
 ## 0.7.38 — 13.12.2026
 Gerätewechsel: Jedes Gerät macht dort weiter, wo du zuletzt gespielt hast – auch in einer anderen Mission.
 

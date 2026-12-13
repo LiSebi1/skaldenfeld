@@ -107,6 +107,12 @@
   .res .rc .s{font-size:10.5px;font-weight:700;color:var(--text-dim);white-space:nowrap}
   .res .rc.voll .w,.res .rc .neg,.res .rc.hunger .w{color:#ff8a76}
   .res .rc.hunger{border-color:var(--rot);animation:blink 1s infinite alternate}
+  /* kompakt (Handy, viele Rohstoffe): Raster, kleinere Kästchen, ohne „/Lagergröße“ und „/min“ */
+  .res.kompakt{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:4px;width:100%}
+  .res.kompakt .rc{min-width:0;padding:3px 5px;border-radius:8px;border-width:1.5px;box-shadow:0 2px 6px rgba(0,0,0,.4);line-height:1.1}
+  .res.kompakt .rc .w{font-size:12.5px} .res.kompakt .rc .ic{font-size:13px} .res.kompakt .rc .s{font-size:10px} .res.kompakt .pm{display:none}
+  .kopfzeile.kompakt{gap:5px} .kopfzeile.kompakt .titel{gap:7px;padding:4px 6px} .kopfzeile.kompakt .titel .ic{width:28px;height:28px;font-size:15px}
+  .kopfzeile.kompakt .titel > div:nth-child(2){min-width:0} .kopfzeile.kompakt .titel h1{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .kopfzeile.kompakt .titel .sub{font-size:9.5px;margin-top:1px;white-space:nowrap}
   .res .rc .pos{color:#9bd88a}
   .res .rc .frei{color:var(--gold)}
   @keyframes blink{from{box-shadow:0 4px 12px rgba(0,0,0,.45)}to{box-shadow:0 0 14px rgba(200,80,60,.8)}}

@@ -249,11 +249,15 @@ async function start() {
 
   // ---------- Ressourcenleiste ----------
   const resBox = document.getElementById("res");
+  const LEISTE_KOMPAKT_AB = 7;   // so viele Kästchen (Rohstoffe + Bürger), dann am Handy kompakt
+  const kleinesGeraet = matchMedia("(max-width:599px), (max-height:500px)");
   let resSig = "";
   function bilanzText(v) {
-    if (v > 0.04) return el("span", { class: "pos" }, "+" + eine(v) + "/min");
-    if (v < -0.04) return el("span", { class: "neg" }, "−" + eine(-v) + "/min");
-    return "±0/min";
+    // „/min“ in eigenem Teil: in der kompakten Leiste (Handy) ausgeblendet
+    const pm = () => el("span", { class: "pm" }, "/min");
+    if (v > 0.04) return el("span", { class: "pos" }, "+" + eine(v), pm());
+    if (v < -0.04) return el("span", { class: "neg" }, "−" + eine(-v), pm());
+    return el("span", {}, "±0", pm());
   }
   function leiste() {
     const z = zustand, bil = W.bilanzProMinute(karte, z, D), kap = W.lagerKapazitaet(z, D);
@@ -263,9 +267,14 @@ async function start() {
     const ids = ["holz", "stein", "nahrung", "silber"].filter((id) => nutzbar.has(id));
     for (const id of Object.keys(z.lager)) if (!ids.includes(id) && (z.lager[id] || 0) >= 1) ids.push(id);
     const kaempfer = W.kaempfer(z);
-    const sig = JSON.stringify([ids.map((id) => [Math.floor(z.lager[id] || 0), bil[id] || 0, W.lagerVoll(z, D, id)]), kap, belegt, z.siedler, wohn, !!z.hunger, kaempfer]);
+    // Kompakt (Wunsch 13.12.2026): am Handy (schmal, oder quer mit wenig Höhe) ab LEISTE_KOMPAKT_AB Kästchen –
+    // kleinere Kästchen im Raster, ohne „/Lagergröße“ und „/min“ (volles Lager bleibt rot, Details im Tooltip)
+    const kompakt = ids.length + 1 >= LEISTE_KOMPAKT_AB && kleinesGeraet.matches;
+    const sig = JSON.stringify([kompakt, ids.map((id) => [Math.floor(z.lager[id] || 0), bil[id] || 0, W.lagerVoll(z, D, id)]), kap, belegt, z.siedler, wohn, !!z.hunger, kaempfer]);
     if (sig === resSig) return;
     resSig = sig;
+    resBox.classList.toggle("kompakt", kompakt);
+    resBox.parentElement.classList.toggle("kompakt", kompakt);   // Kopfzeile: auch der Titel wird schlanker
     // Die Kästchen bleiben bestehen – nur geänderte Zahlen/Texte werden ersetzt. (Vorher wurde die ganze Leiste
     // jedes Mal neu gebaut; die Erz-Bildchen luden dabei neu und die Leiste flackerte, v. a. auf iPhone/iPad.)
     const roots = ids.map((id) => {
@@ -273,17 +282,18 @@ async function start() {
       const istVoll = begrenzt && W.lagerVoll(z, D, id);
       const hunger = id === "nahrung" && z.hunger;
       const c = leistenChip(id, res(id).icon);
-      setzeChip(c, "rc" + (istVoll ? " voll" : "") + (hunger ? " hunger" : ""), res(id).name + (istVoll ? " – Lager voll" : ""),
-        zahl(n) + (begrenzt && kap ? "/" + zahl(kap) : ""),
+      setzeChip(c, "rc" + (istVoll ? " voll" : "") + (hunger ? " hunger" : ""), res(id).name + " " + zahl(n) + (begrenzt && kap ? "/" + zahl(kap) : "") + (istVoll ? " – Lager voll" : ""),
+        zahl(n) + (begrenzt && kap && !kompakt ? "/" + zahl(kap) : ""),
         hunger ? "hunger" : id === "silber" ? "" : "b:" + (bil[id] || 0),
         () => (hunger ? [el("span", { class: "neg" }, "Hunger!")] : id === "silber" ? [] : [bilanzText(bil[id] || 0)]));
       return c.root;
     });
     // Bürger zuerst, dann + Krieger, dann die Summe (zählt gegen die Wohnplätze)
     const bc = leistenChip("_bev", "👥");
-    setzeChip(bc, "rc", "Bürger " + z.siedler + " (davon " + belegt + " bei der Arbeit, " + frei + " frei)" + (kaempfer ? " + Krieger " + kaempfer + " = " + (z.siedler + kaempfer) : "") + " · Wohnplätze " + wohn,
-      z.siedler + (kaempfer ? " + ⚔️ " + kaempfer + " = " + (z.siedler + kaempfer) : ""),
-      frei + "|" + wohn, () => [frei > 0 ? el("span", { class: "frei" }, frei + " frei · ") : "", "Plätze " + wohn]);
+    setzeChip(bc, "rc bev", "Bürger " + z.siedler + " (davon " + belegt + " bei der Arbeit, " + frei + " frei)" + (kaempfer ? " + Krieger " + kaempfer + " = " + (z.siedler + kaempfer) : "") + " · Wohnplätze " + wohn,
+      kompakt ? String(z.siedler) : z.siedler + (kaempfer ? " + ⚔️ " + kaempfer + " = " + (z.siedler + kaempfer) : ""),
+      kompakt + "|" + frei + "|" + wohn, () => kompakt ? [frei > 0 ? el("span", { class: "frei" }, frei + " frei") : "🏠" + wohn]   // kompakt: Krieger stehen auf „Armee (n)“
+        : [frei > 0 ? el("span", { class: "frei" }, frei + " frei · ") : "", "Plätze " + wohn]);
     roots.push(bc.root);
     if (roots.length !== resBox.children.length || roots.some((r, i) => resBox.children[i] !== r)) resBox.replaceChildren(...roots);
   }
