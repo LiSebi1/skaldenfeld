@@ -680,13 +680,17 @@ async function start() {
   const ausruestungText = (st) => { const w = E.ausruestung?.stufen?.[st]; return w ? ausruestungName(st) + " (⚔ +" + w.angriff + " · 🛡 +" + w.ruestung + ")" : "Keine – Grundwerte"; };
   const rezeptText = (r) => Object.entries(r.zutaten).map(([id, n]) => res(id).icon + " " + n + " " + res(id).name).join(" + ") + " → " + res(r.ware).icon + " 1 " + res(r.ware).name;
 
+  // Name in den −/+-Zeilen (Mine/Schmelze): Bild fest links, daneben der Name, darunter klein der Zusatz (z. B. „noch 162“) –
+  // bricht so nie zwischen Bild und Name oder mitten im Zusatz um
+  const erzName = (id, zusatz) => el("span", { class: "erzname" }, el("span", { class: "eic" }, res(id).icon),
+    el("span", { class: "etx" }, res(id).name, zusatz ? el("small", { class: "dim" }, zusatz) : null));
   function schmelzeAbschnitte(i, g, p) {
     const sm = i.schmelze, out = [];
     const zeilen = [];
     if (sm.linien && g && p) {   // ab Stufe 2: je Ware ein Ofen mit eigenen Arbeitern (−/+ verschiebt, wie bei der Mine)
       for (const l of sm.linien) {
         zeilen.push(el("div", { class: "zeile erzwahl" },
-          el("span", {}, res(l.ware).icon + " " + res(l.ware).name),
+          erzName(l.ware),
           el("div", { class: "arb" },
             el("button", { type: "button", "aria-label": "Ein Arbeiter weniger auf " + res(l.ware).name, disabled: l.arbeiter <= 0, onclick: () => { W.verschiebeWare(zustand, D, g.id, p.nr, l.ware, -1); nachAktion(); } }, "−"),
             el("span", { class: "zahl" }, String(l.arbeiter)),
@@ -864,7 +868,7 @@ async function start() {
         const halb = (n) => (n % 1 ? (Math.floor(n) || "") + "½" : String(n));
         teile.push(abschnitt("Abbau verteilen",
           ...ew.erze.map((e) => el("div", { class: "zeile erzwahl" },
-            el("span", {}, res(e.id).icon + " " + res(e.id).name, e.rest > 0 ? el("span", { class: "dim kl" }, " · noch " + zahl(e.rest)) : null),
+            erzName(e.id, e.rest > 0 ? "noch " + zahl(e.rest) : null),
             el("div", { class: "arb" },
               el("button", { type: "button", "aria-label": "Ein Arbeiter weniger auf " + res(e.id).name, disabled: e.arbeiter <= 0 || i.arbeiter <= 0, onclick: () => { W.verschiebeErz(zustand, D, g.id, p.nr, e.id, -1); nachAktion(); } }, "−"),
               el("span", { class: "zahl" }, halb(e.arbeiter)),

@@ -4,6 +4,20 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.42 — 13.12.2026
+Mine/Schmelze: Bild und Erzname stehen sauber nebeneinander, „noch …“ klein darunter.
+
+### Hinzugefügt
+- In den −/+-Zeilen von Mine („Abbau verteilen“) und Schmelze („Öfen verteilen“): Bild fest links, daneben der Name, darunter klein der Vorrat („noch 162“).
+
+### Bugs
+- Am iPad stand das Erz-Bild allein über dem Namen, „Kupfererz“ brach mitten im Wort um („Kupferer|z“) und „noch 162“ rutschte unter das Bild – die Namensspalte war zu schmal (ca. 85 px). Abstände, rechte Spalte (70 → 62 px) und Zahl zwischen −/+ etwas schmaler, Knöpfe gleich groß; Wörter brechen nicht mehr mitten drin um.
+
+### Getestet
+- Alle 253 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright), Mission 2 mit Mine (Kupfer erschöpft, Zinn) und Schmelze Stufe 2 (Bronze, Eisen): Desktop, iPad quer, iPhone 13, iPhone SE – Bild jeweils links vom Namen, jeder Name einzeilig, „noch 139“ einzeilig, −/+ weiter exakt untereinander, nichts ragt hinaus; Ausschnitte iPad und iPhone SE angesehen; keine Seitenfehler.
+- Ohne Hilfs-Agenten umgesetzt (eine Stelle).
+
 ## 0.7.41 — 13.12.2026
 Mine/Schmelze: −/+ stehen in allen Zeilen genau untereinander; „erschöpft“ steht rechts.
 
