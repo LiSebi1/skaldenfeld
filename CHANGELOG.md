@@ -4,6 +4,19 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.32 — 13.12.2026
+Mine-Fenster: „Abbau verteilen“ wird nicht mehr abgeschnitten.
+
+### Hinzugefügt
+- keine neuen Funktionen
+
+### Bugs
+- „Abbau verteilen“: Der Ertrag (z. B. „+3,6/min“) ragte rechts aus dem Fenster (iPad quer, kleine Handys). Die Zeile ist jetzt kompakter (−/+ etwas kleiner, Name darf umbrechen, Ertrag ohne Umbruch).
+
+### Getestet
+- Alle 245 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright), Mine mit 2 Arbeitern in Kupferkluft (Mission 4): iPad hoch und quer, iPhone 13, iPhone SE (WebKit), Desktop (Chromium) – jede Zeile endet 17 px vor dem Fensterrand. Gegenprobe mit der alten Regel: iPad quer und iPhone SE 17 px abgeschnitten.
+
 ## 0.7.31 — 13.12.2026
 Frost-Warnung verschwindet, wenn ihre Eishöhle erobert ist.
 
