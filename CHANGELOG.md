@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.43 — 13.12.2026
+Jarl Hrafnkel stirbt nicht mehr – er flieht in die Berge (Mission 3 und 5), passend zur Geschichte.
+
+### Hinzugefügt
+- Jarl Hrafnkel flieht, statt zu fallen: Bei 0 Lebenspunkten bricht er den Kampf ab, ruft „Das ist nicht das Ende, Glutträger!“ und rennt weg von den Angreifern Richtung Kartenrand/Berge. Während der Flucht ist er unverwundbar, kein Ziel mehr (Krieger, Türme, Frost), ohne Lebensbalken, hält keine Eroberung auf und löst kein Aufgebot aus. Nach dem Ankommen bzw. spätestens 12 s ist er verschwunden. Gilt in Mission 3 und Mission 5.
+- Mission 3: Ziel heißt jetzt „Schlage Jarl Hrafnkel in die Flucht“; die Flucht erfüllt es und gibt +25 Ruhm („Jarl Hrafnkel vertrieben“, auch so in der Ruhm-Liste).
+
+### Bugs
+- Hrafnkel starb in Mission 3, obwohl die Geschichte danach erzählt, dass er in die Berge entkommt und in Mission 5 in der Schwarzwacht wartet – behoben.
+
+### Getestet
+- Alle 257 Tests grün (`node tests/lauf.js`), davon 4 neue (tests/flucht.test.js: Mission 3 und 5 – kein „tot“, einmal „geflohen“, unverwundbar, verschwindet, Ziel/Ruhm genau einmal; andere Rabenkrieger sterben normal; Speichern/Laden mitten in der Flucht). Gegenprobe mit altem Code: rot.
+- Browser (Playwright), Mission 3: Desktop Chromium und iPad quer (WebKit) – Meldungen „🏔️ Jarl Hrafnkel flieht in die Berge! …“, „+25 Ruhm – Jarl Hrafnkel vertrieben“, „Ziel erfüllt: Schlage Jarl Hrafnkel in die Flucht“; im echten Spieltempo (1×) läuft er gleichmäßig ca. 2 Felder/s davon und verschwindet; keine Seitenfehler. Mission 5 nur per Logiktest geprüft.
+- Flucht-Logik und Tests von einem Hilfs-Agenten (Sonnet) gebaut, von mir geprüft; von mir ergänzt: Emoji (🐦‍⬛ zerfiel auf älteren Geräten) und Zieltext.
+
 ## 0.7.42 — 13.12.2026
 Mine/Schmelze: Bild und Erzname stehen sauber nebeneinander, „noch …“ klein darunter.
 

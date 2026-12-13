@@ -1082,7 +1082,7 @@ export class GebietskarteAnsicht {
         if (u.rolle === "landwehr") this._landwehr(ctx, it.mx, it.my, u, ta, gt);
         else zeichneEinheit(ctx, it.mx, it.my, { typ: u.typ, pose: u.pose, blick: u.blick, t: ta, getroffen: gt, seite: u.seite, ausruestung: ausruestungsStufe({ armee: this.armee }, u.typ) });
         this._dekoVorFigur(ctx, u.x, u.y, it.mx, it.my);
-        zeichneLebensbalken(ctx, it.mx, it.my, max ? u.lp / max : 1, { typ: u.typ, seite: u.seite, immer: sel, heilt: this._heilt(u), t: this._echtT });
+        if (!u.flucht) zeichneLebensbalken(ctx, it.mx, it.my, max ? u.lp / max : 1, { typ: u.typ, seite: u.seite, immer: sel, heilt: this._heilt(u), t: this._echtT });
         if (u.seite === "spieler" && u.rolle !== "landwehr") { const st = ausruestungsStufe({ armee: this.armee }, u.typ); if (st > 0) zeichneAusruestungsZeichen(ctx, it.mx, it.my - einheitHoehe(u.typ) - 9.5, st); }
         break;
       }

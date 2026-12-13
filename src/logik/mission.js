@@ -66,7 +66,7 @@ export function ruhmQuellen(K, E, gebiete, besitzVon = (g) => g.besitz || "neutr
   if (Q.erobert) out.push({ art: "erobert", text: "Gebiet erobert", n: Q.erobert });
   if (Q.ueberfallAbgewehrt) out.push({ art: "ueberfall", text: "Frost-Überfall abgewehrt", n: Q.ueberfallAbgewehrt });
   if (Q.gehalten && raben) out.push({ art: "gehalten", text: "Gebiet gegen den Rabenclan gehalten", n: Q.gehalten });
-  for (const [typ, n] of Object.entries(Q.besiegt || {})) if (n && (!gebiete || kaempfbar.has(typ))) out.push({ art: "besiegt", typ, text: (E?.einheiten?.[typ]?.name || typ) + " besiegt", n });
+  for (const [typ, n] of Object.entries(Q.besiegt || {})) if (n && (!gebiete || kaempfbar.has(typ))) out.push({ art: "besiegt", typ, text: (E?.einheiten?.[typ]?.name || typ) + (typ === "gegner_jarl" ? " vertrieben" : " besiegt"), n });
   for (const g of gebiete || []) if (g.bonus?.ruhm && besitzVon(g) !== "gesperrt") out.push({ art: "gebiet", text: g.name + " besitzen", n: g.bonus.ruhm, proMin: true });
   return out;
 }
@@ -158,9 +158,9 @@ export function missionTakt(karte, z, K, ev, dt) {
     if (e.art === "erobert") ruhmDazu(z, Q.erobert || 0, "Gebiet erobert", aus);
     else if (e.art === "ueberfallAbgewehrt" && e.opfer !== "raben") ruhmDazu(z, Q.ueberfallAbgewehrt || 0, "Überfall abgewehrt", aus);
     else if (e.art === "eroberungAbgebrochen" && e.von !== "spieler" && z.besitz[e.gid] === "spieler") ruhmDazu(z, Q.gehalten || 0, "Gebiet gehalten", aus);
-    else if (e.art === "tot" && e.seite === "gegner") {
-      mz.besiegt[e.typ] = (mz.besiegt[e.typ] || 0) + 1;
-      ruhmDazu(z, Q.besiegt?.[e.typ] || 0, "Gegner besiegt", aus);
+    else if ((e.art === "tot" || e.art === "geflohen") && e.seite === "gegner") {
+      mz.besiegt[e.typ] = (mz.besiegt[e.typ] || 0) + 1;   // Jarl Hrafnkel flieht statt zu sterben – das zählt als besiegt
+      ruhmDazu(z, Q.besiegt?.[e.typ] || 0, e.art === "geflohen" ? "Jarl Hrafnkel vertrieben" : "Gegner besiegt", aus);
     }
   }
   // Hain der Ahnen & Co.: Ruhm je Minute für Gebiete mit bonus.ruhm

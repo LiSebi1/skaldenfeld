@@ -1227,6 +1227,7 @@ async function start() {
       else if (e.art === "aufgebotZurueck" && e.rest === 0) toast("🏠 Deine Siedler gehen zurück an die Arbeit");
       else if (e.art === "frostAbzug") toast("❄️ Die Frostkriecher ziehen mit Beute ab (−" + e.beute + ")", true);
       else if (e.art === "turmZerstoert") { toast("🗼 Wachturm zerstört", true); neuZeichnen = true; }
+      else if (e.art === "geflohen") toast("🏔️ " + (E.einheiten[e.typ]?.name || e.typ) + " flieht in die Berge! „Das ist nicht das Ende, Glutträger!“", false, true);
       else if (e.art === "zurueckgebildet") { toast("🏠 " + (E.einheiten[e.typ]?.name || e.typ) + " ist wieder Bürger"); neuZeichnen = true; }
       else if (e.art === "ausgebildet") toast((E.einheiten[e.typ]?.name || e.typ) + " ist bereit");
       else if (e.art === "jarlGefallen") toast("Der Jarl ist gefallen – er kehrt in " + Math.round(e.rueckkehr) + " s zurück", true);

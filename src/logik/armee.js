@@ -72,7 +72,7 @@ export function armeeKoepfe(z) { return lebend(z).filter((u) => u.seite === "spi
 export function verteidiger(z, gid) { return lebend(z).filter((u) => u.seite === "gegner" && u.heim === gid); }
 export function einheitenIm(karte, z, gid, pruef = () => true) {
   const k = karte.index.get(gid);
-  return lebend(z).filter((u) => u.lp > 0 && karte.gebietVon[Math.floor(u.y) * karte.breite + Math.floor(u.x)] === k && pruef(u));
+  return lebend(z).filter((u) => u.lp > 0 && !u.flucht && karte.gebietVon[Math.floor(u.y) * karte.breite + Math.floor(u.x)] === k && pruef(u));
 }
 
 function langhausPlatz(karte, z) {
@@ -316,6 +316,53 @@ function laufeZu(karte, themen, z, u, ziel, s, tempo, marsch = false) {
   return bewege(u, s, tempo);
 }
 
+// ---------- Flucht des gegnerischen Jarls ----------
+// Einheitstypen, die bei 0 LP fliehen statt zu sterben (Story: „Hrafnkel entkommt in die Berge“)
+const FLIEHT = new Set(["gegner_jarl"]);
+const FLUCHT_MAX_S = 12, FLUCHT_TEMPO = 1.3;
+function fluchtBeginn(karte, themen, z, E, u, ev) {
+  const a = z.armee, ok = begehbarFn(karte, themen, z);
+  // weg von den Angreifern: Mittelpunkt der Spielereinheiten in der Nähe
+  const nah = a.einheiten.filter((v) => v.seite === "spieler" && v.lp > 0 && dist(u, v) < 12);
+  const cx = nah.length ? nah.reduce((n, v) => n + v.x, 0) / nah.length : u.x - 1, cy = nah.length ? nah.reduce((n, v) => n + v.y, 0) / nah.length : u.y;
+  const kand = [];
+  for (let i = 0; i < 24; i++) {
+    const w = (i / 24) * Math.PI * 2;
+    const px = Math.max(1, Math.min(karte.breite - 2, u.x + Math.cos(w) * 22)), py = Math.max(1, Math.min(karte.hoehe - 2, u.y + Math.sin(w) * 22));
+    const p = naechsteBegehbare(karte.breite, karte.hoehe, ok, px, py, 6);
+    if (!p || dist(u, p) < 5) continue;
+    // weit weg von den Angreifern, möglichst nah am Kartenrand
+    const rand = Math.min(p.x, p.y, karte.breite - p.x, karte.hoehe - p.y);
+    kand.push({ p, sc: Math.hypot(p.x - cx, p.y - cy) - rand * 0.6 });
+  }
+  kand.sort((m, n) => n.sc - m.sc);
+  // erste Wahl: ein Weg, der nicht erst an den Angreifern vorbeiführt; sonst der beste vorhandene Weg
+  const d0 = Math.hypot(u.x - cx, u.y - cy);
+  let best = null, pfad = [], notbehelf = null;
+  for (const k of kand) {
+    const w = findePfadGitter(karte.breite, karte.hoehe, ok, u, k.p, 1500);
+    if (!w || !w.length) continue;
+    if (!notbehelf) notbehelf = { p: k.p, w };
+    if (w.slice(0, 8).every((q) => Math.hypot(q.x - cx, q.y - cy) >= d0 - 0.6)) { best = k.p; pfad = w; break; }
+  }
+  if (!best && notbehelf) { best = notbehelf.p; pfad = notbehelf.w; }
+  if (!best) best = { x: u.x + (u.x >= cx ? 6 : -6), y: u.y };
+  u.flucht = { seit: a.zeit, x: best.x, y: best.y };
+  u.lp = 1; u.clan = "flucht"; u.heim = null; u.wache = null; u.ziel = null; u.posten = null; u.pfad = pfad; u.pfadAlter = 0; u.endpunkt = null;
+  ev.push({ art: "geflohen", id: u.id, typ: u.typ, seite: u.seite, x: u.x, y: u.y });
+}
+function fluchtSchritt(karte, themen, z, E, u, s) {
+  const a = z.armee, d = einheitDef(E, u.typ), f = u.flucht;
+  u.lp = 1;   // unverwundbar
+  if (a.zeit - f.seit >= FLUCHT_MAX_S) { u.entlassen = true; u.lp = 0; return; }
+  if (!u.pfad.length || u.pfadAlter >= NEU_PFAD_S * 3) {
+    const p = findePfadGitter(karte.breite, karte.hoehe, begehbarFn(karte, themen, z), u, f, 1500);
+    u.pfad = p || []; u.pfadAlter = 0;
+  }
+  u.pfadAlter += s; u.endpunkt = { x: f.x, y: f.y }; u.pose = "gehen";
+  if (bewege(u, s, d.tempo * FLUCHT_TEMPO) || dist(u, f) < 0.3) { u.entlassen = true; u.lp = 0; }
+}
+
 function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
   const a = z.armee, R = E.regeln;
   a.zeit += s;
@@ -357,15 +404,16 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
   const lagerSumme = new Map();
   for (const u of a.einheiten) if (u.wache && u.heim) { const m = lagerSumme.get(u.heim) || { x: 0, y: 0, n: 0 }; m.x += u.wache.x; m.y += u.wache.y; m.n++; lagerSumme.set(u.heim, m); }
   const lagerMitte = (u) => { const m = lagerSumme.get(u.heim); return m ? { x: m.x / m.n, y: m.y / m.n } : u.wache; };
-  const feindeVon = (u) => a.einheiten.filter((v) => fraktion(v) !== fraktion(u) && v.lp > 0);
+  const feindeVon = (u) => a.einheiten.filter((v) => fraktion(v) !== fraktion(u) && v.lp > 0 && !v.flucht);
   for (const u of a.einheiten) {
     if (u.lp <= 0) continue;
+    if (u.flucht) { fluchtSchritt(karte, themen, z, E, u, s); continue; }   // Jarl Hrafnkel: nur noch weglaufen
     const d = einheitDef(E, u.typ);
     if (u.schlendern) u.schlendern = false;   // setzt streifen() wieder, solange geschlendert wird
     let feind = null;
     if (u.ziel?.art === "angriff") {
       feind = nachId.get(u.ziel.id);
-      if (!feind || feind.lp <= 0) {
+      if (!feind || feind.lp <= 0 || feind.flucht) {
         feind = null;
         // Ziel gefallen: gehörte es zu einem Lager, die übrigen Verteidiger dort weiter angreifen
         u.ziel = nachDemZiel(karte, z, themen, u, verteidiger(z, u.ziel.gid).some((v) => v.lp > 0));
@@ -508,6 +556,8 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
       ev.push({ art: "zurueckgebildet", typ: u.typ, gid: u.zurueck.gid, x: u.x, y: u.y });
     }
   }
+  // Jarl Hrafnkel stirbt nicht: bei 0 LP bricht er den Kampf ab und flieht (unverwundbar, kein Ziel mehr)
+  for (const u of L) if (u.lp <= 0 && !u.flucht && FLIEHT.has(u.typ)) fluchtBeginn(karte, themen, z, E, u, ev);
   // Gefallene
   for (const u of L) if (u.lp <= 0) {
     if (u.entlassen) continue;   // zurückgebildet, nicht gefallen
@@ -562,7 +612,7 @@ function eroberungTakt(karte, z, E, s, ev) {
   // Wer steht wo? je Gebiet: Eroberer je Fraktion und alle Anwesenden je Fraktion (auch Türme, Aufgebot, Monster)
   const da = new Map();
   for (const u of z.armee.einheiten) {
-    if (u.lp <= 0) continue;
+    if (u.lp <= 0 || u.flucht) continue;
     const gid = gebietIdVon(karte, u);
     if (!gid) continue;
     const m = da.get(gid) || { ero: {}, alle: {} }, f = fraktion(u);
@@ -673,7 +723,7 @@ function aufgebotTakt(karte, z, E, themen, s, ev) {
   if (a.rueckkehr?.length) a.rueckkehr = a.rueckkehr.filter((p) => a.zeit - p.zeit < 10);
   const eigen = (u) => { const g = gebietIdVon(karte, u); return g && z.besitz[g] === "spieler" ? g : null; };
   // jeder Gegner in deinem Land löst das Aufgebot aus (Frost-Überfall, Rabenkrieger …), nicht aber Türme
-  const raeuber = a.einheiten.filter((u) => u.lp > 0 && u.seite !== "spieler" && !istTurm(u) && eigen(u));
+  const raeuber = a.einheiten.filter((u) => u.lp > 0 && !u.flucht && u.seite !== "spieler" && !istTurm(u) && eigen(u));
   let lw = a.einheiten.filter((u) => istLandwehr(u) && u.lp > 0);
   if (raeuber.length) {
     st.ruhe = 0;

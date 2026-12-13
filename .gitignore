@@ -21,3 +21,8 @@ logs/
 _altes Skaldenfeld.zip
 kontodaten/
 werkzeuge/berichte/
+# Stimme: Python-Umgebung, Stimmmodelle und Teststimmen (nur lokal; fertige Sprachdateien liegen im Spiel)
+werkzeuge/stimme/.venv/
+werkzeuge/stimme/modelle/
+werkzeuge/stimme/proben/
+stimmen-test.html
