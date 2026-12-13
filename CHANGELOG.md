@@ -4,6 +4,20 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.37 — 13.12.2026
+Kriegerhalle: selbst wählen, wie viele Krieger wieder Bürger werden.
+
+### Hinzugefügt
+- Kriegerhalle, „Zurück zum Bürger“: Je Truppenart (Axtkrieger, Bogenschütze) wählst du mit − und + die Anzahl (1 bis so viele, wie gerade nicht kämpfen) und schickst sie mit „↩ Zurück zum Bürger“ gemeinsam zur Halle. Danach steht die Wahl wieder auf 1. Name und Anzahl („4 da“) stehen in einer eigenen Zeile, damit nichts umbricht.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 251 Tests grün (`node tests/lauf.js`), davon 1 neuer (3 von 4 Kriegern zurück: 3 verschiedene gehen, einer bleibt; danach 3 Krieger weniger, 3 Siedler mehr, Bevölkerung gleich; 5 gewählt bei 1 freiem → nur 1). Gegenprobe mit altem Code: rot.
+- Browser (Playwright): Desktop Chromium, iPad quer, iPhone 13 und iPhone SE (WebKit), Mission 4 mit 4 Axtkriegern und 3 Bogenschützen – + bis 4 (dann gesperrt), − auf 3, „↩ Zurück zum Bürger“: 3 unterwegs, danach 4 → 1 Krieger, 12 → 15 Siedler; nichts ragt aus dem Fenster; keine Seitenfehler.
+- Ohne Hilfs-Agenten umgesetzt (kleine Änderung an einer Stelle).
+
 ## 0.7.36 — 13.12.2026
 Der Schmied hämmert nur noch, wenn er wirklich etwas schmiedet.
 

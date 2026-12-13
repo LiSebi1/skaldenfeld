@@ -595,6 +595,7 @@ async function start() {
   }
 
   // Kriegerhalle: Einheiten ausbilden (keine Warteschlange – wer ankommt, wird sofort Krieger) + wer gerade unterwegs ist
+  const zurueckWahl = new Map();   // Kriegerhalle: gewählte Anzahl je Truppenart fürs Zurückbilden
   function hallenAbschnitte(g, p, gb) {
     const out = [];
     // Einheiten, deren Hallen-Stufe es in dieser Mission nicht gibt, sind ausgeblendet
@@ -617,13 +618,23 @@ async function start() {
     if (arten.length) out.push(abschnitt("Zurück zum Bürger",
       el("div", { class: "dim kl" }, "Er geht zur Halle, legt die Waffen ab und arbeitet wieder als Siedler. Die Ausbildungskosten gibt es nicht zurück."),
       ...arten.map(([t, d]) => {
+        // je Truppenart mit −/+ wählen, wie viele zurückgehen (höchstens so viele, wie gerade frei sind)
         const n = A.spielerEinheiten(zustand).filter((u) => u.typ === t).length, k = A.kannZurueckbilden(zustand, E, t);
-        return el("div", { class: "zeile", style: "align-items:center" },
-          el("span", {}, einheitIcon(t) + " " + d.name + " ", dyn("span", { class: "dim kl" }, "(" + n + ")")),
-          el("button", { class: "knopf sek", type: "button", disabled: !k.ok, title: k.ok ? "" : k.grund, onclick: () => {
-            const r = A.zurueckbilden(karte, zustand, E, themen, g.id, p.nr, t);
-            if (!r.ok) toast(r.grund, true); else { toast("↩ Ein " + d.name + " geht zur Halle und wird wieder Bürger"); nachAktion(); }
-          } }, "↩ Zurück zum Bürger"));
+        const max = k.ok ? k.frei.length : 0, wahl = Math.min(max, Math.max(1, zurueckWahl.get(t) || 1));
+        const setze = (w) => { zurueckWahl.set(t, w); aktualisiere(true); };
+        return el("div", { class: "zurueckwahl" },
+          el("div", { class: "zwname" }, einheitIcon(t) + " " + d.name + " ", dyn("span", { class: "dim kl" }, "(" + n + " da)")),
+          el("div", { class: "zwknoepfe" },
+            el("div", { class: "arb" },
+              el("button", { type: "button", "aria-label": "Einen " + d.name + " weniger zurückschicken", disabled: !k.ok || wahl <= 1, onclick: () => setze(wahl - 1) }, "−"),
+              el("span", { class: "zahl" }, String(k.ok ? wahl : 0)),
+              el("button", { type: "button", "aria-label": "Einen " + d.name + " mehr zurückschicken", disabled: !k.ok || wahl >= max, onclick: () => setze(wahl + 1) }, "+")),
+            el("button", { class: "knopf sek", type: "button", disabled: !k.ok, title: k.ok ? "" : k.grund, onclick: () => {
+              const r = A.zurueckbilden(karte, zustand, E, themen, g.id, p.nr, t, wahl);
+              if (!r.ok) toast(r.grund, true);
+              else { zurueckWahl.set(t, 1); toast("↩ " + (r.n === 1 ? "Ein " + d.name + " geht" : r.n + " " + d.name + " gehen") + " zur Halle und " + (r.n === 1 ? "wird" : "werden") + " wieder Bürger"); nachAktion(); }
+            } }, "↩ Zurück zum Bürger")),
+          k.ok ? null : dyn("div", { class: "dim kl" }, k.grund));
       })));
     const heim = A.spielerEinheiten(zustand).filter((u) => u.zurueck && u.zurueck.gid === g.id && u.zurueck.nr === p.nr);
     const q = gb.ausbildung || [];

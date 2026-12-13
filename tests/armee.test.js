@@ -595,3 +595,27 @@ test("Kriegerhalle: Krieger zurückbilden – er geht zur Halle und ist danach w
   zurueckbilden(K, z, E, T, "espenwald", 1, "krieger"); lauf(z, 60);
   gleich(kannZurueckbilden(z, E, "krieger").ok, false, "keiner mehr da");
 });
+
+test("Kriegerhalle: mehrere auf einmal zurückbilden (Anzahl per −/+), höchstens so viele, wie frei sind", () => {
+  const z = start();
+  z.lager.holz = 200; z.lager.nahrung = 300; z.siedler = 6;
+  wahr(baue(K, z, D, "espenwald", 1, "kriegerhalle", T).ok, "Halle gebaut");
+  lauf(z, 120);
+  const j = jarl(z);
+  for (let i = 0; i < 4; i++) einheitErzeugen(z, E, "krieger", { x: j.x + 3, y: j.y + 1 + i * 0.3 });
+  const krieger = () => spielerEinheiten(z).filter((u) => u.typ === "krieger").length;
+  const vorher = { siedler: z.siedler, krieger: krieger(), bev: bevoelkerung(z) };
+  gleich(kannZurueckbilden(z, E, "krieger").frei.length, 4, "4 frei");
+  const r = zurueckbilden(K, z, E, T, "espenwald", 1, "krieger", 3);
+  wahr(r.ok, "zurückbilden: " + r.grund);
+  gleich(r.n, 3, "drei geschickt");
+  gleich(new Set(r.ids).size, 3, "drei verschiedene");
+  gleich(kannZurueckbilden(z, E, "krieger").frei.length, 1, "einer bleibt frei");
+  lauf(z, 60);
+  gleich(krieger(), vorher.krieger - 3, "drei Krieger weniger");
+  gleich(z.siedler, vorher.siedler + 3, "drei Siedler mehr");
+  gleich(bevoelkerung(z), vorher.bev, "Bevölkerung gleich");
+  // mehr gewählt als da: nur der eine verbliebene geht
+  const r2 = zurueckbilden(K, z, E, T, "espenwald", 1, "krieger", 5);
+  gleich(r2.n, 1, "nur so viele, wie frei sind");
+});

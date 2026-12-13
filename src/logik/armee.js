@@ -166,16 +166,20 @@ export function kannZurueckbilden(z, E, typ) {
   if (!frei.length) return { ok: false, grund: alle.some((u) => !u.zurueck) ? "Alle sind gerade im Kampf" : "Schon alle auf dem Weg zur Halle" };
   return { ok: true, frei };
 }
-export function zurueckbilden(karte, z, E, themen, gid, nr, typ) {
+// anzahl (Wunsch 13.12.2026: im Fenster per −/+ wählbar): so viele, wie gerade frei sind – höchstens anzahl
+export function zurueckbilden(karte, z, E, themen, gid, nr, typ, anzahl = 1) {
   const p = kannZurueckbilden(z, E, typ);
   if (!p.ok) return p;
   const g = gebietNachId(karte, gid), platz = g?.bauplaetze[nr];
   if (!platz || z.bebaut[gid]?.[nr]?.typ !== "kriegerhalle") return { ok: false, grund: "Keine Kriegerhalle" };
   const tuer = vorDemHaus(karte, themen, platz, z);
-  const u = p.frei.sort((a, b) => Math.hypot(a.x - tuer.x, a.y - tuer.y) - Math.hypot(b.x - tuer.x, b.y - tuer.y))[0];
-  u.zurueck = { gid, nr, x: tuer.x, y: tuer.y, seit: z.armee.zeit };
-  befehlFuer(karte, z, E, themen, [u], { art: "gehen", x: tuer.x, y: tuer.y });
-  return { ok: true, id: u.id };
+  const wahl = p.frei.sort((a, b) => Math.hypot(a.x - tuer.x, a.y - tuer.y) - Math.hypot(b.x - tuer.x, b.y - tuer.y) || a.id - b.id)
+    .slice(0, Math.max(1, Math.floor(anzahl)));
+  for (const u of wahl) {
+    u.zurueck = { gid, nr, x: tuer.x, y: tuer.y, seit: z.armee.zeit };
+    befehlFuer(karte, z, E, themen, [u], { art: "gehen", x: tuer.x, y: tuer.y });
+  }
+  return { ok: true, id: wahl[0].id, ids: wahl.map((u) => u.id), n: wahl.length };
 }
 
 // Wie lange braucht ein Siedler vom Langhaus zur Halle? (ohne sichtbare Figuren, z. B. in Tests/Vorspulen)
