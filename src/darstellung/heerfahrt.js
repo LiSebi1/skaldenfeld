@@ -864,12 +864,13 @@ async function start() {
         const halb = (n) => (n % 1 ? (Math.floor(n) || "") + "½" : String(n));
         teile.push(abschnitt("Abbau verteilen",
           ...ew.erze.map((e) => el("div", { class: "zeile erzwahl" },
-            el("span", {}, res(e.id).icon + " " + res(e.id).name, el("span", { class: "dim kl" }, e.rest > 0 ? " · noch " + zahl(e.rest) : " · erschöpft")),
+            el("span", {}, res(e.id).icon + " " + res(e.id).name, e.rest > 0 ? el("span", { class: "dim kl" }, " · noch " + zahl(e.rest)) : null),
             el("div", { class: "arb" },
               el("button", { type: "button", "aria-label": "Ein Arbeiter weniger auf " + res(e.id).name, disabled: e.arbeiter <= 0 || i.arbeiter <= 0, onclick: () => { W.verschiebeErz(zustand, D, g.id, p.nr, e.id, -1); nachAktion(); } }, "−"),
               el("span", { class: "zahl" }, halb(e.arbeiter)),
               el("button", { type: "button", "aria-label": "Ein Arbeiter mehr auf " + res(e.id).name, disabled: e.rest <= 0 || e.arbeiter >= i.arbeiter, onclick: () => { W.verschiebeErz(zustand, D, g.id, p.nr, e.id, +1); nachAktion(); } }, "+")),
-            e.arbeiter && proMin(e.id) > 0 ? dyn("b", { class: "kl" }, "+" + eine(proMin(e.id)) + "/min") : el("span", {}))),
+            e.rest <= 0 ? el("span", { class: "dim kl rechts" }, "erschöpft")   // rechte Spalte (wie „/min“) – −/+ bleiben untereinander
+              : e.arbeiter && proMin(e.id) > 0 ? dyn("b", { class: "kl" }, "+" + eine(proMin(e.id)) + "/min") : el("span", {}))),
           el("div", { class: "dim kl" }, ew.manuell ? "Fest eingestellt." : ew.wechsel ? "Automatisch: der Arbeiter wechselt zwischen den Erzen ab – je die Hälfte." : "Automatisch: gleich auf die Erze verteilt."),
           ew.manuell ? el("button", { class: "knopf sek", type: "button", onclick: () => { W.erzeAutomatisch(zustand, g.id, p.nr); nachAktion(); } }, "↺ Automatisch verteilen") : null));
       }

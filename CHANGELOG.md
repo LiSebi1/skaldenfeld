@@ -4,6 +4,20 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.41 — 13.12.2026
+Mine/Schmelze: −/+ stehen in allen Zeilen genau untereinander; „erschöpft“ steht rechts.
+
+### Hinzugefügt
+- Mine, „Abbau verteilen“: „erschöpft“ steht jetzt in der rechten Spalte (dort, wo sonst „+7,2/min“ steht), nicht mehr hinter dem Erznamen.
+
+### Bugs
+- Die −/+-Knöpfe der Zeilen standen versetzt (bis zu 58 px), weil die rechte Spalte je Zeile verschieden breit war – jetzt feste Breite, gilt auch für die Schmelze-Verteilung.
+
+### Getestet
+- Alle 253 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright), Mission 2 mit Mine (Kupfer erschöpft, Zinn 2 Arbeiter): Desktop, iPad quer, iPhone 13, iPhone SE – vorher − um 58 px versetzt, nachher − und + in beiden Zeilen auf exakt derselben Position; nichts ragt hinaus; keine Seitenfehler.
+- Ohne Hilfs-Agenten umgesetzt (eine Stelle).
+
 ## 0.7.40 — 13.12.2026
 Rohstoffleiste: Zusammengehöriges steht als Gruppe beieinander (Kupfer + Zinn → Bronze, Eisenerz → Eisen).
 
