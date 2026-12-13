@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.38 — 13.12.2026
+Gerätewechsel: Jedes Gerät macht dort weiter, wo du zuletzt gespielt hast – auch in einer anderen Mission.
+
+### Hinzugefügt
+- „Zuletzt gespielt“ wird im Kampagnen-Stand gemerkt (der ohnehin zwischen den Geräten abgeglichen wird; am Server ändert sich nichts). Startest du eine Mission oder das freie Spiel, gilt sie als zuletzt gespielt; nach dem Ende einer Mission die Kampagnenkarte.
+- Öffnet ein Gerät eine Mission (App wieder geöffnet, Neuladen, Zurückkehren zur Seite), in der du zuletzt NICHT warst, springt es dorthin, wo du zuletzt gespielt hast. Gesperrte Missionen werden nie angesprungen; auf der Kampagnenkarte springt nichts.
+
+### Bugs
+- Am Handy in Mission 3 aufgehört, am iPad Mission 4 gestartet → das Handy öffnete trotzdem wieder Mission 3 – behoben.
+
+### Getestet
+- Alle 252 Tests grün (`node tests/lauf.js`), davon 1 neuer (Handy Mission 3 → iPad Mission 4 → Handy springt zu 4, keine Schleife; nach Missionsende → Kampagne; freies Spiel; nie in gesperrte Missionen; alter Stand ohne „zuletzt“ bleibt). Gegenprobe mit altem Code: rot.
+- Zwei Geräte (Playwright/WebKit: iPhone 13 + iPad quer) an einem eigenen Test-Server mit Wegwerf-Konto: Handy startet Mission 3, iPad startet über die Kampagnenkarte Mission 4 → Handy beim Zurückkehren zur Seite UND beim frischen Öffnen von Mission 3: landet in Mission 4. Mit altem Code: bleibt in Mission 3.
+- Ohne Hilfs-Agenten umgesetzt (Abgleich-Logik, braucht den Überblick über Konto und Start).
+
 ## 0.7.37 — 13.12.2026
 Kriegerhalle: selbst wählen, wie viele Krieger wieder Bürger werden.
 

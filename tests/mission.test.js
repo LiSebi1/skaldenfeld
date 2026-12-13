@@ -189,3 +189,31 @@ test("Nutzbare Rohstoffe: Mission 1 nur Holz/Nahrung/Silber/Fisch, ab Mission 2 
   const { z } = missionStart("m1_ankunft"); z.lager.stein = 5;
   wahr(nutzbareRohstoffe(z, D).has("stein"), "was schon im Lager liegt, bleibt sichtbar");
 });
+
+test("Geräte-Wechsel: Handy war in Mission 3, iPad spielt Mission 4 → das Handy öffnet danach Mission 4", () => {
+  const ids = MI.alleMissionen(K).map((m) => m.id), [m1, m2, m3, m4] = ids;
+  // Kampagnen-Stand wie auf dem Server: 1–3 geschafft
+  const kamp = MI.neueKampagne();
+  for (const id of [m1, m2, m3]) MI.missionAbschliessen(K, kamp, id, 50);
+  // Handy spielte Mission 3
+  wahr(MI.zuletztSetzen(kamp, { mission: m3 }), "geändert");
+  gleich(MI.zuletztSetzen(kamp, { mission: m3 }), false, "nochmal gleich → nichts zu speichern");
+  gleich(MI.weiterleitung(K, kamp, { mission: m3 }), null, "Handy in Mission 3 bleibt dort");
+  // iPad startet Mission 4 (Kampagne wird abgeglichen, als JSON übertragen)
+  MI.zuletztSetzen(kamp, { mission: m4 });
+  const amHandy = MI.kampagneLaden(JSON.stringify(kamp));
+  gleich(MI.weiterleitung(K, amHandy, { mission: m3 }), "heerfahrt.html?mission=" + m4, "Handy springt zu Mission 4");
+  gleich(MI.weiterleitung(K, amHandy, { mission: m4 }), null, "in Mission 4 angekommen: keine Schleife");
+  gleich(MI.weiterleitung(K, amHandy, {}), null, "Kampagnenkarte bleibt Kampagnenkarte");
+  // Mission beendet → andere Geräte öffnen die Kampagnenkarte
+  MI.zuletztSetzen(amHandy, { kampagne: true });
+  gleich(MI.weiterleitung(K, amHandy, { mission: m3 }), "heerfahrt.html", "nach Missionsende → Kampagne");
+  // freies Spiel
+  MI.zuletztSetzen(amHandy, { karte: "espenhain_tal" });
+  gleich(MI.weiterleitung(K, amHandy, { mission: m4 }), "heerfahrt.html?karte=espenhain_tal", "freies Spiel");
+  gleich(MI.weiterleitung(K, amHandy, { karte: "espenhain_tal" }), null, "freies Spiel: bleibt");
+  // nie in eine gesperrte Mission, alter Stand ohne „zuletzt“ → nichts
+  const neu = MI.neueKampagne(); neu.zuletzt = { mission: m4 };
+  gleich(MI.weiterleitung(K, neu, { mission: m1 }), null, "gesperrte Mission wird nicht angesprungen");
+  gleich(MI.weiterleitung(K, MI.neueKampagne(), { mission: m1 }), null, "alter Stand: bleibt");
+});

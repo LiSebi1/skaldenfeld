@@ -113,6 +113,9 @@ async function start() {
     lade("src/daten/kampagne.json"),
   ]);
   const kamp = ladeKampagne();
+  // Direkt geöffnet (Neuladen, App wieder geöffnet, nach dem Abgleich): zuletzt wurde woanders etwas anderes gespielt → dorthin
+  const umleiten = MI.weiterleitung(K, kamp, { mission: missionId, karte: kartenParam });
+  if (umleiten) { location.replace(umleiten); return; }
   tonEinrichten();   // Ton entsteht beim ersten Antippen (Browser-Regel)
   if (!missionId && !kartenParam) {   // Kampagnenkarte
     document.body.classList.add("auf-kampagne");
@@ -144,6 +147,7 @@ async function start() {
   const mission = missionId ? MI.missionNach(K, missionId) : null;
   document.getElementById("b-neu")?.before(tonKnopf("neu"));   // 🔊 Ton: stumm, Lautstärken
   if (missionId && (!mission || !MI.missionOffen(K, kamp, missionId))) { location.replace("heerfahrt.html"); return; }
+  if (MI.zuletztSetzen(kamp, { mission: missionId, karte: kartenParam })) speichereKampagne(kamp);   // für die anderen Geräte
   const kartenId = mission ? mission.karte : kartenParam;
   const roh = await lade("src/daten/karten/" + kartenId + ".json");
   const def = mission ? MI.missionsKarte(K, mission.id, roh) : roh;
@@ -1096,6 +1100,8 @@ async function start() {
     setzeTempo(0);
     spiele(ende.art === "sieg" ? "sieg" : "niederlage", { bus: "ui", hoehe: 1 });
     speicher.loesche(SPEICHER);
+    MI.zuletztSetzen(kamp, { kampagne: true });   // beendet: die anderen Geräte öffnen die Kampagnenkarte statt dieser Mission
+    if (ende.art !== "sieg") speichereKampagne(kamp);
     let neuFrei = [], neueFaehig = [], vor = kamp.clanRuhm, nach = kamp.clanRuhm;
     if (ende.art === "sieg") {
       const fVor = new Set(MI.faehigkeitenFrei(K, kamp));
@@ -1109,7 +1115,7 @@ async function start() {
     }
     zeigeAbschluss({ m: mission, ende, ruhmLog: mz.ruhmLog, neuFrei, clanRuhmVorher: vor, clanRuhm: nach, neueFaehig,
       onKampagne: () => { location.href = "heerfahrt.html"; },
-      onNochmal: () => { speicher.loesche(SPEICHER); location.href = "heerfahrt.html?mission=" + mission.id; } });
+      onNochmal: () => { speicher.loesche(SPEICHER); MI.zuletztSetzen(kamp, { mission: mission.id }); speichereKampagne(kamp); allesHochladen(); location.href = "heerfahrt.html?mission=" + mission.id; } });
   }
 
   function aktualisiere(hart) {

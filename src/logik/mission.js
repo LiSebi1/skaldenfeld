@@ -84,6 +84,27 @@ export function missionAbschliessen(K, kamp, id, ruhm) {
   kamp.missionen[id] = { sterne: Math.max(alt.sterne, sterne(m, r)), ruhm: Math.max(alt.ruhm, r) };
   return kamp.missionen[id];
 }
+// Zuletzt gespielt (Wunsch 13.12.2026): steht im Kampagnen-Stand, der zwischen den Geräten abgeglichen wird.
+// Hört man am Handy in Mission 3 auf und spielt am iPad Mission 4, öffnet das Handy danach Mission 4 statt 3.
+//   kamp.zuletzt = { mission: id } | { karte: id } (freies Spiel) | { kampagne: true } (Mission beendet → Kampagnenkarte)
+const gleichesZiel = (a, b) => !!a && !!b && (a.mission || "") === (b.mission || "") && (a.karte || "") === (b.karte || "") && !!a.kampagne === !!b.kampagne;
+// Setzt das Ziel; true = geändert (dann speichern), false = stand schon so (nichts hochladen)
+export function zuletztSetzen(kamp, ziel) {
+  const neu = ziel.mission ? { mission: ziel.mission } : ziel.karte ? { karte: ziel.karte } : { kampagne: true };
+  if (gleichesZiel(kamp.zuletzt, neu)) return false;
+  kamp.zuletzt = neu;
+  return true;
+}
+// Wird eine Mission/Karte direkt geöffnet (Neuladen, App wieder geöffnet), aber zuletzt wurde – auf diesem oder einem
+// anderen Gerät – etwas anderes gespielt: Adresse dorthin, sonst null. Gesperrte Missionen werden nie angesprungen.
+export function weiterleitung(K, kamp, aktuell) {
+  const z = kamp?.zuletzt;
+  if (!z || !(aktuell.mission || aktuell.karte) || gleichesZiel(z, { mission: aktuell.mission || "", karte: aktuell.karte || "" })) return null;
+  if (z.kampagne) return "heerfahrt.html";
+  if (z.mission) return missionNach(K, z.mission) && missionOffen(K, kamp, z.mission) ? "heerfahrt.html?mission=" + z.mission : null;
+  if (z.karte) return /^[a-z0-9_]+$/.test(z.karte) ? "heerfahrt.html?karte=" + z.karte : null;
+  return null;
+}
 export function faehigkeitenFrei(K, kamp) { return (K.faehigkeiten || []).filter((f) => (kamp?.clanRuhm || 0) >= f.ruhm).map((f) => f.id); }
 
 // ---------- Mission im Spiel ----------
