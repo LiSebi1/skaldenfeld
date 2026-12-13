@@ -8,7 +8,7 @@ Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 Mine/Schmelze: Bild und Erzname stehen sauber nebeneinander, „noch …“ klein darunter.
 
 ### Hinzugefügt
-- In den −/+-Zeilen von Mine („Abbau verteilen“) und Schmelze („Öfen verteilen“): Bild fest links, daneben der Name, darunter klein der Vorrat („noch 162“).
+- In den −/+-Zeilen von Mine („Abbau verteilen“) und Schmelze („🔥 Schmelzen“, ab Stufe 2): Bild fest links, daneben der Name, darunter klein der Vorrat („noch 162“).
 
 ### Bugs
 - Am iPad stand das Erz-Bild allein über dem Namen, „Kupfererz“ brach mitten im Wort um („Kupferer|z“) und „noch 162“ rutschte unter das Bild – die Namensspalte war zu schmal (ca. 85 px). Abstände, rechte Spalte (70 → 62 px) und Zahl zwischen −/+ etwas schmaler, Knöpfe gleich groß; Wörter brechen nicht mehr mitten drin um.
