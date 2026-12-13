@@ -263,6 +263,18 @@ const hatZutaten = (z, zut) => Object.entries(zut).every(([id, n]) => (z.lager[i
 //   { art: "laeuft", ware, fort } | { art: "voll", ware } | { art: "zutaten", fehlt: [Zutaten-Ids] } | { art: "bereit", ware } | { art: "aus" }
 export function schmelzeStatus(z, D, g) {
   if (!g || g.stufe < 1 || g.bau || g.abriss) return { art: "aus" };
+  if (mehrereRezepte(D, g)) {   // je Ware ein Ofen: läuft einer, läuft die Schmelze (Anzeige zeigt den ersten)
+    const li = schmelzLinien(z, D, g);
+    const an = li.filter((l) => l.arbeiter > 0);
+    const lauf = an.find((l) => l.art === "laeuft") || li.find((l) => l.art === "laeuft");
+    if (lauf) return { art: "laeuft", ware: lauf.ware, fort: lauf.fort };
+    const bereit = an.find((l) => l.art === "bereit");
+    if (bereit) return { art: "bereit", ware: bereit.ware };
+    const voll = an.find((l) => l.art === "voll");
+    if (voll) return { art: "voll", ware: voll.ware };
+    const fehlt = [...new Set(an.flatMap((l) => l.fehlt || []))];
+    return { art: "zutaten", fehlt: fehlt.length ? fehlt : li.flatMap((l) => l.fehlt || []) };
+  }
   if (g.schmelz) return lagerPlatzFuer(z, D, g.schmelz.ware) < 1 - 1e-9 ? { art: "voll", ware: g.schmelz.ware } : { art: "laeuft", ware: g.schmelz.ware, fort: g.schmelz.fort };
   const rz = schmelzRezepte(D, g.typ, g.stufe);
   const moeglich = rz.filter((r) => hatZutaten(z, r.zutaten));
@@ -283,12 +295,88 @@ function schmelzBeginnen(z, D, g, fort = 0) {
   return true;
 }
 // Stück je Minute, das die Schmelze gerade schaffen würde (0 = ruht)
-function schmelzeProMin(z, D, gid, g) {
-  const n = arbeiterDa(g);
+function schmelzeProMin(z, D, gid, g, ware) {
+  const n = ware ? schmelzVerteilung(D, g, arbeiterDa(g)).je[ware] || 0 : arbeiterDa(g);
   if (!n || z.eroberung?.[gid] || g.stufe < 1 || g.bau || g.abriss) return 0;
   return n * (stufeDef(D, g.typ, g.stufe)?.rate || 0) * (z.hunger ? D.regeln.hunger_faktor : 1);
 }
+
+// ---------- Schmelze mit mehreren Rezepten (ab Stufe 2: Bronze UND Eisen) – Wunsch 13.12.2026 ----------
+// Je Ware ein eigener Ofen (g.linien = { bronze: { fort } | null, eisen: … }) mit den Arbeitern, die ihr zugeteilt sind.
+// Standard (automatisch): gleich verteilt, Rest an die ersten Waren – 1 Arbeiter → Bronze, 2 → 1 + 1, 3 → 2 Bronze + 1 Eisen.
+// Eigene Einstellung: g.waren = { bronze: 1, eisen: 2 } (−/+ im Fenster, verschiebeWare; „Automatisch“ löscht sie).
+const mehrereRezepte = (D, g) => schmelzRezepte(D, g.typ, g.stufe).length > 1;
+export function schmelzVerteilung(D, g, n = arbeiterDa(g)) {
+  const rz = schmelzRezepte(D, g.typ, g.stufe).map((r) => r.ware), je = {}, fest = {};
+  if (rz.length < 2) { if (rz[0] && n > 0) je[rz[0]] = n; return { je, fest, manuell: false }; }
+  let rest = n;
+  for (const w of rz) {
+    const k = Math.min(Math.max(0, g.waren?.[w] | 0), rest);
+    if (k > 0) { fest[w] = k; je[w] = k; rest -= k; }
+  }
+  if (rest > 0) {
+    const grund = Math.floor(rest / rz.length), extra = rest - grund * rz.length;
+    rz.forEach((w, i) => { const k = grund + (i < extra ? 1 : 0); if (k) je[w] = (je[w] || 0) + k; });
+  }
+  return { je, fest, manuell: !!g.waren };
+}
+// Alte Spielstände (ein Ofen g.schmelz): das Stück im Ofen in die Linie seiner Ware übernehmen
+function linienUebernehmen(g) {
+  g.linien ||= {};
+  if (g.schmelz) { if (!g.linien[g.schmelz.ware]) g.linien[g.schmelz.ware] = { fort: g.schmelz.fort || 0 }; delete g.schmelz; }
+}
+// Zustand je Ware: [{ ware, arbeiter, fest, art: laeuft|bereit|voll|zutaten, fort?, fehlt? }]
+export function schmelzLinien(z, D, g) {
+  const v = schmelzVerteilung(D, g, g.arbeiter || 0);
+  return schmelzRezepte(D, g.typ, g.stufe).map((r) => {
+    const l = g.linien?.[r.ware] || (g.schmelz?.ware === r.ware ? g.schmelz : null), basis = { ware: r.ware, arbeiter: v.je[r.ware] || 0, fest: v.fest[r.ware] || 0 };
+    if (l) return lagerPlatzFuer(z, D, r.ware) < 1 - 1e-9 ? { ...basis, art: "voll", fort: l.fort } : { ...basis, art: "laeuft", fort: l.fort };
+    if (!hatZutaten(z, r.zutaten)) return { ...basis, art: "zutaten", fehlt: Object.entries(r.zutaten).filter(([id, n]) => (z.lager[id] || 0) + 1e-9 < n).map(([id]) => id) };
+    return { ...basis, art: lagerPlatzFuer(z, D, r.ware) >= 1 - 1e-9 ? "bereit" : "voll" };
+  });
+}
+// Bedienung −/+ je Ware: Ausgang ist die jetzige (auch automatische) Verteilung, danach fest eingestellt.
+// „−“ gibt den Arbeiter an die andere Ware ab, „+“ holt ihn (sind alle verteilt) von der Ware mit den meisten.
+export function verschiebeWare(z, D, gid, nr, ware, delta) {
+  const g = z.bebaut[gid]?.[nr];
+  if (!g || !mehrereRezepte(D, g)) return null;
+  const rz = schmelzRezepte(D, g.typ, g.stufe).map((r) => r.ware);
+  if (!rz.includes(ware)) return null;
+  const n = g.arbeiter || 0, v = schmelzVerteilung(D, g, n), e = Object.fromEntries(rz.map((w) => [w, v.je[w] || 0]));
+  const summe = Object.values(e).reduce((a, b) => a + b, 0);
+  if (delta > 0) {
+    if (summe < n) e[ware]++;
+    else { const von = rz.filter((w) => w !== ware && e[w] > 0).sort((a, b) => e[b] - e[a])[0]; if (!von) return g.waren || {}; e[von]--; e[ware]++; }
+  } else {
+    if (!(e[ware] > 0)) return g.waren || {};
+    e[ware]--;
+    const zu = rz.filter((w) => w !== ware).sort((a, b) => e[a] - e[b])[0];
+    if (zu) e[zu]++;
+  }
+  g.waren = e;   // auch Nullen merken (sonst verteilte „automatisch“ den Arbeiter gleich wieder)
+  return g.waren;
+}
+export function warenAutomatisch(z, gid, nr) { const g = z.bebaut[gid]?.[nr]; if (g) delete g.waren; }
 function schmelzeSchritt(z, D, gid, g, s) {
+  if (mehrereRezepte(D, g)) {
+    linienUebernehmen(g);
+    for (const r of schmelzRezepte(D, g.typ, g.stufe)) {
+      const proMin = schmelzeProMin(z, D, gid, g, r.ware);
+      if (!proMin) continue;   // keine Arbeiter auf dieser Ware → ihr Ofen ruht (ein Stück darin bleibt liegen)
+      const platz = () => lagerPlatzFuer(z, D, r.ware) >= 1 - 1e-9;
+      let fort = 0;
+      if (!g.linien[r.ware]) { if (!hatZutaten(z, r.zutaten) || !platz()) continue; bezahle(z, r.zutaten); g.linien[r.ware] = { fort: 0 }; }
+      if (!platz()) continue;
+      const l = g.linien[r.ware];
+      l.fort += proMin / 60 * s;
+      if (l.fort < 1 - 1e-9) continue;
+      fort = Math.max(0, l.fort - 1);
+      z.lager[r.ware] = (z.lager[r.ware] || 0) + 1;
+      g.linien[r.ware] = null;
+      if (hatZutaten(z, r.zutaten) && platz()) { bezahle(z, r.zutaten); g.linien[r.ware] = { fort }; }   // gleich das nächste Stück
+    }
+    return;
+  }
   const proMin = schmelzeProMin(z, D, gid, g);
   if (!proMin) return;
   if (!g.schmelz && !schmelzBeginnen(z, D, g)) return;            // keine Zutaten / Lager voll → ruht
@@ -373,6 +461,10 @@ export function setzeArbeiter(z, D, gid, nr, anzahl) {
     let rest = g.arbeiter;
     for (const k of Object.keys(g.erze)) { g.erze[k] = Math.min(g.erze[k], rest); rest -= g.erze[k]; if (!g.erze[k]) delete g.erze[k]; }
     if (!Object.keys(g.erze).length) delete g.erze;
+  }
+  if (g.waren) {   // Schmelze: Aufteilung auf die Waren schrumpft mit (von hinten)
+    let zuviel = Object.values(g.waren).reduce((a, b) => a + b, 0) - g.arbeiter;
+    for (const k of Object.keys(g.waren).reverse()) { const weg = Math.min(g.waren[k], Math.max(0, zuviel)); g.waren[k] -= weg; zuviel -= weg; }
   }
   return g.arbeiter;
 }
@@ -551,6 +643,16 @@ export function bilanzProMinute(karte, z, D) {
   // eines Minus, das das leere Lager gar nicht hergibt.
   const zufluss = { ...b }, laeufe = [], bedarf = {};
   for (const { gid, g } of alleGebaeude(z)) {
+    if (gebaeudeDef(D, g.typ)?.rezepte && g.stufe >= 1 && mehrereRezepte(D, g)) {   // je Ware ein Ofen
+      for (const l of schmelzLinien(z, D, g)) {
+        const rate = l.art === "laeuft" || l.art === "bereit" ? schmelzeProMin(z, D, gid, g, l.ware) : 0;
+        if (!rate) continue;
+        const r = schmelzRezepte(D, g.typ, g.stufe).find((q) => q.ware === l.ware);
+        laeufe.push({ r, rate });
+        for (const [id, n] of Object.entries(r.zutaten)) bedarf[id] = (bedarf[id] || 0) + rate * n;
+      }
+      continue;
+    }
     const st = gebaeudeDef(D, g.typ)?.rezepte ? schmelzeStatus(z, D, g) : null;
     const proMin = st && (st.art === "laeuft" || st.art === "bereit") ? schmelzeProMin(z, D, gid, g) : 0;
     if (!proMin) continue;
@@ -697,6 +799,9 @@ export function gebaeudeInfo(karte, z, D, gid, nr, namen, opts) {
     // Erz-Kette: Schmelze (was gerade im Ofen ist, Rezepte, Stück/min) und Schmiede (laufender Auftrag)
     schmelze: d.rezepte && g.stufe >= 1 ? {
       ...schmelzeStatus(z, D, g), proMin: runde(schmelzeProMin(z, D, gid, g)),
+      // ab Stufe 2: je Ware ein Ofen mit eigenen Arbeitern
+      linien: mehrereRezepte(D, g) ? schmelzLinien(z, D, g).map((l) => ({ ...l, proMin: runde(schmelzeProMin(z, D, gid, g, l.ware)) })) : null,
+      manuell: !!g.waren,
       rezepte: schmelzRezepte(D, g.typ, g.stufe), alleRezepte: schmelzRezepte(D, g.typ, d.stufen.length),
     } : null,
     schmiede: d.auftraege && g.stufe >= 1 ? {

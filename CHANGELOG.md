@@ -4,6 +4,23 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.33 — 13.12.2026
+Schmelze Stufe 2: Arbeiter auf Bronze und Eisen aufteilen.
+
+### Hinzugefügt
+- Schmelze ab Stufe 2: je Ware ein eigener Ofen mit den zugeteilten Arbeitern – beide laufen gleichzeitig (vorher ein Ofen, der abwechselte). Standard: 3 Arbeiter → 2 Bronze + 1 Eisen, 2 → 1 + 1, 1 → Bronze.
+- Fenster „Schmelzen“: je Ware eine Zeile mit −/+ (verschiebt einen Arbeiter zur anderen Ware), Fortschritt des Ofens und Ertrag; „Ofen kalt – es fehlt …“ je Ware; Knopf „↺ Automatisch verteilen“. Ressourcenleiste rechnet je Ofen.
+- Schmelzer auf der Karte: die Bronze-Leute teilen Kupfer/Zinn, der Eisen-Schmelzer holt Eisenerz und nimmt das Eisen heraus.
+- Laufende Spielstände: Ein Stück im alten Ofen geht nicht verloren (wird in den Ofen seiner Ware übernommen).
+- Hinweis: Fehlen Zutaten für eine Ware, wartet ihr Ofen (die Arbeiter wechseln nicht von selbst) – umstellen mit −/+.
+
+### Bugs
+- keine
+
+### Getestet
+- Alle 247 Tests grün (`node tests/lauf.js`), davon 3 neue (Standard je Arbeiterzahl, −/+ und „Automatisch“, alter Spielstand; beide Öfen gleichzeitig mit Bilanz; Figuren: Kupfer/Zinn/Eisen), 1 umgeschriebener (vorher: abwechselnd). Gegenprobe mit altem Code: rot.
+- Browser (Playwright): Desktop Chromium, iPad quer und iPhone 13 (WebKit), Mission 4 – 3 Arbeiter 2/1 (+3/+1,5), „−“ Bronze → 1/2, „↺“ → 2/1, 2 Arbeiter 1/1, 1 Arbeiter Bronze; Zeilen nicht abgeschnitten; keine Seitenfehler.
+
 ## 0.7.32 — 13.12.2026
 Mine-Fenster: „Abbau verteilen“ wird nicht mehr abgeschnitten.
 

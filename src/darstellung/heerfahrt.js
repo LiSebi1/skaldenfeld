@@ -604,16 +604,33 @@ async function start() {
   const ausruestungText = (st) => { const w = E.ausruestung?.stufen?.[st]; return w ? ausruestungName(st) + " (⚔ +" + w.angriff + " · 🛡 +" + w.ruestung + ")" : "Keine – Grundwerte"; };
   const rezeptText = (r) => Object.entries(r.zutaten).map(([id, n]) => res(id).icon + " " + n + " " + res(id).name).join(" + ") + " → " + res(r.ware).icon + " 1 " + res(r.ware).name;
 
-  function schmelzeAbschnitte(i) {
+  function schmelzeAbschnitte(i, g, p) {
     const sm = i.schmelze, out = [];
     const zeilen = [];
-    if (sm.art === "laeuft") {
+    if (sm.linien && g && p) {   // ab Stufe 2: je Ware ein Ofen mit eigenen Arbeitern (−/+ verschiebt, wie bei der Mine)
+      for (const l of sm.linien) {
+        zeilen.push(el("div", { class: "zeile erzwahl" },
+          el("span", {}, res(l.ware).icon + " " + res(l.ware).name),
+          el("div", { class: "arb" },
+            el("button", { type: "button", "aria-label": "Ein Arbeiter weniger auf " + res(l.ware).name, disabled: l.arbeiter <= 0, onclick: () => { W.verschiebeWare(zustand, D, g.id, p.nr, l.ware, -1); nachAktion(); } }, "−"),
+            el("span", { class: "zahl" }, String(l.arbeiter)),
+            el("button", { type: "button", "aria-label": "Ein Arbeiter mehr auf " + res(l.ware).name, disabled: l.arbeiter >= i.arbeiter, onclick: () => { W.verschiebeWare(zustand, D, g.id, p.nr, l.ware, +1); nachAktion(); } }, "+")),
+          l.arbeiter && l.proMin > 0 && (l.art === "laeuft" || l.art === "bereit") ? dyn("b", { class: "kl" }, "+" + eine(l.proMin) + "/min") : el("span", {})));
+        if (l.art === "laeuft") zeilen.push(el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round(l.fort * 100) + "%;background:#e0803a" })));
+        else if (l.arbeiter > 0 && l.art === "zutaten") zeilen.push(el("div", { class: "dim kl" }, "Ofen kalt – es fehlt " + (l.fehlt || []).map((id) => res(id).icon + " " + res(id).name).join(" und ") + "."));
+        else if (l.arbeiter > 0 && l.art === "voll") zeilen.push(el("div", { class: "dim kl" }, "Ruht – kein Platz im Lager."));
+      }
+      zeilen.push(el("div", { class: "dim kl" }, sm.manuell ? "Fest eingestellt." : "Automatisch: " + (i.arbeiter >= 3 ? "2 auf Bronze, 1 auf Eisen." : i.arbeiter === 2 ? "1 auf Bronze, 1 auf Eisen." : "Bronze.")));
+      if (sm.manuell) zeilen.push(el("button", { class: "knopf sek", type: "button", onclick: () => { W.warenAutomatisch(zustand, g.id, p.nr); nachAktion(); } }, "↺ Automatisch verteilen"));
+      if (i.arbeiter === 0) zeilen.push(el("div", { class: "warn kl" }, "Ohne Arbeiter ruht die Schmelze."));
+    } else if (sm.art === "laeuft") {
       zeilen.push(el("div", { class: "zeile" }, el("span", {}, "Im Ofen: " + res(sm.ware).icon + " " + res(sm.ware).name), dyn("b", {}, Math.floor(sm.fort * 100) + " %")),
         el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round(sm.fort * 100) + "%;background:#e0803a" })));
     } else if (sm.art === "bereit") zeilen.push(el("div", { class: "kl" }, "Gleich in den Ofen: " + res(sm.ware).icon + " " + res(sm.ware).name));
     else if (sm.art === "zutaten") zeilen.push(el("div", { class: "dim kl" }, "Der Ofen ist kalt – es fehlt " + sm.fehlt.map((id) => res(id).icon + " " + res(id).name).join(" und ") + " im Lager."));
     else if (sm.art === "voll") zeilen.push(el("div", { class: "dim kl" }, "Der Ofen ruht – kein Platz im Lager für " + res(sm.ware).name + "."));
-    if (sm.proMin > 0 && (sm.art === "laeuft" || sm.art === "bereit")) zeilen.push(el("div", { class: "zeile" }, el("span", {}, "Ertrag"), dyn("b", {}, "+" + eine(sm.proMin) + " Stück/min")));
+    if (sm.linien && g && p) { /* Ertrag steht je Ware in der Zeile */ }
+    else if (sm.proMin > 0 && (sm.art === "laeuft" || sm.art === "bereit")) zeilen.push(el("div", { class: "zeile" }, el("span", {}, "Ertrag"), dyn("b", {}, "+" + eine(sm.proMin) + " Stück/min")));
     else if (i.arbeiter === 0) zeilen.push(el("div", { class: "warn kl" }, "Ohne Arbeiter ruht die Schmelze."));
     out.push(abschnitt("🔥 Schmelzen", ...zeilen));
     // Rezepte mit Lagerbestand (erst mit Ausbau: Schloss; in dieser Mission gar nicht möglich: ausgeblendet)
@@ -624,7 +641,7 @@ async function start() {
       ...sm.alleRezepte.filter((r) => kann.has(r.ware) || rezeptStufe(r) <= W.maxStufe(zustand, D, i.typ)).map((r) => kann.has(r.ware)
         ? el("div", { style: "display:flex;flex-direction:column;gap:2px" }, el("div", { class: "kl" }, rezeptText(r)), el("div", { class: "dim kl" }, "Im Lager: ", dyn("span", {}, lagerZeile(r))))
         : el("div", { class: "kl dim" }, "🔒 " + rezeptText(r) + " – ab Stufe " + rezeptStufe(r))),
-      sm.rezepte.length > 1 ? el("div", { class: "hinweis" }, "Geht beides, wechselt die Schmelze ab (" + sm.rezepte.map((r) => res(r.ware).name).join(", ") + ", …).") : null));
+      null));
     return out;
   }
 
@@ -783,7 +800,7 @@ async function start() {
     }
     if ((gb.typ === "langhaus" || gb.typ === "haus") && gb.stufe >= 1 && !i.abriss) teile.push(buergerAbschnitt());
     if (gb.typ === "kriegerhalle" && gb.stufe >= 1 && !i.abriss) teile.push(...hallenAbschnitte(g, p, gb));
-    if (i.schmelze && !i.abriss) teile.push(...schmelzeAbschnitte(i));
+    if (i.schmelze && !i.abriss) teile.push(...schmelzeAbschnitte(i, g, p));
     if (i.schmiede && !i.abriss) teile.push(...schmiedeAbschnitte(g, p, i));
     if (gb.typ === "wachturm" && gb.stufe >= 1 && !gb.bau && !i.abriss) {
       const tu = A.tuerme(zustand).find((u) => u.turm && u.turm.gid === g.id && u.turm.nr === p.nr);
@@ -1054,7 +1071,7 @@ async function start() {
     zieleAnzeige();
     faehigAnzeige();
     zeigePanel(!!hart);
-    const sig = W.alleGebaeude(zustand).map(({ gid, nr, g }) => gid + nr + g.typ + g.stufe + (g.arbeiter > 0 ? "a" : "") + (g.bau ? "b" + g.bau.ziel : "") + (g.abriss ? "x" : "") + (g.schmelz ? "s" : "") + (g.schmieden ? "w" : "")).join("|");
+    const sig = W.alleGebaeude(zustand).map(({ gid, nr, g }) => gid + nr + g.typ + g.stufe + (g.arbeiter > 0 ? "a" : "") + (g.bau ? "b" + g.bau.ziel : "") + (g.abriss ? "x" : "") + (g.schmelz || Object.values(g.linien || {}).some(Boolean) ? "s" : "") + (g.schmieden ? "w" : "")).join("|");
     if (sig !== bauSig) { bauSig = sig; ansicht.zeichneNeu(); }
   }
 

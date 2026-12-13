@@ -1445,7 +1445,7 @@ export class GebietskarteAnsicht {
     // Erz-Kette: Schmelze glüht nur, wenn Erz im Ofen ist und sie nicht ruht; Schmiede nur bei laufendem Auftrag
     if (g.typ === "schmelze" || g.typ === "schmiede") {
       const st = this.bew?.status?.get(e.g.id + "/" + e.p.nr);
-      aktiv = aktiv && (g.arbeiter || 0) - (g.weg || 0) > 0 && !(st && st.art !== "platz") && !!(g.typ === "schmelze" ? g.schmelz : g.schmieden);
+      aktiv = aktiv && (g.arbeiter || 0) - (g.weg || 0) > 0 && !(st && st.art !== "platz") && !!(g.typ === "schmelze" ? g.schmelz || Object.values(g.linien || {}).some(Boolean) : g.schmieden);
     }
     const anim = nae > 0.15;
     let schuss = 0;

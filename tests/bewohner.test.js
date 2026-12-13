@@ -711,3 +711,19 @@ test("Schmelze: Zinn holen → in den Ofen, Kupfer holen → in den Ofen, Bronze
   wahr(posen.has("knien") && posen.has("werfen"), "bückt sich und wirft: " + [...posen]);
   wahr(!posen.has("arbeiten") && !posen.has("hacken"), "haut nicht: " + [...posen]);
 });
+
+test("Schmelze Stufe 2 mit 3 Arbeitern: zwei machen Bronze (Kupfer/Zinn geteilt), einer Eisen", () => {
+  const { z, W } = start();
+  z.siedler = 8; z.lager.kupfererz = 40; z.lager.zinnerz = 40; z.lager.eisenerz = 40;
+  z.bebaut.espenwald[1] = { typ: "schmelze", stufe: 2, bau: null, arbeiter: 3 };
+  const traegt = new Map();
+  for (let i = 0; i < 1500; i++) {
+    lauf(z, W, 0.1);
+    for (const f of W.figuren.filter((q) => q.job?.art === "schmelze")) {
+      if (!traegt.has(f.id)) traegt.set(f.id, new Set());
+      if (f.traegt) traegt.get(f.id).add(f.traegt);
+    }
+  }
+  gleich([...traegt.values()].map((s) => [...s].sort().join("+")).sort(), ["bronze+kupfererz", "eisen+eisenerz", "zinnerz"], "Aufteilung");
+  wahr((z.lager.bronze || 0) >= 5 && (z.lager.eisen || 0) >= 2, "beide Öfen liefern: " + z.lager.bronze + " Bronze, " + z.lager.eisen + " Eisen");
+});

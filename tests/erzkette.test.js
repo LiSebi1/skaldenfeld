@@ -4,7 +4,7 @@ import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte } from "../src/logik/gebietskarte.js";
 import {
   neueWirtschaft, takt, schmelzeStatus, kannSchmieden, schmieden, ausruestungsStufe, abreissen,
-  bilanzProMinute, bauOptionen, speichern, laden, gebaeudeInfo, lagerKapazitaet, setzeErze, setzeArbeiter, erzVerteilung, verschiebeErz, erzeAutomatisch,
+  bilanzProMinute, bauOptionen, speichern, laden, gebaeudeInfo, lagerKapazitaet, setzeErze, setzeArbeiter, erzVerteilung, verschiebeErz, erzeAutomatisch, schmelzVerteilung, verschiebeWare, warenAutomatisch,
 } from "../src/logik/wirtschaft.js";
 import { armeeAnlegen, armeeTakt, wirksameWerte, einheitErzeugen, ausbilden } from "../src/logik/armee.js";
 import { neueBewohner, bewohnerTakt } from "../src/logik/bewohner.js";
@@ -87,21 +87,46 @@ test("Bewohner zeigen „zutaten“ an der Schmelze und ruhen dort", () => {
   gleich(W.status.get("espenwald/1"), undefined, "mit Zutaten keine Statusblase");
 });
 
-test("Schmelze St. 2: zusätzlich 1 Eisenerz → 1 Eisen; geht beides, wechselt sie ab", () => {
+test("Schmelze St. 2: je Ware ein Ofen – Standard 2 Arbeiter Bronze + 1 Eisen, beide laufen gleichzeitig", () => {
   const z1 = mit("schmelze", 1, 2, { eisenerz: 5 });
   gleich(schmelzeStatus(z1, D, g1(z1)).art, "zutaten", "Stufe 1 kann kein Eisen");
-  const z = mit("schmelze", 2, 3, { kupfererz: 3, zinnerz: 3, eisenerz: 3 });   // 3 × 1,5 = 4,5 Stück/min → 13,3 s je Stück
-  takt(K, z, D, 14);
-  gleich([z.lager.bronze || 0, z.lager.eisen || 0], [1, 0], "erst Bronze");
-  takt(K, z, D, 13.4);
-  gleich([z.lager.bronze, z.lager.eisen], [1, 1], "dann Eisen");
-  takt(K, z, D, 13.4);
-  gleich([z.lager.bronze, z.lager.eisen], [2, 1], "dann wieder Bronze");
+  const z = mit("schmelze", 2, 3, { kupfererz: 5, zinnerz: 5, eisenerz: 5 });
+  gleich(schmelzVerteilung(D, g1(z), 3).je, { bronze: 2, eisen: 1 }, "Standard 3 Arbeiter");
+  // Bronze: 2 × 1,5 = 3/min → 20 s je Stück; Eisen: 1 × 1,5/min → 40 s je Stück
+  takt(K, z, D, 20.5);
+  gleich([z.lager.bronze || 0, z.lager.eisen || 0], [1, 0], "nach 20 s: 1 Bronze, Eisen noch im Ofen");
+  takt(K, z, D, 20);
+  gleich([z.lager.bronze, z.lager.eisen], [2, 1], "nach 40 s: 2 Bronze, 1 Eisen");
   const bil = bilanzProMinute(K, z, D);
-  gleich([bil.bronze, bil.eisen, bil.kupfererz, bil.eisenerz], [2.25, 2.25, -2.25, -2.25], "Bilanz: Wechsel = halbe-halbe");
-  const nurEisen = mit("schmelze", 2, 3, { eisenerz: 2 });
-  takt(K, nurEisen, D, 27);   // 2 Stück à 13,3 s
-  gleich(nurEisen.lager.eisen, 2, "fehlt Zinn, macht sie nur Eisen");
+  gleich([bil.bronze, bil.eisen, bil.kupfererz, bil.eisenerz], [3, 1.5, -3, -1.5], "Bilanz je Ofen");
+  // fehlt Zinn: der Bronze-Ofen ruht, Eisen läuft mit seinem einen Arbeiter weiter – umstellen: alle aufs Eisen
+  const nurEisen = mit("schmelze", 2, 3, { eisenerz: 6 });
+  takt(K, nurEisen, D, 41);
+  gleich(nurEisen.lager.eisen, 1, "1 Arbeiter Eisen: 1 Stück in 40 s");
+  verschiebeWare(nurEisen, D, "espenwald", 1, "eisen", +1); verschiebeWare(nurEisen, D, "espenwald", 1, "eisen", +1);
+  gleich(schmelzVerteilung(D, g1(nurEisen), 3).je, { eisen: 3 }, "alle drei aufs Eisen");
+  takt(K, nurEisen, D, 40);
+  wahr(nurEisen.lager.eisen >= 3, "mit 3 Arbeitern schneller: " + nurEisen.lager.eisen);
+});
+
+test("Schmelze St. 2: Standard je Arbeiterzahl (1 → Bronze, 2 → 1 + 1, 3 → 2 + 1), −/+ verschiebt, „Automatisch“ stellt zurück", () => {
+  const z = mit("schmelze", 2, 3, { kupfererz: 5, zinnerz: 5, eisenerz: 5 }), g = g1(z);
+  gleich(schmelzVerteilung(D, g, 1).je, { bronze: 1 }, "1 Arbeiter");
+  gleich(schmelzVerteilung(D, g, 2).je, { bronze: 1, eisen: 1 }, "2 Arbeiter");
+  gleich(schmelzVerteilung(D, g, 3).je, { bronze: 2, eisen: 1 }, "3 Arbeiter");
+  verschiebeWare(z, D, "espenwald", 1, "bronze", -1);
+  gleich(schmelzVerteilung(D, g, 3).je, { bronze: 1, eisen: 2 }, "− Bronze → aufs Eisen");
+  verschiebeWare(z, D, "espenwald", 1, "bronze", -1);
+  gleich(schmelzVerteilung(D, g, 3).je, { eisen: 3 }, "− Bronze → alle aufs Eisen");
+  verschiebeWare(z, D, "espenwald", 1, "bronze", +1);
+  gleich(schmelzVerteilung(D, g, 3).je, { bronze: 1, eisen: 2 }, "+ Bronze holt einen zurück");
+  warenAutomatisch(z, "espenwald", 1);
+  gleich(schmelzVerteilung(D, g, 3).je, { bronze: 2, eisen: 1 }, "automatisch");
+  // alter Spielstand mit einem Ofen: das Stück geht nicht verloren
+  const alt = mit("schmelze", 2, 3, {});
+  g1(alt).schmelz = { ware: "eisen", fort: 0.9 };
+  takt(K, alt, D, 30);
+  gleich(alt.lager.eisen, 1, "Stück aus dem alten Ofen fertig");
 });
 
 test("Ressourcenleiste: Schmelze zeigt + Bronze und − Erz je Minute; Mine 2 Arbeiter versorgt Schmelze 2 Arbeiter genau (2 zu 2)", () => {

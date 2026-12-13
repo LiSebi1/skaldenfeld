@@ -19,7 +19,7 @@
 // am Feuer). Die KI-Baustellen laufen wie bisher ohne Figuren – W.amBauen wird dort nicht genutzt.
 
 import { BODEN } from "./gebietskarte.js";
-import { alleGebaeude, stufeDef, gebaeudeDef, lagerVoll, foerderQuelle, schmelzeStatus, erzVerteilung } from "./wirtschaft.js";
+import { alleGebaeude, stufeDef, gebaeudeDef, lagerVoll, foerderQuelle, schmelzeStatus, erzVerteilung, schmelzVerteilung } from "./wirtschaft.js";
 import { aktiveBrocken, alleBrocken } from "./vorkommen.js";
 
 export const TEMPO = 1.8;           // Kacheln je Sekunde (Siedler)
@@ -752,12 +752,17 @@ const SCHMELZE_STELLEN = {
 };
 function schmelzer(W, karte, z, f, ort) {
   const [gid, nr] = f.job.key.split("/"), g = z.bebaut[gid]?.[Number(nr)];
-  const ware = g?.schmelz?.ware || "bronze";
-  const zutaten = ware === "eisen" ? ["eisenerz"] : ["zinnerz", "kupfererz"];
   const mx = ort.p.x + 0.5, my = ort.p.y + 0.5;
   // mehrere Schmelzer stehen leicht versetzt
-  const kollegen = W.figuren.filter((q) => q.job?.key === f.job.key);
-  const i = Math.max(0, kollegen.indexOf(f)), ver = [[0, 0], [0.18, -0.12], [-0.14, 0.16]][i % 3];
+  const alle = W.figuren.filter((q) => q.job?.key === f.job.key);
+  const nr0 = Math.max(0, alle.indexOf(f)), ver = [[0, 0], [0.18, -0.12], [-0.14, 0.16]][nr0 % 3];
+  // Welche Ware macht dieser Schmelzer? Ab Stufe 2 nach der Aufteilung (Standard 2 Bronze + 1 Eisen), sonst die eine
+  const v = g && W._D ? schmelzVerteilung(W._D, g, alle.length) : null;
+  const plan = v ? Object.entries(v.je).flatMap(([w, k]) => Array(k).fill(w)) : [];
+  const ware = plan[nr0] || g?.schmelz?.ware || "bronze";
+  const zutaten = ware === "eisen" ? ["eisenerz"] : ["zinnerz", "kupfererz"];
+  const kollegen = plan.length ? alle.filter((q, k) => (plan[k] || ware) === ware) : alle;   // die an derselben Ware arbeiten
+  const i = Math.max(0, kollegen.indexOf(f));
   // Bronze mit 2 (oder mehr) Schmelzern: Arbeitsteilung – der eine holt Kupfer (und nimmt den Barren heraus),
   // der andere holt Zinn. Allein macht einer alles nacheinander (Zinn, Kupfer, Barren). Eisen: nur ein Erz.
   const geteilt = ware !== "eisen" && kollegen.length >= 2;
