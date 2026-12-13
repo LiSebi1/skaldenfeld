@@ -594,6 +594,12 @@ function figurTakt(W, karte, z, D, f, s) {
       });
     case "holzfaeller": return holzfaeller(W, karte, f, ort);
     case "schmelze": return schmelzer(W, karte, z, f, ort);
+    case "schmiede": {   // nur hämmern, solange ein Ausrüstungs-Auftrag läuft – sonst ruhig an der Schmiede warten
+      const [gid, nr] = f.job.key.split("/"), g = z.bebaut[gid]?.[Number(nr)];
+      if (g?.schmieden) return amOrt(W, karte, f, ort.tuer, () => warte(f, 4, "arbeiten", ort.p));
+      f.werkzeug = null;
+      return amOrt(W, karte, f, ort.tuer, () => warte(f, 3, "stehen", ort.p));
+    }
     case "jaeger": return jaeger(W, karte, f, ort);
     case "steinmetz": case "mine": return brockenHacken(W, karte, z, f, ort);
     case "fischer": return fischer(W, karte, f, ort);

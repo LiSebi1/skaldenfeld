@@ -753,3 +753,29 @@ test("Fischer: jeder hat seinen eigenen Fangplatz, rudert im Boot hinaus, fängt
   wahr(minAbstand >= 2.5, "beim Angeln mind. 2,5 Felder auseinander: " + minAbstand);
   gleich(ohneBoot, 0, "nie ohne Boot auf dem Wasser");
 });
+
+test("Schmiede: der Schmied hämmert nur, solange ein Ausrüstungs-Auftrag läuft – sonst steht er ruhig da", () => {
+  const { z, W } = start();
+  z.siedler = 4;
+  z.bebaut.espenwald[1] = { typ: "schmiede", stufe: 1, bau: null, arbeiter: 1 };
+  const beobachte = (sek) => {
+    const posen = new Set(), werkzeuge = new Set();
+    for (let i = 0; i < sek * 10; i++) {
+      lauf(z, W, 0.1);
+      const f = W.figuren.find((q) => q.job?.art === "schmiede");
+      if (f && f.zustand === "tut") { posen.add(f.pose); werkzeuge.add(f.werkzeug); }
+    }
+    return { posen, werkzeuge };
+  };
+  const ohne = beobachte(40);
+  wahr(ohne.posen.size > 0, "Schmied ist an der Schmiede");
+  wahr(!ohne.posen.has("arbeiten"), "ohne Auftrag kein Hämmern: " + [...ohne.posen]);
+  wahr(!ohne.werkzeuge.has("hammer"), "ohne Auftrag kein Hammer in der Hand");
+  z.bebaut.espenwald[1].schmieden = { stufe: 1, typ: "krieger", rest: 9999, dauer: 9999 };   // ohne Armee läuft er im Test nicht ab
+  const mit = beobachte(20);
+  wahr(mit.posen.has("arbeiten") && mit.werkzeuge.has("hammer"), "mit Auftrag hämmert er: " + [...mit.posen]);
+  z.bebaut.espenwald[1].schmieden = null;
+  beobachte(6);   // aktuelle Hammerrunde zu Ende
+  const danach = beobachte(20);
+  wahr(!danach.posen.has("arbeiten"), "Auftrag fertig → hört auf: " + [...danach.posen]);
+});

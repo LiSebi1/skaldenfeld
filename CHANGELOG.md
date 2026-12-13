@@ -4,6 +4,20 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.36 — 13.12.2026
+Der Schmied hämmert nur noch, wenn er wirklich etwas schmiedet.
+
+### Hinzugefügt
+- Schmiede: Ohne laufenden Ausrüstungs-Auftrag steht der Schmied ruhig an der Schmiede (kein Hammer in der Hand, kein Amboss-Klang). Sobald du eine Aufwertung in Auftrag gibst, hämmert er; ist sie fertig, hört er wieder auf.
+
+### Bugs
+- Der Schmied hämmerte ununterbrochen, auch wenn gar nichts geschmiedet wurde – behoben.
+
+### Getestet
+- Alle 250 Tests grün (`node tests/lauf.js`), davon 1 neuer (Schmiede: ohne Auftrag nie Hämmern/Hammer, mit Auftrag Hämmern, danach wieder Ruhe). Gegenprobe mit altem Code: rot.
+- Browser (Playwright): Desktop Chromium, iPad quer und iPhone 13 (WebKit), Mission 4 – ohne Auftrag nur „stehen“ ohne Werkzeug, mit Auftrag „arbeiten“ mit Hammer; keine Seitenfehler.
+- Ohne Hilfs-Agenten umgesetzt (kleine Änderung an einer Stelle).
+
 ## 0.7.35 — 13.12.2026
 Fischer fahren mit dem Boot hinaus; Krieger können wieder Bürger werden.
 
