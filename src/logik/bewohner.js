@@ -19,7 +19,7 @@
 // am Feuer). Die KI-Baustellen laufen wie bisher ohne Figuren – W.amBauen wird dort nicht genutzt.
 
 import { BODEN } from "./gebietskarte.js";
-import { alleGebaeude, stufeDef, gebaeudeDef, lagerVoll, foerderQuelle, schmelzeStatus } from "./wirtschaft.js";
+import { alleGebaeude, stufeDef, gebaeudeDef, lagerVoll, foerderQuelle, schmelzeStatus, erzVerteilung } from "./wirtschaft.js";
 import { aktiveBrocken, alleBrocken } from "./vorkommen.js";
 
 export const TEMPO = 1.8;           // Kacheln je Sekunde (Siedler)
@@ -472,6 +472,7 @@ function waldAnlegen(W, karte, b) {
 
 // ---------- Ein Zeitschritt ----------
 export function bewohnerTakt(W, karte, z, D, dt) {
+  W._D = D;   // Spieldaten für Arbeiten, die die Wirtschaft nachbilden (z. B. Erz-Aufteilung der Mine)
   let rest = Math.max(0, dt);
   while (rest > 1e-9) { const s = Math.min(0.1, rest); schritt(W, karte, z, D, s); rest -= s; }
 }
@@ -826,12 +827,17 @@ function brockenHacken(W, karte, z, f, ort) {
   let ids = f.job.art === "mine" ? ["kupfererz", "zinnerz", "eisenerz", "gluterz"] : ["stein"];
   // jeder Arbeiter an SEINEM Brocken (nur wenn weniger Brocken als Arbeiter übrig sind, teilen sie sich einen)
   let kollegen = W.figuren.filter((q) => q.job?.key === f.job.key);
-  // Mine mit Aufteilung (g.erze): der 1. Bergmann aufs erste zugeteilte Erz usw.; Nicht-Zugeteilte wie bisher
-  const erze = !W.clan && f.job.art === "mine" ? z.bebaut[gid]?.[Number(nrText)]?.erze : null;
-  if (erze) {
-    const liste = Object.entries(erze).flatMap(([id, n]) => Array(n | 0).fill(id));
-    const i = kollegen.indexOf(f);
-    if (i >= 0 && i < liste.length) { ids = [liste[i]]; kollegen = kollegen.filter((q, k) => k < liste.length && liste[k] === liste[i]); }
+  // Mine: dieselbe Aufteilung wie die Wirtschaft (erzVerteilung – fest eingestellt oder automatisch gleich verteilt):
+  // der 1. Bergmann aufs erste Erz usw.; arbeitet einer im Wechsel, geht er abwechselnd zu Kupfer und Zinn
+  const g = !W.clan && f.job.art === "mine" ? z.bebaut[gid]?.[Number(nrText)] : null;
+  if (g && W._D) {
+    const v = erzVerteilung(z, W._D, gid, g, kollegen.length), ids2 = Object.keys(v.je).filter((k) => v.je[k] > 0);
+    if (ids2.length && v.wechsel) { f._erzWechsel = ((f._erzWechsel ?? -1) + 1) % ids2.length; ids = [ids2[f._erzWechsel]]; }
+    else if (ids2.length) {
+      const liste = ids2.flatMap((k) => Array(Math.round(v.je[k])).fill(k));
+      const i = kollegen.indexOf(f);
+      if (i >= 0 && i < liste.length) { ids = [liste[i]]; kollegen = kollegen.filter((q, k) => k < liste.length && liste[k] === liste[i]); }
+    }
   }
   // Rabenclan: baut nicht über deine Wirtschaft ab – seine Leute hacken an den Brocken, die seiner Hütte am nächsten liegen
   const akt = W.clan ? rabenBrocken(karte, z, gid, ids, ort.p, kollegen.length) : aktiveBrocken(karte, z, gid, ids);

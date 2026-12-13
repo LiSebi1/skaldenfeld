@@ -425,29 +425,82 @@ function sollProMin(karte, z, D, gid, g) {
   return { quelle: q.id, ertrag, menge: n * s.rate * hunger * bonusFaktor(karte, gid, ertrag) * (1 + (g.lage || 0)), erschoepft: false };
 }
 
-// Mine mit Aufteilung (g.erze = { kupfererz: 1, zinnerz: 1 }): jeder zugeteilte Arbeiter fördert SEIN Erz; wer nicht
-// zugeteilt ist, arbeitet wie bisher automatisch (das Erz, von dem am wenigsten im Lager liegt). Ohne Aufteilung: wie bisher.
-// Liefert die Förder-Teile [{ quelle, ertrag, menge, erschoepft }] (Menge je Minute).
+// Mine mit mehreren Erzen: Wie viele Arbeiter sind auf welchem Erz? (Wunsch 13.12.2026)
+// - Fest zugeteilt (g.erze = { kupfererz: 1, … }): so wie eingestellt.
+// - Der Rest verteilt sich AUTOMATISCH gleichmäßig auf die Erze, die gerade gehen (Vorrat da, Lager nicht voll):
+//   2 Arbeiter bei Kupfer + Zinn → 1 und 1; 3 Arbeiter → 2 und 1 (der Extra-Arbeiter aufs Erz mit weniger im Lager).
+//   Sind es weniger Arbeiter als Erze (1 Arbeiter, Kupfer + Zinn), wechselt er ab – gerechnet je zur Hälfte.
+// n = Arbeiter (Standard: die gerade anwesenden). Ergebnis: { je: { id: Arbeiter (auch ½) }, fest: { id: n }, auto: { id: n }, wechsel }
+export function erzVerteilung(z, D, gid, g, n = arbeiterDa(g)) {
+  const d = gebaeudeDef(D, g.typ), je = {}, fest = {}, auto = {};
+  if (!(d?.rohstoff?.length > 1)) return { je, fest, auto, wechsel: false };
+  const da = d.rohstoff.filter((id) => z.vorrat[gid]?.[id] != null);
+  let rest = n;
+  for (const id of da) {
+    const k = Math.min(Math.max(0, g.erze?.[id] | 0), rest);
+    if (k > 0) { fest[id] = k; je[id] = k; rest -= k; }
+  }
+  const geht = da.filter((id) => (z.vorrat[gid][id] || 0) > 1e-9 && !lagerVoll(z, D, d.ertrag?.[id] || id));
+  let wechsel = false;
+  if (rest > 0 && geht.length) {
+    if (rest < geht.length) { wechsel = true; for (const id of geht) auto[id] = rest / geht.length; }
+    else {
+      const grund = Math.floor(rest / geht.length);
+      for (const id of geht) auto[id] = grund;
+      const nachLager = [...geht].sort((a, b) => (z.lager[d.ertrag?.[a] || a] || 0) - (z.lager[d.ertrag?.[b] || b] || 0));
+      for (let i = 0; i < rest - grund * geht.length; i++) auto[nachLager[i]]++;
+    }
+    for (const [id, k] of Object.entries(auto)) je[id] = (je[id] || 0) + k;
+  }
+  return { je, fest, auto, wechsel };
+}
+
+// Förder-Teile [{ quelle, ertrag, menge (je Minute), erschoepft, fest, auto }] – bei der Mine eins je Erz
+// (siehe erzVerteilung), sonst eins.
 function foerderTeile(karte, z, D, gid, g) {
   const p = sollProMin(karte, z, D, gid, g);
   if (!p) return [];
   const d = gebaeudeDef(D, g.typ);
-  if (!g.erze || !(d.rohstoff?.length > 1) || p.quelle == null) return [p];
-  const n = arbeiterDa(g), s = stufeDef(D, g.typ, g.stufe);
+  if (!(d.rohstoff?.length > 1) || p.quelle == null) return [p];
+  const s = stufeDef(D, g.typ, g.stufe), v = erzVerteilung(z, D, gid, g);
   const teile = [];
-  let fest = 0;
   for (const id of d.rohstoff) {
-    const k = Math.min(Math.max(0, g.erze[id] | 0), n - fest);
-    if (k <= 0 || z.vorrat[gid]?.[id] == null) continue;
-    fest += k;
+    const k = v.je[id] || 0;
+    if (k <= 0) continue;
     const ertrag = d.ertrag?.[id] || id, hunger = (z.hunger ? D.regeln.hunger_faktor : 1) * winterFaktor(z, D, ertrag);
     const rest = z.vorrat[gid][id];
-    teile.push(rest > 1e-9 ? { quelle: id, ertrag, menge: k * s.rate * hunger * bonusFaktor(karte, gid, ertrag) * (1 + (g.lage || 0)), erschoepft: false, fest: k }
-      : { quelle: id, ertrag, menge: 0, erschoepft: true, fest: k });
+    teile.push(rest > 1e-9 ? { quelle: id, ertrag, menge: k * s.rate * hunger * bonusFaktor(karte, gid, ertrag) * (1 + (g.lage || 0)), erschoepft: false, fest: v.fest[id] || 0, auto: v.auto[id] || 0 }
+      : { quelle: id, ertrag, menge: 0, erschoepft: true, fest: v.fest[id] || 0, auto: 0 });
   }
-  if (fest < n && !p.erschoepft) teile.push({ ...p, menge: (p.menge * (n - fest)) / n, auto: n - fest });
-  return teile;
+  return teile.length ? teile : [p];
 }
+// Bedienung „Abbau verteilen“ (−/+ je Erz): Ausgang ist die jetzige, auch automatische Verteilung; danach gilt sie
+// als fest eingestellt. „−“ schiebt den Arbeiter auf ein anderes Erz, „+“ holt ihn von einem anderen (sind schon alle
+// zugeteilt). Arbeitet nur einer im Wechsel, setzt „+“ ihn ganz auf dieses Erz, „−“ ganz auf ein anderes.
+export function verschiebeErz(z, D, gid, nr, id, delta) {
+  const g = z.bebaut[gid]?.[nr], d = g && gebaeudeDef(D, g.typ);
+  if (!g || !(d?.rohstoff?.length > 1) || !d.rohstoff.includes(id)) return null;
+  const n = g.arbeiter || 0, v = erzVerteilung(z, D, gid, g, n);
+  const ids = d.rohstoff.filter((k) => z.vorrat[gid]?.[k] != null), hatVorrat = (k) => (z.vorrat[gid][k] || 0) > 1e-9;
+  const e = Object.fromEntries(ids.map((k) => [k, v.wechsel ? v.fest[k] || 0 : Math.round(v.je[k] || 0)]));
+  const summe = () => Object.values(e).reduce((a, b) => a + b, 0);
+  if (delta > 0) {
+    if (!hatVorrat(id)) return g.erze || {};
+    if (summe() < n) e[id]++;
+    else { const von = ids.filter((k) => k !== id && e[k] > 0).sort((a, b) => e[b] - e[a])[0]; if (!von) return g.erze || {}; e[von]--; e[id]++; }
+  } else {
+    const ziel = ids.filter((k) => k !== id && hatVorrat(k)).sort((a, b) => e[a] - e[b])[0];
+    if (e[id] > 0) { e[id]--; if (ziel) e[ziel]++; }
+    else if (v.wechsel && ziel && summe() < n) e[ziel]++;
+    else return g.erze || {};
+  }
+  const fest = Object.fromEntries(Object.entries(e).filter(([, k]) => k > 0));
+  if (Object.keys(fest).length) g.erze = fest; else delete g.erze;
+  return g.erze || {};
+}
+// zurück zur automatischen Verteilung
+export function erzeAutomatisch(z, gid, nr) { const g = z.bebaut[gid]?.[nr]; if (g) delete g.erze; }
+
 // Aufteilung der Mine setzen: anzahl Arbeiter auf dieses Erz (zusammen höchstens so viele, wie Arbeiter da sind)
 export function setzeErze(z, D, gid, nr, id, anzahl) {
   const g = z.bebaut[gid]?.[nr], d = g && gebaeudeDef(D, g.typ);
@@ -483,26 +536,14 @@ export function verbrauchProMin(z, D) { return bevoelkerung(z) * D.regeln.nahrun
 export function bilanzProMinute(karte, z, D) {
   const b = {};
   for (const { gid, g } of alleGebaeude(z)) {
-    if (g.erze) {   // Mine mit fester Aufteilung: jedes Erz für sich
-      for (const t of foerderTeile(karte, z, D, gid, g)) if (!t.erschoepft && !lagerVoll(z, D, t.ertrag) && !t.auto) b[t.ertrag] = (b[t.ertrag] || 0) + t.menge;
-      const auto = foerderTeile(karte, z, D, gid, g).find((t) => t.auto);
-      if (auto && !lagerVoll(z, D, auto.ertrag)) b[auto.ertrag] = (b[auto.ertrag] || 0) + auto.menge;
+    if (gebaeudeDef(D, g.typ)?.rohstoff?.length > 1) {   // Mine: jedes Erz für sich (feste und automatische Aufteilung)
+      for (const t of foerderTeile(karte, z, D, gid, g)) if (!t.erschoepft && !lagerVoll(z, D, t.ertrag)) b[t.ertrag] = (b[t.ertrag] || 0) + t.menge;
       continue;
     }
     const p = sollProMin(karte, z, D, gid, g);
     if (!p || p.erschoepft) continue;
     if (lagerVoll(z, D, p.ertrag)) continue;
-    // Mine mit mehreren Erzen: sie wechselt Sekunde für Sekunde zwischen den Erzen, von denen am wenigsten im Lager
-    // liegt (siehe rohstoffQuelle) – für die Anzeige den Ertrag auf diese aufteilen (sonst springt die Bilanz hin und her)
-    const d = gebaeudeDef(D, g.typ);
-    let waren = [p.ertrag];
-    if (d.rohstoff?.length > 1) {
-      const geht = d.rohstoff.filter((id) => (z.vorrat[gid]?.[id] || 0) > 1e-9 && !lagerVoll(z, D, d.ertrag?.[id] || id)).map((id) => d.ertrag?.[id] || id);
-      const min = Math.min(...geht.map((w) => z.lager[w] || 0));
-      const wechsel = geht.filter((w) => (z.lager[w] || 0) <= min + 1);
-      if (wechsel.length) waren = wechsel;
-    }
-    for (const w of waren) b[w] = (b[w] || 0) + p.menge / waren.length;
+    b[p.ertrag] = (b[p.ertrag] || 0) + p.menge;
   }
   // Schmelzen: + Ergebnis, − Zutaten. Wechselt sie gerade ab (Bronze/Eisen), teilt sich der Ertrag auf beide auf.
   // Liegt von einer Zutat weniger im Lager, als die Schmelzen in einer Minute brauchen, und kommt etwas nach (z. B. aus
@@ -632,7 +673,9 @@ export function gebaeudeInfo(karte, z, D, gid, nr, namen, opts) {
     produktion: p ? { ertrag: p.ertrag, quelle: p.quelle, proMin: runde(p.menge), erschoepft: p.erschoepft, rest: p.quelle == null ? null : Math.floor(z.vorrat[gid][p.quelle] || 0) } : null,
     // Mine: Erze im Gebiet und die Aufteilung der Arbeiter darauf (erze: { id: Anzahl }, Rest = automatisch)
     erzWahl: gebaeudeDef(D, g.typ)?.rohstoff?.length > 1 ? {
-      erze: gebaeudeDef(D, g.typ).rohstoff.filter((id) => z.vorrat[gid]?.[id] != null).map((id) => ({ id, rest: Math.floor(z.vorrat[gid][id] || 0), arbeiter: g.erze?.[id] || 0 })),
+      // arbeiter = so viele sind auf diesem Erz (fest + automatisch, ½ beim Abwechseln), fest = davon eingestellt
+      erze: (() => { const v = erzVerteilung(z, D, gid, g, g.arbeiter || 0); return gebaeudeDef(D, g.typ).rohstoff.filter((id) => z.vorrat[gid]?.[id] != null).map((id) => ({ id, rest: Math.floor(z.vorrat[gid][id] || 0), arbeiter: v.je[id] || 0, fest: v.fest[id] || 0 })); })(),
+      wechsel: erzVerteilung(z, D, gid, g, g.arbeiter || 0).wechsel, manuell: !!g.erze,
       teile: foerderTeile(karte, z, D, gid, g).map((t) => ({ ertrag: t.ertrag, proMin: runde(t.menge), erschoepft: t.erschoepft, auto: t.auto || 0, fest: t.fest || 0 })),
     } : null,
     rohstoff: d.rohstoff || null,

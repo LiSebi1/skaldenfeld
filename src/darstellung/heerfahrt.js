@@ -766,17 +766,19 @@ async function start() {
       // Mine: Arbeiter auf die Erze verteilen (z. B. 1 Kupfer + 1 Zinn, 2 Kupfer, 2 Zinn); nicht Zugeteilte arbeiten automatisch
       const ew = i.erzWahl;
       if (ew && ew.erze.length > 1 && i.stufe >= 1) {
-        const zugeteilt = ew.erze.reduce((n, e) => n + e.arbeiter, 0), auto = Math.max(0, i.arbeiter - zugeteilt);
-        const proMin = (id) => ew.teile.filter((t) => t.ertrag === id && t.fest).reduce((n, t) => n + t.proMin, 0);
+        // Zahlen = so viele Arbeiter sind gerade auf dem Erz (automatisch gleich verteilt oder fest eingestellt; ½ = im Wechsel)
+        const proMin = (id) => ew.teile.filter((t) => t.ertrag === id && !t.erschoepft).reduce((n, t) => n + t.proMin, 0);
+        const halb = (n) => (n % 1 ? (Math.floor(n) || "") + "½" : String(n));
         teile.push(abschnitt("Abbau verteilen",
           ...ew.erze.map((e) => el("div", { class: "zeile erzwahl" },
             el("span", {}, res(e.id).icon + " " + res(e.id).name, el("span", { class: "dim kl" }, e.rest > 0 ? " · noch " + zahl(e.rest) : " · erschöpft")),
             el("div", { class: "arb" },
-              el("button", { type: "button", "aria-label": "Ein Arbeiter weniger auf " + res(e.id).name, disabled: e.arbeiter <= 0, onclick: () => { W.setzeErze(zustand, D, g.id, p.nr, e.id, e.arbeiter - 1); nachAktion(); } }, "−"),
-              el("span", { class: "zahl" }, String(e.arbeiter)),
-              el("button", { type: "button", "aria-label": "Ein Arbeiter mehr auf " + res(e.id).name, disabled: auto <= 0 || e.rest <= 0, onclick: () => { W.setzeErze(zustand, D, g.id, p.nr, e.id, e.arbeiter + 1); nachAktion(); } }, "+")),
+              el("button", { type: "button", "aria-label": "Ein Arbeiter weniger auf " + res(e.id).name, disabled: e.arbeiter <= 0 || i.arbeiter <= 0, onclick: () => { W.verschiebeErz(zustand, D, g.id, p.nr, e.id, -1); nachAktion(); } }, "−"),
+              el("span", { class: "zahl" }, halb(e.arbeiter)),
+              el("button", { type: "button", "aria-label": "Ein Arbeiter mehr auf " + res(e.id).name, disabled: e.rest <= 0 || e.arbeiter >= i.arbeiter, onclick: () => { W.verschiebeErz(zustand, D, g.id, p.nr, e.id, +1); nachAktion(); } }, "+")),
             e.arbeiter && proMin(e.id) > 0 ? dyn("b", { class: "kl" }, "+" + eine(proMin(e.id)) + "/min") : el("span", {}))),
-          el("div", { class: "dim kl" }, auto > 0 ? (zugeteilt ? auto + " Arbeiter ohne Zuteilung: " : "") + "fördern automatisch das Erz, von dem am wenigsten im Lager liegt." : "Alle Arbeiter sind fest zugeteilt.")));
+          el("div", { class: "dim kl" }, ew.manuell ? "Fest eingestellt." : ew.wechsel ? "Automatisch: der Arbeiter wechselt zwischen den Erzen ab – je die Hälfte." : "Automatisch: gleich auf die Erze verteilt."),
+          ew.manuell ? el("button", { class: "knopf sek", type: "button", onclick: () => { W.erzeAutomatisch(zustand, g.id, p.nr); nachAktion(); } }, "↺ Automatisch verteilen") : null));
       }
     }
     if ((gb.typ === "langhaus" || gb.typ === "haus") && gb.stufe >= 1 && !i.abriss) teile.push(buergerAbschnitt());
@@ -814,7 +816,7 @@ async function start() {
         zeilen.push(i.lageBonus > 0
           ? el("div", { class: "kl", style: "color:var(--gold)" }, "Standort: +" + Math.round(i.lageBonus * 100) + " % Ertrag")
           : el("div", { class: "kl dim" }, "Standort: kein Bonus"));
-        if (gb.erze && i.erzWahl) {   // Mine mit Aufteilung: jedes Erz für sich (automatischer Rest: wechselnd)
+        if (i.erzWahl && i.erzWahl.erze.length > 1) {   // Mine: jedes Erz für sich (fest oder automatisch aufgeteilt)
           const je = {};
           for (const t of i.erzWahl.teile) if (!t.erschoepft) je[t.ertrag] = (je[t.ertrag] || 0) + t.proMin;
           for (const [w, n] of Object.entries(je)) zeilen.push(el("div", { class: "zeile" }, el("span", {}, res(w).icon + " " + res(w).name), dyn("b", {}, "+" + eine(n) + "/min")));

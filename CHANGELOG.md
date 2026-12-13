@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.30 — 13.12.2026
+Mine teilt die Arbeiter von selbst gleichmäßig auf die Erze auf.
+
+### Hinzugefügt
+- Mine automatisch: Die Arbeiter verteilen sich gleichmäßig auf die Erze, die gerade gehen – 2 Arbeiter bei Kupfer + Zinn → 1 und 1 (die Regler zeigen 1 / 1), 3 → 2 und 1 (der dritte aufs Erz mit weniger im Lager). Ein einzelner Arbeiter wechselt ab: angezeigt wird beides mit je der Hälfte (½ / ½, je +1,5/min) statt einer springenden Anzeige.
+- „Abbau verteilen“: −/+ schiebt einen Arbeiter von einem Erz aufs andere (z. B. − bei Kupfer → beide aufs Zinn); danach gilt die Aufteilung als fest eingestellt. Neuer Knopf „↺ Automatisch verteilen“.
+- „Produktion“ der Mine zeigt immer jedes Erz für sich. Die Bergleute auf der Karte gehen zu den Brocken ihres Erzes (bei einem Arbeiter abwechselnd).
+
+### Bugs
+- Mine-Anzeige sprang zwischen Kupfer und Zinn hin und her, die Regler zeigten 0 / 0 – behoben.
+
+### Getestet
+- Alle 244 Tests grün (`node tests/lauf.js`), davon 2 neue (automatische Verteilung 1/1, ½/½, 2/1, Ablauf gleichmäßig; −/+ und „Automatisch“), 1 angepasster (automatisch bleibt 1 + 1, auch wenn mehr Kupfer im Lager liegt). Vergleich alt/neu: alt Regler 0/0 und nur „Kupfererz 3 bzw. 6/min“, neu ½/½ bzw. 1/1 mit Kupfer und Zinn.
+- Browser (Playwright): Desktop Chromium und iPad (WebKit), Mission 2 – 2 Arbeiter 1/1 (+3/+3), „−“ Kupfer → 0/2 (+6 Zinn), „↺ Automatisch“ → 1/1, 1 Arbeiter ½/½ (+1,5/+1,5); keine Seitenfehler.
+
 ## 0.7.29 — 13.12.2026
 Mission 5: Rabenclan greift seltener an.
 

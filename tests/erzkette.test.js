@@ -4,7 +4,7 @@ import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte } from "../src/logik/gebietskarte.js";
 import {
   neueWirtschaft, takt, schmelzeStatus, kannSchmieden, schmieden, ausruestungsStufe, abreissen,
-  bilanzProMinute, bauOptionen, speichern, laden, gebaeudeInfo, lagerKapazitaet, setzeErze, setzeArbeiter,
+  bilanzProMinute, bauOptionen, speichern, laden, gebaeudeInfo, lagerKapazitaet, setzeErze, setzeArbeiter, erzVerteilung, verschiebeErz, erzeAutomatisch,
 } from "../src/logik/wirtschaft.js";
 import { armeeAnlegen, armeeTakt, wirksameWerte, einheitErzeugen, ausbilden } from "../src/logik/armee.js";
 import { neueBewohner, bewohnerTakt } from "../src/logik/bewohner.js";
@@ -117,10 +117,10 @@ test("Ressourcenleiste: Schmelze zeigt + Bronze und − Erz je Minute; Mine 2 Ar
     const m = bilanzProMinute(K, z, D);
     gleich([m.kupfererz, m.zinnerz, m.bronze], [0, 0, 3], "Sekunde " + i);
   }
-  // liegt deutlich mehr Kupfer im Lager, geht alles ins Zinn
+  // automatisch bleibt es bei 1 + 1, auch wenn mehr Kupfer im Lager liegt (Wunsch 13.12.2026; vorher ging alles ins Zinn)
   z.lager.kupfererz = 40;
   const n = bilanzProMinute(K, z, D);
-  gleich([n.kupfererz, n.zinnerz], [-3, 3]);
+  gleich([n.kupfererz, n.zinnerz], [0, 0]);
   // 1 zu 1 geht ebenfalls auf: 1 Minen-Arbeiter (3 Erz/min, wechselnd) ↔ 1 Schmelz-Arbeiter (1,5 + 1,5)
   const e = mit("schmelze", 1, 1, { kupfererz: 10, zinnerz: 10 });
   e.besitz.kupferhang = "spieler";
@@ -284,4 +284,61 @@ test("Mine: Arbeiter auf Erze verteilen – 2 Kupfer, 1 Kupfer + 1 Zinn, 2 Zinn;
   setzeErze(z, D, "kupferhang", 0, "zinnerz", 0);
   wahr(!("erze" in z.bebaut.kupferhang[0]), "ohne Zuteilung: wieder automatisch");
   leeren(); const d = foerdern(); wahr(d[0] + d[1] > 0, "automatisch fördert weiter " + d);
+});
+
+test("Mine automatisch: 2 Arbeiter → 1 Kupfer + 1 Zinn (Regler zeigen 1/1), 1 Arbeiter → abwechselnd je ½, 3 → 2 + 1", () => {
+  const mine = (arbeiter, lager = {}) => {
+    const z = mit("haus", 1, 0, { kupfererz: 0, zinnerz: 0, ...lager });
+    z.besitz.kupferhang = "spieler";
+    z.bebaut.kupferhang[0] = { typ: "mine", stufe: 1, arbeiter, bezahlt: {}, bau: null, lage: 0 };
+    return z;
+  };
+  const z2 = mine(2), v2 = erzVerteilung(z2, D, "kupferhang", z2.bebaut.kupferhang[0]);
+  gleich([v2.je.kupfererz, v2.je.zinnerz, v2.wechsel], [1, 1, false], "2 Arbeiter");
+  const info = gebaeudeInfo(K, z2, D, "kupferhang", 0, T);
+  gleich(info.erzWahl.erze.filter((e) => e.id !== "stein").map((e) => [e.id, e.arbeiter]), [["kupfererz", 1], ["zinnerz", 1]], "Regler zeigen 1/1");
+  const b2 = bilanzProMinute(K, z2, D);
+  gleich([b2.kupfererz, b2.zinnerz], [3, 3], "je 3/min");
+  const z1 = mine(1), v1 = erzVerteilung(z1, D, "kupferhang", z1.bebaut.kupferhang[0]);
+  gleich([v1.je.kupfererz, v1.je.zinnerz, v1.wechsel], [0.5, 0.5, true], "1 Arbeiter wechselt ab");
+  const b1 = bilanzProMinute(K, z1, D);
+  gleich([b1.kupfererz, b1.zinnerz], [1.5, 1.5], "beide angezeigt, je die Hälfte");
+  // im Ablauf wachsen Kupfer und Zinn gleichmäßig (nicht erst alles Kupfer, dann alles Zinn). Freie Siedler kommen
+  // im Takt als 2. Arbeiter dazu – dann 1 + 1; so oder so bleibt es gleich verteilt.
+  for (let i = 0; i < 4; i++) {
+    takt(K, z1, D, 30);
+    wahr(z1.lager.kupfererz > 0 && Math.abs(z1.lager.kupfererz - z1.lager.zinnerz) < 0.01, "nach " + (i + 1) * 30 + " s: " + z1.lager.kupfererz + "/" + z1.lager.zinnerz);
+  }
+  const z3 = mine(3, { kupfererz: 20 }), v3 = erzVerteilung(z3, D, "kupferhang", z3.bebaut.kupferhang[0]);
+  gleich([v3.je.kupfererz, v3.je.zinnerz], [1, 2], "3 Arbeiter: der dritte aufs Erz mit weniger im Lager");
+  // eigene Einstellung gilt weiter: beide aufs Zinn
+  setzeErze(z2, D, "kupferhang", 0, "zinnerz", 2);
+  gleich(bilanzProMinute(K, z2, D).zinnerz, 6, "manuell 2 × Zinn");
+});
+
+test("Abbau verteilen: −/+ schiebt Arbeiter zwischen den Erzen, ↺ Automatisch stellt zurück", () => {
+  const mine = (arbeiter) => {
+    const z = mit("haus", 1, 0, { kupfererz: 0, zinnerz: 0 });
+    z.siedler = arbeiter;
+    z.besitz.kupferhang = "spieler";
+    z.bebaut.kupferhang[0] = { typ: "mine", stufe: 1, arbeiter, bezahlt: {}, bau: null, lage: 0 };
+    return z;
+  };
+  const z = mine(2), g = z.bebaut.kupferhang[0], je = () => { const v = erzVerteilung(z, D, "kupferhang", g, g.arbeiter); return [v.je.kupfererz || 0, v.je.zinnerz || 0]; };
+  gleich(je(), [1, 1], "automatisch 1/1");
+  verschiebeErz(z, D, "kupferhang", 0, "kupfererz", -1);
+  gleich(je(), [0, 2], "− Kupfer → beide aufs Zinn");
+  verschiebeErz(z, D, "kupferhang", 0, "kupfererz", +1);
+  gleich(je(), [1, 1], "+ Kupfer → einer zurück");
+  verschiebeErz(z, D, "kupferhang", 0, "kupfererz", +1);
+  gleich(je(), [2, 0], "+ Kupfer → beide aufs Kupfer");
+  erzeAutomatisch(z, "kupferhang", 0);
+  gleich(je(), [1, 1], "↺ automatisch");
+  const e = mine(1), ge = e.bebaut.kupferhang[0], je1 = () => { const v = erzVerteilung(e, D, "kupferhang", ge, 1); return [v.je.kupfererz || 0, v.je.zinnerz || 0]; };
+  gleich(je1(), [0.5, 0.5], "1 Arbeiter im Wechsel");
+  verschiebeErz(e, D, "kupferhang", 0, "zinnerz", +1);
+  gleich(je1(), [0, 1], "+ Zinn → ganz aufs Zinn");
+  erzeAutomatisch(e, "kupferhang", 0);
+  verschiebeErz(e, D, "kupferhang", 0, "zinnerz", -1);
+  gleich(je1(), [1, 0], "− Zinn → ganz aufs Kupfer");
 });
