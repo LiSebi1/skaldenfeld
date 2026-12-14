@@ -394,3 +394,52 @@ Mission per `?mission=<id>`, freies Spiel per `?karte=<id>`). Abweichungen/Ergä
 kampagne.json; Frost kann das Langhaus-Gebiet überrennen; Grenzfrieden (ohne Befehl kein Angriff über die Grenze);
 Alarm im ganzen Gebiet. Noch offen: Missionen 1–5 komplett durchgespielt und balanciert (bisher nur Logik-/Browser-Tests),
 Gluttal-Optik (eigenes Glut-Thema), Feinschliff Story.
+
+## 15. Heerfahrt 2 „Hrafnkels Rache“ – Entwurf (14.12.2026, zur Freigabe)
+
+Entschieden mit Sebastian: Story **Hrafnkels Rache**, **7 Missionen**, Karten **etwas größer** (ca. 60×44 statt 48×36,
+13–15 Gebiete statt 10–11), neu **Stahl + neue Einheiten**, **Handel + Silber**, und **der Frost erobert selbst Gebiete**.
+
+### Geschichte
+Die Urglut brennt wieder im Espenhain – doch Hrafnkel, zweimal entkommen, ist nach Westen an den **Nebelfjord** gezogen
+und hat einen **Pakt mit dem Frost** geschlossen: Er will die Glut zurück, der Frost will sie löschen. Wo der Pakt
+hinzieht, wird Land zu Eis. Der Clan folgt ihm übers Wasser nach Westen, findet am Hafenmarkt Händler und Söldner,
+lernt Stahl zu schmieden und stellt Hrafnkel am Ende in seiner Festung, dem **Schwarzen Horst** – diesmal entkommt er nicht.
+
+### Neue Spielelemente
+- **Frost erobert:** Frost-Lager „wachsen“ – in Abständen greift der Frost ein angrenzendes Gebiet an (neutral oder deins).
+  Gelingt die Eroberung (Zähler wie bei dir/Rabenclan), wird es Frostland: Boden vereist, neue Frost-Wächter, deine
+  Gebäude dort **frieren ein** (stehen still, bis du es zurückeroberst). Verteidigen = Ruhm.
+- **Köhlerei (neu):** Holz → Kohle. **Stahl** = Eisen + Kohle in der Schmelze (Stufe 3). Schmiede Stufe 3:
+  **Stahl-Ausrüstung** (Stufe 3 nach Bronze und Eisen).
+- **Handelsposten (neu):** Waren ↔ Silber zu festen, je Mission einstellbaren Preisen (z. B. 10 Holz → 4 Silber,
+  Silber → Stein). **Silber** bekommt Gewicht: Handel, Besetzen, **Söldner**.
+- **Söldner:** am Handelsposten für Silber sofort Krieger anheuern (ohne Siedler), begrenzte Zahl je Mission.
+- **Neue Einheiten:** **Speerträger** (Kriegerhalle, Bonus gegen große Bestien/Bosse, langsam) und **Berserker**
+  (viel Schaden, kaum Rüstung, schnell; Kriegerhalle Stufe 3 oder über Ruhm freigeschaltet).
+- **Größere Karten:** 60×44 mit 13–15 Gebieten; Wegfindung und Leistung werden auf iPhone/iPad mitgeprüft.
+
+### Missionen (Entwurf)
+| # | Titel | Karte | Kern | Neu freigeschaltet |
+|---|---|---|---|---|
+| 6 | Spuren im Nebel | Nebelfjord | Siedlung aufbauen, Hafenmarkt besetzen, erster Handel | Handelsposten |
+| 7 | Das Eis wächst | Nebelfjord | Der Frost erobert erstmals Land – 2 Gebiete zurückholen, 10 min halten | Frost-Eroberung |
+| 8 | Kohle und Stahl | Nebelfjord | Köhlerei + Schmelze 3, Stahl-Ausrüstung schmieden | Köhlerei, Stahl |
+| 9 | Silber für Speere | Eisküste | Söldner anheuern, Rabenvorposten erobern | Söldner, Speerträger |
+| 10 | Der Eisriese | Eisküste | Boss: Eisriese des Pakts (Speerträger nötig) | – |
+| 11 | Zorn der Berserker | Schwarzer Horst | Vorwerke erobern, Gegenangriffe von Raben UND Frost halten | Berserker |
+| 12 | Hrafnkels Ende | Schwarzer Horst | Festung stürmen, Hrafnkel besiegen (keine Flucht mehr) | – |
+
+Je Mission: Filmszenen + Abschluss mit der Erzählerstimme C (werkzeuge/stimme/erzaehler.py), Ruhm-Schwellen,
+Bot-Durchspiel (werkzeuge/durchspielen.mjs) für die Balance.
+
+### Bauweise (Etappen)
+1. **Grundlagen** (je mit Tests + Browser-Prüfung): größere Karten, Frost-Eroberung, Köhlerei/Kohle/Stahl,
+   Handelsposten/Silber/Söldner, Speerträger/Berserker, Kampagnenkarte für 2 Heerfahrten.
+2. **Karten** Nebelfjord, Eisküste, Schwarzer Horst.
+3. **Missionen 6–12** einzeln: Daten, Texte, Erzähler, Bot-Durchspiel, Release je Mission.
+
+### Offene Fragen (vor dem Bauen klären)
+- Frost-Eroberung: Gebäude **einfrieren** (Vorschlag) oder **zerstören**?
+- Söldner: wie viele je Mission, und verschwinden sie nach der Mission (Vorschlag: ja, wie alle Truppen)?
+- Berserker: über Kriegerhalle Stufe 3 oder als Ruhm-Belohnung?
