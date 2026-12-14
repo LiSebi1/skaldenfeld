@@ -217,3 +217,31 @@ test("Geräte-Wechsel: Handy war in Mission 3, iPad spielt Mission 4 → das Han
   gleich(MI.weiterleitung(K, neu, { mission: m1 }), null, "gesperrte Mission wird nicht angesprungen");
   gleich(MI.weiterleitung(K, MI.neueKampagne(), { mission: m1 }), null, "alter Stand: bleibt");
 });
+
+test("Ziel-Fortschritt fürs Siegel (Mission 5): Ruhm, Eisen, Stein je ist/soll; bereit erst, wenn alles da und ein Nachbargebiet deins ist", () => {
+  const ids = MI.alleMissionen(K).map((m) => m.id), m5 = ids.find((id) => MI.missionNach(K, id).nr === 5);
+  const { karte, z } = missionStart(m5);
+  const ziel = MI.missionNach(K, m5).ziele.find((q) => q.art === "siegel");
+  z.mission.ruhm = 89.6; z.lager.eisen = 18; z.lager.stein = 98;
+  let f = MI.zielFortschritt(karte, z, ziel);
+  gleich(f.teile.map((t) => (t.id || t.art) + ":" + t.ist + "/" + t.soll), ["ruhm:89/100", "eisen:18/20", "stein:98/40"]);
+  gleich(f.bereit, false);
+  wahr(/Erobere zuerst/.test(f.grund), "Grund: " + f.grund);
+  // Nachbargebiet deins, aber noch zu wenig Ruhm → Grund nennt den Ruhm
+  z.besitz.flammenhang = "spieler";
+  f = MI.zielFortschritt(karte, z, ziel);
+  wahr(/Zu wenig Ruhm/.test(f.grund), "Grund: " + f.grund);
+  // alles erfüllt → bereit
+  z.mission.ruhm = 100; z.lager.eisen = 20;
+  f = MI.zielFortschritt(karte, z, ziel);
+  gleich(f.bereit, true);
+});
+
+test("Ziel-Fortschritt für Zähl-Ziele: Bürger (Mission 1) und Ware im Lager (Mission 2); andere Ziele ohne Balken", () => {
+  const ids = MI.alleMissionen(K).map((m) => m.id);
+  const a = missionStart(ids[0]); a.z.siedler = 5;
+  gleich(MI.zielFortschritt(a.karte, a.z, MI.missionNach(K, ids[0]).ziele.find((q) => q.art === "buerger")).teile, [{ art: "buerger", ist: 5, soll: 8 }]);
+  const b = missionStart(ids[1]); b.z.lager.bronze = 3.7;
+  gleich(MI.zielFortschritt(b.karte, b.z, MI.missionNach(K, ids[1]).ziele.find((q) => q.art === "lager")).teile, [{ art: "ware", id: "bronze", ist: 3, soll: 10 }]);
+  gleich(MI.zielFortschritt(b.karte, b.z, { art: "besitzen", gebiet: "kupferhang" }).teile, []);
+});

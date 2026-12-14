@@ -1091,8 +1091,9 @@ async function start() {
     if (!zieleBox) return;
     if (!mission || !zustand.mission) { zieleBox.hidden = true; return; }
     const mz = zustand.mission, n = mz.erfuellt.filter(Boolean).length;
-    const zeilen = mission.ziele.map((z, i) => ({ ok: mz.erfuellt[i], text: z.text, stand: mz.erfuellt[i] ? "" : MI.zielStatus(karte, zustand, z).stand }));
-    const sig = JSON.stringify([zieleZu, n, Math.floor(mz.ruhm), zeilen.map((z) => z.stand), Object.values(zustand.besitz).join()]);
+    const zeilen = mission.ziele.map((z, i) => ({ ok: mz.erfuellt[i], text: z.text, stand: mz.erfuellt[i] ? "" : MI.zielStatus(karte, zustand, z).stand,
+      fort: mz.erfuellt[i] ? null : MI.zielFortschritt(karte, zustand, z) }));
+    const sig = JSON.stringify([zieleZu, n, Math.floor(mz.ruhm), zeilen.map((z) => [z.stand, z.fort]), Object.values(zustand.besitz).join()]);
     if (sig === zieleSig) return;
     zieleSig = sig;
     zieleBox.hidden = false;
@@ -1107,9 +1108,21 @@ async function start() {
       el("div", { class: "zsl" }, el("span", {}, sterneEl(2), " ab " + s2), el("span", {}, sterneEl(3), " ab " + s3 + " Ruhm")),
       el("div", { class: "zqt" }, "Ruhm bekommst du für:"),
       el("div", { class: "zq" }, ruhmChips(MI.ruhmQuellen(K, E, karte.gebiete, (g) => zustand.besitz[g.id]), "zc")));
+    // Fortschritt der offenen Ziele (Wunsch 14.12.2026): je Teil ein Balken (Ruhm, Eisen, Stein …), ✓ wenn erreicht
+    const teilName = (t) => (t.art === "ruhm" ? "⭐ Ruhm" : t.art === "buerger" ? "👥 Bürger" : res(t.id).icon + " " + res(t.id).name);
+    const balken = (t) => el("div", { class: "zf" + (t.ist >= t.soll ? " voll" : "") },
+      el("span", { class: "zfn" }, teilName(t)), el("span", { class: "zfb" }, el("i", { style: "width:" + Math.min(100, Math.round((t.ist / Math.max(1, t.soll)) * 100)) + "%" })),
+      el("span", { class: "zfz" }, Math.min(t.ist, t.soll) + "/" + t.soll + (t.ist >= t.soll ? " ✓" : "")));
+    const fortschritt = (z) => !z.fort || !z.fort.teile.length ? [] : [el("div", { class: "zfl" }, ...z.fort.teile.map(balken),
+      z.fort.bereit ? el("div", { class: "zfh bereit" }, "✨ Bereit! Tippe auf das Siegel-Gebiet und öffne es.")
+        : z.fort.grund && !/^Zu wenig Ruhm|^Es fehlen/.test(z.fort.grund) ? el("div", { class: "zfh" }, "➜ " + z.fort.grund) : null)];
+    // zugeklappt: Ruhm im Verhältnis zum Ruhm-Ziel (z. B. „⭐ 89/100“) und ein dünner Balken, damit man es immer sieht
+    const ruhmZiel = zeilen.map((z) => z.fort?.teile.find((t) => t.art === "ruhm")).find(Boolean);
     zieleBox.replaceChildren(
-      el("div", { class: "zk" }, el("span", {}, "🎯 Ziele " + n + "/" + zeilen.length), el("span", { class: "zr" }, "⭐ " + Math.floor(mz.ruhm) + " ", sterneEl(st.sterne)), el("span", { class: "zp" }, zieleZu ? "▾" : "▴")),
-      ...(zieleZu ? [] : [el("ul", {}, zeilen.map((z) => el("li", { class: z.ok ? "ok" : "" }, (z.ok ? "✅ " : "☐ ") + z.text + (z.stand && !z.ok ? " (" + z.stand + ")" : "")))), sterne]));
+      el("div", { class: "zk" }, el("span", {}, "🎯 Ziele " + n + "/" + zeilen.length),
+        el("span", { class: "zr" }, "⭐ " + Math.floor(mz.ruhm) + (ruhmZiel ? "/" + ruhmZiel.soll : "") + " ", sterneEl(st.sterne)), el("span", { class: "zp" }, zieleZu ? "▾" : "▴")),
+      ...(zieleZu && ruhmZiel ? [el("div", { class: "zkb" }, el("i", { style: "width:" + Math.min(100, Math.round((ruhmZiel.ist / Math.max(1, ruhmZiel.soll)) * 100)) + "%" }))] : []),
+      ...(zieleZu ? [] : [el("ul", {}, zeilen.map((z) => el("li", { class: z.ok ? "ok" : "" }, (z.ok ? "✅ " : "☐ ") + z.text + (z.stand && !z.ok && !(z.fort?.teile.length) ? " (" + z.stand + ")" : ""), ...fortschritt(z)))), sterne]));
   }
   const faehigDefs = () => (K.faehigkeiten || []).filter((f) => (mission ? zustand.mission?.faehigkeiten || [] : MI.faehigkeitenFrei(K, kamp)).includes(f.id));
   function faehigAnzeige() {

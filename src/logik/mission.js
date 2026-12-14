@@ -187,6 +187,23 @@ export function missionTakt(karte, z, K, ev, dt) {
 }
 
 // ---------- Siegel (Mission 5) ----------
+// Fortschritt eines Ziels für die Anzeige (Wunsch 14.12.2026: der Ruhm fürs Siegel muss als Fortschritt sichtbar sein):
+// { teile: [{ art: "ruhm"|"ware"|"buerger", id?, ist, soll }], bereit?, grund? } – bereit/grund nur beim Siegel
+// (bereit = kann jetzt geöffnet werden; grund = was noch fehlt, z. B. „Erobere zuerst ein Gebiet direkt am Siegel“).
+export function zielFortschritt(karte, z, ziel) {
+  const lager = (id) => Math.floor(z.lager?.[id] || 0);
+  switch (ziel.art) {
+    case "siegel": {
+      const teile = [{ art: "ruhm", ist: Math.floor(z.mission?.ruhm || 0), soll: ziel.ruhm || 0 },
+        ...Object.entries(ziel.kosten || {}).map(([id, n]) => ({ art: "ware", id, ist: lager(id), soll: n }))];
+      const k = kannSiegelOeffnen(karte, z, ziel);
+      return { teile, bereit: k.ok, grund: k.ok ? null : k.grund };
+    }
+    case "buerger": return { teile: [{ art: "buerger", ist: z.siedler || 0, soll: ziel.anzahl }] };
+    case "lager": return { teile: [{ art: "ware", id: ziel.ware, ist: lager(ziel.ware), soll: ziel.menge }] };
+    default: return { teile: [] };
+  }
+}
 export function kannSiegelOeffnen(karte, z, ziel) {
   const g = gebietNachId(karte, ziel.gebiet);
   if (!g) return { ok: false, grund: "Kein Siegel" };

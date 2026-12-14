@@ -4,6 +4,22 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.54 — 14.12.2026
+Fortschritt der Missionsziele als Balken – beim Siegel: Ruhm, Eisen und Stein.
+
+### Hinzugefügt
+- Ziele-Fenster: Unter einem offenen Ziel steht je Bedingung ein Balken mit „ist/soll“, grün mit ✓, sobald erreicht. Mission 5 (Siegel): ⭐ Ruhm 89/100, Eisen 18/20, Stein 40/40 ✓. Darunter, was noch fehlt (z. B. „➜ Erobere zuerst ein Gebiet direkt am Siegel“) bzw. „✨ Bereit! Tippe auf das Siegel-Gebiet und öffne es.“
+- Zugeklappt: Der Ruhm steht im Verhältnis zum Ziel („⭐ 89/100“), darunter ein dünner Fortschrittsbalken – immer im Blick.
+- Auch andere Zähl-Ziele bekommen einen Balken: „8 Bürger“ (Mission 1), „10 Bronze“ (Mission 2).
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 275 Tests grün (`node tests/lauf.js`), davon 2 neue (Siegel: Teile ist/soll, Grund „Erobere zuerst …“ bzw. „Zu wenig Ruhm“, bereit erst wenn alles erfüllt; Bürger- und Lager-Ziele). Gegenprobe: rot.
+- Browser (Playwright), Mission 5 mit 89 Ruhm/18 Eisen/98 Stein und mit allem erfüllt: Desktop, iPad quer, iPhone 13 – Balken und Hinweise stimmen, nichts ragt hinaus, zugeklappt „⭐ 89/100“ mit Balken 89 %; ein „null“ im Entwurf entdeckt und behoben; keine Seitenfehler.
+- Ohne Hilfs-Agenten umgesetzt.
+
 ## 0.7.53 — 14.12.2026
 Felder mit echtem Kreislauf: säen, düngen, wachsen, reif – gemäht wird nur, wo wirklich Korn steht. Bei dir und beim Rabenclan.
 
