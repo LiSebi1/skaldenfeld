@@ -263,9 +263,7 @@ async function start() {
     const z = zustand, bil = W.bilanzProMinute(karte, z, D), kap = W.lagerKapazitaet(z, D);
     const belegt = W.arbeiterBelegt(z), frei = W.freieSiedler(z), wohn = W.wohnplaetze(z, D);
     // nur Rohstoffe, die man in dieser Mission gewinnen kann (Mission 1: kein Stein, keine Erze)
-    const nutzbar = W.nutzbareRohstoffe(z, D);
-    const ids = ["holz", "stein", "nahrung", "silber"].filter((id) => nutzbar.has(id));
-    for (const id of Object.keys(z.lager)) if (!ids.includes(id) && (z.lager[id] || 0) >= 1) ids.push(id);
+    const ids = W.leistenRohstoffe(z, D, bil);   // auch was gerade gefördert wird (Mine arbeitet → Erze gleich sichtbar)
     const kaempfer = W.kaempfer(z);
     // Kompakt (Wunsch 13.12.2026): am Handy (schmal, oder quer mit wenig Höhe) ab LEISTE_KOMPAKT_AB Kästchen –
     // kleinere Kästchen im Raster, ohne „/Lagergröße“ und „/min“ (volles Lager bleibt rot, Details im Tooltip)

@@ -4,6 +4,20 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.48 — 14.12.2026
+Sobald eine Mine fördert, stehen ihre Erze sofort oben in der Leiste.
+
+### Hinzugefügt
+- Rohstoffleiste: Ein Rohstoff erscheint, sobald er gefördert wird (Zuwachs > 0) – nicht erst, wenn das erste ganze Stück im Lager liegt. Beispiel: Mine im Erzschlund – Kupfererz, Zinnerz und Eisenerz stehen gleich oben („0/100 +2/min“), sobald die Arbeiter abbauen. Ohne Förderung und mit leerem Lager verschwindet ein Erz wieder.
+
+### Bugs
+- Neue Erze tauchten erst nach dem ersten ganzen Stück im Lager auf (bei +2,4/min erst nach ca. 25 s) – behoben.
+
+### Getestet
+- Alle 266 Tests grün (`node tests/lauf.js`), davon 1 neuer (Mission 5, Mine im Erzschlund mit 2 Arbeitern, Lager 0: alle 3 Erze stehen in der Leiste; ohne Mine kein Eisenerz; nichts doppelt). Gegenprobe: rot.
+- Browser (Playwright), Mission 5, Mine im eroberten Erzschlund: Desktop, iPad quer, iPhone 13 – nach 1,5 s alle 3 Erze oben (Lager noch 0,06); keine Seitenfehler.
+- Ohne Hilfs-Agenten umgesetzt (eine Stelle).
+
 ## 0.7.47 — 14.12.2026
 Truppenleiste unten: jeder Soldat mit Lebensbalken – wer angegriffen wird, ist markiert; der Jarl steht vorne.
 

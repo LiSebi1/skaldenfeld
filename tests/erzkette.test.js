@@ -5,8 +5,9 @@ import { erzeugeKarte } from "../src/logik/gebietskarte.js";
 import {
   neueWirtschaft, takt, schmelzeStatus, kannSchmieden, schmieden, ausruestungsStufe, abreissen,
   bilanzProMinute, bauOptionen, speichern, laden, gebaeudeInfo, lagerKapazitaet, setzeErze, setzeArbeiter, erzVerteilung, verschiebeErz, erzeAutomatisch, schmelzVerteilung, verschiebeWare, warenAutomatisch,
-  leistenReihen, wartezeit,
+  leistenReihen, wartezeit, leistenRohstoffe,
 } from "../src/logik/wirtschaft.js";
+import * as MIS from "../src/logik/mission.js";
 import { armeeAnlegen, armeeTakt, wirksameWerte, einheitErzeugen, ausbilden } from "../src/logik/armee.js";
 import { neueBewohner, bewohnerTakt } from "../src/logik/bewohner.js";
 
@@ -407,4 +408,22 @@ test("Wartezeit bis fehlende Rohstoffe da sind: fehlende Menge ÷ Zuwachs, läng
   gleich(wartezeit(z, D, { stein: 1 }, { stein: 9.6 }, { holz: 25, stein: 15 }), { sek: 5 });
   z.lager.stein = 14.76;
   gleich(wartezeit(z, D, { stein: 1 }, { stein: 9.6 }, { holz: 25, stein: 15 }), { sek: 2 });
+});
+
+test("Leiste: Sobald die Mine fördert, stehen alle ihre Erze oben – auch bevor ein ganzes Stück im Lager liegt", () => {
+  const KA = lies("../src/daten/kampagne.json"), mid = MIS.alleMissionen(KA).find((m) => m.nr === 5).id, m = MIS.missionNach(KA, mid);
+  const def = MIS.missionsKarte(KA, mid, lies("../src/daten/karten/" + m.karte + ".json")), karte = erzeugeKarte(def, T);
+  const z = neueWirtschaft(karte, def, D), g = karte.gebiete.find((q) => q.name === "Erzschlund");
+  z.besitz[g.id] = "spieler"; z.siedler = 10;
+  for (const e of ["kupfererz", "zinnerz", "eisenerz"]) z.lager[e] = 0;
+  const vorher = leistenRohstoffe(z, D, bilanzProMinute(karte, z, D));
+  wahr(!vorher.includes("eisenerz"), "ohne Mine kein Eisenerz: " + vorher);
+  z.bebaut[g.id][0] = { typ: "mine", stufe: 1, arbeiter: 2, bezahlt: {}, bau: null, lage: 0 };
+  const bil = bilanzProMinute(karte, z, D);
+  for (const e of ["kupfererz", "zinnerz", "eisenerz"]) wahr(bil[e] > 0, e + " wird gefördert: " + bil[e]);
+  const ids = leistenRohstoffe(z, D, bil);
+  for (const e of ["kupfererz", "zinnerz", "eisenerz"]) wahr(ids.includes(e), e + " steht oben (Lager 0): " + ids);
+  // nichts doppelt; ohne Förderung und mit leerem Lager verschwindet ein Erz wieder
+  gleich(new Set(ids).size, ids.length);
+  gleich(leistenRohstoffe(z, D, { ...bil, eisenerz: 0 }).includes("eisenerz"), false);
 });

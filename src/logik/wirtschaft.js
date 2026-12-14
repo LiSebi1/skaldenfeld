@@ -27,6 +27,16 @@ const runde = (x) => Math.round(x * 100) / 100;
 // Welche Rohstoffe kann man mit dem, was freigeschaltet ist, überhaupt gewinnen? Holz, Nahrung, Silber immer;
 // sonst nur, was ein freigeschaltetes Gebäude abbaut oder herstellt (Steinbruch → Stein, Mine → Erze, Fischer → Fisch,
 // Schmelze → Barren). Was nicht nutzbar ist, zeigt die Oberfläche in einer Mission gar nicht erst an.
+// Welche Rohstoffe stehen in der Leiste? Grundrohstoffe (sofern in der Mission nutzbar), dazu alles, was im Lager liegt
+// (ab 1) – und (Wunsch 14.12.2026) alles, was gerade gefördert wird (Zuwachs > 0), auch wenn noch kein ganzes Stück da
+// ist: Sobald die Mine arbeitet, stehen Kupfer, Zinn und Eisen gleich oben. bilanz = bilanzProMinute.
+export function leistenRohstoffe(z, D, bilanz) {
+  const nutzbar = nutzbareRohstoffe(z, D);
+  const ids = ["holz", "stein", "nahrung", "silber"].filter((id) => nutzbar.has(id));
+  for (const id of Object.keys(z.lager)) if (!ids.includes(id) && (z.lager[id] || 0) >= 1) ids.push(id);
+  for (const id of Object.keys(bilanz || {})) if (!ids.includes(id) && bilanz[id] > 1e-6) ids.push(id);
+  return ids;
+}
 export function nutzbareRohstoffe(z, D) {
   const s = new Set(["holz", "nahrung", "silber"]);
   for (const [typ, d] of Object.entries(D.gebaeude || {})) {
