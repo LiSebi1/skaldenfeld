@@ -15,7 +15,7 @@ import * as MI from "../logik/mission.js";
 import { speicher, kontoStart, abgleich, allesHochladen, angemeldet, zeigeAnmeldung, abmelden, beanspruchen, istPassiv, beiUeberholt, zeigeUeberholt, neuLaden } from "./konto.js";
 import { zeigeKampagne, zeigeEinsatz, zeigeAbschluss, neueFreischaltungen, vorherFrei, ruhmChips, sterneEl } from "./kampagne.js";
 import { spieleFilm } from "./film.js";
-import { tonEinrichten, tonKnopf, spiele, ui, meldungsTon, ereignisTon, karteHoeren, tonStatistik } from "./ton.js";
+import { tonEinrichten, tonKnopf, spiele, ui, meldungsTon, ereignisTon, karteHoeren, tonStatistik, erzaehlerKatalog, erzaehlerNachher } from "./ton.js";
 
 function fehler(text) {
   if (window.__heerfahrtFehler) window.__heerfahrtFehler(text);
@@ -1142,9 +1142,13 @@ async function start() {
       for (const [t, st] of Object.entries(mission.belohnung || {})) danach[t] = Math.max(danach[t] || 0, st);
       neuFrei = neueFreischaltungen(D, jetzt, danach);
     }
+    // Erzählerstimme zum Abschluss: nur beim Sieg (da zeigt das Fenster die story.nachher-Texte) und nur bei genau passendem Text
+    let stimme = null, abgeschlossen = false;
+    const stimmeStopp = () => { abgeschlossen = true; try { stimme?.stop(); } catch (_) { /* egal */ } stimme = null; };
+    if (ende.art === "sieg") erzaehlerKatalog().then((kat) => { if (!abgeschlossen) stimme = erzaehlerNachher(kat, mission.id, mission.story.nachher); }).catch(() => {});
     zeigeAbschluss({ m: mission, ende, ruhmLog: mz.ruhmLog, neuFrei, clanRuhmVorher: vor, clanRuhm: nach, neueFaehig,
-      onKampagne: () => { location.href = "heerfahrt.html"; },
-      onNochmal: () => { speicher.loesche(SPEICHER); MI.zuletztSetzen(kamp, { mission: mission.id }); speichereKampagne(kamp); allesHochladen(); location.href = "heerfahrt.html?mission=" + mission.id; } });
+      onKampagne: () => { stimmeStopp(); location.href = "heerfahrt.html"; },
+      onNochmal: () => { stimmeStopp(); speicher.loesche(SPEICHER); MI.zuletztSetzen(kamp, { mission: mission.id }); speichereKampagne(kamp); allesHochladen(); location.href = "heerfahrt.html?mission=" + mission.id; } });
   }
 
   function aktualisiere(hart) {
@@ -1380,7 +1384,9 @@ async function start() {
     const besprechung = () => zeigeEinsatz({ m: mission, K, D, ruhm: MI.ruhmQuellen(K, E, karte.gebiete, (g) => zustand.besitz[g.id]), onLos: () => { zustand.mission.gesehen = true; speichere(); setzeTempo(1); } });
     // zuerst der Film (Zwischensequenz mit Text), dann die Einsatzbesprechung
     if (mission.film?.length && !zustand.mission.filmGesehen) {
-      spieleFilm({ szenen: filmSzenen(), titel: mission.titel, untertitel: K.heerfahrten[0].name + " · Mission " + mission.nr })
+      // Katalog der Erzählerstimme vorab laden (höchstens 1,5 s warten; fehlt er, läuft der Film still wie bisher)
+      Promise.race([erzaehlerKatalog(), new Promise((ok) => setTimeout(() => ok(null), 1500))]).catch(() => null)
+        .then((katalog) => spieleFilm({ szenen: filmSzenen(), titel: mission.titel, untertitel: K.heerfahrten[0].name + " · Mission " + mission.nr, missionId: mission.id, katalog }))
         .then(() => { zustand.mission.filmGesehen = true; speichere(); besprechung(); });
     } else besprechung();
   }

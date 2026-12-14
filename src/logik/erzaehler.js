@@ -1,0 +1,33 @@
+// Erzählerstimme (rein, ohne Audio – in Node testbar): welche Aufnahme gehört zu welcher Szene,
+// wie lange eine Szene mit Stimme stehen bleibt. Abgespielt wird in ../darstellung/ton.js.
+//
+// Katalog (src/ton/erzaehler/erzaehler.json): { stimme, missionen: { <id>: { film: [ {datei,text,dauer}|null, … ], nachher: {datei,text,dauer} } } }
+// Eine Aufnahme gilt NUR, wenn ihr Text genau dem gezeigten Text entspricht – sonst null (Szene bleibt still).
+
+export const ERZAEHLER_NACHLAUF_MS = 600;   // Pause nach dem letzten Wort, bevor die Szene weiterläuft
+export const ERZAEHLER_DUCK = 0.4;          // Musik-Faktor, solange die Stimme spricht
+
+const gueltig = (a, text) => !!a && typeof a === "object" && typeof a.datei === "string" && a.datei.length > 0
+  && typeof a.text === "string" && a.text === text && Number.isFinite(a.dauer) && a.dauer > 0;
+
+// Aufnahme zu Szene Nr. index (0-basiert, wie film[] in kampagne.json) mit dem gezeigten Text, sonst null
+export function aufnahmeFilm(katalog, missionId, index, text) {
+  if (typeof text !== "string" || !text) return null;
+  const liste = katalog?.missionen?.[missionId]?.film;
+  if (!Array.isArray(liste) || !Number.isInteger(index) || index < 0) return null;
+  const a = liste[index];
+  return gueltig(a, text) ? a : null;
+}
+
+// Aufnahme zum Abschluss (story.nachher): Text = die Zeilen mit je einem Leerzeichen verbunden
+export function aufnahmeNachher(katalog, missionId, zeilen) {
+  if (!Array.isArray(zeilen) || !zeilen.length) return null;
+  const a = katalog?.missionen?.[missionId]?.nachher;
+  return gueltig(a, zeilen.join(" ")) ? a : null;
+}
+
+// Szenendauer in ms: mindestens die bisherige Dauer, mindestens Stimme + Nachlauf. Ohne Stimme unverändert.
+export function szenenDauerMs(basisMs, stimmeSek) {
+  if (!(stimmeSek > 0)) return basisMs;
+  return Math.max(basisMs, Math.round(stimmeSek * 1000) + ERZAEHLER_NACHLAUF_MS);
+}

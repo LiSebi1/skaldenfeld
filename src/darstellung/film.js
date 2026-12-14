@@ -9,7 +9,11 @@ const TAU = Math.PI * 2;
 const h = (i) => { const x = Math.sin(i * 127.1 + 13.7) * 43758.5453; return x - Math.floor(x); };
 const FARBE = { glut: "#f0872c", hell: "#ffd88a", frost: "#bfe6ff", gold: "#e6bc52", text: "#f2e6cf" };
 
-export function spieleFilm({ szenen = [], titel = "", untertitel = "", knopf = "Zur Einsatzbesprechung ▶" } = {}) {
+import { erzaehlerFilm } from "./ton.js";
+import { szenenDauerMs } from "../logik/erzaehler.js";
+
+// missionId + katalog (erzaehler.json, darf null sein): Erzählerstimme zu Szenen, deren Text genau zur Aufnahme passt
+export function spieleFilm({ szenen = [], titel = "", untertitel = "", knopf = "Zur Einsatzbesprechung ▶", missionId = "", katalog = null } = {}) {
   return new Promise((fertig) => {
     if (typeof document === "undefined" || !szenen.length) { fertig(); return; }
     const root = document.createElement("div");
@@ -30,8 +34,12 @@ export function spieleFilm({ szenen = [], titel = "", untertitel = "", knopf = "
     const alle = [...szenen, { motiv: "titel" }];
     const dauer = alle.map((s) => (s.motiv === "titel" ? 1e9 : Math.max(5200, Math.min(9500, 1800 + (s.text || "").length * 55))));
     let idx = 0, t0 = 0, beendet = false;
-    const ende = () => { if (beendet) return; beendet = true; window.removeEventListener("resize", groesse); root.remove(); fertig(); };
-    const weiter = () => { if (idx < alle.length - 1) { idx++; t0 = 0; } };
+    // Erzählerstimme: eine je Szene; Szene bleibt mindestens so lange stehen, wie die Stimme spricht (+ Nachlauf)
+    let stimme = null, stimmeIdx = -1;
+    const stimmeStopp = () => { try { stimme?.stop(); } catch (_) { /* egal */ } stimme = null; };
+    const dauerJetzt = () => (stimme?.gestartet ? szenenDauerMs(dauer[idx], stimme.dauer) : dauer[idx]);
+    const ende = () => { if (beendet) return; beendet = true; stimmeStopp(); window.removeEventListener("resize", groesse); root.remove(); fertig(); };
+    const weiter = () => { if (idx < alle.length - 1) { idx++; t0 = 0; stimmeStopp(); stimmeIdx = -1; } };
     skip.addEventListener("click", (e) => { e.stopPropagation(); ende(); });
     los.addEventListener("click", (e) => { e.stopPropagation(); ende(); });
     root.addEventListener("click", weiter);
@@ -320,14 +328,19 @@ export function spieleFilm({ szenen = [], titel = "", untertitel = "", knopf = "
       if (beendet) return;
       try {
         if (!t0) t0 = now;
+        if (stimmeIdx !== idx) {   // neue Szene: alte Stimme beenden, neue (falls Aufnahme mit gleichem Text) starten
+          stimmeStopp(); stimmeIdx = idx;
+          try { if (alle[idx].motiv !== "titel") stimme = erzaehlerFilm(katalog, missionId, idx, alle[idx].text); } catch (_) { stimme = null; }
+        }
         const tms = now - t0;
-        if (tms > dauer[idx] && idx < alle.length - 1) { idx++; t0 = now; }
-        const p = Math.min(1, (now - t0) / Math.min(dauer[idx], 6000));
+        if (tms > dauerJetzt() && idx < alle.length - 1) { idx++; t0 = now; stimmeStopp(); stimmeIdx = -1; }
+        const dj = dauerJetzt();
+        const p = Math.min(1, (now - t0) / Math.min(dj, 6000));
         const titel_ = alle[idx].motiv === "titel";
-        const fin = Math.min(1, (now - t0) / 600), fout = titel_ ? 1 : Math.min(1, (dauer[idx] - (now - t0)) / 600);
+        const fin = Math.min(1, (now - t0) / 600), fout = titel_ ? 1 : Math.min(1, (dj - (now - t0)) / 600);
         const vis = Math.max(0, Math.min(fin, fout));
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
-        if (titel_) titelkarte(p, now); else { motiv(alle[idx].motiv, Math.min(1, (now - t0) / dauer[idx]), now, alle[idx]); zeichneUntertitel(alle[idx].text, vis); }
+        if (titel_) titelkarte(p, now); else { motiv(alle[idx].motiv, Math.min(1, (now - t0) / dj), now, alle[idx]); zeichneUntertitel(alle[idx].text, vis); }
         if (vis < 1) { g.globalAlpha = 1 - vis; g.fillStyle = "#07060a"; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
         los.classList.toggle("an", titel_ && now - t0 > 700);
         fort.querySelectorAll("i").forEach((e, i) => e.classList.toggle("an", i <= idx));

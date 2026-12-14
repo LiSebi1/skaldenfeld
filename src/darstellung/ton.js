@@ -7,6 +7,7 @@
 
 import { erzeugeStimmen } from "./tonstimmen.js";
 import * as P from "../logik/tonplan.js";
+import * as ER from "../logik/erzaehler.js";
 import { naehe } from "../logik/zoomkamera.js";
 
 const SPEICHER = "skaldenfeld-ton";
@@ -18,7 +19,7 @@ let ctx = null, gesamt = null, stimmen = null, rauschen = null;
 const bus = {};
 const dr = P.neueDrossel();
 const gespielt = {};                // Zähler je Klang (für Tests/Konsole)
-export const tonStatistik = () => ({ bereit: tonBereit(), zustand: ctx?.state || "keiner", einst: { ...einst }, gespielt: { ...gespielt }, takte: taktNr });
+export const tonStatistik = () => ({ bereit: tonBereit(), zustand: ctx?.state || "keiner", einst: { ...einst }, gespielt: { ...gespielt }, takte: taktNr, erzaehler: { ...erzStat, aktiv: sprechend.size, duck } });
 let aktiv = [];                     // Endzeiten laufender Klänge (Obergrenze gegen Überlast)
 const MAX_GLEICHZEITIG = 22;
 const knoepfe = new Set();          // Ton-Knöpfe in der Oberfläche (Symbol aktualisieren)
@@ -45,7 +46,7 @@ function aufbauen() {
   gesamt = ctx.createGain(); gesamt.connect(komp); komp.connect(ctx.destination);
   const hall = ctx.createConvolver(); hall.buffer = hallImpuls();
   const hallPegel = ctx.createGain(); hallPegel.gain.value = 0.5; hall.connect(hallPegel); hallPegel.connect(gesamt);
-  for (const [name, h] of [["musik", 0.45], ["effekte", 0.12], ["umgebung", 0], ["ui", 0.08]]) {
+  for (const [name, h] of [["musik", 0.45], ["effekte", 0.12], ["umgebung", 0], ["ui", 0.08], ["erzaehler", 0]]) {
     const g = ctx.createGain(); g.connect(gesamt);
     if (h) { const s = ctx.createGain(); s.gain.value = h; g.connect(s); s.connect(hall); }
     bus[name] = g;
@@ -55,6 +56,7 @@ function aufbauen() {
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   stimmen = erzeugeStimmen(ctx, rauschen);
   pegelSetzen(true);
+  ctx.onstatechange = erzaehlerWartende;   // Freigabe kommt (resume) → wartende Stimmen starten
   musikStart();
   umgebungStart();
   return true;
@@ -63,10 +65,11 @@ function pegelSetzen(sofort) {
   if (!ctx) return;
   const t = ctx.currentTime, z = (p, v) => { if (sofort) p.setValueAtTime(v, t); else p.setTargetAtTime(v, t, 0.08); };
   z(gesamt.gain, einst.aus ? 0 : 0.9);
-  z(bus.musik.gain, einst.musik * 0.9);
+  z(bus.musik.gain, einst.musik * 0.9 * duck);   // duck: Musik leiser, solange die Erzählerstimme spricht
   z(bus.effekte.gain, einst.effekte);
   z(bus.ui.gain, Math.max(0.35, einst.effekte) * 0.8);
   z(bus.umgebung.gain, einst.umgebung);
+  z(bus.erzaehler.gain, einst.erzaehler);
 }
 // Erstes Antippen: Ton entsperren (iOS: im selben Ereignis einen stillen Puffer abspielen)
 function entsperren() {
@@ -74,6 +77,75 @@ function entsperren() {
   if (ctx.state === "running") return;
   ctx.resume().catch(() => {});
   try { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0); } catch (_) { /* egal */ }
+}
+
+// ---------- Erzählerstimme ----------
+// Aufnahmen (MP3) liegen in src/ton/erzaehler/. Der Server liefert .mp3 als application/octet-stream aus,
+// darum per fetch + decodeAudioData (nicht <audio>). Eigener Bus „erzaehler“; die Musik wird währenddessen leiser (Ducking).
+// Ohne Web Audio, ohne Freigabe (noch kein Tipp), bei „stumm“ oder fehlender Datei bleibt es still – nie ein Fehler.
+const ERZ_BASIS = new URL("../ton/erzaehler/", import.meta.url).href;
+const erzStat = { geladen: 0, gestartet: 0, gestoppt: 0, fehler: 0, katalog: null };
+const puffer = new Map();            // Datei → Promise<AudioBuffer>
+const sprechend = new Set();         // laufende Stimmen
+const wartend = new Set();           // Stimmen, die auf die Freigabe des Tons warten
+let duck = 1, katalogP = null;
+// Katalog (erzaehler.json) laden; fehlt er, ergibt das null (und beim nächsten Mal ein neuer Versuch)
+export function erzaehlerKatalog() {
+  if (!katalogP) katalogP = fetch(ERZ_BASIS + "erzaehler.json", { cache: "no-cache" })
+    .then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    .then((k) => { if (!k) katalogP = null; erzStat.katalog = !!k; return k; });
+  return katalogP;
+}
+function erzaehlerWartende() {
+  if (!tonBereit()) return;
+  for (const h of [...wartend]) { wartend.delete(h); h._los(); }
+}
+function ladePuffer(datei) {
+  if (!puffer.has(datei)) {
+    const p = fetch(ERZ_BASIS + datei).then((r) => { if (!r.ok) throw new Error("fehlt"); return r.arrayBuffer(); })
+      .then((roh) => new Promise((ok, nein) => { const r = ctx.decodeAudioData(roh, ok, nein); if (r?.then) r.then(ok, nein); }))
+      .then((b) => { erzStat.geladen++; return b; });
+    p.catch(() => { puffer.delete(datei); });   // später noch einmal versuchen
+    puffer.set(datei, p);
+  }
+  return puffer.get(datei);
+}
+// Stimme zu einer Aufnahme { datei, dauer } starten. Ergebnis: Handle { dauer, gestartet, stop() } oder null (still).
+// Ist der Ton noch gesperrt, wartet die Stimme auf die Freigabe (und startet dann von vorn); stop() bricht jederzeit ab.
+export function erzaehlerSpiele(aufnahme) {
+  if (!aufnahme?.datei || !ctx || einst.aus || !(einst.erzaehler > 0)) return null;
+  const h = {
+    dauer: aufnahme.dauer, gestartet: false, _aus: false, _quelle: null,
+    stop() {
+      if (h._aus) return;
+      h._aus = true; wartend.delete(h);
+      if (h._quelle) { try { h._quelle.onended = null; h._quelle.stop(); h._quelle.disconnect(); } catch (_) { /* schon zu Ende */ } h._quelle = null; erzStat.gestoppt++; }
+      if (sprechend.delete(h) && !sprechend.size) { duck = 1; pegelSetzen(false); }
+    },
+    _los() {
+      if (h._aus) return;
+      if (!tonBereit()) { wartend.add(h); return; }
+      ladePuffer(aufnahme.datei).then((b) => {
+        if (h._aus || !tonBereit() || einst.aus) { if (!h._aus && !tonBereit()) wartend.add(h); return; }
+        const q = ctx.createBufferSource();
+        q.buffer = b; q.connect(bus.erzaehler);
+        q.onended = () => { if (h._quelle === q) { h._quelle = null; sprechend.delete(h); if (!sprechend.size) { duck = 1; pegelSetzen(false); } } };
+        h._quelle = q; h.gestartet = true; erzStat.gestartet++;
+        sprechend.add(h); duck = ER.ERZAEHLER_DUCK; pegelSetzen(false);
+        q.start(ctx.currentTime + 0.05);
+      }).catch(() => { erzStat.fehler++; });
+    },
+  };
+  h._los();
+  return h;
+}
+// Stimme zu Filmszene Nr. index (0-basiert) – nur wenn der Text genau passt
+export function erzaehlerFilm(katalog, missionId, index, text) {
+  return erzaehlerSpiele(ER.aufnahmeFilm(katalog, missionId, index, text));
+}
+// Stimme zum Abschluss (story.nachher-Zeilen)
+export function erzaehlerNachher(katalog, missionId, zeilen) {
+  return erzaehlerSpiele(ER.aufnahmeNachher(katalog, missionId, zeilen));
 }
 
 // ---------- Abspielen ----------
@@ -320,7 +392,7 @@ function zeigeFeld(knopf) {
   const sSym = () => { stumm.textContent = einst.aus ? "🔇 Ton aus – antippen zum Einschalten" : "🔊 Ton an – antippen für stumm"; };
   stumm.onclick = () => { setzeEinstellung({ aus: !einst.aus }); sSym(); };
   sSym();
-  f.append(stumm, regler("musik", "🎵 Musik"), regler("effekte", "⚒️ Geräusche"), regler("umgebung", "🌬️ Umgebung"));
+  f.append(stumm, regler("musik", "🎵 Musik"), regler("effekte", "⚒️ Geräusche"), regler("umgebung", "🌬️ Umgebung"), regler("erzaehler", "📜 Erzähler"));
   document.body.appendChild(f);
   const r = knopf.getBoundingClientRect();
   f.style.top = Math.round(r.bottom + 8) + "px";

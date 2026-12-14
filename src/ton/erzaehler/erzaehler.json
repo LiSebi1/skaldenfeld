@@ -1,0 +1,140 @@
+{
+ "stimme": "C",
+ "missionen": {
+  "m1_ankunft": {
+   "film": [
+    {
+     "datei": "m1_ankunft/film-1.mp3",
+     "text": "Am Rand der Welt hielt ein einziges Feuer den ewigen Winter zurück – das Herdfeuer der Ahnen.",
+     "dauer": 5.92
+    },
+    {
+     "datei": "m1_ankunft/film-2.mp3",
+     "text": "Doch die Glut ist erloschen. Aus den Bergen kriecht der Frost – und mit ihm Wesen aus Eis.",
+     "dauer": 5.47
+    },
+    {
+     "datei": "m1_ankunft/film-3.mp3",
+     "text": "Die Alten versiegelten einst das Feuerreich Muspel, damit es die Welt nicht verschlinge. Nun ruht dort die letzte Glut.",
+     "dauer": 7.51
+    },
+    {
+     "datei": "m1_ankunft/film-4.mp3",
+     "text": "Du führst deinen Clan nach Süden, ins Espenhain-Tal. Hier ist der Boden noch warm genug für eine neue Siedlung.",
+     "dauer": 7.19
+    },
+    {
+     "datei": "m1_ankunft/film-5.mp3",
+     "text": "Dein Langhaus steht im Espenwald. Im Norden hausen Frostkriecher und ein Höhlenwicht in ihren Lagern – von dort ziehen auch Frost-Überfälle heran. Im Süden, am Rabenfels, wehen fremde Banner: Dorthin ist der Weg noch versperrt.",
+     "dauer": 15.18
+    },
+    {
+     "datei": "m1_ankunft/film-6.mp3",
+     "text": "Deine Ziele: Lass dein Dorf auf 8 Bürger wachsen, besetze den Weidegrund direkt südlich mit Nahrung und vertreibe die Frostkriecher aus dem Grauen Bruch im Norden – du brauchst seinen Stein.",
+     "dauer": 11.44
+    }
+   ],
+   "nachher": {
+    "datei": "m1_ankunft/nachher.mp3",
+    "text": "Das Dorf steht, die Feuer brennen. Im Grauen Bruch fanden deine Leute zwischen den Steinen grünliche Adern – Kupfer. Die Alten sagen: Wer dem Frost trotzen will, braucht mehr als Holz und Stein. Er braucht eine Esse.",
+    "dauer": 16.2
+   }
+  },
+  "m2_kupferhang": {
+   "film": [
+    {
+     "datei": "m2_kupferhang/film-1.mp3",
+     "text": "Am Kupferhang liegen Kupfer und Zinn offen im Fels – doch ein Höhlenwicht haust dort und duldet niemanden.",
+     "dauer": 6.08
+    },
+    {
+     "datei": "m2_kupferhang/film-2.mp3",
+     "text": "Hinter dem Rabenfels rührt sich ein anderer Clan: die Raben unter Jarl Hrafnkel. Noch beobachten sie dich nur.",
+     "dauer": 7.51
+    },
+    {
+     "datei": "m2_kupferhang/film-3.mp3",
+     "text": "Erobere den Hang, baue eine Schmelze und eine Schmiede – Bronze macht deine Krieger stärker.",
+     "dauer": 5.84
+    }
+   ],
+   "nachher": {
+    "datei": "m2_kupferhang/nachher.mp3",
+    "text": "Zum ersten Mal seit Monden glüht eine Esse im Tal. Deine Krieger tragen Bronze. Doch der Rauch ist weit zu sehen. Hrafnkel weiß jetzt, dass es hier etwas zu holen gibt.",
+    "dauer": 12.12
+   }
+  },
+  "m3_rabenfels": {
+   "film": [
+    {
+     "datei": "m3_rabenfels/film-1.mp3",
+     "text": "Die Raben greifen an. Hrafnkel will die Esse – und das Tal.",
+     "dauer": 4.23
+    },
+    {
+     "datei": "m3_rabenfels/film-2.mp3",
+     "text": "Halte deine Grenzen, baue Wachtürme und sammle ein Heer. Dann zieh hinauf zum Rabenfels.",
+     "dauer": 6.43
+    },
+    {
+     "datei": "m3_rabenfels/film-3.mp3",
+     "text": "Vergiss den Frost nicht: Er kümmert sich nicht darum, wer gegen wen kämpft.",
+     "dauer": 3.84
+    }
+   ],
+   "nachher": {
+    "datei": "m3_rabenfels/nachher.mp3",
+    "text": "Der Rabenfels ist gefallen, Hrafnkel ist geschlagen – doch er entkommt in die Berge. In seiner Halle findet ihr eine alte Karte: ein Pass nach Norden, und dahinter ein Tal, in dem die Erde glüht.",
+    "dauer": 11.7
+   }
+  },
+  "m4_frostpass": {
+   "film": [
+    {
+     "datei": "m4_frostpass/film-1.mp3",
+     "text": "Der Pass nach Norden liegt im ewigen Winter. Die Felder geben wenig her, und der Frost greift öfter an als im Tal.",
+     "dauer": 7.47
+    },
+    {
+     "datei": "m4_frostpass/film-2.mp3",
+     "text": "In der Eisengrube liegt Eisenerz – härter als Bronze.",
+     "dauer": 3.52
+    },
+    {
+     "datei": "m4_frostpass/film-3.mp3",
+     "text": "Im Norden schlägt das Frostherz, eine riesige Bestie aus Eis, die den Pass bewacht. Zerschlage es.",
+     "dauer": 7.4
+    }
+   ],
+   "nachher": {
+    "datei": "m4_frostpass/nachher.mp3",
+    "text": "Mit dem Frostherz bricht die Kälte am Pass. Der Weg nach Norden ist frei. Am Horizont steigt Rauch auf: das Gluttal. Und auf den Hängen davor wehen schwarze Rabenbanner.",
+    "dauer": 12.56
+   }
+  },
+  "m5_gluttal": {
+   "film": [
+    {
+     "datei": "m5_gluttal/film-1.mp3",
+     "text": "Unter dem Gluttal schläft die Urglut – das Feuer, aus dem einst das Herdfeuer der Ahnen entzündet wurde.",
+     "dauer": 6.52
+    },
+    {
+     "datei": "m5_gluttal/film-2.mp3",
+     "text": "Hrafnkel hat sich in der Schwarzwacht verschanzt. Er will die Urglut für sich – und der Frost will sie auslöschen.",
+     "dauer": 7.91
+    },
+    {
+     "datei": "m5_gluttal/film-3.mp3",
+     "text": "Sammle Ruhm, Eisen und Stein, kämpf dich zur Glutspalte durch und öffne das Siegel.",
+     "dauer": 5.48
+    }
+   ],
+   "nachher": {
+    "datei": "m5_gluttal/nachher.mp3",
+    "text": "Das Siegel bricht. Aus der Spalte steigt warmes Licht, und der Schnee auf den Hängen beginnt zu tauen. Du trägst eine Glut der Urflamme zurück ins Espenhain. Das Herdfeuer brennt wieder – die erste Heerfahrt ist vollbracht.",
+    "dauer": 15.24
+   }
+  }
+ }
+}

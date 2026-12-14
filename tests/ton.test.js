@@ -89,13 +89,14 @@ test("Musik: fester Ablauf (gleiche Saat → gleiche Noten), Trommel jeden Takt,
   wahr(Math.abs(midiHz(69) - 440) < 1e-9 && ACHTEL > 0.3 && ACHTEL < 0.5, "Stimmung/Tempo");
 });
 
-test("Ton-Einstellungen: Standard 50/40/5 %, alte Fassung behält nur „stumm“, eigene Werte bleiben", () => {
-  gleich(TON_STANDARD, { aus: false, musik: 0.5, effekte: 0.4, umgebung: 0.05 });
+test("Ton-Einstellungen: Standard 50/40/5 %, Erzähler 90 %, alte Fassung behält nur „stumm“, eigene Werte bleiben", () => {
+  gleich(TON_STANDARD, { aus: false, musik: 0.5, effekte: 0.4, umgebung: 0.05, erzaehler: 0.9 });
   gleich(tonEinstellungLaden(null), TON_STANDARD, "nichts gespeichert");
   gleich(tonEinstellungLaden("kaputt{"), TON_STANDARD, "unlesbar");
   gleich(tonEinstellungLaden(JSON.stringify({ aus: false, musik: 0.5, effekte: 0.8, umgebung: 0.6 })), TON_STANDARD, "alte Standardwerte → neuer Standard");
   gleich(tonEinstellungLaden({ aus: true, musik: 0.5, effekte: 0.8, umgebung: 0.6 }).aus, true, "stumm bleibt");
-  gleich(tonEinstellungLaden({ v: TON_FASSUNG, aus: false, musik: 0.2, effekte: 0.9, umgebung: 0 }), { aus: false, musik: 0.2, effekte: 0.9, umgebung: 0 }, "eigene Werte");
+  gleich(tonEinstellungLaden({ v: TON_FASSUNG, aus: false, musik: 0.2, effekte: 0.9, umgebung: 0 }), { aus: false, musik: 0.2, effekte: 0.9, umgebung: 0, erzaehler: 0.9 }, "eigene Werte bleiben, neuer Erzähler-Regler → Standard");
+  gleich(tonEinstellungLaden({ v: TON_FASSUNG, musik: 0.3, erzaehler: 0.5 }).erzaehler, 0.5, "gespeicherter Erzähler-Wert");
   gleich(tonEinstellungLaden({ v: TON_FASSUNG, musik: 7, effekte: "x" }).effekte, 0.4, "Unsinn → Standard");
 });
 

@@ -4,6 +4,25 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.45 — 14.12.2026
+Ein Erzähler liest die Missionsszenen vor – vor jeder Mission und im Abschluss nach dem Sieg.
+
+### Hinzugefügt
+- Erzählerstimme (tiefe deutsche Erzählerstimme „C“): liest alle Filmszenen vor der Mission (18 Szenen) und den Abschluss-Text nach einem Sieg (5 Missionen) – zusammen gut 3 Minuten, 1,7 MB (MP3).
+- Die Szene bleibt stehen, bis der Erzähler fertig ist; Weiterklicken/Überspringen beendet die Stimme sofort. Während er spricht, wird die Musik leiser.
+- Ton-Fenster: eigener Regler „📜 Erzähler“ (Standard 90 %); „Stumm“ gilt auch für ihn. Bestehende Ton-Einstellungen bleiben erhalten.
+- Ändert sich später ein Szenentext, bleibt diese Szene still, statt etwas Falsches vorzulesen (Aufnahme gilt nur bei genau gleichem Text).
+- Erzeugt lokal auf dem PC (KI-Sprachmodell Chatterbox, MIT-Lizenz; Stimmklang nach einer gemeinfreien LibriVox-Aufnahme von Wilhelm Buschs „Bildergeschichten“) – kein Text ging an einen fremden Dienst. Werkzeug zum Neu-Erzeugen: `werkzeuge/stimme/erzaehler.py` (jeder Satz wird per Spracherkennung gegengehört).
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 263 Tests grün (`node tests/lauf.js`), davon 4 neue (Zuordnung Aufnahme ↔ Szene nur bei gleichem Text, Abschluss, Szenendauer mit Stimme, gespeicherter Erzähler-Regler). Gegenprobe: rot.
+- Aufnahmen per Spracherkennung (Whisper, lokal) geprüft: 46 Sätze, im Schnitt 95 % der Wörter richtig erkannt, keiner unter 80 % (ein zu kurzer Satz in Mission 4 wurde neu erzeugt).
+- Browser (Playwright): Chromium – Mission 1 und 4 werden alle Szenen vorgelesen, jede Szene wartet auf die Stimme (z. B. 7,47 s Aufnahme → Szenenwechsel nach 8,1 s), Musik dabei auf 40 %, Überspringen stoppt; Mission 5 Abschluss nach Sieg vorgelesen. iPad quer und iPhone 13 (Test-WebKit ohne Ton): Film läuft normal, keine Fehler. Am echten iPad/iPhone mit Ton nicht geprüft.
+- Aufnahmen und Prüfung von mir, Einbau ins Spiel von einem Hilfs-Agenten (Sonnet), von mir durchgesehen und nachgeprüft.
+
 ## 0.7.44 — 14.12.2026
 Bau-Menü erkennt Stein-Plätze besser: Felsen neben dem Bauplatz zählen richtig, und seltene Plätze kommen zuerst.
 
