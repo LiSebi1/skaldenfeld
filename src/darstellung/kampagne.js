@@ -87,6 +87,10 @@ export function zeigeKampagne(opts) {
 
   const pfad = el("div", { class: "k-pfad" });
   const details = el("div", { class: "k-details" });
+  let fuss = null;
+  // Kopf antippen klappt das Fenster (Handy) auf/zu – nicht direkt nach dem Öffnen: der Klick, den der Browser aus
+  // dem Tipp auf die Karte erzeugt, landet sonst auf dem gerade aufgeklappten Kopf und klappt es wieder zu
+  const umschalten = () => { if (performance.now() - (details._auf || 0) < 500) return; details.classList.toggle("zu"); };   // Freies Spiel + Version: steht in jeder Ansicht des Fensters unten
   function karteFuer(m) {
     const offen = missionOffen(K, kamp, m.id), erg = kamp.missionen[m.id], lauf = opts.gespeichert?.(m.id);
     const status = !offen ? "🔒 Gesperrt" : lauf ? "⏵ Weiterspielen" : erg ? "✓ Geschafft" : "▶ Neu";
@@ -101,7 +105,7 @@ export function zeigeKampagne(opts) {
     const m = ms.find((x) => x.id === gewaehlt), lauf = opts.gespeichert?.(m.id), hm = heerfahrtVon(m), akt = aktVon(m);
     const neu = m.nr > 1 ? neueFreischaltungen(D, vorherFrei(K, m), freigeschaltetFuer(K, m.id)) : [];
     details.replaceChildren(...[
-      el("div", { class: "k-dkopf", onclick: () => details.classList.toggle("zu") },
+      el("div", { class: "k-dkopf", onclick: umschalten },
         el("span", { class: "k-nr gross" }, String(m.nr)),
         el("div", { class: "k-dtitel" }, el("h2", {}, m.titel), el("div", { class: "k-unter" }, akt ? "Akt " + akt.nr + " · " + akt.name + " · Mission " + (hm.missionen.findIndex((x) => x.id === m.id) + 1) + " von " + hm.missionen.length : hm.name)),
         el("span", { class: "k-auf", "aria-hidden": "true" }, "▴")),
@@ -114,12 +118,44 @@ export function zeigeKampagne(opts) {
       el("div", { class: "k-knoepfe" },
         el("button", { type: "button", class: "k-knopf", onclick: () => opts.onStart(m.id, false) }, lauf ? "⏵ Weiterspielen" : "▶ Mission starten"),
         lauf ? el("button", { type: "button", class: "k-knopf sek", onclick: () => opts.onStart(m.id, true) }, "↻ Neu beginnen") : null),
+      fuss,
     ].filter(Boolean));   // leere Einträge weglassen (replaceChildren schriebe sonst „null“)
   }
   // Weltkarte: Stationen der offenen Akte, künftige Akte im Nebel. Fällt sie aus (alter Browser, Fehler),
   // erscheint die bisherige Missionsreihe.
   let welt = null;
-  function waehle(id) { gewaehlt = id; zeichneDetails(); welt?.waehle(id); if (!welt) pfad.replaceChildren(...ms.map(karteFuer)); }
+  function waehle(id) { gewaehlt = id; zeichneDetails(); zeigeFenster(); welt?.waehle(id); if (!welt) pfad.replaceChildren(...ms.map(karteFuer)); }
+  // Fenster weg, sobald der Spieler die Karte selbst schiebt/zoomt (breit: rechts hinaus; Handy: einklappen);
+  // ein Tipp auf eine Station oder 📍 holt es zurück
+  function verbergeFenster() { if (schmal()) details.classList.add("zu"); else details.classList.add("weg"); }
+  function zeigeFenster() { details.classList.remove("weg"); }
+  // Vorschau eines Akts (Tipp auf sein Schild/Schloss): was er bringt – Werbung fürs Weitermachen
+  function zeigeAkt(aktId) {
+    const a = stand.akte.find((x) => x.id === aktId);
+    if (!a) return;
+    if (a.zustand === "offen") { welt?.zeigeStationen(stand.stationen.filter((s) => s.akt === a.id).map((s) => s.id)); return; }
+    const v = a.vorschau || {}, vor = stand.akte.find((x) => x.nr === a.nr - 1), mg = ms.find((x) => x.id === gewaehlt);
+    const vorFertig = !vor || (vor.zustand === "offen" && vor.gesamt > 0 && vor.fertig >= vor.gesamt);
+    const hinweis = vorFertig ? "⚒️ Dieser Akt wird gerade geschmiedet – bald spielbar."
+      : "🔒 Schalte ihn frei: schaffe Akt " + vor.nr + " · " + vor.name + (vor.gesamt ? " (" + vor.fertig + "/" + vor.gesamt + " Missionen)" : "");
+    details.replaceChildren(...[
+      el("div", { class: "k-dkopf", onclick: umschalten },
+        el("span", { class: "k-nr gross k-schloss" }, "🔒"),
+        el("div", { class: "k-dtitel" }, el("h2", {}, "Akt " + a.nr + " · " + a.name), el("div", { class: "k-unter" }, a.untertitel + (v.missionen ? " · " + v.missionen + " Missionen" : ""))),
+        el("span", { class: "k-auf", "aria-hidden": "true" }, "▴")),
+      v.text ? el("div", { class: "k-story" }, el("p", {}, v.text)) : null,
+      v.neu?.length ? el("h3", {}, "Das erwartet dich") : null,
+      v.neu?.length ? el("div", { class: "k-vorschau" }, v.neu.map((n) => el("div", { class: "k-vk" },
+        n.bild ? vorschauBild(n.bild, n.icon) : el("div", { class: "k-vk-bild k-vk-icon" }, n.icon),
+        el("div", {}, el("b", {}, n.name), el("span", {}, n.text))))) : null,
+      a.orte?.length ? el("div", { class: "k-vorte" }, "🗺 " + a.orte.map((o) => o.name || o).join(" · ")) : null,
+      el("div", { class: "k-hinweis-akt" }, hinweis),
+      el("div", { class: "k-knoepfe" }, el("button", { type: "button", class: "k-knopf sek", onclick: () => { zeichneDetails(); welt?.insBild(gewaehlt); } }, "‹ Zurück zu Mission " + mg.nr)),
+      fuss,
+    ].filter(Boolean));
+    details.classList.remove("zu"); details._auf = performance.now(); zeigeFenster();
+    details.scrollTop = 0;
+  }
   zeichneDetails();
   details.classList.toggle("zu", schmal());
 
@@ -127,25 +163,28 @@ export function zeigeKampagne(opts) {
   const knopf = (t, titel, fn) => el("button", { type: "button", class: "k-wk", title: titel, "aria-label": titel, onclick: fn }, t);
   const weltKnoepfe = el("div", { class: "k-weltknoepfe" },
     knopf("+", "Näher", () => welt?.zoom(1.5)), knopf("−", "Weiter weg", () => welt?.zoom(1 / 1.5)),
-    knopf("🌍", "Ganze Welt – alle Akte", () => welt?.ganzeWelt()), knopf("📍", "Zur gewählten Mission", () => welt?.zoomZu(gewaehlt)));
-  const fuss = el("div", { class: "k-fuss" },
+    knopf("🌍", "Ganze Welt – alle Akte", () => welt?.ganzeWelt()), knopf("📍", "Zur gewählten Mission", () => { zeichneDetails(); zeigeFenster(); welt?.zoomZu(gewaehlt); }));
+  fuss = el("div", { class: "k-fuss" },
     el("button", { type: "button", class: "k-link", onclick: () => opts.onFrei() }, "🗺 Freies Spiel (Espenhain-Tal, alles offen)"),
     el("span", { class: "k-version" }, opts.version ? "v" + opts.version : ""));
-  details.append(fuss);
+  zeichneDetails();
   const oben = el("div", { class: "k-oben" }, kopf, clan);
   const box = el("div", { id: "kampagne", class: "kampagne welt" }, leinwand, oben, weltKnoepfe, details);
   document.body.appendChild(box);
   import("./weltkarte.js").then(({ Weltkarte }) => {
     if (!box.isConnected) return;
-    welt = new Weltkarte(leinwand, K.welt, { onWahl: (id) => { if (missionOffen(K, kamp, id)) waehle(id); } });
+    welt = new Weltkarte(leinwand, K.welt, {
+      onWahl: (id) => { if (missionOffen(K, kamp, id)) { waehle(id); requestAnimationFrame(() => welt.insBild(id)); } },
+      onAkt: zeigeAkt, onBewegung: verbergeFenster });
     welt.setzeStand(stand, gewaehlt);
     // Ränder, die Kopfzeile/Missionsfenster/Knöpfe verdecken – die Karte zentriert und passt nur im freien Teil ein
     const randNeu = () => {
       if (!box.isConnected) { removeEventListener("resize", randNeu); return; }
-      const B = box.getBoundingClientRect(), o = (clan.isConnected ? clan : oben).getBoundingClientRect(), d = details.getBoundingClientRect(), k = weltKnoepfe.getBoundingClientRect();
+      const B = box.getBoundingClientRect(), o = (clan.isConnected ? clan : oben).getBoundingClientRect(), k = weltKnoepfe.getBoundingClientRect();
+      const weg = details.classList.contains("weg");
       welt.setzeRand(schmal()
-        ? { oben: o.bottom - B.top + 6, rechts: B.right - k.left + 4, unten: B.bottom - d.top + 6 }
-        : { oben: o.bottom - B.top + 6, rechts: B.right - d.left + 8, links: k.right - B.left + 6 });
+        ? { oben: o.bottom - B.top + 6, rechts: B.right - k.left + 4, unten: B.height - details.offsetTop + 6 }
+        : { oben: o.bottom - B.top + 6, rechts: weg ? 8 : B.width - details.offsetLeft + 8, links: k.right - B.left + 6 });
     };
     randNeu();
     addEventListener("resize", randNeu);
@@ -165,6 +204,16 @@ export function zeigeKampagne(opts) {
   return box;
 }
 const schmal = () => typeof matchMedia === "function" && matchMedia("(max-width: 699px)").matches;
+function vorschauBild(b, ersatz) {
+  const W = 84, H = 68, dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+  const c = el("canvas", { class: "k-vk-bild", width: W * dpr, height: H * dpr, "aria-hidden": "true" });
+  const g = c.getContext("2d");
+  const male = (fn) => { try { g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); fn(); } catch (e) { c.replaceWith(el("div", { class: "k-vk-bild k-vk-icon" }, ersatz)); } };
+  if (b.art === "einheit") import("./einheitengrafik.js").then((m) => male(() => { g.translate(W / 2, H - 8); g.scale(3, 3); m.zeichneEinheit(g, 0, 0, { typ: b.typ, pose: "stehen", blick: 1, t: 0, ausruestung: b.ausruestung || 0 }); })).catch(() => male(() => { throw 0; }));
+  else import("./gebaeudegrafik.js").then((m) => male(() => { g.translate(W / 2, H / 2 + 12); g.scale(1.45, 1.45);
+    if (b.art === "eis") m.zeichneEingefroren(g, b.typ, b.stufe || 1, 0, 0, { t: 0, anim: false }); else m.zeichneGebaeude(g, b.typ, b.stufe || 1, 0, 0, { t: 0, anim: false }); })).catch(() => male(() => { throw 0; }));
+  return c;
+}
 // Freigeschaltet VOR einer Mission = was in der vorigen galt, plus deren Belohnung (Mission 1: nichts)
 export function vorherFrei(K, m) {
   const ms = alleMissionen(K), i = ms.findIndex((x) => x.id === m.id);

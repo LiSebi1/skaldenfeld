@@ -323,8 +323,11 @@ function nadelZeichnen(g, r, r2) {
 
 // ---------------------------------------------------------------- Weltkarte
 export class Weltkarte {
-  constructor(canvas, welt, { onWahl } = {}) {
-    this.cv = canvas; this.welt = welt; this.onWahl = onWahl || (() => {});
+  // onWahl(missionId): Tipp auf eine Station · onAkt(aktId): Tipp auf ein Akt-Schild oder in einen Nebel-Akt ·
+  // onBewegung(): der Spieler schiebt/zoomt die Karte selbst (einmal je Geste)
+  constructor(canvas, welt, { onWahl, onAkt, onBewegung } = {}) {
+    this.cv = canvas; this.welt = welt; this.onWahl = onWahl || (() => {}); this.onAkt = onAkt || (() => {}); this.onBewegung = onBewegung || (() => {});
+    this._aktTreffer = [];
     this.g = canvas.getContext("2d");
     this.dpr = 1; this.vw = 0; this.vh = 0;
     this.stand = null; this.gewaehlt = null;
@@ -391,6 +394,13 @@ export class Weltkarte {
     const mx = Math.min(95, f.w * 0.2), my = Math.min(75, f.h * 0.16);   // kleine Handys: schmalerer Rand
     const z = klammer(Math.min((f.w - 2 * mx) / Math.max(1, x1 - x0), (f.h - 2 * my) / Math.max(1, y1 - y0)), this._zoomMin(), this._nahZoom());
     this._ziel({ x: (x0 + x1) / 2 - f.dx / z, y: (y0 + y1) / 2 - 10 / z - f.dy / z, z }, sanft);
+  }
+  insBild(id, sanft = true) {
+    const s = this.stat.get(id); if (!s || !this.vw) return;
+    const r = this.rand || { oben: 0, rechts: 0, unten: 0, links: 0 }, p = this.pixelVonStation(id), m = 60;
+    if (p.x >= r.links + m && p.x <= this.vw - r.rechts - m && p.y >= r.oben + m && p.y <= this.vh - r.unten - m) return;
+    const f = this._frei(), z = this.kam.z, [wx, wy] = isoXY(s.x, s.y);
+    this._ziel({ x: wx - f.dx / z, y: wy - 16 / z - f.dy / z, z }, sanft);
   }
   ganzeWelt(sanft = true) {
     const z = this._zoomMin(), f = this._frei();
@@ -471,7 +481,8 @@ export class Weltkarte {
     const c = this.cv;
     this._ev = [];
     const bind = (n, fn, o) => { c.addEventListener(n, fn, o); this._ev.push([n, fn, o]); };
-    let tippOk = false, start = null, pinch = null, bewegt = 0, v = { x: 0, y: 0 }, probe = [];
+    let tippOk = false, start = null, pinch = null, bewegt = 0, v = { x: 0, y: 0 }, probe = [], gemeldet = false;
+    const melde = () => { if (!gemeldet) { gemeldet = true; this.onBewegung(); } };
     const pos = (e) => { const r = c.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     bind("pointerdown", (e) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -479,7 +490,7 @@ export class Weltkarte {
       const p = pos(e);
       this.zeiger.set(e.pointerId, p);
       this.tween = null; this.traegheit = null;
-      if (this.zeiger.size === 1) { tippOk = true; start = { ...p }; bewegt = 0; probe = [{ t: e.timeStamp, ...p }]; }
+      if (this.zeiger.size === 1) { tippOk = true; start = { ...p }; bewegt = 0; probe = [{ t: e.timeStamp, ...p }]; gemeldet = false; }
       else { tippOk = false; const [a, b] = [...this.zeiger.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; }
       this._anfordern();
     });
@@ -498,11 +509,11 @@ export class Weltkarte {
           this._begrenze(this.kam);
         }
         pinch = { d, m: { x: mx, y: my } };
-        tippOk = false;
+        tippOk = false; melde();
       } else {
         const dx = p.x - alt.x, dy = p.y - alt.y;
         bewegt = Math.max(bewegt, Math.hypot(p.x - start.x, p.y - start.y));
-        if (bewegt >= 8) tippOk = false;
+        if (bewegt >= 8) { tippOk = false; melde(); }
         if (!tippOk || bewegt >= 8) {
           this.kam.x -= dx / this.kam.z; this.kam.y -= dy / this.kam.z; this._begrenze(this.kam);
           probe.push({ t: e.timeStamp, ...p }); if (probe.length > 6) probe.shift();
@@ -516,7 +527,10 @@ export class Weltkarte {
       this.zeiger.delete(e.pointerId);
       try { c.releasePointerCapture(e.pointerId); } catch {}
       if (this.zeiger.size === 0) {
-        if (tippOk && !abbruch && bewegt < 8) { const id = this._trefferStation(p.x, p.y); if (id) { this.gewaehlt = id; this.onWahl(id); } }
+        if (tippOk && !abbruch && bewegt < 8) {
+          const id = this._trefferStation(p.x, p.y), akt = id ? null : this._trefferAkt(p.x, p.y);
+          if (id) { this.gewaehlt = id; this.onWahl(id); } else if (akt) this.onAkt(akt);
+        }
         else if (!abbruch && probe.length >= 2) {
           const a = probe[0], b = probe[probe.length - 1], dt = b.t - a.t;
           if (dt >= 8 && dt < 200 && e.timeStamp - b.t < 90) {
@@ -538,13 +552,21 @@ export class Weltkarte {
     bind("wheel", (e) => {
       e.preventDefault();
       const r = c.getBoundingClientRect(), f = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 300 : 1;
-      this.tween = null; this.traegheit = null;
+      this.tween = null; this.traegheit = null; this.onBewegung();
       this._zoomUm(Math.exp(-e.deltaY * f * (e.ctrlKey ? 0.01 : 0.0016)), e.clientX - r.left, e.clientY - r.top);
       this._anfordern();
     }, { passive: false });
     bind("contextmenu", (e) => e.preventDefault());
     // Safari: Gesten der Seite unterdrücken
     bind("gesturestart", (e) => e.preventDefault());
+  }
+  // Akt-Schild (gezeichnete Fläche, etwas großzügiger) oder Fläche eines Akts im Nebel
+  _trefferAkt(px, py) {
+    for (const t of this._aktTreffer) if (px >= t.x - 8 && px <= t.x + t.w + 8 && py >= t.y - 8 && py <= t.y + t.h + 8) return t.id;
+    const k = this.kam, wx = (px - this.vw / 2) / k.z + k.x, wy = (py - this.vh / 2) / k.z + k.y;
+    const tx = (wx / HW + wy / HH) / 2, ty = (wy / HH - wx / HW) / 2;
+    for (const a of this.stand?.akte || []) if (a.zustand === "nebel" && Math.hypot(tx - a.mitte.x, ty - a.mitte.y) <= a.radius * 0.9) return a.id;
+    return null;
   }
   _trefferStation(px, py) {
     if (!this.stand) return null;
@@ -1062,6 +1084,7 @@ export class Weltkarte {
     const z = this.kam.z, sk = klammer(z * 1.5, 0.66, 1.1);
     const akte = this.stand.akte || [];
     const rects = this._rects || [];
+    this._aktTreffer = [];
     for (const a of akte) {
       const nebel = a.zustand === "nebel";
       const [mx, my] = isoXY(a.mitte.x, a.mitte.y);
@@ -1098,6 +1121,8 @@ export class Weltkarte {
       if (lock) { g.font = `${Math.round(f1 * 0.95)}px ${SANS}`; g.fillText("🔒", p[0] - w1 / 2 + f1 * 0.55, yy + 1); }
       if (zeile2) { g.font = `600 ${f2}px ${SANS}`; g.fillStyle = "rgba(205,215,230,0.9)"; g.fillText(zeile2, p[0], yy + f1 / 2 + f2 / 2 + 3 * sk); }
       rects.push({ x, y, w, h });
+      this._aktTreffer.push({ id: a.id, x, y, w, h });
     }
   }
+  aktSchild(id) { return this._aktTreffer.find((t) => t.id === id) || null; }   // für Tests: Lage des Schilds in CSS-px
 }

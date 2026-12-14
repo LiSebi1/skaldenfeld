@@ -60,3 +60,12 @@ test("Alles geschafft: letzte Mission bleibt die aktuelle; ein Akt ohne Missione
   gleich(w3.akte[1].zustand, "nebel");
   wahr(!w3.stationen.some((s) => s.id === "m6_test"), "gesperrter Akt zeigt keine Stationen");
 });
+
+test("Jeder Akt im Nebel wirbt mit einer Vorschau (Text + Neuerungen), Ortsnamen haben eine feste Lage", () => {
+  for (const a of K.welt.akte.filter((x) => x.nr > 1)) {
+    wahr(a.vorschau?.text?.length > 10, a.id + " hat Vorschau-Text");
+    wahr(a.vorschau.neu?.length >= 1, a.id + " zeigt Neuerungen");
+    for (const n of a.vorschau.neu) wahr(n.icon && n.name && n.text, a.id + ": " + JSON.stringify(n));
+    for (const o of a.orte || []) wahr(typeof o.name === "string" && o.x > 0 && o.y > 0, a.id + " Ort " + JSON.stringify(o));
+  }
+});

@@ -4,6 +4,24 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.58 — 14.12.2026
+Weltkarte: Ein Tipp auf einen verschlossenen Akt zeigt, was dich dort erwartet. Schiebst du die Karte, macht das Missionsfenster Platz.
+
+### Hinzugefügt
+- Akt-Vorschau: Tippe auf das 🔒-Schild eines Akts im Nebel (oder in seinen Nebel), dann zeigt das Fenster seine Geschichte, „Das erwartet dich“ und die Landschaften. Bei Akt 2 „Hrafnkels Rache“ mit echten Spielbildern: der Frost erobert (eingefrorenes Haus), Köhlerei & Stahl, Handelsposten & Söldner, Speerträger, Berserker, größere Karten, 7 Missionen.
+- Darunter steht, wie du den Akt freischaltest (z. B. „schaffe Akt 1 · Heerfahrt Espenhain (3/5 Missionen)“). „‹ Zurück zu Mission …“ bringt dich zurück.
+- Ziehst oder zoomst du die Karte, gleitet das Missionsfenster am Desktop und iPad rechts hinaus, am Handy klappt es ein. Ein Tipp auf eine Station oder 📍 holt es zurück. Liegt die Station dann unter dem Fenster, schiebt die Karte sie sanft ins Bild.
+
+### Bugs
+- Keine gemeldet. Selbst gefunden und behoben:
+  - In v0.7.57 verschwand die Fußzeile (Freies Spiel, Version), sobald man eine andere Mission wählte.
+  - Am Handy klappte die Akt-Vorschau sofort wieder zu (der Tipp auf die Karte wurde vom Browser als zweiter Klick auf den Fensterkopf gewertet).
+
+### Getestet
+- Alle 286 Tests grün (`node tests/lauf.js`), davon 1 neuer: Jeder Akt im Nebel hat eine Vorschau, Ortsnamen haben eine feste Lage.
+- Browser (Playwright) auf Desktop, iPad quer, iPhone 13 und iPhone SE: Tipp auf das Schild von Akt 2 zeigt die Vorschau mit 5 Bildern und dem Freischalt-Hinweis; „Zurück“ zeigt wieder Mission 4; Ziehen lässt das Fenster verschwinden (Desktop/iPad) bzw. einklappen (Handy); Tipp auf Station 4 holt es zurück; Fußzeile bleibt; keine Seitenfehler. Bilder der Vorschau angesehen (Gebäude zuerst zu klein, vergrößert).
+- Ziehen auf Touch-Geräten im Test über nachgestellte Zeiger-Ereignisse. Auf echten Geräten noch nicht ausprobiert.
+
 ## 0.7.57 — 14.12.2026
 Die Kampagne ist jetzt eine große Weltkarte: Deine Missionen sind Stationen auf einer Reise durch den Norden. Zoomst du heraus, siehst du alle 5 Akte der Saga.
 
