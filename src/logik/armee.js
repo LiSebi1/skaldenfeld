@@ -327,6 +327,32 @@ function marschPfad(karte, z, ok, u, ziel, max) {
   return findePfadGitter(karte.breite, karte.hoehe, ok, u, ziel, max);
 }
 
+// Rückfrage vor einem Marschbefehl (Wunsch 14.12.2026): Gibt es für die Einheiten KEINEN Weg nur über dein Land,
+// durch welche fremden Gebiete führt der Weg dann? (ohne das Gebiet, in dem sie stehen, und das Ziel)
+// ziel: { art: "gehen", x, y } | { art: "gebiet", gid }. Ergebnis in Wegreihenfolge:
+// [{ gid, name, besitz, verteidiger, raben }] – leer = Weg über dein Land (oder kein Weg) → keine Rückfrage.
+export function wegDurchFremdes(karte, themen, z, ids, ziel) {
+  if (!z.armee || !ziel || (ziel.art !== "gehen" && ziel.art !== "gebiet")) return [];
+  const ok = begehbarFn(karte, themen, z), B = karte.breite, gi = (p) => karte.gebietVon[Math.floor(p.y) * B + Math.floor(p.x)];
+  const zp0 = ziel.art === "gebiet" ? gebietMitte(karte, ziel.gid) : { x: ziel.x, y: ziel.y };
+  const zp = naechsteBegehbare(B, karte.hoehe, ok, zp0.x, zp0.y, 6) || zp0;   // Mitte kann ein Gebäude sein → nächstes freies Feld
+  const zg = gi(zp), durch = new Map();
+  for (const u of spielerEinheiten(z).filter((q) => ids.includes(q.id)).slice(0, 8)) {
+    if (findePfadGitter(B, karte.hoehe, sichererGrund(karte, z, ok, u, zp, "eigen"), u, zp, 3000)) continue;
+    const p = marschPfad(karte, z, ok, u, zp, 3000);
+    if (!p) continue;
+    const hier = gi(u);
+    for (const q of p) {
+      const k = gi(q);
+      if (k < 0 || k === hier || k === zg || durch.has(k)) continue;
+      const g = karte.gebiete[k];
+      if (z.besitz[g.id] === "spieler") continue;
+      durch.set(k, { gid: g.id, name: g.name, besitz: z.besitz[g.id], verteidiger: verteidiger(z, g.id).filter((v) => v.lp > 0).length, raben: z.besitz[g.id] === "gegner" });
+    }
+  }
+  return [...durch.values()];
+}
+
 function laufeZu(karte, themen, z, u, ziel, s, tempo, marsch = false) {
   u.pfadAlter += s;
   const regel = grenzRegelGilt(u);

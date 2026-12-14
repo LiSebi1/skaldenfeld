@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte, gebietNachId } from "../src/logik/gebietskarte.js";
 import { neueWirtschaft, baue, takt } from "../src/logik/wirtschaft.js";
-import { armeeAnlegen, armeeTakt, befehl, einheitErzeugen, spielerEinheiten, lebend, verteidiger } from "../src/logik/armee.js";
+import { armeeAnlegen, armeeTakt, befehl, einheitErzeugen, spielerEinheiten, lebend, verteidiger, wegDurchFremdes } from "../src/logik/armee.js";
 import { kiAnlegen, kiTakt } from "../src/logik/ki.js";
 import * as MI from "../src/logik/mission.js";
 
@@ -168,4 +168,27 @@ test("Mission 5: Verteidiger (Frostgrat) laufen dir nicht in dein Land nach – 
   }
   gleich(draussen, 0, "Verteidiger außerhalb ihres Gebiets (Takte)");
   wahr(gid(k) === "flammenhang", "Krieger ist im Flammenhang");
+});
+
+test("Rückfrage vor dem Marsch: kein Weg über dein Land → welche fremden Gebiete (mit Verteidigern/Rabenland) auf dem Weg liegen", () => {
+  // Aschenküste und Flammenhang gehören dir, verbunden nur über die Schwarzwacht (Rabenclan) → Rückfrage nennt sie
+  const a = m5();
+  a.z.besitz.aschenkueste = "spieler"; a.z.besitz.flammenhang = "spieler";
+  const j = a.z.armee.einheiten.find((u) => u.typ === "jarl"), s = a.mi("aschenkueste"), ziel = a.mi("flammenhang");
+  j.x = s.x; j.y = s.y;
+  const d = wegDurchFremdes(a.karte, T, a.z, [j.id], { art: "gehen", x: ziel.x, y: ziel.y });
+  const sw = d.find((x) => x.gid === "schwarzwacht");
+  wahr(!!sw, "Schwarzwacht genannt: " + JSON.stringify(d.map((x) => x.gid)));
+  wahr(sw.raben && sw.verteidiger > 0, "als Rabenland mit Verteidigern: " + JSON.stringify(sw));
+  wahr(!d.some((x) => x.gid === "aschenkueste" || x.gid === "flammenhang"), "Start und Ziel werden nicht genannt");
+  // Gebiets-Angriff auf die Schwarzwacht selbst: das Ziel wird nicht nachgefragt
+  gleich(wegDurchFremdes(a.karte, T, a.z, [j.id], { art: "gebiet", gid: "schwarzwacht" }).some((x) => x.gid === "schwarzwacht"), false);
+  // Weg über dein Land vorhanden (Aschenwald → Erzschlund, alles deins außer der Glutweide) → keine Rückfrage
+  const b = m5();
+  for (const g of b.karte.gebiete) if (g.id !== "glutweide" && b.z.besitz[g.id] !== "gesperrt" && b.z.besitz[g.id] !== "gegner") b.z.besitz[g.id] = "spieler";
+  const j2 = b.z.armee.einheiten.find((u) => u.typ === "jarl"), s2 = b.mi("aschenwald"), z2 = b.mi("erzschlund");
+  j2.x = s2.x; j2.y = s2.y;
+  gleich(wegDurchFremdes(b.karte, T, b.z, [j2.id], { art: "gehen", x: z2.x, y: z2.y }), [], "eigener Weg → keine Rückfrage");
+  // Angriff auf eine Einheit: nie Rückfrage
+  gleich(wegDurchFremdes(a.karte, T, a.z, [j.id], { art: "angriff", id: 1 }), []);
 });

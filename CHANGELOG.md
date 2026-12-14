@@ -4,6 +4,22 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.51 — 14.12.2026
+Rückfrage, wenn der Weg nur durch fremdes Land führt: durchziehen, zuerst angreifen oder abbrechen.
+
+### Hinzugefügt
+- Marschbefehl (Ort oder Gebiet antippen): Gibt es für deine Truppen keinen Weg über dein eigenes Land, fragt das Spiel nach – „🧭 Kein Weg über dein Land. Der Weg nach ‹Ziel› führt durch: …“ mit jedem fremden Gebiet auf dem Weg (Rabenclan/neutral, Anzahl Verteidiger bzw. frei).
+- Knöpfe: „⚔️ Durchziehen“ (unterwegs wird gekämpft, wo Verteidiger stehen; ohne Verteidiger „🚶 Durchziehen“), „🎯 Zuerst ‹Gebiet› angreifen“ (das erste Gebiet mit Verteidigern auf dem Weg) und „Abbrechen“. Antippen neben das Fenster = abbrechen.
+- Ziele im eigenen Land oder Angriffe auf eine Einheit: wie bisher ohne Rückfrage.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 270 Tests grün (`node tests/lauf.js`), davon 1 neuer (Mission 5: Aschenküste → Flammenhang nennt die Schwarzwacht als Rabenland mit Verteidigern, nicht Start/Ziel; Gebiets-Angriff auf die Schwarzwacht selbst ohne Nachfrage; eigener Weg → keine Rückfrage). Gegenprobe: rot.
+- Browser (Playwright), Mission 5, Armee-Knopf + Antippen des Flammenhangs: Desktop, iPad quer, iPhone 13 – Fenster nennt „Rabenmoor – neutral, frei“ und „Schwarzwacht – Rabenclan, 6 Verteidiger“; Durchziehen → Marschbefehl, Zuerst angreifen → Angriff auf die Schwarzwacht, Abbrechen → kein Befehl; Ziel im eigenen Gebiet → keine Rückfrage; keine Seitenfehler.
+- Ohne Hilfs-Agenten umgesetzt.
+
 ## 0.7.50 — 14.12.2026
 Deine Truppen marschieren über dein eigenes Land; Verteidiger laufen dir nicht über die Grenze nach.
 

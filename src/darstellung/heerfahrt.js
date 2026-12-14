@@ -1354,7 +1354,35 @@ async function start() {
     else if (g && zustand.besitz[g.id] !== "spieler" && A.verteidiger(zustand, g.id).length) {
       ziel = { art: "gebiet", gid: g.id }; marker = "angriff"; mx = g.mitte.x + 0.5; my = g.mitte.y + 0.5;
     } else ziel = { art: "gehen", x: t.x, y: t.y };
-    if (A.befehl(karte, zustand, E, themen, ids, ziel)) ansicht.befehlsmarker?.(mx, my, marker);
+    const los = (zz, mk, x, y) => { if (A.befehl(karte, zustand, E, themen, ids, zz)) ansicht.befehlsmarker?.(x, y, mk); };
+    // Kein Weg über dein Land? Erst fragen (Wunsch 14.12.2026): durchziehen, zuerst das Gebiet angreifen oder abbrechen
+    const durch = A.wegDurchFremdes(karte, themen, zustand, ids, ziel);
+    if (!durch.length) { los(ziel, marker, mx, my); return; }
+    const zielName = (g || karte.gebiete[karte.gebietVon[Math.floor(my) * karte.breite + Math.floor(mx)]])?.name || "zum Ziel";
+    frageDurchzug(durch, zielName, () => los(ziel, marker, mx, my), (v) => {
+      const gv = karte.gebiete.find((x) => x.id === v.gid);
+      los({ art: "gebiet", gid: v.gid }, "angriff", gv.mitte.x + 0.5, gv.mitte.y + 0.5);
+    });
+  }
+  // Rückfrage-Fenster: der Weg führt durch fremde Gebiete
+  function frageDurchzug(durch, zielName, durchziehen, angreifen) {
+    document.getElementById("durchzug")?.remove();
+    const kampf = durch.filter((v) => v.verteidiger > 0), zuerst = kampf[0];
+    const zeile = (v) => el("li", {}, el("b", {}, v.name), " – " + (v.raben ? "Rabenclan" : v.besitz === "neutral" ? "neutral" : v.besitz)
+      + (v.verteidiger ? ", " + v.verteidiger + " Verteidiger" : ", frei"));
+    const zu = () => box.remove();
+    const knopf = (text, sek, fn) => el("button", { type: "button", class: "k-knopf" + (sek ? " sek" : ""), onclick: () => { zu(); fn?.(); } }, text);
+    const box = el("div", { id: "durchzug", class: "k-overlay", onclick: (e) => { if (e.target === box) zu(); } },
+      el("div", { class: "k-fenster durchzug", role: "dialog", "aria-label": "Weg durch fremdes Land" },
+        el("h2", {}, "🧭 Kein Weg über dein Land"),
+        el("p", {}, "Der Weg nach " + zielName + " führt durch:"),
+        el("ul", { class: "durchzug-liste" }, ...durch.map(zeile)),
+        el("p", { class: "dim" }, kampf.length ? "Unterwegs wird gekämpft, wo Verteidiger stehen. Sollen deine Truppen durchziehen?" : "Sollen deine Truppen durch fremdes Land ziehen?"),
+        el("div", { class: "k-knoepfe" },
+          knopf(kampf.length ? "⚔️ Durchziehen" : "🚶 Durchziehen", false, durchziehen),
+          zuerst ? knopf("🎯 Zuerst " + zuerst.name + " angreifen", true, () => angreifen(zuerst)) : null,
+          knopf("Abbrechen", true, null))));
+    document.body.appendChild(symboleErsetzen(box));
   }
   function startBefehlsmodus(m) {
     if (!A.spielerEinheiten(zustand).length) { toast("Keine Einheiten verfügbar", true); return; }
