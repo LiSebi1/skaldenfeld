@@ -439,7 +439,7 @@ Bot-Durchspiel (werkzeuge/durchspielen.mjs) für die Balance.
 2. **Karten** Nebelfjord, Eisküste, Schwarzer Horst.
 3. **Missionen 6–12** einzeln: Daten, Texte, Erzähler, Bot-Durchspiel, Release je Mission.
 
-### Offene Fragen (vor dem Bauen klären)
-- Frost-Eroberung: Gebäude **einfrieren** (Vorschlag) oder **zerstören**?
-- Söldner: wie viele je Mission, und verschwinden sie nach der Mission (Vorschlag: ja, wie alle Truppen)?
-- Berserker: über Kriegerhalle Stufe 3 oder als Ruhm-Belohnung?
+### Entschieden (14.12.2026, Sebastian: „Passt, loslegen“)
+- Frost-Eroberung: deine Gebäude im eroberten Gebiet **frieren ein** (keine Produktion, Arbeiter gehen heim), tauen beim Zurückerobern auf.
+- Söldner: **begrenzt je Mission** (ca. 4–6), für Silber sofort, ohne Siedler; nach der Mission weg wie alle Truppen.
+- Berserker: über die **Kriegerhalle Stufe 3**.
