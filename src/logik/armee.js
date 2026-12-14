@@ -260,9 +260,10 @@ function bewege(u, s, tempo) {
   return false;
 }
 
-// Marschweg deiner Armee: um feindliche Gebiete herum (Rabenclan-Land, Lager mit lebenden Wächtern),
-// außer dem Gebiet, in dem sie gerade steht, und dem Zielgebiet. Gibt es keinen solchen Weg, wenigstens
-// um die Lager mit lebenden Verteidigern herum (z. B. Rabenfels); erst dann den direkten.
+// Marschweg deiner Armee (Stufen, die erste mit Weg gilt): (1) „eigen“ – NUR über dein Land (Wunsch 14.12.2026: nicht
+// durch fremde Gebiete laufen, wenn es über das eigene geht); (2) „streng“ – auch leere neutrale Gebiete, aber kein
+// Rabenclan-Land und keine Lager mit lebenden Wächtern; (3) „locker“ – nur um Lager mit lebenden Verteidigern herum;
+// erst dann den direkten Weg. Das Gebiet, in dem sie gerade steht, und das Zielgebiet sind immer erlaubt.
 // (Sonst läuft die Armee z. B. auf dem Weg zur Fjordküste mitten durch das Lager am Rabenfels und bleibt dort im Kampf hängen.)
 function sichererGrund(karte, z, ok, u, ziel, streng) {
   const B = karte.breite, gv = (x, y) => karte.gebietVon[Math.floor(y) * B + Math.floor(x)];
@@ -270,8 +271,19 @@ function sichererGrund(karte, z, ok, u, ziel, streng) {
   // eigenes Land: für dich „spieler“, für den Rabenclan „gegner“; fremdes Land und Lager mit Verteidigern meiden
   const eigen = fraktion(u) === "raben" ? "gegner" : "spieler", fremd = eigen === "spieler" ? "gegner" : "spieler";
   const frei = karte.gebiete.map((g, i) => i === zielGi || i === hierGi || z.besitz[g.id] === eigen
-    || ((!streng || z.besitz[g.id] !== fremd) && !verteidiger(z, g.id).length));
+    || (streng !== "eigen" && (streng !== "streng" || z.besitz[g.id] !== fremd) && !verteidiger(z, g.id).length));
   return (x, y) => ok(x, y) && frei[karte.gebietVon[y * B + x]] === true;
+}
+// Nächstes begehbares Feld im Gebiet gid, so nah wie möglich am Punkt p (für Verteidiger an der Grenze); null = keins in der Nähe
+function grenzPunkt(karte, themen, z, gid, p) {
+  const ok = begehbarFn(karte, themen, z), gi = karte.index.get(gid), B = karte.breite;
+  let best = null, bd = Infinity;
+  for (let y = Math.floor(p.y) - 6; y <= Math.floor(p.y) + 6; y++) for (let x = Math.floor(p.x) - 6; x <= Math.floor(p.x) + 6; x++) {
+    if (x < 0 || y < 0 || x >= B || y >= karte.hoehe || karte.gebietVon[y * B + x] !== gi || !ok(x, y)) continue;
+    const d = Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y);
+    if (d < bd) { bd = d; best = { x: x + 0.5, y: y + 0.5 }; }
+  }
+  return best;
 }
 export const begehbar = (karte, themen, z) => begehbarFn(karte, themen, z);   // für die KI (Frost-Zielwahl)
 // ---------- Grenz-Regel (Wunsch 12.12.2026) ----------
@@ -307,8 +319,8 @@ export function regelPfad(karte, z, ok, u, ziel, max) {
 function marschPfad(karte, z, ok, u, ziel, max) {
   if (grenzRegelGilt(u)) return regelPfad(karte, z, ok, u, ziel, max);
   if (u.seite === "spieler" || fraktion(u) === "raben") {
-    for (const streng of [true, false]) {
-      const p = findePfadGitter(karte.breite, karte.hoehe, sichererGrund(karte, z, ok, u, ziel, streng), u, ziel, max);
+    for (const streng of ["eigen", "streng", "locker"]) {
+      const p = findePfadGitter(karte.breite, karte.hoehe, sichererGrund(karte, z, ok, u, ziel, streng), u, ziel, Math.max(max, 3000));   // Umwege über eigenes Land können lang sein
       if (p) return p;
     }
   }
@@ -518,6 +530,14 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
       } else {
         // Wächter verlassen ihr Lager nicht über die Leine hinaus
         if (d.stationaer || (u.wache && dist(lagerMitte(u), feind) > R.leine)) { feind = null; }
+        else if (u.wache && u.heim && gebietIdVon(karte, feind) !== u.heim) {
+          // Verteidiger bleiben in ihrem Gebiet (Wunsch 14.12.2026): Steht der Gegner schon jenseits der Grenze, an die
+          // Grenze ihm gegenüber und dort stehen bleiben – nicht hinterherlaufen (wer in Reichweite ist, wird oben getroffen)
+          const p = grenzPunkt(karte, themen, z, u.heim, feind);
+          u.cd = Math.max(u.cd, 0.3);
+          if (p && dist(u, p) > 0.3) laufeZu(karte, themen, z, u, p, s, d.tempo);
+          else { u.pose = "stehen"; u.pfad = []; u.endpunkt = null; }
+        }
         else { u.cd = Math.max(u.cd, 0.3); laufeZu(karte, themen, z, u, feind, s, d.tempo); }
       }
     }

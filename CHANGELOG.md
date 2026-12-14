@@ -4,6 +4,23 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.50 — 14.12.2026
+Deine Truppen marschieren über dein eigenes Land; Verteidiger laufen dir nicht über die Grenze nach.
+
+### Hinzugefügt
+- Marschweg deiner Armee: zuerst NUR über dein eigenes Land (plus das Gebiet, in dem sie steht, und das Ziel); erst wenn es so keinen Weg gibt, auch über leere neutrale Gebiete, dann wie bisher. Die Wegsuche darf dafür längere Umwege prüfen.
+- Verteidiger (Wächter, Lager-Besatzungen – auch beim Rabenclan) verlassen ihr Gebiet nicht mehr: Steht ihr Gegner schon jenseits der Grenze, gehen sie an die Grenze ihm gegenüber und bleiben dort stehen; wer direkt an der Grenze in Reichweite ist, wird weiter angegriffen. Frost-Überfälle und Raben-Feldzüge greifen weiterhin an.
+
+### Bugs
+- Mission 5: Truppen liefen auf dem Weg zu deinem Gebiet durch fremde Gebiete (z. B. Aschenwald → Erzschlund quer durch die neutrale Glutweide) – behoben.
+- Verteidiger liefen dir beim Rückzug bis in dein Land nach (z. B. Frostgrat → Flammenhang) – behoben.
+
+### Getestet
+- Alle 269 Tests grün (`node tests/lauf.js`), davon 2 neue (Mission 5: Aschenwald → Erzschlund nur über eigenes Land; Frostgrat-Verteidiger bleiben beim Rückzug in ihrem Gebiet). Gegenprobe mit altem Code: rot (Weg durch die Glutweide; Verteidiger 33 Takte in deinem Land).
+- Geprüft, dass es Fälle ohne eigenen Weg gibt (z. B. Aschenküste → Flammenhang geht nur über die Schwarzwacht) – dort wird wie bisher der nächstbeste Weg genommen.
+- Browser (Playwright), Mission 5, Rückzug vom Frostgrat: Desktop und iPad quer – kein Verteidiger verlässt sein Gebiet, sie stehen an der Grenze; keine Seitenfehler.
+- Ohne Hilfs-Agenten umgesetzt.
+
 ## 0.7.49 — 14.12.2026
 Gegner verteilen sich auf deine Einheiten; ruhiger Streifen hinter der Statusleiste am Tablet.
 

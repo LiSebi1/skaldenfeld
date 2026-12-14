@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte, gebietNachId } from "../src/logik/gebietskarte.js";
 import { neueWirtschaft, baue, takt } from "../src/logik/wirtschaft.js";
-import { armeeAnlegen, armeeTakt, befehl, einheitErzeugen, spielerEinheiten, lebend } from "../src/logik/armee.js";
+import { armeeAnlegen, armeeTakt, befehl, einheitErzeugen, spielerEinheiten, lebend, verteidiger } from "../src/logik/armee.js";
 import { kiAnlegen, kiTakt } from "../src/logik/ki.js";
+import * as MI from "../src/logik/mission.js";
 
 // Grenz-Regel: Rabenclan und Frost-Überfälle ziehen nur durch ihr eigenes Land und von dort über die gemeinsame
 // Grenze ins Ziel – nie quer durch dritte Gebiete. Geprüft wird das Verhalten in der Simulation, nicht die Umsetzung.
@@ -119,4 +120,52 @@ test("Gegenprobe: deine Armee darf weiter durch dritte Gebiete marschieren", () 
   for (let t = 0; t < 300; t += 0.1) { takt(K, z, D, 0.1); armeeTakt(K, z, D, E, T, 0.1); besucht.add(gebietVon(u)); }
   wahr(besucht.size >= 3, "durchquerte Gebiete: " + [...besucht]);
   wahr(besucht.has(ziel), "Ziel " + ziel + " erreicht, besucht " + [...besucht]);
+});
+
+// ---------- Mission 5 (Gluttal): Marschweg über eigenes Land, Verteidiger bleiben an der Grenze (Wunsch 14.12.2026) ----------
+function m5() {
+  const KA = lies("../src/daten/kampagne.json"), mid = MI.alleMissionen(KA).find((m) => m.nr === 5).id, m = MI.missionNach(KA, mid);
+  const def = MI.missionsKarte(KA, mid, lies("../src/daten/karten/" + m.karte + ".json")), karte = erzeugeKarte(def, T);
+  const z = neueWirtschaft(karte, def, D); armeeAnlegen(karte, z, E, T);
+  const gid = (u) => { const i = karte.gebietVon[Math.floor(u.y) * karte.breite + Math.floor(u.x)]; return i >= 0 ? karte.gebiete[i].id : null; };
+  const mi = (id) => { const g = gebietNachId(karte, id); return { x: g.mitte.x + 0.5, y: g.mitte.y + 0.5 }; };
+  return { karte, z, gid, mi };
+}
+
+test("Mission 5: Deine Truppe läuft zu deinem Gebiet über dein Land – nicht abkürzend durch ein neutrales Gebiet (Glutweide)", () => {
+  const { karte, z, gid, mi } = m5();
+  // dir gehört alles außer der Glutweide (neutral, leer), dem Rabenland und der Glutspalte; keine Gegner unterwegs
+  for (const g of karte.gebiete) if (g.id !== "glutweide" && z.besitz[g.id] !== "gesperrt" && z.besitz[g.id] !== "gegner") z.besitz[g.id] = "spieler";
+  z.armee.einheiten = z.armee.einheiten.filter((u) => u.seite === "spieler");
+  const j = z.armee.einheiten.find((u) => u.typ === "jarl"), start = mi("aschenwald"), ziel = mi("erzschlund");
+  j.x = start.x; j.y = start.y;
+  befehl(karte, z, E, T, [j.id], { art: "gehen", x: ziel.x, y: ziel.y });
+  const besucht = new Set();
+  for (let k = 0; k < 900 && Math.hypot(j.x - ziel.x, j.y - ziel.y) > 0.3; k++) { armeeTakt(karte, z, D, E, T, 0.1); besucht.add(gid(j)); }
+  wahr(Math.hypot(j.x - ziel.x, j.y - ziel.y) <= 0.3, "angekommen");
+  wahr(!besucht.has("glutweide"), "nicht durch die Glutweide: " + [...besucht].join(" → "));
+  wahr([...besucht].every((id) => z.besitz[id] === "spieler"), "nur eigenes Land: " + [...besucht].join(" → "));
+});
+
+test("Mission 5: Verteidiger (Frostgrat) laufen dir nicht in dein Land nach – sie bleiben an ihrer Grenze stehen", () => {
+  const { karte, z, gid, mi } = m5();
+  z.besitz.flammenhang = "spieler";
+  z.armee.einheiten = z.armee.einheiten.filter((u) => u.seite === "spieler" || u.heim === "frostgrat");
+  const v = verteidiger(z, "frostgrat");
+  wahr(v.length >= 3, "Verteidiger am Frostgrat: " + v.length);
+  // ein Krieger geht ins Lager, wird angegriffen, zieht sich dann tief in dein Land (Flammenhang) zurück
+  const lm = { x: v.reduce((n, u) => n + u.wache.x, 0) / v.length, y: v.reduce((n, u) => n + u.wache.y, 0) / v.length };
+  const k = einheitErzeugen(z, E, "krieger", { x: lm.x, y: lm.y + 0.6 });
+  k.lp = 5000;   // hält durch
+  for (let i = 0; i < 30; i++) armeeTakt(karte, z, D, E, T, 0.1);
+  wahr(v.some((u) => z.armee.zeit - (u.imKampf ?? -99) < 2), "Verteidiger kämpfen");
+  const rueck = mi("flammenhang");
+  befehl(karte, z, E, T, [k.id], { art: "gehen", x: rueck.x, y: rueck.y });
+  let draussen = 0, maxRaus = 0;
+  for (let i = 0; i < 300; i++) {
+    armeeTakt(karte, z, D, E, T, 0.1);
+    for (const u of v) if (u.lp > 0 && gid(u) !== "frostgrat") { draussen++; }
+  }
+  gleich(draussen, 0, "Verteidiger außerhalb ihres Gebiets (Takte)");
+  wahr(gid(k) === "flammenhang", "Krieger ist im Flammenhang");
 });
