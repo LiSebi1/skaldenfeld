@@ -1298,19 +1298,25 @@ async function start() {
     const els = liste.map((e) => {
       let c = truppenChips.get(e.id);
       if (!c) {
-        const lp = el("i"), rk = el("span", { class: "rk" });
-        const knopf = el("button", { type: "button", class: "tr", onclick: () => truppeAntippen(e.id) }, el("span", { class: "ti" }, einheitIcon(e.typ)), el("span", { class: "lp" }, lp), rk);
+        const lp = el("i"), rk = el("span", { class: "rk" }), aus = el("span", { class: "aus", hidden: true });
+        const knopf = el("button", { type: "button", class: "tr", onclick: () => truppeAntippen(e.id) }, el("span", { class: "ti" }, einheitIcon(e.typ)), el("span", { class: "lp" }, lp), rk, aus);
         symboleErsetzen(knopf);
-        c = { el: knopf, lp, rk, sig: "" }; truppenChips.set(e.id, c);
+        c = { el: knopf, lp, rk, aus, ausSt: 0, sig: "" }; truppenChips.set(e.id, c);
       }
       const name = E.einheiten[e.typ]?.name || e.typ;
-      const sig = [e.typ, Math.round(e.anteil * 100), e.getroffen, e.kampf, e.tot, e.rueckkehr, gewaehlt.has(e.id)].join("|");
+      const sig = [e.typ, Math.round(e.anteil * 100), e.getroffen, e.kampf, e.tot, e.rueckkehr, gewaehlt.has(e.id), e.ausruestung].join("|");
       if (c.sig !== sig) {
         c.sig = sig;
         c.el.className = "tr" + (e.typ === "jarl" ? " jarl" : "") + (e.tot ? " tot" : "") + (e.kampf ? " kampf" : "") + (e.getroffen ? " getroffen" : "") + (gewaehlt.has(e.id) ? " gewaehlt" : "");
         c.lp.style.width = Math.round(e.anteil * 100) + "%"; c.lp.style.background = lpFarbe(e.anteil);
         c.rk.textContent = e.tot ? e.rueckkehr + " s" : "";
-        c.el.title = name + (e.tot ? " – kehrt in " + e.rueckkehr + " s zurück" : " – " + Math.ceil(e.lp) + "/" + e.max + " LP" + (e.getroffen ? " – wird angegriffen" : e.kampf ? " – im Kampf" : ""));
+        // Ausrüstung aus der Schmiede: kleines Bronze-/Eisen-Abzeichen links oben (dasselbe Symbol wie in der Rohstoffleiste)
+        if (c.ausSt !== e.ausruestung) {
+          c.ausSt = e.ausruestung; const w = E.ausruestung?.stufen?.[e.ausruestung];
+          c.aus.textContent = w ? res(w.name.toLowerCase()).icon : ""; c.aus.hidden = !w; if (w) symboleErsetzen(c.aus);
+        }
+        const ausW = E.ausruestung?.stufen?.[e.ausruestung];
+        c.el.title = name + (ausW ? " (" + ausW.name + ")" : "") + (e.tot ? " – kehrt in " + e.rueckkehr + " s zurück" : " – " + Math.ceil(e.lp) + "/" + e.max + " LP" + (e.getroffen ? " – wird angegriffen" : e.kampf ? " – im Kampf" : ""));
         c.el.setAttribute("aria-label", c.el.title);
       }
       return c.el;

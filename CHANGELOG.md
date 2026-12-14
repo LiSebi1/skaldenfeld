@@ -4,6 +4,20 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.52 — 14.12.2026
+Truppenleiste zeigt die Ausrüstung: Bronze- oder Eisen-Abzeichen je Soldat.
+
+### Hinzugefügt
+- Truppenleiste: Hat eine Truppenart Ausrüstung aus der Schmiede, trägt jedes ihrer Kästchen links oben ein kleines Abzeichen – Bronzebarren bzw. Eisenbarren (dasselbe Symbol wie in der Rohstoffleiste). Der Tooltip nennt es mit, z. B. „Axtkrieger (Bronze) – 70/75 LP“.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 271 Tests grün (`node tests/lauf.js`), davon 1 neuer (ohne Schmiede keine Ausrüstung; Jarl Eisen, Axtkrieger Bronze, Bogenschützen nichts). Gegenprobe: rot.
+- Browser (Playwright), Mission 5 mit Jarl (Eisen), 2 Axtkriegern (Bronze), 1 Bogenschützen: Desktop, iPad quer, iPhone 13 – Abzeichen richtig zugeordnet, keins abgeschnitten (erst ragte es oben aus der Leiste – nachgebessert), Bogenschütze ohne Abzeichen; keine Seitenfehler.
+- Ohne Hilfs-Agenten umgesetzt.
+
 ## 0.7.51 — 14.12.2026
 Rückfrage, wenn der Weg nur durch fremdes Land führt: durchziehen, zuerst angreifen oder abbrechen.
 

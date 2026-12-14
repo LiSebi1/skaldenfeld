@@ -659,3 +659,11 @@ test("Gegner verteilen sich: 3 Frostkriecher greifen 3 verschiedene deiner Krieg
   gleich(ziele.size, 3, "alle 3 Frostkriecher haben zugeschlagen");
   gleich(new Set(ziele.values()).size, 3, "3 verschiedene Ziele (nicht alle auf einen): " + [...ziele.values()]);
 });
+
+test("Truppenleiste: Ausrüstung je Soldat (Bronze/Eisen aus der Schmiede, je Truppenart)", () => {
+  const z = start();
+  einheitErzeugen(z, E, "krieger", { x: jarl(z).x + 1, y: jarl(z).y }); einheitErzeugen(z, E, "bogenschuetze", { x: jarl(z).x + 2, y: jarl(z).y });
+  gleich(truppenUebersicht(z, E).map((e) => e.ausruestung), [0, 0, 0], "ohne Schmiede keine Ausrüstung");
+  z.armee.ausruestung = { jarl: 2, krieger: 1 };   // Jarl Eisen, Axtkrieger Bronze, Bogenschützen nichts
+  gleich(truppenUebersicht(z, E).map((e) => e.typ + ":" + e.ausruestung), ["jarl:2", "krieger:1", "bogenschuetze:0"]);
+});
