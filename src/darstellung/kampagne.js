@@ -1,7 +1,7 @@
 // Kampagnen-Oberfläche (Etappe 5): Kampagnenkarte, Einsatzbesprechung, Abschluss (Sieg/Niederlage).
 // Nur Darstellung – die Regeln stehen in ../logik/mission.js.
 
-import { alleMissionen, missionOffen, freigeschaltetFuer, faehigkeitenFrei } from "../logik/mission.js";
+import { alleMissionen, missionOffen, freigeschaltetFuer, faehigkeitenFrei, weltStand } from "../logik/mission.js";
 
 function el(tag, attr = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -65,9 +65,11 @@ export function zeigeKampagne(opts) {
   const { K, D, kamp } = opts;
   document.getElementById("kampagne")?.remove();
   const ms = alleMissionen(K);
-  const h = K.heerfahrten[0];
-  const naechste = ms.find((m) => missionOffen(K, kamp, m.id) && !kamp.missionen[m.id]) || ms[ms.length - 1];
-  let gewaehlt = naechste.id;
+  const stand = weltStand(K, kamp);
+  let gewaehlt = stand.aktuell || ms[0].id;
+  const heerfahrtVon = (m) => K.heerfahrten.find((x) => x.id === m.heerfahrt) || K.heerfahrten[0];
+  const aktVon = (m) => stand.akte.find((a) => a.heerfahrt === m.heerfahrt);
+  const h = heerfahrtVon(ms.find((m) => m.id === gewaehlt));
 
   const freiF = new Set(faehigkeitenFrei(K, kamp));
   // Konto: angemeldet → Stand auf allen Geräten gleich; sonst nur auf diesem Gerät
@@ -77,7 +79,7 @@ export function zeigeKampagne(opts) {
     : el("button", { type: "button", class: "k-konto", title: "Anmelden: auf jedem Gerät weiterspielen", onclick: () => ko.anmelden() }, "👤 Anmelden")) : null;
   const kopf = el("div", { class: "k-kopf" },
     el("img", { src: "icons/icon-192.png", alt: "", width: 56, height: 56 }),
-    el("div", {}, el("h1", {}, "Skaldenfeld"), el("div", { class: "k-unter" }, h.untertitel)), kontoKnopf, opts.tonKnopf || null);
+    el("div", { class: "k-titel" }, el("h1", {}, "Skaldenfeld"), el("div", { class: "k-unter" }, h.untertitel)), kontoKnopf, opts.tonKnopf || null);
   const clan = el("div", { class: "k-clan" },
     el("span", { class: "k-ruhm", title: "Clan-Ruhm: wächst mit dem Ruhm deiner Missionen und schaltet Fähigkeiten des Jarls frei" }, "⭐ Clan-Ruhm " + Math.round(kamp.clanRuhm || 0)),
     ...(K.faehigkeiten || []).map((f) => el("span", { class: "k-faehig" + (freiF.has(f.id) ? " frei" : ""), title: f.text },
@@ -89,17 +91,20 @@ export function zeigeKampagne(opts) {
     const offen = missionOffen(K, kamp, m.id), erg = kamp.missionen[m.id], lauf = opts.gespeichert?.(m.id);
     const status = !offen ? "🔒 Gesperrt" : lauf ? "⏵ Weiterspielen" : erg ? "✓ Geschafft" : "▶ Neu";
     return el("button", { type: "button", class: "k-mission" + (offen ? "" : " zu") + (erg ? " fertig" : "") + (m.id === gewaehlt ? " an" : ""), "data-id": m.id,
-      onclick: () => { if (!offen) return; gewaehlt = m.id; zeichne(); } },
+      onclick: () => { if (!offen) return; waehle(m.id); } },
       el("div", { class: "k-nr" }, String(m.nr)),
       el("div", { class: "k-mtitel" }, m.titel),
       el("div", { class: "k-sterne" }, offen ? sterneText(erg?.sterne || 0) : "🔒"),
       el("div", { class: "k-status" }, offen ? status : "Gesperrt"));
   }
   function zeichneDetails() {
-    const m = ms.find((x) => x.id === gewaehlt), lauf = opts.gespeichert?.(m.id);
+    const m = ms.find((x) => x.id === gewaehlt), lauf = opts.gespeichert?.(m.id), hm = heerfahrtVon(m), akt = aktVon(m);
     const neu = m.nr > 1 ? neueFreischaltungen(D, vorherFrei(K, m), freigeschaltetFuer(K, m.id)) : [];
     details.replaceChildren(...[
-      el("div", { class: "k-dkopf" }, el("span", { class: "k-nr gross" }, String(m.nr)), el("div", {}, el("h2", {}, m.titel), el("div", { class: "k-unter" }, h.name + " · Mission " + m.nr + " von " + ms.length))),
+      el("div", { class: "k-dkopf", onclick: () => details.classList.toggle("zu") },
+        el("span", { class: "k-nr gross" }, String(m.nr)),
+        el("div", { class: "k-dtitel" }, el("h2", {}, m.titel), el("div", { class: "k-unter" }, akt ? "Akt " + akt.nr + " · " + akt.name + " · Mission " + (hm.missionen.findIndex((x) => x.id === m.id) + 1) + " von " + hm.missionen.length : hm.name)),
+        el("span", { class: "k-auf", "aria-hidden": "true" }, "▴")),
       storyKurz(m.story.vorher),
       el("h3", {}, "Ziele"), zieleListe(m),
       neu.length ? el("h3", {}, "Neu in dieser Mission") : null,
@@ -111,17 +116,55 @@ export function zeigeKampagne(opts) {
         lauf ? el("button", { type: "button", class: "k-knopf sek", onclick: () => opts.onStart(m.id, true) }, "↻ Neu beginnen") : null),
     ].filter(Boolean));   // leere Einträge weglassen (replaceChildren schriebe sonst „null“)
   }
-  function zeichne() { pfad.replaceChildren(...ms.map(karteFuer)); zeichneDetails(); }
-  zeichne();
+  // Weltkarte: Stationen der offenen Akte, künftige Akte im Nebel. Fällt sie aus (alter Browser, Fehler),
+  // erscheint die bisherige Missionsreihe.
+  let welt = null;
+  function waehle(id) { gewaehlt = id; zeichneDetails(); welt?.waehle(id); if (!welt) pfad.replaceChildren(...ms.map(karteFuer)); }
+  zeichneDetails();
+  details.classList.toggle("zu", schmal());
 
+  const leinwand = el("canvas", { class: "k-welt", "aria-label": "Weltkarte der Kampagne – Missionen als Stationen" });
+  const knopf = (t, titel, fn) => el("button", { type: "button", class: "k-wk", title: titel, "aria-label": titel, onclick: fn }, t);
+  const weltKnoepfe = el("div", { class: "k-weltknoepfe" },
+    knopf("+", "Näher", () => welt?.zoom(1.5)), knopf("−", "Weiter weg", () => welt?.zoom(1 / 1.5)),
+    knopf("🌍", "Ganze Welt – alle Akte", () => welt?.ganzeWelt()), knopf("📍", "Zur gewählten Mission", () => welt?.zoomZu(gewaehlt)));
   const fuss = el("div", { class: "k-fuss" },
     el("button", { type: "button", class: "k-link", onclick: () => opts.onFrei() }, "🗺 Freies Spiel (Espenhain-Tal, alles offen)"),
     el("span", { class: "k-version" }, opts.version ? "v" + opts.version : ""));
-  const box = el("div", { id: "kampagne", class: "kampagne" },
-    el("div", { class: "k-inhalt" }, kopf, clan, el("h2", { class: "k-heerfahrt" }, "⚔️ " + h.name), pfad, details, fuss));
+  details.append(fuss);
+  const oben = el("div", { class: "k-oben" }, kopf, clan);
+  const box = el("div", { id: "kampagne", class: "kampagne welt" }, leinwand, oben, weltKnoepfe, details);
   document.body.appendChild(box);
+  import("./weltkarte.js").then(({ Weltkarte }) => {
+    if (!box.isConnected) return;
+    welt = new Weltkarte(leinwand, K.welt, { onWahl: (id) => { if (missionOffen(K, kamp, id)) waehle(id); } });
+    welt.setzeStand(stand, gewaehlt);
+    // Ränder, die Kopfzeile/Missionsfenster/Knöpfe verdecken – die Karte zentriert und passt nur im freien Teil ein
+    const randNeu = () => {
+      if (!box.isConnected) { removeEventListener("resize", randNeu); return; }
+      const B = box.getBoundingClientRect(), o = (clan.isConnected ? clan : oben).getBoundingClientRect(), d = details.getBoundingClientRect(), k = weltKnoepfe.getBoundingClientRect();
+      welt.setzeRand(schmal()
+        ? { oben: o.bottom - B.top + 6, rechts: B.right - k.left + 4, unten: B.bottom - d.top + 6 }
+        : { oben: o.bottom - B.top + 6, rechts: B.right - d.left + 8, links: k.right - B.left + 6 });
+    };
+    randNeu();
+    addEventListener("resize", randNeu);
+    new MutationObserver(randNeu).observe(details, { attributes: true, attributeFilter: ["class"] });
+    // Start: der Akt der gewählten Mission ganz im Bild (die Welt dahinter lässt sich herauszoomen)
+    const akt = stand.stationen.find((s) => s.id === gewaehlt)?.akt;
+    welt.zeigeStationen(stand.stationen.filter((s) => s.akt === akt).map((s) => s.id), false);
+    box.weltkarte = welt;   // für Tests
+  }).catch((e) => {
+    console.warn("Weltkarte nicht verfügbar – Missionsreihe", e);
+    box.classList.remove("welt"); leinwand.remove(); weltKnoepfe.remove();
+    oben.after(el("h2", { class: "k-heerfahrt" }, "⚔️ " + h.name), pfad);
+    pfad.replaceChildren(...ms.map(karteFuer));
+  });
+  // Seite verlassen (Mission startet): Karte aufräumen
+  new MutationObserver((_, mo) => { if (!box.isConnected) { welt?.zerstoeren(); mo.disconnect(); } }).observe(document.body, { childList: true });
   return box;
 }
+const schmal = () => typeof matchMedia === "function" && matchMedia("(max-width: 699px)").matches;
 // Freigeschaltet VOR einer Mission = was in der vorigen galt, plus deren Belohnung (Mission 1: nichts)
 export function vorherFrei(K, m) {
   const ms = alleMissionen(K), i = ms.findIndex((x) => x.id === m.id);

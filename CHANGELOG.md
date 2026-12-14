@@ -4,6 +4,27 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.57 — 14.12.2026
+Die Kampagne ist jetzt eine große Weltkarte: Deine Missionen sind Stationen auf einer Reise durch den Norden. Zoomst du heraus, siehst du alle 5 Akte der Saga.
+
+### Hinzugefügt
+- Weltkarte statt Missionsreihe: eine gezeichnete Isometrie-Welt im Stil des Spiels (Wald, Fels, Schnee, Glut, Fjorde, Gebirge, Meer und ferne Inseln). Ziehen und Zoomen mit Maus, Mausrad oder zwei Fingern, dazu Knöpfe für + / − / 🌍 ganze Welt / 📍 zur gewählten Mission.
+- Missionen als Schilde mit Nummer und Sternen, verbunden durch einen gestrichelten Weg. Geschafft = goldener Rand mit ✓, die aktuelle Mission leuchtet, gesperrte zeigen ein 🔒. Ein Tipp auf eine Station zeigt ihre Einsatzbesprechung.
+- 5 Akte: 1 Heerfahrt Espenhain, 2 Hrafnkels Rache, 3 Die Grauklamm, 4 Der Ewige Winter, 5 Muspels Herz. Künftige Akte liegen im Nebel, nur ihr Name ist sichtbar. Ein Weg führt aus Akt 1 in den Nebel weiter.
+- Beim Öffnen zeigt die Karte den ganzen aktuellen Akt. Sie zentriert nur im freien Teil, also nie unter dem Missionsfenster, der Kopfzeile oder den Knöpfen.
+- Missionsfenster: am Desktop und iPad rechts neben der Karte, am Handy unten und einklappbar (Titel und Start-Knopf bleiben immer sichtbar).
+- Fällt die Karte aus (z. B. in einem alten Browser), erscheint wie bisher die Missionsreihe.
+- Gebirge nach deiner Rückmeldung neu gezeichnet: weiche Flanken im Stil der Spielfelsen, steiniger Boden ohne Bäume darin, gestaffelte Ketten mit Bodenschatten.
+
+### Bugs
+- Keine gemeldet. Selbst gefunden und behoben: Ortsnamen lagen zufällig verteilt („Frostpass“ stand am Gluttal); sie haben jetzt eine feste Lage.
+
+### Getestet
+- Alle 285 Tests grün (`node tests/lauf.js`), davon 4 neue zur Weltkarte: jede Mission hat eine Station in ihrem Akt; neuer Spieler (Akt 1 offen, Akte 2–5 im Nebel); Stand nach 3 Missionen; ein neuer Akt öffnet sich erst, wenn der vorige geschafft ist. Gegenprobe mit leerer Logik: rot.
+- Browser (Playwright) auf Desktop, iPad quer, iPhone 13 und iPhone SE: alle Stationen frei sichtbar; ein Tipp auf eine gesperrte Station ändert nichts, auf eine offene wählt er sie; ganze Welt mit allen 5 Akten; Mission starten führt in die Mission; keine Seitenfehler. Rückfall ohne Weltkarte geprüft.
+- Pinch-Zoom nur in Chromium geprüft (in WebKit lässt er sich nicht automatisch testen). Auf echten Geräten noch nicht ausprobiert.
+- Grafik der Weltkarte von einem Hilfs-Agenten (Sonnet). Von mir geprüft und um den freien Ausschnitt und die festen Ortsnamen ergänzt.
+
 ## 0.7.56 — 14.12.2026
 Heerfahrt 2, erste Grundlage: der Frost erobert Gebiete. Deine Gebäude dort frieren ein und tauen auf, wenn du das Gebiet zurückholst.
 

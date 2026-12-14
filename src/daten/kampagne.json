@@ -390,5 +390,150 @@
         }
       ]
     }
-  ]
+  ],
+  "welt": {
+    "_hinweis": "Weltkarte der Kampagne (Kampagnenseite): isometrisches Kachelgitter breite×hoehe. akte = die 5 Akte der Saga (heerfahrt = Id in heerfahrten; fehlt sie oder ist ihre erste Mission gesperrt, liegt der Akt im Nebel – Name sichtbar, Missionen nicht). biom = Landschaft (wald, fjord, klamm, eis, glut); mitte/radius = Lage auf der Karte; orte = Landschaftsnamen mit Lage {name, x, y} (erst sichtbar, wenn der Akt offen ist; Missionsorte tragen die Stationen selbst). stationen = Lage jeder Mission (Kachel) und ihr örtliches Gepräge.",
+    "breite": 180,
+    "hoehe": 180,
+    "akte": [
+      {
+        "id": "akt1",
+        "nr": 1,
+        "name": "Heerfahrt Espenhain",
+        "untertitel": "Glut unter dem Frost – Erster Teil",
+        "heerfahrt": "espenhain",
+        "biom": "wald",
+        "mitte": {
+          "x": 111,
+          "y": 143
+        },
+        "radius": 24,
+        "orte": []
+      },
+      {
+        "id": "akt2",
+        "nr": 2,
+        "name": "Hrafnkels Rache",
+        "untertitel": "Glut unter dem Frost – Zweiter Teil",
+        "heerfahrt": "hrafnkels_rache",
+        "biom": "fjord",
+        "mitte": {
+          "x": 127.5,
+          "y": 77.5
+        },
+        "radius": 24,
+        "orte": [
+          {
+            "name": "Nebelfjord",
+            "x": 122,
+            "y": 90
+          },
+          {
+            "name": "Eisküste",
+            "x": 138,
+            "y": 70
+          },
+          {
+            "name": "Schwarzer Horst",
+            "x": 118,
+            "y": 68
+          }
+        ]
+      },
+      {
+        "id": "akt3",
+        "nr": 3,
+        "name": "Die Grauklamm",
+        "untertitel": "Glut unter dem Frost – Dritter Teil",
+        "biom": "klamm",
+        "mitte": {
+          "x": 57.5,
+          "y": 102.5
+        },
+        "radius": 22,
+        "orte": [
+          {
+            "name": "Grauklamm",
+            "x": 55,
+            "y": 106
+          },
+          {
+            "name": "Runenwacht",
+            "x": 64,
+            "y": 96
+          }
+        ]
+      },
+      {
+        "id": "akt4",
+        "nr": 4,
+        "name": "Der Ewige Winter",
+        "untertitel": "Glut unter dem Frost – Vierter Teil",
+        "biom": "eis",
+        "mitte": {
+          "x": 76,
+          "y": 36
+        },
+        "radius": 22,
+        "orte": [
+          {
+            "name": "Frostthron",
+            "x": 72,
+            "y": 31
+          },
+          {
+            "name": "Gletschermeer",
+            "x": 85,
+            "y": 42
+          }
+        ]
+      },
+      {
+        "id": "akt5",
+        "nr": 5,
+        "name": "Muspels Herz",
+        "untertitel": "Glut unter dem Frost – Finale",
+        "biom": "glut",
+        "mitte": {
+          "x": 21,
+          "y": 41
+        },
+        "radius": 18,
+        "orte": [
+          {
+            "name": "Urglut",
+            "x": 21,
+            "y": 44
+          }
+        ]
+      }
+    ],
+    "stationen": {
+      "m1_ankunft": {
+        "x": 112.5,
+        "y": 162.5,
+        "gepraege": "wald"
+      },
+      "m2_kupferhang": {
+        "x": 124,
+        "y": 146,
+        "gepraege": "fels"
+      },
+      "m3_rabenfels": {
+        "x": 103.5,
+        "y": 148.5,
+        "gepraege": "fels"
+      },
+      "m4_frostpass": {
+        "x": 115,
+        "y": 130,
+        "gepraege": "schnee"
+      },
+      "m5_gluttal": {
+        "x": 99,
+        "y": 129,
+        "gepraege": "glut"
+      }
+    }
+  }
 }

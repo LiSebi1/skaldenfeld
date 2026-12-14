@@ -48,6 +48,26 @@ export function kampagneLaden(text) {
   try { const k = JSON.parse(text); return k && k.version === KAMPAGNE_VERSION ? { missionen: {}, clanRuhm: 0, ...k } : neueKampagne(); } catch { return neueKampagne(); }
 }
 // Offen = erste Mission oder die vorherige ist geschafft
+// Weltkarte der Kampagne (K.welt): Stand je Akt und Station. Ein Akt ist offen, wenn er eine Heerfahrt mit Missionen hat
+// und deren erste Mission offen ist – sonst liegt er im Nebel (Name sichtbar, keine Stationen). aktuell = die erste offene,
+// noch nicht geschaffte Mission (alles geschafft: die letzte).
+export function weltStand(K, kamp) {
+  const W = K.welt || { akte: [], stationen: {} }, ms = alleMissionen(K), erg = kamp?.missionen || {};
+  const aktuell = (ms.find((m) => missionOffen(K, kamp, m.id) && !erg[m.id]) || ms[ms.length - 1])?.id || null;
+  const akte = W.akte.map((a) => {
+    const mm = ms.filter((m) => a.heerfahrt && m.heerfahrt === a.heerfahrt);
+    const offen = mm.length > 0 && missionOffen(K, kamp, mm[0].id);
+    return { ...a, zustand: offen ? "offen" : "nebel", fertig: mm.filter((m) => erg[m.id]).length, gesamt: mm.length };
+  });
+  const stationen = [];
+  for (const m of ms) {
+    const a = akte.find((x) => x.heerfahrt === m.heerfahrt), s = W.stationen[m.id];
+    if (!a || a.zustand !== "offen" || !s) continue;
+    const z = erg[m.id] ? "fertig" : missionOffen(K, kamp, m.id) ? "offen" : "gesperrt";
+    stationen.push({ id: m.id, nr: m.nr, titel: m.titel, akt: a.id, x: s.x, y: s.y, gepraege: s.gepraege || a.biom, zustand: z, sterne: erg[m.id]?.sterne || 0, aktuell: m.id === aktuell });
+  }
+  return { akte, stationen, aktuell };
+}
 export function missionOffen(K, kamp, id) {
   const liste = alleMissionen(K), i = liste.findIndex((m) => m.id === id);
   return i === 0 || (i > 0 && !!kamp.missionen[liste[i - 1].id]);

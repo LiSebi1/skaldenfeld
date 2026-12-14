@@ -277,6 +277,19 @@
   .k-fuss{display:flex;justify-content:space-between;align-items:center;margin-top:16px}
   .k-link{padding:8px 0;font:700 13px 'Nunito',sans-serif;color:var(--frost);background:none;border:none;cursor:pointer}
   .k-version{font-size:11px;color:var(--text-dim)}
+  /* Kampagne als Weltkarte: Karte füllt alles, oben Titel/Ruhm, links Karten-Knöpfe, rechts (Handy: unten) die Mission */
+  .kampagne.welt{overflow:hidden;padding:0;background:#16324a}
+  .k-welt{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  .kampagne.welt .k-oben{position:absolute;top:0;left:0;right:0;z-index:2;padding:calc(12px + var(--sat)) calc(14px + var(--sar)) 22px calc(14px + var(--sal));
+    background:linear-gradient(180deg,rgba(8,12,17,.82),rgba(8,12,17,.5) 62%,rgba(8,12,17,0));pointer-events:none}
+  .kampagne.welt .k-oben .k-konto,.kampagne.welt .k-oben .k-clan>*{pointer-events:auto}
+  .kampagne.welt .k-clan{margin:8px 0 0} .kampagne.welt .k-kopf h1{font-size:34px}
+  .k-weltknoepfe{position:absolute;z-index:2;display:flex;flex-direction:column;gap:8px;left:calc(14px + var(--sal));bottom:calc(16px + var(--sab))}
+  .k-wk{width:46px;height:46px;padding:0;font:800 22px/1 'Nunito',sans-serif;color:var(--gold);cursor:pointer;background:linear-gradient(180deg,#2b3a42,#1a1512);
+    border:2px solid var(--panel-edge);border-radius:12px;box-shadow:0 4px 10px rgba(0,0,0,.45)}
+  .kampagne.welt .k-details{position:absolute;z-index:3;margin:0;top:calc(132px + var(--sat));right:calc(14px + var(--sar));bottom:calc(14px + var(--sab));
+    width:min(420px,42vw);overflow:auto;overscroll-behavior:contain}
+  .k-auf{display:none} .kampagne.welt .k-fuss{margin-top:12px;gap:10px;flex-wrap:wrap}
   .durchzug h2{margin:0 0 8px;font:700 24px "Grenze Gotisch",serif;color:var(--gold)} .durchzug p{margin:6px 0} .durchzug .dim{color:var(--text-dim);font-size:14px}
   .durchzug-liste{margin:6px 0 4px;padding-left:20px} .durchzug-liste li{margin:3px 0} .durchzug-liste b{color:var(--text)}
   .k-overlay{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(5,8,12,.65)}
@@ -311,6 +324,18 @@
     .k-knoepfe{position:sticky;bottom:0;margin:12px -14px 0;padding:10px 14px calc(10px + var(--sab));background:linear-gradient(180deg,rgba(26,21,18,0),#1a1512 30%);z-index:2}
     .k-knoepfe .k-knopf{flex:1}
     .k-fuss{margin:10px 0 calc(12px + var(--sab))}
+    .kampagne.welt .k-oben{padding:calc(8px + var(--sat)) calc(10px + var(--sar)) 16px calc(10px + var(--sal))}
+    .kampagne.welt .k-kopf h1{font-size:26px} .kampagne.welt .k-clan{margin:6px -10px 0;padding:0 10px 2px}
+    .kampagne.welt .k-details{left:calc(6px + var(--sal));right:calc(6px + var(--sar));top:auto;bottom:0;width:auto;max-height:60dvh;
+      padding:10px 14px 0;border-radius:16px 16px 0 0;border-bottom:none}
+    .kampagne.welt .k-details.zu>:not(.k-dkopf):not(.k-knoepfe){display:none}
+    .kampagne.welt .k-dkopf{cursor:pointer} .kampagne.welt .k-dtitel{min-width:0;flex:1}
+    .kampagne.welt .k-dkopf h2{font-size:22px}
+    .kampagne.welt .k-auf{display:block;flex:none;color:var(--gold);font-size:20px;transition:transform .2s}
+    .kampagne.welt .k-details:not(.zu) .k-auf{transform:rotate(180deg)}
+    .kampagne.welt .k-details.zu .k-knoepfe{margin-top:8px}
+    .k-weltknoepfe{left:auto;bottom:auto;right:calc(8px + var(--sar));top:calc(112px + var(--sat));gap:6px}
+    .k-wk{width:40px;height:40px;font-size:19px;border-radius:10px}
   }
 
   /* Zoom-Knöpfe */
