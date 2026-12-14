@@ -65,7 +65,10 @@ test("Alle Frost-Ereignisse tragen opfer \"spieler\" oder \"raben\"", () => {
 
 test("Überfall auf den Rabenclan: sein Vorrat sinkt, deiner bleibt", () => {
   const pl = (opfer) => r.log.filter((e) => e.art === "gepluendert" && e.opfer === opfer && e.menge > 0);
-  wahr(pl("raben").length >= 2 && pl("spieler").length >= 2, "geplündert: Rabenclan " + pl("raben").length + ", du " + pl("spieler").length);
+  // Überfälle auf dich enden geplündert ODER abgewehrt: Seit sich Frostkriecher auf verschiedene Gegner verteilen
+  // (v0.7.49), halten deine Siedler (Aufgebot) kleine Überfälle oft ganz auf – dann wird dein Lager gar nicht geplündert
+  const abgewehrtDu = r.log.filter((e) => e.art === "ueberfallAbgewehrt" && e.opfer === "spieler").length;
+  wahr(pl("raben").length >= 2 && pl("spieler").length + abgewehrtDu >= 2, "geplündert: Rabenclan " + pl("raben").length + ", du " + pl("spieler").length + " (abgewehrt " + abgewehrtDu + ")");
   // genau in dem Takt, in dem der Rabenclan geplündert wird: sein Lager sinkt, deins bleibt gleich
   for (const e of pl("raben")) {
     wahr(e.nach.raben < e.vor.raben, "Raben-Lager sank nicht beim Plündern (" + e.vor.raben + " -> " + e.nach.raben + ")");

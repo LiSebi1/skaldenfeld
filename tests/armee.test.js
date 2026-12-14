@@ -643,3 +643,19 @@ test("Truppenleiste: Jarl zuerst, dann Axtkrieger, dann Bogenschützen (feste Re
   gleich(l[0].typ, "jarl"); wahr(l[0].tot, "tot"); gleich(l[0].rueckkehr, 24);
   gleich(l.length, 4);
 });
+
+test("Gegner verteilen sich: 3 Frostkriecher greifen 3 verschiedene deiner Krieger an, nicht alle denselben", () => {
+  const z = start(), j = jarl(z);
+  z.armee.einheiten = z.armee.einheiten.filter((u) => u.seite === "spieler");   // nur diese Szene
+  const ort = mitte("espenwald");
+  const k = [0, 1, 2].map((i) => einheitErzeugen(z, E, "krieger", { x: ort.x + 1 + i * 0.6, y: ort.y + 0.4 * i }));
+  for (const u of k) u.lp = 500;   // halten durch, damit die Zielwahl lange genug sichtbar ist
+  j.x = ort.x - 8; j.y = ort.y - 8;
+  const f = [0, 1, 2].map((i) => einheitErzeugen(z, E, "frostkriecher", { x: ort.x - 0.2, y: ort.y + 0.1 * i }, { ziel: { art: "gebiet", gid: "espenwald" } }));
+  const ids = new Set(f.map((u) => u.id)), ziele = new Map();
+  for (let t = 0; t < 4; t += 0.1) {
+    for (const e of armeeTakt(K, z, D, E, T, 0.1)) if (e.art === "treffer" && ids.has(e.vonId)) ziele.set(e.vonId, e.zielId);
+  }
+  gleich(ziele.size, 3, "alle 3 Frostkriecher haben zugeschlagen");
+  gleich(new Set(ziele.values()).size, 3, "3 verschiedene Ziele (nicht alle auf einen): " + [...ziele.values()]);
+});

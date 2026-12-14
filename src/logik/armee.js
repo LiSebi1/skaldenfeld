@@ -335,6 +335,7 @@ function laufeZu(karte, themen, z, u, ziel, s, tempo, marsch = false) {
 // ---------- Flucht des gegnerischen Jarls ----------
 // Einheitstypen, die bei 0 LP fliehen statt zu sterben (Story: „Hrafnkel entkommt in die Berge“)
 const FLIEHT = new Set(["gegner_jarl"]);
+const ZIEL_VERTEILEN = 2, ZIEL_HAFTEN = 0.8;   // Zielwahl der Gegner: Felder Aufschlag je Mitangreifer / Bonus fürs bisherige Ziel
 const FLUCHT_MAX_S = 12, FLUCHT_TEMPO = 1.3;
 function fluchtBeginn(karte, themen, z, E, u, ev) {
   const a = z.armee, ok = begehbarFn(karte, themen, z);
@@ -421,6 +422,10 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
   for (const u of a.einheiten) if (u.wache && u.heim) { const m = lagerSumme.get(u.heim) || { x: 0, y: 0, n: 0 }; m.x += u.wache.x; m.y += u.wache.y; m.n++; lagerSumme.set(u.heim, m); }
   const lagerMitte = (u) => { const m = lagerSumme.get(u.heim); return m ? { x: m.x / m.n, y: m.y / m.n } : u.wache; };
   const feindeVon = (u) => a.einheiten.filter((v) => fraktion(v) !== fraktion(u) && v.lp > 0 && !v.flucht);
+  // Gegner verteilen sich (Wunsch 14.12.2026): Wer schon von N Einheiten derselben Fraktion angegriffen wird, zählt für
+  // die nächste um N × ZIEL_VERTEILEN Felder weiter weg – so gehen nicht alle Monster auf einen deiner Soldaten.
+  // ZIEL_HAFTEN: das bisherige Ziel wird leicht bevorzugt (kein Hin- und Herspringen). Gilt nicht für deine Einheiten.
+  const belegt = new Map(), belegtVon = (u, v) => belegt.get(fraktion(u) + ":" + v.id) || 0;
   for (const u of a.einheiten) {
     if (u.lp <= 0) continue;
     if (u.flucht) { fluchtSchritt(karte, themen, z, E, u, s); continue; }   // Jarl Hrafnkel: nur noch weglaufen
@@ -442,7 +447,9 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
       const erlaubt = grenzRegelGilt(u) ? erlaubteGebiete(karte, z, u, u.ziel?.gid ? (gebietNachId(karte, u.ziel.gid)?.index ?? -1) : -1) : null;
       // Deine Einheiten heben sich den gegnerischen Jarl (den Stärksten) für zuletzt auf: solange ein anderer
       // Gegner in Frage kommt, wird der genommen
-      const rang = (v, dd) => dd + (u.seite === "spieler" && v.typ === "gegner_jarl" ? 1e4 : 0);
+      const verteilen = u.seite !== "spieler" && !d.stationaer;
+      const rang = (v, dd) => dd + (u.seite === "spieler" && v.typ === "gegner_jarl" ? 1e4 : 0)
+        + (verteilen ? ZIEL_VERTEILEN * belegtVon(u, v) - (u.letztesZiel === v.id ? ZIEL_HAFTEN : 0) : 0);
       for (const v of feindeVon(u)) {
         const dd = dist(u, v);
         // Wächter verteidigen ihr Lager GEMEINSAM: jeder Eindringling im Lagerbereich (Leine) wird angegriffen,
@@ -487,6 +494,7 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
         for (const v of verteidiger(z, u.ziel.gid)) { const r = rang(v, dist(u, v)); if (r < bd2) { bd2 = r; feind = v; } }
       }
     }
+    if (feind && u.seite !== "spieler") { const k = fraktion(u) + ":" + feind.id; belegt.set(k, (belegt.get(k) || 0) + 1); u.letztesZiel = feind.id; }
     if ((feind || u.ziel) && u.streif) u.streif.ziel = null;
     if (feind) {
       u.imKampf = a.zeit;

@@ -4,6 +4,22 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.49 — 14.12.2026
+Gegner verteilen sich auf deine Einheiten; ruhiger Streifen hinter der Statusleiste am Tablet.
+
+### Hinzugefügt
+- Zielwahl der Gegner (Monster, Frost, Rabenclan): Wer schon angegriffen wird, zählt für den nächsten Angreifer derselben Seite als weiter weg (+2 Felder je Mitangreifer) – so nimmt sich jedes Monster einen eigenen Gegner, statt dass alle auf einen deiner Soldaten gehen. Das bisherige Ziel wird leicht bevorzugt (kein Hin- und Herspringen). Deine eigenen Einheiten wählen wie bisher.
+- Tablet/Handy als App: Hinter der Statusleiste (Uhrzeit, Akku) liegt ein dunkler Streifen. iPadOS zeichnet dort den Inhalt weich – statt verschwommener Karte steht dort jetzt ein ruhiger Hintergrund. Ohne Statusleiste (Browser, PC) unsichtbar.
+
+### Bugs
+- Alle Monster eines Lagers bzw. Überfalls stürzten sich auf denselben Soldaten – behoben.
+
+### Getestet
+- Alle 267 Tests grün (`node tests/lauf.js`), davon 1 neuer (3 Frostkriecher → 3 verschiedene Krieger; mit alter Zielwahl gingen 2 auf denselben: rot).
+- Folge der Verteilung: Kleine Frost-Überfälle (2 Frostkriecher) werden vom Aufgebot deiner Siedler jetzt meist ganz abgewehrt (Simulation Espenhain, 10 min: 6 von 6 statt 2 von 3). Ein Frost-Test erwartete „mindestens 2-mal geplündert“ – angepasst auf „mindestens 2 Überfälle auf dich (geplündert oder abgewehrt)“; alle anderen Frost-Prüfungen unverändert und grün.
+- Browser (Playwright): Statusleisten-Streifen bei nachgestellter Statusleiste (24 px) auf iPad quer und iPhone 13 – Titel und Leiste beginnen darunter, keine Überlappung; ohne Statusleiste unsichtbar (Desktop); keine Seitenfehler. Den echten iPadOS-Weichzeichner konnte ich nicht nachstellen.
+- Ohne Hilfs-Agenten umgesetzt.
+
 ## 0.7.48 — 14.12.2026
 Sobald eine Mine fördert, stehen ihre Erze sofort oben in der Leiste.
 

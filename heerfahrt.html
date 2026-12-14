@@ -45,6 +45,10 @@
     touch-action:none;cursor:grab;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
   #karte:active{cursor:grabbing}
 
+  /* Streifen hinter der Statusleiste (iPad/iPhone als App): iPadOS legt dort einen Weichzeichner über den Inhalt – statt
+     verschwommener Karte steht dort ein ruhiger, dunkler Streifen. Ohne Statusleiste (--sat = 0) unsichtbar. */
+  .statusband{position:fixed;z-index:9;left:0;right:0;top:0;height:var(--sat);pointer-events:none;
+    background:linear-gradient(180deg,#100d0b 0%,#100d0b 70%,rgba(16,13,11,.85) 100%);box-shadow:0 2px 8px rgba(0,0,0,.35)}
   .kopfzeile{position:fixed;z-index:10;top:calc(10px + var(--sat));left:calc(10px + var(--sal));
     right:calc(10px + var(--sar));display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;pointer-events:none}
   .kopfzeile > *{pointer-events:auto}
@@ -456,6 +460,7 @@
 <canvas id="karte"></canvas>
 <div class="schnee" aria-hidden="true"></div>
 
+<div class="statusband" aria-hidden="true"></div>
 <div class="kopfzeile">
   <div class="titel">
     <div class="ic">⚔️</div>
