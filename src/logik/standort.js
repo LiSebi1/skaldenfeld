@@ -10,7 +10,9 @@ import { BODEN, gebietNachId } from "./gebietskarte.js";
 
 const ERZE = ["kupfererz", "zinnerz", "eisenerz", "gluterz"];
 const STEINIG = new Set(["steinbruch", "erzberg"]);   // Gebietsthemen mit Geröllboden: dort taugt nur Gras als Acker
-const BROCKEN_R = 5;                                    // so weit zählen Brocken für Steinbruch/Mine (Felder)
+// Brocken für Steinbruch/Mine: bis BROCKEN_VOLL Felder zählen sie voll, danach abnehmend bis BROCKEN_R (14.12.2026:
+// großzügiger – vorher voll nur bei 1 Feld, Schluss bei 5; Felsen 3–4 Felder neben dem Platz zählten kaum)
+const BROCKEN_VOLL = 2, BROCKEN_R = 6;
 
 function umkreis(karte, p, r, fn) {
   let n = 0;
@@ -44,13 +46,13 @@ export function eignung(karte, gid, nr, typ) {
       const ids = typ === "mine" ? ERZE : ["stein"], wort = typ === "mine" ? "Erz" : "Stein";
       const liste = brocken(ids);
       if (!liste.length && !(g.vorkommen || []).some((v) => ids.includes(v.rohstoff))) return { wert: 0, grund: "Kein " + wort + " in diesem Gebiet" };
-      // Jeder Brocken im Umkreis zählt, nahe mehr als ferne (1 Feld = voll, 5 Felder = nichts):
-      // etwa 3 nahe Brocken (oder 5–6 in mittlerer Entfernung) → +20 %, etwa 2 nahe → +10 %
+      // Jeder Brocken im Umkreis zählt, nahe mehr als ferne (bis 2 Felder = voll, 6 Felder = nichts):
+      // etwa 2 nahe Brocken (oder 4 in 3–4 Feldern) → +20 %, etwa 1–2 in mittlerer Entfernung → +10 %
       let summe = 0, n = 0, naechster = Infinity;
       for (const b of liste) {
         const d = Math.hypot(b.x - p.x, b.y - p.y);
         naechster = Math.min(naechster, d);
-        if (d <= BROCKEN_R) { n++; summe += Math.max(0, 1 - (d - 1) / (BROCKEN_R - 1)); }
+        if (d <= BROCKEN_R) { n++; summe += d <= BROCKEN_VOLL ? 1 : Math.max(0, 1 - (d - BROCKEN_VOLL) / (BROCKEN_R - BROCKEN_VOLL)); }
       }
       const grund = n ? n + " " + wort + "brocken in der Nähe" + (Number.isFinite(naechster) ? " (nächster " + Math.max(1, Math.round(naechster)) + " Felder)" : "")
         : wort + (Number.isFinite(naechster) ? " " + Math.round(naechster) + " Felder entfernt" : " zu weit weg");
@@ -96,6 +98,16 @@ export function besterPlatz(karte, z, gid, typ) {
     if (e && (!best || besser(e, best))) best = { nr, ...e };
   });
   return best;
+}
+
+// Wie viele ANDERE freie Bauplätze des Gebiets wären für den Typ mindestens genauso gut? (Wunsch 14.12.2026)
+// Wenig Alternativen = seltener Platz für dieses Gebäude (z. B. Stein nur an 2 Plätzen, Holz im Wald überall) →
+// im Bau-Menü bei gleichem Bonus zuerst. Ortsunabhängige Gebäude: Infinity.
+export function alternativen(karte, z, gid, nr, typ) {
+  const hier = eignung(karte, gid, nr, typ);
+  if (!hier) return Infinity;
+  const b = standortBonus(hier.wert);
+  return (z.bebaut[gid] || []).reduce((n, belegt, i) => n + (i !== nr && !belegt && bonusFuer(karte, gid, i, typ) >= b - 1e-9 ? 1 : 0), 0);
 }
 
 // Tipp für das Bau-Menü: Passt dieser Platz – oder gibt es einen deutlich besseren?
@@ -155,10 +167,11 @@ export function platzKurzinfo(karte, z, D, gid, nr) {
 
 // Reihenfolge im Bau-Menü (stabil – sie ändert sich NICHT, wenn ein Gebäude bezahlbar wird, sonst springen
 // die Karten beim Live-Aktualisieren nach oben): (1) Gebäude, die hier passen (baubar oder nur zu teuer),
-// davon die mit dem besten Standort-Bonus zuerst; (2) unpassende (falsches Gebiet, schon vorhanden …);
+// davon die mit dem besten Standort-Bonus zuerst – bei gleichem Bonus das, wofür es im Gebiet die wenigsten
+// gleich guten anderen Plätze gibt (alt(o), siehe alternativen()); (2) unpassende (falsches Gebiet, schon vorhanden …);
 // sonst die Grundreihenfolge. opts: bauOptionen-Einträge; bonus(o) → Standort-Bonus (nur für passende gefragt).
-export function bauMenueReihenfolge(opts, bonus) {
+export function bauMenueReihenfolge(opts, bonus, alt = () => 0) {
   const passt = (o) => !!(o.ok || (o.fehlt && Object.keys(o.fehlt).length));
-  return opts.map((o, i) => ({ o, g: passt(o) ? 0 : 1, b: passt(o) ? bonus(o) : 0, i }))
-    .sort((a, c) => a.g - c.g || c.b - a.b || a.i - c.i).map((e) => e.o);
+  return opts.map((o, i) => { const p = passt(o), b = p ? bonus(o) : 0; return { o, g: p ? 0 : 1, b, a: p && b > 0.05 ? alt(o) : 0, i }; })
+    .sort((a, c) => a.g - c.g || c.b - a.b || a.a - c.a || a.i - c.i).map((e) => e.o);
 }

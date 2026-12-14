@@ -4,6 +4,22 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.44 — 14.12.2026
+Bau-Menü erkennt Stein-Plätze besser: Felsen neben dem Bauplatz zählen richtig, und seltene Plätze kommen zuerst.
+
+### Hinzugefügt
+- Steinbruch/Mine: Brocken zählen bis 2 Felder Abstand voll und erst bis 6 Felder abnehmend (vorher voll nur bei 1 Feld, Schluss bei 5) – Felsen, die sichtbar neben dem Bauplatz liegen, bringen jetzt den Standort-Bonus.
+- Bau-Menü: Bei gleichem Bonus kommt zuerst, was im Gebiet nur an wenigen Plätzen so gut geht (z. B. Stein nur an 2 Plätzen, Holz im Wald überall) – so landet der Steinbruch dort, wo die Felsen sind.
+
+### Bugs
+- Mission 5, Aschenwald Bauplatz 2: 4 Steinbrocken 3,6–5 Felder daneben, trotzdem kein Bonus für den Steinbruch und Holzfällerhütte zuerst im Menü – jetzt Steinbruch +20 % und ganz oben.
+
+### Getestet
+- Alle 259 Tests grün (`node tests/lauf.js`), davon 2 neue (Aschenwald Platz 2: Steinbruch +20 %, seltener als Holz, im Bau-Menü zuerst; Sortierung „gleicher Bonus → seltener zuerst, Bonus geht vor“). Gegenprobe mit altem Code: rot.
+- Auswirkung auf allen Karten nachgerechnet: einige Plätze mehr mit Stein-/Erz-Bonus (z. B. Espenhain Steinbruch vorher 5/1/9 → nachher 2/1/12 Plätze mit 0/+10/+20 %), weiterhin Plätze ohne Bonus.
+- Browser (Playwright), Mission 5, Aschenwald Bauplatz 2: Desktop, iPad quer, iPhone 13 – Reihenfolge Steinbruch (+20 %), Jagdhütte, Holzfällerhütte, Getreidefarm; keine Seitenfehler.
+- Ohne Hilfs-Agenten umgesetzt (eine Stelle in Standort-Logik und Menü).
+
 ## 0.7.43 — 13.12.2026
 Jarl Hrafnkel stirbt nicht mehr – er flieht in die Berge (Mission 3 und 5), passend zur Geschichte.
 

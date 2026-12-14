@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte, gebietNachId, BODEN } from "../src/logik/gebietskarte.js";
 import { neueWirtschaft, baue } from "../src/logik/wirtschaft.js";
-import { eignung, besterPlatz, standortTipp, standortBonus, nutzungsVorschlaege, platzKurzinfo, bauMenueReihenfolge } from "../src/logik/standort.js";
+import { eignung, besterPlatz, standortTipp, standortBonus, nutzungsVorschlaege, platzKurzinfo, bauMenueReihenfolge, alternativen } from "../src/logik/standort.js";
+import { bauOptionen } from "../src/logik/wirtschaft.js";
+import * as MI from "../src/logik/mission.js";
 
 const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const M = lies("../src/daten/karten/espenhain_tal.json");
@@ -158,4 +160,24 @@ test("Bau-Menü: Reihenfolge bleibt gleich, wenn ein Gebäude bezahlbar wird (ni
   gleich(bauMenueReihenfolge(alle, (o) => bonus[o.typ]).map((o) => o.typ), vorher, "alle bezahlbar");
   // Bester Standort-Bonus zuerst, unpassende zuletzt
   gleich(bauMenueReihenfolge([{ typ: "a", ok: false, grund: "x" }, { typ: "b", ok: true }, { typ: "c", ok: true }], (o) => ({ b: 0, c: 0.2 })[o.typ]).map((o) => o.typ), ["c", "b", "a"]);
+});
+
+test("Mission 5, Aschenwald Bauplatz 2: Felsen 3–5 Felder daneben → Steinbruch +20 % und im Bau-Menü ganz oben (Holz geht dort überall)", () => {
+  const KA = lies("../src/daten/kampagne.json"), mid = MI.alleMissionen(KA).find((m) => m.nr === 5).id, m = MI.missionNach(KA, mid);
+  const def = MI.missionsKarte(KA, mid, lies("../src/daten/karten/" + m.karte + ".json")), karte = erzeugeKarte(def, T);
+  const z = neueWirtschaft(karte, def, D), g = karte.gebiete.find((q) => q.name === "Aschenwald"), nr = 1;
+  gleich(standortBonus(eignung(karte, g.id, nr, "steinmetz").wert), 0.2, "Steinbruch +20 % (" + eignung(karte, g.id, nr, "steinmetz").grund + ")");
+  gleich(standortBonus(eignung(karte, g.id, nr, "holzfaeller").wert), 0.2, "Holzfäller auch +20 %");
+  wahr(alternativen(karte, z, g.id, nr, "steinmetz") < alternativen(karte, z, g.id, nr, "holzfaeller"), "Stein ist hier seltener als Holz");
+  const opts = bauOptionen(karte, z, D, g.id, nr, T);
+  const bonus = (o) => { const t = standortTipp(karte, z, g.id, nr, o.typ); return t ? t.bonus : 0.05; };
+  const reihe = bauMenueReihenfolge(opts, bonus, (o) => alternativen(karte, z, g.id, nr, o.typ)).map((o) => o.typ);
+  gleich(reihe[0], "steinmetz", "zuerst: " + reihe.slice(0, 4).join(", "));
+});
+
+test("Bau-Menü: bei gleichem Bonus zuerst, was im Gebiet die wenigsten gleich guten Plätze hat; Bonus geht vor Seltenheit", () => {
+  const o = (typ) => ({ typ, ok: true }), b = { holz: 0.2, stein: 0.2, feld: 0.1, haus: 0.05 }, alt = { holz: 4, stein: 1, feld: 0, haus: Infinity };
+  gleich(bauMenueReihenfolge([o("holz"), o("feld"), o("stein"), o("haus")], (x) => b[x.typ], (x) => alt[x.typ]).map((x) => x.typ), ["stein", "holz", "feld", "haus"]);
+  // ohne Seltenheits-Angabe wie bisher (Grundreihenfolge bei Gleichstand)
+  gleich(bauMenueReihenfolge([o("holz"), o("stein")], (x) => b[x.typ]).map((x) => x.typ), ["holz", "stein"]);
 });

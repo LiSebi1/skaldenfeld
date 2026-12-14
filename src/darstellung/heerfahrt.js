@@ -6,7 +6,7 @@ import { erzeugeKarte, grenztAnEigenes, bauplaetzeFrei } from "../logik/gebietsk
 import * as W from "../logik/wirtschaft.js";
 import { neueBewohner, bewohnerTakt, bewohnerSichern, bewohnerLaden } from "../logik/bewohner.js";
 import { GebietskarteAnsicht, gebietsArt } from "./gebietskarte.js";
-import { standortTipp, platzKurzinfo, bauMenueReihenfolge } from "../logik/standort.js";
+import { standortTipp, platzKurzinfo, bauMenueReihenfolge, alternativen } from "../logik/standort.js";
 import * as A from "../logik/armee.js";
 import * as KI from "../logik/ki.js";
 import { VERSION } from "../version.js";
@@ -576,7 +576,8 @@ async function start() {
     // Reihenfolge (standort.bauMenueReihenfolge): passende zuerst, davon bester Standort-Bonus zuerst (+20 % vor
     // +10 % vor ortsunabhängigen wie Wohnhaus vor 0 %), dann unpassende. Bezahlbar-Werden verschiebt nichts.
     const bonusRang = (o) => { const t = standortTipp(karte, zustand, g.id, p.nr, o.typ); return t ? t.bonus : 0.05; };
-    const karten = bauMenueReihenfolge(opts, bonusRang).map((o) => {
+    // bei gleichem Bonus zuerst, was nur an wenigen Plätzen im Gebiet so gut geht (Stein nur hier, Holz überall)
+    const karten = bauMenueReihenfolge(opts, bonusRang, (o) => alternativen(karte, zustand, g.id, p.nr, o.typ)).map((o) => {
       const kopfZ = el("div", { class: "oben" }, el("div", { class: "oi" }, o.icon),
         el("div", { class: "ot" }, el("b", {}, o.name), bestandAbzeichen(o.typ, o.name, bestand), el("div", { class: "dim kl" }, o.text)));
       // Tipp nur für sofort baubare Gebäude oder solche, die nur an Kosten scheitern
