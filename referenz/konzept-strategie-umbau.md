@@ -209,6 +209,25 @@ Empfohlene Reihenfolge: **Saison-Ranglisten → Koop-Bosse → Live-PvP** (jewei
   Verbündete (Handel, gemeinsame Bosskämpfe). Technisch: Einladungslink je Konto (`…/heerfahrt.html?bund=CODE`),
   Gutschriften über den Zahlungsdienst.
 
+### 6.4 Herausforderungen mit Kosmetik-Belohnung (Ideenphase, notiert 14.12.2026)
+
+Sebastians Idee (noch nicht entschieden, nichts gebaut):
+- **Herausforderungen in drei Stufen: leicht, mittel, schwer**, quer durch alle Bereiche: Kampagne, Koop,
+  Ranglisten usw.
+- **Wochenaufgaben statt reiner Tagesaufgaben:** Im Kern stehen wöchentliche Aufgaben, die mit täglichen Aufgaben
+  gekoppelt sind (die täglichen zahlen auf die Woche ein).
+- **Belohnung = Kosmetik zur Auswahl:** Wer die Woche schafft, sucht sich **ein** Kosmetik-Teil aus (bis zu
+  **3 Auswahlmöglichkeiten**). Das Angebot wechselt (z. B. wöchentlich).
+- **Erreichte Kosmetik bleibt für immer** und kann jederzeit wieder benutzt werden. Wer sie im Zeitraum (z. B. in
+  diesem Monat) nicht erreicht hat, bekommt sie danach **nicht mehr** – vielleicht kommt sie später einmal wieder,
+  aber nicht sofort (Seltenheit).
+- **Free und Abo kombiniert:** Free bekommt etwas Leichtes/Kleines, Abo etwas Extravagantes, Größeres, Besseres.
+- Passt zu 6.1/6.2 (Saisons, Kosmetik statt Pay-to-win, kein Verfall von Erreichtem).
+
+Offene Fragen (bei Gelegenheit mit Sebastian klären): Was genau ist „Kosmetik“ (Clan-Banner, Rüstungs-Optik,
+Gebäude-Stil, Jarl-Umhang, Einheiten-Farben …)? Wie viele Wochenaufgaben je Stufe? Zählt die Woche nur, wenn alle
+Tage erledigt sind, oder reicht eine Mindestzahl? Wann kehrt eine alte Kosmetik frühestens zurück?
+
 ---
 
 ## 7. Technik
