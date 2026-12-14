@@ -276,6 +276,7 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
     c.fillStyle = "#f4f1e8"; c.fillRect(4.6, -3.1, 2.6, 0.7);
   }
   c.translate(0, drop + bob);
+  if (pose === "duengen") c.rotate(0.13 + Math.sin(t / 1400 * 6.283) * 0.02);   // leicht vorgebeugt
 
   // --- Last auf dem Rücken (hinter dem Körper)
   const traegt = o.traegt;
@@ -363,6 +364,20 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
   } else if (pose === "werfen") {   // Arme nach vorn oben – Erz in den Ofen werfen, Barren ablegen
     const ph = (t % 900) / 900, a = ph < 0.5 ? ph * 2 : 1 - (ph - 0.5) * 2;
     hx1 = sx0 + 2.4 + a * 1.2; hy1 = sy0 + 1.6 - a * 1.6; hx2 = sx0 + 1.8 + a * 1.0; hy2 = sy0 + 1.9 - a * 1.4;
+  } else if (pose === "saeen") {   // linke Hand am Saatbeutel vor dem Bauch, rechte wirft im weiten Bogen
+    const ph = (t % 1200) / 1200;
+    let u;   // 0 = Hand am Beutel, 1 = Wurf ganz vorn
+    if (ph < 0.3) u = -(ph / 0.3) * 0.55;
+    else if (ph < 0.55) u = -0.55 + ((ph - 0.3) / 0.25) * 1.55;
+    else u = 1 - ((ph - 0.55) / 0.45) * 1.0;
+    hx2 = sx0 + 1.9; hy2 = sy0 + 3.5;
+    hx1 = sx0 + 1.4 + u * 3.0; hy1 = sy0 + 3.0 - Math.max(0, u) * 1.6 + Math.min(0, u) * 0.4;
+  } else if (pose === "duengen") {   // vorgebeugt, linke Hand am Eimer, rechte greift hinein und streut
+    const ph = (t % 1400) / 1400;
+    hx2 = sx0 + 2.3; hy2 = sy0 + 3.4;
+    if (ph < 0.3) { const k = ph / 0.3; hx1 = sx0 + 2.7 - k * 0.2; hy1 = sy0 + 4.6 - k * 0.4; }
+    else if (ph < 0.62) { const k = (ph - 0.3) / 0.32; hx1 = sx0 + 2.5 + k * 2.4; hy1 = sy0 + 4.2 - k * 2.2 - Math.sin(k * Math.PI) * 0.8; }
+    else { const k = (ph - 0.62) / 0.38; hx1 = sx0 + 4.9 - k * 2.2; hy1 = sy0 + 2.0 + k * 2.2; }
   } else if (pose === "melken") {   // Hände abwechselnd am Euter
     const m = Math.sin(t / 170) * 0.7;
     hx1 = sx0 + 3.6; hy1 = sy0 + 4.2 + m; hx2 = sx0 + 3.0; hy2 = sy0 + 4.2 - m;
@@ -425,6 +440,44 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
     c.fillStyle = "#8a6a44"; c.strokeStyle = KONTUR; c.lineWidth = 0.5;
     c.beginPath(); c.moveTo(hx1 - 1.4, hy1 + 0.6); c.lineTo(hx1 + 1.4, hy1 + 0.6); c.lineTo(hx1 + 1.1, hy1 + 3.2); c.lineTo(hx1 - 1.1, hy1 + 3.2); c.closePath(); c.fill(); c.stroke();
     c.fillStyle = "#f4f1e8"; c.fillRect(hx1 - 1.2, hy1 + 0.7, 2.4, 0.6);
+  }
+
+  if (pose === "saeen" && !boot) {   // Saatbeutel am Bauch + fliegende Körner
+    const bx = hx2 + 0.5, by = hy2 + 0.7;
+    c.fillStyle = "#b89a68"; c.strokeStyle = KONTUR; c.lineWidth = 0.5;
+    c.beginPath(); c.moveTo(bx - 1.0, by - 1.0); c.quadraticCurveTo(bx - 2.5, by + 1.6, bx - 0.4, by + 2.8); c.lineTo(bx + 1.6, by + 2.8);
+    c.quadraticCurveTo(bx + 2.6, by + 1.2, bx + 1.2, by - 1.0); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = "#e9d9a0"; c.beginPath(); c.ellipse(bx + 0.1, by - 1.0, 1.3, 0.5, 0, 0, 7); c.fill(); c.stroke();
+    const ph = (t % 1200) / 1200;
+    if (ph > 0.42 && ph < 1) {
+      const k0 = (ph - 0.42) / 0.58, x0 = sx0 + 4.2, y0 = sy0 + 1.4;
+      c.fillStyle = "#f3e6b0"; c.strokeStyle = "rgba(60,40,15,0.6)"; c.lineWidth = 0.25;
+      for (let i = 0; i < 6; i++) {
+        const k = k0 - i * 0.045; if (k <= 0) continue;
+        const sp = 0.6 + i * 0.22, x = x0 + k * 11 * sp, y = Math.min(-0.5, y0 - 3.4 * k + 9.6 * k * k + (i % 2) * 0.6);
+        c.globalAlpha = Math.min(1, (1 - k0) * 3); c.beginPath(); c.arc(x, y, 0.55, 0, 7); c.fill(); c.stroke();
+      }
+      c.globalAlpha = 1;
+    }
+  } else if (pose === "duengen" && !boot) {   // Holzeimer + Mist
+    const ex = hx2, ey = hy2;
+    strich(c, () => { c.moveTo(ex - 1.7, ey + 1.5); c.quadraticCurveTo(ex, ey - 0.9, ex + 1.7, ey + 1.5); }, "#5a4a3a", 0.4);
+    c.fillStyle = "#8a6a44"; c.strokeStyle = KONTUR; c.lineWidth = 0.5;
+    c.beginPath(); c.moveTo(ex - 2.0, ey + 1.4); c.lineTo(ex + 2.0, ey + 1.4); c.lineTo(ex + 1.5, ey + 4.6); c.lineTo(ex - 1.5, ey + 4.6); c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle = "#5a4024"; c.lineWidth = 0.4; c.beginPath(); c.moveTo(ex - 1.8, ey + 2.6); c.lineTo(ex + 1.8, ey + 2.6); c.stroke();
+    c.fillStyle = "#3a2716"; c.beginPath(); c.ellipse(ex, ey + 1.4, 1.9, 0.6, 0, 0, 7); c.fill();
+    c.fillRect(ex - 1.0, ey + 0.7, 0.8, 0.8); c.fillRect(ex + 0.3, ey + 0.5, 0.9, 0.9);
+    const ph = (t % 1400) / 1400;
+    if (ph > 0.52 && ph < 1) {
+      const k0 = (ph - 0.52) / 0.48, x0 = sx0 + 4.9, y0 = sy0 + 2.0;
+      c.fillStyle = "#4a3320"; c.strokeStyle = "rgba(255,238,200,0.45)"; c.lineWidth = 0.25;
+      for (let i = 0; i < 5; i++) {
+        const k = k0 - i * 0.05; if (k <= 0) continue;
+        const x = x0 + k * (3 + i * 0.9), y = Math.min(-0.5, y0 + k * k * 6.0 - 0.8 * k);
+        c.globalAlpha = Math.min(1, (1 - k0) * 3); c.beginPath(); c.arc(x, y, 0.75 + (i % 2) * 0.3, 0, 7); c.fill(); c.stroke();
+      }
+      c.globalAlpha = 1;
+    }
   }
 
   if (boot) bootVorn(c, t, bRot, drop + bob, pose, fangPh, hx1, hy1, traegt === "fisch");
@@ -1119,10 +1172,55 @@ export function zeichnePlatzAbzeichen(ctx, sx, sy, o = {}) {
   c.restore();
 }
 
+// Feld-Vorstufen (o.phase leer / gesaet / geduengt): Beet + Furchen sind schon gezeichnet. Je Stufe nur 1-3 Pfade, Positionen per Hash (kein Flackern).
+function feldVorstufe(c, pt, rv, N, phase, duerr) {
+  const hs = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
+  const kr = 0.47;
+  if (phase === "geduengt") {   // feuchte, satte Erde + Mistflecken + erste grüne Spitzen
+    c.beginPath();
+    for (const [u, v] of [[-kr, -kr], [kr, -kr], [kr, kr], [-kr, kr]]) { const [x, y] = pt(u, v); if (u < 0 && v < 0) c.moveTo(x, y); else c.lineTo(x, y); }
+    c.closePath(); c.fillStyle = duerr ? "rgba(26,18,10,0.30)" : "rgba(34,20,8,0.34)"; c.fill();
+  }
+  if (phase === "leer") {   // kurze helle Stoppeln (frisch gemäht)
+    c.beginPath();
+    for (let k = 0; k < N; k++) for (let i = 0; i < 8; i++) {
+      if (hs(k + 3, i) < 0.3) continue;
+      const [x, y] = pt(-0.42 + i * 0.12 + (k % 2) * 0.05, rv(k));
+      c.moveTo(x, y); c.lineTo(x + (hs(i, k) - 0.5) * 0.8, y - 0.9 - hs(k, i + 4) * 0.9);
+    }
+    c.lineWidth = 0.7; c.strokeStyle = duerr ? "#a39578" : "#d9c27c"; c.stroke();
+  } else if (phase === "gesaet") {   // helle Saatkörner in den Furchen
+    c.beginPath();
+    for (let k = 0; k < N - 1; k++) {
+      const v = (rv(k) + rv(k + 1)) / 2;
+      for (let i = 0; i < 9; i++) {
+        if (hs(k + 11, i) < 0.2) continue;
+        const [x, y] = pt(-0.4 + i * 0.1 + hs(i, k) * 0.05, v + (hs(k, i + 2) - 0.5) * 0.03);
+        c.rect(x - 0.45, y - 0.45, 0.9, 0.9);
+      }
+    }
+    c.fillStyle = duerr ? "#c3b594" : "#f0e2a8"; c.fill();
+  } else if (phase === "geduengt") {
+    c.beginPath();   // dunkle Dungbrocken
+    for (let i = 0; i < 9; i++) {
+      const [x, y] = pt(-0.38 + hs(i, 1) * 0.76, -0.38 + hs(i, 5) * 0.76), r = 0.9 + hs(i, 9) * 0.7;
+      c.moveTo(x + r * 1.3, y); c.ellipse(x, y, r * 1.3, r * 0.7, 0, 0, 7);
+    }
+    c.fillStyle = duerr ? "#2e2216" : "#2c1c0e"; c.fill();
+    c.beginPath();   // erste winzige Spitzen
+    for (let k = 0; k < N; k++) for (let i = 0; i < 8; i += 2) {
+      if (hs(k + 7, i) < 0.35) continue;
+      const [x, y] = pt(-0.4 + i * 0.12 + (k % 2) * 0.05, rv(k));
+      c.moveTo(x, y); c.lineTo(x, y - 1.1);
+    }
+    c.lineWidth = 0.7; c.strokeStyle = duerr ? "#7d8460" : "#7ec45a"; c.stroke();
+  }
+}
+
 // Dürres Feld (Rabenclan): ausgedörrtes Beet, Risse, lückige fahle Halme (teils geknickt), wenige dunkle Ähren.
 // Lücken/Knicke fest per Position (Hash), nicht zufällig -> kein Flackern.
 function zeichneFeldDuerr(ctx, cx, cy, o = {}) {
-  const c = ctx, t = o.t || 0, q = Math.max(0, Math.min(1, o.reife == null ? 1 : o.reife));
+  const c = ctx, t = o.t || 0, q = Math.max(0, Math.min(1, o.reife == null ? (o.phase === "waechst" ? 0 : 1) : o.reife));
   const pt = (u, v) => [cx + (u - v) * 16, cy + (u + v) * 8];
   const hs = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
   const kr = 0.47;
@@ -1137,6 +1235,8 @@ function zeichneFeldDuerr(ctx, cx, cy, o = {}) {
   c.beginPath();
   for (let k = 0; k < N - 1; k++) { const v = (rv(k) + rv(k + 1)) / 2, [x0, y0] = pt(-kr + 0.02, v), [x1, y1] = pt(kr - 0.02, v); c.moveTo(x0, y0); c.lineTo(x1, y1); }
   c.lineWidth = 1.5; c.strokeStyle = "#42301e"; c.stroke();
+  const phase = o.phase;
+  if (phase === "leer" || phase === "gesaet" || phase === "geduengt") { feldVorstufe(c, pt, rv, N, phase, true); c.restore(); return; }
   // Risse: wenige feste Zickzack-Linien quer über das Beet
   c.beginPath();
   for (let r = 0; r < 4; r++) {
@@ -1149,7 +1249,7 @@ function zeichneFeldDuerr(ctx, cx, cy, o = {}) {
   const m = (a, b) => (a + (b - a) * q) | 0;
   const halm = "rgb(" + m(120, 168) + "," + m(104, 144) + "," + m(72, 92) + ")";
   const knick = "rgb(" + m(96, 130) + "," + m(82, 110) + "," + m(60, 74) + ")";
-  const H = 1.0 + q * 2.4;
+  const H = phase === "waechst" ? 0.6 + q * 2.8 : 1.0 + q * 2.4;
   for (let k = 0; k < N; k++) {
     const v = rv(k);
     c.beginPath(); const spitzen = [], geknickt = [];
@@ -1188,11 +1288,11 @@ function zeichneFeldDuerr(ctx, cx, cy, o = {}) {
 }
 
 // ------------------------------------------------------------------ Getreidefeld (eine Kachel)
-// (cx, cy) = Kachelmitte; Raute halbe Breite 16 / halbe Höhe 8. o.reife 0..1 (0 = frisch gepflügt, grüne Halme; 1 = goldene Ähren),
+// (cx, cy) = Kachelmitte; Raute halbe Breite 16 / halbe Höhe 8. o.phase (optional) leer|gesaet|geduengt|waechst|reif, o.reife 0..1 (0 = frisch gepflügt, grüne Halme; 1 = goldene Ähren),
 // o.t = Zeit in ms (Wiegen im Wind). Wenige Pfade: Beet, 6 Furchen, je Reihe ein Halm-Pfad + ein Ähren-Pfad.
 export function zeichneFeld(ctx, cx, cy, o = {}) {
   if (o.stil === "duerr") return zeichneFeldDuerr(ctx, cx, cy, o);
-  const c = ctx, t = o.t || 0, q = Math.max(0, Math.min(1, o.reife == null ? 1 : o.reife));
+  const c = ctx, t = o.t || 0, q = Math.max(0, Math.min(1, o.reife == null ? (o.phase === "waechst" ? 0 : 1) : o.reife));
   const pt = (u, v) => [cx + (u - v) * 16, cy + (u + v) * 8];
   const kr = 0.47;
   c.save();
@@ -1206,11 +1306,13 @@ export function zeichneFeld(ctx, cx, cy, o = {}) {
   c.beginPath();
   for (let k = 0; k < N - 1; k++) { const v = (rv(k) + rv(k + 1)) / 2, [x0, y0] = pt(-kr + 0.02, v), [x1, y1] = pt(kr - 0.02, v); c.moveTo(x0, y0); c.lineTo(x1, y1); }
   c.lineWidth = 1.5; c.strokeStyle = "#5a3c22"; c.stroke();
+  const phase = o.phase;   // optional: leer | gesaet | geduengt | waechst | reif (fehlt = wie bisher nur o.reife)
+  if (phase === "leer" || phase === "gesaet" || phase === "geduengt") { feldVorstufe(c, pt, rv, N, phase, false); c.restore(); return; }
   // Halmfarbe: grün -> gold
   const m = (a, b) => (a + (b - a) * q) | 0;
   const halm = "rgb(" + m(96, 214) + "," + m(168, 176) + "," + m(60, 62) + ")";
   const aehre = "rgb(" + m(120, 240) + "," + m(190, 200) + "," + m(70, 90) + ")";
-  const H = 1.2 + q * 3.6;
+  const H = phase === "waechst" ? 0.7 + q * 4.1 : 1.2 + q * 3.6;
   for (let k = 0; k < N; k++) {
     const v = rv(k);
     c.beginPath(); const spitzen = [];

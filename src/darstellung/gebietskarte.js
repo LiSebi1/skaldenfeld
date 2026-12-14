@@ -1347,6 +1347,9 @@ export class GebietskarteAnsicht {
   // Auch die Höfe des Rabenclans (zustand.ki.bebaut) haben Felder – auf ihrem verbrannten Land dürr und abgestorben.
   _zeichneFelder(ctx, t, zoom, wx0, wx1, wy0, wy1) {
     if (!feldFn || zoom < ZOOM_FIGUREN * 0.8) return false;
+    // Feld-Kreislauf aus der Logik (bewohner.js W.felder): je Kachel Phase und Wachstum – die Bauern säen, düngen, mähen
+    const bews = this._bewListe().filter((B) => B.felder && B.felder.size);
+    if (bews.length) return this._zeichneFelderKreislauf(ctx, t, bews, wx0, wx1, wy0, wy1);
     const Z = this.zustand, liste = [], doppelt = new Set(), W = this.karte.breite;
     for (const g of this.karte.gebiete) {
       for (const [bl, raben] of [[Z.bebaut[g.id], false], [Z.ki?.bebaut?.[g.id], true]]) {
@@ -1369,6 +1372,23 @@ export class GebietskarteAnsicht {
     for (const f of liste) {
       const ph = (t / 1000 / FELD_ZYKLUS + f.v * 0.3) % 1;
       try { feldFn(ctx, f.cx, f.cy, { reife: Math.min(1, ph / 0.85), t, stil: f.duerr ? "duerr" : undefined }); } catch (_) { /* Feld darf das Bild nicht stoppen */ }
+    }
+    return liste.length > 0;
+  }
+
+  _zeichneFelderKreislauf(ctx, t, bews, wx0, wx1, wy0, wy1) {
+    const K = this.karte, W = K.breite, liste = [], doppelt = new Set();
+    for (const B of bews) for (const fd of B.felder.values()) for (const k of fd.kacheln) {
+      if (!k.aktiv) continue;
+      const i = k.y * W + k.x;
+      if (this.sicht[K.gebietVon[i]] === "nebel" || doppelt.has(i)) continue;
+      const [cx, cy] = iso(k.x + 0.5, k.y + 0.5);
+      if (cx < wx0 - 40 || cx > wx1 + 40 || cy < wy0 - 30 || cy > wy1 + 40) continue;
+      doppelt.add(i); liste.push({ cx, cy, phase: k.phase, reife: k.phase === "waechst" ? k.wachs || 0 : k.phase === "reif" ? 1 : 0, duerr: !!B.clan });
+    }
+    liste.sort((u, v) => u.cy - v.cy || u.cx - v.cx);
+    for (const f of liste) {
+      try { feldFn(ctx, f.cx, f.cy, { phase: f.phase, reife: f.reife, t, stil: f.duerr ? "duerr" : undefined }); } catch (_) { /* Feld darf das Bild nicht stoppen */ }
     }
     return liste.length > 0;
   }

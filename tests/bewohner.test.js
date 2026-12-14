@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte, BODEN } from "../src/logik/gebietskarte.js";
 import { neueWirtschaft, baue, takt, abreissen, setzeArbeiter, besetzen, gebaeudeInfo } from "../src/logik/wirtschaft.js";
-import { neueBewohner, bewohnerTakt, bewohnerSichern, bewohnerLaden, findePfad, RADIUS_HOLZ, BAEUME_MIN, TIERE_JE_HUETTE, WILD, dynamischeBaumSchluessel, RABEN_MAX } from "../src/logik/bewohner.js";
+import { neueBewohner, bewohnerTakt, bewohnerSichern, bewohnerLaden, findePfad, RADIUS_HOLZ, BAEUME_MIN, TIERE_JE_HUETTE, WILD, dynamischeBaumSchluessel, RABEN_MAX, FELD, feldKacheln } from "../src/logik/bewohner.js";
 import { armeeAnlegen, armeeTakt, ausbilden } from "../src/logik/armee.js";
 import { kiAnlegen, kiTakt } from "../src/logik/ki.js";
 import { alleMissionen, missionsKarte } from "../src/logik/mission.js";
@@ -778,4 +778,46 @@ test("Schmiede: der Schmied hämmert nur, solange ein Ausrüstungs-Auftrag läuf
   beobachte(6);   // aktuelle Hammerrunde zu Ende
   const danach = beobachte(20);
   wahr(!danach.posen.has("arbeiten"), "Auftrag fertig → hört auf: " + [...danach.posen]);
+});
+
+test("Getreidefarm: säen → düngen → wachsen → reif → mähen; gemäht wird NUR, wo reifes Korn steht", () => {
+  const { z, W } = start();
+  z.siedler = 6; z.lager.nahrung = 200;
+  z.bebaut.espenwald[1] = { typ: "getreidefarm", stufe: 1, bau: null, arbeiter: 2 };
+  wahr(feldKacheln(K, "espenwald", 1).length >= 4, "Feldkacheln: " + feldKacheln(K, "espenwald", 1).length);
+  const posen = new Set(), falsch = [], verlauf = new Map();
+  let vorher = new Map();
+  for (let i = 0; i < 1500; i++) {   // 150 s
+    lauf(z, W, 0.1);
+    const fd = W.felder.get("espenwald/1");
+    if (!fd) continue;
+    for (const f of W.figuren.filter((q) => q.job?.art === "getreidefarm" && q.zustand === "tut")) {
+      posen.add(f.pose);
+      if (f.pose === "maehen" && !vorher.get(f.id)) {   // Beginn des Mähens: die Kachel unter ihm muss reif sein
+        const k = fd.kacheln.find((q) => q.x === Math.floor(f.x) && q.y === Math.floor(f.y));
+        if (!k || k.phase !== "reif") falsch.push(k ? k.phase : "keine Feldkachel");
+      }
+    }
+    vorher = new Map(W.figuren.map((f) => [f.id, f.pose === "maehen" && f.zustand === "tut"]));
+    for (const k of fd.kacheln) { const l = verlauf.get(k.x + "," + k.y) || []; if (l[l.length - 1] !== k.phase) l.push(k.phase); verlauf.set(k.x + "," + k.y, l); }
+  }
+  wahr(posen.has("saeen") && posen.has("duengen") && posen.has("maehen"), "säen, düngen, mähen: " + [...posen]);
+  gleich(falsch, [], "gemäht, wo nichts reif war");
+  // mindestens eine Kachel hat den ganzen Kreislauf durchlaufen
+  const kreis = [...verlauf.values()].some((l) => l.join(">").includes("leer>gesaet>geduengt>waechst>reif"));
+  wahr(kreis, "voller Kreislauf: " + [...verlauf.values()].map((l) => l.join(">")).slice(0, 3).join(" | "));
+});
+
+test("Getreidefelder: Phasen bleiben beim Speichern/Laden erhalten; mit 1 Arbeiter nur jede zweite Kachel", () => {
+  const { z, W } = start();
+  z.siedler = 6; z.lager.nahrung = 200;
+  z.bebaut.espenwald[1] = { typ: "getreidefarm", stufe: 1, bau: null, arbeiter: 1 };
+  lauf(z, W, 20);
+  const fd = W.felder.get("espenwald/1");
+  wahr(fd.kacheln.some((k) => !k.aktiv) && fd.kacheln.some((k) => k.aktiv), "1 Arbeiter: teils aktiv");
+  const s = JSON.parse(JSON.stringify(bewohnerSichern(W)));
+  const W2 = neueBewohner(K, T, 7); bewohnerLaden(W2, K, s);
+  gleich(W2.felder.get("espenwald/1").kacheln.map((k) => k.phase), fd.kacheln.map((k) => k.phase), "Phasen gleich");
+  lauf(z, W2, 1);   // nach dem Abgleich wieder richtig aktiv
+  gleich(W2.felder.get("espenwald/1").kacheln.map((k) => k.aktiv), fd.kacheln.map((k) => k.aktiv), "aktiv gleich");
 });

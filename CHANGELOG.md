@@ -4,6 +4,23 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.53 — 14.12.2026
+Felder mit echtem Kreislauf: säen, düngen, wachsen, reif – gemäht wird nur, wo wirklich Korn steht. Bei dir und beim Rabenclan.
+
+### Hinzugefügt
+- Getreidefelder: Jede Feldkachel hat eine Phase – leer (Stoppeln) → gesät → gedüngt → wächst (ca. 45 s) → reif. Die Bauern arbeiten immer an der Kachel, die dran ist: Reifes wird gemäht (Garbe zum Hof), leere Beete werden besät, besäte gedüngt; wächst gerade alles, warten sie am Hof. Zwei Bauern nehmen nie dieselbe Kachel.
+- Neue Arbeitshaltungen: Säen (Saatbeutel, Körner fliegen im Bogen) und Düngen (Eimer, Dung wird gestreut) – auch für Raben-Bauern.
+- Feld-Grafik je Phase (gepflügt mit Stoppeln, Saatkörner, dunkle gedüngte Erde, wachsende Halme, goldene Ähren), beim Rabenclan im dürren, verbrannten Stil.
+- Der Feldzustand wird mit dem Spielstand gespeichert. Ein Viehhof ohne Tiere mäht nicht mehr ins Leere, sondern wartet am Hof.
+
+### Bugs
+- Bauern mähten an zufälligen Stellen, auch wo nichts stand; die Felder reiften nach einer festen Uhr, unabhängig von der Arbeit – behoben.
+
+### Getestet
+- Alle 273 Tests grün (`node tests/lauf.js`), davon 2 neue (150 s Getreidefarm: säen, düngen und mähen kommen vor, NIE gemäht ohne reifes Korn, mindestens eine Kachel durchläuft leer → gesät → gedüngt → wächst → reif; Speichern/Laden behält die Phasen, mit 1 Arbeiter nur jede zweite Kachel). Gegenprobe: rot.
+- Browser (Playwright), Mission 5: deine Getreidefarm (Desktop, iPad quer) und ein Raben-Hof (Desktop) je 40–50 s beobachtet – säen, düngen, mähen gesehen, 0-mal gemäht ohne reifes Korn; keine Seitenfehler. Raben-Felder im Bild nicht gesehen (Gebiet im Test noch im Nebel), nur über die Logik und die Grafik-Vorschau.
+- Feld-Grafik und Haltungen von einem Hilfs-Agenten (Sonnet) gezeichnet, Vorschau von mir angesehen; Logik und Einbau von mir.
+
 ## 0.7.52 — 14.12.2026
 Truppenleiste zeigt die Ausrüstung: Bronze- oder Eisen-Abzeichen je Soldat.
 

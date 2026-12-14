@@ -78,7 +78,7 @@ export function neueBewohner(karte, themen, saat = 1, opts = {}) {
   return {
     clan,
     rng: ((clan ? saat + 7919 : saat) * 2654435761) | 0, zeit: 0, syncRest: 0, naechsteId: 1, dynVersion: 0,
-    begeh, lichtung, figuren: [], rehe: [], vieh: [], baeume: new Map(), feuer: [], pfeile: [], status: new Map(),
+    begeh, lichtung, figuren: [], rehe: [], vieh: [], baeume: new Map(), feuer: [], pfeile: [], status: new Map(), felder: new Map(),
     _sig: "", _orte: new Map(), _jagd: new Map(), _wald: new Set(),
   };
 }
@@ -99,6 +99,8 @@ export function bewohnerSichern(W) {
     rehe: W.rehe.filter((r) => r.zustand !== "tot").map(tier),
     baeume: [...W.baeume.values()].map((b) => ({ x: b.x, y: b.y, art: b.art, zustand: b.zustand === "faellt" ? "stumpf" : b.zustand, p: r2(b.p || 0), t: r2(b.t || 0), deko: !!b.deko })),
     viehPause: W._viehPause ? { ...W._viehPause } : null,
+    // Getreidefelder: je Hof die Kacheln mit Phase (Index in FELD_PHASEN), Wachstum und Restzeit
+    felder: [...(W.felder || new Map())].map(([key, fd]) => [key, fd.kacheln.map((k) => [k.x, k.y, FELD_PHASEN.indexOf(k.phase), r2(k.wachs || 0), r2(k.t || 0)])]),
   };
 }
 export function bewohnerLaden(W, karte, s) {
@@ -111,6 +113,7 @@ export function bewohnerLaden(W, karte, s) {
   W.rehe = (s.rehe || []).map((o) => tier(o, "grasen"));
   W.baeume = new Map((s.baeume || []).map((b) => [schluessel(b.x, b.y), { ...b, reserviert: 0 }]));
   W._viehPause = s.viehPause || {};
+  W.felder = new Map((s.felder || []).map(([key, l]) => [key, { kacheln: l.map(([x, y, ph, wachs, t]) => ({ x, y, phase: FELD_PHASEN[ph] || "leer", wachs, t, res: null, aktiv: true })) }]));
   W.dynVersion++;
   return true;
 }
@@ -282,6 +285,7 @@ function sync(W, karte, z, D) {
   const eigen = new Uint8Array(karte.gebiete.length), besitzer = W.clan ? "gegner" : "spieler";
   karte.gebiete.forEach((g, k) => { eigen[k] = z.besitz[g.id] === besitzer ? 1 : 0; });
   W._eigen = eigen;
+  felderAbgleichen(W, karte, geb);
   W.status = new Map();
   if (!W.clan) for (const b of geb) {   // Arbeits-Status nur für deine Gebäude (der Rabenclan hat kein Lager/Vorrat im Sinne der Wirtschaft)
     const d = gebaeudeDef(D, b.g.typ);
@@ -484,6 +488,11 @@ function schritt(W, karte, z, D, s) {
   W.amBauen = new Set(W.figuren.filter((f) => f.job?.art === "bauen" && f.pose === "bauen" && f.zustand === "tut").map((f) => f.job.key));
   W.syncRest -= s;
   if (W.syncRest <= 0) { W.syncRest = ZEIT.sync; sync(W, karte, z, D); }
+  // Getreidefelder: gedüngt → wächst → reif (ohne Bauer bleibt ein reifes Feld stehen)
+  for (const fd of W.felder.values()) for (const k of fd.kacheln) {
+    if (k.phase === "geduengt") { k.t -= s; if (k.t <= 0) { k.phase = "waechst"; k.wachs = 0; } }
+    else if (k.phase === "waechst") { k.wachs = Math.min(1, (k.wachs || 0) + s / FELD.wachsen); if (k.wachs >= 1) k.phase = "reif"; }
+  }
   // Bäume
   for (const b of W.baeume.values()) {
     if (b.zustand === "faellt") { b.p = Math.min(1, b.p + s / ZEIT.fallen); if (b.p >= 1) { b.zustand = "stumpf"; b.t = ZEIT.stumpf; b.p = 0; } }
@@ -603,15 +612,83 @@ function figurTakt(W, karte, z, D, f, s) {
     case "jaeger": return jaeger(W, karte, f, ort);
     case "steinmetz": case "mine": return brockenHacken(W, karte, z, f, ort);
     case "fischer": return fischer(W, karte, f, ort);
-    case "hof": if (viehArbeit(W, karte, f, ort)) return; // sonst (noch kein Vieh): Feldarbeit wie die Getreidefarm
+    case "hof": if (viehArbeit(W, karte, f, ort)) return; // sonst (noch kein Vieh): Feldarbeit, sofern der Hof Felder hat
     // falls through
-    case "getreidefarm": {   // mit der Sense mähen, dann die Garbe zum Hof tragen
-      f.werkzeug = "sense";
-      const k = zufallsKachel(W, karte, ort.p.x + 0.5, ort.p.y + 0.5, 1, 2.2) || ort.tuer;
-      return geheZu(W, karte, f, k, () => { warte(f, ZEIT.feld, "maehen"); f.dann = () => zurueckUndAblegen(W, karte, f, ort, "getreide"); });
-    }
+    case "getreidefarm": return feldArbeit(W, karte, f, ort);
     default: return amOrt(W, karte, f, ort.tuer, () => warte(f, 4, "arbeiten", ort.p));
   }
+}
+
+// ---------- Getreidefelder (Wunsch 14.12.2026): säen → düngen → wachsen → reif → mähen ----------
+// Je Getreidefarm (auch beim Rabenclan) hat jede Feldkachel eine Phase. Die Bauern arbeiten immer an der Kachel,
+// die gerade dran ist: Reifes wird gemäht (Garbe zum Hof), leere Beete werden besät, besäte gedüngt; dann wächst es.
+// Nur Anzeige – die Wirtschaft (Ertrag) rechnet weiter wie bisher.
+export const FELD_PHASEN = ["leer", "gesaet", "geduengt", "waechst", "reif"];
+export const FELD = { wachsen: 45, duengenWirkt: 4, saeen: 2.5, duengen: 2.5, reservierung: 20 };
+const feldCache = new WeakMap();
+// Feldkacheln um den Hof (Radius 2, Gras/Erde, ohne Deko, kein Bauplatz) – dieselbe Regel nutzt die Karte zum Zeichnen
+export function feldKacheln(karte, gid, nr) {
+  let c = feldCache.get(karte);
+  if (!c) {
+    c = { l: new Map(), bp: new Set(), deko: new Set(karte.deko.map((d) => d.y * karte.breite + d.x)) };
+    for (const q of karte.gebiete) for (const b of q.bauplaetze) c.bp.add(b.y * karte.breite + b.x);
+    feldCache.set(karte, c);
+  }
+  const key = gid + "/" + nr;
+  if (c.l.has(key)) return c.l.get(key);
+  const p = platzVon(karte, gid, nr), B = karte.breite, l = [];
+  if (p) for (let y = p.y - 2; y <= p.y + 2; y++) for (let x = p.x - 2; x <= p.x + 2; x++) {
+    if (x < 0 || y < 0 || x >= B || y >= karte.hoehe || (x - p.x) ** 2 + (y - p.y) ** 2 > 4) continue;
+    const i = y * B + x;
+    if (karte.gebietVon[i] < 0 || !["gras", "erde"].includes(BODEN[karte.boden[i]]) || c.deko.has(i) || c.bp.has(i)) continue;
+    l.push({ x, y });
+  }
+  c.l.set(key, l);
+  return l;
+}
+// Felder an die Höfe angleichen: neue Höfe bekommen Felder (gemischte Phasen, damit gleich etwas los ist),
+// abgerissene verlieren sie. Aktiv: bei dir mit mehr als 1 Arbeiter der ganze Ring, sonst jede zweite Kachel; Raben: alle.
+function felderAbgleichen(W, karte, geb) {
+  const neu = new Map();
+  for (const b of geb) {
+    if (b.g.typ !== "getreidefarm" || !(b.g.stufe >= 1) || b.g.bau || b.g.abriss || (W.clan && b.g.clan && b.g.clan !== "raben")) continue;
+    const alt = W.felder.get(b.key), voll = !!W.clan || (b.g.arbeiter || 0) > 1;
+    const kacheln = feldKacheln(karte, b.gid, b.nr).map((k) => {
+      let q = alt?.kacheln.find((a) => a.x === k.x && a.y === k.y);
+      if (!q) {
+        const r = zufall(W);
+        q = r < 0.25 ? { phase: "reif", wachs: 1 } : r < 0.7 ? { phase: "waechst", wachs: zufall(W) } : r < 0.85 ? { phase: "geduengt", t: zwischen(W, 0, FELD.duengenWirkt) } : { phase: "leer" };
+        q = { x: k.x, y: k.y, wachs: 0, t: 0, res: null, ...q };
+      }
+      q.aktiv = voll || (k.x + k.y) % 2 === 0;
+      return q;
+    });
+    neu.set(b.key, { kacheln });
+  }
+  W.felder = neu;
+}
+function feldArbeit(W, karte, f, ort) {
+  const fd = W.felder.get(f.job.key);
+  const frei = (k) => k.aktiv && begehbar(W, karte, k.x, k.y) && (!k.res || k.res.bis < W.zeit || k.res.id === f.id);
+  const naechste = (phase) => {
+    let best = null, bd = Infinity;
+    for (const k of fd?.kacheln || []) if (k.phase === phase && frei(k)) { const d = (k.x + 0.5 - f.x) ** 2 + (k.y + 0.5 - f.y) ** 2; if (d < bd) { bd = d; best = k; } }
+    return best;
+  };
+  const k = naechste("reif") || naechste("leer") || naechste("gesaet");
+  if (!k) { f.werkzeug = null; return amOrt(W, karte, f, ort.tuer, () => warte(f, 3, "stehen", ort.p)); }   // alles wächst: am Hof warten
+  k.res = { id: f.id, bis: W.zeit + FELD.reservierung };
+  const ziel = { x: k.x + 0.5, y: k.y + 0.5 }, fertig = (phase, t) => { k.phase = phase; k.wachs = 0; k.t = t || 0; k.res = null; };
+  if (k.phase === "reif") {
+    f.werkzeug = "sense";
+    return geheZu(W, karte, f, ziel, () => { warte(f, ZEIT.feld, "maehen"); f.dann = () => { fertig("leer"); zurueckUndAblegen(W, karte, f, ort, "getreide"); }; });
+  }
+  if (k.phase === "leer") {
+    f.werkzeug = "saatbeutel";
+    return geheZu(W, karte, f, ziel, () => { warte(f, FELD.saeen, "saeen"); f.dann = () => { fertig("gesaet"); f.zustand = "frei"; }; });
+  }
+  f.werkzeug = "eimer";
+  return geheZu(W, karte, f, ziel, () => { warte(f, FELD.duengen, "duengen"); f.dann = () => { fertig("geduengt", FELD.duengenWirkt); f.zustand = "frei"; }; });
 }
 
 function ruhen(W, karte, f, ort) {
