@@ -4,6 +4,24 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.56 — 14.12.2026
+Heerfahrt 2, erste Grundlage: der Frost erobert Gebiete. Deine Gebäude dort frieren ein und tauen auf, wenn du das Gebiet zurückholst.
+
+### Hinzugefügt
+- Frost-Vormarsch (nur wenn eine Mission ihn einschaltet, `ki.frost.besetzen`; Heerfahrt 1 bleibt unverändert): In festen Abständen zieht ein Trupp Frostkriecher aus dem Frostland in ein angrenzendes Gebiet. Vorher kommt eine Warnung mit Countdown („🧊 Frost-Vormarsch in X s → …“). Das Langhaus-Gebiet ist nie Ziel.
+- Schafft der Trupp die Eroberung, wird das Gebiet **Frostland**: Die Eroberer bleiben dort als Frost-Wächter. Auf der Karte ist es verschneit und trägt das Abzeichen „❄️ Frostland“.
+- Eingefrorene Gebäude: Liegen deine Gebäude im eroberten Gebiet, frieren sie ein. Sie bringen keine Arbeit, keine Wohnplätze und kein Lager, und Arbeiter lassen sich nicht zuteilen. Sie werden vereist gezeichnet, mit Raureif, Schneehaube und Eiszapfen. Das Gebäude-Fenster erklärt, was zu tun ist.
+- Zurückerobern: Besiegst du die Frost-Wächter und eroberst das Gebiet, taut alles auf („🔥 … zurückerobert – Gebäude tauen auf“).
+- Vorab gezeichnet für die nächsten Etappen, noch nicht im Spiel: Köhlerei und Handelsposten (Stufe 1–3), Speerträger und Berserker, Ausrüstung Stufe 3 (Stahl), Symbole für Kohle und Stahl.
+
+### Bugs
+- Keine gemeldet. Selbst gefunden und behoben: In Mission 5 (Gluttal) fand der Vormarsch keinen Weg, weil Felsen das Frostland teilen. Der Aufbruchspunkt wird jetzt vom Ziel aus gesucht, damit der Trupp immer über Frostland hinkommt.
+
+### Getestet
+- Alle 281 Tests grün (`node tests/lauf.js`), davon 5 neue: Vormarsch besetzt und hinterlässt Wächter; dein Gebiet friert ein (Wohnplätze sinken, keine Arbeiter) und taut beim Zurückerobern auf; Langhaus-Gebiet nie Ziel; Gluttal-Karte mit geteiltem Frostland; ohne Einschalten kein Vormarsch. Gegenprobe mit dem alten Code: rot.
+- Browser (Playwright), Mission 5 mit eingeschaltetem Vormarsch, auf Desktop, iPad quer und iPhone SE: Warnung, Countdown, Vormarsch, „Glutweide ist Frostland – 2 Gebäude eingefroren“ und das Eis-Fenster laufen durch. Im Bild verschneites Gebiet mit vereisten Gebäuden. Keine Seitenfehler.
+- Grafik von einem Hilfs-Agenten (Sonnet), von mir im Spiel und in seinen Vorschaubildern geprüft.
+
 ## 0.7.55 — 14.12.2026
 Ruhm in der Rohstoffleiste – mit laufendem Zuwachs aus deinen Ruhm-Gebieten.
 

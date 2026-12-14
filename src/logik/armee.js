@@ -291,18 +291,18 @@ export const begehbar = (karte, themen, z) => begehbarFn(karte, themen, z);   //
 // Grenze ins Nachbargebiet, das sie angreifen; nie quer durch dritte Gebiete. Deine Armee ist davon frei.
 // Eigenes Land: Rabenclan = Besitz "gegner"; Frost = Gebiete mit Lagern der Frostwesen (Eishöhle …).
 // Wildtier-Wächter bleiben ohnehin an ihrer Leine im eigenen Lager.
-export const grenzRegelGilt = (u) => u.seite !== "spieler" && (fraktion(u) === "raben" || u.rolle === "ueberfall");
+export const grenzRegelGilt = (u) => u.seite !== "spieler" && (fraktion(u) === "raben" || u.rolle === "ueberfall" || u.rolle === "eroberer");
 export function fraktionsLand(karte, z, frost) {
   const land = new Set();
   karte.gebiete.forEach((g, i) => {
-    if (frost ? (z.ki?.bebaut?.[g.id] || []).some((b) => b?.clan === "frost") : z.besitz[g.id] === "gegner") land.add(i);
+    if (frost ? (z.ki?.bebaut?.[g.id] || []).some((b) => b?.clan === "frost") || istFrostland(z, g.id) : z.besitz[g.id] === "gegner") land.add(i);
   });
   return land;
 }
 // Gebiete (Indizes), die die Einheit u betreten darf, wenn sie ins Gebiet zielGi will: ihr Land, das Gebiet, in dem
 // sie gerade steht (damit sie dort herauskommt), und das Ziel – aber nur, wenn es an ihr Land grenzt.
 export function erlaubteGebiete(karte, z, u, zielGi) {
-  const land = fraktionsLand(karte, z, u.rolle === "ueberfall"), frei = new Set(land);
+  const land = fraktionsLand(karte, z, u.rolle === "ueberfall" || u.rolle === "eroberer"), frei = new Set(land);
   const hier = karte.gebietVon[Math.floor(u.y) * karte.breite + Math.floor(u.x)];
   if (hier >= 0) frei.add(hier);
   if (zielGi >= 0 && !frei.has(zielGi) && (karte.gebiete[zielGi].nachbarn || []).some((nb) => land.has(gebietNachId(karte, nb)?.index))) frei.add(zielGi);
@@ -662,15 +662,26 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
 // Zustand: z.eroberung[gid] = { von: "spieler" | "raben", t, pause?, zurueck? }
 export const erobernDauer = (E) => E.regeln?.erobern_s ?? 30;
 // Eroberer: deine Einheiten (ohne Türme/Aufgebot), der Rabenclan, und Frost-Überfälle (nur fürs Langhaus-Gebiet)
-function istEroberer(u) { return u.lp > 0 && !istTurm(u) && !istLandwehr(u) && (fraktion(u) === "spieler" || fraktion(u) === "raben" || u.rolle === "ueberfall"); }
+function istEroberer(u) { return u.lp > 0 && !istTurm(u) && !istLandwehr(u) && (fraktion(u) === "spieler" || fraktion(u) === "raben" || u.rolle === "ueberfall" || u.rolle === "eroberer"); }
+// Frost-Eroberungszüge (Heerfahrt 2) zählen als eigene Partei „frost“ – sonst könnte jeder Überfall, der durch ein leeres
+// Gebiet zieht, es versehentlich besetzen
+const eroberungsPartei = (u) => (u.rolle === "eroberer" ? "frost" : fraktion(u));
+// Frostland (Heerfahrt 2): vom Frost besetzte Gebiete (gid-Liste in z.ki.frost.land)
+export const istFrostland = (z, gid) => !!z.ki?.frost?.land?.includes(gid);
+// Kann der Frost dieses Gebiet besetzen? (für die KI-Zielwahl des Vormarschs)
+export const frostKannBesetzen = (karte, z, gid) => eroberbar(karte, z, gid, "frost");
 function eroberbar(karte, z, gid, F) {
   const g = gebietNachId(karte, gid), b = z.besitz[gid], e = g.eroberung;
   if (b === "gesperrt" || e?.art === "story" || verteidiger(z, gid).length) return false;
   if (F === "spieler") {
-    if (b === "spieler" || (b === "neutral" && !(e && (e.art === "waechter" || e.art === "angriff")))) return false;
+    // Frostland (auch dein früheres Land) holst du zurück, sobald seine Frost-Wächter besiegt sind
+    if (b === "spieler" || (b === "neutral" && !istFrostland(z, gid) && !(e && (e.art === "waechter" || e.art === "angriff")))) return false;
     return grenztAnEigenes(karte, z, gid);
   }
   const lh = gid === langhausGebietId(karte, z);
+  // Frost-Eroberung (Heerfahrt 2): leere neutrale Gebiete oder deine – nie das Langhaus-Gebiet –, angrenzend an Frostland
+  if (F === "frost") return !lh && !istFrostland(z, gid) && (b === "spieler" || (b === "neutral" && !(e && (e.art === "waechter" || e.art === "angriff"))))
+    && g.nachbarn.some((nb) => fraktionsLand(karte, z, true).has(gebietNachId(karte, nb)?.index));
   if (F === "wild") return lh && b === "spieler";   // Frost-Überfall kann dein Langhaus-Gebiet überrennen (Niederlage)
   if (b === "gegner") return false;
   if (lh) return b === "spieler";   // Rabenclan: auch dein Langhaus-Gebiet (Niederlage)
@@ -685,7 +696,7 @@ function eroberungTakt(karte, z, E, s, ev) {
     if (u.lp <= 0 || u.flucht) continue;
     const gid = gebietIdVon(karte, u);
     if (!gid) continue;
-    const m = da.get(gid) || { ero: {}, alle: {} }, f = fraktion(u);
+    const m = da.get(gid) || { ero: {}, alle: {} }, f = eroberungsPartei(u);
     m.alle[f] = (m.alle[f] || 0) + 1;
     if (istEroberer(u)) m.ero[f] = (m.ero[f] || 0) + 1;
     da.set(gid, m);
@@ -695,10 +706,11 @@ function eroberungTakt(karte, z, E, s, ev) {
   for (const g of karte.gebiete) {
     const m = da.get(g.id) || { ero: {}, alle: {} };
     let e = ero[g.id];
-    if (e && (z.besitz[g.id] === (e.von === "spieler" ? "spieler" : "gegner") || (e.von === "wild" && z.besitz[g.id] !== "spieler"))) { delete ero[g.id]; e = null; }
+    if (e && (z.besitz[g.id] === (e.von === "spieler" ? "spieler" : "gegner") || (e.von === "wild" && z.besitz[g.id] !== "spieler")
+      || (e.von === "spieler" && z.besitz[g.id] === "spieler") || (e.von === "frost" && istFrostland(z, g.id)))) { delete ero[g.id]; e = null; }
     if (!e) {
       if (z.ki?.uebernahmen?.includes(g.id)) continue;   // gerade gewonnen, die KI übernimmt im nächsten Takt
-      for (const F of ["spieler", "raben", "wild"]) if (m.ero[F] && !feindeFuer(m, F) && eroberbar(karte, z, g.id, F)) {
+      for (const F of ["spieler", "raben", "wild", "frost"]) if (m.ero[F] && !feindeFuer(m, F) && eroberbar(karte, z, g.id, F)) {
         ero[g.id] = { von: F, t: 0 };
         ev.push({ art: "eroberungStart", gid: g.id, name: name(g.id), von: F, dauer });
         break;
@@ -717,7 +729,14 @@ function eroberungTakt(karte, z, E, s, ev) {
   }
 }
 function eroberungFertig(karte, z, g, von, ev) {
+  if (von === "frost") { frostBesetzt(karte, z, g, ev); return; }
   if (von === "spieler") {
+    if (istFrostland(z, g.id)) {   // Frostland zurückerobert: deine eingefrorenen Gebäude tauen auf
+      z.ki.frost.land = z.ki.frost.land.filter((x) => x !== g.id);
+      let n = 0;
+      for (const b of z.bebaut[g.id] || []) if (b?.eingefroren) { delete b.eingefroren; n++; }
+      ev.push({ art: "frostAufgetaut", gid: g.id, name: g.name, gebaeude: n });
+    }
     z.besitz[g.id] = "spieler";
     const alt = z.ki?.bebaut?.[g.id] || [];
     if (z.ki?.bebaut?.[g.id]) z.ki.bebaut[g.id] = alt.map(() => null);   // Gebäude des Gegners (auch Lager-Bauten) zerstört
@@ -736,6 +755,22 @@ function eroberungFertig(karte, z, g, von, ev) {
   if (z.ki) (z.ki.uebernahmen || (z.ki.uebernahmen = [])).push(g.id);
   else { if (z.besitz[g.id] === "spieler") z.bebaut[g.id] = z.bebaut[g.id].map(() => null); z.besitz[g.id] = "gegner"; }
   ev.push({ art: "eroberungFertig", gid: g.id, name: g.name, von });
+}
+
+// Frost besetzt ein Gebiet (Heerfahrt 2): es wird Frostland – niemandes Besitz, die Eroberer bleiben als Wächter,
+// deine Gebäude dort frieren ein (keine Produktion, Arbeiter gehen heim), bis du es zurückeroberst.
+function frostBesetzt(karte, z, g, ev) {
+  const warDeins = z.besitz[g.id] === "spieler";
+  let n = 0;
+  for (const b of z.bebaut[g.id] || []) if (b) { b.eingefroren = true; b.arbeiter = 0; b.weg = 0; if (b.ausbildung) b.ausbildung = []; n++; }
+  z.besitz[g.id] = "neutral";
+  const f = z.ki.frost;
+  (f.land || (f.land = [])).push(g.id);
+  for (const u of z.armee.einheiten) if (u.rolle === "eroberer" && u.lp > 0 && gebietIdVon(karte, u) === g.id) {
+    u.rolle = "wache"; u.heim = g.id; u.wache = { x: u.x, y: u.y }; u.ziel = null; u.pfad = [];
+  }
+  if (f.ezug) f.ezug = null;
+  ev.push({ art: "frostBesetzt", gid: g.id, name: g.name, warDeins, eingefroren: n });
 }
 
 // Angriffsziel gefallen: gehörte es zu einem Lager, weiter die übrigen Verteidiger angreifen; war es der letzte,

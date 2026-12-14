@@ -56,8 +56,8 @@ const dauer = (s) => (s < 60 ? s + " s" : Math.floor(s / 60) + " min" + (s % 60 
 
 // Eigene Rohstoff-Symbole (icons/rohstoffe/*.svg) statt Emoji: nach dem Aufbau werden die Erz-/Barren-Emoji in
 // Textknoten durch Bilder ersetzt (Tooltips/Meldungstexte behalten das Emoji als Ersatz).
-const BILD_SYMBOLE = { "🟠": "kupfererz", "⚪": "zinnerz", "⚫": "eisenerz", "🌋": "gluterz", "🟫": "bronze", "🔩": "eisen" };
-const SYMBOL_TEIL = /(🟠|⚪|⚫|🌋|🟫|🔩)/u;
+const BILD_SYMBOLE = { "🟠": "kupfererz", "⚪": "zinnerz", "⚫": "eisenerz", "🌋": "gluterz", "🟫": "bronze", "🔩": "eisen", "⬛": "kohle", "🔷": "stahl" };
+const SYMBOL_TEIL = /(🟠|⚪|⚫|🌋|🟫|🔩|⬛|🔷)/u;
 function symboleErsetzen(wurzel) {
   if (!wurzel) return wurzel;
   const w = document.createTreeWalker(wurzel, NodeFilter.SHOW_TEXT), liste = [];
@@ -428,7 +428,7 @@ async function start() {
     // Plätze mit Bauten des Gegners (Rabenclan, Lager der Frostwesen) sind nicht frei
     const frei = bauplaetzeFrei(zustand, g.id) - (eigen ? 0 : (zustand.ki?.bebaut?.[g.id] || []).filter(Boolean).length), gesamt = g.bauplaetze.length;
     const teile = [];
-    const ga = gebietsArt(g, zustand.besitz[g.id]);
+    const ga = gebietsArt(g, zustand.besitz[g.id], A.istFrostland(zustand, g.id));
     teile.push(abschnitt("Besitz", el("span", { class: "badge " + bk }, (ga ? ga.icon + " " : "") + (ga && ga.art !== "eigen" ? ga.text + " – " : "") + bt),
       grenztAnEigenes(karte, zustand, g.id) ? el("div", { class: "nachbar" }, "➜ grenzt an dein Gebiet") : null));
     const ero = zustand.eroberung?.[g.id];
@@ -994,6 +994,14 @@ async function start() {
   }
 
   function platzInhalt(g, p) {
+    const gf = zustand.bebaut[g.id]?.[p.nr];
+    if (gf?.eingefroren) {   // Heerfahrt 2: dein Gebäude im Frostland
+      const d = D.gebaeude[gf.typ], w = A.verteidiger(zustand, g.id).filter((u) => u.lp > 0).length;
+      return [kopf(d?.icon || "🧱", (d?.name || gf.typ) + " ❄️", "Bauplatz " + (p.nr + 1) + " in " + g.name + " · Stufe " + gf.stufe),
+        el("div", { class: "inhalt" }, zurueck(g),
+          el("div", { class: "hinweis" }, "❄️ Eingefroren – " + g.name + " ist Frostland. Das Gebäude steht still (keine Arbeit, keine Wohnplätze, kein Lager)."),
+          el("div", { class: "dim kl" }, w ? "Besiege die " + w + " Frost-Wächter dort und erobere das Gebiet zurück – dann taut es auf." : "Die Wächter sind besiegt – stell dich mit Truppen ins Gebiet, um es zurückzuerobern."))];
+    }
     if (zustand.besitz[g.id] !== "spieler") {
       return [kopf("🧱", "Bauplatz Nr. " + (p.nr + 1), "in " + g.name),
         el("div", { class: "inhalt" }, zurueck(g), el("div", { class: "hinweis" }, "Dieses Gebiet gehört dir noch nicht – besetze es zuerst, dann kannst du hier bauen."))];
@@ -1061,6 +1069,9 @@ async function start() {
         zeilen.push({ text: "❄️ Frost-Überfall in " + f.naechsteIn + " s → " + gebName(f.plan.ziel) + (f.plan.opfer === "raben" ? " (Rabenclan)" : ""), ziel: f.plan.ziel, frost: true });
         punkte.push({ art: "frost", x: f.plan.spawn.x, y: f.plan.spawn.y, text: "Frost-Überfall in " + f.naechsteIn + " s" });
       }
+      const vm = info.vormarsch;   // Heerfahrt 2: der Frost erobert
+      if (vm?.ziel) { zeilen.push({ text: "🧊 Der Frost marschiert auf " + gebName(vm.ziel) + "!", ziel: vm.ziel, frost: true }); const m = gebMitte(vm.ziel); if (m) punkte.push({ art: "frost", x: m.x, y: m.y, text: "Frost-Vormarsch" }); }
+      else if (vm?.plan) zeilen.push({ text: "🧊 Frost-Vormarsch in " + vm.naechsteIn + " s → " + gebName(vm.plan.ziel), ziel: vm.plan.ziel, frost: true });
       const fz = info.raben.feldzug;
       if (fz && fz.art === "angriff") {
         zeilen.push({ text: "⚔️ Rabenclan greift " + gebName(fz.gid) + " an", ziel: fz.gid });
@@ -1249,6 +1260,11 @@ async function start() {
         if (e.art === "ueberfallAbgewehrt") toast("❄️ Der Rabenclan hat die Frostkriecher zurückgeschlagen");
         else if (e.art === "frostAbzug") toast("❄️ Die Frostkriecher ziehen mit Beute vom Rabenclan ab");
       }
+      else if (e.art === "frostVormarschWarnung") toast("🧊 Der Frost rückt vor: in " + e.sekunden + " s gegen " + e.zielName + (e.deins ? " – verteidige es, sonst friert es ein!" : ""), true, true);
+      else if (e.art === "frostVormarsch") toast("🧊 Frost-Vormarsch auf " + e.zielName + " (" + e.anzahl + " Frostkriecher)", true, true);
+      else if (e.art === "frostBesetzt") { toast("❄️ " + e.name + " ist Frostland" + (e.warDeins ? " – " + e.eingefroren + (e.eingefroren === 1 ? " Gebäude eingefroren" : " Gebäude eingefroren") : ""), true, true); neuZeichnen = true; }
+      else if (e.art === "frostAufgetaut") { toast("🔥 " + e.name + " zurückerobert" + (e.gebaeude ? " – " + e.gebaeude + (e.gebaeude === 1 ? " Gebäude taut" : " Gebäude tauen") + " auf" : ""), false, true); neuZeichnen = true; }
+      else if (e.art === "frostVormarschGescheitert") toast("🛡 Der Frost-Vormarsch auf " + gebName(e.gid) + " ist gescheitert");
       else if (e.art === "frostWarnung") toast("❄️ Frost-Überfall in " + e.sekunden + " s – Ziel: " + e.zielName + " (" + e.anzahl + " Frostkriecher)", true, true);
       else if (e.art === "frostAngriff") toast("❄️ Frostkriecher greifen " + e.zielName + " an!", true, true);
       else if (e.art === "gepluendert") { const t = performance.now(); if (t - pluenderT >= 5000) { pluenderT = t; toast("💰 Geplündert: −" + e.menge, true); } }

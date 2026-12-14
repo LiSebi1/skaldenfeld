@@ -35,8 +35,9 @@ const BODEN_RGB = {
 const GRENZ_FARBE = { gold: "#e6bc52", rot: "#c8503c", neutral: "#c2b295", dim: "rgba(194,178,149,0.45)" };
 
 // Wie bekommt man ein Gebiet? Gemeinsam für Karte und Info-Fenster.
-export function gebietsArt(g, besitz) {
+export function gebietsArt(g, besitz, frostland = false) {
   const art = g.eroberung?.art;
+  if (frostland) return { art: "kampf", icon: "❄️", text: "Frostland – besiege die Frost-Wächter, dann erobere es", farbe: "#8fc4e8" };   // Heerfahrt 2
   if (besitz === "spieler") return { art: "eigen", icon: "👑", text: "Dein Gebiet", farbe: "#e6bc52" };
   if (besitz === "gesperrt" || art === "story") return { art: "story", icon: "🔒", text: "Durch die Geschichte", farbe: "#9a90a8" };
   if (besitz === "gegner") return { art: "kampf", icon: "🏴", text: "Rabenclan – besiege die Besatzung", farbe: "#c8503c" };   // vom Rabenclan besetzt
@@ -65,7 +66,7 @@ function einfachesHaus(ctx, typ, stufe, cx, cy) {
 
 // Eigene Rohstoff-Symbole für die Gebietsschilder (wie in der Oberfläche); fehlt eins, bleibt das Emoji
 const ROH_BILD = {};
-if (typeof Image !== "undefined") for (const id of ["kupfererz", "zinnerz", "eisenerz", "gluterz", "bronze", "eisen"]) { const i = new Image(); i.src = "icons/rohstoffe/" + id + ".svg"; ROH_BILD[id] = i; }
+if (typeof Image !== "undefined") for (const id of ["kupfererz", "zinnerz", "eisenerz", "gluterz", "bronze", "eisen", "kohle", "stahl"]) { const i = new Image(); i.src = "icons/rohstoffe/" + id + ".svg"; ROH_BILD[id] = i; }
 
 // Tablet-Startansicht: so viel Karte (Breite × Höhe in Karteneinheiten) ist zu sehen
 const TABLET_SICHT = [470, 350];
@@ -144,7 +145,7 @@ export class GebietskarteAnsicht {
     this.praegung = k.gebiete.map((g) => {
       const be = zustand.besitz[g.id], kb = zustand.ki?.bebaut?.[g.id] || [];
       if (be === "spieler") return null;
-      if (kb.some((b) => b?.clan === "frost")) return "frost";
+      if (kb.some((b) => b?.clan === "frost") || zustand.ki?.frost?.land?.includes(g.id)) return "frost";   // Frostland (Heerfahrt 2): vom Frost erobert
       if (be === "gegner" || kb.some((b) => b?.clan === "raben")) return "raben";
       return null;
     });
@@ -1466,7 +1467,8 @@ export class GebietskarteAnsicht {
       : abr ? (g.abriss.dauer > 0 ? klammer(1 - g.abriss.rest / g.abriss.dauer, 0, 1) : 1) : null;
     const bau = abr ? 1 - fort : fort;   // Grafik: Höhe/Gerüst; bei Abriss rückwärts
     const stufe = g.bau ? g.bau.ziel : Math.max(1, g.stufe);
-    let aktiv = !g.bau && !abr && g.stufe >= 1 && (g.arbeiter || 0) > 0;
+    const eis = !g.bau && !abr && !!g.eingefroren;   // Frostland: Gebäude eingefroren (steht still)
+    let aktiv = !eis && !g.bau && !abr && g.stufe >= 1 && (g.arbeiter || 0) > 0;
     // Erz-Kette: Schmelze glüht nur, wenn Erz im Ofen ist und sie nicht ruht; Schmiede nur bei laufendem Auftrag
     if (g.typ === "schmelze" || g.typ === "schmiede") {
       const st = this.bew?.status?.get(e.g.id + "/" + e.p.nr);
@@ -1485,7 +1487,7 @@ export class GebietskarteAnsicht {
     if (g.bau || abr) this._hatBau = true;
     if (anim && (aktiv || g.bau || abr)) this._hatAnim = true;
     try {
-      if (grafikFn) grafikFn(ctx, g.typ, stufe, e.cx, e.cy, g.clan ? { bau, t, aktiv, anim, clan: g.clan, schuss } : { bau, t, aktiv, anim, schuss });
+      if (grafikFn) grafikFn(ctx, g.typ, stufe, e.cx, e.cy, g.clan ? { bau, t, aktiv, anim, clan: g.clan, schuss, eingefroren: eis } : { bau, t, aktiv, anim, schuss, eingefroren: eis });
       else einfachesHaus(ctx, g.typ, stufe, e.cx, e.cy);
     } catch (_) { einfachesHaus(ctx, g.typ, stufe, e.cx, e.cy); }
     if (g.bau || abr) {   // Fortschrittsring über der Baustelle (beim Abriss rötlich)
@@ -1559,7 +1561,7 @@ export class GebietskarteAnsicht {
         ctx.fillStyle = "#cdbfa6"; ctx.font = `800 17px Nunito, sans-serif`; ctx.fillText("?", s.x, s.y + 1);
         continue;
       }
-      const art = gebietsArt(g, besitz);
+      const art = gebietsArt(g, besitz, !!this.zustand?.ki?.frost?.land?.includes(g.id));
       const eigen = besitz === "spieler";
       let hell = false;
       if (art?.art === "guete") { try { hell = kannBesetzen(this.karte, this.zustand, g.id, this.themen).ok; } catch (_) { hell = false; } }
@@ -1573,7 +1575,7 @@ export class GebietskarteAnsicht {
           zeile2 = `Bauplätze ${bel}/${gesamt}` + (voll ? " · voll" : "");
         } else zeile2 = `Bauplätze ${gesamt}`;
       }
-      const clanZeile = besitz === "gegner" && this.zustand.ki ? "Rabenclan" : "";
+      const clanZeile = besitz === "gegner" && this.zustand.ki ? "Rabenclan" : art?.icon === "❄️" ? "Frostland" : "";
       if (clanZeile && gesamt) {
         const bel = (this.zustand.ki.bebaut?.[g.id] || []).filter((b) => b != null).length;
         zeile2 = `Bauplätze ${bel}/${gesamt}`;

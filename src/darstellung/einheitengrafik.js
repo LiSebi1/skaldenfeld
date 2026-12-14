@@ -38,12 +38,14 @@ function poly(c, pts, f, lw = 0.6) {
 function punkt(c, x, y, r, f) { c.fillStyle = fc(f); c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
 
 // ------------------------------------------------------------------ Ausrüstung aus der Schmiede (Erz-Kette)
-// o.ausruestung 1 = Bronze (warm, kupferbraun), 2 = Eisen (dunkler Stahl, blank polierte Kanten, Helmkamm).
-// Gilt nur für deine Krieger, Bogenschützen und den Jarl; _M ist während eines Aufrufs gesetzt.
+// o.ausruestung 1 = Bronze (warm, kupferbraun), 2 = Eisen (dunkler Stahl, blank polierte Kanten, Helmkamm),
+// 3 = Stahl (bläulich-dunkel, mit hellem Glanzstreif auf Helm, Brust und Waffe).
+// Gilt nur für deine Krieger, Speerträger, Berserker, Bogenschützen und den Jarl; _M ist während eines Aufrufs gesetzt.
 const METALL = [null,
   { helm: "#c4843a", hell: "#f0c27a", klinge: "#e2a95c", axt: "#d0904a", buckel: "#e2a95c" },
-  { helm: "#5d6670", hell: "#e4eaf0", klinge: "#eef3f8", axt: "#cfd6de", buckel: "#c4ccd5", kamm: "#8f98a3" }];
-const MIT_AUSRUESTUNG = ["jarl", "krieger", "bogenschuetze"];
+  { helm: "#5d6670", hell: "#e4eaf0", klinge: "#eef3f8", axt: "#cfd6de", buckel: "#c4ccd5", kamm: "#8f98a3" },
+  { helm: "#3a5068", hell: "#bfe0ff", klinge: "#b4cbe2", axt: "#8fa9c4", buckel: "#7f9cbc", kamm: "#2c3f55" }];
+const MIT_AUSRUESTUNG = ["jarl", "krieger", "speertraeger", "berserker", "bogenschuetze"];
 let _M = null, _stufe = 0;
 // Glanzlicht auf der Helmkuppel (bei Eisen zusätzlich ein Kamm über den Scheitel)
 function helmGlanz(c, hx, hy) {
@@ -54,13 +56,17 @@ function helmGlanz(c, hx, hy) {
   }
   c.strokeStyle = fc(_M.hell); c.lineWidth = 0.45;   // Glanzlicht (blank poliert)
   c.beginPath(); c.arc(hx, hy - 0.2, 1.6, Math.PI * 1.12, Math.PI * 1.42); c.stroke();
+  if (_stufe >= 3) {   // Stahl: zweiter, heller Glanzstreif quer über die Kuppel
+    c.strokeStyle = fc("#f4faff"); c.lineWidth = 0.35; c.beginPath(); c.moveTo(hx - 0.9, hy - 2.1); c.lineTo(hx + 0.6, hy - 2.5); c.stroke();
+  }
 }
 
 // Körperrüstung (nur mit Ausrüstung): Bronze = Schuppenbrust, Eisen = Stahl-Brustplatte mit Kettenhemd und Nieten
 function ruestungKoerper(c) {
   if (!_M) return;
   const eisen = _stufe >= 2;
-  const f = eisen ? "#6b7480" : "#c98a3e", hell = eisen ? "#dfe6ee" : "#f6cf88", dunkel = eisen ? "#3c444e" : "#8a5424";
+  const stahl = _stufe >= 3;
+  const f = stahl ? "#3f5873" : eisen ? "#6b7480" : "#c98a3e", hell = stahl ? "#c4e2ff" : eisen ? "#dfe6ee" : "#f6cf88", dunkel = stahl ? "#1f2f42" : eisen ? "#3c444e" : "#8a5424";
   if (eisen) {   // Kettenhemd: Saum unter der Platte
     poly(c, [[-2.5, -5.8], [2.7, -5.8], [2.9, -3.7], [-2.7, -3.7]], "#8d96a1", 0.6);
     c.strokeStyle = fc("#4a525c"); c.lineWidth = 0.3;
@@ -76,24 +82,27 @@ function ruestungKoerper(c) {
     c.fillStyle = fc(hell); c.fillRect(-1.3, -7.4, 0.5, 0.5); c.fillRect(1.4, -7.4, 0.5, 0.5); c.fillRect(-1.3, -6.2, 0.5, 0.5); c.fillRect(1.4, -6.2, 0.5, 0.5);
   }
   c.strokeStyle = fc(hell); c.lineWidth = 0.55; c.beginPath(); c.moveTo(-1.6, -8.1); c.lineTo(-0.9, -6.2); c.stroke();   // Glanz
+  if (stahl) { c.strokeStyle = fc("#f4faff"); c.lineWidth = 0.4; c.beginPath(); c.moveTo(-0.2, -8.7); c.lineTo(1.8, -6.0); c.stroke(); }   // Stahl: heller Glanzstreif
   c.restore();
 }
 function ruestungSchulter(c, x, y) {
   if (!_M) return;
   const eisen = _stufe >= 2;
-  oval(c, x, y, eisen ? 1.5 : 1.3, eisen ? 1.1 : 0.95, eisen ? "#6b7480" : "#c98a3e", 0, 0.55);
+  oval(c, x, y, eisen ? 1.5 : 1.3, eisen ? 1.1 : 0.95, _stufe >= 3 ? "#3f5873" : eisen ? "#6b7480" : "#c98a3e", 0, 0.55);
   c.strokeStyle = fc(_M.hell); c.lineWidth = 0.4; c.beginPath(); c.arc(x, y, 0.8, Math.PI * 1.1, Math.PI * 1.6); c.stroke();
-  if (eisen) { c.fillStyle = fc("#e4eaf0"); c.fillRect(x - 0.2, y + 0.1, 0.45, 0.45); }
+  if (eisen) { c.fillStyle = fc(_stufe >= 3 ? "#d8ecff" : "#e4eaf0"); c.fillRect(x - 0.2, y + 0.1, 0.45, 0.45); }
 }
 function ruestungArm(c, x0, y0, x1, y1) {   // Armschiene (Eisen) auf dem Unterarm
   if (_stufe < 2) return;
-  strich(c, () => { c.moveTo(x0 + (x1 - x0) * 0.5, y0 + (y1 - y0) * 0.5); c.lineTo(x1, y1); }, "#7b8591", 1.55);
+  strich(c, () => { c.moveTo(x0 + (x1 - x0) * 0.5, y0 + (y1 - y0) * 0.5); c.lineTo(x1, y1); }, _stufe >= 3 ? "#4b6684" : "#7b8591", 1.55);
 }
 
 // ------------------------------------------------------------------ Typen
 const MENSCH = {
   jarl: { s: 1.22, tunika: "#2f4f8a", hose: "#4a3a2c", haar: "#c9822a", bart: 2, helm: "horn", cape: "#e6bc52", capeD: "#a97a22", waffe: "schwert", schild: "gold", rand: GOLD, kragen: "#eee6d0", schuh: "#2c2118", ring: [6.8, 2.6] },
   krieger: { s: 1.1, tunika: "#3f6aa0", hose: "#4d3d2c", haar: "#5a3520", bart: 1, helm: "eisen", waffe: "axt", schild: "blau", rand: GOLD, schuh: "#2c2118", ring: [5.6, 2.1] },
+  speertraeger: { s: 1.1, tunika: "#3f6aa0", hose: "#4d3d2c", haar: "#5a3520", bart: 1, helm: "spangen", waffe: "speer", schild: "holz", rand: GOLD, schuh: "#2c2118", ring: [5.6, 2.1] },
+  berserker: { s: 1.12, tunika: "#d9a47c", hose: "#5a4630", haar: "#9a4a1e", bart: 3, helm: "wild", waffe: "doppelaxt", schild: null, rand: "#c8503c", pelz: true, schuh: "#3a2a1a", ring: [5.8, 2.2] },
   bogenschuetze: { s: 1.06, tunika: "#587f3a", hose: "#5e4a32", haar: "#6a4226", bart: 0, helm: "kapuze", bogen: true, schuh: "#3a2a1a", ring: [5.2, 2.0] },
   gegner_jarl: { s: 1.22, tunika: "#26222a", hose: "#2a2024", haar: "#1c1a1e", bart: 2, helm: "raben", cape: "#1d1a20", capeD: "#b8402e", waffe: "schwert", schild: "rabe", rand: "#17141a", kragen: "#3a3236", schuh: "#17141a", ring: [6.8, 2.6] },
   gegner_krieger: { s: 1.1, tunika: "#8e2a24", hose: "#2a2024", haar: "#1c1a1e", bart: 1, helm: "schwarz", waffe: "axt", schild: "rotschwarz", rand: "#17141a", kragen: null, schuh: "#17141a", ring: [5.6, 2.1] },
@@ -103,13 +112,13 @@ const MONSTER = {
   hoehlenwicht: { ring: [5.4, 2.0] },
   fjordbestie: { ring: [9.4, 3.2] },
 };
-const HOEHE = { jarl: 18, krieger: 15, bogenschuetze: 14, landwehr: 14, landwehr_bogen: 14, gegner_jarl: 18, gegner_krieger: 15, frostkriecher: 9, hoehlenwicht: 13, fjordbestie: 14 };
+const HOEHE = { jarl: 18, krieger: 15, speertraeger: 15, berserker: 16, bogenschuetze: 14, landwehr: 14, landwehr_bogen: 14, gegner_jarl: 18, gegner_krieger: 15, frostkriecher: 9, hoehlenwicht: 13, fjordbestie: 14 };
 
 export function einheitHoehe(typ) { return HOEHE[typ] || HOEHE.krieger; }
 
 // ------------------------------------------------------------------ Schilde, Waffen
 function schild(c, x, y, r, art, rand) {
-  const base = art === "gold" ? GOLD : art === "blau" ? "#3f6aa0" : art === "rabe" ? "#b8402e" : "#b83a2e";
+  const base = art === "gold" ? GOLD : art === "blau" ? "#3f6aa0" : art === "holz" ? "#a9794a" : art === "rabe" ? "#b8402e" : "#b83a2e";
   c.lineWidth = 0.7; c.strokeStyle = KONTUR;
   c.fillStyle = fc(base); c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
   c.save(); c.beginPath(); c.arc(x, y, r - 0.2, 0, 7); c.clip();
@@ -122,6 +131,12 @@ function schild(c, x, y, r, art, rand) {
     c.fillStyle = fc(GOLD);
     c.beginPath(); c.moveTo(x, y); c.arc(x, y, r, 0, Math.PI / 2); c.closePath(); c.fill();
     c.beginPath(); c.moveTo(x, y); c.arc(x, y, r, Math.PI, Math.PI * 1.5); c.closePath(); c.fill();
+  } else if (art === "holz") {   // Rundschild aus Brettern, blau-weißes Segment, Eisenbuckel
+    c.fillStyle = fc("#3f6aa0");
+    c.beginPath(); c.moveTo(x, y); c.arc(x, y, r, Math.PI * 0.05, Math.PI * 0.55); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(x, y); c.arc(x, y, r, Math.PI * 1.05, Math.PI * 1.55); c.closePath(); c.fill();
+    c.strokeStyle = fc("#6f4c2a"); c.lineWidth = 0.35;
+    for (let i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(x + i * r * 0.36, y - r); c.lineTo(x + i * r * 0.36, y + r); c.stroke(); }
   } else if (art === "rotschwarz") {
     c.fillStyle = fc("#1c1a1e");
     c.beginPath(); c.moveTo(x, y); c.arc(x, y, r, 0, Math.PI / 2); c.closePath(); c.fill();
@@ -159,6 +174,25 @@ function waffe(c, art, hx, hy, ang, L) {
   }
 }
 
+// Speer: Hand bei (hx, hy), Richtung ang; hinten = Schaft hinter der Hand, vorn = bis zur Spitze (deutlich länger als die Figur)
+function speer(c, hx, hy, ang, hinten, vorn) {
+  const dx = Math.cos(ang), dy = Math.sin(ang), nx = -dy, ny = dx;
+  const bx = hx - dx * hinten, by = hy - dy * hinten, tx = hx + dx * vorn, ty = hy + dy * vorn;
+  c.lineCap = "round";
+  strich(c, () => { c.moveTo(bx, by); c.lineTo(tx, ty); }, "#8a5e34", 0.95);
+  punkt(c, bx, by, 0.55, "#4a3420");                                          // Schaftende
+  c.strokeStyle = fc("#c79a5e"); c.lineWidth = 0.3; c.beginPath(); c.moveTo(bx + dx * 1.5 + nx * 0.2, by + dy * 1.5 + ny * 0.2); c.lineTo(tx - dx * 3.5 + nx * 0.2, ty - dy * 3.5 + ny * 0.2); c.stroke();   // Holzmaserung
+  // Tüllenband + Wimpel unter der Spitze
+  c.fillStyle = fc("#c8503c"); c.beginPath();
+  c.moveTo(tx - dx * 2.8, ty - dy * 2.8); c.lineTo(tx - dx * 2.8 - dx * 2.6 + nx * 1.9, ty - dy * 2.8 - dy * 2.6 + ny * 1.9 + 0.5); c.lineTo(tx - dx * 2.8 - dx * 1.4, ty - dy * 2.8 - dy * 1.4 + 0.2); c.closePath(); c.fill();
+  // Blattspitze (Bronze/Eisen/Stahl nach Stufe)
+  const m = _M ? _M.klinge : "#d6dbe1";
+  poly(c, [[tx - dx * 3.2 + nx * 0.5, ty - dy * 3.2 + ny * 0.5], [tx - dx * 1.6 + nx * 1.5, ty - dy * 1.6 + ny * 1.5], [tx + dx * 1.4, ty + dy * 1.4],
+    [tx - dx * 1.6 - nx * 1.5, ty - dy * 1.6 - ny * 1.5], [tx - dx * 3.2 - nx * 0.5, ty - dy * 3.2 - ny * 0.5]], m, 0.5);
+  c.strokeStyle = fc(_M ? _M.hell : "#ffffff"); c.lineWidth = 0.35;
+  c.beginPath(); c.moveTo(tx - dx * 3.0, ty - dy * 3.0); c.lineTo(tx + dx * 0.6, ty + dy * 0.6); c.stroke();
+}
+
 function bogen(c, bx, by, zug) {
   const sehnex = bx - 0.5 - zug * 2.6;
   strich(c, () => { c.moveTo(bx - 0.4, by - 3.8); c.quadraticCurveTo(bx + 2.4, by, bx - 0.4, by + 3.8); }, "#8a5e34", 0.95);
@@ -183,6 +217,11 @@ function kopf(c, D, hx, hy, t) {
     }
     return;
   }
+  if (h === "wild") { // Berserker: kein Helm, wildes Haar (im Laufwind nach hinten), Kriegsbemalung
+    const fl = Math.sin(t / 90) * 0.5;
+    poly(c, [[hx - 1.6, hy - 1.2], [hx - 4.8, hy - 2.4 + fl], [hx - 3.2, hy - 0.8], [hx - 5.0, hy + 0.8 + fl], [hx - 2.4, hy + 0.9], [hx - 3.6, hy + 2.6], [hx - 1.4, hy + 1.8]], D.haar, 0.5);
+    poly(c, [[hx - 1.9, hy - 1.7], [hx - 2.3, hy - 3.7], [hx - 0.8, hy - 2.8], [hx + 0.2, hy - 4.2], [hx + 1.0, hy - 2.8], [hx + 2.3, hy - 3.3], [hx + 2.2, hy - 1.7]], D.haar, 0.5);
+  }
   // Gesicht
   c.fillStyle = fc(HAUT); c.strokeStyle = KONTUR; c.lineWidth = 0.7;
   c.beginPath(); c.arc(hx, hy, 2.1, 0, 7); c.fill(); c.stroke();
@@ -191,10 +230,27 @@ function kopf(c, D, hx, hy, t) {
   c.fillRect(hx - 2.1, hy - 0.4, 0.9, 2.4);
   if (D.bart === 2) { c.beginPath(); c.moveTo(hx + 0.2, hy + 0.7); c.lineTo(hx + 2.2, hy + 0.6); c.lineTo(hx + 1.3, hy + 4.4); c.lineTo(hx - 0.4, hy + 2.8); c.closePath(); c.fill(); }
   else if (D.bart === 1) { c.beginPath(); c.moveTo(hx + 0.4, hy + 0.8); c.lineTo(hx + 2.0, hy + 0.7); c.lineTo(hx + 0.9, hy + 3.0); c.closePath(); c.fill(); }
+  else if (D.bart === 3) {   // zotteliger Vollbart mit Zöpfen
+    c.beginPath(); c.moveTo(hx - 0.8, hy + 0.4); c.lineTo(hx + 2.3, hy + 0.5); c.lineTo(hx + 1.8, hy + 2.6); c.lineTo(hx + 2.4, hy + 4.4); c.lineTo(hx + 0.6, hy + 3.4); c.lineTo(hx - 0.2, hy + 5.2); c.lineTo(hx - 1.0, hy + 2.8); c.closePath(); c.fill();
+  }
   c.fillStyle = "#1c120a"; c.fillRect(hx + 0.9, hy - 0.5, 0.7, 0.8);
   // Helm
   const dom = (f) => { c.fillStyle = fc(f); c.strokeStyle = KONTUR; c.lineWidth = 0.6; c.beginPath(); c.arc(hx, hy - 0.2, 2.45, Math.PI, Math.PI * 2); c.closePath(); c.fill(); c.stroke(); };
-  if (h === "horn") {
+  if (h === "wild") {
+    c.fillStyle = fc("#b3261e");   // Kriegsbemalung: zwei rote Streifen über Auge und Wange
+    c.fillRect(hx + 0.4, hy - 1.3, 1.9, 0.45); c.fillRect(hx + 0.2, hy + 0.2, 1.6, 0.4);
+    poly(c, [[hx - 2.0, hy - 1.2], [hx + 1.6, hy - 2.2], [hx + 2.1, hy - 0.8], [hx - 2.1, hy - 0.2]], D.haar, 0.3);   // Stirnhaar
+  } else if (h === "spangen") {
+    // Spangenhelm: Kuppel mit Kreuzspangen, Nasenschutz, Wangenklappe, kleiner blauer Rossschweif
+    poly(c, [[hx - 1.8, hy - 2.0], [hx - 4.2, hy - 2.6], [hx - 3.4, hy - 0.4], [hx - 1.8, hy - 1.2]], "#3f6aa0", 0.45);
+    dom(_M ? _M.helm : "#a7adb6");
+    c.fillStyle = fc(GOLD); c.fillRect(hx - 2.45, hy - 0.8, 4.9, 0.5);
+    c.strokeStyle = fc(_M ? _M.hell : "#e4eaf0"); c.lineWidth = 0.5;
+    c.beginPath(); c.moveTo(hx, hy - 2.6); c.lineTo(hx, hy - 0.8); c.moveTo(hx - 2.2, hy - 1.3); c.quadraticCurveTo(hx, hy - 3.0, hx + 2.2, hy - 1.3); c.stroke();
+    helmGlanz(c, hx, hy);
+    c.fillStyle = fc(_M ? _M.klinge : "#8a9098"); c.fillRect(hx + 1.5, hy - 0.2, 0.55, 2.0);
+    c.fillRect(hx - 2.0, hy - 0.3, 0.9, 2.0);
+  } else if (h === "horn") {
     // Hörner (hinter der Kappe) in Elfenbein, vorn und hinten ausschwingend
     strich(c, () => { c.moveTo(hx - 1.8, hy - 1.6); c.quadraticCurveTo(hx - 4.4, hy - 2.0, hx - 4.0, hy - 5.0); }, "#efe6cf", 1.15);
     strich(c, () => { c.moveTo(hx + 1.6, hy - 1.7); c.quadraticCurveTo(hx + 4.2, hy - 2.2, hx + 3.8, hy - 5.2); }, "#efe6cf", 1.15);
@@ -223,25 +279,59 @@ function kopf(c, D, hx, hy, t) {
   }
 }
 
-// ------------------------------------------------------------------ Mensch (Jarl, Krieger, Bogenschütze, Gegner)
+// Berserker: Wolfs-/Bärenfell über den Schultern (zottiger Saum, Fellschwänze) und Lederriemen-Harnisch auf nackter Brust
+function pelzUmhang(c, t, gehen) {
+  const sw = Math.sin(t / 130) * (gehen ? 0.7 : 0.15);
+  poly(c, [[-3.6, -9.2], [0.4, -10.0], [3.8, -9.0], [3.5, -7.4], [2.6, -6.4], [1.8, -7.3], [0.6, -5.9], [-0.4, -7.2], [-1.6, -5.8], [-2.6, -7.0], [-3.9, -7.0]], "#7d7366", 0.7);
+  poly(c, [[-3.6, -9.2], [-1.0, -9.9], [-1.2, -8.2], [-2.8, -8.0], [-3.9, -7.0]], "#a39a8b", 0.4);                   // helle Oberseite
+  c.strokeStyle = fc("#4e4639"); c.lineWidth = 0.35;
+  for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(-3 + i * 1.6, -9.2 + (i % 2) * 0.3); c.lineTo(-3.2 + i * 1.6 + sw * 0.3, -7.6 + (i % 2) * 0.5); c.stroke(); }   // Fellhaare
+  poly(c, [[-3.6, -8.6], [-5.2 - sw, -6.2], [-4.0 - sw * 0.6, -4.2], [-3.0, -6.6]], "#6a6155", 0.5);               // Fellzipfel am Rücken
+  oval(c, 2.9, -9.2, 1.0, 0.9, "#6a6155", 0, 0.45);                                                                 // Pfote/Kopfteil auf der Schulter
+  punkt(c, 3.3, -9.3, 0.25, "#ffd27a");
+}
+function berserkerHarnisch(c) {
+  c.strokeStyle = fc("#4a3420"); c.lineWidth = 0.9;   // gekreuzte Lederriemen
+  c.beginPath(); c.moveTo(-2.2, -8.2); c.lineTo(2.2, -4.4); c.moveTo(2.4, -8.2); c.lineTo(-2.0, -4.4); c.stroke();
+  c.strokeStyle = fc("#8a6238"); c.lineWidth = 0.4;
+  c.beginPath(); c.moveTo(-2.2, -8.2); c.lineTo(2.2, -4.4); c.moveTo(2.4, -8.2); c.lineTo(-2.0, -4.4); c.stroke();
+  c.strokeStyle = fc("#a0643c"); c.lineWidth = 0.35;   // Narben
+  c.beginPath(); c.moveTo(-1.6, -6.4); c.lineTo(-0.4, -5.6); c.moveTo(1.2, -7.4); c.lineTo(1.9, -6.4); c.stroke();
+  if (_M) {   // Metallscheibe in der Riemenkreuzung (+ Schulterspangen bei Eisen/Stahl in ruestungSchulter)
+    punkt(c, 0.1, -6.3, _stufe >= 2 ? 1.25 : 1.1, _M.helm); c.strokeStyle = KONTUR; c.lineWidth = 0.35; c.beginPath(); c.arc(0.1, -6.3, _stufe >= 2 ? 1.25 : 1.1, 0, 7); c.stroke();
+    punkt(c, -0.2, -6.6, 0.4, _M.hell);
+  }
+}
+
+// ------------------------------------------------------------------ Mensch (Jarl, Krieger, Speerträger, Berserker, Bogenschütze, Gegner)
 function mensch(c, D, pose, t) {
   c.scale(D.s, D.s);
   c.lineCap = "round"; c.lineJoin = "round";
   const tot = pose === "tot";
-  let bob = Math.sin(t / 900) * 0.15, fuss = 0, l0 = 0, l1 = 0, armSw = 0, lunge = 0, a = -1.15, bz = 0, ph = 0;
+  let bob = Math.sin(t / 900) * 0.15, fuss = 0, l0 = 0, l1 = 0, armSw = 0, lunge = 0, a = -1.15, a2 = -2.0, bz = 0, ph = 0, stoss = 0;
   if (pose === "gehen") {
     const w = t / 130, s = Math.sin(w);
     fuss = s * 2.2; l0 = Math.max(0, Math.cos(w)); l1 = Math.max(0, -Math.cos(w));
     bob = -(1 - Math.abs(s)) * 0.55; armSw = s; a = -0.95;
   } else if (pose === "angriff") {
     if (D.bogen) { ph = (t % 1100) / 1100; bz = ph < 0.6 ? ph / 0.6 : ph < 0.7 ? 1 : 0; }
+    else if (D.waffe === "speer") {   // Stoß: ausholen (Hand zurück), vorstoßen, zurückziehen
+      ph = (t % 800) / 800;
+      stoss = ph < 0.4 ? -ph / 0.4 : ph < 0.52 ? -1 + (ph - 0.4) / 0.12 * 2 : ph < 0.68 ? 1 : 1 - (ph - 0.68) / 0.32;
+      lunge = stoss > 0.2 ? 1.6 : 0;
+    } else if (D.waffe === "doppelaxt") {   // wildes Schwingen: beide Äxte im Wechsel
+      ph = (t % 560) / 560;
+      const atk = (p) => p < 0.5 ? -2.3 + (p / 0.5) * 0.5 : p < 0.65 ? -1.8 + ((p - 0.5) / 0.15) * 2.6 : 0.8 - ((p - 0.65) / 0.35) * 3.1;
+      a = atk(ph); a2 = atk((ph + 0.5) % 1);
+      lunge = (ph > 0.45 && ph < 0.75) || ((ph + 0.5) % 1 > 0.45 && (ph + 0.5) % 1 < 0.75) ? 1.3 : 0;
+    }
     else {
       ph = (t % 650) / 650;
       a = ph < 0.5 ? -2.3 + (ph / 0.5) * 0.5 : ph < 0.65 ? -1.8 + ((ph - 0.5) / 0.15) * 2.6 : 0.8 - ((ph - 0.65) / 0.35) * 3.1;
       lunge = ph > 0.45 && ph < 0.75 ? 1.3 : 0;
     }
   } else if (tot) {
-    bob = 0; a = -0.3;
+    bob = 0; a = D.waffe === "speer" ? 1.3 : -0.3; a2 = 0.7;
     c.globalAlpha = 0.72; c.translate(0, -2.4); c.rotate(-1.45);
   }
   c.translate(lunge, 0);
@@ -275,16 +365,18 @@ function mensch(c, D, pose, t) {
   // Körper: Tunika
   poly(c, [[-2.4, -3.6], [-2.0, -8.2], [0.2, -9.0], [2.3, -8.2], [2.6, -3.6]], D.tunika, 0.7);
   if (D.kragen) { oval(c, 0.2, -8.6, 2.6, 1.0, D.kragen, 0, 0.5); }                  // Pelzkragen
-  c.fillStyle = fc(D.rand === GOLD ? GOLD : "#c8503c"); c.fillRect(-2.5, -4.1, 5.1, 0.6); // Saum
+  if (D.pelz) poly(c, [[-2.6, -4.6], [2.7, -4.6], [2.9, -3.0], [1.8, -3.5], [0.8, -2.4], [-0.4, -3.4], [-1.6, -2.5], [-2.8, -3.2]], "#7d7366", 0.5);   // Fellschurz
+  else { c.fillStyle = fc(D.rand === GOLD ? GOLD : "#c8503c"); c.fillRect(-2.5, -4.1, 5.1, 0.6); } // Saum
   c.strokeStyle = "#3a2a1a"; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-2.2, -5.5); c.lineTo(2.4, -5.5); c.stroke(); // Gürtel
-  if (D.s > 1.2) { c.fillStyle = fc(GOLD === D.rand ? GOLD : "#c8503c"); c.fillRect(0.0, -6.0, 0.9, 1.0); } // Schnalle
-  ruestungKoerper(c);
+  if (D.s > 1.2 && !D.pelz) { c.fillStyle = fc(GOLD === D.rand ? GOLD : "#c8503c"); c.fillRect(0.0, -6.0, 0.9, 1.0); } // Schnalle
+  if (D.pelz) berserkerHarnisch(c); else ruestungKoerper(c);
 
   // Schild vor dem Körper
   const sr = D.s > 1.2 ? 4.0 : 3.4;
   if (D.schild) schild(c, 2.0, -6.0, sr, D.schild, D.rand);
 
-  // Kopf + Helm
+  // Kopf + Helm (Berserker: Fellumhang liegt hinter dem Kopf)
+  if (D.pelz) pelzUmhang(c, t, pose === "gehen");
   kopf(c, D, 0.2, -10.4, t);
 
   // Waffenarm
@@ -293,6 +385,16 @@ function mensch(c, D, pose, t) {
   if (D.bogen) {
     if (pose === "angriff") { hx1 = sx0 + 3.8; hy1 = sy0 + 0.2; hx2 = hx1 - 0.5 - bz * 2.6; hy2 = hy1; }
     else { hx1 = sx0 + 2.4 + armSw * 0.6; hy1 = sy0 + 2.0; hx2 = sx0 - 0.6 - armSw; hy2 = sy0 + 3.1; }
+  } else if (D.waffe === "speer") {   // Speerhand vorn, Schildhand wie beim Krieger
+    if (pose === "angriff") { hx1 = sx0 + 3.0 + stoss * 2.6; hy1 = -6.2; }
+    else if (pose === "gehen") { hx1 = sx0 + 3.4 + armSw * 0.5; hy1 = -5.2; }
+    else if (tot) { hx1 = sx0 + 2.0; hy1 = sy0 + 2.4; }
+    else { hx1 = sx0 + 3.6; hy1 = -5.0; }
+    hx2 = 1.6; hy2 = -6.2;
+  } else if (D.waffe === "doppelaxt") {   // zwei Axthände
+    if (pose === "angriff") { hx1 = sx0 + Math.cos(a) * 3.0; hy1 = sy0 + Math.sin(a) * 3.0; hx2 = sx0 + Math.cos(a2) * 3.0; hy2 = sy0 + Math.sin(a2) * 3.0; }
+    else if (tot) { hx1 = sx0 + 1.5; hy1 = sy0 + 2.5; hx2 = sx0 - 0.5; hy2 = sy0 + 2.6; }
+    else { hx1 = sx0 + 4.4 + armSw * 0.6; hy1 = -5.2 - Math.abs(armSw) * 0.3; hx2 = sx0 - 3.2 - armSw * 0.8; hy2 = -5.0; a = -0.8 + armSw * 0.25; a2 = -2.35 - armSw * 0.25; }
   } else {
     hx1 = sx0 + Math.cos(pose === "angriff" ? a : (pose === "gehen" ? -0.1 : 0.2)) * 3.0 + (pose === "gehen" ? armSw * 0.9 : 0);
     hy1 = sy0 + Math.sin(pose === "angriff" ? a : 0.9) * 3.0 + (pose === "angriff" ? 0 : 0.3);
@@ -320,11 +422,29 @@ function mensch(c, D, pose, t) {
     }
   } else {
     // Schlag-Spur
-    if (pose === "angriff" && ph > 0.5 && ph < 0.72) {
+    if (pose === "angriff" && D.waffe !== "speer" && D.waffe !== "doppelaxt" && ph > 0.5 && ph < 0.72) {
       c.strokeStyle = "rgba(255,255,255," + (0.55 * (1 - (ph - 0.5) / 0.22)) + ")"; c.lineWidth = 0.8;
       c.beginPath(); c.arc(sx0, sy0, 7.2, -1.9, a + 0.2); c.stroke();
     }
-    waffe(c, D.waffe, hx1, hy1, a + (pose === "angriff" ? 0.15 : 0), D.waffe === "schwert" ? (D.s > 1.2 ? 7.4 : 6.2) : 5.2);
+    if (D.waffe === "speer") {
+      const sa = pose === "angriff" ? -0.08 : pose === "gehen" ? -1.28 + armSw * 0.05 : tot ? 1.3 : -1.3;
+      speer(c, hx1, hy1, sa, 5.0, 15.5);
+      if (pose === "angriff" && stoss > 0.5) {   // Stoß-Spur hinter der Spitze
+        c.strokeStyle = "rgba(255,255,255," + (0.5 * (stoss - 0.5) * 2).toFixed(2) + ")"; c.lineWidth = 0.7;
+        c.beginPath(); c.moveTo(hx1 + 6, hy1 - 0.2); c.lineTo(hx1 + 15, hy1 - 0.2); c.moveTo(hx1 + 8, hy1 + 1.1); c.lineTo(hx1 + 14, hy1 + 1.1); c.stroke();
+      }
+    } else if (D.waffe === "doppelaxt") {
+      if (pose === "angriff") {
+        for (const [aa, pp] of [[a, ph], [a2, (ph + 0.5) % 1]]) if (pp > 0.5 && pp < 0.72) {
+          c.strokeStyle = "rgba(255,255,255," + (0.55 * (1 - (pp - 0.5) / 0.22)) + ")"; c.lineWidth = 0.8;
+          c.beginPath(); c.arc(sx0, sy0, 7.6, -1.9, aa + 0.2); c.stroke();
+        }
+      }
+      waffe(c, "axt", hx2, hy2, a2 + (pose === "angriff" ? 0.15 : 0), 5.4);
+      waffe(c, "axt", hx1, hy1, a + (pose === "angriff" ? 0.15 : 0), 5.8);
+      if (_M) for (const [x, y] of [[hx1, hy1], [hx2, hy2]]) { c.strokeStyle = fc(_M.helm); c.lineWidth = 0.9; c.beginPath(); c.arc(x, y, 0.95, 0, 7); c.stroke(); }   // Armreif
+      else for (const [x, y] of [[hx1, hy1], [hx2, hy2]]) { c.strokeStyle = fc("#4a3420"); c.lineWidth = 0.8; c.beginPath(); c.arc(x, y, 0.95, 0, 7); c.stroke(); }   // Lederband
+    } else waffe(c, D.waffe, hx1, hy1, a + (pose === "angriff" ? 0.15 : 0), D.waffe === "schwert" ? (D.s > 1.2 ? 7.4 : 6.2) : 5.2);
   }
 }
 
@@ -496,7 +616,7 @@ export function zeichneEinheit(ctx, sx, sy, o = {}) {
   }
   if (o.blick === "links") c.scale(-1, 1);
   _fl = gt;
-  _stufe = seite === "spieler" && MIT_AUSRUESTUNG.includes(typ) ? Math.max(0, Math.min(2, o.ausruestung | 0)) : 0;
+  _stufe = seite === "spieler" && MIT_AUSRUESTUNG.includes(typ) ? Math.max(0, Math.min(3, o.ausruestung | 0)) : 0;
   _M = METALL[_stufe];
   try {
     if (typ === "frostkriecher") frostkriecher(c, pose, t);
@@ -536,11 +656,11 @@ export function zeichneLebensbalken(ctx, sx, sy, anteil, o = {}) {
 }
 
 // ------------------------------------------------------------------ Ausrüstungs-Abzeichen (Schild-Wappen über dem Kopf)
-// stufe 1 = Bronze, 2 = Eisen (mit Nieten). (x, y) = Mitte des Abzeichens. opts: { skala }
+// stufe 1 = Bronze, 2 = Eisen (mit Nieten), 3 = Stahl (bläulich, dunkler, heller Glanzstreif + Nieten). (x, y) = Mitte des Abzeichens. opts: { skala }
 export function zeichneAusruestungsZeichen(ctx, x, y, stufe, opts = {}) {
   if (!(stufe > 0)) return;
-  const c = ctx, k = opts.skala || 1, eisen = stufe >= 2;
-  const fl = eisen ? "#7d8792" : "#c98a3e", rd = eisen ? "#c4ccd5" : "#f0c27a", dk = eisen ? "#3c444e" : "#7a4a1c";
+  const c = ctx, k = opts.skala || 1, eisen = stufe >= 2, stahl = stufe >= 3;
+  const fl = stahl ? "#4a6584" : eisen ? "#7d8792" : "#c98a3e", rd = stahl ? "#a9c8e6" : eisen ? "#c4ccd5" : "#f0c27a", dk = stahl ? "#1f2e42" : eisen ? "#3c444e" : "#7a4a1c";
   c.save(); c.translate(x, y); c.scale(k, k); c.lineJoin = "round"; c.lineCap = "round";
   const pfad = () => { c.beginPath(); c.moveTo(-2.7, -3.1); c.lineTo(2.7, -3.1); c.lineTo(2.7, 0.3); c.quadraticCurveTo(2.5, 2.2, 0, 3.5); c.quadraticCurveTo(-2.5, 2.2, -2.7, 0.3); c.closePath(); };
   pfad(); c.fillStyle = "rgba(255,244,214,0.35)"; c.lineWidth = 2.3; c.strokeStyle = "rgba(14,10,8,0.9)"; c.stroke();   // dunkle Kontur
@@ -548,6 +668,7 @@ export function zeichneAusruestungsZeichen(ctx, x, y, stufe, opts = {}) {
   c.save(); pfad(); c.clip();
   c.fillStyle = fc(dk); c.fillRect(-0.5, -3.1, 1.0, 7); c.fillRect(-2.8, -1.1, 5.6, 0.9);                               // Kreuz
   c.fillStyle = "rgba(255,255,255,0.4)"; c.fillRect(-2.7, -3.1, 1.3, 7);                                                // Glanz
+  if (stahl) { c.strokeStyle = "rgba(235,246,255,0.85)"; c.lineWidth = 0.5; c.beginPath(); c.moveTo(0.4, -3.1); c.lineTo(2.7, -0.6); c.stroke(); }   // Stahl: heller Glanzstreif
   c.restore();
   if (eisen) { c.fillStyle = "#f2f6fa"; for (const [px, py] of [[-1.9, -2.3], [1.9, -2.3], [-1.6, 0.9], [1.6, 0.9]]) c.fillRect(px - 0.3, py - 0.3, 0.6, 0.6); }
   c.restore();

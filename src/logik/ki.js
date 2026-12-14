@@ -15,7 +15,7 @@
 // kiTakt liefert Ereignisse für Anzeige/Meldungen.
 
 import { gebietNachId } from "./gebietskarte.js";
-import { lebend, fraktion, einheitErzeugen, befehlFuer, verteidiger, einheitenIm, einheitDef, istTurm, fraktionsLand, regelPfad, begehbar } from "./armee.js";
+import { lebend, fraktion, einheitErzeugen, befehlFuer, verteidiger, einheitenIm, einheitDef, istTurm, fraktionsLand, regelPfad, begehbar, frostKannBesetzen, istFrostland } from "./armee.js";
 import { naechsteBegehbare } from "./wege.js";
 import { BODEN } from "./gebietskarte.js";
 import { eignung } from "./standort.js";
@@ -43,7 +43,9 @@ export const KI_STANDARD = {
     wachstum_s: 45,
     halten_s: 30,   // nur noch Anzeige-Altwert; maßgeblich ist einheiten.json regeln.erobern_s
   },
-  frost: { erste_s: 480, abstand_s: 300, warnung_s: 60, basis: 2, zuwachs: 0,   /* Wellen werden nicht größer (Wunsch 11.12.); je Mission über karte.ki.frost einstellbar */ pluendern_s: 5, pluendern_menge: 8, max_pluendern_s: 35 },
+  frost: { erste_s: 480, abstand_s: 300, warnung_s: 60, basis: 2, zuwachs: 0,   /* Wellen werden nicht größer (Wunsch 11.12.); je Mission über karte.ki.frost einstellbar */
+    pluendern_s: 5, pluendern_menge: 8, max_pluendern_s: 35,
+    besetzen: false, besetzen_erste_s: 420, besetzen_abstand_s: 360, besetzen_trupp: 4 },   /* Frost erobert (Heerfahrt 2, je Mission einschalten) */
 };
 const LAGER_MAX = 400;
 
@@ -149,6 +151,7 @@ function schritt(karte, z, D, E, themen, s, ev) {
   ki.zeit += s;
   if (ki.raben.aktiv) raben(karte, z, D, E, themen, s, ev);
   frost(karte, z, D, E, themen, s, ev);
+  frostVormarsch(karte, z, E, themen, s, ev);
   uebernahmen(karte, z, D, E, themen, ev);
 }
 
@@ -488,6 +491,83 @@ function frost(karte, z, D, E, themen, s, ev) {
   }
 }
 
+// ---------- Frost-Vormarsch (Heerfahrt 2: der Frost erobert) ----------
+// Nur wenn die Mission es einschaltet (karte.ki.frost.besetzen). In Abständen zieht ein Eroberungszug (Rolle „eroberer“)
+// aus dem Frostland in ein angrenzendes Gebiet – neutral und leer oder deins, nie das Langhaus-Gebiet. Bleibt er dort
+// ungestört stehen, wird das Gebiet Frostland (armee.js frostBesetzt: deine Gebäude frieren ein). Wehrst du ihn in deinem
+// Land ab, gibt es Ruhm wie bei einem abgewehrten Überfall.
+function frostVormarsch(karte, z, E, themen, s, ev) {
+  const f = z.ki.frost, cfg = f.cfg;
+  if (!cfg.besetzen || !langhausGebiet(karte, z)) return;
+  if (f.ezug) {
+    const zug = f.ezug, trupp = lebend(z).filter((u) => zug.ids.includes(u.id) && u.lp > 0 && u.rolle === "eroberer");
+    zug.alter = (zug.alter || 0) + s;
+    if (!trupp.length) {   // alle gefallen (sonst hätte frostBesetzt den Zug beendet)
+      f.ezug = null;
+      ev.push(zug.deins ? { art: "ueberfallAbgewehrt", beute: 0, opfer: "spieler", gid: zug.ziel, vormarsch: true } : { art: "frostVormarschGescheitert", gid: zug.ziel });
+      return;
+    }
+    if (zug.alter > 300) { for (const u of trupp) u.lp = 0, u.verschwunden = true; z.armee.einheiten = z.armee.einheiten.filter((u) => !u.verschwunden); f.ezug = null; }
+    return;
+  }
+  f.eNaechste = (f.eNaechste ?? cfg.besetzen_erste_s) - s;
+  const gilt = (p) => p && frostKannBesetzen(karte, z, p.ziel);
+  if (!f.eGewarnt && f.eNaechste <= cfg.warnung_s) {
+    f.ePlan = frostVormarschPlan(karte, z, themen); f.eGewarnt = true;
+    if (f.ePlan) ev.push({ art: "frostVormarschWarnung", sekunden: Math.round(f.eNaechste), ziel: f.ePlan.ziel, zielName: gebietNachId(karte, f.ePlan.ziel).name, deins: z.besitz[f.ePlan.ziel] === "spieler" });
+  }
+  if (f.eNaechste > 0) return;
+  const plan = gilt(f.ePlan) ? f.ePlan : frostVormarschPlan(karte, z, themen);
+  f.eNaechste = cfg.besetzen_abstand_s; f.eGewarnt = false; f.ePlan = null;
+  if (!plan) return;
+  const ids = [], n = cfg.besetzen_trupp;
+  for (let i = 0; i < n; i++) {
+    const w = (i / n) * Math.PI * 2, p = { x: plan.spawn.x + Math.cos(w) * 0.3, y: plan.spawn.y + Math.sin(w) * 0.3 };   // im selben (erreichbaren) Feld
+    ids.push(einheitErzeugen(z, E, "frostkriecher", p, { clan: "wild", rolle: "eroberer" }).id);
+  }
+  befehlFuer(karte, z, E, themen, lebend(z).filter((u) => ids.includes(u.id)), { art: "gebiet", gid: plan.ziel });
+  const deins = z.besitz[plan.ziel] === "spieler";
+  f.ezug = { ids, ziel: plan.ziel, deins, alter: 0 };
+  ev.push({ art: "frostVormarsch", ziel: plan.ziel, zielName: gebietNachId(karte, plan.ziel).name, anzahl: n, deins });
+}
+// Ziel des Vormarschs: das nächste besetzbare Gebiet an der Frostgrenze, das ein Trupp aus dem Frostland nach der
+// Grenz-Regel erreicht. Vom Ziel aus wird rückwärts geflutet (nur Frostland + Ziel, begehbar): Aufbruch ist das erreichbare
+// Feld im angrenzenden Frostland, das der Eishöhle (sonst der Gebietsmitte) am nächsten liegt – so trennen Felsen oder
+// Schluchten im Frostland den Trupp nie vom Ziel.
+function frostVormarschPlan(karte, z, themen) {
+  const ok = begehbar(karte, themen, z), land = fraktionsLand(karte, z, true), B = karte.breite, H = karte.hoehe, hoehlen = eishoehlen(karte, z);
+  let best = null;
+  for (const g of karte.gebiete) {
+    if (!frostKannBesetzen(karte, z, g.id)) continue;
+    const m = gebietMitte(karte, g.id);
+    const start = naechsteBegehbare(B, H, (x, y) => ok(x, y) && karte.gebietVon[y * B + x] === g.index, m.x, m.y, 8);
+    if (!start) continue;
+    const s0 = Math.floor(start.y) * B + Math.floor(start.x), gesehen = new Uint8Array(B * H), q = [s0];
+    gesehen[s0] = 1;
+    for (let k = 0; k < q.length; k++) {
+      const i = q[k], x = i % B, y = (i - x) / B;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy, j = ny * B + nx;
+        if (nx < 0 || ny < 0 || nx >= B || ny >= H || gesehen[j]) continue;
+        const gi = karte.gebietVon[j];
+        if ((gi !== g.index && !land.has(gi)) || !ok(nx, ny)) continue;
+        gesehen[j] = 1; q.push(j);
+      }
+    }
+    for (const gi of land) {
+      const qg = karte.gebiete[gi];
+      if (!(g.nachbarn || []).includes(qg.id)) continue;
+      const h = hoehlen.find((e) => e.gid === qg.id), a = h ? { x: h.p.x + 0.5, y: h.p.y + 1.6 } : { x: qg.mitte.x + 0.5, y: qg.mitte.y + 0.5 };
+      let bi = -1, bd = Infinity;
+      for (const i of q) if (karte.gebietVon[i] === gi) { const x = i % B, y = (i - x) / B, d = (x + 0.5 - a.x) ** 2 + (y + 0.5 - a.y) ** 2; if (d < bd) { bd = d; bi = i; } }
+      if (bi < 0) continue;
+      const spawn = { x: (bi % B) + 0.5, y: Math.floor(bi / B) + 0.5 }, d = dist(m, spawn);
+      if (!best || d < best.d - 1e-9 || (Math.abs(d - best.d) < 1e-9 && g.id < best.ziel)) best = { ziel: g.id, spawn, d };
+    }
+  }
+  return best ? { ziel: best.ziel, spawn: best.spawn } : null;
+}
+
 // Woher kommt der Frost? Aus einer Eishöhle in einem Gebiet, das nicht dir gehört (die erste in Kartenreihenfolge;
 // ohne Eishöhle kein Überfall). Sammelpunkt = vor dem Höhleneingang; Ziel = dein Gebiet, das ihm am nächsten ist.
 function frostPlan(karte, z, themen) {
@@ -528,5 +608,6 @@ export function kiInfo(karte, z, E) {
       lager: { ...r.lager }, bevoelkerung: r.bev, feldzug: r.feldzug, naechsterAngriffIn: Math.max(0, Math.round(r.naechsterAngriff - z.ki.zeit)) },
     frost: { naechsteIn: Math.max(0, Math.round(f.naechste)), welle: f.welle, laeuft: !!f.zug, plan: f.plan || null, ziel: f.zug?.ziel || f.plan?.ziel || null, opfer: f.zug?.opfer || f.plan?.opfer || "spieler", hoehlen: eishoehlen(karte, z).length },
     eroberung: { ...(z.eroberung || {}) },
+    vormarsch: f.cfg?.besetzen ? { naechsteIn: Math.max(0, Math.round(f.eNaechste ?? f.cfg.besetzen_erste_s)), plan: f.eGewarnt ? f.ePlan || null : null, ziel: f.ezug?.ziel || null, land: [...(f.land || [])] } : null,
   };
 }

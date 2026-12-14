@@ -5,12 +5,12 @@
 // Zeichenhilfe: Gebäude werden in "u/v/z"-Koordinaten gebaut (u = Richtung rechts-unten,
 // v = Richtung links-unten, z = Höhe), umgerechnet auf den Bildschirm: x = u - v, y = (u + v) / 2 - z.
 
-export const GEBAEUDE_TYPEN = ["langhaus", "haus", "holzfaeller", "jaeger", "hof", "fischer", "steinmetz", "mine", "schmelze", "schmiede", "lager", "kriegerhalle", "getreidefarm", "wachturm"];
+export const GEBAEUDE_TYPEN = ["langhaus", "haus", "holzfaeller", "jaeger", "hof", "fischer", "steinmetz", "mine", "schmelze", "schmiede", "lager", "kriegerhalle", "getreidefarm", "wachturm", "koehlerei", "handelsposten"];
 // Bauten der Frostwesen in ihren Lagern (nur eine Stufe, nicht baubar)
 export const LAGER_TYPEN = ["eishoehle", "eishuette", "eiszacke", "felshoehle"];
 
 // höchste Ausbaustufe je Typ (aus gebaeude.json); dort bekommt die letzte Stufe den Wimpel
-const MAXSTUFE = { eishoehle: 1, eishuette: 1, eiszacke: 1, felshoehle: 1, langhaus: 3, haus: 3, holzfaeller: 3, jaeger: 2, hof: 3, fischer: 2, steinmetz: 3, mine: 2, schmelze: 2, schmiede: 2, lager: 3, kriegerhalle: 2, getreidefarm: 3, wachturm: 2 };
+const MAXSTUFE = { eishoehle: 1, eishuette: 1, eiszacke: 1, felshoehle: 1, langhaus: 3, haus: 3, holzfaeller: 3, jaeger: 2, hof: 3, fischer: 2, steinmetz: 3, mine: 2, schmelze: 2, schmiede: 2, lager: 3, kriegerhalle: 2, getreidefarm: 3, wachturm: 2, koehlerei: 3, handelsposten: 3 };
 
 // Farben: l = linke (helle) Seite, r = rechte (dunkle) Seite, t = Oberseite
 const HOLZ = { l: "#9a6e3e", r: "#6f4c2a", t: "#b58650" };
@@ -94,6 +94,179 @@ function rabenKontext(ctx) {
   if (!p) { p = new RabenKontext(ctx); _rabenCtx.set(ctx, p); }
   return p;
 }
+
+// ---------- Eingefroren ----------
+// zeichneEingefroren / opts.eingefroren: das fertige Gebäude steht still (keine Animation, kein Rauch, keine Glut),
+// alle Farben werden eisig-bläulich abgetönt (wie beim Rabenclan über eine Hülle um den Zeichenkontext), dazu
+// Raureif-Boden, Schneehaube entlang der Umrisslinie, Eiszapfen an den Dachkanten, Eiskristalle am Fuß und Glitzern.
+// Die Hülle merkt sich beim Zeichnen die Umrisse (oberste Kante je Pixelspalte) und die Dachtraufen (halle()).
+const _frostCache = new Map();
+function frostFarbe(f, q) {
+  const key = f + "|" + q;
+  let v = _frostCache.get(key);
+  if (v !== undefined) return v;
+  v = f;
+  const m = f.charCodeAt(0) === 35 && f.length === 7 ? [0, parseInt(f.substr(1, 2), 16), parseInt(f.substr(3, 2), 16), parseInt(f.substr(5, 2), 16), null]
+    : /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/.exec(f);
+  if (m) {
+    const r = +m[1], g = +m[2], b = +m[3], dunkel = m[4] != null && r < 80 && g < 80 && b < 80;
+    const gr = (r * 0.3 + g * 0.55 + b * 0.15), ent = 0.18 * q;
+    let rr = r + (gr - r) * ent, gg = g + (gr - g) * ent, bb = b + (gr - b) * ent;   // entsättigen
+    const zr = dunkel ? [30, 52, 84] : [206, 232, 250], k = (dunkel ? 0.4 : 0.3 + 0.08 * Math.min(1, gr / 200)) * q;   // zum Eis hin mischen
+    rr += (zr[0] - rr) * k; gg += (zr[1] - gg) * k; bb += (zr[2] - bb) * k;
+    v = m[4] != null ? "rgba(" + (rr | 0) + "," + (gg | 0) + "," + (bb | 0) + "," + m[4] + ")" : "rgb(" + (rr | 0) + "," + (gg | 0) + "," + (bb | 0) + ")";
+  }
+  _frostCache.set(key, v);
+  return v;
+}
+const FB = 160, FO = 80;   // Umriss-Spalten: x von -80 bis +80
+class FrostKontext {
+  constructor(c, q) {
+    this.c = c; this.q = q; this.ox = 0; this.oy = 0; this.stack = []; this.cur = []; this.sub = null; this._fa = 1;
+    this.top = new Float32Array(FB).fill(1e9); this.polys = []; this.kanten = [];
+  }
+  _p(x, y) { const p = [x + this.ox, y + this.oy]; if (this.sub) this.sub.push(p); return p; }
+  _commit(poly) {
+    if (this._fa < 0.6 || poly.length < 2) return;
+    this.polys.push(poly);
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length];
+      const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]);
+      for (let x = Math.floor(x0); x < Math.max(Math.ceil(x1), Math.floor(x0) + 1); x++) {
+        const bi = x + FO; if (bi < 0 || bi >= FB) continue;
+        let y;
+        if (x1 - x0 < 1e-6) y = Math.min(a[1], b[1]);
+        else {   // höchster Punkt der Kante innerhalb dieser Pixelspalte
+          const xa = Math.max(x, x0), xb = Math.min(x + 1, x1), ia = (xa - a[0]) / (b[0] - a[0]), ib = (xb - a[0]) / (b[0] - a[0]);
+          y = Math.min(a[1] + (b[1] - a[1]) * ia, a[1] + (b[1] - a[1]) * ib);
+        }
+        if (y < this.top[bi]) this.top[bi] = y;
+      }
+    }
+  }
+  kante(x0, y0, x1, y1) { this.kanten.push([x0 + this.ox, y0 + this.oy, x1 + this.ox, y1 + this.oy]); }
+  get fillStyle() { return this.c.fillStyle; }
+  set fillStyle(v) { if (typeof v === "string") { const m = /,\s*([\d.]+)\)$/.exec(v); this._fa = m && v.charCodeAt(0) === 114 ? +m[1] : 1; this.c.fillStyle = frostFarbe(v, this.q); } else this.c.fillStyle = v; }
+  get strokeStyle() { return this.c.strokeStyle; }
+  set strokeStyle(v) { this.c.strokeStyle = typeof v === "string" ? frostFarbe(v, this.q) : v; }
+  get shadowColor() { return this.c.shadowColor; }
+  set shadowColor(v) { this.c.shadowColor = v; }
+  get lineWidth() { return this.c.lineWidth; }
+  set lineWidth(v) { this.c.lineWidth = v; }
+  get globalAlpha() { return this.c.globalAlpha; }
+  set globalAlpha(v) { this.c.globalAlpha = v; }
+  get shadowBlur() { return this.c.shadowBlur; }
+  set shadowBlur(v) { this.c.shadowBlur = v; }
+  get lineCap() { return this.c.lineCap; }
+  set lineCap(v) { this.c.lineCap = v; }
+  get lineJoin() { return this.c.lineJoin; }
+  set lineJoin(v) { this.c.lineJoin = v; }
+  beginPath(...a) { this.cur = []; this.sub = null; return this.c.beginPath(...a); }
+  moveTo(x, y) { this.sub = []; this.cur.push(this.sub); this._p(x, y); return this.c.moveTo(x, y); }
+  lineTo(x, y) { if (!this.sub) { this.sub = []; this.cur.push(this.sub); } this._p(x, y); return this.c.lineTo(x, y); }
+  quadraticCurveTo(cx, cy, x, y) { this._p(cx, cy); this._p(x, y); return this.c.quadraticCurveTo(cx, cy, x, y); }
+  bezierCurveTo(a, b, cx, cy, x, y) { this._p(a, b); this._p(cx, cy); this._p(x, y); return this.c.bezierCurveTo(a, b, cx, cy, x, y); }
+  arc(x, y, r, a0, a1, ccw) { this._bogen(x, y, r, r, 0, a0, a1); return this.c.arc(x, y, r, a0, a1, ccw); }
+  ellipse(x, y, rx, ry, rot, a0, a1, ccw) { this._bogen(x, y, rx, ry, rot, a0, a1); return this.c.ellipse(x, y, rx, ry, rot, a0, a1, ccw); }
+  _bogen(x, y, rx, ry, rot, a0, a1) {
+    if (!this.sub) { this.sub = []; this.cur.push(this.sub); } else if (this.sub.length) { /* Fortsetzung desselben Teilpfads */ }
+    const n = Math.max(6, Math.min(14, Math.ceil(Math.abs(a1 - a0) / 0.6)));
+    const cs = Math.cos(rot), sn = Math.sin(rot);
+    for (let i = 0; i <= n; i++) { const t = a0 + (a1 - a0) * i / n, px = Math.cos(t) * rx, py = Math.sin(t) * ry; this._p(x + px * cs - py * sn, y + px * sn + py * cs); }
+  }
+  closePath(...a) { return this.c.closePath(...a); }
+  fill(...a) { for (const sp of this.cur) this._commit(sp); return this.c.fill(...a); }
+  stroke(...a) { return this.c.stroke(...a); }
+  fillRect(x, y, w, h) { const o = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map((p) => [p[0] + this.ox, p[1] + this.oy]); this._commit(o); return this.c.fillRect(x, y, w, h); }
+  strokeRect(...a) { return this.c.strokeRect(...a); }
+  rect(x, y, w, h) { return this.c.rect(x, y, w, h); }
+  clip(...a) { return this.c.clip(...a); }
+  rotate(...a) { return this.c.rotate(...a); }
+  translate(x, y) { this.ox += x; this.oy += y; return this.c.translate(x, y); }
+  save() { this.stack.push([this.ox, this.oy]); return this.c.save(); }
+  restore() { const s = this.stack.pop(); if (s) { this.ox = s[0]; this.oy = s[1]; } return this.c.restore(); }
+}
+let FK = null;   // aktuelle Frost-Hülle (nur während eines eingefrorenen Gebäudes)
+
+// einfache, deterministische Zufallszahl für Eisformen
+const zuf = (i) => { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
+
+// Raureif-Bodenfläche (vor dem Gebäude gezeichnet)
+function frostBoden(q) {
+  const pts = [];
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2, j = 0.86 + zuf(i + 3) * 0.28;
+    pts.push([Math.cos(a) * 21 * j, 2 + Math.sin(a) * 10.5 * j]);
+  }
+  C.beginPath(); pts.forEach((p, i) => (i ? C.lineTo(p[0], p[1]) : C.moveTo(p[0], p[1]))); C.closePath();
+  C.fillStyle = `rgba(214,236,252,${(0.62 * q).toFixed(2)})`; C.fill();
+  C.strokeStyle = `rgba(150,196,230,${(0.7 * q).toFixed(2)})`; C.lineWidth = 0.7; C.stroke();
+  for (let i = 0; i < 9; i++) {   // Eisplatten im Raureif
+    const x = (zuf(i * 3.1) - 0.5) * 30, y = 2 + (zuf(i * 5.7) - 0.5) * 12;
+    C.fillStyle = "rgba(245,252,255,0.55)"; C.beginPath(); C.ellipse(x, y, 2.6 + zuf(i) * 2, 0.9 + zuf(i + 9), 0, 0, 7); C.fill();
+  }
+}
+function eisZapfen(x, y, l, w) {
+  C.fillStyle = "#e6f6ff"; C.strokeStyle = "rgba(70,120,170,0.6)"; C.lineWidth = 0.35;
+  C.beginPath(); C.moveTo(x - w, y); C.lineTo(x + w, y); C.lineTo(x + w * 0.1, y + l); C.closePath(); C.fill(); C.stroke();
+  C.fillStyle = "rgba(150,200,235,0.75)"; C.beginPath(); C.moveTo(x + w * 0.1, y); C.lineTo(x + w, y); C.lineTo(x + w * 0.1, y + l); C.closePath(); C.fill();
+  C.strokeStyle = "rgba(255,255,255,0.9)"; C.lineWidth = 0.3; C.beginPath(); C.moveTo(x - w * 0.4, y + 0.3); C.lineTo(x - w * 0.05, y + l * 0.6); C.stroke();
+}
+// Eisdecke über dem Gebäude: Schneehaube am Umriss, Zapfen, Kristalle, Glitzern
+function frostUeberzug(q, t, glitzer) {
+  const F = FK, top = F.top;
+  // Eis-Glasur über allen gezeichneten Flächen (hebt Kanten und Flächen leicht an)
+  C.fillStyle = `rgba(190,226,252,${(0.12 * q).toFixed(2)})`;
+  for (const p of F.polys) { if (p.length < 3) continue; C.beginPath(); p.forEach((pt, i) => (i ? C.lineTo(pt[0], pt[1]) : C.moveTo(pt[0], pt[1]))); C.closePath(); C.fill(); }
+  // Schneehaube: Streifen unterhalb der obersten Umrisskante
+  let i = 0;
+  while (i < FB) {
+    if (top[i] > 1e8) { i++; continue; }
+    let j = i + 1; while (j < FB && top[j] < 1e8 && Math.abs(top[j] - top[j - 1]) < 3.5) j++;   // steile Sprünge trennen zwei Haubenstücke
+    const dep = (k) => (2.0 + 1.3 * Math.abs(Math.sin(k * 0.8 + 1)) + zuf(k) * 0.9) * q;
+    C.beginPath();
+    for (let k = i; k < j; k++) C.lineTo(k - FO, top[k] - 0.4);
+    C.lineTo(j - FO, top[j - 1] - 0.4);
+    for (let k = j - 1; k >= i; k--) C.lineTo(k - FO + 1, top[k] + dep(k));
+    C.closePath(); C.fillStyle = "#f2faff"; C.fill();
+    C.lineWidth = 0.5; C.strokeStyle = "rgba(120,170,215,0.85)"; C.beginPath();   // Unterkante der Haube und Oberkante (steile Sprünge auslassen)
+    for (let k = i + 1; k < j; k++) if (Math.abs(top[k] - top[k - 1]) < 2.5) { C.moveTo(k - FO - 0.5, top[k - 1] + dep(k - 1)); C.lineTo(k - FO + 0.5, top[k] + dep(k)); }
+    C.stroke();
+    C.strokeStyle = "rgba(60,100,150,0.5)"; C.beginPath();
+    for (let k = i + 1; k < j; k++) if (Math.abs(top[k] - top[k - 1]) < 2.5) { C.moveTo(k - FO - 0.5, top[k - 1] - 0.4); C.lineTo(k - FO + 0.5, top[k] - 0.4); }
+    C.stroke();
+    i = j;
+  }
+  // Zapfen an den Dachtraufen (halle) bzw. ersatzweise an steilen Stellen des Umrisses
+  if (F.kanten.length) {
+    for (const [x0, y0, x1, y1] of F.kanten) {
+      const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(2, Math.floor(len / 2.3));
+      for (let k = 0; k < n; k++) {
+        const f = (k + 0.5) / n, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f;
+        eisZapfen(x, y + 0.3, (1.8 + zuf(k * 2 + x0) * 3.6) * q, 0.55 + zuf(k + 4) * 0.35);
+      }
+    }
+  } else {
+    for (let k = 2; k < FB - 2; k += 3) {
+      if (top[k] > 1e8 || top[k - 2] > 1e8 || top[k + 2] > 1e8) continue;
+      const sl = Math.abs(top[k + 2] - top[k - 2]) / 4;
+      if (sl > 0.2 && sl < 1.4) eisZapfen(k - FO + 0.5, top[k] + 3.6 + zuf(k) * 3, (1.6 + zuf(k + 1) * 2.4) * q, 0.5);
+    }
+  }
+  // Eiskristalle um den Fuß
+  for (const [x, y, h, w, n] of [[-19, 5, 8, 2.4, -1], [-13.5, 9.5, 5, 1.8, 0.5], [17, 4, 9, 2.6, 1], [12, 9.5, 5.5, 1.9, -0.4], [0, 11.5, 4.5, 1.7, 0.3], [-6, 11, 3.4, 1.4, -0.6]]) kristall(x, y, h * q, w, n);
+  // Glitzern
+  if (glitzer) {
+    for (let k = 0; k < 7; k++) {
+      const ph = (t / 900 + zuf(k * 7) * 3) % 1, a = Math.sin(ph * Math.PI);
+      const bi = 10 + Math.floor(zuf(k + 20) * (FB - 20)); if (top[bi] > 1e8) continue;
+      const x = bi - FO, y = top[bi] + 1.5 + zuf(k) * 4, r = 0.4 + a * 1.9;
+      C.strokeStyle = `rgba(255,255,255,${a.toFixed(2)})`; C.lineWidth = 0.4;
+      C.beginPath(); C.moveTo(x - r, y); C.lineTo(x + r, y); C.moveTo(x, y - r); C.lineTo(x, y + r); C.stroke();
+    }
+  }
+}
+
 // Dächer: fast schwarz mit leichtem Rotstich (Blutrot kommt als Kante/Streifen dazu)
 const DACH_RABE = { l: "#524044", r: "#382a2e" };
 const dachTon = (D) => CLAN ? DACH_RABE : D;
@@ -251,6 +424,7 @@ function halle(o) {
   for (let i = 0; i < R.length; i++) { const [x, y] = P(R[i][0], R[i][1], R[i][2]); if (i) C.lineTo(x, y); else C.moveTo(x, y); }
   C.strokeStyle = o.first || "#a98150"; C.lineWidth = 1.3; C.stroke();
   if (CLAN) rabenHalle(a, b, sh, o.wh, rh, A, B, ez, top, rz);
+  if (FK) { const p0 = P(-A, B, ez), p1 = P(A, B, ez), p2 = P(A, -B, ez); FK.kante(p0[0], p0[1], p1[0], p1[1]); FK.kante(p1[0], p1[1], p2[0], p2[1]); }
   return { rz, top, A, B, ez };
 }
 
@@ -1248,7 +1422,202 @@ function huette() {
   halle({ a: 5.5, b: 4.5, wh: 5, rh: 4.5, ov: 1.2, tu: 0, tw: 1.5, th: 4 });
 }
 
-const ZEICHNER = { eishoehle, eishuette, eiszacke, felshoehle, langhaus, haus, holzfaeller, jaeger, hof, fischer, steinmetz, mine, lager, kriegerhalle, getreidefarm, wachturm, schmelze, schmiede };
+// ---------- Köhlerei ----------
+// Kohlenmeiler: runder Holzhaufen, mit Erde und Grassoden abgedeckt, qualmt aus dem Schlot oben. Fuß bei (x, y).
+function meiler(x, y, r, h, s) {
+  const koerper = () => { C.beginPath(); C.moveTo(x - r, y); C.bezierCurveTo(x - r * 1.02, y - h * 1.3, x + r * 1.02, y - h * 1.3, x + r, y); C.ellipse(x, y, r, r * 0.42, 0, 0, Math.PI); C.closePath(); };
+  koerper(); C.fillStyle = "#6c5036"; C.fill();
+  C.save(); koerper(); C.clip();
+  // Grassoden-Flecken und Erdstreifen
+  const fl = [[-0.5, -0.38, 0.24, 0.1], [0.45, -0.3, 0.2, 0.09], [-0.2, -0.7, 0.2, 0.08], [0.1, -0.12, 0.18, 0.07]];
+  for (const [fx, fy, rx, ry] of fl) {
+    C.fillStyle = "#566f36"; C.beginPath(); C.ellipse(x + fx * r, y + fy * h * 1.1, rx * r, ry * h * 1.1, 0, 0, 7); C.fill();
+    C.fillStyle = "#6f8c46"; C.beginPath(); C.ellipse(x + fx * r - rx * r * 0.2, y + fy * h * 1.1 - ry * h * 0.35, rx * r * 0.6, ry * h * 0.4, 0, 0, 7); C.fill();
+  }
+  C.strokeStyle = "rgba(30,18,8,0.35)"; C.lineWidth = 0.5;   // Schichtfugen der Soden
+  for (let k = 1; k <= 3; k++) { C.beginPath(); C.ellipse(x, y - h * 0.18 * k, r * (1 - k * 0.2), r * 0.3 * (1 - k * 0.2), 0, 0.1, Math.PI - 0.1); C.stroke(); }
+  C.fillStyle = "rgba(20,10,4,0.3)"; C.fillRect(x + r * 0.2, y - h * 1.3, r * 1.2, h * 1.8);   // rechte Seite im Schatten
+  C.restore();
+  C.strokeStyle = LIN; C.lineWidth = 0.7; koerper(); C.stroke();
+  // Holzscheite am Rand (Stirnseiten sichtbar)
+  const n = Math.round(r * 0.9);
+  for (let i = 0; i < n; i++) {
+    const a = 0.15 + (Math.PI - 0.3) * (i + 0.5) / n, lx = x + Math.cos(a) * r * 0.97, ly = y + Math.sin(a) * r * 0.42 * 0.97;
+    kreis(lx, ly - 0.4, 0.95, "#c79a5e"); kreis(lx, ly - 0.4, 0.45, "#7a5230");
+  }
+  // Schlot oben + Zuglöcher
+  const ty = y - h * 0.98;
+  C.fillStyle = "#26180e"; C.beginPath(); C.ellipse(x, ty, r * 0.2, r * 0.08, 0, 0, 7); C.fill();
+  C.strokeStyle = "#3a2a1a"; C.lineWidth = 0.7; C.beginPath(); C.ellipse(x, ty, r * 0.2, r * 0.08, 0, 0, 7); C.stroke();
+  for (const fx of [-0.5, 0, 0.5]) {
+    const hx = x + fx * r, hy = y - h * (0.45 - Math.abs(fx) * 0.12);
+    kreis(hx, hy, 0.95, "#3a2a1a"); kreis(hx, hy, 0.65, AKTIV ? "#ff8f2e" : "#14100c");
+  }
+  const rr = s >= 1 ? 4 : 3;
+  rauch(x, ty, AKTIV ? rr + 2 : rr + 1, "118,112,104");
+}
+// Holzstapel (Scheite quer), Stirnseiten links
+function holzstapel(u, v, la, br, ho) {
+  box(u, v, u + la, v + br, 0, ho, { l: "#8a5e34", r: "#6a4626", t: "#a9794a" });
+  for (let z = 0.9; z < ho; z += 1.8) for (let w = 0.9; w < br; w += 1.8) { const [x, y] = P(u + la, v + w, z); kreis(x, y, 0.8, "#d9b27a"); kreis(x, y, 0.35, "#a9794a"); }
+}
+// offener Unterstand: vier Pfosten, Pultdach, darunter Kohlesäcke
+function unterstand(u0, v0, u1, v1, h, dach, sacke) {
+  sl([[u0, v0, 0, u0, v0, h + 3.2], [u1, v0, 0, u1, v0, h + 3.2], [u0, v1, 0, u0, v1, h], [u1, v1, 0, u1, v1, h]], "#6f4c2a", 1.3);
+  if (sacke) for (let i = 0; i < sacke; i++) {
+    const [x, y] = P(u0 + 1.8 + i * 2.6, v1 - 1.5 - (i % 2) * 1.6, 0);
+    C.fillStyle = "#3a3633"; C.strokeStyle = LIN; C.lineWidth = 0.5; C.beginPath(); C.ellipse(x, y - 2, 1.9, 2.4, 0, 0, 7); C.fill(); C.stroke();
+    C.fillStyle = "#6a6460"; C.fillRect(x - 1.1, y - 4.5, 2.2, 0.9); kreis(x - 0.7, y - 2.6, 0.5, "#5a5550");
+  }
+  const D = dachTon(dach);
+  poly([[u1 + 1, v0 - 1, h + 3.2], [u1 + 1, v1 + 1, h], [u1 + 1, v1 + 1, h - 0.7], [u1 + 1, v0 - 1, h + 2.5]], D.r);
+  poly([[u0 - 1, v0 - 1, h + 3.2], [u1 + 1, v0 - 1, h + 3.2], [u1 + 1, v1 + 1, h], [u0 - 1, v1 + 1, h]], D.l);
+  sl([[u0 - 1, v1 + 1, h, u1 + 1, v1 + 1, h]], "rgba(20,10,4,0.35)", 0.6);
+}
+function koehlerei(s) {
+  schatten(15, 11);
+  if (s === 0) {
+    unterstand(3, -12, 12, -5, 6.6, BORKE, 2);
+    holzstapel(-14, -3, 3, 8, 3.2);
+    meiler(-1, 3, 8.2, 9, s);
+    box(6, 4.5, 9.5, 7, 0, 1.4, { l: "#8a5e34", r: "#6a4626", t: "#a9794a" });   // Holzkloben mit Beil
+    return;
+  }
+  if (s === 1) {
+    unterstand(2, -14, 14, -5, 7.4, DACH_B, 3);
+    holzstapel(-15, -4, 3, 9, 4);
+    holzstapel(-15, 7, 3, 5, 2.6);
+    meiler(-12, -3, 5.6, 6.2, s);
+    meiler(0, 4, 9, 10, s);
+    box(7, 6, 10.5, 8.5, 0, 1.4, { l: "#8a5e34", r: "#6a4626", t: "#a9794a" });
+    return;
+  }
+  // Stufe 3: zwei große Meiler (einer glimmt, der andere ist abgedeckt), Schuppen mit Gründach, Kohlehaufen, Wimpel
+  C.save(); C.translate(9, -9);
+  const h = halle({ a: 8, b: 5.4, sh: 2, wh: 5.8, rh: 4.4, ov: 1.3, dach: RASEN, wand: { l: "#8a5e34", r: "#6a4626", t: "#a9794a" }, tu: 3, tw: 1.9, th: 4.6, first: GOLD, tuerRahmen: "#3a281a" });
+  if (FAHNE) fahne(-4, 0, h.rz(-4), 9);
+  C.restore();
+  holzstapel(-18, -4, 3, 10, 4.2);
+  holzstapel(-18, 8, 3, 5, 2.8);
+  meiler(-12, -2, 6.8, 7.6, s);
+  meiler(2, 6, 9.4, 10.6, s);
+  // Kohlehaufen vorn rechts
+  const [kx, ky] = P(12, 9, 0);
+  for (const [ox, oy, r] of [[-3, 0, 1.5], [0, 0.3, 1.8], [3, 0, 1.5], [-1.4, -1.5, 1.5], [1.6, -1.4, 1.5], [0, -2.8, 1.4]]) { kreis(kx + ox, ky + oy - 0.6, r, "#2b2825"); kreis(kx + ox - r * 0.3, ky + oy - 0.9 - r * 0.25, r * 0.3, "#8b97a6"); }
+}
+
+// ---------- Handelsposten ----------
+function hFass(x, y) {
+  C.fillStyle = "#7a5230"; C.strokeStyle = LIN; C.lineWidth = 0.5;
+  C.beginPath(); C.moveTo(x - 2.3, y - 5.6); C.lineTo(x - 3, y - 2.8); C.lineTo(x - 2.3, y); C.lineTo(x + 2.3, y); C.lineTo(x + 3, y - 2.8); C.lineTo(x + 2.3, y - 5.6); C.closePath(); C.fill(); C.stroke();
+  C.fillStyle = "#a9794a"; C.beginPath(); C.ellipse(x, y - 5.6, 2.3, 1.1, 0, 0, 7); C.fill(); C.stroke();
+  C.strokeStyle = "#3a281a"; C.lineWidth = 0.7; C.beginPath(); C.moveTo(x - 2.8, y - 4.2); C.lineTo(x + 2.8, y - 4.2); C.moveTo(x - 2.8, y - 1.5); C.lineTo(x + 2.8, y - 1.5); C.stroke();
+}
+function hSack(x, y, f = "#d9c9a0") {
+  C.fillStyle = f; C.strokeStyle = LIN; C.lineWidth = 0.5; C.beginPath(); C.ellipse(x, y - 2, 2.2, 2.5, 0, 0, 7); C.fill(); C.stroke();
+  C.fillStyle = "#8a6238"; C.fillRect(x - 1.2, y - 4.5, 2.4, 0.9);
+}
+function hKiste(u, v, z, w, hz) {
+  box(u - w, v - w, u + w, v + w, z, z + hz, { l: "#b58650", r: "#8a6238", t: "#c79a5e" });
+  sl([[u - w, v + w, z, u + w, v + w, z + hz]], "rgba(60,36,16,0.5)", 0.6);
+}
+// Balkenwaage auf einem Ständer (Fuß bei Bildschirmpunkt x, y)
+function waage(x, y) {
+  const k = ANIM ? Math.sin(T / 700) * 0.5 : 0;
+  C.strokeStyle = "#3a281a"; C.lineWidth = 0.9; C.beginPath(); C.moveTo(x, y); C.lineTo(x, y - 6.5); C.stroke();
+  C.strokeStyle = GOLD; C.lineWidth = 0.9; C.beginPath(); C.moveTo(x - 4.2, y - 6.4 - k); C.lineTo(x + 4.2, y - 6.4 + k); C.stroke();
+  kreis(x, y - 6.6, 0.8, GOLD);
+  for (const sg of [-1, 1]) {
+    const px = x + sg * 4.2, py = y - 6.4 + sg * k;
+    C.strokeStyle = "rgba(60,40,20,0.8)"; C.lineWidth = 0.35; C.beginPath(); C.moveTo(px, py); C.lineTo(px - 1.7, py + 3); C.moveTo(px, py); C.lineTo(px + 1.7, py + 3); C.stroke();
+    C.fillStyle = "#d8b24a"; C.strokeStyle = LIN; C.lineWidth = 0.4; C.beginPath(); C.ellipse(px, py + 3.2, 2, 0.7, 0, 0, 7); C.fill(); C.stroke();
+  }
+}
+// Stoffvordach (rot/creme gestreift) von hinten (vb, zb) nach vorn (vf, zf), Breite u0..u1
+function vordach(u0, u1, vb, zb, vf, zf, n) {
+  const w = (u1 - u0) / n;
+  for (let i = 0; i < n; i++) {
+    const a = u0 + i * w, b = a + w, f = i % 2 ? "#e8dfc6" : "#b8402e";
+    poly([[a, vb, zb], [b, vb, zb], [b, vf, zf], [a, vf, zf]], f);
+    poly([[a, vf, zf], [b, vf, zf], [(a + b) / 2, vf + 0.2, zf - 1.4]], f, "rgba(28,18,10,0.45)");   // Zacken am Saum
+  }
+}
+function wimpel(x, y, h) {   // blau-goldener Wimpel (statt des Hallen-Wimpels bei niedrigen Stufen)
+  C.strokeStyle = "#4b3220"; C.lineWidth = 1; C.beginPath(); C.moveTo(x, y); C.lineTo(x, y - h); C.stroke();
+  const w = ANIM ? Math.sin(T / 240) * 1.2 : 0;
+  C.fillStyle = CLAN ? "#b3261e" : "#3f6aa0"; C.strokeStyle = "rgba(20,30,60,0.7)"; C.lineWidth = 0.4;
+  C.beginPath(); C.moveTo(x, y - h); C.lineTo(x + 8 + w, y - h + 1.6 + w * 0.3); C.lineTo(x, y - h + 3.6); C.closePath(); C.fill(); C.stroke();
+  C.fillStyle = GOLD; C.beginPath(); C.moveTo(x + 0.4, y - h + 1.1); C.lineTo(x + 4 + w * 0.5, y - h + 1.5 + w * 0.2); C.lineTo(x + 0.4, y - h + 2.6); C.closePath(); C.fill();
+}
+function handelsposten(s) {
+  schatten(14, 11);
+  if (s === 0) {   // Marktstand mit Vordach
+    const a = 8;
+    box(-a, 1, a, 5, 0, 3.4, { l: "#a37a48", r: "#765330", t: "#c79a5e" });   // Verkaufstisch
+    sl([[-a + 0.4, -3, 0, -a + 0.4, -3, 11.5], [a - 0.4, -3, 0, a - 0.4, -3, 11.5], [-a + 0.4, 6.4, 0, -a + 0.4, 6.4, 8.6], [a - 0.4, 6.4, 0, a - 0.4, 6.4, 8.6]], "#6f4c2a", 1.4);
+    poly([[a + 0.3, -3.2, 11.6], [a + 0.3, 6.8, 8.6], [a + 0.3, 6.8, 7.4], [a + 0.3, -3.2, 10.4]], "#8a1f18");
+    vordach(-a - 0.3, a + 0.3, -3.2, 11.6, 6.8, 8.6, 6);
+    const [wx, wy] = P(-2.5, 3.2, 3.4); waage(wx, wy);
+    const [s1, s2] = [P(3, 3, 3.4), P(5.4, 3.8, 3.4)]; hSack(s1[0], s1[1] + 0.6, "#d9c9a0"); hSack(s2[0], s2[1] + 0.6, "#b8a47c");
+    hKiste(-6, 3, 3.4, 1.4, 2);
+    const [f1x, f1y] = P(-10, 5, 0); hFass(f1x, f1y);
+    const [f2x, f2y] = P(-9, 11, 0); hFass(f2x, f2y);
+    hKiste(10, 3, 0, 2, 3.4); hKiste(11, 8, 0, 1.6, 2.6);
+    const [px, py] = P(a - 0.4, 6.4, 8.6); wimpel(px, py, 7);
+    return;
+  }
+  if (s === 1) {   // Kontor: Holzhaus mit vorgezogenem Stoffvordach, Schild, Waren davor
+    C.save(); C.translate(0, -3);
+    const h = halle({ a: 8, b: 4.8, wh: 5.4, rh: 4, ov: 1.3, dach: DACH_B, wand: { l: "#a37a48", r: "#765330", t: "#b58650" }, tu: -2, tw: 2, th: 4.6, fenster: 5, first: "#a98150", tuerRahmen: "#3a281a" });
+    C.restore();
+    // Schild über der Tür: Waage in Gold auf blauem Grund
+    rundschild(-2, 1.8 + 4.8 - 3, 6.6, 1.9, "#3f6aa0", GOLD);
+    // Stand vorn: Tisch + Vordach auf Pfosten
+    box(2, 8.2, 12, 11.2, 0, 3, { l: "#a37a48", r: "#765330", t: "#c79a5e" });
+    sl([[2.4, 8, 0, 2.4, 8, 7.6], [11.6, 8, 0, 11.6, 8, 7.6], [2.4, 12, 0, 2.4, 12, 6], [11.6, 12, 0, 11.6, 12, 6]], "#6f4c2a", 1.2);
+    vordach(1.6, 12.4, 7.6, 7.6, 12.6, 5.8, 5);
+    const [wx, wy] = P(6, 9.8, 3); waage(wx, wy);
+    const [px, py] = P(11.6, 12, 6); wimpel(px, py, 7);
+    const [f1x, f1y] = P(-13, 5, 0); hFass(f1x, f1y);
+    const [f2x, f2y] = P(-12, 10, 0); hFass(f2x, f2y);
+    const [f3x, f3y] = P(-8, 11, 0); hFass(f3x, f3y);
+    hKiste(-9, 4, 0, 1.8, 3); hKiste(-9, 4, 3, 1.4, 2.4);
+    for (const [u, v] of [[-4, 12], [-1.4, 11.2], [-2.8, 13.6]]) { const [x, y] = P(u, v, 0); hSack(x, y); }
+    return;
+  }
+  // Stufe 3: Lagerhaus mit Kranausleger, Steg zum Wasser, Wimpel
+  const wa = P(-17, 11, 0);
+  C.fillStyle = "#3f7aa6"; C.beginPath(); C.ellipse(wa[0] - 3, wa[1] + 3, 15, 7, 0, 0, 7); C.fill();   // Wasserfläche am Steg
+  C.strokeStyle = "rgba(255,255,255,0.45)"; C.lineWidth = 0.5; for (const k of [0, 1, 2]) { C.beginPath(); C.ellipse(wa[0] - 3 + k * 2, wa[1] + 3 + k * 1.2, 10 - k * 3, 4 - k, 0, 0.3, 2.6); C.stroke(); }
+  C.fillStyle = "#b9824d";   // Stegplanken
+  for (let k = 0; k < 7; k++) poly([[-8 - k * 1.7, 6 + k * 1.9, 0.6], [-5 - k * 1.7, 6 + k * 1.9, 0.6], [-5 - k * 1.7, 7.5 + k * 1.9, 0.6], [-8 - k * 1.7, 7.5 + k * 1.9, 0.6]], k % 2 ? "#a97a46" : "#b9824d", "rgba(40,24,10,0.45)");
+  for (const k of [0, 3, 6]) { const [x, y] = P(-8.4 - k * 1.7, 7.6 + k * 1.9, 0); C.strokeStyle = "#5e4228"; C.lineWidth = 1.4; C.beginPath(); C.moveTo(x, y - 0.5); C.lineTo(x, y - 3.4); C.stroke(); }
+  C.save(); C.translate(0, -3);
+  const h = halle({ a: 12, b: 6, sh: 2, wh: 6.8, rh: 5, ov: 1.4, kurve: 0.6, dach: { l: "#7a5236", r: "#583a26" }, wand: { l: "#a37a48", r: "#765330", t: "#b58650" }, tu: -4, tw: 2.6, th: 5.2, first: GOLD, tuerRahmen: "#3a281a" });
+  sl([[-6.6, 6, 2, -1.4, 6, 7.2], [-1.4, 6, 2, -6.6, 6, 7.2]], "#c79a5e", 0.8);   // Torbalken
+  // Kranausleger am rechten Giebel mit pendelnder Last
+  const [ax, ay] = P(12.4, 0, 2 + 6.8 + 2);
+  const k = ANIM ? Math.sin(T / 900) * 1.2 : 0;
+  C.strokeStyle = "#4b3220"; C.lineWidth = 1.5; C.beginPath(); C.moveTo(ax - 1, ay + 3); C.lineTo(ax + 6, ay - 3.5); C.lineTo(ax + 15, ay - 3.2); C.stroke();
+  C.strokeStyle = "#6f4c2a"; C.lineWidth = 0.9; C.beginPath(); C.moveTo(ax + 2.5, ay + 1.4); C.lineTo(ax + 9, ay - 3.2); C.stroke();
+  C.strokeStyle = "rgba(240,230,200,0.9)"; C.lineWidth = 0.4; C.beginPath(); C.moveTo(ax + 14, ay - 3.2); C.lineTo(ax + 14 + k, ay + 6); C.stroke();
+  const [bx, by] = [ax + 14 + k, ay + 6];
+  C.fillStyle = "#b58650"; C.strokeStyle = LIN; C.lineWidth = 0.5; C.fillRect(bx - 2.2, by, 4.4, 3.6); C.strokeRect(bx - 2.2, by, 4.4, 3.6);
+  C.strokeStyle = "rgba(60,36,16,0.6)"; C.beginPath(); C.moveTo(bx - 2.2, by); C.lineTo(bx + 2.2, by + 3.6); C.stroke();
+  if (FAHNE) fahne(-6, 0, h.rz(-6), 12);
+  C.restore();
+  // Waren vor dem Haus
+  box(6, 9, 14, 12, 0, 3, { l: "#a37a48", r: "#765330", t: "#c79a5e" });
+  const [wx, wy] = P(10, 10.5, 3); waage(wx, wy);
+  hKiste(14, 6, 0, 1.8, 3); hKiste(14, 6, 3, 1.4, 2.4); hKiste(11, 7.6, 0, 1.6, 2.4);
+  const [f1x, f1y] = P(-12, 8, 0); hFass(f1x, f1y);
+  const [f2x, f2y] = P(-14, 3, 0); hFass(f2x, f2y);
+  for (const [u, v] of [[2, 11.4], [4.6, 12.4], [3, 13.6]]) { const [x, y] = P(u, v, 0); hSack(x, y); }
+  hKiste(-17, 14, 0.6, 1.6, 2.2);
+  const [px, py] = P(-18.6, 14, 0.6); wimpel(px, py, 8);
+}
+
+const ZEICHNER = { eishoehle, eishuette, eiszacke, felshoehle, langhaus, haus, holzfaeller, jaeger, hof, fischer, steinmetz, mine, lager, kriegerhalle, getreidefarm, wachturm, schmelze, schmiede, koehlerei, handelsposten };
 
 // ---------- Ausbau-Merkmale (gelten für alle Typen mit Steinplatte) ----------
 // Stufe 2 (bzw. bei Typen mit nur 2 Stufen der Vollausbau): niedrige Steinplatte, auf der das Gebäude steht.
@@ -1348,13 +1717,24 @@ export function zeichneGebaeude(ctx, typ, stufe, cx, cy, opts = {}) {
   SCHUSS = typeof opts.schuss === "number" ? Math.max(0, Math.min(1, opts.schuss)) : 0;
   const bau = typeof opts.bau === "number" ? Math.max(0, Math.min(1, opts.bau)) : null;
   FAHNE = bau == null && (st >= 3 || (st === 2 && max === 2));
+  const eis = bau == null && opts.eingefroren ? Math.max(0.25, Math.min(1, opts.eingefroren === true ? 1 : +opts.eingefroren || 1)) : 0;
+  const glitzer = ANIM, tt = T;
+  if (eis) { ANIM = false; AKTIV = false; SCHUSS = 0; }   // eingefroren: steht still
   try {
-    if (CLAN) C = rabenKontext(ctx);   // alle Farben düster abbilden
+    if (eis) { FK = new FrostKontext(CLAN ? rabenKontext(ctx) : ctx, Math.round(eis * 4) / 4); C = ctx; frostBoden(eis); C = FK; }
+    else if (CLAN) C = rabenKontext(ctx);   // alle Farben düster abbilden
     if (bau == null) fertig(typ, s);
     else { ANIM = opts.anim !== false; baustelle(typ, s, bau); }
+    if (eis) { C = ctx; frostUeberzug(eis, tt, glitzer); }
     if (CLAN) { C = ctx; rabenBanner(); }
   } finally {
     ctx.restore();
-    C = null;
+    C = null; FK = null;
   }
+}
+
+// Eingefrorenes Gebäude: wie zeichneGebaeude, aber still und von Eis überzogen (nur fertige Gebäude, kein Bau-Fortschritt).
+// opts wie bei zeichneGebaeude; opts.eingefroren (0.25..1, Standard 1) = Stärke der Vereisung.
+export function zeichneEingefroren(ctx, typ, stufe, cx, cy, opts = {}) {
+  zeichneGebaeude(ctx, typ, stufe, cx, cy, { ...opts, bau: undefined, eingefroren: opts.eingefroren || true });
 }

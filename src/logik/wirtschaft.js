@@ -58,7 +58,8 @@ export function alleGebaeude(z) {
 }
 // Werte, die ein Gebäude gerade liefert (während eines Ausbaus: die alte Stufe; während Neubau: nichts)
 // Während des Abrisses liefert ein Gebäude nichts mehr (keine Wohnplätze, kein Lager, keine Arbeit)
-function wirksam(D, g) { return g.stufe >= 1 && !g.abriss ? stufeDef(D, g.typ, g.stufe) : null; }
+// Eingefroren (Frostland, Heerfahrt 2): steht still – keine Wohnplätze, kein Lager, keine Arbeiter
+function wirksam(D, g) { return g.stufe >= 1 && !g.abriss && !g.eingefroren ? stufeDef(D, g.typ, g.stufe) : null; }
 
 export function wohnplaetze(z, D) { let s = 0; for (const { g } of alleGebaeude(z)) s += wirksam(D, g)?.wohnplaetze || 0; return s; }
 export function lagerKapazitaet(z, D) { let s = 0; for (const { g } of alleGebaeude(z)) s += wirksam(D, g)?.lager || 0; return s; }
@@ -497,7 +498,7 @@ function auftragZurueck(z, D, g) {
 export function setzeArbeiter(z, D, gid, nr, anzahl) {
   const g = z.bebaut[gid]?.[nr];
   if (!g) return 0;
-  const cap = g.stufe >= 1 ? stufeDef(D, g.typ, g.stufe)?.arbeiter || 0 : 0;
+  const cap = g.stufe >= 1 && !g.eingefroren ? stufeDef(D, g.typ, g.stufe)?.arbeiter || 0 : 0;
   const moeglich = (g.arbeiter || 0) + freieSiedler(z);
   g.arbeiter = Math.max(0, Math.min(cap, moeglich, Math.floor(anzahl)));
   if (g.erze) {   // Mine: Aufteilung auf die Erze schrumpft mit (zuletzt Zugeteilte zuerst)
