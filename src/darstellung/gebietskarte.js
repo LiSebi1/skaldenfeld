@@ -351,6 +351,11 @@ export class GebietskarteAnsicht {
     const [wx, wy] = iso(p.x + 0.5, p.y + 0.5), k = this.kamera;
     this._fahre(this._zentrum(wx, wy, Math.max(k.zoom, Math.max(k.fit, ZOOM_BASIS_MIN) * 2.4)));
   }
+  // Kamera zu einer Einheit (Truppenleiste: Antippen eines Soldaten)
+  zoomZuEinheit(x, y) {
+    const [wx, wy] = iso(x, y), k = this.kamera;
+    this._fahre(this._zentrum(wx, wy, Math.max(k.zoom, Math.max(k.fit, ZOOM_BASIS_MIN) * 2)));
+  }
   // Kamera so, dass der Weltpunkt in der Mitte des SICHTBAREN Bereichs liegt (nicht unter Sheet/Panel)
   _zentrum(wx, wy, zoom) {
     const k = this.kamera, z = klammer(zoom, k.min, k.max), s = this.sichtfeld() || {};

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte, gebietNachId, BODEN } from "../src/logik/gebietskarte.js";
 import { neueWirtschaft, baue, takt, verbrauchProMin, bevoelkerung, kannBesetzen, freieSiedler } from "../src/logik/wirtschaft.js";
-import { armeeAnlegen, armeeTakt, befehl, kannAusbilden, ausbilden, verteidiger, spielerEinheiten, armeeKoepfe, einheitErzeugen, aufgebot, lebend, kannZurueckbilden, zurueckbilden } from "../src/logik/armee.js";
+import { armeeAnlegen, armeeTakt, befehl, kannAusbilden, ausbilden, verteidiger, spielerEinheiten, armeeKoepfe, einheitErzeugen, aufgebot, lebend, kannZurueckbilden, zurueckbilden, truppenUebersicht } from "../src/logik/armee.js";
 
 const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const M = lies("../src/daten/karten/espenhain_tal.json");
@@ -618,4 +618,28 @@ test("Kriegerhalle: mehrere auf einmal zurückbilden (Anzahl per −/+), höchst
   // mehr gewählt als da: nur der eine verbliebene geht
   const r2 = zurueckbilden(K, z, E, T, "espenwald", 1, "krieger", 5);
   gleich(r2.n, 1, "nur so viele, wie frei sind");
+});
+
+test("Truppenleiste: Jarl zuerst, dann Axtkrieger, dann Bogenschützen (feste Reihenfolge); LP-Anteil, getroffen, im Kampf; gefallener Jarl grau mit Rückkehr", () => {
+  const z = start(), j = jarl(z);
+  const b = einheitErzeugen(z, E, "bogenschuetze", { x: j.x + 1, y: j.y });
+  const k2 = einheitErzeugen(z, E, "krieger", { x: j.x + 2, y: j.y });
+  const k1 = einheitErzeugen(z, E, "krieger", { x: j.x + 3, y: j.y });
+  let l = truppenUebersicht(z, E);
+  gleich(l.map((e) => e.typ), ["jarl", "krieger", "krieger", "bogenschuetze"]);
+  wahr(l[1].id < l[2].id, "gleiche Art nach Nummer");
+  // LP-Anteil, getroffen (letzte 1 s), im Kampf (letzte 3 s)
+  k1.lp = E.einheiten.krieger.lp / 2; k1.getroffen = z.armee.zeit; k1.imKampf = z.armee.zeit;
+  b.imKampf = z.armee.zeit - 2;
+  l = truppenUebersicht(z, E);
+  const e1 = l.find((e) => e.id === k1.id), eb = l.find((e) => e.id === b.id), e2 = l.find((e) => e.id === k2.id);
+  gleich(e1.anteil, 0.5); wahr(e1.getroffen && e1.kampf, "k1 wird angegriffen");
+  wahr(!eb.getroffen && eb.kampf, "Bogenschütze kämpft, nicht getroffen");
+  wahr(!e2.getroffen && !e2.kampf, "k2 ruhig");
+  gleich(l.map((e) => e.id), truppenUebersicht(z, E).map((e) => e.id), "Reihenfolge springt nicht");
+  // Jarl gefallen → grau vorne mit Rückkehr
+  z.armee.einheiten = z.armee.einheiten.filter((u) => u !== j); z.armee.jarlRueckkehr = 23.4;
+  l = truppenUebersicht(z, E);
+  gleich(l[0].typ, "jarl"); wahr(l[0].tot, "tot"); gleich(l[0].rueckkehr, 24);
+  gleich(l.length, 4);
 });

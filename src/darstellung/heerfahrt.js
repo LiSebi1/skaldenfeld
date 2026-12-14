@@ -1286,6 +1286,58 @@ async function start() {
     const jt = !hatJarl && rk > 0 ? "Jarl kehrt in " + Math.ceil(rk) + " s zurück" : "";
     for (const e of [armeeJarl, befehlJarl]) { e.hidden = !jt; if (e.textContent !== jt) e.textContent = jt; }
     armeeKnopf.hidden = !!modus; leisteBefehl.hidden = !modus;
+    truppenAnzeige();
+  }
+  // ----- Truppenleiste (Wunsch 14.12.2026): jeder Soldat mit Lebensbalken, getroffen/im Kampf markiert, Jarl zuerst -----
+  const truppenBox = document.getElementById("truppen"), tempoBox = document.querySelector(".tempo");
+  const truppenChips = new Map();   // id → { el, lp, sig }
+  const lpFarbe = (a) => (a > 0.6 ? "#6fcf5a" : a > 0.3 ? "#e6bc52" : "#e0573c");
+  function truppenAnzeige() {
+    const liste = A.truppenUebersicht(zustand, E);
+    truppenBox.hidden = !liste.length;
+    if (!liste.length) return;
+    const gewaehlt = modus ? new Set(modusIds()) : new Set();
+    const els = liste.map((e) => {
+      let c = truppenChips.get(e.id);
+      if (!c) {
+        const lp = el("i"), rk = el("span", { class: "rk" });
+        const knopf = el("button", { type: "button", class: "tr", onclick: () => truppeAntippen(e.id) }, el("span", { class: "ti" }, einheitIcon(e.typ)), el("span", { class: "lp" }, lp), rk);
+        symboleErsetzen(knopf);
+        c = { el: knopf, lp, rk, sig: "" }; truppenChips.set(e.id, c);
+      }
+      const name = E.einheiten[e.typ]?.name || e.typ;
+      const sig = [e.typ, Math.round(e.anteil * 100), e.getroffen, e.kampf, e.tot, e.rueckkehr, gewaehlt.has(e.id)].join("|");
+      if (c.sig !== sig) {
+        c.sig = sig;
+        c.el.className = "tr" + (e.typ === "jarl" ? " jarl" : "") + (e.tot ? " tot" : "") + (e.kampf ? " kampf" : "") + (e.getroffen ? " getroffen" : "") + (gewaehlt.has(e.id) ? " gewaehlt" : "");
+        c.lp.style.width = Math.round(e.anteil * 100) + "%"; c.lp.style.background = lpFarbe(e.anteil);
+        c.rk.textContent = e.tot ? e.rueckkehr + " s" : "";
+        c.el.title = name + (e.tot ? " – kehrt in " + e.rueckkehr + " s zurück" : " – " + Math.ceil(e.lp) + "/" + e.max + " LP" + (e.getroffen ? " – wird angegriffen" : e.kampf ? " – im Kampf" : ""));
+        c.el.setAttribute("aria-label", c.el.title);
+      }
+      return c.el;
+    });
+    for (const id of [...truppenChips.keys()]) if (!liste.some((e) => e.id === id)) truppenChips.delete(id);
+    if (els.length !== truppenBox.children.length || els.some((x, i) => truppenBox.children[i] !== x)) truppenBox.replaceChildren(...els);
+    truppenLage();
+  }
+  // Lage: rechts neben dem Tempo-Block (bis vor die Zoom-Knöpfe); ist dort zu wenig Platz (Handy), über der Armee-Zeile
+  function truppenLage() {
+    const t = tempoBox.getBoundingClientRect(), a = armeeBox.getBoundingClientRect(), vw = window.innerWidth;
+    const rechtsFrei = 74 + 10, links = Math.round(t.right + 8), breit = vw - rechtsFrei - links;
+    // so breit wie nötig, höchstens bis vor die Zoom-Knöpfe (darüber hinaus waagrecht wischen)
+    const stil = breit >= 150
+      ? { left: links + "px", bottom: Math.round(window.innerHeight - t.bottom) + "px", maxWidth: breit + "px" }
+      : { left: Math.round(a.left) + "px", bottom: Math.round(window.innerHeight - a.top + 6) + "px", maxWidth: Math.round(vw - rechtsFrei - a.left) + "px" };
+    for (const [k, v] of Object.entries(stil)) if (truppenBox.style[k] !== v) truppenBox.style[k] = v;
+  }
+  window.addEventListener("resize", () => truppenLage());
+  // Antippen: diesen Soldaten wählen (Befehle wie beim Tipp auf der Karte) und die Kamera zu ihm fahren
+  function truppeAntippen(id) {
+    const u = A.spielerEinheiten(zustand).find((q) => q.id === id);
+    if (!u) return;
+    startBefehlsmodus({ ids: [id] });
+    ansicht.zoomZuEinheit?.(u.x, u.y);
   }
   function endeBefehlsmodus() {
     modus = null;

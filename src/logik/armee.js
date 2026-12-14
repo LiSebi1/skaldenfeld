@@ -65,6 +65,22 @@ export const istTurm = (u) => u.typ === "turm" || u.typ === "turm2";
 // Siedler im Aufgebot (Frost-Abwehr mit Werkzeug) – keine Armee: nicht befehligbar, zählen als Siedler
 export const istLandwehr = (u) => u.rolle === "landwehr";
 export function aufgebot(z) { return lebend(z).filter(istLandwehr); }
+// Truppenleiste unten (Wunsch 14.12.2026): deine Einheiten in fester Reihenfolge – Jarl zuerst, dann je Truppenart
+// (Reihenfolge wie in einheiten.json), dann nach Nummer (nichts springt). Je Einheit Lebensanteil, ob sie gerade
+// getroffen wird (letzte 1 s) und ob sie kämpft (letzte 3 s). Ist der Jarl gefallen und kehrt zurück, steht er
+// grau mit Rückkehr-Zeit vorne (tot: true, rueckkehr: Sekunden).
+export function truppenUebersicht(z, E) {
+  const a = z.armee; if (!a) return [];
+  const reihe = Object.keys(E.einheiten), rang = (t) => (t === "jarl" ? -1 : reihe.indexOf(t));
+  const liste = spielerEinheiten(z).map((u) => {
+    const max = E.einheiten[u.typ]?.lp || u.lp || 1;
+    return { id: u.id, typ: u.typ, lp: u.lp, max, anteil: Math.max(0, Math.min(1, u.lp / max)),
+      getroffen: a.zeit - (u.getroffen ?? -99) < 1, kampf: a.zeit - (u.imKampf ?? -99) < 3, zurueck: !!u.zurueck };
+  }).sort((p, q) => rang(p.typ) - rang(q.typ) || p.id - q.id);
+  if (!liste.some((e) => e.typ === "jarl") && (a.jarlRueckkehr || 0) > 0)
+    liste.unshift({ id: "jarl-zurueck", typ: "jarl", tot: true, rueckkehr: Math.ceil(a.jarlRueckkehr), anteil: 0, lp: 0, max: E.einheiten.jarl?.lp || 1, getroffen: false, kampf: false });
+  return liste;
+}
 export function spielerEinheiten(z) { return lebend(z).filter((u) => u.seite === "spieler" && !istTurm(u) && !istLandwehr(u)); }
 export function tuerme(z) { return lebend(z).filter(istTurm); }
 // Kämpfer (ohne Jarl und Türme) – zählen zur Bevölkerung und essen mit

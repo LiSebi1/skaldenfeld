@@ -4,6 +4,22 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.47 — 14.12.2026
+Truppenleiste unten: jeder Soldat mit Lebensbalken – wer angegriffen wird, ist markiert; der Jarl steht vorne.
+
+### Hinzugefügt
+- Truppenleiste: unten rechts neben 1×/2×/4× (am Handy über der Armee-Zeile) je Soldat ein Kästchen mit Bild und Lebensbalken (grün → gelb → rot). Rot umrandet/blinkend = wird gerade getroffen, ⚔ = im Kampf.
+- Feste Reihenfolge: Jarl zuerst (goldener Rand), dann Axtkrieger, dann Bogenschützen – nichts springt. Ist der Jarl gefallen, steht er grau mit Rückkehr-Countdown vorne.
+- Antippen eines Soldaten: wählt genau ihn aus (Befehle wie beim Tipp auf der Karte) und fährt die Kamera zu ihm. Viele Soldaten: Leiste waagrecht wischen.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 265 Tests grün (`node tests/lauf.js`), davon 1 neuer (Reihenfolge Jarl → Axtkrieger → Bogenschützen, LP-Anteil, getroffen/im Kampf, Reihenfolge stabil, gefallener Jarl mit Rückkehr). Gegenprobe: rot.
+- Browser (Playwright), Mission 4 mit 7 Einheiten im Kampf gegen Frostkriecher: Desktop, iPad quer, iPhone 13, iPhone SE – Leiste im Bild, überlappt weder Tempo noch Armee-Knopf noch Zoom (auch nicht mit Befehlsleiste), Markierungen und Lebensbalken stimmen, Antippen wählt genau den Soldaten; keine Seitenfehler.
+- Ohne Hilfs-Agenten umgesetzt.
+
 ## 0.7.46 — 14.12.2026
 Neben den Kosten steht, wie lange es noch dauert, bis die fehlenden Rohstoffe da sind.
 

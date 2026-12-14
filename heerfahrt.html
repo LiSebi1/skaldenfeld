@@ -403,6 +403,22 @@
   .befehlsleiste span{flex:1;min-width:0;font-size:12.5px;font-weight:700;line-height:1.3}
   .befehlsleiste span small{display:block;color:#ffb4a4;font-size:11.5px}
   .befehlsleiste button{flex:none;min-width:44px;box-shadow:none !important;color:#1a1208 !important;background:linear-gradient(180deg,#f0c960,#c9962f) !important}
+  /* Truppenleiste: neben dem Tempo (bzw. am Handy über der Armee-Zeile) – Lage setzt heerfahrt.js truppenLage() */
+  .truppen{position:fixed;z-index:12;display:flex;gap:4px;align-items:center;padding:3px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+    border-radius:12px;background:rgba(20,15,11,.78);border:2px solid var(--panel-edge);box-shadow:0 6px 16px rgba(0,0,0,.5)}
+  .truppen::-webkit-scrollbar{display:none}
+  .truppen .tr{position:relative;flex:none;width:36px;height:36px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+    font-size:17px;line-height:1;cursor:pointer;color:var(--text);background:#2a2119;border:2px solid #4a3c2e;border-radius:8px}
+  .truppen .tr .ti{margin-top:3px}
+  .truppen .tr .lp{width:28px;height:5px;margin-bottom:3px;border-radius:3px;background:#120e0b;overflow:hidden}
+  .truppen .tr .lp i{display:block;height:100%;border-radius:3px}
+  .truppen .tr.jarl{border-color:var(--gold)}
+  .truppen .tr.gewaehlt{box-shadow:0 0 0 2px var(--gold) inset}
+  .truppen .tr.kampf::after{content:"⚔";position:absolute;top:-3px;right:-3px;font-size:10px;line-height:14px;width:14px;height:14px;border-radius:50%;background:#7a2a1e;color:#fff;text-align:center}
+  .truppen .tr.getroffen{border-color:#ff5a3c;animation:treffer .5s ease-out}
+  .truppen .tr.tot{opacity:.55;filter:grayscale(1)}
+  .truppen .tr .rk{position:absolute;bottom:-1px;left:0;right:0;font-size:9px;font-weight:900;color:#ffd88a}
+  @keyframes treffer{from{background:#8a2a1a}to{background:#2a2119}}
   .info .liste1{display:flex;flex-direction:column;gap:4px}
   .info .vert{display:flex;justify-content:space-between;gap:8px;align-items:center}
   .info .vert b{color:var(--gold)}
@@ -474,6 +490,8 @@
     <button id="b-fertig" type="button">✕ Fertig</button>
   </div>
 </div>
+
+<div class="truppen" id="truppen" hidden aria-label="Deine Truppen (antippen: auswählen)"></div>
 
 <div class="zoom">
   <button id="b-rein" type="button" aria-label="Hineinzoomen">+</button>
