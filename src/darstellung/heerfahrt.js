@@ -342,7 +342,18 @@ async function start() {
     el("div", { class: "tx" }, el("h2", {}, titel), el("div", { class: "thema" }, unter)),
     el("button", { class: "zu", type: "button", "aria-label": "Schließen", onclick: () => ansicht.waehle(null) }, "✕"));
   const chipsVon = (kosten, fehlt) => el("div", { class: "chips" },
-    Object.entries(kosten || {}).map(([id, n]) => el("span", { class: "chip" + (fehlt && fehlt[id] ? " fehlt" : "") }, res(id).icon + " " + zahl(n))));
+    Object.entries(kosten || {}).map(([id, n]) => el("span", { class: "chip" + (fehlt && fehlt[id] ? " fehlt" : "") }, res(id).icon + " " + zahl(n))),
+    fehlt && Object.keys(fehlt).length ? warteChip(fehlt, kosten) : null);
+  // Wartezeit bis die fehlenden Rohstoffe da sind (aus dem aktuellen Zuwachs; Bilanz höchstens alle 0,5 s neu berechnet)
+  let bilanzZwischen = { t: -1e9, v: null };
+  const bilanzJetzt = () => { const t = performance.now(); if (t - bilanzZwischen.t > 500) bilanzZwischen = { t, v: W.bilanzProMinute(karte, zustand, D) }; return bilanzZwischen.v; };
+  function warteChip(fehlt, kosten) {
+    const w = W.wartezeit(zustand, D, fehlt, bilanzJetzt(), kosten);
+    const namen = (ids) => ids.map((id) => res(id).name).join(" und ");
+    const text = w.sek != null ? "⏳ in ca. " + dauer(Math.max(1, w.sek))
+      : w.zuKlein ? "⏳ Lager zu klein für " + namen(w.zuKlein) : "⏳ " + namen(w.ohne) + " wächst gerade nicht nach";
+    return dyn("span", { class: "warte" + (w.sek == null ? " nie" : ""), title: "Geschätzt aus dem aktuellen Zuwachs" }, text);
+  }
   const waehlePlatz = (gid, nr) => { ansicht.waehle({ typ: "bauplatz", id: gid, nr }); ansicht.zoomZuPlatz(gid, nr); };
   const nachAktion = () => { speichere(); aktualisiere(true); ansicht.zeichneNeu(); };
 

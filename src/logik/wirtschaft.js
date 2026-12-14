@@ -57,6 +57,22 @@ export function lagerKapazitaet(z, D) { let s = 0; for (const { g } of alleGebae
 // Nahrung und Silber haben keine Grenze.
 export function istBegrenzt(D, id) { return !(D.regeln.ohne_lagergrenze || []).includes(id); }
 export function lagerPlatzFuer(z, D, id) { return istBegrenzt(D, id) ? Math.max(0, lagerKapazitaet(z, D) - (z.lager[id] || 0)) : Infinity; }
+// Wie lange, bis fehlende Rohstoffe da sind? (Wunsch 14.12.2026) fehlt = { id: Menge }, bilanz = bilanzProMinute (netto).
+// Ergebnis: { sek } = längste Wartezeit (aufgerundet), oder { sek: null, ohne: [ids] } wenn etwas nicht nachwächst
+// (Zuwachs ≤ 0), oder { sek: null, zuKlein: [ids] } wenn das Lager für die Menge nicht reicht.
+// kosten (optional): dann zählt die GENAUE Restmenge kosten − Lager (das Lager füllt sich stetig, fehlt ist aufgerundet) –
+// so zählt die Anzeige sekündlich herunter.
+export function wartezeit(z, D, fehlt, bilanz, kosten) {
+  if (kosten) fehlt = Object.fromEntries(Object.keys(fehlt || {}).map((id) => [id, id in kosten ? Math.max(0, kosten[id] - (z.lager[id] || 0)) : fehlt[id]]));
+  const ids = Object.keys(fehlt || {}).filter((id) => fehlt[id] > 1e-9);
+  if (!ids.length) return { sek: 0 };
+  const kap = lagerKapazitaet(z, D);
+  const zuKlein = ids.filter((id) => istBegrenzt(D, id) && (z.lager[id] || 0) + fehlt[id] > kap + 1e-9);
+  if (zuKlein.length) return { sek: null, zuKlein };
+  const ohne = ids.filter((id) => !((bilanz?.[id] || 0) > 1e-6));
+  if (ohne.length) return { sek: null, ohne };
+  return { sek: Math.ceil(Math.max(...ids.map((id) => (fehlt[id] / bilanz[id]) * 60)) - 1e-9) };
+}
 export function lagerVoll(z, D, id) { return lagerPlatzFuer(z, D, id) <= 1e-9; }
 export function arbeiterBelegt(z) { let s = 0; for (const { g } of alleGebaeude(z)) s += g.arbeiter || 0; return s; }
 // Siedler im Aufgebot (Frost-Abwehr, siehe armee.js): ohne Arbeitsplatz ausgezogene zählen nicht als frei

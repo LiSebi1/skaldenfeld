@@ -5,7 +5,7 @@ import { erzeugeKarte } from "../src/logik/gebietskarte.js";
 import {
   neueWirtschaft, takt, schmelzeStatus, kannSchmieden, schmieden, ausruestungsStufe, abreissen,
   bilanzProMinute, bauOptionen, speichern, laden, gebaeudeInfo, lagerKapazitaet, setzeErze, setzeArbeiter, erzVerteilung, verschiebeErz, erzeAutomatisch, schmelzVerteilung, verschiebeWare, warenAutomatisch,
-  leistenReihen,
+  leistenReihen, wartezeit,
 } from "../src/logik/wirtschaft.js";
 import { armeeAnlegen, armeeTakt, wirksameWerte, einheitErzeugen, ausbilden } from "../src/logik/armee.js";
 import { neueBewohner, bewohnerTakt } from "../src/logik/bewohner.js";
@@ -383,4 +383,28 @@ test("Rohstoffleiste: Kupfererz + Zinnerz → Bronze und Eisenerz → Eisen steh
   // nichts geht verloren, nichts doppelt
   const alle = ["holz", "stein", "kupfererz", "gluterz", "zinnerz", "bronze", "eisenerz", "eisen", "silber"];
   gleich(leistenReihen(D, alle).flatMap((r) => r.ids).sort(), [...alle].sort());
+});
+
+test("Wartezeit bis fehlende Rohstoffe da sind: fehlende Menge ÷ Zuwachs, längste zählt; nichts nach → Hinweis", () => {
+  const z = neueWirtschaft(K, M, D);   // Langhaus Stufe 1: Lager 100 je Ware
+  // wie auf Sebastians Bild: 1 Stein fehlt, +9,6 Stein/min → 60/9,6 = 6,25 s → 7 s
+  gleich(wartezeit(z, D, { stein: 1 }, { stein: 9.6 }), { sek: 7 });
+  // mehrere fehlen: die längste Wartezeit zählt (10 Holz bei 6/min = 100 s, 2 Stein bei 12/min = 10 s)
+  gleich(wartezeit(z, D, { holz: 10, stein: 2 }, { holz: 6, stein: 12 }), { sek: 100 });
+  // wächst nicht nach (0 oder negativ)
+  gleich(wartezeit(z, D, { stein: 5 }, { stein: 0 }), { sek: null, ohne: ["stein"] });
+  gleich(wartezeit(z, D, { nahrung: 5, holz: 1 }, { nahrung: -3, holz: 6 }), { sek: null, ohne: ["nahrung"] });
+  // Lager zu klein: 90 Stein + 20 fehlend > 100 Platz; Nahrung/Silber sind unbegrenzt
+  z.lager.stein = 90;
+  gleich(wartezeit(z, D, { stein: 20 }, { stein: 10 }), { sek: null, zuKlein: ["stein"] });
+  z.lager.nahrung = 90;
+  gleich(wartezeit(z, D, { nahrung: 200 }, { nahrung: 60 }), { sek: 200 });
+  // nichts fehlt
+  gleich(wartezeit(z, D, {}, {}), { sek: 0 });
+  // genaue Restmenge aus den Kosten: 14,24 Stein im Lager, Ausbau kostet 15 → 0,76 fehlen (gemeldet aufgerundet 1)
+  // → 0,76 / 9,6 × 60 = 4,75 s → 5 s; bei 14,76 Stein → 1,5 s → 2 s (die Anzeige zählt herunter)
+  z.lager.stein = 14.24;
+  gleich(wartezeit(z, D, { stein: 1 }, { stein: 9.6 }, { holz: 25, stein: 15 }), { sek: 5 });
+  z.lager.stein = 14.76;
+  gleich(wartezeit(z, D, { stein: 1 }, { stein: 9.6 }, { holz: 25, stein: 15 }), { sek: 2 });
 });

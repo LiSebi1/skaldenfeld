@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.46 — 14.12.2026
+Neben den Kosten steht, wie lange es noch dauert, bis die fehlenden Rohstoffe da sind.
+
+### Hinzugefügt
+- Wartezeit bei fehlenden Rohstoffen: neben den Kosten steht „⏳ in ca. 7 s“ (bzw. „2 min 10 s“) – überall, wo etwas fehlt: Bauen, Ausbau, Ausbilden, Schmieden, Besetzen. Gerechnet aus dem aktuellen Zuwachs und der genauen Restmenge; zählt laufend herunter, ohne dass das Fenster flackert. Fehlen mehrere Rohstoffe, zählt der langsamste.
+- Wächst ein fehlender Rohstoff gerade nicht nach (kein Zuwachs oder Verbrauch), steht dort „⏳ Stein wächst gerade nicht nach“; reicht das Lager nicht für die Menge: „⏳ Lager zu klein für …“.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 264 Tests grün (`node tests/lauf.js`), davon 1 neuer (Wartezeit: wie auf dem Bild 1 Stein bei +9,6/min → 7 s; genaue Restmenge 0,76 → 5 s; längste zählt; kein Zuwachs; Lager zu klein; Nahrung unbegrenzt). Gegenprobe: rot.
+- Browser (Playwright), Mission 5, Holzfällerhütte Aschenwald (Ausbau, Stein fehlt): Desktop, iPad quer, iPhone 13 – Anzeige zählt herunter (11 s → … → 1 s) und verschwindet genau, wenn der Stein da ist; ohne Steinbruch „Stein wächst gerade nicht nach“; Fenster wird dabei nicht neu aufgebaut; keine Seitenfehler.
+- Ohne Hilfs-Agenten umgesetzt (eine Stelle in Wirtschaft und Anzeige).
+
 ## 0.7.45 — 14.12.2026
 Ein Erzähler liest die Missionsszenen vor – vor jeder Mission und im Abschluss nach dem Sieg.
 
