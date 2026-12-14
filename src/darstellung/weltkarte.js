@@ -528,7 +528,8 @@ export class Weltkarte {
       try { c.releasePointerCapture(e.pointerId); } catch {}
       if (this.zeiger.size === 0) {
         if (tippOk && !abbruch && bewegt < 8) {
-          const id = this._trefferStation(p.x, p.y), akt = id ? null : this._trefferAkt(p.x, p.y);
+          // Akt-Schilder liegen oben (zuletzt gezeichnet) → zuerst; dann Stationen; dann die Fläche eines Nebel-Akts
+          const schild = this._trefferSchild(p.x, p.y), id = schild ? null : this._trefferStation(p.x, p.y), akt = schild || (id ? null : this._trefferAkt(p.x, p.y));
           if (id) { this.gewaehlt = id; this.onWahl(id); } else if (akt) this.onAkt(akt);
         }
         else if (!abbruch && probe.length >= 2) {
@@ -561,6 +562,10 @@ export class Weltkarte {
     bind("gesturestart", (e) => e.preventDefault());
   }
   // Akt-Schild (gezeichnete Fläche, etwas großzügiger) oder Fläche eines Akts im Nebel
+  _trefferSchild(px, py) {
+    for (const t of this._aktTreffer) if (px >= t.x - 4 && px <= t.x + t.w + 4 && py >= t.y - 4 && py <= t.y + t.h + 4) return t.id;
+    return null;
+  }
   _trefferAkt(px, py) {
     for (const t of this._aktTreffer) if (px >= t.x - 8 && px <= t.x + t.w + 8 && py >= t.y - 8 && py <= t.y + t.h + 8) return t.id;
     const k = this.kam, wx = (px - this.vw / 2) / k.z + k.x, wy = (py - this.vh / 2) / k.z + k.y;
@@ -1092,7 +1097,8 @@ export class Weltkarte {
       const p = this._schirm(mx, my - hoch);
       const komplett = !nebel && a.gesamt > 0 && a.fertig >= a.gesamt;
       const kopf = `Akt ${a.nr} · ${a.name}`;
-      const rechts = nebel ? "" : a.gesamt ? (komplett ? "  ✓" : `  ${a.fertig}/${a.gesamt}`) : "";
+      // offen: Missionen + Sterne des Akts; Nebel: wie viele Sterne er verlangt
+      const rechts = nebel ? (a.sterneNoetig ? `  · ★ ${a.sterneNoetig}` : "") : a.gesamt ? (komplett ? "  ✓" : `  ${a.fertig}/${a.gesamt}`) + `  · ★ ${a.sterne || 0}/${a.sterneMax || a.gesamt * 3}` : "";
       const zeile2 = nebel && sk > 0.8 ? a.untertitel : "";
       const f1 = Math.round(16 * sk), f2 = Math.round(11.5 * sk);
       g.textAlign = "center"; g.textBaseline = "middle";

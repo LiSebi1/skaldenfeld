@@ -4,6 +4,30 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.59 — 14.12.2026
+Sterne zählen: Jeder Akt zeigt seine Sterne, und ein neuer Akt braucht genug Sterne. Offene Akte lassen sich antippen und zeigen einen kompletten Überblick.
+
+### Hinzugefügt
+- Sterne-Bedingung für neue Akte: Die erste Mission eines Akts öffnet sich, wenn der Akt davor geschafft ist **und** du genug Sterne gesammelt hast (Summe deiner besten Wertungen). Akt 2 braucht 8 ★ (von 15 aus Akt 1), Akt 3 braucht 20 ★. Akt 4 und 5 folgen, wenn ihre Missionen feststehen.
+- Nach Mission 5 geht es direkt mit der ersten Mission von Akt 2 weiter, sobald Akt 2 spielbar ist und die Sterne reichen. Fehlen Sterne, bleibt die letzte Mission ausgewählt, damit du sie für mehr Sterne erneut spielen kannst.
+- Sterne auf der Karte: Das Akt-Schild zeigt „3/5 · ★ 9/15“, ein Akt im Nebel zeigt, wie viele Sterne er verlangt („· ★ 8“).
+- Überblick für offene Akte (Tipp auf das Akt-Schild):
+  - Missionen mit Sternen; die aktuelle ist hervorgehoben, ein Tipp wählt sie aus
+  - Freischaltungen des Akts: ✓ schon frei oder 🔒 ab Mission N
+  - Neuerungen des Akts mit Bildern
+  - was der nächste Akt verlangt
+  - „▶ Zur aktuellen Mission“
+- Akt-Vorschau im Nebel: „So schaltest du Akt N frei“ mit ✓/🔒, steht jetzt gleich unter dem Text, z. B. „8 ★ gesammelt – du hast 5 (es fehlen 3)“ und der Tipp, Missionen für mehr Sterne erneut zu spielen.
+- 🌍 räumt das Missionsfenster weg (Handy: einklappen), damit die ganze Welt frei liegt.
+
+### Bugs
+- Keine gemeldet. Selbst gefunden und behoben: Am Handy traf ein Tipp auf das Akt-Schild manchmal eine Station darunter – das Schild liegt oben und hat jetzt Vorrang.
+
+### Getestet
+- Alle 287 Tests grün (`node tests/lauf.js`), davon 1 neuer: Akt 1 geschafft mit 5 ★ → Akt 2 zu, mit 8 bzw. 15 ★ → offen, die zweite Mission erst nach der ersten, Sterne je Akt 15/15. Gegenprobe mit der alten Logik: rot.
+- Browser (Playwright) auf Desktop und iPhone 13 mit einem Test-Akt-2 (nur im Test eingespielt): A) Akt 1 mit 15 ★ → Mission 6 ist die aktuelle, beide Akt-Überblicke stimmen, Bedingung für Akt 3 sichtbar; B) 5 ★ → Akt 2 im Nebel, „es fehlen 3“; C) echte Daten, Akt 1 mit 3/5 und ★ 6/15. Keine Seitenfehler. Bilder angesehen.
+- Die Werte 8 ★ und 20 ★ sind ein Vorschlag (im Konzept notiert) und jederzeit änderbar.
+
 ## 0.7.58 — 14.12.2026
 Weltkarte: Ein Tipp auf einen verschlossenen Akt zeigt, was dich dort erwartet. Schiebst du die Karte, macht das Missionsfenster Platz.
 

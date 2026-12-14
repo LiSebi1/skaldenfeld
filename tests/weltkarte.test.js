@@ -1,7 +1,7 @@
 // Weltkarte der Kampagne: 5 Akte, offene Akte zeigen ihre Stationen, künftige liegen im Nebel
 import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
-import { weltStand, alleMissionen } from "../src/logik/mission.js";
+import { weltStand, alleMissionen, missionOffen, sterneSumme } from "../src/logik/mission.js";
 
 const K = JSON.parse(readFileSync(new URL("../src/daten/kampagne.json", import.meta.url), "utf8"));
 const kamp = (fertig = {}) => ({ version: 1, clanRuhm: 0, missionen: fertig });
@@ -68,4 +68,30 @@ test("Jeder Akt im Nebel wirbt mit einer Vorschau (Text + Neuerungen), Ortsnamen
     for (const n of a.vorschau.neu) wahr(n.icon && n.name && n.text, a.id + ": " + JSON.stringify(n));
     for (const o of a.orte || []) wahr(typeof o.name === "string" && o.x > 0 && o.y > 0, a.id + " Ort " + JSON.stringify(o));
   }
+});
+
+// Kampagne mit einem zweiten Akt (Hrafnkels Rache) zum Testen der Sterne-Bedingung
+const mitAkt2 = () => ({ ...K, heerfahrten: [...K.heerfahrten, { id: "hrafnkels_rache", name: "Hrafnkels Rache", missionen: [
+    { id: "m6_test", nr: 6, titel: "Test 6", karte: "x", ziele: [] }, { id: "m7_test", nr: 7, titel: "Test 7", karte: "x", ziele: [] }] }],
+  welt: { ...K.welt, stationen: { ...K.welt.stationen, m6_test: { x: K.welt.akte[1].mitte.x, y: K.welt.akte[1].mitte.y }, m7_test: { x: K.welt.akte[1].mitte.x + 2, y: K.welt.akte[1].mitte.y } } } });
+const akt1 = (sterne) => Object.fromEntries(alleMissionen(K).map((m, i) => [m.id, { sterne: sterne[i], ruhm: 100 }]));
+
+test("Sterne: Akt 1 fertig, aber zu wenig Sterne → Akt 2 bleibt zu; mit genug Sternen startet seine erste Mission", () => {
+  const K2 = mitAkt2(), noetig = K2.welt.akte[1].sterne_noetig;
+  wahr(noetig > 5 && noetig <= 15, "Akt 2 verlangt Sterne aus Akt 1 (1–15): " + noetig);
+  const wenig = kamp(akt1([1, 1, 1, 1, 1]));
+  gleich(sterneSumme(wenig), 5);
+  gleich(missionOffen(K2, wenig, "m6_test"), false, "5 Sterne reichen nicht");
+  const w = weltStand(K2, wenig);
+  gleich(w.akte[1].zustand, "nebel");
+  gleich(w.akte[1].sterneOk, false);
+  gleich(w.aktuell, alleMissionen(K).at(-1).id, "aktuell bleibt die letzte offene Mission (zum Sterne-Sammeln)");
+  const genug = kamp(akt1([3, 2, 1, 1, 1]));
+  gleich(missionOffen(K2, genug, "m6_test"), noetig <= 8, "8 Sterne");
+  const voll = kamp(akt1([3, 3, 3, 3, 3]));
+  gleich(missionOffen(K2, voll, "m6_test"), true);
+  gleich(missionOffen(K2, voll, "m7_test"), false, "innerhalb des Akts: nur nach der Mission davor");
+  const w2 = weltStand(K2, voll);
+  gleich(w2.akte[0].sterne + "/" + w2.akte[0].sterneMax, "15/15");
+  gleich(w2.akte[1].zustand, "offen"); gleich(w2.aktuell, "m6_test"); gleich(w2.sterne, 15);
 });

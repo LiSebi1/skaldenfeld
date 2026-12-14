@@ -53,11 +53,14 @@ export function kampagneLaden(text) {
 // noch nicht geschaffte Mission (alles geschafft: die letzte).
 export function weltStand(K, kamp) {
   const W = K.welt || { akte: [], stationen: {} }, ms = alleMissionen(K), erg = kamp?.missionen || {};
-  const aktuell = (ms.find((m) => missionOffen(K, kamp, m.id) && !erg[m.id]) || ms[ms.length - 1])?.id || null;
+  const aktuell = (ms.find((m) => missionOffen(K, kamp, m.id) && !erg[m.id]) || [...ms].reverse().find((m) => missionOffen(K, kamp, m.id)) || ms[0])?.id || null;
+  const hast = sterneSumme(kamp);
   const akte = W.akte.map((a) => {
     const mm = ms.filter((m) => a.heerfahrt && m.heerfahrt === a.heerfahrt);
     const offen = mm.length > 0 && missionOffen(K, kamp, mm[0].id);
-    return { ...a, zustand: offen ? "offen" : "nebel", fertig: mm.filter((m) => erg[m.id]).length, gesamt: mm.length };
+    const sterne = mm.reduce((s, m) => s + (erg[m.id]?.sterne || 0), 0);
+    return { ...a, zustand: offen ? "offen" : "nebel", fertig: mm.filter((m) => erg[m.id]).length, gesamt: mm.length,
+      sterne, sterneMax: mm.length * 3, sterneNoetig: a.sterne_noetig || 0, sterneOk: hast >= (a.sterne_noetig || 0) };
   });
   const stationen = [];
   for (const m of ms) {
@@ -66,12 +69,19 @@ export function weltStand(K, kamp) {
     const z = erg[m.id] ? "fertig" : missionOffen(K, kamp, m.id) ? "offen" : "gesperrt";
     stationen.push({ id: m.id, nr: m.nr, titel: m.titel, akt: a.id, x: s.x, y: s.y, gepraege: s.gepraege || a.biom, zustand: z, sterne: erg[m.id]?.sterne || 0, aktuell: m.id === aktuell });
   }
-  return { akte, stationen, aktuell };
+  return { akte, stationen, aktuell, sterne: hast };
 }
 export function missionOffen(K, kamp, id) {
   const liste = alleMissionen(K), i = liste.findIndex((m) => m.id === id);
-  return i === 0 || (i > 0 && !!kamp.missionen[liste[i - 1].id]);
+  if (i === 0) return true;
+  if (i < 0 || !kamp.missionen[liste[i - 1].id]) return false;
+  // erste Mission eines neuen Akts: zusätzlich genug Sterne aus der ganzen Saga
+  if (liste[i - 1].heerfahrt !== liste[i].heerfahrt) return sterneSumme(kamp) >= sterneNoetig(K, liste[i].heerfahrt);
+  return true;
 }
+// Sterne aller Missionen (je Mission die beste Wertung) – Bedingung für neue Akte
+export function sterneSumme(kamp) { return Object.values(kamp?.missionen || {}).reduce((s, e) => s + (e?.sterne || 0), 0); }
+export function sterneNoetig(K, heerfahrtId) { return K.welt?.akte?.find((a) => a.heerfahrt === heerfahrtId)?.sterne_noetig || 0; }
 // Wofür gibt es in dieser Mission Ruhm? Liste [{ art, text, n, proMin? }] – nur Gegner, die man hier auch bekämpfen kann
 // (Wächter/Besatzungen in nicht gesperrten Gebieten, Frostkriecher immer), dazu Ruhm-Gebiete (bonus.ruhm je Minute).
 // gebiete = Kartengebiete (mit eroberung/bonus/name), besitzVon(g) → Besitz; ohne gebiete: alle Quellen.

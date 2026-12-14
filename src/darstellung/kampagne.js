@@ -133,24 +133,76 @@ export function zeigeKampagne(opts) {
   function zeigeAkt(aktId) {
     const a = stand.akte.find((x) => x.id === aktId);
     if (!a) return;
-    if (a.zustand === "offen") { welt?.zeigeStationen(stand.stationen.filter((s) => s.akt === a.id).map((s) => s.id)); return; }
-    const v = a.vorschau || {}, vor = stand.akte.find((x) => x.nr === a.nr - 1), mg = ms.find((x) => x.id === gewaehlt);
-    const vorFertig = !vor || (vor.zustand === "offen" && vor.gesamt > 0 && vor.fertig >= vor.gesamt);
-    const hinweis = vorFertig ? "⚒️ Dieser Akt wird gerade geschmiedet – bald spielbar."
-      : "🔒 Schalte ihn frei: schaffe Akt " + vor.nr + " · " + vor.name + (vor.gesamt ? " (" + vor.fertig + "/" + vor.gesamt + " Missionen)" : "");
+    if (a.zustand === "offen") { aktUeberblick(a); welt?.zeigeStationen(stand.stationen.filter((s) => s.akt === a.id).map((s) => s.id)); return; }
+    const v = a.vorschau || {}, mg = ms.find((x) => x.id === gewaehlt);
     details.replaceChildren(...[
       el("div", { class: "k-dkopf", onclick: umschalten },
         el("span", { class: "k-nr gross k-schloss" }, "🔒"),
         el("div", { class: "k-dtitel" }, el("h2", {}, "Akt " + a.nr + " · " + a.name), el("div", { class: "k-unter" }, a.untertitel + (v.missionen ? " · " + v.missionen + " Missionen" : ""))),
         el("span", { class: "k-auf", "aria-hidden": "true" }, "▴")),
       v.text ? el("div", { class: "k-story" }, el("p", {}, v.text)) : null,
+      bedingungen(a),
       v.neu?.length ? el("h3", {}, "Das erwartet dich") : null,
       v.neu?.length ? el("div", { class: "k-vorschau" }, v.neu.map((n) => el("div", { class: "k-vk" },
         n.bild ? vorschauBild(n.bild, n.icon) : el("div", { class: "k-vk-bild k-vk-icon" }, n.icon),
         el("div", {}, el("b", {}, n.name), el("span", {}, n.text))))) : null,
       a.orte?.length ? el("div", { class: "k-vorte" }, "🗺 " + a.orte.map((o) => o.name || o).join(" · ")) : null,
-      el("div", { class: "k-hinweis-akt" }, hinweis),
       el("div", { class: "k-knoepfe" }, el("button", { type: "button", class: "k-knopf sek", onclick: () => { zeichneDetails(); welt?.insBild(gewaehlt); } }, "‹ Zurück zu Mission " + mg.nr)),
+      fuss,
+    ].filter(Boolean));
+    details.classList.remove("zu"); details._auf = performance.now(); zeigeFenster();
+    details.scrollTop = 0;
+  }
+  // Was ein Akt zum Freischalten verlangt: den Akt davor geschafft + genug Sterne aus der ganzen Saga
+  function bedingungen(a) {
+    const vor = stand.akte.find((x) => x.nr === a.nr - 1);
+    if (!vor) return null;
+    const vorOk = vor.zustand === "offen" && vor.gesamt > 0 && vor.fertig >= vor.gesamt;
+    const zeilen = [el("li", { class: vorOk ? "ok" : "" }, (vorOk ? "✓ " : "🔒 ") + "Akt " + vor.nr + " · " + vor.name + " geschafft" + (vor.gesamt ? " (" + vor.fertig + "/" + vor.gesamt + " Missionen)" : " – noch nicht spielbar"))];
+    if (a.sterneNoetig) zeilen.push(el("li", { class: a.sterneOk ? "ok" : "" }, (a.sterneOk ? "✓ " : "🔒 ") + a.sterneNoetig + " ★ gesammelt – du hast " + stand.sterne + (a.sterneOk ? "" : " (es fehlen " + (a.sterneNoetig - stand.sterne) + ")")));
+    const alles = vorOk && (!a.sterneNoetig || a.sterneOk);
+    return el("div", { class: "k-hinweis-akt" + (alles ? " ok" : "") },
+      el("div", { class: "k-bed-titel" }, a.zustand === "offen" ? "Freigeschaltet durch" : alles ? "⚒️ Bedingungen erfüllt – dieser Akt wird gerade geschmiedet, bald spielbar." : "So schaltest du Akt " + a.nr + " frei:"),
+      el("ul", { class: "k-bed" }, zeilen),
+      !alles && a.sterneNoetig && !a.sterneOk && vorOk ? el("div", { class: "k-bed-tipp" }, "Tipp: Spiele Missionen erneut – es zählt jeweils deine beste Wertung.") : null);
+  }
+  // Überblick eines offenen Akts: Missionen mit Sternen, was er freischaltet (✓ schon frei / 🔒 ab Mission N), nächster Akt
+  function aktUeberblick(a) {
+    const mm = ms.filter((m) => m.heerfahrt === a.heerfahrt), v = a.vorschau || {}, naechster = stand.akte.find((x) => x.nr === a.nr + 1);
+    const imAkt = mm.some((m) => m.id === stand.aktuell), mg = ms.find((x) => x.id === gewaehlt);
+    const frei = [], zu = [];
+    for (const m of mm) for (const f of m.nr > 1 ? neueFreischaltungen(D, vorherFrei(K, m), freigeschaltetFuer(K, m.id)) : [])
+      (missionOffen(K, kamp, m.id) ? frei : zu).push({ f, m });
+    const chip = ({ f, m }, offen) => el("span", { class: "k-chip" + (offen ? (f.neu ? " neu" : "") : " zu"), title: "ab Mission " + m.nr + " · " + m.titel },
+      (offen ? "✓ " : "🔒 ") + f.icon + " " + f.name + (f.neu ? "" : " · Stufe " + f.stufe) + (offen ? "" : " · M" + m.nr));
+    details.replaceChildren(...[
+      el("div", { class: "k-dkopf", onclick: umschalten },
+        el("span", { class: "k-nr gross" }, String(a.nr)),
+        el("div", { class: "k-dtitel" }, el("h2", {}, "Akt " + a.nr + " · " + a.name), el("div", { class: "k-unter" }, a.untertitel)),
+        el("span", { class: "k-auf", "aria-hidden": "true" }, "▴")),
+      el("div", { class: "k-chips k-aktstand" },
+        el("span", { class: "k-chip" }, "✓ " + a.fertig + "/" + a.gesamt + " Missionen"),
+        el("span", { class: "k-chip" }, "★ " + a.sterne + "/" + a.sterneMax + " Sterne")),
+      v.text ? el("div", { class: "k-story" }, el("p", {}, v.text)) : null,
+      el("h3", {}, "Missionen"),
+      el("div", { class: "k-mliste" }, mm.map((m) => {
+        const offen = missionOffen(K, kamp, m.id), erg = kamp.missionen[m.id];
+        return el("button", { type: "button", class: "k-mzeile" + (offen ? "" : " zu") + (m.id === stand.aktuell ? " aktuell" : ""), disabled: !offen,
+          onclick: () => { if (offen) { waehle(m.id); welt?.insBild(m.id); } } },
+          el("span", { class: "k-nr" }, String(m.nr)), el("span", { class: "k-mt" }, m.titel),
+          offen ? sterneEl(erg?.sterne || 0) : el("span", { class: "k-st" }, "🔒"));
+      })),
+      frei.length || zu.length ? el("h3", {}, "Freischaltungen in diesem Akt") : null,
+      frei.length || zu.length ? el("div", { class: "k-chips" }, frei.map((x) => chip(x, true)), zu.map((x) => chip(x, false))) : null,
+      v.neu?.length ? el("h3", {}, "Neu in diesem Akt") : null,
+      v.neu?.length ? el("div", { class: "k-vorschau" }, v.neu.map((n) => el("div", { class: "k-vk" },
+        n.bild ? vorschauBild(n.bild, n.icon) : el("div", { class: "k-vk-bild k-vk-icon" }, n.icon),
+        el("div", {}, el("b", {}, n.name), el("span", {}, n.text))))) : null,
+      naechster ? el("h3", {}, "Nächster Akt: " + naechster.name) : null,
+      naechster ? bedingungen(naechster) : null,
+      el("div", { class: "k-knoepfe" }, imAkt
+        ? el("button", { type: "button", class: "k-knopf", onclick: () => { waehle(stand.aktuell); welt?.insBild(stand.aktuell); } }, "▶ Zur aktuellen Mission " + ms.find((m) => m.id === stand.aktuell).nr)
+        : el("button", { type: "button", class: "k-knopf sek", onclick: () => { zeichneDetails(); welt?.insBild(gewaehlt); } }, "‹ Zurück zu Mission " + mg.nr)),
       fuss,
     ].filter(Boolean));
     details.classList.remove("zu"); details._auf = performance.now(); zeigeFenster();
@@ -163,7 +215,7 @@ export function zeigeKampagne(opts) {
   const knopf = (t, titel, fn) => el("button", { type: "button", class: "k-wk", title: titel, "aria-label": titel, onclick: fn }, t);
   const weltKnoepfe = el("div", { class: "k-weltknoepfe" },
     knopf("+", "Näher", () => welt?.zoom(1.5)), knopf("−", "Weiter weg", () => welt?.zoom(1 / 1.5)),
-    knopf("🌍", "Ganze Welt – alle Akte", () => welt?.ganzeWelt()), knopf("📍", "Zur gewählten Mission", () => { zeichneDetails(); zeigeFenster(); welt?.zoomZu(gewaehlt); }));
+    knopf("🌍", "Ganze Welt – alle Akte", () => { verbergeFenster(); requestAnimationFrame(() => welt?.ganzeWelt()); }), knopf("📍", "Zur gewählten Mission", () => { zeichneDetails(); zeigeFenster(); welt?.zoomZu(gewaehlt); }));
   fuss = el("div", { class: "k-fuss" },
     el("button", { type: "button", class: "k-link", onclick: () => opts.onFrei() }, "🗺 Freies Spiel (Espenhain-Tal, alles offen)"),
     el("span", { class: "k-version" }, opts.version ? "v" + opts.version : ""));

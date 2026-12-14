@@ -443,3 +443,12 @@ Bot-Durchspiel (werkzeuge/durchspielen.mjs) für die Balance.
 - Frost-Eroberung: deine Gebäude im eroberten Gebiet **frieren ein** (keine Produktion, Arbeiter gehen heim), tauen beim Zurückerobern auf.
 - Söldner: **begrenzt je Mission** (ca. 4–6), für Silber sofort, ohne Siedler; nach der Mission weg wie alle Truppen.
 - Berserker: über die **Kriegerhalle Stufe 3**.
+
+### Kampagne als Weltkarte (14.12.2026, Sebastian)
+- Kampagnenseite = große Weltkarte mit **5 Akten** (1 Espenhain, 2 Hrafnkels Rache, 3 Die Grauklamm, 4 Der Ewige Winter,
+  5 Muspels Herz); künftige Akte im Nebel mit Name, Tipp aufs Schloss = Vorschau („Das erwartet dich“), offene Akte =
+  Überblick (Missionen, Sterne, Freischaltungen, Bedingung für den nächsten Akt). Daten: `kampagne.json` → `welt`.
+- **Sterne-Bedingung:** Die erste Mission eines Akts öffnet sich, wenn der Akt davor geschafft ist UND genug Sterne
+  (Summe der besten Wertungen aller Missionen) gesammelt sind: Akt 2 = 8 ★ (von 15), Akt 3 = 20 ★ (von 36).
+  Akt 4/5: noch offen, bis ihre Missionen feststehen (Vorschlag von Claude, Werte änderbar in `welt.akte[].sterne_noetig`).
+- Akte 3–5 haben noch keinen Inhalt – ihre Vorschau ist bewusst vage („Noch im Nebel“).
