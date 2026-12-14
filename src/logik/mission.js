@@ -136,6 +136,12 @@ export function zielStatus(karte, z, ziel) {
   }
 }
 
+// Laufender Ruhm je Minute aus eigenen Gebieten mit Ruhm-Bonus (Ahnenfeuer, Hain der Ahnen …) – auch für die Leiste
+export function ruhmProMinute(karte, z) {
+  let n = 0;
+  for (const g of karte.gebiete) if (z.besitz[g.id] === "spieler" && g.bonus?.ruhm) n += g.bonus.ruhm;
+  return n;
+}
 function ruhmDazu(z, n, grund, aus) {
   if (!n) return;
   z.mission.ruhm += n;
@@ -164,9 +170,8 @@ export function missionTakt(karte, z, K, ev, dt) {
     }
   }
   // Hain der Ahnen & Co.: Ruhm je Minute für Gebiete mit bonus.ruhm
-  for (const g of karte.gebiete) if (z.besitz[g.id] === "spieler" && g.bonus?.ruhm) {
-    mz._hain = (mz._hain || 0) + (g.bonus.ruhm / 60) * dt;
-  }
+  const proMin = ruhmProMinute(karte, z);
+  if (proMin) mz._hain = (mz._hain || 0) + (proMin / 60) * dt;
   if (mz._hain >= 1) { const n = Math.floor(mz._hain); mz._hain -= n; ruhmDazu(z, n, "Hain der Ahnen", aus); }
   // Ziele (einmal erfüllt bleibt erfüllt)
   (m?.ziele || []).forEach((ziel, i) => {

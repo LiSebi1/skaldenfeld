@@ -245,3 +245,16 @@ test("Ziel-Fortschritt für Zähl-Ziele: Bürger (Mission 1) und Ware im Lager (
   gleich(MI.zielFortschritt(b.karte, b.z, MI.missionNach(K, ids[1]).ziele.find((q) => q.art === "lager")).teile, [{ art: "ware", id: "bronze", ist: 3, soll: 10 }]);
   gleich(MI.zielFortschritt(b.karte, b.z, { art: "besitzen", gebiet: "kupferhang" }).teile, []);
 });
+
+test("Ruhm je Minute aus eigenen Ruhm-Gebieten (Leiste): ohne 0, mit Ahnenfeuer +1/min – und die Mission zahlt ihn wirklich", () => {
+  const ids = MI.alleMissionen(K).map((m) => m.id), m5 = ids.find((id) => MI.missionNach(K, id).nr === 5);
+  const { karte, z } = missionStart(m5);
+  const g = karte.gebiete.find((q) => q.bonus?.ruhm);
+  wahr(!!g, "Mission 5 hat ein Ruhm-Gebiet");
+  gleich(MI.ruhmProMinute(karte, z), 0, "ohne Ruhm-Gebiet");
+  z.besitz[g.id] = "spieler";
+  gleich(MI.ruhmProMinute(karte, z), g.bonus.ruhm, g.name);
+  const r0 = z.mission.ruhm;
+  for (let i = 0; i < 600; i++) MI.missionTakt(karte, z, K, [], 0.1);   // 60 s
+  gleich(z.mission.ruhm - r0, g.bonus.ruhm, "in einer Minute");
+});

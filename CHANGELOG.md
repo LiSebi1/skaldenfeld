@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.55 — 14.12.2026
+Ruhm in der Rohstoffleiste – mit laufendem Zuwachs aus deinen Ruhm-Gebieten.
+
+### Hinzugefügt
+- Rohstoffleiste (in Missionen): Kästchen „⭐ 106“ rechts neben den Bürgern, golden; darunter der laufende Zuwachs aus eigenen Ruhm-Gebieten (z. B. Ahnenfeuer „+1/min“), sonst „±0/min“. Der Tooltip erklärt, woher der Ruhm kommt. Am Handy kompakt („106 +1“); das Kästchen zählt für die Kompakt-Schwelle mit.
+- Ruhm je Minute wird an einer Stelle berechnet (mission.js ruhmProMinute) – Leiste und Mission nutzen dieselbe Zahl.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 276 Tests grün (`node tests/lauf.js`), davon 1 neuer (Mission 5: ohne Ruhm-Gebiet 0, mit Ahnenfeuer +1/min, die Mission zahlt in 60 s genau +1). Gegenprobe: rot. Der bisherige Test „Hain der Ahnen bringt Ruhm je Minute“ bleibt grün.
+- Browser (Playwright), Mission 5 ohne und mit Ahnenfeuer: Desktop, iPad quer, iPhone 13 (kompakt) – „⭐ 0 ±0/min“ bzw. „⭐ 106 +1/min“, im Bild; Stern zunächst weiß – golden gefärbt; keine Seitenfehler.
+- Ohne Hilfs-Agenten umgesetzt.
+
 ## 0.7.54 — 14.12.2026
 Fortschritt der Missionsziele als Balken – beim Siegel: Ruhm, Eisen und Stein.
 

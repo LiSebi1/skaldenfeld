@@ -267,8 +267,9 @@ async function start() {
     const kaempfer = W.kaempfer(z);
     // Kompakt (Wunsch 13.12.2026): am Handy (schmal, oder quer mit wenig Höhe) ab LEISTE_KOMPAKT_AB Kästchen –
     // kleinere Kästchen im Raster, ohne „/Lagergröße“ und „/min“ (volles Lager bleibt rot, Details im Tooltip)
-    const kompakt = ids.length + 1 >= LEISTE_KOMPAKT_AB && kleinesGeraet.matches;
-    const sig = JSON.stringify([kompakt, ids.map((id) => [Math.floor(z.lager[id] || 0), bil[id] || 0, W.lagerVoll(z, D, id)]), kap, belegt, z.siedler, wohn, !!z.hunger, kaempfer]);
+    const kompakt = ids.length + 1 + (mission ? 1 : 0) >= LEISTE_KOMPAKT_AB && kleinesGeraet.matches;   // + Bürger (+ Ruhm)
+    const ruhmJetzt = mission && z.mission ? [Math.floor(z.mission.ruhm), MI.ruhmProMinute(karte, z)] : null;
+    const sig = JSON.stringify([kompakt, ids.map((id) => [Math.floor(z.lager[id] || 0), bil[id] || 0, W.lagerVoll(z, D, id)]), kap, belegt, z.siedler, wohn, !!z.hunger, kaempfer, ruhmJetzt]);
     if (sig === resSig) return;
     resSig = sig;
     resBox.classList.toggle("kompakt", kompakt);
@@ -298,6 +299,13 @@ async function start() {
       kompakt + "|" + frei + "|" + wohn, () => kompakt ? [frei > 0 ? el("span", { class: "frei" }, frei + " frei") : "🏠" + wohn]   // kompakt: Krieger stehen auf „Armee (n)“
         : [frei > 0 ? el("span", { class: "frei" }, frei + " frei · ") : "", "Plätze " + wohn]);
     roots.push(bc.root);
+    // Ruhm der Mission (Wunsch 14.12.2026): Stand und laufender Zuwachs aus eigenen Ruhm-Gebieten (z. B. Ahnenfeuer +1/min)
+    if (mission && z.mission) {
+      const rp = MI.ruhmProMinute(karte, z), rc = leistenChip("_ruhm", "⭐");
+      setzeChip(rc, "rc ruhm", "Ruhm dieser Mission: " + Math.floor(z.mission.ruhm) + (rp ? " – +" + rp + " je Minute aus deinen Ruhm-Gebieten" : " – Ruhm gibt es für Siege, Eroberungen und Ruhm-Gebiete"),
+        String(Math.floor(z.mission.ruhm)), kompakt + "|" + rp, () => [rp ? el("span", { class: "pos" }, "+" + rp, el("span", { class: "pm" }, "/min")) : el("span", {}, "±0", el("span", { class: "pm" }, "/min"))]);
+      roots.push(rc.root);
+    }
     if (roots.length !== resBox.children.length || roots.some((r, i) => resBox.children[i] !== r)) resBox.replaceChildren(...roots);
   }
   // Ein Kästchen der Ressourcenleiste (einmal gebaut, danach nur aktualisiert)
