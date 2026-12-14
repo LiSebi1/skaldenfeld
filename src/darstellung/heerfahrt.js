@@ -702,8 +702,11 @@ async function start() {
   // bricht so nie zwischen Bild und Name oder mitten im Zusatz um
   const erzName = (id, zusatz) => el("span", { class: "erzname" }, el("span", { class: "eic" }, res(id).icon),
     el("span", { class: "etx" }, res(id).name, zusatz ? el("small", { class: "dim" }, zusatz) : null));
+  // Wer fehlende Zutaten liefert (Hinweis, wenn Schmelze/Köhlerei ruht)
+  const lieferant = (id) => /erz$/.test(id) ? "Eine Mine fördert Erz." : id === "holz" ? "Ein Holzfäller schlägt Holz." : id === "kohle" ? "Eine Köhlerei macht Kohle aus Holz."
+    : id === "eisen" ? "Die Schmelze macht Eisen aus Eisenerz." : "";
   function schmelzeAbschnitte(i, g, p) {
-    const sm = i.schmelze, out = [];
+    const sm = i.schmelze, out = [], meiler = i.typ === "koehlerei", ofen = meiler ? "Meiler" : "Ofen";
     const zeilen = [];
     if (sm.linien && g && p) {   // ab Stufe 2: je Ware ein Ofen mit eigenen Arbeitern (−/+ verschiebt, wie bei der Mine)
       for (const l of sm.linien) {
@@ -715,22 +718,23 @@ async function start() {
             el("button", { type: "button", "aria-label": "Ein Arbeiter mehr auf " + res(l.ware).name, disabled: l.arbeiter >= i.arbeiter, onclick: () => { W.verschiebeWare(zustand, D, g.id, p.nr, l.ware, +1); nachAktion(); } }, "+")),
           l.arbeiter && l.proMin > 0 && (l.art === "laeuft" || l.art === "bereit") ? dyn("b", { class: "kl" }, "+" + eine(l.proMin) + "/min") : el("span", {})));
         if (l.art === "laeuft") zeilen.push(el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round(l.fort * 100) + "%;background:#e0803a" })));
-        else if (l.arbeiter > 0 && l.art === "zutaten") zeilen.push(el("div", { class: "dim kl" }, "Ofen kalt – es fehlt " + (l.fehlt || []).map((id) => res(id).icon + " " + res(id).name).join(" und ") + "."));
+        else if (l.arbeiter > 0 && l.art === "zutaten") zeilen.push(el("div", { class: "dim kl" }, ofen + " kalt – es fehlt " + (l.fehlt || []).map((id) => res(id).icon + " " + res(id).name).join(" und ") + "."));
         else if (l.arbeiter > 0 && l.art === "voll") zeilen.push(el("div", { class: "dim kl" }, "Ruht – kein Platz im Lager."));
       }
-      zeilen.push(el("div", { class: "dim kl" }, sm.manuell ? "Fest eingestellt." : "Automatisch: " + (i.arbeiter >= 3 ? "2 auf Bronze, 1 auf Eisen." : i.arbeiter === 2 ? "1 auf Bronze, 1 auf Eisen." : "Bronze.")));
+      const auto = Object.entries(W.schmelzVerteilung(D, { typ: i.typ, stufe: i.stufe }, i.arbeiter).je).map(([w, k]) => k + " auf " + res(w).name).join(", ");
+      zeilen.push(el("div", { class: "dim kl" }, sm.manuell ? "Fest eingestellt." : "Automatisch: " + (auto || "–") + "."));
       if (sm.manuell) zeilen.push(el("button", { class: "knopf sek", type: "button", onclick: () => { W.warenAutomatisch(zustand, g.id, p.nr); nachAktion(); } }, "↺ Automatisch verteilen"));
-      if (i.arbeiter === 0) zeilen.push(el("div", { class: "warn kl" }, "Ohne Arbeiter ruht die Schmelze."));
+      if (i.arbeiter === 0) zeilen.push(el("div", { class: "warn kl" }, "Ohne Arbeiter ruht " + (meiler ? "die Köhlerei." : "die Schmelze.")));
     } else if (sm.art === "laeuft") {
-      zeilen.push(el("div", { class: "zeile" }, el("span", {}, "Im Ofen: " + res(sm.ware).icon + " " + res(sm.ware).name), dyn("b", {}, Math.floor(sm.fort * 100) + " %")),
+      zeilen.push(el("div", { class: "zeile" }, el("span", {}, "Im " + ofen + ": " + res(sm.ware).icon + " " + res(sm.ware).name), dyn("b", {}, Math.floor(sm.fort * 100) + " %")),
         el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round(sm.fort * 100) + "%;background:#e0803a" })));
-    } else if (sm.art === "bereit") zeilen.push(el("div", { class: "kl" }, "Gleich in den Ofen: " + res(sm.ware).icon + " " + res(sm.ware).name));
-    else if (sm.art === "zutaten") zeilen.push(el("div", { class: "dim kl" }, "Der Ofen ist kalt – es fehlt " + sm.fehlt.map((id) => res(id).icon + " " + res(id).name).join(" und ") + " im Lager."));
-    else if (sm.art === "voll") zeilen.push(el("div", { class: "dim kl" }, "Der Ofen ruht – kein Platz im Lager für " + res(sm.ware).name + "."));
+    } else if (sm.art === "bereit") zeilen.push(el("div", { class: "kl" }, "Gleich in den " + ofen + ": " + res(sm.ware).icon + " " + res(sm.ware).name));
+    else if (sm.art === "zutaten") zeilen.push(el("div", { class: "dim kl" }, "Der " + ofen + " ist kalt – es fehlt " + sm.fehlt.map((id) => res(id).icon + " " + res(id).name).join(" und ") + " im Lager."));
+    else if (sm.art === "voll") zeilen.push(el("div", { class: "dim kl" }, "Der " + ofen + " ruht – kein Platz im Lager für " + res(sm.ware).name + "."));
     if (sm.linien && g && p) { /* Ertrag steht je Ware in der Zeile */ }
     else if (sm.proMin > 0 && (sm.art === "laeuft" || sm.art === "bereit")) zeilen.push(el("div", { class: "zeile" }, el("span", {}, "Ertrag"), dyn("b", {}, "+" + eine(sm.proMin) + " Stück/min")));
-    else if (i.arbeiter === 0) zeilen.push(el("div", { class: "warn kl" }, "Ohne Arbeiter ruht die Schmelze."));
-    out.push(abschnitt("🔥 Schmelzen", ...zeilen));
+    else if (i.arbeiter === 0) zeilen.push(el("div", { class: "warn kl" }, "Ohne Arbeiter ruht " + (meiler ? "die Köhlerei." : "die Schmelze.")));
+    out.push(abschnitt(meiler ? "♨️ Verkohlen" : "🔥 Schmelzen", ...zeilen));
     // Rezepte mit Lagerbestand (erst mit Ausbau: Schloss; in dieser Mission gar nicht möglich: ausgeblendet)
     const kann = new Set(sm.rezepte.map((r) => r.ware));
     const rezeptStufe = (r) => typDef(i.typ).stufen.findIndex((s) => (s.stellt_her || []).includes(r.ware)) + 1;
@@ -917,7 +921,8 @@ async function start() {
     }
     else if (stat && !i.bau && stat.art === "platz") teile.push(el("div", { class: "dim kl" }, "👷 Noch " + stat.frei + (stat.frei === 1 ? " Arbeitsplatz" : " Arbeitsplätze") + " frei."));
     else if (stat && !i.bau && stat.art === "zutaten") {   // Schmelze: Erz fehlt im Lager
-      teile.push(el("div", { class: "warn" }, "⛏️ Es fehlt " + (stat.fehlt || []).map((id) => res(id).name).join(" und ") + " im Lager – die Schmelzer ruhen. Eine Mine fördert Erz."));
+      const hilfe = [...new Set((stat.fehlt || []).map(lieferant).filter(Boolean))].join(" ");
+      teile.push(el("div", { class: "warn" }, (i.typ === "koehlerei" ? "🪵" : "⛏️") + " Es fehlt " + (stat.fehlt || []).map((id) => res(id).name).join(" und ") + " im Lager – die " + (i.typ === "koehlerei" ? "Köhler" : "Schmelzer") + " ruhen." + (hilfe ? " " + hilfe : "")));
     }
     else if (stat && !i.bau) {
       const wn = res(stat.ware).name;

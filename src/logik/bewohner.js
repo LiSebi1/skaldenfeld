@@ -603,6 +603,7 @@ function figurTakt(W, karte, z, D, f, s) {
       });
     case "holzfaeller": return holzfaeller(W, karte, f, ort);
     case "schmelze": return schmelzer(W, karte, z, f, ort);
+    case "koehlerei": return koehler(W, karte, f, ort);
     case "schmiede": {   // nur hämmern, solange ein Ausrüstungs-Auftrag läuft – sonst ruhig an der Schmiede warten
       const [gid, nr] = f.job.key.split("/"), g = z.bebaut[gid]?.[Number(nr)];
       if (g?.schmieden) return amOrt(W, karte, f, ort.tuer, () => warte(f, 4, "arbeiten", ort.p));
@@ -833,6 +834,7 @@ function holzfaeller(W, karte, f, ort) {
 // ab der Platzmitte: Haufen und, wo der Arbeiter dafür steht.
 const SCHMELZE_STELLEN = {
   kupfererz: { stand: [0.31, 1.19] }, zinnerz: { stand: [0.87, 1.12] }, eisenerz: { stand: [-0.12, 0.98] },
+  eisen: { stand: [-0.12, 0.98] }, kohle: { stand: [0.55, 1.28] },   // Stahl (Schmelze Stufe 3): Eisenbarren + Kohle
   ofen: { stand: [0.82, 0.72], blick: [0.05, 0.1] }, barren: { stand: [1.22, 0.42], blick: [0.9, 0.09] },
 };
 function schmelzer(W, karte, z, f, ort) {
@@ -845,13 +847,14 @@ function schmelzer(W, karte, z, f, ort) {
   const v = g && W._D ? schmelzVerteilung(W._D, g, alle.length) : null;
   const plan = v ? Object.entries(v.je).flatMap(([w, k]) => Array(k).fill(w)) : [];
   const ware = plan[nr0] || g?.schmelz?.ware || "bronze";
-  const zutaten = ware === "eisen" ? ["eisenerz"] : ["zinnerz", "kupfererz"];
+  const rz = W._D?.gebaeude?.[g?.typ]?.rezepte?.[ware];   // Zutaten aus dem Rezept (Bronze: Kupfer + Zinn, Eisen: Eisenerz, Stahl: Eisen + Kohle)
+  const zutaten = rz ? Object.keys(rz).filter((id) => SCHMELZE_STELLEN[id]) : ["kupfererz", "zinnerz"];
   const kollegen = plan.length ? alle.filter((q, k) => (plan[k] || ware) === ware) : alle;   // die an derselben Ware arbeiten
   const i = Math.max(0, kollegen.indexOf(f));
   // Bronze mit 2 (oder mehr) Schmelzern: Arbeitsteilung – der eine holt Kupfer (und nimmt den Barren heraus),
   // der andere holt Zinn. Allein macht einer alles nacheinander (Zinn, Kupfer, Barren). Eisen: nur ein Erz.
-  const geteilt = ware !== "eisen" && kollegen.length >= 2;
-  const meine = geteilt ? [i % 2 === 0 ? "kupfererz" : "zinnerz"] : zutaten;
+  const geteilt = zutaten.length >= 2 && kollegen.length >= 2;
+  const meine = geteilt ? [zutaten[i % 2]] : [...zutaten].reverse();   // allein: wie bisher erst Zinn, dann Kupfer
   const nimmtBarren = !geteilt || i % 2 === 0;
   const stelle = (name) => { const s = SCHMELZE_STELLEN[name].stand, p = { x: mx + s[0] + ver[0], y: my + s[1] + ver[1] }; return istEigen(W, karte, p.x, p.y) ? p : ort.tuer; };
   const blick = (name) => { const b = SCHMELZE_STELLEN[name].blick || SCHMELZE_STELLEN[name].stand; schaueZu(f, mx + b[0] * (SCHMELZE_STELLEN[name].blick ? 1 : 0.6), my + b[1] * (SCHMELZE_STELLEN[name].blick ? 1 : 0.6)); };
@@ -882,6 +885,38 @@ function schmelzer(W, karte, z, f, ort) {
     });
   };
   holen(0);
+}
+
+// Köhlerei (Heerfahrt 2): Holz vom Stapel holen und in den Meiler schichten; die Kohle zum Kohlehaufen tragen.
+// Ab 2 Köhlern teilen sie sich die Arbeit (gerade: schichten, ungerade: Kohle tragen); allein macht einer beides.
+const KOEHLER_STELLEN = { holz: [-0.55, 0.55], meiler: [0.1, 0.78], kohle: [0.78, 0.38] };
+function koehler(W, karte, f, ort) {
+  const mx = ort.p.x + 0.5, my = ort.p.y + 0.5;
+  const alle = W.figuren.filter((q) => q.job?.key === f.job.key), i = Math.max(0, alle.indexOf(f));
+  const ver = [[0, 0], [0.18, -0.12], [-0.14, 0.16], [0.12, 0.18]][i % 4];
+  const stelle = (n) => { const s = KOEHLER_STELLEN[n], p = { x: mx + s[0] + ver[0], y: my + s[1] + ver[1] }; return istEigen(W, karte, p.x, p.y) ? p : ort.tuer; };
+  f.werkzeug = null;
+  const kohleWeg = () => {   // am Meiler die Kohle herausholen und zum Haufen bringen
+    geheZu(W, karte, f, stelle("meiler"), () => {
+      schaueZu(f, mx, my); f.zustand = "tut"; f.pose = "knien"; f.timer = 1.2;
+      f.dann = () => { f.traegt = "kohle"; geheZu(W, karte, f, stelle("kohle"), () => { f.zustand = "tut"; f.pose = "werfen"; f.timer = 0.8; f.dann = () => { f.traegt = null; f.zustand = "frei"; }; }); };
+    });
+  };
+  if (alle.length >= 2 && i % 2 === 1) return kohleWeg();
+  geheZu(W, karte, f, stelle("holz"), () => {
+    f.zustand = "tut"; f.pose = "knien"; f.timer = 0.9;
+    f.dann = () => {
+      f.traegt = "holz";
+      geheZu(W, karte, f, stelle("meiler"), () => {
+        schaueZu(f, mx, my); f.zustand = "tut"; f.pose = "werfen"; f.timer = 0.9;
+        f.dann = () => {
+          f.traegt = null;
+          if (alle.length >= 2) { f.zustand = "frei"; return; }
+          f.zustand = "tut"; f.pose = "arbeiten"; f.timer = 2; f.dann = kohleWeg;   // allein: am Meiler stochern, dann selbst die Kohle wegbringen
+        };
+      });
+    };
+  });
 }
 
 function jaeger(W, karte, f, ort) {

@@ -33,6 +33,8 @@
     "gluterz":   { "name": "Gluterz",   "icon": "🌋" },
     "bronze":    { "name": "Bronze",    "icon": "🟫" },
     "eisen":     { "name": "Eisen",     "icon": "🔩" },
+    "kohle":     { "name": "Kohle",     "icon": "⬛" },
+    "stahl":     { "name": "Stahl",     "icon": "🔷" },
     "silber":    { "name": "Silber",    "icon": "🪙" }
   }
 }

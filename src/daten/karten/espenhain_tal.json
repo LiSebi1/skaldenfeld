@@ -6,7 +6,7 @@
   "breite": 48,
   "hoehe": 36,
   "rand": 2,
-  "freigeschaltet": { "langhaus": 2, "haus": 2, "holzfaeller": 2, "jaeger": 2, "hof": 2, "fischer": 2, "getreidefarm": 2, "steinmetz": 2, "mine": 2, "schmelze": 2, "schmiede": 2, "lager": 2, "kriegerhalle": 2, "wachturm": 2 },
+  "freigeschaltet": { "langhaus": 2, "haus": 2, "holzfaeller": 2, "jaeger": 2, "hof": 2, "fischer": 2, "getreidefarm": 2, "steinmetz": 2, "mine": 2, "schmelze": 3, "schmiede": 3, "koehlerei": 2, "lager": 2, "kriegerhalle": 2, "wachturm": 2 },
   "start": {
     "lager": { "holz": 80, "stein": 0, "nahrung": 60, "silber": 40 },
     "siedler": 4,

@@ -4,6 +4,32 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.60 — 14.12.2026
+Heerfahrt 2, zweite Grundlage: Kohle und Stahl. Die Köhlerei macht aus Holz Kohle, die Schmelze aus Eisen und Kohle Stahl, die Schmiede Stahl-Ausrüstung – die stärkste Stufe.
+
+### Hinzugefügt
+- **Köhlerei** (♨️, Stufe 1–3): Verkohlt Holz im Meiler, 2 Holz → 1 Kohle, 1,5 Stück je Köhler und Minute. Die Köhler holen Holz vom Stapel, schichten es in den Meiler und tragen die Kohle zum Haufen; ab zwei teilen sie sich die Arbeit. Der Meiler glüht, solange er arbeitet.
+- **Schmelze Stufe 3:** 1 Eisen + 1 Kohle → 1 Stahl, dazu weiter Bronze und Eisen. Die Arbeiter lassen sich je Ware mit −/+ verteilen. Die Schmelzer holen Eisenbarren und Kohle und tragen den blauen Stahlbarren heraus.
+- **Schmiede Stufe 3:** Stahl-Ausrüstung (20 Stahl + 30 Holz, 80 s) je Truppenart → Stufe 3 mit **+6 Angriff / +3 Rüstung** (Bronze +2/+1, Eisen +4/+2).
+- Neue Rohstoffe **Kohle** und **Stahl** mit eigenen Symbolen. In der Leiste steht „Kohle → Stahl“ beieinander; Holz bleibt als Grundrohstoff an seinem Platz.
+- Fenster passen sich an: Köhlerei mit „♨️ Verkohlen“ und „Im Meiler“; fehlt etwas, sagt der Hinweis, wer es liefert (Holzfäller, Köhlerei, Schmelze, Mine). Die automatische Verteilung der Schmelze nennt alle Waren.
+- **Freies Spiel** schaltet Köhlerei (bis Stufe 2), Schmelze 3 und Schmiede 3 frei, damit du Stahl gleich ausprobieren kannst. Heerfahrt 1 bleibt unverändert – im Feldzug kommt Stahl mit Mission 8 „Kohle und Stahl“.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 293 Tests grün (`node tests/lauf.js`), davon 6 neue (`tests/stahl.test.js`):
+  - Köhlerei: 2 Holz → 1 Kohle je 20 s
+  - Schmelze 3: Stahl je 13⅓ s, ohne Kohle kein Stahl, Stufe 2 macht keinen Stahl
+  - Schmiede 3: Stahl-Ausrüstung in 80 s, +6/+3
+  - Leiste: Holz einzeln, Kohle → Stahl zusammen
+  - keine Mission der Heerfahrt 1 schaltet Stahl frei
+  - Köhler tragen Holz und Kohle, Schmelzer Eisen, Kohle und Stahl
+  - Der Datentest der Erz-Kette ist an die drei Stufen angepasst. Gegenprobe mit der alten Logik: Leisten- und Bewohner-Test rot.
+- Browser (Playwright), freies Spiel mit Köhlerei, Schmelze 3 und Schmiede 3, auf Desktop, iPad quer und iPhone 13: Kohle und Stahl entstehen, die Leiste zeigt beide mit Symbol, die drei Fenster stimmen, Stahl-Ausrüstung setzt die Axtkrieger auf Stufe 3; keine Seitenfehler. Symbole groß und klein verglichen.
+- Grafik (Köhlerei, Symbole, Stahl-Ausrüstung) vom Hilfs-Agenten (Sonnet) aus v0.7.56, jetzt im Spiel eingebunden.
+
 ## 0.7.59 — 14.12.2026
 Sterne zählen: Jeder Akt zeigt seine Sterne, und ein neuer Akt braucht genug Sterne. Offene Akte lassen sich antippen und zeigen einen kompletten Überblick.
 

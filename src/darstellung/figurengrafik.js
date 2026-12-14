@@ -280,7 +280,7 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
 
   // --- Last auf dem Rücken (hinter dem Körper)
   const traegt = o.traegt;
-  const inHaenden = traegt === "kupfererz" || traegt === "zinnerz" || traegt === "eisenerz" || traegt === "bronze" || traegt === "eisen";
+  const inHaenden = traegt === "kupfererz" || traegt === "zinnerz" || traegt === "eisenerz" || traegt === "bronze" || traegt === "eisen" || traegt === "stahl" || traegt === "kohle";
   const rucken = traegt && traegt !== "holz" && traegt !== "fisch" && traegt !== "milch" && !inHaenden;
   if (rucken) {
     if (traegt === "stein") { c.fillStyle = "#8f8b82"; c.strokeStyle = KONTUR; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-5, -4.6); c.lineTo(-4.4, -8.6); c.lineTo(-1.6, -9.1); c.lineTo(-1, -4.6); c.closePath(); c.fill(); c.stroke(); }
@@ -425,10 +425,15 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
   if (inHaenden) {   // Erzbrocken bzw. Barren zwischen den Händen
     const mx = (hx1 + hx2) / 2 + 0.4, my = (hy1 + hy2) / 2 - 0.4;
     c.strokeStyle = KONTUR; c.lineWidth = 0.45;
-    if (traegt === "bronze" || traegt === "eisen") {
-      c.fillStyle = traegt === "bronze" ? "#c98a42" : "#8a929c";
+    if (traegt === "bronze" || traegt === "eisen" || traegt === "stahl") {
+      c.fillStyle = traegt === "bronze" ? "#c98a42" : traegt === "stahl" ? "#5d7388" : "#8a929c";
       c.beginPath(); c.moveTo(mx - 1.8, my); c.lineTo(mx - 1.2, my - 1.1); c.lineTo(mx + 1.8, my - 1.1); c.lineTo(mx + 1.2, my); c.closePath(); c.fill(); c.stroke();
-      c.fillStyle = traegt === "bronze" ? "#e2ac62" : "#b4bcc6"; c.fillRect(mx - 1.1, my - 1.0, 2.6, 0.35);
+      c.fillStyle = traegt === "bronze" ? "#e2ac62" : traegt === "stahl" ? "#c6dcef" : "#b4bcc6"; c.fillRect(mx - 1.1, my - 1.0, 2.6, 0.35);
+    } else if (traegt === "kohle") {   // Korb mit schwarzer Kohle
+      c.fillStyle = "#7a5634"; c.beginPath(); c.ellipse(mx, my - 0.2, 1.9, 1.1, 0, 0, Math.PI); c.fill(); c.stroke();
+      c.fillStyle = "#26252a";
+      for (const [ox, oy] of [[-0.8, -0.5], [0.3, -0.7], [0.9, -0.3], [-0.1, -0.2]]) { c.beginPath(); c.arc(mx + ox, my + oy, 0.55, 0, 7); c.fill(); }
+      c.fillStyle = "rgba(255,255,255,0.35)"; c.fillRect(mx + 0.1, my - 1.0, 0.4, 0.2);
     } else {
       c.fillStyle = "#6f6a64"; c.beginPath(); c.ellipse(mx, my - 0.4, 1.6, 1.2, 0.2, 0, 7); c.fill(); c.stroke();
       c.fillStyle = traegt === "kupfererz" ? "#d98a4e" : traegt === "zinnerz" ? "#e6eef2" : "#9a5a44";

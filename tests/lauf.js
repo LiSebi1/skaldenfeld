@@ -16,6 +16,7 @@ await import("./mission.test.js");
 await import("./flucht.test.js");
 await import("./frosterobern.test.js");
 await import("./weltkarte.test.js");
+await import("./stahl.test.js");
 await import("./konto.test.js");
 await import("./ton.test.js");
 await import("./erzaehler.test.js");

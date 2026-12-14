@@ -30,15 +30,19 @@ const g1 = (z) => z.bebaut.espenwald[1];
 
 console.log("Erz-Kette (Mine → Schmelze → Schmiede → Ausrüstung):");
 
-test("Daten: Schmelze/Schmiede je 2 Stufen, Bronze/Eisen als Waren, Espenhain schaltet die Kette frei", () => {
-  gleich(D.gebaeude.schmelze.stufen.map((s) => s.stellt_her), [["bronze"], ["bronze", "eisen"]]);
-  gleich(D.gebaeude.schmelze.rezepte, { bronze: { kupfererz: 1, zinnerz: 1 }, eisen: { eisenerz: 1 } });
-  gleich(D.gebaeude.schmiede.stufen.map((s) => s.schmiedet), [[1], [1, 2]]);
+test("Daten: Schmelze/Schmiede je 3 Stufen (Bronze, Eisen, Stahl), Köhlerei, Espenhain (freies Spiel) schaltet die Kette frei", () => {
+  gleich(D.gebaeude.schmelze.stufen.map((s) => s.stellt_her), [["bronze"], ["bronze", "eisen"], ["bronze", "eisen", "stahl"]]);
+  gleich(D.gebaeude.schmelze.rezepte, { bronze: { kupfererz: 1, zinnerz: 1 }, eisen: { eisenerz: 1 }, stahl: { eisen: 1, kohle: 1 } });
+  gleich(D.gebaeude.schmiede.stufen.map((s) => s.schmiedet), [[1], [1, 2], [1, 2, 3]]);
+  gleich(D.gebaeude.schmiede.auftraege["3"], { name: "Stahl-Ausrüstung", kosten: { stahl: 20, holz: 30 }, dauer: 80 });
+  gleich(D.gebaeude.koehlerei.rezepte, { kohle: { holz: 2 } });
+  wahr(T.ressourcen.kohle && T.ressourcen.stahl, "Namen/Icons für Kohle und Stahl");
+  gleich(E.ausruestung.stufen["3"].angriff, 6); gleich(E.ausruestung.stufen["3"].ruestung, 3);
   gleich(D.gebaeude.schmiede.auftraege["1"], { name: "Bronze-Ausrüstung", kosten: { bronze: 20, holz: 30 }, dauer: 40 });
   gleich(D.gebaeude.schmiede.auftraege["2"], { name: "Eisen-Ausrüstung", kosten: { eisen: 20, holz: 30 }, dauer: 60 });
   wahr(T.ressourcen.bronze && T.ressourcen.eisen, "Namen/Icons für Bronze und Eisen");
   wahr(!D.regeln.ohne_lagergrenze.includes("bronze") && !D.regeln.ohne_lagergrenze.includes("eisen"), "Lagergrenze wie Holz/Stein");
-  gleich([M.freigeschaltet.mine, M.freigeschaltet.schmelze, M.freigeschaltet.schmiede], [2, 2, 2]);
+  gleich([M.freigeschaltet.mine, M.freigeschaltet.schmelze, M.freigeschaltet.schmiede, M.freigeschaltet.koehlerei], [2, 3, 3, 2]);
   gleich(E.ausruestung.stufen["1"].angriff, 2); gleich(E.ausruestung.stufen["1"].ruestung, 1);
   gleich(E.ausruestung.stufen["2"].angriff, 4); gleich(E.ausruestung.stufen["2"].ruestung, 2);
 });

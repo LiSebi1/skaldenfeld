@@ -17,6 +17,7 @@
   "ausruestung": { "_hinweis": "Ausrüstung aus der Schmiede (Erz-Kette, Etappe 5): gilt für ALLE Spieler-Einheiten der Typen in „fuer“ (auch später ausgebildete). Stufe = z.armee.ausruestung; die Werte kommen zu angriff/ruestung dazu.",
                    "fuer": ["jarl", "krieger", "bogenschuetze"],
                    "stufen": { "1": { "name": "Bronze", "angriff": 2, "ruestung": 1 },
-                               "2": { "name": "Eisen",  "angriff": 4, "ruestung": 2 } } },
+                               "2": { "name": "Eisen",  "angriff": 4, "ruestung": 2 },
+                               "3": { "name": "Stahl",  "angriff": 6, "ruestung": 3 } } },
   "regeln": { "heilen_eigen_s": 3, "heilen_wache_s": 2, "kampfpause_s": 4, "leine": 5, "aufgebot_ruhe_s": 5, "erobern_s": 30 }
 }
