@@ -4,6 +4,57 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.71 — 15.12.2026
+**Die Eisküste:** neue Karte mit Mission 9 „Silber für Speere“ und Mission 10 „Der Eisriese“ – samt neuem Endgegner.
+
+### Hinzugefügt
+- **Karte Eisküste** (60×44, 14 Gebiete, drei Fjorde):
+  - Start im Kiefernhang
+  - Silberhafen (Handel und Söldner)
+  - Rabenwacht (Vorposten des Rabenclans)
+  - Riesengrab (Lager des Eisriesen)
+  - Frost-Nest im Eisfjord
+  - Erzklippe, Kaltwald, Weiden und Küsten
+- **Mission 9 „Silber für Speere“:**
+  - Die Schiffe legen im Silberhafen an.
+  - Ziele: Handelsposten bauen und auf Stufe 2 ausbauen, 3 Söldner anheuern, die Rabenwacht erobern
+  - Neu: Söldner (Handelsposten Stufe 2) und Speerträger
+  - Sterne: ★★ ab 100, ★★★ ab 200 Ruhm
+- **Mission 10 „Der Eisriese“:**
+  - Der Pakt hat einen Riesen aus Eis geweckt.
+  - Ziele: den Eisriesen im Riesengrab besiegen, das Frost-Nest im Eisfjord zerstören
+  - Start mit der Siedlung aus Mission 9 (Kriegerhalle 2, Handelsposten 2, Hof, Häuser); die Rabenwacht gehört dir.
+  - Sterne: ★★ ab 90, ★★★ ab 160 Ruhm
+- **Neuer Endgegner Eisriese:** 700 LP, Angriff 30, Rüstung 6, eine große Bestie, gegen die Speerträger 2,5-fach treffen (11,5 statt 2 Schaden wie ein Axtkrieger ohne Ausrüstung). +40 Ruhm. Grafik vom Hilfs-Agenten (Sonnet): blaugrauer Riese mit Eiskeule, Kristallzacken und Eiszapfenbart, alle Posen, von mir angesehen.
+- Neue Zielart „Söldner angeheuert“.
+- Film und **Erzählerstimme** für beide Missionen, Stationen 9 und 10 auf der Weltkarte.
+
+### Bugs
+- Keine gemeldet. Selbst gefunden und behoben:
+  - Auf der ersten Fassung der Eisküste waren drei Bauplätze nicht zu Fuß erreichbar.
+  - Der Erzklippe fehlten sichtbare Kupfer- und Zinnbrocken.
+  - Beides behoben durch eine andere Saat und eine größere Erzklippe.
+
+### Getestet
+- Alle 342 Tests grün (`node tests/lauf.js`), davon neu:
+  - die Kartentests für die Eisküste
+  - Zugangstests für die Missionen 9 und 10
+  - ein Test für Mission 9/10: Söldner-Ziel zählt bis 3/3; Eisriese wacht im Riesengrab; Startsiedlung; kein Rabenclan, weil die Rabenwacht dir gehört
+- **Bot-Durchspiel**, alle 10 Missionen × 3 Stile:
+  - Mission 9: normal und vorsichtig 53:02, schnell 65:53, jeweils 2 ★
+  - Mission 10: normal 35:33 (3 ★), vorsichtig 35:21 (3 ★), schnell 30:24 (2 ★)
+  - Missionen 1–8 gewonnen wie zuvor (Mission 4 „schnell“ wie schon immer im Zeitlimit).
+  - Der Bot bildet gegen große Bestien Speerträger aus, heuert für Söldner-Ziele an, baut Ziel-Gebäude auf die verlangte Stufe aus und spart erst, wenn Holz hereinkommt.
+- Browser (Playwright) auf Desktop und iPhone 13:
+  - Weltkarte → „Silber für Speere, Mission 4 von 7“ und „Der Eisriese, Mission 5 von 7“
+  - Film, Eisküste, Ziele
+  - Eisriese im Riesengrab im Bild
+  - keine Seitenfehler
+- **Erzählerstimme:** 3 von 21 Sätzen bestanden die Whisper-Gegenprobe nur mit 67–75 %. Bitte probehören:
+  - „Hrafnkels Späher sind zur Eisküste geflohen.“
+  - „Dann brich das Frost-Nest im Eisfjord.“
+  - „Der Eisriese ist gefallen.“
+
 ## 0.7.70 — 15.12.2026
 **Mission 8 „Kohle und Stahl“:** Köhlerei, Schmelze Stufe 3 und Stahl-Ausrüstung – der Nebelfjord ist damit durchgespielt.
 

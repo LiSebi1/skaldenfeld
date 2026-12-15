@@ -1,6 +1,6 @@
 {
   "name": "skaldenfeld",
-  "version": "0.7.70",
+  "version": "0.7.71",
   "description": "Skaldenfeld – nordisches Aufbau- und Eroberungsspiel (Web, JSON-getrieben).",
   "type": "module",
   "private": true,

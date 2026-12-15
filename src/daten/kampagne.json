@@ -44,7 +44,8 @@
       "gegner_krieger": 2,
       "hoehlenwicht": 5,
       "fjordbestie": 10,
-      "gegner_jarl": 25
+      "gegner_jarl": 25,
+      "eisriese": 40
     }
   },
   "heerfahrten": [
@@ -737,6 +738,240 @@
               "text": "Deine Siedlung aus den letzten Kämpfen steht. Baue eine Köhlerei, bring die Schmelze zur höchsten Glut und rüste deine Krieger mit Stahl. Doch Hrafnkel schaut nicht länger nur zu."
             }
           ]
+        },
+        {
+          "id": "m9_silber",
+          "nr": 9,
+          "titel": "Silber für Speere",
+          "karte": "eiskueste",
+          "aendern": {
+            "start": {
+              "lager": {
+                "holz": 100,
+                "stein": 60,
+                "nahrung": 100,
+                "silber": 120
+              },
+              "siedler": 6
+            },
+            "ki": {
+              "raben": {
+                "erster_angriff_s": 900,
+                "erweitern_ab_s": 600
+              },
+              "frost": {
+                "erste_s": 600,
+                "abstand_s": 420,
+                "besetzen": true,
+                "besetzen_erste_s": 720,
+                "besetzen_abstand_s": 480,
+                "besetzen_trupp": 4
+              }
+            },
+            "besitz": {
+              "silberhafen": "spieler"
+            }
+          },
+          "neu": {
+            "handelsposten": 2,
+            "speertraeger": 1
+          },
+          "ziele": [
+            {
+              "art": "gebaeude",
+              "typ": "handelsposten",
+              "stufe": 2,
+              "text": "Baue einen Handelsposten und bau ihn auf Stufe 2 aus"
+            },
+            {
+              "art": "soeldner",
+              "anzahl": 3,
+              "text": "Heuere 3 Söldner an"
+            },
+            {
+              "art": "besitzen",
+              "gebiet": "rabenwacht",
+              "text": "Erobere die Rabenwacht"
+            }
+          ],
+          "sterne_ruhm": [
+            100,
+            200
+          ],
+          "belohnung": {
+            "handelsposten": 2,
+            "speertraeger": 1
+          },
+          "story": {
+            "vorher": [
+              "Hrafnkels Späher sind zur Eisküste geflohen. Hier ist der Boden hart, der Wind schneidend – und das Silber locker.",
+              "Im Silberhafen verkaufen Söldner ihre Äxte an den, der am besten zahlt. Und die Speermacher der Küste kennen ein Mittel gegen große Bestien.",
+              "Deine Schiffe legen im Silberhafen an. Baue einen Handelsposten, heuere Söldner an und nimm Hrafnkel die Rabenwacht."
+            ],
+            "nachher": [
+              "Die Rabenwacht brennt. Unter den Gefangenen ist ein Späher, der redet – über das Riesengrab im Westen.",
+              "Dort, sagt er, schläft ein Riese aus Eis. Der Pakt hat ihn geweckt. Ohne Speere kommt niemand an ihm vorbei."
+            ]
+          },
+          "film": [
+            {
+              "motiv": "fjord",
+              "text": "Hrafnkels Späher sind zur Eisküste geflohen. Hier ist der Boden hart, der Wind schneidend – und das Silber locker."
+            },
+            {
+              "motiv": "hafen",
+              "text": "Im Silberhafen verkaufen Söldner ihre Äxte an den, der am besten zahlt. Und die Speermacher der Küste kennen ein Mittel gegen große Bestien."
+            },
+            {
+              "motiv": "raben",
+              "text": "Deine Schiffe legen im Silberhafen an. Baue einen Handelsposten, heuere Söldner an und nimm Hrafnkel die Rabenwacht."
+            }
+          ]
+        },
+        {
+          "id": "m10_eisriese",
+          "nr": 10,
+          "titel": "Der Eisriese",
+          "karte": "eiskueste",
+          "aendern": {
+            "besitz": {
+              "silberhafen": "spieler",
+              "birkenweide": "spieler",
+              "rabenwacht": "spieler"
+            },
+            "start": {
+              "lager": {
+                "holz": 120,
+                "stein": 80,
+                "nahrung": 120,
+                "silber": 120
+              },
+              "siedler": 14,
+              "gebaeude": [
+                {
+                  "gebiet": "kiefernhang",
+                  "platz": 0,
+                  "typ": "langhaus",
+                  "stufe": 2,
+                  "arbeiter": 0
+                },
+                {
+                  "gebiet": "kiefernhang",
+                  "platz": 1,
+                  "typ": "holzfaeller",
+                  "stufe": 1,
+                  "arbeiter": 2
+                },
+                {
+                  "gebiet": "kiefernhang",
+                  "platz": 2,
+                  "typ": "holzfaeller",
+                  "stufe": 1,
+                  "arbeiter": 2
+                },
+                {
+                  "gebiet": "kiefernhang",
+                  "platz": 3,
+                  "typ": "steinmetz",
+                  "stufe": 1,
+                  "arbeiter": 2
+                },
+                {
+                  "gebiet": "kiefernhang",
+                  "platz": 4,
+                  "typ": "kriegerhalle",
+                  "stufe": 2,
+                  "arbeiter": 0
+                },
+                {
+                  "gebiet": "silberhafen",
+                  "platz": 0,
+                  "typ": "handelsposten",
+                  "stufe": 2,
+                  "arbeiter": 1
+                },
+                {
+                  "gebiet": "birkenweide",
+                  "platz": 0,
+                  "typ": "hof",
+                  "stufe": 1,
+                  "arbeiter": 2
+                },
+                {
+                  "gebiet": "birkenweide",
+                  "platz": 1,
+                  "typ": "haus",
+                  "stufe": 1,
+                  "arbeiter": 0
+                },
+                {
+                  "gebiet": "birkenweide",
+                  "platz": 2,
+                  "typ": "haus",
+                  "stufe": 1,
+                  "arbeiter": 0
+                }
+              ]
+            },
+            "ki": {
+              "raben": {
+                "erster_angriff_s": 999999
+              },
+              "frost": {
+                "erste_s": 420,
+                "abstand_s": 360,
+                "besetzen": true,
+                "besetzen_erste_s": 480,
+                "besetzen_abstand_s": 420,
+                "besetzen_trupp": 5
+              }
+            }
+          },
+          "neu": {},
+          "ziele": [
+            {
+              "art": "besiegen",
+              "typ": "eisriese",
+              "anzahl": 1,
+              "text": "Besiege den Eisriesen im Riesengrab"
+            },
+            {
+              "art": "besitzen",
+              "gebiet": "eisfjord",
+              "text": "Zerstöre das Frost-Nest im Eisfjord"
+            }
+          ],
+          "sterne_ruhm": [
+            90,
+            160
+          ],
+          "belohnung": {},
+          "story": {
+            "vorher": [
+              "Im Westen der Eisküste bebt der Boden. Der Eisriese ist erwacht – geweckt von Hrafnkels Pakt mit dem Frost.",
+              "Äxte splittern an seinem Eis. Nur lange Speere halten ihn auf Abstand und treffen, wo er verwundbar ist.",
+              "Bilde Speerträger aus, zieh durch den Kaltwald zum Riesengrab und besiege den Eisriesen. Dann brich das Frost-Nest im Eisfjord."
+            ],
+            "nachher": [
+              "Der Eisriese ist gefallen. Sein Eis zerspringt wie Glas, und der Wind trägt den Frost vom Westen fort.",
+              "Hrafnkel hat seine stärkste Waffe verloren. Er zieht sich in seine Festung zurück – den Schwarzen Horst."
+            ]
+          },
+          "film": [
+            {
+              "motiv": "frostherz",
+              "text": "Im Westen der Eisküste bebt der Boden. Der Eisriese ist erwacht – geweckt von Hrafnkels Pakt mit dem Frost."
+            },
+            {
+              "motiv": "esse",
+              "text": "Äxte splittern an seinem Eis. Nur lange Speere halten ihn auf Abstand und treffen, wo er verwundbar ist."
+            },
+            {
+              "motiv": "karte",
+              "fokus": "lage",
+              "text": "Bilde Speerträger aus, zieh durch den Kaltwald zum Riesengrab und besiege den Eisriesen. Dann brich das Frost-Nest im Eisfjord."
+            }
+          ]
         }
       ]
     }
@@ -1011,6 +1246,16 @@
         "x": 134,
         "y": 74,
         "gepraege": "fels"
+      },
+      "m9_silber": {
+        "x": 118,
+        "y": 72,
+        "gepraege": "fjord"
+      },
+      "m10_eisriese": {
+        "x": 126,
+        "y": 64,
+        "gepraege": "schnee"
       }
     }
   }

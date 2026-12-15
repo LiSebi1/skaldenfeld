@@ -111,8 +111,9 @@ const MONSTER = {
   frostkriecher: { ring: [5.6, 2.1] },
   hoehlenwicht: { ring: [5.4, 2.0] },
   fjordbestie: { ring: [9.4, 3.2] },
+  eisriese: { ring: [12.6, 4.2] },
 };
-const HOEHE = { jarl: 18, krieger: 15, speertraeger: 15, berserker: 16, bogenschuetze: 14, landwehr: 14, landwehr_bogen: 14, gegner_jarl: 18, gegner_krieger: 15, frostkriecher: 9, hoehlenwicht: 13, fjordbestie: 14 };
+const HOEHE = { jarl: 18, krieger: 15, speertraeger: 15, berserker: 16, bogenschuetze: 14, landwehr: 14, landwehr_bogen: 14, gegner_jarl: 18, gegner_krieger: 15, frostkriecher: 9, hoehlenwicht: 13, fjordbestie: 14, eisriese: 22 };
 
 export function einheitHoehe(typ) { return HOEHE[typ] || HOEHE.krieger; }
 
@@ -591,6 +592,114 @@ function fjordbestie(c, pose, t) {
   if (!ang && Math.sin(t / 600) > 0.6) { c.globalAlpha *= 0.5; punkt(c, hx + 6.6, hy - 1.2, 1.2, "#e8f4ff"); punkt(c, hx + 8.0, hy - 2.0, 0.8, "#e8f4ff"); c.globalAlpha /= 0.5; }
 }
 
+// ------------------------------------------------------------------ Eisriese (Boss des Frost-Pakts)
+function eisriese(c, pose, t) {
+  c.lineCap = "round"; c.lineJoin = "round";
+  const KORP = "#6f8296", HELL = "#9db4c8", DUNKEL = "#3a4858", FELS = "#586676", KRIST = "#cdeeff", KRIST2 = "#8fd0ee", BART = "#f2fbff", AUGE = "#bff2ff";
+  const tot = pose === "tot";
+  const glitz = (x, y, ph) => { const s = Math.sin(t / 350 + ph); if (s > 0.8) { c.strokeStyle = "rgba(255,255,255," + ((s - 0.8) * 4) + ")"; c.lineWidth = 0.5; c.beginPath(); c.moveTo(x - 1, y); c.lineTo(x + 1, y); c.moveTo(x, y - 1); c.lineTo(x, y + 1); c.stroke(); } };
+  if (tot) {
+    c.globalAlpha = 0.78;
+    // zerbrochener Brocken: zusammengesunken
+    poly(c, [[-10, -0.4], [-9, -4.6], [-5, -7.4], [0, -6.0], [5, -8.0], [9, -4.4], [10.6, -0.4]], KORP, 0.8);
+    poly(c, [[-6, -0.6], [-3, -4.4], [2, -3.6], [6, -0.6]], FELS, 0.5);
+    poly(c, [[-7, -6.6], [-6, -10.0], [-4.6, -6.4]], KRIST, 0.5);
+    poly(c, [[-1, -6.4], [0.6, -11.2], [2.0, -6.2]], KRIST2, 0.5);
+    poly(c, [[4.6, -7.4], [6.4, -10.4], [7.4, -6.6]], KRIST, 0.5);
+    // Kopf seitlich am Boden
+    oval(c, 11.0, -2.4, 3.4, 2.6, KORP, 0.15, 0.8);
+    for (let i = 0; i < 4; i++) poly(c, [[9.6 + i * 1.0, -0.6], [10.0 + i * 1.0, 1.8 - (i % 2) * 0.6], [10.5 + i * 1.0, -0.6]], BART, 0.35);
+    c.strokeStyle = fc("#dfe8f0"); c.lineWidth = 0.5; c.beginPath(); c.moveTo(11.6, -3.6); c.lineTo(12.8, -2.6); c.moveTo(12.8, -3.6); c.lineTo(11.6, -2.6); c.stroke();
+    // Keule liegt daneben, Splitter
+    oval(c, -13.0, -1.8, 3.2, 2.2, "#a8cce2", -0.2, 0.7);
+    poly(c, [[-16, -0.4], [-15, -3.4], [-14, -0.4]], KRIST, 0.4);
+    poly(c, [[3, -0.5], [4.2, -2.4], [5.2, -0.5]], KRIST, 0.4);
+    poly(c, [[-12, -0.4], [-11.2, -1.8], [-10.4, -0.4]], KRIST2, 0.4);
+    return;
+  }
+  const w = t / 280, s = Math.sin(w);
+  let bob = Math.sin(t / 900) * 0.25, f0 = 0, f1 = 0, l0 = 0, l1 = 0, lunge = 0, a = 0.5, ph = 0, arm2 = 0, lehn = 0;
+  if (pose === "gehen") { f0 = s * 2.6; f1 = -s * 2.6; l0 = Math.max(0, Math.cos(w)) * 1.6; l1 = Math.max(0, -Math.cos(w)) * 1.6; bob = -Math.abs(Math.sin(w)) * 0.9 + 0.3; arm2 = s; a = 0.9 + s * 0.12; lehn = 0.04; }
+  else if (pose === "angriff") {
+    ph = (t % 1100) / 1100;
+    a = ph < 0.5 ? -1.3 - (ph / 0.5) * 1.2 : ph < 0.65 ? -2.5 + ((ph - 0.5) / 0.15) * 3.4 : 0.9 - ((ph - 0.65) / 0.35) * 2.2;
+    lunge = ph < 0.5 ? -(ph / 0.5) * 0.8 : ph < 0.75 ? -0.8 + Math.min(1, (ph - 0.5) / 0.15) * 3.2 : 2.4 * (1 - (ph - 0.75) / 0.25);
+    lehn = ph < 0.5 ? -0.07 * (ph / 0.5) : ph < 0.75 ? 0.1 : 0;
+    bob = ph > 0.62 && ph < 0.72 ? 0.6 : 0;
+  }
+  c.translate(lunge, 0);
+  // Beine: dicke Stümpfe
+  const bein = (x, fx, l, col) => {
+    poly(c, [[x - 2.2 + fx * 0.4, -8.4], [x + 2.2 + fx * 0.4, -8.4], [x + 2.0 + fx, -1.8 - l], [x - 2.0 + fx, -1.8 - l]], col, 0.8);
+    poly(c, [[x - 2.8 + fx, -1.8 - l], [x + 3.2 + fx, -1.8 - l], [x + 3.6 + fx, -l + 0.1], [x - 2.6 + fx, -l + 0.1]], FELS, 0.8);
+    poly(c, [[x + 0.2 + fx, -l + 0.1], [x + 1.0 + fx, -l - 1.4], [x + 1.8 + fx, -l + 0.1]], KRIST2, 0.35);
+  };
+  bein(-2.6, f1, l1, DUNKEL); bein(3.2, f0, l0, KORP);
+  c.translate(0, bob);
+  c.rotate(lehn);
+  // hinterer Arm (hängt, schwingt)
+  const bx = -4.6, by = -15.0;
+  strich(c, () => { c.moveTo(bx, by); c.lineTo(bx - 2.6 - arm2 * 1.2, by + 4.2); c.lineTo(bx - 2.8 - arm2 * 2.0, by + 8.2); }, DUNKEL, 3.6);
+  oval(c, bx - 2.8 - arm2 * 2.0, by + 8.6, 1.9, 1.7, FELS, 0, 0.7);
+  // Rumpf: breite Brust, schmale Hüfte
+  poly(c, [[-5.6, -8.6], [-7.4, -14.4], [-5.6, -17.0], [4.6, -17.2], [7.4, -14.6], [6.0, -8.6]], KORP, 0.9);
+  poly(c, [[-3.4, -8.4], [-4.4, -13.0], [4.0, -13.4], [4.4, -8.4]], HELL, 0.4);           // heller Bauch
+  c.strokeStyle = fc("#5a6c80"); c.lineWidth = 0.45;
+  c.beginPath(); c.moveTo(-1.6, -16.6); c.lineTo(-0.6, -12.4); c.lineTo(-2.0, -9.4); c.moveTo(2.2, -16.4); c.lineTo(1.4, -13.0); c.stroke();   // Eisrisse
+  poly(c, [[-5.8, -9.0], [6.2, -9.0], [6.4, -7.6], [-5.8, -7.4]], "#4a3a2c", 0.6);      // Gürtel/Fell
+  poly(c, [[-5.4, -7.6], [-4.6, -5.6], [-3.4, -7.4], [-2.0, -5.2], [-0.6, -7.4], [0.8, -5.0], [2.4, -7.4], [3.8, -5.4], [5.6, -7.6]], "#6a5a48", 0.5);
+  // Rücken-Kristalle
+  poly(c, [[-6.6, -14.2], [-9.6, -19.4], [-6.0, -17.2]], KRIST, 0.55);
+  poly(c, [[-5.8, -16.8], [-6.4, -21.6], [-3.6, -17.6]], KRIST2, 0.55);
+  poly(c, [[-3.6, -17.2], [-2.4, -22.4], [-0.6, -17.4]], KRIST, 0.55);
+  // Schultern mit Felsbuckeln + Kristallen
+  oval(c, bx - 0.2, by + 0.2, 3.1, 2.7, FELS, 0, 0.8);
+  poly(c, [[bx - 2.0, by - 1.6], [bx - 3.2, by - 5.4], [bx - 0.4, by - 2.4]], KRIST, 0.5);
+  // Kopf
+  const hx = 1.2, hy = -19.0;
+  oval(c, hx, hy + 0.4, 2.7, 2.7, KORP, 0, 0.8);
+  poly(c, [[hx - 2.5, hy - 0.8], [hx - 1.4, hy - 3.2], [hx + 2.5, hy - 3.0], [hx + 3.0, hy - 0.6]], FELS, 0.6);   // Stirn
+  poly(c, [[hx - 1.6, hy - 2.8], [hx - 2.6, hy - 6.0], [hx - 0.6, hy - 3.0]], KRIST, 0.45);
+  poly(c, [[hx + 0.2, hy - 3.0], [hx + 0.8, hy - 6.8], [hx + 1.8, hy - 3.0]], KRIST2, 0.45);
+  poly(c, [[hx + 2.0, hy - 2.8], [hx + 3.6, hy - 5.4], [hx + 3.2, hy - 2.2]], KRIST, 0.45);
+  // Augen
+  const gl = 0.75 + 0.25 * Math.sin(t / 420);
+  c.globalAlpha *= gl; punkt(c, hx + 2.0, hy - 0.2, 1.1, "rgba(150,230,255,0.5)"); c.globalAlpha /= gl;
+  punkt(c, hx + 2.0, hy - 0.2, 0.62, AUGE); punkt(c, hx + 2.1, hy - 0.2, 0.25, "#ffffff");
+  c.strokeStyle = fc(DUNKEL); c.lineWidth = 0.55; c.beginPath(); c.moveTo(hx + 0.8, hy - 1.4); c.lineTo(hx + 3.2, hy - 0.6); c.stroke();   // finstere Braue
+  poly(c, [[hx + 2.6, hy + 0.6], [hx + 4.0, hy + 1.4], [hx + 2.6, hy + 1.8]], HELL, 0.4);   // Nase
+  // Eiszapfen-Bart
+  poly(c, [[hx - 1.6, hy + 1.8], [hx + 3.0, hy + 2.2], [hx + 2.6, hy + 3.4], [hx - 1.2, hy + 3.4]], BART, 0.5);
+  const zp = [[-1.4, 2.4], [-0.5, 3.4], [0.4, 2.8], [1.3, 3.8], [2.2, 2.9]];
+  for (const [zx, zl] of zp) poly(c, [[hx + zx - 0.55, hy + 3.2], [hx + zx, hy + 3.2 + zl], [hx + zx + 0.55, hy + 3.2]], BART, 0.4);
+  // Atemwölkchen
+  if (pose !== "angriff") { const p = (t % 2200) / 2200; if (p < 0.6) { c.globalAlpha *= 0.55 * (1 - p / 0.6); punkt(c, hx + 4.8 + p * 6, hy + 1.2 - p * 3, 0.8 + p * 1.6, "#eaf6ff"); punkt(c, hx + 6.4 + p * 7, hy + 0.4 - p * 4, 0.6 + p * 1.3, "#eaf6ff"); c.globalAlpha /= 0.55 * (1 - p / 0.6); } }
+  // vorderer Arm + Eiskeule
+  const sx0 = 4.6, sy0 = -15.0;
+  const e1 = pose === "angriff" ? a - 0.35 : 1.2, e2 = pose === "angriff" ? a : 0.9 + (pose === "gehen" ? 0.12 * s : 0);
+  const ex = sx0 + Math.cos(e1) * 4.0, ey = sy0 + Math.sin(e1) * 4.0, hx1 = ex + Math.cos(e2) * 4.0, hy1 = ey + Math.sin(e2) * 4.0;
+  strich(c, () => { c.moveTo(sx0, sy0); c.lineTo(ex, ey); c.lineTo(hx1, hy1); }, KORP, 3.8);
+  strich(c, () => { c.moveTo(ex, ey); c.lineTo(hx1, hy1); }, FELS, 1.4);
+  const ka = pose === "angriff" ? a - 0.1 : pose === "gehen" ? -1.0 + s * 0.12 : -1.2, kl = 9.0;
+  const kx = hx1 + Math.cos(ka) * kl, ky = hy1 + Math.sin(ka) * kl;
+  strich(c, () => { c.moveTo(hx1 - Math.cos(ka) * 2.2, hy1 - Math.sin(ka) * 2.2); c.lineTo(kx, ky); }, "#7a8ea4", 2.0);
+  // Eisbrocken am Ende
+  c.save(); c.translate(kx, ky); c.rotate(ka);
+  poly(c, [[-1.0, -2.8], [3.2, -3.6], [6.6, -1.6], [7.0, 1.6], [3.4, 3.8], [-1.0, 2.6]], "#a8d8f0", 0.8);
+  poly(c, [[0.4, -1.8], [3.4, -2.4], [5.2, -0.6], [2.0, 0.4]], "#e4f8ff", 0.35);
+  poly(c, [[2.6, -3.4], [3.4, -6.4], [4.8, -3.2]], KRIST, 0.45);
+  poly(c, [[5.6, -1.8], [8.8, -1.2], [6.0, 0.4]], KRIST, 0.45);
+  poly(c, [[3.0, 3.6], [4.0, 6.2], [5.0, 3.0]], KRIST2, 0.45);
+  c.restore();
+  poly(c, [[hx1 - 1.3, hy1 - 1.3], [hx1 + 1.3, hy1 - 1.3], [hx1 + 1.5, hy1 + 1.3], [hx1 - 1.3, hy1 + 1.3]], KORP, 0.6);   // Faust
+  glitz(-2, -12.5, 0); glitz(2.5, -15.5, 2.1); glitz(kx + Math.cos(ka) * 3.2, ky + Math.sin(ka) * 3.2 - 1, 4.2);
+  if (pose === "angriff" && ph > 0.5 && ph < 0.72) {
+    const k = 1 - (ph - 0.5) / 0.22;
+    c.strokeStyle = "rgba(225,245,255," + (0.6 * k) + ")"; c.lineWidth = 1.2;
+    c.beginPath(); c.arc(sx0, sy0, 14.0, -2.4, a + 0.1); c.stroke();
+  }
+}
+
 // ------------------------------------------------------------------ Einstieg: eine Einheit
 // o: { typ, pose: stehen|gehen|angriff|tot, blick: links|rechts, t (ms), getroffen 0..1, seite: spieler|gegner,
 //      ausruestung: 0|1|2 (Schmiede: Bronze/Eisen – nur für deine Krieger, Bogenschützen und den Jarl) }
@@ -622,6 +731,7 @@ export function zeichneEinheit(ctx, sx, sy, o = {}) {
     if (typ === "frostkriecher") frostkriecher(c, pose, t);
     else if (typ === "hoehlenwicht") hoehlenwicht(c, pose, t);
     else if (typ === "fjordbestie") fjordbestie(c, pose, t);
+    else if (typ === "eisriese") eisriese(c, pose, t);
     else mensch(c, MENSCH[typ], pose, t);
   } finally { _fl = 0; _M = null; _stufe = 0; }
   c.restore();

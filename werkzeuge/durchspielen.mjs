@@ -454,6 +454,10 @@ function wuensche(L) {
   // 2a. Missionsziel „Gebäude“ (Heerfahrt 2, z. B. Handelsposten) – gleich nach Holz und Nahrung, vor allem anderen,
   // sonst geht das Holz dauernd an Häuser und die Erz-Kette (wie ein Spieler: das Ziel zuerst)
   for (const [i, zl] of mission.ziele.entries()) if (zl.art === "gebaeude" && !z.mission.erfuellt[i] && !W.alleGebaeude(z).some(({ g }) => g.typ === zl.typ)) { const w = bauWunsch(zl.typ, "Ziel", { kern: true }); if (w) w.ziel = true; add(w); }   // Ziel-Gebäude zuerst (vor Spar-Ausbauten)
+  for (const [i, zl] of mission.ziele.entries()) if (zl.art === "gebaeude" && (zl.stufe || 1) > 1 && !z.mission.erfuellt[i]) {
+    const b = gebaeudeListe(zl.typ).find(fertig);
+    if (b && b.g.stufe < zl.stufe) { const w = ausbauWunsch(b.gid, b.nr, "Ziel", true); if (w) w.ziel = true; add(w); }
+  }
   // 3. Holz (zweite Quelle) – vor dem Wohnraum, sonst fehlt das Holz für alles andere
   holzWunsch(L, ws, add, kapNot, (x) => { arbeitMangel = arbeitMangel || x; });
   // 3a. Kriegerhalle/Armee früh (Plätze und Holz sind knapp – nicht von Häusern wegnehmen lassen).
@@ -613,7 +617,11 @@ function militaerWuensche(L, ws, add) {
       // Bogenschützen, wenn die Halle es kann: etwa jeder Dritte
       const arch = A.spielerEinheiten(z).filter((u) => u.typ === "bogenschuetze").length + gebaeudeListe("kriegerhalle").reduce((n, { g }) => n + (g.ausbildung || []).filter((q) => q.typ === "bogenschuetze").length, 0);
       const kr = A.spielerEinheiten(z).filter((u) => u.typ === "krieger").length;
-      const typ = W.maxStufe(z, D, "kriegerhalle") >= 2 && (halle.g.stufe >= 2) && arch * 2 < kr ? "bogenschuetze" : "krieger";
+      const grossZiel = mission.ziele.some((zl, i) => !z.mission.erfuellt[i] && zl.art === "besiegen" && E.einheiten[zl.typ]?.gross);
+      const speer = A.spielerEinheiten(z).filter((u) => u.typ === "speertraeger").length;
+      const speerGeht = (z.freigeschaltet.speertraeger || 0) >= 1 && halle.g.stufe >= 2 && W.maxStufe(z, D, "kriegerhalle") >= 2;
+      const typ = grossZiel && speerGeht && speer < Math.max(4, kr) ? "speertraeger"   // Heerfahrt 2: gegen Eisriese & Co. Speere
+        : W.maxStufe(z, D, "kriegerhalle") >= 2 && (halle.g.stufe >= 2) && arch * 2 < kr ? "bogenschuetze" : "krieger";
       const siedlerOk = z.siedler - W.rekruten(z) >= Math.max(6, Math.floor(L.stellen * 0.8)) || (bedrohung() && A.spielerEinheiten(z).length < 3 && z.siedler >= 4);
       if (!siedlerOk) stauMelde("siedler:wenig", `Zu wenig Siedler für mehr Soldaten (${z.siedler} Siedler, Wirtschaft braucht ~${Math.max(6, Math.floor(L.stellen * 0.8))}) – Bot wartet auf Wachstum`);
       if (W.rekruten(z) < 2 && siedlerOk) add({ id: "ausbilden:" + typ, name: `${E.einheiten[typ].name} ausbilden (Soll ${s.soll}, Ist ${s.ist})`, art: "ausbilden", typ, gid: halle.gid, nr: halle.nr, kosten: E.einheiten[typ].kosten, kern: !!bot.wartetAuf, reserve: { nahrung: 25 } });
@@ -670,7 +678,9 @@ function fuehreAus(w) {
 const wichtigBau = () => true;
 
 function abarbeiten(ws, L) {
-  ws = [...ws.filter((w) => w.ziel), ...ws.filter((w) => !w.ziel)];   // Spar-Wünsche (Stahl-Schritte) zuerst – sonst ist das Holz schon weg
+  // Spar-Wünsche (Ziel-Gebäude, Stahl-Schritte) zuerst – aber erst, wenn Holz hereinkommt (sonst sperrt das Sparen den ersten Holzfäller)
+  const sparen = hat("holzfaeller") > 0 && (L.prod?.holz || 0) > 0;
+  if (sparen) ws = [...ws.filter((w) => w.ziel), ...ws.filter((w) => !w.ziel)];
   const budget = { ...z.lager };
   let getan = 0, kopfBlock = null;
   for (const w of ws) {
@@ -685,7 +695,7 @@ function abarbeiten(ws, L) {
       // zu teuer: erster solcher Wunsch ist der „Stau“-Kandidat; sparen, wenn es in absehbarer Zeit reicht
       const ersatz = fehltText(w.kosten, eff);
       if (!kopfBlock) { kopfBlock = w; }
-      const savable = w.ziel || Object.entries(w.kosten).every(([id, n]) => (eff[id] || 0) >= n || (L.bil[id] || 0) > 0.5 && (n - (eff[id] || 0)) / L.bil[id] * 60 < 240);
+      const savable = (w.ziel && sparen) || Object.entries(w.kosten).every(([id, n]) => (eff[id] || 0) >= n || (L.bil[id] || 0) > 0.5 && (n - (eff[id] || 0)) / L.bil[id] * 60 < 240);
       if (savable) for (const [id, n] of Object.entries(w.kosten)) budget[id] = Math.max(0, (budget[id] || 0) - n);
       if (w.kern || w === kopfBlock) stauMelde("geld:" + w.id.split(":").slice(0, 2).join(":"), `Wartet auf ${ersatz} für „${w.name}“`);
     }
@@ -882,8 +892,8 @@ function entscheide() {
   const ws = wuensche(L);
   if (opt.debug != null && jetzt >= opt.debug && !bot.debugGetan) { bot.debugGetan = true; console.error(`DEBUG ${zeitText(jetzt)} lager=${JSON.stringify(Object.fromEntries(Object.entries(z.lager).map(([k, v]) => [k, Math.floor(v)])))} siedler=${z.siedler} frei=${L.freie} stellen=${L.stellen} arbeitskraft=${L.arbeitskraft} wohnPot=${L.wohnPot} prod=${JSON.stringify(L.prod)} soll=${JSON.stringify({ h: L.holzSoll, s: L.steinSoll, n: L.nahrungSoll })} armee=${JSON.stringify(L.armee)} kette=${JSON.stringify(L.kette)}
   Wünsche: ` + ws.map((w) => w.name + " " + JSON.stringify(w.kosten)).join(" | ")); for (const g of eig()) console.error("  " + g.name + ": " + z.bebaut[g.id].map((b) => b ? b.typ + b.stufe + (b.bau ? "*" : "") + "(" + (b.arbeiter||0) + ")" : "-").join(", ")); }
+  handelsZug();   // Handels-/Söldner-Ziele vor den übrigen Wünschen (sonst ist das Silber fürs Besetzen weg)
   abarbeiten(ws, L);
-  handelsZug();
   verteileArbeiter(L, L.freie < Math.min(3, L.neuSites));
   stauAllgemein(L);
   stauZyklusEnde();
@@ -892,9 +902,14 @@ function entscheide() {
 // Handelsposten (Heerfahrt 2): solange ein Handelsziel offen ist, je Entscheidung ein Geschäft – Überschuss verkaufen
 // (Holz über 60, Nahrung über 80), sonst Stein kaufen, wenn genug Silber da ist
 function handelsZug() {
-  const offen = mission.ziele.some((zl, i) => zl.art === "handel" && !z.mission.erfuellt[i]);
+  const offen = mission.ziele.some((zl, i) => (zl.art === "handel" || zl.art === "soeldner") && !z.mission.erfuellt[i]);
   const posten = W.alleGebaeude(z).find(({ g }) => g.typ === "handelsposten" && !g.bau && g.stufe >= 1);
   if (!offen || !posten) return;
+  // Söldner-Ziel: anheuern, sobald es geht (Heerfahrt 2)
+  if (mission.ziele.some((zl, i) => zl.art === "soeldner" && !z.mission.erfuellt[i]) && posten.g.arbeiter > 0) {
+    const r = A.anheuern(karte, z, D, E, T, posten.gid, posten.nr, "krieger", T);
+    if (r.ok) { log("armee", `Söldner angeheuert (${z.handel.soeldner} insgesamt)`); return; }
+  }
   if (!(posten.g.arbeiter > 0) && W.freieSiedler(z) > 0) W.setzeArbeiter(z, D, posten.gid, posten.nr, 1);
   const versuche = [["holz", "verkauf", (z.lager.holz || 0) > 60], ["nahrung", "verkauf", (z.lager.nahrung || 0) > 80], ["stein", "kauf", (z.lager.silber || 0) >= 20]];
   for (const [ware, art, sinnvoll] of versuche) {

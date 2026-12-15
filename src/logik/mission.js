@@ -174,6 +174,7 @@ export function zielStatus(karte, z, ziel) {
       const t = Math.floor(mz.halten?.[ziel.anzahl] || 0), mmss = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
       return { ok: t >= ziel.sekunden, stand: mmss(Math.min(t, ziel.sekunden)) + " / " + mmss(ziel.sekunden) };
     }
+    case "soeldner": { const n = z.handel?.soeldner || 0, soll = ziel.anzahl || 1; return { ok: n >= soll, stand: Math.min(n, soll) + "/" + soll }; }   // insgesamt angeheuert
     case "handel": { const n = z.handel?.geschaefte || 0, soll = ziel.anzahl || 1; return { ok: n >= soll, stand: Math.min(n, soll) + "/" + soll }; }   // Geschäfte am Handelsposten
     default: return { ok: false, stand: "?" };
   }

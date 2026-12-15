@@ -329,3 +329,23 @@ test("Mission 8 „Kohle und Stahl“: Startsiedlung aus den Vormissionen, Köhl
   wahr(z.ki.frost.cfg.besetzen, "Frost-Vormarsch weiter an");
   gleich(m.ziele.map((x) => x.art).join(","), "gebaeude,besitzen,lager,ausruestung");
 });
+
+test("Mission 9 „Silber für Speere“ und 10 „Der Eisriese“: Söldner-Ziel zählt, Eisriese wacht im Riesengrab, Speerträger frei", () => {
+  const a = missionStart("m9_silber");
+  gleich(a.karte.id, "eiskueste");
+  gleich([a.z.freigeschaltet.handelsposten, a.z.freigeschaltet.speertraeger], [2, 1], "Söldner (Posten 2) und Speerträger neu");
+  gleich(a.z.besitz.silberhafen, "spieler", "die Schiffe legen im Silberhafen an");
+  const zs = a.m.ziele.find((x) => x.art === "soeldner");
+  gleich(MI.zielStatus(a.karte, a.z, zs), { ok: false, stand: "0/3" });
+  a.z.handel.soeldner = 3;
+  gleich(MI.zielStatus(a.karte, a.z, zs).ok, true);
+  const b = missionStart("m10_eisriese");
+  const riese = lebend(b.z).find((u) => u.typ === "eisriese");
+  wahr(riese && riese.heim === "riesengrab", "Eisriese wacht im Riesengrab");
+  wahr(b.z.freigeschaltet.speertraeger >= 1, "Speerträger aus Mission 9");
+  wahr(Object.values(b.z.bebaut).flat().some((x) => x?.typ === "handelsposten" && x.stufe === 2), "Startsiedlung mit Handelsposten 2");
+  wahr(!b.z.ki.raben.aktiv, "Rabenwacht gehört dir – kein Rabenclan");
+  const zb = b.m.ziele.find((x) => x.art === "besiegen");
+  b.z.mission.besiegt.eisriese = 1;
+  gleich(MI.zielStatus(b.karte, b.z, zb).ok, true);
+});

@@ -14,6 +14,7 @@ const KARTEN = [
   { id: "frostpass", boss: ["frostherz", "eisengrube"], ohneRaben: true, winter: true },
   { id: "gluttal", boss: ["schwarzwacht", "glutspalte"], siegelNurUeber: ["flammenhang", "erzschlund"] },
   { id: "nebelfjord", boss: ["rabenschanze", "eisfeld"] },
+  { id: "eiskueste", boss: ["rabenwacht", "riesengrab", "eisfjord"] },
 ];
 
 console.log("Missionskarten (Format und Aufbau):");

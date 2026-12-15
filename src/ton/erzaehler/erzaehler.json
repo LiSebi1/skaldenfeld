@@ -207,6 +207,54 @@
     "text": "Blau glänzt der Stahl an den Äxten deiner Krieger. Zum ersten Mal sind sie Hrafnkels Leuten ebenbürtig. Seine Späher sind über den Fjord nach Westen geflohen – zur Eisküste. Dort, sagen die Händler, wartet etwas Großes im Eis.",
     "dauer": 16.2
    }
+  },
+  "m9_silber": {
+   "film": [
+    {
+     "datei": "m9_silber/film-1.mp3",
+     "text": "Hrafnkels Späher sind zur Eisküste geflohen. Hier ist der Boden hart, der Wind schneidend – und das Silber locker.",
+     "dauer": 7.99
+    },
+    {
+     "datei": "m9_silber/film-2.mp3",
+     "text": "Im Silberhafen verkaufen Söldner ihre Äxte an den, der am besten zahlt. Und die Speermacher der Küste kennen ein Mittel gegen große Bestien.",
+     "dauer": 9.27
+    },
+    {
+     "datei": "m9_silber/film-3.mp3",
+     "text": "Deine Schiffe legen im Silberhafen an. Baue einen Handelsposten, heuere Söldner an und nimm Hrafnkel die Rabenwacht.",
+     "dauer": 8.03
+    }
+   ],
+   "nachher": {
+    "datei": "m9_silber/nachher.mp3",
+    "text": "Die Rabenwacht brennt. Unter den Gefangenen ist ein Späher, der redet – über das Riesengrab im Westen. Dort, sagt er, schläft ein Riese aus Eis. Der Pakt hat ihn geweckt. Ohne Speere kommt niemand an ihm vorbei.",
+    "dauer": 17.15
+   }
+  },
+  "m10_eisriese": {
+   "film": [
+    {
+     "datei": "m10_eisriese/film-1.mp3",
+     "text": "Im Westen der Eisküste bebt der Boden. Der Eisriese ist erwacht – geweckt von Hrafnkels Pakt mit dem Frost.",
+     "dauer": 6.91
+    },
+    {
+     "datei": "m10_eisriese/film-2.mp3",
+     "text": "Äxte splittern an seinem Eis. Nur lange Speere halten ihn auf Abstand und treffen, wo er verwundbar ist.",
+     "dauer": 6.95
+    },
+    {
+     "datei": "m10_eisriese/film-3.mp3",
+     "text": "Bilde Speerträger aus, zieh durch den Kaltwald zum Riesengrab und besiege den Eisriesen. Dann brich das Frost-Nest im Eisfjord.",
+     "dauer": 9.87
+    }
+   ],
+   "nachher": {
+    "datei": "m10_eisriese/nachher.mp3",
+    "text": "Der Eisriese ist gefallen. Sein Eis zerspringt wie Glas, und der Wind trägt den Frost vom Westen fort. Hrafnkel hat seine stärkste Waffe verloren. Er zieht sich in seine Festung zurück – den Schwarzen Horst.",
+    "dauer": 14.2
+   }
   }
  }
 }
