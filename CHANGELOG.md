@@ -7,6 +7,9 @@ Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 ## 0.7.63 — 15.12.2026
 iPhone SE: Bei offenem Fenster liegen keine Knöpfe mehr über der Rohstoffleiste.
 
+### Hinzugefügt
+- Keine neuen Funktionen.
+
 ### Bugs
 - Am iPhone SE (und Handys quer) rutschten bei offenem Gebäude-/Gebietsfenster die Zoom-Knöpfe und die Truppenleiste über die Rohstoffleiste (gemessen: 54 bzw. 47 px). Auf niedrigen Handys (bis 620 px Höhe) sind Zoom, Armee-Zeile und Truppenleiste jetzt ausgeblendet, solange das Fenster offen ist; das Tempo bleibt, Zoomen geht mit zwei Fingern. Fenster zu → alles wieder da.
 
