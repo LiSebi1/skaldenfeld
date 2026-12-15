@@ -500,6 +500,11 @@
     body.info-offen .armee{bottom:calc(45dvh + 66px)}
     @supports not (height:1dvh){body.info-offen .zoom,body.info-offen .tempo{bottom:calc(45vh + 12px)} body.info-offen .armee{bottom:calc(45vh + 66px)}}
   }
+  /* Niedrige Handys (iPhone SE, Handy quer): über dem offenen Fenster ist kein Platz für Zoom, Armee und Truppenleiste –
+     sie würden über der Rohstoffleiste liegen. Solange das Fenster offen ist, ausblenden (Tempo bleibt; Zoom mit zwei Fingern). */
+  @media (max-width:899px) and (max-height:620px){
+    body.info-offen .zoom,body.info-offen .armee,body.info-offen .truppen{opacity:0;visibility:hidden;pointer-events:none}
+  }
 
   #fehler{position:fixed;z-index:50;left:12px;right:12px;top:calc(70px + var(--sat));display:none;padding:12px 14px;
     background:#3a1612;border:2px solid var(--rot);border-radius:12px;color:#ffd9d2;font-size:13px;word-break:break-word}

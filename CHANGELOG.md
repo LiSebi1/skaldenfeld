@@ -4,6 +4,20 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.63 — 15.12.2026
+iPhone SE: Bei offenem Fenster liegen keine Knöpfe mehr über der Rohstoffleiste.
+
+### Bugs
+- Am iPhone SE (und Handys quer) rutschten bei offenem Gebäude-/Gebietsfenster die Zoom-Knöpfe und die Truppenleiste über die Rohstoffleiste (gemessen: 54 bzw. 47 px). Auf niedrigen Handys (bis 620 px Höhe) sind Zoom, Armee-Zeile und Truppenleiste jetzt ausgeblendet, solange das Fenster offen ist; das Tempo bleibt, Zoomen geht mit zwei Fingern. Fenster zu → alles wieder da.
+
+### Getestet
+- Alle 299 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright), Überlappung gemessen (sichtbare Knöpfe gegen die Unterkante der Leiste), Fenster zu / offen / wieder zu:
+  - iPhone SE und iPhone 13 quer: offen → Zoom/Armee/Truppen aus, Tempo ok
+  - iPhone 13, iPad und Desktop: unverändert, nichts überlappt (vorher gemessen: dort gab es keine Überlappung)
+  - keine Seitenfehler
+- Gegenprobe mit der alten Fassung: nur das iPhone SE überlappte.
+
 ## 0.7.62 — 15.12.2026
 Söldner: Die Grenze gilt jetzt für gleichzeitig lebende Söldner – fällt einer, heuerst du für Silber einen neuen an.
 
