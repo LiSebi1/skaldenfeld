@@ -71,15 +71,20 @@ test("Söldner: ab Stufe 2, 30 Silber, sofort vor dem Posten – ohne Siedler, o
   wahr(/Zu wenig Silber \(es fehlen 20\)/.test(kannAnheuern(zz, D, E, "espenwald", 1, "krieger", T).grund), "zu wenig Silber");
 });
 
-test("Söldner: höchstens 4 je Mission (Mission kann es ändern), und sie werden nie zu Siedlern", () => {
+test("Söldner: höchstens 4 gleichzeitig im Dienst – fällt einer, gibt es für Silber einen neuen (Mission kann die Zahl ändern); nie Siedler", () => {
   const z = posten(3, 1, { silber: 500 });
   for (let i = 0; i < 4; i++) wahr(anheuern(K, z, D, E, T, "espenwald", 1, i % 2 ? "bogenschuetze" : "krieger", T).ok, "Söldner " + (i + 1));
   const p = kannAnheuern(z, D, E, "espenwald", 1, "krieger", T);
   wahr(!p.ok && p.grenze, "der fünfte nicht: " + p.grund);
-  gleich(soeldnerStand(z, D), { n: 4, max: 4, frei: 0 });
-  // sterben zählt nicht zurück (die Grenze gilt für die ganze Mission)
-  for (const u of soeldner(z)) u.lp = 0;
-  wahr(!kannAnheuern(z, D, E, "espenwald", 1, "krieger", T).ok, "auch nach Verlusten bleibt es bei 4");
+  gleich(soeldnerStand(z, D), { n: 4, max: 4, frei: 0, gesamt: 4 });
+  // einer fällt → wieder Platz für einen (kostet erneut Silber)
+  soeldner(z)[0].lp = 0;
+  gleich(soeldnerStand(z, D).frei, 1, "nach einem Gefallenen: 1 frei");
+  const silber = z.lager.silber;
+  wahr(anheuern(K, z, D, E, T, "espenwald", 1, "krieger", T).ok, "Ersatz angeheuert");
+  gleich(z.lager.silber, silber - 30, "der Ersatz kostet wieder 30 Silber");
+  gleich(soeldnerStand(z, D), { n: 4, max: 4, frei: 0, gesamt: 5 });
+  wahr(!kannAnheuern(z, D, E, "espenwald", 1, "krieger", T).ok, "wieder voll");
   const zwei = posten(2, 1, { silber: 500 }, { ...M, soeldner_max: 2 });
   wahr(anheuern(K, zwei, D, E, T, "espenwald", 1, "krieger", T).ok && anheuern(K, zwei, D, E, T, "espenwald", 1, "krieger", T).ok);
   wahr(kannAnheuern(zwei, D, E, "espenwald", 1, "krieger", T).grenze, "Mission erlaubt nur 2");

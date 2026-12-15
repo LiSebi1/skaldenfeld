@@ -145,10 +145,12 @@ export function handeln(z, D, gid, nr, ware, art, namen) {
   bezahle(z, p.kosten); addiere(z.lager, p.erhalt);
   return p;
 }
-// Söldner: wie viele diese Mission noch erlaubt (Grenze aus der Mission, sonst regeln.soeldner_max)
+// Söldner (Wunsch 15.12.2026): höchstens „max“ GLEICHZEITIG im Dienst (Grenze aus der Mission, sonst regeln.soeldner_max).
+// Fällt einer, darf für Silber ein neuer angeheuert werden. z.handel.soeldner zählt nur noch, wie viele es insgesamt waren.
 export function soeldnerStand(z, D) {
-  const max = z.handel?.soeldnerMax ?? D.regeln.soeldner_max ?? 4, n = z.handel?.soeldner || 0;
-  return { n, max, frei: Math.max(0, max - n) };
+  const max = z.handel?.soeldnerMax ?? D.regeln.soeldner_max ?? 4;
+  const n = (z.armee?.einheiten || []).filter((u) => u.soeldner && u.seite === "spieler" && u.lp > 0 && !u.verschwunden).length;
+  return { n, max, frei: Math.max(0, max - n), gesamt: z.handel?.soeldner || 0 };
 }
 export function kannAnheuernWirtschaft(z, D, gid, nr, typ, namen) {
   const g = z.bebaut[gid]?.[nr], d = g && gebaeudeDef(D, g.typ);
@@ -163,7 +165,7 @@ export function kannAnheuernWirtschaft(z, D, gid, nr, typ, namen) {
   const nicht = postenBereit(z, D, g, d);
   if (nicht) return { ...basis, ...nicht };
   const st = soeldnerStand(z, D);
-  if (!st.frei) return { ...basis, ok: false, grenze: true, grund: "Mehr Söldner gibt es in dieser Mission nicht (" + st.max + ")" };
+  if (!st.frei) return { ...basis, ok: false, grenze: true, grund: "Schon " + st.max + " Söldner im Dienst – fällt einer, kannst du einen neuen anheuern" };
   const fehlt = fehlendeKosten(z, kosten);
   if (Object.keys(fehlt).length) return { ...basis, ok: false, fehlt, grund: kostenText(fehlt, D, namen?.ressourcen) };
   return { ...basis, ok: true };

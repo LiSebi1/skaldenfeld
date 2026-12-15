@@ -716,8 +716,8 @@ async function start() {
     const st = W.soeldnerStand(zustand, D);
     const arten = Object.keys(d.soeldner || {}).filter((t) => abStufe("heuert", t) > 0 && abStufe("heuert", t) <= max && E.einheiten[t]);
     if (arten.length) out.push(abschnitt("🗡 Söldner",
-      el("div", { class: "dim kl" }, "Sofort kampfbereit – ohne Siedler, nur für Silber. Sie essen nicht mit, brauchen keinen Wohnplatz und werden nie zu Bürgern."),
-      el("div", { class: "zeile" }, el("span", {}, "In dieser Mission angeheuert"), dyn("b", {}, st.n + " von " + st.max)),
+      el("div", { class: "dim kl" }, "Sofort kampfbereit – ohne Siedler, nur für Silber. Sie essen nicht mit, brauchen keinen Wohnplatz und werden nie zu Bürgern. Bis zu " + st.max + " gleichzeitig – fällt einer, kannst du für Silber einen neuen anheuern."),
+      el("div", { class: "zeile" }, el("span", {}, "Söldner im Dienst"), dyn("b", {}, st.n + " von " + st.max)),
       ...arten.map((t) => {
         const k = A.kannAnheuern(zustand, D, E, g.id, p.nr, t, themen), ed = E.einheiten[t], w = A.wirksameWerte(zustand, E, { typ: t, seite: "spieler" });
         return el("div", { class: "opt" + (k.ok ? "" : " aus") + (k.gesperrt ? " gesperrt" : "") },
@@ -734,7 +734,7 @@ async function start() {
     const r = A.anheuern(karte, zustand, D, E, themen, g.id, p.nr, typ, themen);
     if (!r.ok) { toast(r.grund, true); aktualisiere(true); return; }
     const st = W.soeldnerStand(zustand, D);
-    toast("🗡 Ein Söldner (" + (E.einheiten[typ]?.name || typ) + ") steht vor dem Handelsposten bereit" + (st.frei ? " – noch " + st.frei + " möglich" : " – mehr gibt es in dieser Mission nicht"), false, true);
+    toast("🗡 Ein Söldner (" + (E.einheiten[typ]?.name || typ) + ") steht vor dem Handelsposten bereit" + (st.frei ? " – noch " + st.frei + " frei" : " – jetzt sind " + st.max + " im Dienst"), false, true);
     ansicht.setzeArmee?.(zustand.armee, E);
     nachAktion();
   }

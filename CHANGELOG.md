@@ -4,6 +4,23 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.62 — 15.12.2026
+Söldner: Die Grenze gilt jetzt für gleichzeitig lebende Söldner – fällt einer, heuerst du für Silber einen neuen an.
+
+### Hinzugefügt
+- Bis zu 4 Söldner **gleichzeitig im Dienst** (statt 4 insgesamt je Mission). Fällt einer, ist wieder Platz – der Ersatz kostet erneut Silber.
+- Das Fenster zeigt „Söldner im Dienst: x von 4“, der Hinweis bei voller Zahl sagt, dass nach einem Verlust wieder einer möglich ist.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 299 Tests grün (`node tests/lauf.js`); der Söldner-Test prüft jetzt: 4 im Dienst → kein fünfter; einer fällt → ein Ersatz für 30 Silber; danach wieder voll. Gegenprobe mit der alten Regel: rot.
+- Browser (Playwright) auf Desktop und iPhone 13: 4 anheuern → Knopf aus; einer fällt → „3 von 4“, Knopf an; Ersatz → Silber −30, „4 von 4“; keine Seitenfehler.
+
+### Danke
+- Danke an Sebastian für die Idee.
+
 ## 0.7.61 — 15.12.2026
 Heerfahrt 2, dritte Grundlage: Handel und Söldner. Am Handelsposten tauschst du Waren gegen Silber und heuerst für Silber Söldner an.
 
