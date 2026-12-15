@@ -1,0 +1,56 @@
+// Bau-Menü (Wunsch 15.12.2026): nur, was an diesem Bauplatz wirklich geht – Einmaliges verschwindet, wenn es steht
+import { readFileSync } from "node:fs";
+import { test, gleich, wahr } from "./pruef.js";
+import { erzeugeKarte } from "../src/logik/gebietskarte.js";
+import { neueWirtschaft, bauMenueOptionen, baue } from "../src/logik/wirtschaft.js";
+import { eignung } from "../src/logik/standort.js";
+
+const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
+const T = lies("../src/daten/gebietsthemen.json");
+const D = lies("../src/daten/gebaeude.json");
+
+function allesMeins(kartenId) {
+  const M = lies("../src/daten/karten/" + kartenId + ".json"), K = erzeugeKarte(M, T), z = neueWirtschaft(K, M, D);
+  for (const g of K.gebiete) z.besitz[g.id] = "spieler";
+  Object.assign(z.lager, { holz: 999, stein: 999, nahrung: 999, silber: 999 });
+  return { K, z };
+}
+const typen = (K, z, gid, nr) => bauMenueOptionen(K, z, D, gid, nr, T).map((o) => o.typ);
+
+console.log("Bau-Menü (nur, was hier geht):");
+
+for (const kartenId of ["espenhain_tal", "nebelfjord"]) {
+  test(kartenId + ": Mine nur mit Erz, Steinbruch nur mit Stein, Fischer nur mit Wasser, Hof nur auf Weideland – an jedem Bauplatz", () => {
+    const { K, z } = allesMeins(kartenId);
+    let geprueft = 0, mineDa = 0, fischerDa = 0;
+    for (const g of K.gebiete) g.bauplaetze.forEach((_, nr) => {
+      if (z.bebaut[g.id][nr]) return;
+      const t = typen(K, z, g.id, nr), res = Object.keys(z.vorrat[g.id] || {});
+      const erz = res.some((id) => /erz$/.test(id)), stein = res.includes("stein"), wasser = (eignung(K, g.id, nr, "fischer")?.anzahl || 0) >= D.gebaeude.fischer.umgebung.min;
+      gleich(t.includes("mine"), erz, g.id + "/" + nr + " Mine (Erz: " + erz + ")");
+      gleich(t.includes("steinmetz"), stein, g.id + "/" + nr + " Steinbruch (Stein: " + stein + ")");
+      gleich(t.includes("fischer"), wasser, g.id + "/" + nr + " Fischer (Wasser: " + wasser + ")");
+      gleich(t.includes("hof"), g.thema === "weide", g.id + "/" + nr + " Hof");
+      wahr(!t.includes("langhaus"), "nie ein zweites Langhaus");
+      geprueft++; if (erz) mineDa++; if (wasser) fischerDa++;
+    });
+    wahr(geprueft > 20 && mineDa > 0 && fischerDa > 0, "genug Plätze geprüft: " + geprueft + ", mit Mine " + mineDa + ", mit Fischer " + fischerDa);
+  });
+}
+
+test("Schmiede und Handelsposten: sobald einer steht (auch im Bau), verschwinden sie aus allen Bau-Menüs", () => {
+  const { K, z } = allesMeins("espenhain_tal");
+  const frei = (gid) => z.bebaut[gid].findIndex((b) => !b);
+  wahr(typen(K, z, "espenwald", frei("espenwald")).includes("schmiede"), "vorher da");
+  wahr(baue(K, z, D, "espenwald", frei("espenwald"), "schmiede", T).ok, "Schmiede gebaut");
+  for (const g of K.gebiete) { const nr = frei(g.id); if (nr >= 0) wahr(!typen(K, z, g.id, nr).includes("schmiede"), "keine zweite Schmiede in " + g.id); }
+  wahr(baue(K, z, D, "espenwald", frei("espenwald"), "handelsposten", T).ok, "Handelsposten gebaut");
+  wahr(!typen(K, z, "espenwald", frei("espenwald")).includes("handelsposten"), "kein zweiter Handelsposten");
+});
+
+test("Fehlen nur Rohstoffe, bleibt das Gebäude im Menü (grau, mit Grund)", () => {
+  const { K, z } = allesMeins("espenhain_tal");
+  z.lager = { holz: 0, stein: 0, nahrung: 0, silber: 0 };
+  const o = bauMenueOptionen(K, z, D, "espenwald", z.bebaut.espenwald.findIndex((b) => !b), T).find((x) => x.typ === "haus");
+  wahr(o && !o.ok && /Zu wenig/.test(o.grund), "Wohnhaus bleibt sichtbar: " + (o && o.grund));
+});

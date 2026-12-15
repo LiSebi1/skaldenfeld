@@ -245,14 +245,16 @@ export function kannBauen(karte, z, D, gid, nr, typ, namen) {
   if (!(nr >= 0 && nr < g.bauplaetze.length)) return { ok: false, grund: "Kein Bauplatz" };
   if (z.bebaut[gid][nr]) return { ok: false, grund: "Bauplatz ist belegt" };
   if (maxStufe(z, D, typ) < 1) return { ok: false, grund: "Noch nicht freigeschaltet", gesperrt: true };
-  if (d.einzigartig && alleGebaeude(z).some((b) => b.g.typ === typ)) return { ok: false, grund: "Gibt es nur einmal" };
-  if (d.themen && !d.themen.includes(g.thema)) return { ok: false, grund: "Nur in: " + d.themen.map((t) => namen?.themen?.[t]?.name || t).join(", ") };
-  if (d.rohstoff && !rohstoffQuelle(z, d, gid)) return { ok: false, grund: "Kein " + d.rohstoff.map((id) => namen?.ressourcen?.[id]?.name || id).join("/") + " in diesem Gebiet" };
+  // einmal: gibt es schon (Schmiede, Handelsposten); ort: passt nicht an diesen Platz/in dieses Gebiet (kein Wasser,
+  // kein Erz/Stein, falsches Gelände) – beides erscheint im Bau-Menü gar nicht (bauMenueOptionen)
+  if (d.einzigartig && alleGebaeude(z).some((b) => b.g.typ === typ)) return { ok: false, einmal: true, grund: "Gibt es nur einmal" };
+  if (d.themen && !d.themen.includes(g.thema)) return { ok: false, ort: true, grund: "Nur in: " + d.themen.map((t) => namen?.themen?.[t]?.name || t).join(", ") };
+  if (d.rohstoff && !rohstoffQuelle(z, d, gid)) return { ok: false, ort: true, grund: "Kein " + d.rohstoff.map((id) => namen?.ressourcen?.[id]?.name || id).join("/") + " in diesem Gebiet" };
   if (d.umgebung) {
     const n = eignung(karte, gid, nr, typ)?.anzahl || 0;
-    if (n < d.umgebung.min) return { ok: false, grund: (d.umgebung.art === "wasser" ? "Zu wenig Wasser in der Nähe" : "Zu wenig freie Felder rundum") + " (" + n + "/" + d.umgebung.min + ")", umgebung: true };
+    if (n < d.umgebung.min) return { ok: false, ort: true, grund: (d.umgebung.art === "wasser" ? "Zu wenig Wasser in der Nähe" : "Zu wenig freie Felder rundum") + " (" + n + "/" + d.umgebung.min + ")", umgebung: true };
   }
-  if (d.rohstoff && erschoepftIm(z, D, d, gid)) return { ok: false, erschoepft: true, grund: "Kein " + d.rohstoff.filter((id) => z.vorrat[gid]?.[id] != null).map((id) => namen?.ressourcen?.[id]?.name || id).join("/") + " mehr – alles abgebaut" };
+  if (d.rohstoff && erschoepftIm(z, D, d, gid)) return { ok: false, ort: true, erschoepft: true, grund: "Kein " + d.rohstoff.filter((id) => z.vorrat[gid]?.[id] != null).map((id) => namen?.ressourcen?.[id]?.name || id).join("/") + " mehr – alles abgebaut" };
   const fehlt = fehlendeKosten(z, d.stufen[0].kosten);
   if (Object.keys(fehlt).length) return { ok: false, grund: kostenText(fehlt, D, namen?.ressourcen), fehlt };
   return { ok: true };
@@ -264,6 +266,13 @@ export function bauOptionen(karte, z, D, gid, nr, namen) {
     const d = D.gebaeude[typ], p = kannBauen(karte, z, D, gid, nr, typ, namen);
     return { typ, name: d.name, icon: d.icon, text: d.text, kosten: d.stufen[0].kosten, bauzeit: d.stufen[0].bauzeit, maxStufe: maxStufe(z, D, typ), ...p };
   });
+}
+
+// Was das Bau-Menü eines Bauplatzes zeigt (Wunsch 15.12.2026): nur, was hier wirklich geht – kein Langhaus, nichts
+// noch nicht Freigeschaltetes, keine einmaligen Gebäude, die schon stehen, nichts, was zu Gebiet/Platz nicht passt
+// (Fischer ohne Wasser, Mine ohne Erz, Steinbruch ohne Stein, Hof nur auf Weideland …). Bleibt drin, wenn nur Rohstoffe fehlen.
+export function bauMenueOptionen(karte, z, D, gid, nr, namen) {
+  return bauOptionen(karte, z, D, gid, nr, namen).filter((o) => o.typ !== "langhaus" && !o.gesperrt && !o.einmal && !o.ort);
 }
 
 export function baue(karte, z, D, gid, nr, typ, namen) {

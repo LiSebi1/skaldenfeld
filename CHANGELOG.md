@@ -4,6 +4,34 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.67 — 15.12.2026
+Das Bau-Menü zeigt nur noch, was an diesem Bauplatz wirklich geht – in allen Missionen und im freien Spiel.
+
+### Hinzugefügt
+- Bau-Menü eines Bauplatzes, ausgeblendet wird:
+  - **Einmalige Gebäude**, sobald eines steht (auch im Bau): Schmiede und Handelsposten (wie bisher das Langhaus)
+  - **Was hier nicht passt:** Mine ohne Erz, Steinbruch ohne Stein, Holzfäller ohne Holz, Fischerhütte ohne genug Wasser in der Nähe, Getreidefarm ohne freie Felder rundum, Hof nur auf Weideland, Jagdhütte nur in Wald, Hain, Moor und Frost
+  - aufgebrauchte Vorkommen
+- Grau mit Grund bleibt nur noch, was an fehlenden Rohstoffen scheitert. Passt gar nichts mehr, sagt ein Hinweis das.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 320 Tests grün (`node tests/lauf.js`), davon 4 neue (`tests/baumenue.test.js`):
+  - auf Espenhain-Tal und Nebelfjord an **jedem** Bauplatz: Mine genau dort, wo Erz ist; Steinbruch genau mit Stein; Fischer genau mit Wasser; Hof genau auf Weideland; nie ein Langhaus
+  - Schmiede und Handelsposten verschwinden überall, sobald einer gebaut ist
+  - fehlen nur Rohstoffe, bleibt das Gebäude sichtbar
+  - Gegenprobe mit dem alten Filter: 3 rot
+- Browser (Playwright), Mission 2, auf Desktop und iPhone 13:
+  - Espenwald: keine Mine, kein Fischer, kein Hof
+  - nach dem Bau der Schmiede keine Schmiede mehr
+  - Kupferhang: Mine, aber kein Holzfäller und keine Jagdhütte
+  - keine Seitenfehler
+
+### Danke
+- Danke an Sebastian für den Wunsch.
+
 ## 0.7.66 — 15.12.2026
 Ein angeklickter Link führt jetzt dorthin, wohin er zeigt – auch wenn zuletzt eine andere Mission gespielt wurde.
 

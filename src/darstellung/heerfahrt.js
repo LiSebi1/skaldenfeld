@@ -593,9 +593,9 @@ async function start() {
 
   function bauMenue(g, p) {
     const bestand = bestandJeTyp();
-    // Das Langhaus gibt es nur einmal – es erscheint gar nicht erst in der Auswahl. Was in dieser Mission noch
-    // nicht freigeschaltet ist, wird ganz ausgeblendet (kommt mit der Mission, in der es freigeschaltet wird).
-    const opts = W.bauOptionen(karte, zustand, D, g.id, p.nr, themen).filter((o) => o.typ !== "langhaus" && !o.gesperrt);
+    // Nur, was hier wirklich geht (W.bauMenueOptionen): kein Langhaus, nichts noch nicht Freigeschaltetes, keine Schmiede,
+    // wenn schon eine steht, kein Fischer ohne Wasser, keine Mine ohne Erz usw. – nur fehlende Rohstoffe lassen es grau.
+    const opts = W.bauMenueOptionen(karte, zustand, D, g.id, p.nr, themen);
     // Reihenfolge (standort.bauMenueReihenfolge): passende zuerst, davon bester Standort-Bonus zuerst (+20 % vor
     // +10 % vor ortsunabhängigen wie Wohnhaus vor 0 %), dann unpassende. Bezahlbar-Werden verschiebt nichts.
     const bonusRang = (o) => { const t = standortTipp(karte, zustand, g.id, p.nr, o.typ); return t ? t.bonus : 0.05; };
@@ -613,7 +613,8 @@ async function start() {
           o.ok ? null : dyn("span", { class: "warn kl" }, o.grund)));
     });
     return [kopf("🧱", "Bauplatz Nr. " + (p.nr + 1), "in " + g.name),
-      el("div", { class: "inhalt" }, zurueck(g), abschnitt("Was soll hier entstehen?"), ...karten)];
+      el("div", { class: "inhalt" }, zurueck(g), abschnitt("Was soll hier entstehen?"), ...karten,
+        karten.length ? null : el("div", { class: "dim kl" }, "Hier passt gerade nichts – alles Einmalige steht schon, und für den Rest fehlt im Gebiet das Nötige."))];
   }
 
   // Handy (Info-Fenster als Bottom-Sheet, Umschaltpunkt 900 px wie im CSS): Fenster schließen wie ✕ und
