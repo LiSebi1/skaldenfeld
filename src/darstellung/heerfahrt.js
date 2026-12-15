@@ -1170,12 +1170,25 @@ async function start() {
   let bauSig = "";
   // ---------- Mission: Ziele, Ruhm, Sieg/Niederlage, Jarl-Fähigkeiten (Etappe 5) ----------
   const zieleBox = document.getElementById("ziele"), faehigBox = document.getElementById("faehig");
-  let zieleSig = "", zieleZu = window.matchMedia("(max-width: 599px)").matches, faehigSig = "";
-  if (zieleBox) zieleBox.onclick = () => { zieleZu = !zieleZu; zieleSig = ""; zieleAnzeige(); };
+  // Zielübersicht (Wunsch 15.12.2026): zu Beginn kurz offen, klappt nach ZIELE_OFFEN_MS selbst zu; geht wieder kurz auf, wenn
+  // ein Ziel erreicht ist oder Ruhm auf einen Schlag dazukommt (nicht beim schleichenden „+1/min“). Von Hand aufgeklappt bleibt sie offen.
+  const ZIELE_OFFEN_MS = 6000;
+  let zieleSig = "", zieleZu = true, zieleHand = false, zieleUhr = 0, zieleN = -1, zieleRuhm = 0, faehigSig = "";
+  function zieleKurzAuf() {
+    if (zieleHand) return;
+    clearTimeout(zieleUhr);
+    zieleZu = false; zieleSig = "";
+    zieleUhr = setTimeout(() => { if (!zieleHand) { zieleZu = true; zieleSig = ""; zieleAnzeige(); } }, ZIELE_OFFEN_MS);
+    zieleAnzeige();
+  }
+  if (zieleBox) zieleBox.onclick = () => { clearTimeout(zieleUhr); zieleZu = !zieleZu; zieleHand = !zieleZu; zieleSig = ""; zieleAnzeige(); };
   function zieleAnzeige() {
     if (!zieleBox) return;
     if (!mission || !zustand.mission) { zieleBox.hidden = true; return; }
     const mz = zustand.mission, n = mz.erfuellt.filter(Boolean).length;
+    const neuErreicht = zieleN >= 0 && (n > zieleN || mz.ruhm - zieleRuhm >= 0.5);
+    zieleN = n; zieleRuhm = mz.ruhm;
+    if (neuErreicht && !zieleHand) { zieleKurzAuf(); return; }
     const zeilen = mission.ziele.map((z, i) => ({ ok: mz.erfuellt[i], text: z.text, stand: mz.erfuellt[i] ? "" : MI.zielStatus(karte, zustand, z).stand,
       fort: mz.erfuellt[i] ? null : MI.zielFortschritt(karte, zustand, z) }));
     const sig = JSON.stringify([zieleZu, n, Math.floor(mz.ruhm), zeilen.map((z) => [z.stand, z.fort]), Object.values(zustand.besitz).join()]);
@@ -1548,7 +1561,7 @@ async function start() {
   function neustart() {
     zustand = neuerStand();
     armeeNeu?.();
-    if (mission) { MI.missionAnlegen(karte, zustand, K, mission.id, kamp); zieleSig = ""; }
+    if (mission) { MI.missionAnlegen(karte, zustand, K, mission.id, kamp); zieleSig = ""; zieleN = -1; }
     speicher.loesche(SPEICHER);
     ansicht.waehle(null);
     ansicht.setzeZustand(zustand);
@@ -1579,7 +1592,7 @@ async function start() {
   // Einsatzbesprechung vor dem ersten Start einer Mission (Spiel steht so lange)
   function einsatzZeigen() {
     setzeTempo(0);
-    const besprechung = () => zeigeEinsatz({ m: mission, K, D, ruhm: MI.ruhmQuellen(K, E, karte.gebiete, (g) => zustand.besitz[g.id]), onLos: () => { zustand.mission.gesehen = true; speichere(); setzeTempo(1); } });
+    const besprechung = () => zeigeEinsatz({ m: mission, K, D, ruhm: MI.ruhmQuellen(K, E, karte.gebiete, (g) => zustand.besitz[g.id]), onLos: () => { zustand.mission.gesehen = true; speichere(); setzeTempo(1); zieleKurzAuf(); } });
     // zuerst der Film (Zwischensequenz mit Text), dann die Einsatzbesprechung
     if (mission.film?.length && !zustand.mission.filmGesehen) {
       // Katalog der Erzählerstimme vorab laden (höchstens 1,5 s warten; fehlt er, läuft der Film still wie bisher)
@@ -1634,6 +1647,7 @@ async function start() {
 
   aktualisiere(true);
   if (mission && !zustand.mission?.gesehen) einsatzZeigen();
+  else if (mission) zieleKurzAuf();   // Spielstand geladen: Ziele kurz zeigen
   if (mission && zustand.mission?.ende) missionEnde();   // (sollte nicht vorkommen – Spielstand wird beim Ende gelöscht)
   document.body.dataset.gebiete = String(karte.gebiete.length);
   document.body.dataset.mission = mission ? mission.id : "";

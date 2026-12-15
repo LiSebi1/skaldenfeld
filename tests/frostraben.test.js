@@ -108,3 +108,43 @@ test("Ohne aktiven Rabenclan nur Überfälle auf dich", () => {
   wahr(a.length >= 3, "Überfälle: " + a.length);
   gleich(rr.log.filter((e) => FROST.includes(e.art) && e.opfer !== "spieler").length, 0, "nur Opfer spieler");
 });
+
+// Pakt (Heerfahrt 2, Meldung 15.12.2026: „wieso überfällt Frost den Rabenclan, sind die nicht verbündet?“)
+console.log("Pakt Hrafnkels mit dem Frost (Heerfahrt 2):");
+test("Pakt gilt für alle Missionen der Heerfahrt 2, nicht für Heerfahrt 1", () => {
+  for (const m of MI.alleMissionen(KAMP)) {
+    const def = MI.missionsKarte(KAMP, m.id, M);
+    gleich(!!def.ki?.frost?.pakt_raben, m.heerfahrt === "hrafnkels_rache", m.id);
+  }
+  // Missionswerte bleiben erhalten (M6: erste Welle nach 600 s)
+  gleich(MI.missionsKarte(KAMP, "m6_nebelfjord", M).ki.frost.erste_s, 600);
+});
+test("Im Pakt überfällt der Frost nur dich, nie den Rabenclan", () => {
+  const Zp = start((z) => { z.ki.frost.cfg = { ...z.ki.frost.cfg, pakt_raben: true }; });
+  const a = lauf(Zp, 600).log.filter((e) => e.art === "frostAngriff");
+  wahr(a.length >= 4, "Überfälle: " + a.length);
+  gleich([...new Set(a.map((e) => e.opfer))], ["spieler"]);
+});
+test("Im Pakt kämpfen Frostwesen und Rabenkrieger nicht gegeneinander (ohne Pakt schon)", () => {
+  for (const pakt of [false, true]) {
+    const z = start((zz) => { zz.ki.frost.naechste = 1e9; zz.ki.frost.cfg = { ...zz.ki.frost.cfg, pakt_raben: pakt }; });
+    const rk = lebend(z).find((u) => u.clan === "raben" && u.typ === "gegner_krieger");
+    const fk = lebend(z).find((u) => u.clan === "wild" && u.typ === "frostkriecher");
+    fk.x = rk.x + 1; fk.y = rk.y; fk.wache = null; fk.heim = null;   // Frostkriecher steht direkt neben dem Rabenkrieger
+    const lp = [rk.lp, fk.lp];
+    for (let t = 0; t < 15; t += 0.1) armeeTakt(K, z, D, E, T, 0.1);
+    const getroffen = rk.lp < lp[0] || fk.lp < lp[1];
+    gleich(getroffen, !pakt, pakt ? "Pakt: kein Kampf" : "ohne Pakt: Kampf");
+  }
+});
+test("Alter Spielstand: ein schon geplanter Überfall auf den Rabenclan wird im Pakt neu geplant (gegen dich)", () => {
+  const z = start((zz) => { zz.ki.frost.cfg = { ...zz.ki.frost.cfg, abstand_s: 1e9 }; zz.ki.frost.letztesOpfer = "spieler"; });   // Rabenclan ist an der Reihe
+  let plan = null;
+  for (let t = 0; t < 600 && !plan; t += 0.1) { kiTakt(K, z, D, E, T, 0.1); armeeTakt(K, z, D, E, T, 0.1); if (z.ki.frost.plan?.opfer === "raben") plan = z.ki.frost.plan; }
+  wahr(plan, "ohne Pakt gab es einen Plan gegen den Rabenclan");
+  z.ki.frost.cfg = { ...z.ki.frost.cfg, pakt_raben: true };   // Spiel mit neuer Version geladen
+  const ev = [];
+  for (let t = 0; t < 2; t += 0.1) ev.push(...kiTakt(K, z, D, E, T, 0.1));
+  gleich(z.ki.frost.plan?.opfer || "spieler", "spieler");
+  wahr(ev.some((e) => e.art === "frostWarnung" && e.opfer === "spieler"), "neue Warnung gegen dich");
+});

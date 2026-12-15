@@ -911,7 +911,13 @@ function handelsZug() {
     if (r.ok) { log("armee", `Söldner angeheuert (${z.handel.soeldner} insgesamt)`); return; }
   }
   if (!(posten.g.arbeiter > 0) && W.freieSiedler(z) > 0) W.setzeArbeiter(z, D, posten.gid, posten.nr, 1);
-  const versuche = [["holz", "verkauf", (z.lager.holz || 0) > 60], ["nahrung", "verkauf", (z.lager.nahrung || 0) > 80], ["stein", "kauf", (z.lager.silber || 0) >= 20]];
+  // Holz nur verkaufen, wenn das Lager fast voll ist – sonst verkauft der Bot das Holz, auf das seine Bauten warten
+  // (M9 hing so 46 min an „Wartet auf 1 Holz“, während er alle 40 s Holz verkaufte)
+  // Stein nur zukaufen, solange das Lager nicht voll ist; wartet ein Söldner-Ziel, bleiben 30 Silber für einen Söldner übrig
+  // (sonst kam der Bot in M9 nie auf 30 Silber). Reichlich Stein lieber verkaufen.
+  const soeldnerOffen = mission.ziele.some((zl, i) => zl.art === "soeldner" && !z.mission.erfuellt[i]);
+  const versuche = [["holz", "verkauf", (z.lager.holz || 0) >= 90], ["nahrung", "verkauf", (z.lager.nahrung || 0) > 80],
+    ["stein", "verkauf", (z.lager.stein || 0) > 150], ["stein", "kauf", (z.lager.silber || 0) >= (soeldnerOffen ? 50 : 20) && (z.lager.stein || 0) < 100]];
   for (const [ware, art, sinnvoll] of versuche) {
     if (!sinnvoll) continue;
     const r = W.handeln(z, D, posten.gid, posten.nr, ware, art, T);

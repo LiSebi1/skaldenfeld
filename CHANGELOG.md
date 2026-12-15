@@ -4,6 +4,74 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.74 — 15.12.2026
+Hrafnkels Pakt mit dem Frost wirkt jetzt auch im Spiel, Lagerwächter bleiben in ihrem Gebiet, die Zielübersicht klappt von selbst zu und der Erzähler spricht sauberer.
+
+### Hinzugefügt
+- **Pakt Rabenclan–Frost (Heerfahrt 2):** Hrafnkel ist mit dem Frost verbündet. Deshalb gilt in allen Missionen von Heerfahrt 2:
+  - Frost-Überfälle treffen nur noch dich, nie den Rabenclan.
+  - Frostwesen und Rabenkrieger kämpfen nicht gegeneinander.
+  - Der Rabenclan erobert keine Lager der Frostwesen mehr.
+  - In Heerfahrt 1 bleibt der Frost der Feind aller.
+  - Ein in einem gespeicherten Spiel schon geplanter Überfall auf den Rabenclan wird neu geplant.
+- **Zielübersicht klappt selbst zu:**
+  - Beim Start einer Mission (oder beim Laden) ist sie 6 Sekunden offen und klappt dann zu.
+  - Sie geht wieder kurz auf, wenn du ein Ziel erreichst oder auf einen Schlag Ruhm bekommst (z. B. Sieg über Gegner, erobertes Gebiet). Der langsame „+1/min“-Ruhm löst das nicht aus.
+  - Klappst du sie selbst auf, bleibt sie offen, bis du sie wieder zuklappst.
+
+### Bugs
+- **Mission 6:** Gleich am Anfang lief ein Frostkriecher aus dem Lager der Kupferkuppe in deinen Nebelwald.
+  - Ursache 1: Ein Wachposten wurde beim Aufstellen in die Nebelsenke gesetzt, weil die Mitte der Kupferkuppe an Fels liegt.
+  - Ursache 2: Beim Umherstreifen durfte der Weg durch fremde Gebiete abkürzen.
+  - Jetzt stehen Wachposten immer im eigenen Gebiet, und auch der Weg bleibt dort. Gespeicherte Spiele werden beim Laden korrigiert.
+- **Frost-Überfall auf die Rabenschanze** in Heerfahrt 2: Der Frost hat den Rabenclan angegriffen, obwohl Hrafnkel mit ihm verbündet ist (siehe Pakt).
+- **Erzähler:** Mehrere Aufnahmen hatten Sprechfehler, zum Beispiel im Intro von Mission 6 „Espenheim“ statt „Espenhain“, ein loses „A.“ und ein wiederholtes „übers Wasser“ am Ende.
+  - Alle 43 Aufnahmen wurden mit Whisper gegengehört.
+  - 12 auffällige Szenen sind neu vertont (M1, M5, M6, M7, M8, M9, M10), 3 davon in einem zweiten Durchgang.
+  - Die Prüfung ist strenger:
+    - „Espenhain“ muss richtig gehört werden.
+    - Angehängte Wiederholungen werden nicht mehr durchgelassen.
+    - Bis zu 8 Versuche je Satz.
+  - Einzelne Szenen lassen sich jetzt gezielt neu vertonen (`erzaehler.py m6_nebelfjord/film-1`).
+- **Bot:** Er hat sich in M9 beim Handeln selbst ausgebremst.
+  - Er verkaufte Holz, auf das seine Bauten warteten.
+  - Er kaufte Stein trotz vollem Lager, sodass nie 30 Silber für einen Söldner übrig blieben.
+  - Jetzt verkauft er Holz erst bei fast vollem Lager und behält Silber für Söldner zurück.
+  - Die Einzelsatz-Prüfung hört jetzt in Endlautstärke; vorher rutschte leises Gemurmel am Satzende durch. Neue Option `--saat=N` für andere Fassungen.
+
+### Getestet
+- Alle 351 Tests grün (`node tests/lauf.js`), davon 6 neu:
+  - Wächter bleiben auf allen drei Karten auch auf dem Weg in ihrem Gebiet.
+  - Alte Spielstände: Wachposten werden ins eigene Gebiet verlegt.
+  - Pakt gilt genau für Heerfahrt 2.
+  - Kein Überfall auf den Rabenclan im Pakt.
+  - Kein Kampf zwischen Frostwesen und Rabenkriegern im Pakt.
+  - Ein alter Raben-Überfallplan wird verworfen.
+- Gegenproben mit den alten Dateien:
+  - Die Frostkriecher der Kupferkuppe liefen durch Nebelsenke, Grauklippe und Nebelwald.
+  - Ohne Pakt griff der Frost die Rabenschanze an.
+- Browser (Playwright):
+  - M6 vorgespult: ohne Pakt Überfälle auf Rabenschanze und Kupferkuppe, mit Pakt keine auf den Rabenclan.
+  - Zielübersicht auf Desktop und iPhone 13: 6 s offen, dann zu. Bei +5 Ruhm kurz offen, bei +0,2 Ruhm nicht. Von Hand geöffnet bleibt sie offen.
+  - Keine Seitenfehler.
+- Erzähler: alle 43 Aufnahmen gegengehört.
+  - Auffällige Aufnahmen: vorher 12, jetzt 5. Keine davon hat noch ein Anhängsel oder eine Wiederholung.
+  - Die restlichen 5 sind überwiegend Hörfehler von Whisper bei Namen („Hrafnkel“, „Ruhm“).
+  - M6 Szene 1 jetzt zu 100 % richtig.
+  - Alle 43 Aufnahmen passen zum Missionstext.
+- Bot: 27 von 30 Läufen gewonnen.
+  - Heerfahrt 2 (M6–M10) in allen Stilen. M9 jetzt in 23–29 min statt knapp in 53–66 min.
+  - Nicht gewonnen:
+    - M4 „schnell“ (schon vorher).
+    - M2 „schnell“ (Heer an der Frostsenke verloren).
+    - M5 „vorsichtig“ (kein Bauplatz für die Schmelze).
+  - M2 und M5 kippen, weil die Wächter andere Wege laufen und der Verlauf anders gewürfelt ist. Das sind Schwächen der Bot-Strategie; Aufstellung und Gegner der Espenhain-Karte sind unverändert.
+- Nicht geprüft: das Abspielen der Erzählerstimme im Browser. Der Test-Browser lädt die Tondateien ohne echte Bedienung nicht. Geprüft ist nur, dass alle Aufnahmen zum Missionstext passen.
+- Bitte anhören: M5 Abschluss („… zurück ins Espenhain“). Whisper hört dort im Zusammenhang noch „Espenheim“.
+
+### Danke
+- Danke an Sebastian für die Meldungen.
+
 ## 0.7.73 — 15.12.2026
 Vollbild am Computer, keine fremden Fehlermeldungen mehr, Spiegelbilder im Film am richtigen Platz und Eisspitzen im Stil der Weltkarte.
 

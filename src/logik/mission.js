@@ -35,7 +35,9 @@ export function missionsKarte(K, id, kartenDef) {
   if (!m) return def;
   const a = m.aendern || {};
   for (const g of def.gebiete) if (a.besitz?.[g.id]) g.besitz = a.besitz[g.id];
-  if (a.ki) def.ki = { raben: { ...(def.ki?.raben || {}), ...(a.ki.raben || {}) }, frost: { ...(def.ki?.frost || {}), ...(a.ki.frost || {}) } };
+  // KI: Karte < Heerfahrt (gilt für alle ihre Missionen, z. B. der Pakt Hrafnkels mit dem Frost) < Mission
+  const hk = K.heerfahrten.find((h) => h.id === m.heerfahrt)?.ki;
+  if (a.ki || hk) def.ki = { raben: { ...(def.ki?.raben || {}), ...(hk?.raben || {}), ...(a.ki?.raben || {}) }, frost: { ...(def.ki?.frost || {}), ...(hk?.frost || {}), ...(a.ki?.frost || {}) } };
   if (a.start) def.start = { ...def.start, ...a.start };
   if (a.winter != null) def.winter = !!a.winter;
   def.freigeschaltet = freigeschaltetFuer(K, id);

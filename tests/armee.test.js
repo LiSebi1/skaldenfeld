@@ -159,6 +159,35 @@ test("Umherstreifen: Wächter, Frost-Wesen und Rabenclan laufen gemächlich in I
   gleich(JSON.stringify(a.armee), JSON.stringify(b.armee));
 });
 
+test("Umherstreifen auf allen Karten: Wächter bleiben auch auf dem WEG in ihrem Gebiet (M6: Kupferkuppe → Nebelwald)", () => {
+  for (const kid of ["espenhain_tal", "nebelfjord", "eiskueste"]) {
+    const Mk = lies("../src/daten/karten/" + kid + ".json"), Kk = erzeugeKarte(Mk, T);
+    const z = neueWirtschaft(Kk, Mk, D); armeeAnlegen(Kk, z, E, T);
+    const gv = (u) => { const gi = Kk.gebietVon[Math.floor(u.y) * Kk.breite + Math.floor(u.x)]; return gi >= 0 ? Kk.gebiete[gi].id : null; };
+    const waechter = z.armee.einheiten.filter((u) => u.seite === "gegner" && u.wache);
+    wahr(waechter.length > 0, kid + ": hat Wächter");
+    const draussen = new Set();
+    for (let t = 0; t < 120; t += 0.1) {
+      armeeTakt(Kk, z, D, E, T, 0.1);
+      for (const u of waechter) if (u.lp > 0 && gv(u) !== u.heim) draussen.add(u.typ + "/" + u.heim + "→" + gv(u));
+    }
+    gleich([...draussen], [], kid + ": Wächter außerhalb ihres Gebiets");
+  }
+});
+
+test("Alter Spielstand: Wachposten außerhalb des eigenen Gebiets wird beim Laden ins Gebiet verlegt", () => {
+  const Mk = lies("../src/daten/karten/nebelfjord.json"), Kk = erzeugeKarte(Mk, T);
+  const z = neueWirtschaft(Kk, Mk, D); armeeAnlegen(Kk, z, E, T);
+  const gv = (p) => Kk.gebiete[Kk.gebietVon[Math.floor(p.y) * Kk.breite + Math.floor(p.x)]]?.id;
+  const u = z.armee.einheiten.find((v) => v.heim === "kupferkuppe" && v.typ === "frostkriecher");
+  u.wache = { x: 20.5, y: 15.5 }; u.x = 20.5; u.y = 15.5;   // so stand er vor v0.7.74 (in der Nebelsenke)
+  gleich(gv(u.wache), "nebelsenke");
+  armeeAnlegen(Kk, z, E, T);
+  gleich(gv(u.wache), "kupferkuppe", "Wachposten verlegt");
+  for (let t = 0; t < 40; t += 0.1) armeeTakt(Kk, z, D, E, T, 0.1);
+  gleich(gv(u), "kupferkuppe", "Wächter ist zurückgegangen");
+});
+
 test("Umherstreifen: Eindringlinge werden trotzdem vom ganzen Lager angegriffen", () => {
   const z = start();
   armeeTakt(K, z, D, E, T, 20);   // Wächter verteilt

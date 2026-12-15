@@ -21,17 +21,17 @@
     {
      "datei": "m1_ankunft/film-4.mp3",
      "text": "Du führst deinen Clan nach Süden, ins Espenhain-Tal. Hier ist der Boden noch warm genug für eine neue Siedlung.",
-     "dauer": 7.19
+     "dauer": 7.47
     },
     {
      "datei": "m1_ankunft/film-5.mp3",
      "text": "Dein Langhaus steht im Espenwald. Im Norden hausen Frostkriecher und ein Höhlenwicht in ihren Lagern – von dort ziehen auch Frost-Überfälle heran. Im Süden, am Rabenfels, wehen fremde Banner: Dorthin ist der Weg noch versperrt.",
-     "dauer": 15.18
+     "dauer": 15.58
     },
     {
      "datei": "m1_ankunft/film-6.mp3",
      "text": "Deine Ziele: Lass dein Dorf auf 8 Bürger wachsen, besetze den Weidegrund direkt südlich mit Nahrung und vertreibe die Frostkriecher aus dem Grauen Bruch im Norden – du brauchst seinen Stein.",
-     "dauer": 11.44
+     "dauer": 10.52
     }
    ],
    "nachher": {
@@ -127,13 +127,13 @@
     {
      "datei": "m5_gluttal/film-3.mp3",
      "text": "Sammle Ruhm, Eisen und Stein, kämpf dich zur Glutspalte durch und öffne das Siegel.",
-     "dauer": 5.48
+     "dauer": 5.32
     }
    ],
    "nachher": {
     "datei": "m5_gluttal/nachher.mp3",
     "text": "Das Siegel bricht. Aus der Spalte steigt warmes Licht, und der Schnee auf den Hängen beginnt zu tauen. Du trägst eine Glut der Urflamme zurück ins Espenhain. Das Herdfeuer brennt wieder – die erste Heerfahrt ist vollbracht.",
-    "dauer": 15.24
+    "dauer": 15.76
    }
   },
   "m6_nebelfjord": {
@@ -141,7 +141,7 @@
     {
      "datei": "m6_nebelfjord/film-1.mp3",
      "text": "Die Urglut brennt wieder im Espenhain. Doch Hrafnkel ist entkommen – nach Westen, übers Wasser.",
-     "dauer": 7.35
+     "dauer": 6.87
     },
     {
      "datei": "m6_nebelfjord/film-2.mp3",
@@ -165,7 +165,7 @@
     {
      "datei": "m7_eis/film-1.mp3",
      "text": "Hrafnkels Pakt wirkt schneller, als du dachtest. Über Nacht ist der Frost von der Nebelsenke herabgekrochen.",
-     "dauer": 7.27
+     "dauer": 6.91
     },
     {
      "datei": "m7_eis/film-2.mp3",
@@ -199,7 +199,7 @@
     {
      "datei": "m8_stahl/film-3.mp3",
      "text": "Deine Siedlung aus den letzten Kämpfen steht. Baue eine Köhlerei, bring die Schmelze zur höchsten Glut und rüste deine Krieger mit Stahl. Doch Hrafnkel schaut nicht länger nur zu.",
-     "dauer": 12.42
+     "dauer": 11.86
     }
    ],
    "nachher": {
@@ -218,7 +218,7 @@
     {
      "datei": "m9_silber/film-2.mp3",
      "text": "Im Silberhafen verkaufen Söldner ihre Äxte an den, der am besten zahlt. Und die Speermacher der Küste kennen ein Mittel gegen große Bestien.",
-     "dauer": 9.27
+     "dauer": 9.07
     },
     {
      "datei": "m9_silber/film-3.mp3",
@@ -237,7 +237,7 @@
     {
      "datei": "m10_eisriese/film-1.mp3",
      "text": "Im Westen der Eisküste bebt der Boden. Der Eisriese ist erwacht – geweckt von Hrafnkels Pakt mit dem Frost.",
-     "dauer": 6.91
+     "dauer": 8.55
     },
     {
      "datei": "m10_eisriese/film-2.mp3",
@@ -247,7 +247,7 @@
     {
      "datei": "m10_eisriese/film-3.mp3",
      "text": "Bilde Speerträger aus, zieh durch den Kaltwald zum Riesengrab und besiege den Eisriesen. Dann brich das Frost-Nest im Eisfjord.",
-     "dauer": 9.87
+     "dauer": 8.07
     }
    ],
    "nachher": {

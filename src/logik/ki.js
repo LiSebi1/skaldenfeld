@@ -309,7 +309,8 @@ function erweitern(karte, z, D, E, themen, r, ev) {
     if (z.besitz[g.id] !== "neutral" || !nachbarnMitBesitz(karte, z, g.id, "gegner").length) continue;
     const e = g.eroberung;
     if (e?.art === "besetzen") kandidaten.push({ g, art: "besetzen", kosten: e.kosten || {} });
-    else if (e?.art === "waechter") kandidaten.push({ g, art: "waechter", staerke: staerke(E, verteidiger(z, g.id)) });
+    // im Pakt (Heerfahrt 2) erobert er keine Lager der Frostwesen
+    else if (e?.art === "waechter" && !z.ki.frost.cfg?.pakt_raben) kandidaten.push({ g, art: "waechter", staerke: staerke(E, verteidiger(z, g.id)) });
   }
   kandidaten.sort((a, b) => (a.art === "besetzen" ? 0 : 1) - (b.art === "besetzen" ? 0 : 1) || a.g.index - b.g.index);
   for (const k of kandidaten) {
@@ -415,7 +416,9 @@ function uebernahmen(karte, z, D, E, themen, ev) {
 // Opfer eines Überfalls: "spieler" (du) oder "raben" (Rabenclan) → Besitz-Kennung seines Landes
 const opferBesitz = (opfer) => (opfer === "raben" ? "gegner" : "spieler");
 // Gilt ein geplanter Überfall noch? Seine Eishöhle steht noch und das Ziel gehört noch dem Opfer.
-const planGilt = (karte, z, plan) => eishoehlen(karte, z).some((h) => h.gid === plan.quelle) && z.besitz[plan.ziel] === opferBesitz(plan.opfer);
+// im Pakt gilt ein (vorher gespeicherter) Plan gegen den Rabenclan nicht mehr – dann wird neu geplant
+const planGilt = (karte, z, plan) => eishoehlen(karte, z).some((h) => h.gid === plan.quelle) && z.besitz[plan.ziel] === opferBesitz(plan.opfer)
+  && !(plan.opfer === "raben" && z.ki.frost.cfg?.pakt_raben);
 function frost(karte, z, D, E, themen, s, ev) {
   const f = z.ki.frost, cfg = f.cfg;
   const lh = langhausGebiet(karte, z);
@@ -592,8 +595,9 @@ function frostPlan(karte, z, themen) {
     paare.sort((a, b) => a.d - b.d);
     return paare.find((p) => grenzErreichbar(karte, z, themen, p.q.trupp, p.g.id)) || null;
   };
-  // Frostwesen greifen auch den Rabenclan an: abwechselnd dich und ihn (wenn beide erreichbar sind)
-  const r = z.ki.raben, fuerDich = naechstes("spieler"), fuerRaben = r?.aktiv && !r.besiegt ? naechstes("gegner") : null;
+  // Frostwesen greifen auch den Rabenclan an: abwechselnd dich und ihn (wenn beide erreichbar sind) –
+  // außer im Pakt (Heerfahrt 2: Hrafnkel ist mit dem Frost verbündet), dann nur dich
+  const r = z.ki.raben, fuerDich = naechstes("spieler"), fuerRaben = r?.aktiv && !r.besiegt && !z.ki.frost.cfg?.pakt_raben ? naechstes("gegner") : null;
   const opfer = fuerDich && fuerRaben ? (z.ki.frost.letztesOpfer === "spieler" ? "raben" : "spieler") : fuerDich ? "spieler" : fuerRaben ? "raben" : null;
   if (!opfer) return null;
   const w = opfer === "raben" ? fuerRaben : fuerDich;

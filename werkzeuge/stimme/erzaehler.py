@@ -5,22 +5,30 @@
 # Ergebnis: src/ton/erzaehler/<mission>/film-<n>.mp3, nachher.mp3 und src/ton/erzaehler/erzaehler.json
 #   { stimme, missionen: { <id>: { film: [{ datei, text, dauer } | null], nachher: { datei, text, dauer } } } }
 # Das Spiel spielt eine Aufnahme nur, wenn ihr text noch genau dem aktuellen Text entspricht.
-# Start: werkzeuge\stimme\.venv-cb\Scripts\python.exe werkzeuge\stimme\erzaehler.py [mission-id …]   (ohne = alle)
+# Start: werkzeuge\stimme\.venv-cb\Scripts\python.exe werkzeuge\stimme\erzaehler.py [mission-id | mission-id/film-<n> | mission-id/nachher …]
+#        (ohne = alle; mit „/teil“ nur diese Szene – die übrigen Aufnahmen der Mission bleiben)
 import json, re, sys, time, warnings
 from pathlib import Path
 import numpy as np, soundfile as sf, torch, pyloudnorm, librosa
 warnings.filterwarnings("ignore")
-HIER = Path(__file__).resolve().parent
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # „→“ u. Ä. auch bei umgeleiteter Windows-Konsole
+HIER =Path(__file__).resolve().parent
 SPIEL = HIER.parent.parent
 ZIEL = SPIEL / "src" / "ton" / "erzaehler"
 REFERENZ = HIER / "referenz" / "deutsch-b.wav"
 EINSTELLUNG = dict(exaggeration=0.6, cfg_weight=0.35, temperature=0.75)
-AUSSPRACHE = {"Hrafnkel": "Rafnkel"}            # nur für die Stimme (Whisper hörte sonst „Grafenkil“)
+AUSSPRACHE = {"Hrafnkel": "Rafnkel",             # nur für die Stimme (Whisper hörte sonst „Grafenkil“)
+              "Espenhain": "Espen Hain"}         # sonst meist „Espenheim“ (Probe 15.12.2026: 2/4 statt 1/4 richtig)
+PFLICHT = {"espenhain"}                          # muss Whisper genau so hören, sonst gilt die Fassung als falsch
+ZUSAMMEN = [(r"\bEspen[- ]?[Hh]ain\b", "Espenhain")]   # Whisper schreibt „Espen Hain“ – für den Vergleich zusammenziehen
 PAUSE_SATZ, PAUSE_ABSATZ = 0.35, 0.7
-VERSUCHE, GUT_GENUG = 5, 0.9
+VERSUCHE, GUT_GENUG = 8, 0.9
+# --saat=N: andere Würfe als beim letzten Lauf (gleiche Saat → gleiche Fassungen)
+SAAT = next((int(a.split("=", 1)[1]) for a in sys.argv[1:] if a.startswith("--saat=")), 7)
+sys.argv = [a for a in sys.argv if not a.startswith("--saat=")]
 
 sys.path.insert(0, str(HIER))
-from pruefen import treffer   # noqa: E402
+from pruefen import treffer, woerter   # noqa: E402
 
 
 def saetze(text):
@@ -45,18 +53,25 @@ def satz_erzeugen(modell, whisper, satz):
     """Bis zu VERSUCHE Fassungen; beste nach Whisper-Treffern und plausibler Länge."""
     beste = None
     for v in range(VERSUCHE):
-        torch.manual_seed(7 + v * 101)
+        torch.manual_seed(SAAT + v * 101)
         w = modell.generate(sprechbar(satz), language_id="de", audio_prompt_path=str(REFERENZ), **EINSTELLUNG)
         sig = w.squeeze(0).cpu().numpy().astype(np.float32)
         dauer = len(sig) / modell.sr
         zps = len(satz) / max(dauer, 0.1)                     # Zeichen je Sekunde: normal ca. 10–18
-        ton16 = librosa.resample(sig, orig_sr=modell.sr, target_sr=16000)
+        # in Endlautstärke gegenhören: leises Gemurmel am Satzende (M9 „… um Eifern zu erheben“) rutschte sonst durch
+        laut = pyloudnorm.Meter(modell.sr).integrated_loudness(sig)
+        pruef = np.clip(pyloudnorm.normalize.loudness(sig, laut, -18.0), -1, 1).astype(np.float32) if np.isfinite(laut) else sig
+        ton16 = librosa.resample(pruef, orig_sr=modell.sr, target_sr=16000)
         ist = " ".join(t.text.strip() for t in whisper.transcribe(ton16, language="de", beam_size=5, vad_filter=False)[0])
+        for muster, ersatz in ZUSAMMEN:
+            ist = re.sub(muster, ersatz, ist)
         q, mehr = treffer(satz, ist)
-        note = q - (0.25 if not 7 <= zps <= 21 else 0) - 0.02 * max(0, abs(mehr) - 2)
+        fehlt = [w for w in PFLICHT if w in woerter(satz) and w not in woerter(ist)]
+        # Extra-Wörter sind meist angehängte Wiederholungen („… übers Wasser. Übers Wasser …“) – streng bestrafen
+        note = q - (0.25 if not 7 <= zps <= 21 else 0) - 0.06 * max(0, mehr) - 0.02 * max(0, -mehr - 2) - 0.3 * len(fehlt)
         if not beste or note > beste[0]:
             beste = (note, sig, q, ist, v + 1)
-        if q >= GUT_GENUG and 7 <= zps <= 21 and abs(mehr) <= 2:
+        if q >= GUT_GENUG and 7 <= zps <= 21 and -2 <= mehr <= 1 and not fehlt:
             break
     return beste
 
@@ -84,7 +99,10 @@ if __name__ == "__main__":
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS
     from faster_whisper import WhisperModel
     K = json.loads((SPIEL / "src" / "daten" / "kampagne.json").read_text(encoding="utf-8"))
-    nur = set(sys.argv[1:])
+    nur = set(a.split("/")[0] for a in sys.argv[1:])
+    teile = {a for a in sys.argv[1:] if "/" in a}                     # z. B. m6_nebelfjord/film-1
+    def neu_machen(mid, teil):
+        return not teile or mid in sys.argv[1:] or f"{mid}/{teil}" in teile
     t0 = time.time()
     modell = ChatterboxMultilingualTTS.from_pretrained(device="cuda" if torch.cuda.is_available() else "cpu")
     whisper = WhisperModel("small", device="cpu", compute_type="int8")
@@ -97,13 +115,21 @@ if __name__ == "__main__":
                 continue
             print("==", m["id"], flush=True)
             ein = {"film": [], "nachher": None}
+            alt = manifest["missionen"].get(m["id"], {})
+            alt_film = alt.get("film") or []
             for i, sz in enumerate(m.get("film", [])):
                 if not sz.get("text"):
                     ein["film"].append(None); continue
                 d = ZIEL / m["id"] / f"film-{i + 1}.mp3"
+                vorher = alt_film[i] if i < len(alt_film) else None
+                if not neu_machen(m["id"], f"film-{i + 1}") and vorher and vorher.get("text") == sz["text"] and d.exists():
+                    ein["film"].append(vorher); continue                  # Aufnahme passt noch – behalten
                 ein["film"].append({"datei": f"{m['id']}/{d.name}", "text": sz["text"], "dauer": stueck(modell, whisper, [sz["text"]], d, log)})
             nach = m.get("story", {}).get("nachher", [])
-            if nach:
+            alt_nach = alt.get("nachher") or {}
+            if nach and not neu_machen(m["id"], "nachher") and alt_nach.get("text") == " ".join(nach) and (ZIEL / m["id"] / "nachher.mp3").exists():
+                ein["nachher"] = alt_nach
+            elif nach:
                 d = ZIEL / m["id"] / "nachher.mp3"
                 ein["nachher"] = {"datei": f"{m['id']}/nachher.mp3", "text": " ".join(nach), "dauer": stueck(modell, whisper, nach, d, log)}
             manifest["missionen"][m["id"]] = ein

@@ -122,11 +122,23 @@ export function einheitErzeugen(z, E, typ, pos, extra) { return neueEinheit(z.ar
 // ---------- Anlegen ----------
 // Clan der Start-Verteidiger: Rabenkrieger/-jarl gehören zum Rabenclan, Monster sind „wild"
 const clanVonTyp = (typ) => (typ.startsWith("gegner_") ? "raben" : "wild");
+// Freies Feld für einen Wachposten – im eigenen Gebiet (liegt die Mitte an Fels, griff die Suche sonst ins Nachbargebiet)
+function wachPlatz(karte, ok, g, x, y) {
+  const drin = (tx, ty) => ok(tx, ty) && karte.gebietVon[ty * karte.breite + tx] === g.index;
+  return naechsteBegehbare(karte.breite, karte.hoehe, drin, x, y, 4) || naechsteBegehbare(karte.breite, karte.hoehe, drin, x, y, 8)
+    || naechsteBegehbare(karte.breite, karte.hoehe, ok, x, y, 4);
+}
 export function armeeAnlegen(karte, z, E, themen) {
   if (z.armee) {
     for (const u of z.armee.einheiten) {
       if (u.seite === "gegner" && !u.clan) u.clan = clanVonTyp(u.typ);
       const d = einheitDef(E, u.typ); if (d && u.lp > d.lp) u.lp = d.lp;   // geänderte Werte (z. B. Rabenkrieger 95 → 75 LP) gelten auch für gespeicherte Einheiten
+      // alte Spielstände: Wachposten außerhalb des eigenen Gebiets (M6 Kupferkuppe → Nebelsenke) ins Gebiet verlegen
+      const g = u.seite === "gegner" && u.wache && u.heim ? karte.gebiete[karte.index.get(u.heim)] : null;
+      if (g && karte.gebietVon[Math.floor(u.wache.y) * karte.breite + Math.floor(u.wache.x)] !== g.index) {
+        const p = wachPlatz(karte, begehbarFn(karte, themen, z), g, u.wache.x, u.wache.y);
+        if (p) u.wache = { x: p.x, y: p.y };
+      }
     }
     return z.armee;
   }
@@ -139,7 +151,7 @@ export function armeeAnlegen(karte, z, E, themen) {
     (e.gegner || []).forEach((typ, i, alle) => {
       if (!einheitDef(E, typ)) return;
       const w = (i / Math.max(1, alle.length)) * Math.PI * 2 + 0.5, r = alle.length > 1 ? 1.1 : 0;
-      const p = naechsteBegehbare(karte.breite, karte.hoehe, ok, g.mitte.x + 0.5 + Math.cos(w) * r, g.mitte.y + 0.5 + Math.sin(w) * r, 4)
+      const p = wachPlatz(karte, ok, g, g.mitte.x + 0.5 + Math.cos(w) * r, g.mitte.y + 0.5 + Math.sin(w) * r)
         || { x: g.mitte.x + 0.5, y: g.mitte.y + 0.5 };
       neueEinheit(a, E, typ, p, { heim: g.id, wache: { x: p.x, y: p.y }, clan: clanVonTyp(typ), rolle: "garnison" });
     });
@@ -475,7 +487,10 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
   const lagerSumme = new Map();
   for (const u of a.einheiten) if (u.wache && u.heim) { const m = lagerSumme.get(u.heim) || { x: 0, y: 0, n: 0 }; m.x += u.wache.x; m.y += u.wache.y; m.n++; lagerSumme.set(u.heim, m); }
   const lagerMitte = (u) => { const m = lagerSumme.get(u.heim); return m ? { x: m.x / m.n, y: m.y / m.n } : u.wache; };
-  const feindeVon = (u) => a.einheiten.filter((v) => fraktion(v) !== fraktion(u) && v.lp > 0 && !v.flucht);
+  // Pakt (Heerfahrt 2): Rabenclan und Frostwesen („wild“) sind verbündet und gehen nicht aufeinander los
+  const pakt = !!z.ki?.frost?.cfg?.pakt_raben;
+  const verbuendet = (u, v) => pakt && ((fraktion(u) === "raben" && fraktion(v) === "wild") || (fraktion(u) === "wild" && fraktion(v) === "raben"));
+  const feindeVon = (u) => a.einheiten.filter((v) => fraktion(v) !== fraktion(u) && !verbuendet(u, v) && v.lp > 0 && !v.flucht);
   // Gegner verteilen sich (Wunsch 14.12.2026): Wer schon von N Einheiten derselben Fraktion angegriffen wird, zählt für
   // die nächste um N × ZIEL_VERTEILEN Felder weiter weg – so gehen nicht alle Monster auf einen deiner Soldaten.
   // ZIEL_HAFTEN: das bisherige Ziel wird leicht bevorzugt (kein Hin- und Herspringen). Gilt nicht für deine Einheiten.
@@ -937,11 +952,15 @@ function streifen(karte, themen, z, u, s, tempo, gid, mitte) {
       if (Math.hypot(tx + 0.5 - u.x, ty + 0.5 - u.y) < 1.2) continue;   // nicht nur einen Schritt weit
       felder.push([tx, ty]);
     }
+    // Der Weg bleibt im eigenen Gebiet (sonst kürzen Wächter durch das Land des Spielers ab – gemeldet in M6:
+    // Frostkriecher der Kupferkuppe liefen kurz durch den Nebelwald). Steht er schon draußen, darf er frei zurück.
+    const drin = karte.gebietVon[Math.floor(u.y) * B + Math.floor(u.x)] === gi;
+    const wegOk = drin ? (x, y) => ok(x, y) && karte.gebietVon[y * B + x] === gi : ok;
     for (let v = 0; v < 4 && !st.ziel && felder.length; v++) {
       st.n++;
       const [tx, ty] = felder[Math.floor(hash2(saat, st.n, 1) * felder.length) % felder.length];
       const x = tx + 0.2 + hash2(saat, st.n, 2) * 0.6, y = ty + 0.2 + hash2(saat, st.n, 4) * 0.6;
-      const p = findePfadGitter(B, karte.hoehe, ok, u, { x, y }, 400);
+      const p = findePfadGitter(B, karte.hoehe, wegOk, u, { x, y }, 400);
       if (!p) continue;
       st.ziel = { x, y }; u.pfad = p; u.endpunkt = { x, y };
     }

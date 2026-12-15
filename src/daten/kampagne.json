@@ -395,6 +395,11 @@
       "id": "hrafnkels_rache",
       "name": "Hrafnkels Rache",
       "untertitel": "Glut unter dem Frost – Zweiter Teil",
+      "ki": {
+        "frost": {
+          "pakt_raben": true
+        }
+      },
       "missionen": [
         {
           "id": "m6_nebelfjord",
