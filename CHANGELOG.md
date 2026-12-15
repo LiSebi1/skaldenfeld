@@ -4,6 +4,22 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.72 — 15.12.2026
+Weltkarte am Handy: Der Kopf mit Titel, Konto und Ruhm ist jetzt klar lesbar statt verwaschen.
+
+### Hinzugefügt
+- Keine neuen Funktionen.
+
+### Bugs
+- Am Handy lag der Kopf der Weltkarte halb durchsichtig über Schnee und Nebel der Karte. Uhrzeit-Leiste, „Skaldenfeld“ und der Untertitel wirkten dadurch verschwommen. Der Kopf hat jetzt einen festen dunklen Hintergrund (auch hinter der Uhrzeit-Leiste), der nur ganz unten weich in die Karte ausläuft; der Titel bekommt einen Schatten, der Untertitel mehr Kontrast. iPad und Desktop unverändert.
+
+### Getestet
+- Alle 342 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright): iPhone 13 und iPhone SE → Kopf fest dunkel, im Bild klar lesbar; iPad und Desktop unverändert; keine Seitenfehler.
+
+### Danke
+- Danke an Sebastian für die Meldung.
+
 ## 0.7.71 — 15.12.2026
 **Die Eisküste:** neue Karte mit Mission 9 „Silber für Speere“ und Mission 10 „Der Eisriese“ – samt neuem Endgegner.
 

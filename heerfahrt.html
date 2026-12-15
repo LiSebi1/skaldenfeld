@@ -346,7 +346,12 @@
     .k-knoepfe{position:sticky;bottom:0;margin:12px -14px 0;padding:10px 14px calc(10px + var(--sab));background:linear-gradient(180deg,rgba(26,21,18,0),#1a1512 30%);z-index:2}
     .k-knoepfe .k-knopf{flex:1}
     .k-fuss{margin:10px 0 calc(12px + var(--sab))}
-    .kampagne.welt .k-oben{padding:calc(8px + var(--sat)) calc(10px + var(--sar)) 16px calc(10px + var(--sal))}
+    /* Handy (Wunsch 15.12.2026): Kopf fest dunkel statt halb durchsichtig – sonst wirken Uhrzeit-Leiste, Titel und
+       Untertitel über Schnee und Nebel der Karte verwaschen. Nur die letzten 14 px laufen weich in die Karte aus. */
+    .kampagne.welt .k-oben{padding:calc(8px + var(--sat)) calc(10px + var(--sar)) 18px calc(10px + var(--sal));
+      background:linear-gradient(180deg,#0b131b 0,#0d1620 calc(100% - 16px),rgba(13,22,32,0) 100%)}
+    .kampagne.welt .k-kopf h1{text-shadow:0 2px 0 #05080b,0 0 12px rgba(0,0,0,.6)}
+    .kampagne.welt .k-kopf .k-unter{color:#c9bca4}
     .kampagne.welt .k-kopf h1{font-size:26px} .kampagne.welt .k-clan{margin:6px -10px 0;padding:0 10px 2px}
     .kampagne.welt .k-details{left:calc(6px + var(--sal));right:calc(6px + var(--sar));top:auto;bottom:0;width:auto;max-height:60dvh;
       padding:10px 14px 0;border-radius:16px 16px 0 0;border-bottom:none}
