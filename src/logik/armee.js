@@ -155,6 +155,7 @@ export function kannAusbilden(z, D, E, gid, nr, typ, namen) {
   if (!g || g.typ !== "kriegerhalle") return { ok: false, grund: "Keine Kriegerhalle" };
   if (!d || !d.kosten) return { ok: false, grund: "Kann hier nicht ausgebildet werden" };
   if (g.stufe < 1 || g.bau || g.abriss) return { ok: false, grund: "Die Halle ist nicht bereit" };
+  if (d.freischaltung && !((z.freigeschaltet?.[typ] || 0) >= 1)) return { ok: false, grund: "Noch nicht freigeschaltet", gesperrt: true, versteckt: true };   // Speerträger/Berserker: eigene Freischaltung (Heerfahrt 2)
   if (!(stufeDef(D, g.typ, g.stufe)?.ausbildet || []).includes(typ)) return { ok: false, grund: "Braucht Kriegerhalle Stufe " + (d.halleStufe || 2), gesperrt: true };
   if (freieSiedler(z) < 1) return { ok: false, grund: "Kein freier Siedler" };
   const fehlt = fehlendeKosten(z, d.kosten);
@@ -558,7 +559,9 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
         u.cd -= s;
         if (u.cd <= 0) {
           // Ausrüstung (wirksame Werte) + Jarl-Schlachtruf obendrauf
-          const grund = Math.max(1, wirksameWerte(z, E, u).angriff - (wirksameWerte(z, E, feind).ruestung || 0));
+          // Speerträger (gegen_gross): mehrfacher Angriff gegen große Bestien (einheiten.json „gross“: Höhlenwicht, Fjordbestie …)
+          const mal = d.gegen_gross && einheitDef(E, feind.typ)?.gross ? d.gegen_gross : 1;
+          const grund = Math.max(1, wirksameWerte(z, E, u).angriff * mal - (wirksameWerte(z, E, feind).ruestung || 0));
           const schaden = u.schlachtruf && u.schlachtruf.bis > a.zeit ? Math.round(grund * (1 + u.schlachtruf.staerke) * 10) / 10 : grund;   // Jarl-Schlachtruf
           feind.lp -= schaden; feind.getroffen = a.zeit; feind.imKampf = a.zeit;
           u.cd = d.takt;

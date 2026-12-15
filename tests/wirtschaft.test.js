@@ -29,7 +29,8 @@ test("Gebäudedaten sind vollständig und stimmig", () => {
     for (const id of d.rohstoff || []) wahr(T.ressourcen[id], typ + ": unbekannter Rohstoff " + id);
     for (const th of d.themen || []) wahr(T.themen[th], typ + ": unbekanntes Thema " + th);
   }
-  for (const typ of Object.keys(M.freigeschaltet)) wahr(D.gebaeude[typ], "Freischaltung für unbekanntes Gebäude " + typ);
+  const EIN = lies("../src/daten/einheiten.json").einheiten;   // Einheiten mit eigener Freischaltung (Speerträger, Berserker) dürfen auch drinstehen
+  for (const typ of Object.keys(M.freigeschaltet)) wahr(D.gebaeude[typ] || EIN[typ]?.freischaltung, "Freischaltung für unbekanntes Gebäude " + typ);
 });
 
 test("Start: Langhaus steht, 4 Siedler, Lager laut Mission, Vorräte aus den Gebieten", () => {

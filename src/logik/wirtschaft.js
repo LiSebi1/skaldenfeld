@@ -508,13 +508,13 @@ function schmelzeSchritt(z, D, gid, g, s) {
 // der Schmied (1 Arbeiter) da ist; Hunger halbiert das Tempo. Fertig → z.armee.ausruestung[typ] = Stufe: alle Einheiten
 // dieser Art bekommen die Werte aus einheiten.json „ausruestung“ dazu (armee.js wirksameWerte), auch später ausgebildete.
 // Alte Spielstände: z.armee.ausruestung war EINE Zahl für alle Arten – gilt weiter für alle.
-export const AUSRUESTUNG_TYPEN = ["krieger", "bogenschuetze", "jarl"];
+export const AUSRUESTUNG_TYPEN = ["krieger", "bogenschuetze", "speertraeger", "berserker", "jarl"];
 export function ausruestungsStufe(z, typ) {
   const a = z.armee?.ausruestung;
   if (typeof a === "number") return a;
   if (!a) return 0;
   if (typ) return a[typ] || 0;
-  return Math.min(...AUSRUESTUNG_TYPEN.map((t) => a[t] || 0));   // ganze Armee: die niedrigste Stufe
+  return Math.min(...["krieger", "bogenschuetze", "jarl"].map((t) => a[t] || 0));   // ganze Armee: die niedrigste Stufe (der Grundtruppen)
 }
 export function ausruestungObjekt(z) {
   const a = z.armee?.ausruestung;

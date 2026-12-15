@@ -4,6 +4,33 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.64 — 15.12.2026
+Heerfahrt 2, vierte Grundlage: zwei neue Truppen. Der Speerträger stellt sich großen Bestien, der Berserker stürmt ohne Rüstung nach vorn.
+
+### Hinzugefügt
+- **Speerträger** (🔱, Kriegerhalle Stufe 2, 25 Holz + 10 Nahrung): ❤ 70 · ⚔ 7 · 🛡 3, langsamer, etwas längerer Speer. Gegen **große Bestien** (Höhlenwicht, Fjordbestie/Frostherz, später der Eisriese) trifft er **2,5-fach** – z. B. 12,5 gegen die Fjordbestie, wo ein Axtkrieger nur 3 schafft.
+- **Berserker** (🐻, Kriegerhalle **Stufe 3**, 30 Holz + 20 Nahrung): ❤ 85 · ⚔ 15 · 🛡 0, schnell, schlägt mit zwei Äxten oft zu.
+- **Kriegerhalle Stufe 3** (60 Holz + 70 Stein).
+- Beide brauchen eine **eigene Freischaltung**: in Heerfahrt 1 tauchen sie nicht auf (die Kriegerhalle zeigt dort weiter nur Axtkrieger und Bogenschütze); im Feldzug kommen sie mit Mission 9 (Speerträger) und Mission 11 (Berserker). **Freies Spiel:** beide offen, Kriegerhalle bis Stufe 3.
+- Die Schmiede rüstet auch Speerträger und Berserker aus (Bronze, Eisen, Stahl).
+- Eigene Symbole in Truppenleiste und Fenstern (🔱, 🐻), Grafik vom Hilfs-Agenten (v0.7.56).
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 303 Tests grün (`node tests/lauf.js`), davon 4 neue (`tests/einheiten2.test.js`):
+  - erster Treffer des Speerträgers gegen Fjordbestie 12,5 und Höhlenwicht 14,5, gegen einen Frostkriecher 6; Axtkrieger gegen die Bestie 3
+  - Berserker erst an Halle 3, beide nur mit Freischaltung (Axtkrieger immer)
+  - Ausrüstung gilt für beide
+  - keine Mission der Heerfahrt 1 schaltet sie frei
+  - Datentest der Freischaltungen erlaubt jetzt auch diese zwei Einheiten. Gegenprobe mit der alten Armee-Logik: 2 Tests rot.
+- Browser (Playwright):
+  - freies Spiel auf Desktop, iPad quer und iPhone 13: Kriegerhalle 3 bietet alle vier Truppen; Speerträger und Berserker ausgebildet, stehen an der Halle (im Bild angesehen); Truppenleiste 👑 🔱 🐻; Schmiede listet beide
+  - Mission 2: Kriegerhalle nur Axtkrieger und Bogenschütze
+  - keine Seitenfehler
+- Werte sind Startwerte; Mission 10 (Eisriese) und 11 prüft der Bot-Durchspiel.
+
 ## 0.7.63 — 15.12.2026
 iPhone SE: Bei offenem Fenster liegen keine Knöpfe mehr über der Rohstoffleiste.
 

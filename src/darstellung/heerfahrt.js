@@ -50,7 +50,7 @@ function gegnerListe(liste) {
 }
 const zahl = (n) => Number(n).toLocaleString("de-DE");
 const eine = (n) => (Math.round(n * 10) / 10).toLocaleString("de-DE");
-const EINHEIT_ICON = { jarl: "👑", krieger: "🪓", bogenschuetze: "🏹", gegner_jarl: "👑", gegner_krieger: "🗡️", frostkriecher: "🐛", hoehlenwicht: "👹", fjordbestie: "🐺" };
+const EINHEIT_ICON = { jarl: "👑", krieger: "🪓", bogenschuetze: "🏹", speertraeger: "🔱", berserker: "🐻", gegner_jarl: "👑", gegner_krieger: "🗡️", frostkriecher: "🐛", hoehlenwicht: "👹", fjordbestie: "🐺" };
 const einheitIcon = (typ) => EINHEIT_ICON[typ] || "⚔️";
 const dauer = (s) => (s < 60 ? s + " s" : Math.floor(s / 60) + " min" + (s % 60 ? " " + (s % 60) + " s" : ""));
 
@@ -644,7 +644,8 @@ async function start() {
   function hallenAbschnitte(g, p, gb) {
     const out = [];
     // Einheiten, deren Hallen-Stufe es in dieser Mission nicht gibt, sind ausgeblendet
-    const zeilen = Object.entries(E.einheiten).filter(([, d]) => d.seite === "spieler" && d.kosten && (d.halleStufe || 1) <= W.maxStufe(zustand, D, "kriegerhalle")).map(([typ, d]) => {
+    const frei = (typ, d) => !d.freischaltung || (zustand.freigeschaltet?.[typ] || 0) >= 1;   // Speerträger/Berserker erst mit eigener Freischaltung
+    const zeilen = Object.entries(E.einheiten).filter(([typ, d]) => d.seite === "spieler" && d.kosten && frei(typ, d) && (d.halleStufe || 1) <= W.maxStufe(zustand, D, "kriegerhalle")).map(([typ, d]) => {
       const k = A.kannAusbilden(zustand, D, E, g.id, p.nr, typ, themen);
       const w = A.wirksameWerte(zustand, E, { typ, seite: "spieler" });   // mit Ausrüstung aus der Schmiede
       return el("div", { class: "opt" + (k.ok ? "" : " aus") + (k.gesperrt ? " gesperrt" : "") },
@@ -798,7 +799,7 @@ async function start() {
   }
 
   // Truppenarten, für die geschmiedet werden kann (Bogenschützen nur, wenn es sie in dieser Mission gibt)
-  const schmiedeTypen = () => W.AUSRUESTUNG_TYPEN.filter((t) => t === "jarl" || (E.einheiten[t]?.halleStufe || 1) <= W.maxStufe(zustand, D, "kriegerhalle"));
+  const schmiedeTypen = () => W.AUSRUESTUNG_TYPEN.filter((t) => t === "jarl" || ((E.einheiten[t]?.halleStufe || 1) <= W.maxStufe(zustand, D, "kriegerhalle") && (!E.einheiten[t]?.freischaltung || (zustand.freigeschaltet?.[t] || 0) >= 1)));
   function schmiedeAbschnitte(g, p, i) {
     const sd = i.schmiede, out = [];
     out.push(abschnitt("🛡 Ausrüstung je Truppenart",
