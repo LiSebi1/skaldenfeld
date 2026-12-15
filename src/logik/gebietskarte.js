@@ -59,7 +59,38 @@ export function pruefeKartenDef(def, themenDaten) {
     if (!(Number.isInteger(g.bauplaetze) && g.bauplaetze >= 0 && g.bauplaetze <= 12)) f.push(g.id + ": bauplaetze muss 0..12 sein");
   }
   if (!(def.gebiete || []).some((g) => g.besitz === "spieler")) f.push("kein Startgebiet (besitz: spieler)");
+  for (const [i, fj] of (def.fjorde || []).entries()) {
+    if (!Array.isArray(fj?.punkte) || fj.punkte.length < 2 || fj.punkte.some((p) => !Array.isArray(p) || p.length !== 2)) f.push("fjord " + (i + 1) + ": punkte = mindestens 2 [x, y]");
+    if (fj && !(fj.breite == null || fj.breite > 0)) f.push("fjord " + (i + 1) + ": breite muss > 0 sein");
+  }
   return f;
+}
+
+// Fjorde (Heerfahrt 2): Meeresarme, die entlang einer Linie (punkte = [[x, y], …] in Kacheln) ins Land greifen.
+// breite = Breite am Anfang (Standard 2), breite_ende = am Ende (verjüngt sich dorthin). Das Ufer franst mit Rauschen aus.
+// Ergebnis: Maske (1 = Meer), die Gebietszuordnung lässt diese Kacheln frei – wie den Rand.
+function abstandAufStrecke(px, py, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / l2));
+  return { d: Math.hypot(px - (a[0] + t * dx), py - (a[1] + t * dy)), t, len: Math.sqrt(l2) };
+}
+export function fjordMaske(def, W, H, saat) {
+  const m = new Uint8Array(W * H);
+  for (const fj of def.fjorde || []) {
+    const P = fj.punkte, b0 = fj.breite ?? 2, b1 = fj.breite_ende ?? b0;
+    const laengen = P.slice(1).map((p, i) => Math.hypot(p[0] - P[i][0], p[1] - P[i][1])), gesamt = laengen.reduce((a, c) => a + c, 0) || 1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let best = Infinity, s0 = 0, weg = 0;
+      for (let i = 0; i + 1 < P.length; i++) {
+        const q = abstandAufStrecke(x, y, P[i], P[i + 1]);
+        if (q.d < best) { best = q.d; weg = s0 + q.t * q.len; }
+        s0 += laengen[i];
+      }
+      const breite = b0 + (b1 - b0) * (weg / gesamt);
+      if (best < breite / 2 + (rauschen(saat + 11, x, y, 3) - 0.5) * 1.4) m[y * W + x] = 1;
+    }
+  }
+  return m;
 }
 
 // ---------- Karte erzeugen ----------
@@ -71,11 +102,13 @@ export function erzeugeKarte(def, themenDaten) {
   const n = def.gebiete.length;
   const gebietVon = new Int16Array(W * H).fill(-1);
   const I = (x, y) => y * W + x;
+  const fjord = fjordMaske(def, W, H, saat);
+  for (const g of def.gebiete) if (fjord[I(g.zentrum[0], g.zentrum[1])]) throw new Error("Karte " + def.id + ": " + g.id + " – zentrum liegt im Fjord");
 
   // 1) Rand (Meer) + gewichtete Voronoi-Zuordnung mit verzerrten Koordinaten
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const d = Math.min(x, y, W - 1 - x, H - 1 - y);
-    if (d < rand + rauschen(saat + 7, x, y, 5) * 2 - 0.5) continue;
+    if (d < rand + rauschen(saat + 7, x, y, 5) * 2 - 0.5 || fjord[I(x, y)]) continue;   // Rand oder Fjord = Meer
     // zwei Rausch-Oktaven verbiegen die Voronoi-Grenzen zu natürlichen Linien
     const wx = x + (rauschen(saat + 1, x, y, 7) - 0.5) * 8 + (rauschen(saat + 3, x, y, 2.5) - 0.5) * 2.5;
     const wy = y + (rauschen(saat + 2, x, y, 7) - 0.5) * 8 + (rauschen(saat + 4, x, y, 2.5) - 0.5) * 2.5;

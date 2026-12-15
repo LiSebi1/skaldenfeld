@@ -4,6 +4,28 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.65 — 15.12.2026
+Heerfahrt 2, letzte Grundlage: größere Karten und Fjorde – und die erste neue Karte, der **Nebelfjord** (60×44, 14 Gebiete).
+
+### Hinzugefügt
+- **Fjorde** in der Kartenerzeugung: Meeresarme entlang einer Linie greifen tief ins Land, verjüngen sich zum Ende und haben ein natürlich ausgefranstes Ufer. Gebiete wachsen um sie herum; ein Gebietsmittelpunkt im Fjord wird abgelehnt.
+- **Karte Nebelfjord** (für die Missionen 6–8), deutlich größer als bisher (60×44 statt 48×36–50×38):
+  - Der Hauptfjord trennt den Westen (Nebelwald = Start, Fjordweide, **Hafenmarkt**, Grauklippe, Kupferkuppe, Frost-Nest Nebelsenke) vom Osten (Runenhain, Nebelmoor, Eisenrinne, **Kohlwald**, Frost-Nest Eisfeld, **Rabenschanze** = Vorposten des Rabenclans, Ostbucht). West und Ost hängen nur über das Hochland im Norden zusammen.
+  - Dazu ein kleiner Fjord im Nordwesten und eine Bucht im Osten.
+  - Zum Ausprobieren schon im freien Spiel: `heerfahrt.html?karte=nebelfjord` (alles aus Heerfahrt 2 freigeschaltet). Die Missionen auf dieser Karte folgen.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 315 Tests grün (`node tests/lauf.js`), davon 12 neue:
+  - die 8 allgemeinen Kartentests jetzt auch für den Nebelfjord (Zusammenhang, Bauplätze, Vorkommen, Start nicht neben Rabenschanze/Eisfeld …)
+  - Nebelfjord: Fjordkacheln sind Meer, keine Nachbarschaft über den Fjord, West–Ost nur im Norden; Fjord-Eingaben werden geprüft
+  - Der Jarl marschiert vom Start um den Fjord herum bis zum Nordstrand
+  - Rechenzeit: ein ganzer Spieltakt auf der großen Karte 0,5 ms
+  - Gegenprobe ohne Fjord-Erzeugung: rot
+- Browser (Playwright): Bildtempo beim Ziehen auf Gluttal und Nebelfjord verglichen – Desktop 16,7/16,7 ms, iPad 90/89 ms, iPhone SE 33/33 ms (Median; Test-WebKit zeichnet ohne Grafikkarte, deshalb zählt nur der Vergleich): die große Karte ist nicht langsamer. Karte aufgedeckt und Fjord nah angesehen. Keine Seitenfehler.
+
 ## 0.7.64 — 15.12.2026
 Heerfahrt 2, vierte Grundlage: zwei neue Truppen. Der Speerträger stellt sich großen Bestien, der Berserker stürmt ohne Rüstung nach vorn.
 

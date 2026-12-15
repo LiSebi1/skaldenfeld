@@ -13,6 +13,7 @@ const KARTEN = [
   { id: "espenhain_tal", boss: ["rabenfels"] },
   { id: "frostpass", boss: ["frostherz", "eisengrube"], ohneRaben: true, winter: true },
   { id: "gluttal", boss: ["schwarzwacht", "glutspalte"], siegelNurUeber: ["flammenhang", "erzschlund"] },
+  { id: "nebelfjord", boss: ["rabenschanze", "eisfeld"] },
 ];
 
 console.log("Missionskarten (Format und Aufbau):");
@@ -137,5 +138,26 @@ for (const K of KARTEN) {
     gleich(siegel.eroberung, { art: "story", schritt: "siegel" });
     for (const nb of siegel.nachbarn) wahr(["flammenhang", "erzschlund"].includes(nb), "Siegel grenzt an " + nb);
     gleich(siegel.nachbarn.length, 2);
+  });
+}
+
+{
+  // Heerfahrt 2: größere Karte mit Fjorden
+  const def = lies("../src/daten/karten/nebelfjord.json"), K = erzeugeKarte(def, THEMEN);
+  const nb = (a, b) => K.gebiete.find((g) => g.id === a).nachbarn.includes(b);
+  test("nebelfjord: 60×44 mit 14 Gebieten; der Fjord trennt Hafenmarkt und Nebelmoor, West und Ost hängen nur im Norden zusammen", () => {
+    gleich([K.breite, K.hoehe, K.gebiete.length], [60, 44, 14]);
+    for (const [x, y] of [[29, 41], [29, 36], [31, 30], [30, 24]]) gleich(K.gebietVon[y * K.breite + x], -1, "Fjord bei " + x + "," + y);
+    wahr(!nb("hafenmarkt", "nebelmoor") && !nb("hafenmarkt", "runenhain") && !nb("fjordweide", "runenhain"), "über den Fjord keine Nachbarschaft");
+    const west = new Set(["nebelwald", "fjordweide", "hafenmarkt", "grauklippe", "kupferkuppe", "nebelsenke"]);
+    const bruecken = K.gebiete.filter((g) => west.has(g.id)).flatMap((g) => g.nachbarn.filter((n) => !west.has(n)).map((n) => g.id + "→" + n));
+    wahr(bruecken.length >= 1 && bruecken.every((b) => /kupferkuppe|nebelsenke/.test(b.split("→")[0])), "Verbindung nur über den Norden: " + bruecken.join(", "));
+    wahr(K.gebiete.find((g) => g.id === "nebelsenke").thema === "frost" && K.gebiete.find((g) => g.id === "eisfeld").thema === "frost", "zwei Frost-Nester");
+  });
+  test("Fjorde: zentrum im Fjord wird abgelehnt, fehlerhafte punkte auch", () => {
+    let fehler = "";
+    try { erzeugeKarte({ ...def, fjorde: [{ punkte: [[9, 30], [9, 20]], breite: 3 }] }, THEMEN); } catch (e) { fehler = e.message; }
+    wahr(/nebelwald – zentrum liegt im Fjord/.test(fehler), fehler);
+    wahr(pruefeKartenDef({ ...def, fjorde: [{ punkte: [[1, 1]] }] }, THEMEN).some((t) => /fjord 1/.test(t)), "zu wenige Punkte");
   });
 }
