@@ -205,7 +205,9 @@ export function spieleFilm({ szenen = [], titel = "", untertitel = "", knopf = "
     }
     // Spiegelung eines Schiffs im Wasser (gestauchter, blasser Abdruck)
     function schiffspiegel(x, y, s, r, now, ph, o, a = 0.25) {
-      g.save(); g.globalAlpha = a; g.translate(0, y * 2 + 6 * s); g.scale(1, -0.45); langschiff(x, y, s, r, now, ph, { ...o, fackel: false }); g.restore(); g.globalAlpha = 1;
+      // an der Wasserlinie wl spiegeln (gestaucht auf 45 %): wl bleibt, alles darüber erscheint darunter
+      const wl = y + 4 * s;
+      g.save(); g.globalAlpha = a; g.translate(0, wl * 1.45); g.scale(1, -0.45); langschiff(x, y, s, r, now, ph, { ...o, fackel: false }); g.restore(); g.globalAlpha = 1;
     }
     // Marktstand mit rot-creme gestreiftem Vordach (wie der Handelsposten im Spiel)
     function marktstand(x, y, w2, hh, now, ph, ware = 0) {

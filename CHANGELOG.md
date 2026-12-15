@@ -4,6 +4,37 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.73 — 15.12.2026
+Vollbild am Computer, keine fremden Fehlermeldungen mehr, Spiegelbilder im Film am richtigen Platz und Eisspitzen im Stil der Weltkarte.
+
+### Hinzugefügt
+- **Vollbild-Knopf** im Browser am PC, Mac und Linux (Chrome, Edge, Firefox, Safari am Mac):
+  - auf der Weltkarte oben rechts neben Konto und Ton
+  - im Spiel in der Titelleiste
+  - Ein Klick schaltet Vollbild ein, ein zweiter (oder Esc) wieder aus. Das Symbol wechselt passend.
+  - Wo der Browser kein Vollbild kann (iPhone-Safari), erscheint der Knopf gar nicht.
+
+### Bugs
+- Die Meldung „Fehler: Uncaught TypeError: this.event.setServer is not a function“ kam nicht aus dem Spiel, sondern aus einer Browser-Erweiterung. Die Fehleranzeige zeigt jetzt nur noch Fehler aus den Spieldateien. Fehler von Erweiterungen und fremden Skripten werden ignoriert.
+- Intro von Mission 6 (und alle Fjord- und Hafenszenen): Die Spiegelbilder der Schiffe schwebten weit unter dem Wasser, bis unter die Textleiste. Sie werden jetzt an der Wasserlinie gespiegelt und liegen direkt unter dem Rumpf.
+- Weltkarte: Die Eisspitzen im Eisland waren noch im alten Stil (spitze, hellblaue Dreiecke mit harter blauer Kontur). Sie passen jetzt zu Felsen und Bergen: kantige Flächen mit Licht- und Schattenseite, helle Kappe, weiche Kontur und eine Schneewehe am Fuß. Das gilt auch in der Fernansicht.
+
+### Getestet
+- Alle 345 Tests grün (`node tests/lauf.js`), darunter 3 neue für den Vollbild-Knopf.
+- Browser (Playwright):
+  - Desktop Chromium: Knopf sichtbar, Vollbild ein und wieder aus.
+  - iPhone 13 (WebKit): kein Knopf.
+  - Keine Seitenfehler.
+- Fehleranzeige:
+  - Ein Erweiterungs-Fehler und ein fremder Fehler werden nicht mehr gezeigt, ein eigener Fehler schon.
+  - Gegenprobe mit der alten Seite zeigt den gemeldeten setServer-Fehler.
+- Film: Screenshots der M6-Szenen Fjord und Hafen, vorher und nachher verglichen.
+- Weltkarte: Screenshots um „Das Eis wächst“ in zwei Zoomstufen, alter und neuer Stil verglichen.
+- Nicht geprüft: echtes iPad. Im Test-WebKit erscheint dort kein Knopf, ein echtes iPad-Safari kann Vollbild eventuell.
+
+### Danke
+- Danke an Sebastian für die Meldungen.
+
 ## 0.7.72 — 15.12.2026
 Weltkarte am Handy: Der Kopf mit Titel, Konto und Ruhm ist jetzt klar lesbar statt verwaschen.
 

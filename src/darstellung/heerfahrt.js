@@ -15,6 +15,7 @@ import * as MI from "../logik/mission.js";
 import { speicher, kontoStart, abgleich, allesHochladen, angemeldet, zeigeAnmeldung, abmelden, beanspruchen, istPassiv, beiUeberholt, zeigeUeberholt, neuLaden } from "./konto.js";
 import { zeigeKampagne, zeigeEinsatz, zeigeAbschluss, neueFreischaltungen, vorherFrei, ruhmChips, sterneEl } from "./kampagne.js";
 import { spieleFilm } from "./film.js";
+import { vollbildKnopf } from "./vollbild.js";
 import { tonEinrichten, tonKnopf, spiele, ui, meldungsTon, ereignisTon, karteHoeren, tonStatistik, erzaehlerKatalog, erzaehlerNachher } from "./ton.js";
 
 function fehler(text) {
@@ -132,7 +133,7 @@ async function start() {
     // Mission/freies Spiel startet OHNE Seitenwechsel: Der Tipp auf „Weiterspielen“ gibt den Ton frei (Browser-Regel),
     // und er läuft in der Mission einfach weiter – bei einem Seitenwechsel wäre dort erneut ein Antippen nötig.
     const wahl = await new Promise((weiter) => {
-      zeigeKampagne({ K, D, kamp, version: VERSION, ruhmFuer, tonKnopf: tonKnopf("k-konto k-ton"),
+      zeigeKampagne({ K, D, kamp, version: VERSION, ruhmFuer, tonKnopf: tonKnopf("k-konto k-ton"), vollbildKnopf: vollbildKnopf("k-konto k-ton"),
         gespeichert: (id) => !!speicher.lies(missionSpeicher(id)),
         onStart: (id, neu) => { if (neu) speicher.loesche(missionSpeicher(id)); allesHochladen(); weiter({ mission: id }); },
         onFrei: () => { allesHochladen(); weiter({ karte: "espenhain_tal" }); },
@@ -152,6 +153,7 @@ async function start() {
   }
   const mission = missionId ? MI.missionNach(K, missionId) : null;
   document.getElementById("b-neu")?.before(tonKnopf("neu"));   // 🔊 Ton: stumm, Lautstärken
+  { const vb = vollbildKnopf("neu"); if (vb) document.querySelector(".titel .ton-knopf")?.before(vb); }   // Vollbild (PC/Mac/Linux/iPad)
   if (missionId && (!mission || !MI.missionOffen(K, kamp, missionId))) { location.replace("heerfahrt.html"); return; }
   if (MI.zuletztSetzen(kamp, { mission: missionId, karte: kartenParam })) speichereKampagne(kamp);   // für die anderen Geräte
   const kartenId = mission ? mission.karte : kartenParam;

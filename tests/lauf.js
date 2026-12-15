@@ -21,6 +21,7 @@ await import("./handel.test.js");
 await import("./einheiten2.test.js");
 await import("./grossekarte.test.js");
 await import("./baumenue.test.js");
+await import("./vollbild.test.js");
 await import("./konto.test.js");
 await import("./ton.test.js");
 await import("./erzaehler.test.js");

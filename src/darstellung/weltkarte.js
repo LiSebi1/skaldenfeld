@@ -309,16 +309,32 @@ function bergZeichnen(g, r, r2, art, bio, fein) {
   else stein(w * 0.7, w * 0.12, 2.4);
 }
 
-function nadelZeichnen(g, r, r2) {
-  g.fillStyle = "rgba(0,0,0,0.2)"; g.beginPath(); g.ellipse(1, 1, 7, 2.8, 0, 0, 7); g.fill();
-  const kristall = (ox, w, hh, f1, f2) => {
-    g.lineWidth = 0.7; g.strokeStyle = "rgba(40,70,100,0.8)"; g.lineJoin = "round";
-    g.fillStyle = f1; g.beginPath(); g.moveTo(ox - w, 0); g.lineTo(ox - w * 0.8, -hh * 0.7); g.lineTo(ox, -hh); g.lineTo(ox, 0); g.closePath(); g.fill(); g.stroke();
-    g.fillStyle = f2; g.beginPath(); g.moveTo(ox, 0); g.lineTo(ox, -hh); g.lineTo(ox + w * 0.8, -hh * 0.7); g.lineTo(ox + w, 0); g.closePath(); g.fill(); g.stroke();
+// Eisspitzen im Stil der Felsen: kantige Flächen (Licht links, Schatten rechts, helle Kappe), stumpf, weiche Kontur, Schneewehe
+const EIS_PAL = ["#dde9f1", "#a4b8ca", "#f5f9fc", "rgba(38,48,66,0.38)"];   // Licht, Schatten, Kappe, Kontur
+function nadelZeichnen(g, r, r2, fein = true) {
+  g.fillStyle = "rgba(0,0,0,0.22)"; g.beginPath(); g.ellipse(1.5, 1, 11, 3.6, 0, 0, 7); g.fill();
+  const spitze = (ox, w, hh, neig) => {   // neig: Kippen nach links/rechts
+    const tx = ox + neig * hh, fx = tx + w * 0.08;
+    const bl = [ox - w, 0], bm = [ox + w * 0.1, w * 0.32], br = [ox + w, 0];
+    const tl = [tx - w * 0.6, -hh * 0.8], tp = [tx - w * 0.05, -hh], tr = [tx + w * 0.55, -hh * 0.78], tf = [fx, -hh * 0.68];
+    const flaeche = (pts, farbe) => { g.fillStyle = farbe; g.beginPath(); g.moveTo(...pts[0]); for (const q of pts.slice(1)) g.lineTo(...q); g.closePath(); g.fill(); };
+    flaeche([bl, bm, tf, tl], EIS_PAL[0]);
+    flaeche([bm, br, tr, tf], EIS_PAL[1]);
+    flaeche([tl, tp, tr, tf], EIS_PAL[2]);
+    if (fein) {
+      g.strokeStyle = "rgba(255,255,255,0.7)"; g.lineWidth = Math.max(0.7, w * 0.18); g.lineCap = "round";
+      g.beginPath(); g.moveTo(ox - w * 0.55 + neig * hh * 0.15, -hh * 0.18); g.lineTo(tl[0] + w * 0.3, tl[1] + hh * 0.1); g.stroke();
+      g.strokeStyle = "rgba(70,96,128,0.35)"; g.lineWidth = 0.6; g.beginPath(); g.moveTo(...tf); g.lineTo(...bm); g.stroke();
+    }
+    g.lineJoin = "round"; g.lineWidth = 0.6; g.strokeStyle = EIS_PAL[3];
+    g.beginPath(); g.moveTo(...bl); g.lineTo(...tl); g.lineTo(...tp); g.lineTo(...tr); g.lineTo(...br); g.lineTo(...bm); g.closePath(); g.stroke();
   };
-  kristall(-3, 3.2, 11 + r * 6, "#d9f0fa", "#9fcbe3");
-  kristall(3, 4, 16 + r2 * 9, "#e6f6fd", "#a6d3ea");
-  kristall(8, 2.4, 8 + r * 4, "#cfe9f6", "#8fbcd6");
+  spitze(-5, 3.6, 9 + r * 4, -0.16);
+  spitze(5.5, 3.2, 7 + r2 * 3, 0.18);
+  spitze(0.5, 4.6, 13 + r2 * 5, 0.03);
+  // Schneewehe am Fuß verankert die Gruppe im Boden
+  g.fillStyle = "#eaf0f5"; g.beginPath(); g.ellipse(-1, 0.8, 8.5, 2.3, 0, 0, 7); g.fill();
+  g.fillStyle = "rgba(110,135,165,0.22)"; g.beginPath(); g.ellipse(1.5, 1.5, 6.5, 1.2, 0, 0, 7); g.fill();
 }
 
 // ---------------------------------------------------------------- Weltkarte
@@ -748,7 +764,7 @@ export class Weltkarte {
       else if (art === D.tanne || art === D.frostTanne) { g.fillStyle = art === D.frostTanne ? "#9fb7b0" : "#2f5e3b"; g.beginPath(); g.moveTo(0, -30); g.lineTo(9, 0); g.lineTo(-9, 0); g.closePath(); g.fill(); }
       else if (art === D.busch) { g.fillStyle = "#4f8040"; g.beginPath(); g.arc(0, -3, 6, 0, 7); g.fill(); }
       else if (art === D.berg || art === D.bergM || art === D.kleinBerg) bergZeichnen(g, r, r2, art, bn, false);
-      else if (art === D.nadel) { g.fillStyle = "#bfe0f0"; g.beginPath(); g.moveTo(0, -20); g.lineTo(5, 0); g.lineTo(-5, 0); g.closePath(); g.fill(); }
+      else if (art === D.nadel) nadelZeichnen(g, r, r2, false);
       else { g.fillStyle = art === D.schwarz ? "#3a3134" : bn === 3 ? "#8d9aa6" : "#77716a"; g.beginPath(); g.ellipse(0, -4, 8, 6, 0, 0, 7); g.fill(); }
       g.restore(); return;
     }
