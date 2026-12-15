@@ -49,6 +49,20 @@ def sprechbar(t):
     return t
 
 
+def abschneiden(sig, sr, woerter_ts, luft=0.25, blende=0.08):
+    """Alles nach dem letzten gesprochenen Wort (+ Luft) weg, mit kurzer Ausblende. Die Stimme hängt manchmal ein
+    unverständliches Nachgeräusch an, das Whisper keinem Wort zuordnet (M6-Intro: 0,6 s nach „Wasser.“, gemeldet 15.12.2026)."""
+    if not woerter_ts:
+        return sig
+    ende = int((woerter_ts[-1].end + luft) * sr)
+    if ende >= len(sig):
+        return sig
+    aus = sig[:ende].copy()
+    n = min(int(blende * sr), len(aus))
+    aus[len(aus) - n:] *= np.linspace(1, 0, n, dtype=np.float32)
+    return aus
+
+
 def satz_erzeugen(modell, whisper, satz):
     """Bis zu VERSUCHE Fassungen; beste nach Whisper-Treffern und plausibler Länge."""
     beste = None
@@ -56,13 +70,15 @@ def satz_erzeugen(modell, whisper, satz):
         torch.manual_seed(SAAT + v * 101)
         w = modell.generate(sprechbar(satz), language_id="de", audio_prompt_path=str(REFERENZ), **EINSTELLUNG)
         sig = w.squeeze(0).cpu().numpy().astype(np.float32)
-        dauer = len(sig) / modell.sr
-        zps = len(satz) / max(dauer, 0.1)                     # Zeichen je Sekunde: normal ca. 10–18
         # in Endlautstärke gegenhören: leises Gemurmel am Satzende (M9 „… um Eifern zu erheben“) rutschte sonst durch
         laut = pyloudnorm.Meter(modell.sr).integrated_loudness(sig)
         pruef = np.clip(pyloudnorm.normalize.loudness(sig, laut, -18.0), -1, 1).astype(np.float32) if np.isfinite(laut) else sig
         ton16 = librosa.resample(pruef, orig_sr=modell.sr, target_sr=16000)
-        ist = " ".join(t.text.strip() for t in whisper.transcribe(ton16, language="de", beam_size=5, vad_filter=False)[0])
+        teile = list(whisper.transcribe(ton16, language="de", beam_size=5, vad_filter=False, word_timestamps=True)[0])
+        ist = " ".join(t.text.strip() for t in teile)
+        sig = abschneiden(sig, modell.sr, [x for t in teile for x in (t.words or [])])
+        dauer = len(sig) / modell.sr
+        zps = len(satz) / max(dauer, 0.1)                     # Zeichen je Sekunde: normal ca. 10–18
         for muster, ersatz in ZUSAMMEN:
             ist = re.sub(muster, ersatz, ist)
         q, mehr = treffer(satz, ist)

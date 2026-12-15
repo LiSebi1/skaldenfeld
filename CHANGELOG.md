@@ -4,6 +4,28 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.75 — 15.12.2026
+Erzähler im Intro von Mission 6: kein Nachgeräusch mehr nach dem letzten Satz.
+
+### Hinzugefügt
+- Keine neuen Funktionen.
+
+### Bugs
+- **Intro Mission 6, erste Szene:** Nach „… übers Wasser.“ hängte die Stimme nach 0,6 s Pause noch ein unverständliches Geräusch von 0,6 s an. Die Prüfung in v0.7.74 hatte nur die Wörter kontrolliert, deshalb ist es durchgerutscht. Dasselbe steckte im Abschluss von Mission 1 (0,8 s).
+- **Erzähler-Werkzeug:** Jeder erzeugte Satz wird jetzt 0,25 s nach seinem letzten gesprochenen Wort (laut Whisper-Zeitstempel) sanft abgeschnitten. Solche Nachgeräusche können so nicht mehr entstehen.
+
+### Getestet
+- Alle 351 Tests grün (`node tests/lauf.js`).
+- Alle 43 Erzähler-Aufnahmen wortgenau mit Zeitstempeln gegengehört:
+  - Vorher hatten 2 Aufnahmen Ton nach dem letzten Wort (M6 Intro 0,6 s, M1 Abschluss 0,8 s), jetzt keine.
+  - M6 Intro: alle Wörter erkannt, einschließlich „Espenhain“. Die Aufnahme endet 0,25 s nach „Wasser.“ und ist jetzt 5,65 s statt 6,87 s lang.
+  - Alle 43 Aufnahmen passen zum Missionstext.
+- Server liefert die neue Datei ohne Zwischenspeicher aus (Prüfsumme gleich der Datei).
+- Nicht geprüft: Anhören im Browser (der Test-Browser spielt keinen Ton ab).
+
+### Danke
+- Danke an Sebastian für die Meldung.
+
 ## 0.7.74 — 15.12.2026
 Hrafnkels Pakt mit dem Frost wirkt jetzt auch im Spiel, Lagerwächter bleiben in ihrem Gebiet, die Zielübersicht klappt von selbst zu und der Erzähler spricht sauberer.
 
