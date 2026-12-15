@@ -4,6 +4,41 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.68 — 15.12.2026
+**Heerfahrt 2 „Hrafnkels Rache“ beginnt:** Mission 6 „Spuren im Nebel“ auf dem Nebelfjord. Damit öffnet sich Akt 2 auf der Weltkarte.
+
+### Hinzugefügt
+- **Mission 6 „Spuren im Nebel“** (Karte Nebelfjord): Hrafnkel ist übers Wasser nach Westen entkommen, deine Schiffe folgen ihm in den Nebelfjord.
+  - Ziele: Hafenmarkt besetzen, Handelsposten bauen, dreimal handeln, auf 10 Bürger wachsen
+  - Sterne: ★★ ab 60 Ruhm, ★★★ ab 120 Ruhm
+  - Neu: der Handelsposten
+  - Der Rabenclan in der Rabenschanze greift noch nicht an, der Frost ab Minute 10
+- **Akt 2 auf der Weltkarte offen:** Hast du Heerfahrt 1 geschafft und mindestens 8 ★, ist Mission 6 die nächste Station. Das Fenster zählt die geplanten 7 Missionen des Akts.
+- **Zwei neue Filmmotive** für die Zwischensequenz: „Fjord“ (Langschiffe im Nebel zwischen Felswänden) und „Hafen“ (Marktstände, Waage, Schiff am Steg). Gezeichnet vom Hilfs-Agenten (Sonnet), von mir angesehen.
+- **Erzählerstimme** (Stimme C) für die drei Filmszenen und den Abschluss von Mission 6. Lokal erzeugt, alle 10 Sätze von Whisper gegengehört (je über 80 %).
+- Neue Zielart „Handeln“: zählt die Geschäfte am Handelsposten.
+- Nebelfjord: mehr Stein im Startgebiet (160 statt 60) und 30 Stein im Startlager – sonst fehlte der Stein für den Handelsposten, bevor man eine Steingrube erobern kann.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 323 Tests grün (`node tests/lauf.js`), davon 1 neuer:
+  - Mission 6: Nebelfjord, Handelsposten frei, Köhlerei/Speerträger noch nicht, Rabenclan greift nicht an, Frost nach 10 min; das Handelsziel zählt bis 3/3
+  - Gegenprobe ohne Handelsziel: rot
+  - Bestehende Tests an die zweite Heerfahrt angepasst: Heerfahrt 1 hat weiter 5 Missionen; „Heerfahrt 1 bleibt wie sie war“ prüft nur deren Missionen; die Sterne-Tests nutzen einen Test-Akt auf Basis von Heerfahrt 1
+- **Bot-Durchspiel** (`werkzeuge/durchspielen.mjs`, Bericht lokal in `werkzeuge/berichte/`):
+  - normal: Sieg nach 23:28, 2 ★
+  - vorsichtig: Sieg nach 25:24, 2 ★
+  - schnell (ohne Kämpfe): Sieg nach 18:46, 1 ★
+  - Der Bot baut ein Gebäude, das ein Missionsziel verlangt, jetzt gleich nach Holz und Nahrung und handelt, bis das Handelsziel erfüllt ist. Heerfahrt 1 spielt er unverändert (alle 5 Missionen gleich wie vorher).
+- Browser (Playwright) auf Desktop, iPad quer und iPhone 13:
+  - Weltkarte mit Heerfahrt 1 geschafft → Mission 6 aktuell
+  - Mission starten → Film läuft → Nebelfjord 60×44
+  - Ziele 0/4; Hafenmarkt, Handelsposten, dreimal über das Fenster handeln, 12 Bürger → „Sieg!“ mit Abschlusstext
+  - keine Seitenfehler
+- Filmmotive in Chromium und WebKit (Desktop, iPad, iPhone SE) angesehen.
+
 ## 0.7.67 — 15.12.2026
 Das Bau-Menü zeigt nur noch, was an diesem Bauplatz wirklich geht – in allen Missionen und im freien Spiel.
 

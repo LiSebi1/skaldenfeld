@@ -135,6 +135,30 @@
     "text": "Das Siegel bricht. Aus der Spalte steigt warmes Licht, und der Schnee auf den Hängen beginnt zu tauen. Du trägst eine Glut der Urflamme zurück ins Espenhain. Das Herdfeuer brennt wieder – die erste Heerfahrt ist vollbracht.",
     "dauer": 15.24
    }
+  },
+  "m6_nebelfjord": {
+   "film": [
+    {
+     "datei": "m6_nebelfjord/film-1.mp3",
+     "text": "Die Urglut brennt wieder im Espenhain. Doch Hrafnkel ist entkommen – nach Westen, übers Wasser.",
+     "dauer": 7.35
+    },
+    {
+     "datei": "m6_nebelfjord/film-2.mp3",
+     "text": "Deine Schiffe folgen seiner Spur in den Nebelfjord. Hier ist alles fremd, und hinter jedem Felsen kann er warten.",
+     "dauer": 6.67
+    },
+    {
+     "datei": "m6_nebelfjord/film-3.mp3",
+     "text": "Am Hafenmarkt handeln die Leute der Fjorde. Besetze ihn, baue einen Handelsposten – Silber öffnet hier jede Tür.",
+     "dauer": 8.35
+    }
+   ],
+   "nachher": {
+    "datei": "m6_nebelfjord/nachher.mp3",
+    "text": "Die Händler am Hafen kennen jeden, der durch den Fjord kommt. Und sie erzählen von einem Jarl mit Rabenbanner. Er hat einen Pakt geschlossen, flüstern sie – mit dem Frost. Wo seine Krieger ziehen, gefriert das Land.",
+    "dauer": 14.64
+   }
   }
  }
 }

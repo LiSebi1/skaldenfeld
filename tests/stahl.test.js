@@ -82,7 +82,7 @@ test("Leiste: Holz bleibt einzeln (Grundrohstoff), Kohle → Stahl steht beieina
 });
 
 test("Heerfahrt 1 bleibt wie sie war: keine Mission schaltet Köhlerei, Schmelze 3 oder Schmiede 3 frei", () => {
-  for (const m of alleMissionen(KA)) {
+  for (const m of alleMissionen(KA).filter((m) => m.heerfahrt === "espenhain")) {
     const f = freigeschaltetFuer(KA, m.id);
     wahr(!(f.koehlerei > 0) && (f.schmelze || 0) <= 2 && (f.schmiede || 0) <= 2, m.id + ": " + JSON.stringify({ k: f.koehlerei, s: f.schmelze, sm: f.schmiede }));
   }

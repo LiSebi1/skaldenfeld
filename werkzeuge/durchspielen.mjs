@@ -321,6 +321,8 @@ function reserviert() {
   if (frei("kriegerhalle") && kampfNoetig && hat("kriegerhalle") === 0 && jetzt > 150) plan++;
   if ((kette.bronze > 0 || kette.eisen > 0) && frei("schmelze") && hat("schmelze") === 0 && ketteMoeglich) plan++;
   if (kette.wunsch.length && frei("schmiede") && hat("schmiede") === 0 && ketteMoeglich) plan++;
+  // Missionsziel „Gebäude“ (Heerfahrt 2: Handelsposten): dafür einen Platz freihalten, bis es steht
+  for (const [i, zl] of mission.ziele.entries()) if (zl.art === "gebaeude" && !z.mission.erfuellt[i] && frei(zl.typ) && hat(zl.typ) === 0) plan++;
   v.__plan = plan;
   reserviertCache = { t: jetzt, v };
   return v;
@@ -440,6 +442,9 @@ function wuensche(L) {
     // Nahrungs-Ausbau, wenn nichts zu bauen ist
     if (!beste) for (const { gid, nr, g } of W.alleGebaeude(z)) if (nahrungsTyp(g.typ) && fertig({ g })) add(ausbauWunsch(gid, nr, "Nahrung", true));
   }
+  // 2a. Missionsziel „Gebäude“ (Heerfahrt 2, z. B. Handelsposten) – gleich nach Holz und Nahrung, vor allem anderen,
+  // sonst geht das Holz dauernd an Häuser und die Erz-Kette (wie ein Spieler: das Ziel zuerst)
+  for (const [i, zl] of mission.ziele.entries()) if (zl.art === "gebaeude" && !z.mission.erfuellt[i] && !W.alleGebaeude(z).some(({ g }) => g.typ === zl.typ)) add(bauWunsch(zl.typ, "Ziel", { kern: true }));
   // 3. Holz (zweite Quelle) – vor dem Wohnraum, sonst fehlt das Holz für alles andere
   holzWunsch(L, ws, add, kapNot, (x) => { arbeitMangel = arbeitMangel || x; });
   // 3a. Kriegerhalle/Armee früh (Plätze und Holz sind knapp – nicht von Häusern wegnehmen lassen).
@@ -853,9 +858,25 @@ function entscheide() {
   if (opt.debug != null && jetzt >= opt.debug && !bot.debugGetan) { bot.debugGetan = true; console.error(`DEBUG ${zeitText(jetzt)} lager=${JSON.stringify(Object.fromEntries(Object.entries(z.lager).map(([k, v]) => [k, Math.floor(v)])))} siedler=${z.siedler} frei=${L.freie} stellen=${L.stellen} arbeitskraft=${L.arbeitskraft} wohnPot=${L.wohnPot} prod=${JSON.stringify(L.prod)} soll=${JSON.stringify({ h: L.holzSoll, s: L.steinSoll, n: L.nahrungSoll })} armee=${JSON.stringify(L.armee)} kette=${JSON.stringify(L.kette)}
   Wünsche: ` + ws.map((w) => w.name + " " + JSON.stringify(w.kosten)).join(" | ")); for (const g of eig()) console.error("  " + g.name + ": " + z.bebaut[g.id].map((b) => b ? b.typ + b.stufe + (b.bau ? "*" : "") + "(" + (b.arbeiter||0) + ")" : "-").join(", ")); }
   abarbeiten(ws, L);
+  handelsZug();
   verteileArbeiter(L, L.freie < Math.min(3, L.neuSites));
   stauAllgemein(L);
   stauZyklusEnde();
+}
+
+// Handelsposten (Heerfahrt 2): solange ein Handelsziel offen ist, je Entscheidung ein Geschäft – Überschuss verkaufen
+// (Holz über 60, Nahrung über 80), sonst Stein kaufen, wenn genug Silber da ist
+function handelsZug() {
+  const offen = mission.ziele.some((zl, i) => zl.art === "handel" && !z.mission.erfuellt[i]);
+  const posten = W.alleGebaeude(z).find(({ g }) => g.typ === "handelsposten" && !g.bau && g.stufe >= 1);
+  if (!offen || !posten) return;
+  if (!(posten.g.arbeiter > 0) && W.freieSiedler(z) > 0) W.setzeArbeiter(z, D, posten.gid, posten.nr, 1);
+  const versuche = [["holz", "verkauf", (z.lager.holz || 0) > 60], ["nahrung", "verkauf", (z.lager.nahrung || 0) > 80], ["stein", "kauf", (z.lager.silber || 0) >= 20]];
+  for (const [ware, art, sinnvoll] of versuche) {
+    if (!sinnvoll) continue;
+    const r = W.handeln(z, D, posten.gid, posten.nr, ware, art, T);
+    if (r.ok) { log("handel", `Handel: ${art === "verkauf" ? "verkauft" : "gekauft"} ${ware} (Geschäft ${z.handel.geschaefte})`); return; }
+  }
 }
 
 // ================================================================ Hauptschleife

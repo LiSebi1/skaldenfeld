@@ -62,7 +62,7 @@ test("Ausrüstung aus der Schmiede gilt auch für Speerträger und Berserker", (
 });
 
 test("Heerfahrt 1 bleibt wie sie war: keine Mission schaltet Speerträger, Berserker oder Kriegerhalle 3 frei", () => {
-  for (const m of alleMissionen(KA)) {
+  for (const m of alleMissionen(KA).filter((m) => m.heerfahrt === "espenhain")) {
     const f = freigeschaltetFuer(KA, m.id);
     wahr(!(f.speertraeger > 0) && !(f.berserker > 0) && (f.kriegerhalle || 0) <= 2, m.id);
   }

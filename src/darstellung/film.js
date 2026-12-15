@@ -1,6 +1,6 @@
 // Zwischensequenz („Film“) vor einer Mission – reine Canvas-Animation im Spielstil (offline, kein Video).
 // spieleFilm({ szenen: [{ motiv, text }], titel, untertitel }) → Promise, aufgelöst nach dem Ende oder „Überspringen“.
-// Motive: glut, frost, pforte, wanderung, dorf, erz, raben, esse, festung, pass, frostherz, gluttal, siegel,
+// Motive: fjord, hafen, glut, frost, pforte, wanderung, dorf, erz, raben, esse, festung, pass, frostherz, gluttal, siegel,
 // karte (gezeichnete Lagekarte der Mission: szene.karte = { gebiete: [{ sx, sy, name, typ, icon, ziel }] },
 //        szene.fokus = "lage" (Start + Gegner hervorgehoben) | "ziele" (Zielgebiete mit Pfeilen vom Langhaus)).
 // Jede Szene läuft je nach Textlänge 5–9 s (Antippen = weiter); am Ende eine Titelkarte mit „Zur Einsatzbesprechung“.
@@ -152,6 +152,91 @@ export function spieleFilm({ szenen = [], titel = "", untertitel = "", knopf = "
       g.font = "900 14px 'Nunito', sans-serif"; g.fillText("N", kx, ky - 28);
     }
 
+    // Nebelschwaden (Fjord/Hafen): weiche Ellipsen, die langsam treiben; yA..yB = Höhenband (Anteil von H)
+    function nebelband(now, yA, yB, anzahl, a, farbe = "rgba(170,190,205,A)", tempo = 0.012, seed = 0) {
+      for (let i = 0; i < anzahl; i++) {
+        const sp = 0.4 + h(seed + i * 3) * 0.9, bw = W * (0.35 + h(seed + i + 5) * 0.4);
+        const x = ((h(seed + i) * (W + bw * 2) + now * tempo * sp) % (W + bw * 2)) - bw;
+        const y = H * (yA + (yB - yA) * h(seed + i + 9)) + Math.sin(now * 0.0004 + i * 2) * 8;
+        g.save(); g.translate(x, y); g.scale(1, 0.18);
+        const rg = g.createRadialGradient(0, 0, 0, 0, 0, bw * 0.5);
+        rg.addColorStop(0, farbe.replace("A", (a * (0.6 + 0.4 * h(seed + i + 13))).toFixed(3))); rg.addColorStop(1, farbe.replace("A", 0));
+        g.fillStyle = rg; g.beginPath(); g.arc(0, 0, bw * 0.5, 0, TAU); g.fill(); g.restore();
+      }
+    }
+    // Wikinger-Langschiff mit Drachenkopf und gestreiftem Segel; (x, y) = Wasserlinie Mitte, s = Größe, r = +1 nach rechts / -1 nach links
+    function langschiff(x, y, s, r, now, ph, o = {}) {
+      const { rumpf = "#241a14", segel = ["#8e2a24", "#d8c9a6"], fackel = false, segelHoch = 1, schilde = true } = o;
+      const wipp = Math.sin(now * 0.0016 + ph) * 0.025, heb = Math.sin(now * 0.0021 + ph * 1.7) * 2.5 * s;
+      g.save(); g.translate(x, y + heb); g.scale(r * s, s); g.rotate(wipp);
+      // Mast + Segel
+      g.fillStyle = "#1a1210"; g.fillRect(-3, -150 * segelHoch, 6, 150 * segelHoch);
+      if (segelHoch > 0.3) {
+        const sw = Math.sin(now * 0.0023 + ph) * 3, top = -142 * segelHoch, bot = -62 * segelHoch;
+        g.fillStyle = "#1a1210"; g.fillRect(-46, top - 3, 92, 4);
+        for (let i = 0; i < 6; i++) {
+          g.fillStyle = segel[i % 2];
+          const xa = -44 + i * 14.7, xb = xa + 14.7;
+          g.beginPath(); g.moveTo(xa, top); g.lineTo(xb, top); g.lineTo(xb + sw * 0.6, bot); g.quadraticCurveTo((xa + xb) / 2 + sw, bot + 7, xa + sw * 0.6, bot); g.closePath(); g.fill();
+        }
+        g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 1; g.strokeRect(-44, top, 88, bot - top);
+      }
+      // Rumpf mit steil aufgebogenem Bug (rechts) und Heck (links)
+      g.fillStyle = rumpf; g.beginPath();
+      g.moveTo(-86, -34); g.quadraticCurveTo(-82, -6, -60, 6); g.lineTo(60, 6); g.quadraticCurveTo(84, -4, 92, -40);
+      g.lineTo(86, -40); g.quadraticCurveTo(70, -14, 50, -12); g.lineTo(-56, -12); g.quadraticCurveTo(-76, -14, -80, -34); g.closePath(); g.fill();
+      g.fillStyle = "#3a2a1e"; g.beginPath(); g.moveTo(-80, -14); g.quadraticCurveTo(0, -4, 84, -16); g.lineTo(86, -12); g.quadraticCurveTo(0, 0, -78, -8); g.closePath(); g.fill();
+      if (schilde) for (let i = 0; i < 7; i++) { g.fillStyle = i % 2 ? "#c9a24a" : "#7a2a22"; g.beginPath(); g.arc(-48 + i * 17, -13, 6, 0, TAU); g.fill(); g.strokeStyle = "#0e0a08"; g.lineWidth = 1; g.stroke(); }
+      // Drachenkopf am Bug
+      g.strokeStyle = rumpf; g.lineWidth = 6; g.lineCap = "round"; g.beginPath(); g.moveTo(88, -34); g.quadraticCurveTo(98, -56, 94, -68); g.stroke();
+      g.fillStyle = rumpf; g.beginPath(); g.moveTo(88, -66); g.quadraticCurveTo(98, -80, 112, -72); g.lineTo(106, -64); g.lineTo(112, -60); g.quadraticCurveTo(98, -56, 90, -60); g.closePath(); g.fill();
+      g.fillStyle = "#e6bc52"; g.beginPath(); g.arc(98, -69, 1.8, 0, TAU); g.fill();
+      // Heck-Schwanz
+      g.beginPath(); g.moveTo(-84, -34); g.quadraticCurveTo(-92, -52, -84, -58); g.lineTo(-80, -50); g.quadraticCurveTo(-82, -42, -78, -34); g.fill();
+      // Ruder
+      g.fillStyle = "#1a1210"; g.fillRect(-84, -30, 4, 34);
+      if (fackel) {
+        const fl = 0.85 + 0.15 * Math.sin(now * 0.017 + ph * 3);
+        g.fillStyle = "#1a1210"; g.fillRect(105, -62, 3, 14);
+        schein(106, -68, 46 * fl, "rgba(255,170,80,A)", 0.55 * fl);
+        g.fillStyle = FARBE.glut; flamme(106.5, -62, 5 * fl, 13 * fl); g.fillStyle = FARBE.hell; flamme(106.5, -62, 2.5, 7 * fl);
+      }
+      g.restore();
+    }
+    // Spiegelung eines Schiffs im Wasser (gestauchter, blasser Abdruck)
+    function schiffspiegel(x, y, s, r, now, ph, o, a = 0.25) {
+      g.save(); g.globalAlpha = a; g.translate(0, y * 2 + 6 * s); g.scale(1, -0.45); langschiff(x, y, s, r, now, ph, { ...o, fackel: false }); g.restore(); g.globalAlpha = 1;
+    }
+    // Marktstand mit rot-creme gestreiftem Vordach (wie der Handelsposten im Spiel)
+    function marktstand(x, y, w2, hh, now, ph, ware = 0) {
+      g.fillStyle = "#2a1d14"; g.fillRect(x - w2 + 4, y - hh, 5, hh); g.fillRect(x + w2 - 9, y - hh, 5, hh);
+      g.fillStyle = "#3b2a1c"; g.fillRect(x - w2 + 6, y - hh * 0.45, w2 * 2 - 12, 7); g.fillRect(x - w2 + 8, y - hh * 0.45 + 7, w2 * 2 - 16, hh * 0.45 - 7);
+      const n = 8, bw = (w2 * 2 + 10) / n, wo = Math.sin(now * 0.002 + ph) * 1.5;
+      for (let i = 0; i < n; i++) {
+        g.fillStyle = i % 2 ? "#e6d3a8" : "#a8352c";
+        const xa = x - w2 - 5 + i * bw;
+        g.beginPath(); g.moveTo(xa + 4, y - hh - 24); g.lineTo(xa + bw + 4, y - hh - 24); g.lineTo(xa + bw + 8, y - hh + 2); g.lineTo(xa + 8, y - hh + 2); g.closePath(); g.fill();
+        g.beginPath(); g.moveTo(xa + 8, y - hh + 2); g.lineTo(xa + bw + 8, y - hh + 2); g.lineTo(xa + bw / 2 + 8, y - hh + 11 + wo); g.closePath(); g.fill();
+      }
+      // Ware auf dem Tisch
+      const ty = y - hh * 0.45;
+      for (let i = 0; i < 5; i++) {
+        const wx = x - w2 + 16 + i * ((w2 * 2 - 32) / 4);
+        if (ware === 0) { g.fillStyle = ["#b8602c", "#7a8a4a", "#c8a24a", "#8a3a30", "#7a8a4a"][i]; g.beginPath(); g.arc(wx, ty - 5, 6, 0, TAU); g.fill(); }
+        else { g.fillStyle = ["#9aa6ae", "#c8702f", "#cfd3d8", "#6a7a82", "#c8702f"][i]; g.fillRect(wx - 6, ty - 9 - (i % 2) * 3, 12, 9 + (i % 2) * 3); }
+      }
+    }
+    const fass = (x, y, s) => { g.fillStyle = "#4a3320"; g.beginPath(); g.moveTo(x - 11 * s, y); g.quadraticCurveTo(x - 15 * s, y - 15 * s, x - 11 * s, y - 30 * s); g.lineTo(x + 11 * s, y - 30 * s); g.quadraticCurveTo(x + 15 * s, y - 15 * s, x + 11 * s, y); g.closePath(); g.fill(); g.fillStyle = "#8a8f94"; g.fillRect(x - 13 * s, y - 24 * s, 26 * s, 3 * s); g.fillRect(x - 13 * s, y - 8 * s, 26 * s, 3 * s); g.fillStyle = "#5a4430"; g.beginPath(); g.ellipse(x, y - 30 * s, 11 * s, 3 * s, 0, 0, TAU); g.fill(); };
+    const kiste = (x, y, s) => { g.fillStyle = "#5a4128"; g.fillRect(x - 13 * s, y - 22 * s, 26 * s, 22 * s); g.strokeStyle = "#2a1d12"; g.lineWidth = 2; g.strokeRect(x - 13 * s, y - 22 * s, 26 * s, 22 * s); g.beginPath(); g.moveTo(x - 13 * s, y - 22 * s); g.lineTo(x + 13 * s, y); g.moveTo(x + 13 * s, y - 22 * s); g.lineTo(x - 13 * s, y); g.stroke(); };
+    const sack = (x, y, s) => { g.fillStyle = "#b8a276"; g.beginPath(); g.moveTo(x - 11 * s, y); g.quadraticCurveTo(x - 14 * s, y - 14 * s, x - 5 * s, y - 22 * s); g.lineTo(x + 5 * s, y - 22 * s); g.quadraticCurveTo(x + 14 * s, y - 14 * s, x + 11 * s, y); g.closePath(); g.fill(); g.fillStyle = "#6a5a3c"; g.fillRect(x - 6 * s, y - 22 * s, 12 * s, 3 * s); };
+    const laterne = (x, y, now, ph) => {
+      const fl = 0.8 + 0.2 * Math.sin(now * 0.013 + ph) * Math.sin(now * 0.0071 + ph * 2);
+      schein(x, y, 80 * fl, "rgba(255,190,100,A)", 0.55 * fl);
+      g.strokeStyle = "#1a1210"; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - 14); g.lineTo(x, y - 7); g.stroke();
+      g.fillStyle = "#2a1d14"; g.fillRect(x - 6, y - 7, 12, 3); g.fillRect(x - 6, y + 6, 12, 3);
+      g.fillStyle = "rgba(255,214,140," + (0.7 + 0.3 * fl) + ")"; g.fillRect(x - 4, y - 4, 8, 10);
+    };
+
     function motiv(m, p, now, sz) {
       const cx = W / 2, cy = H * 0.48;
       switch (m) {
@@ -286,6 +371,114 @@ export function spieleFilm({ szenen = [], titel = "", untertitel = "", knopf = "
           g.fillStyle = "#120807"; g.fillRect(0, H * 0.7, W, H * 0.3);
           g.strokeStyle = "rgba(255,140,50," + (0.6 + 0.3 * Math.sin(now * 0.003)) + ")"; g.lineWidth = 4; g.lineCap = "round";
           for (let i = 0; i < 6; i++) { g.beginPath(); let x = W * h(i + 20), y = H * 0.72; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (h(i * 7 + k) - 0.5) * 80; y += 30; g.lineTo(x, y); } g.stroke(); }
+          break;
+        }
+        case "fjord": {   // Nebelfjord: dunkle Felswände, ruhiges Wasser, treibender Nebel, Langschiffe gleiten herein
+          const yh = H * 0.56, u = Math.min(W / 900, H / 560), e = 1 - Math.pow(1 - p, 2);
+          g.fillStyle = verlauf("#27384a", "#9ab0bf", yh); g.fillRect(0, 0, W, yh + 1);
+          schein(W * 0.5, yh - H * 0.08, W * 0.5, "rgba(210,225,235,A)", 0.4);
+          berge(83, yh, H * 0.3, "#5d7384", 6, true);
+          nebelband(now, 0.36, 0.56, 5, 0.5, "rgba(190,208,222,A)", 0.006, 40);
+          berge(87, yh, H * 0.2, "#3a4d5e", 8);
+          // Wasser
+          const wv = g.createLinearGradient(0, yh, 0, H); wv.addColorStop(0, "#5f7889"); wv.addColorStop(0.3, "#2d4254"); wv.addColorStop(1, "#0b141d");
+          g.fillStyle = wv; g.fillRect(0, yh, W, H - yh);
+          g.lineCap = "round";
+          for (let i = 0; i < 26; i++) {
+            const yy = yh + 6 + Math.pow(h(i + 70), 1.5) * (H - yh), bw = (30 + h(i + 71) * 90) * (0.5 + (yy - yh) / (H - yh));
+            const xx = ((h(i + 72) * W + now * 0.004 * (1 + h(i + 73))) % (W + bw)) - bw / 2;
+            g.strokeStyle = "rgba(190,215,235," + (0.05 + 0.08 * h(i + 74)).toFixed(3) + ")"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(xx - bw / 2, yy); g.lineTo(xx + bw / 2, yy); g.stroke();
+          }
+          // Schiffe: von rechts hinten langsam ins Bild
+          const flotte = [[0.30, 0.0, 1.0, 0.64, true], [0.60, 0.12, 0.72, 0.60, false], [0.48, 0.24, 0.5, 0.585, true]];
+          for (let i = flotte.length - 1; i >= 0; i--) {
+            const [fx, vz, gs, fy, fa] = flotte[i];
+            const ein = Math.max(0, Math.min(1, (p * 1.25 - vz * 1.2)));
+            const ex = 1 - Math.pow(1 - ein, 2);
+            const sx = W * fx + (1 - ex) * W * 0.28, sy = H * fy, ss = u * gs * 0.95;
+            const o = { rumpf: i === 0 ? "#1d1612" : i === 1 ? "#251c17" : "#2b231e", segel: i === 1 ? ["#4a6a8a", "#d8d2c0"] : ["#8e2a24", "#d8c9a6"], fackel: fa };
+            g.globalAlpha = Math.min(1, ein * 2.2);
+            schiffspiegel(sx, sy, ss, -1, now, i * 2.1, o, 0.2);
+            langschiff(sx, sy, ss, -1, now, i * 2.1, o);
+            g.globalAlpha = 1;
+            if (i === 1) nebelband(now, fy - 0.07, fy - 0.01, 4, 0.38, "rgba(170,192,208,A)", 0.01, 60);   // Schwaden zwischen den Schiffen
+          }
+          // Felswände links und rechts (zackig, mit Schnee- und Felsschichten)
+          for (const [seite, seed] of [[-1, 90], [1, 95]]) {
+            const x0 = seite < 0 ? 0 : W, br = W * (0.13 + 0.05 * h(seed));
+            for (const [lage, farbe] of [[1.0, "#141d26"], [0.78, "#0a1017"]]) {
+              g.fillStyle = farbe; g.beginPath(); g.moveTo(x0, H);
+              g.lineTo(x0, 0); const n = 9;
+              for (let i = 0; i <= n; i++) { const yy = (i / n) * (yh + H * 0.06), bx = br * lage * (1.15 - 0.45 * (i / n)) + h(seed + i + lage * 9) * W * 0.045; g.lineTo(x0 - seite * bx, yy); }
+              g.lineTo(x0 - seite * br * lage * 0.55, H); g.closePath(); g.fill();
+            }
+            g.strokeStyle = "rgba(150,185,210,.22)"; g.lineWidth = 2; g.beginPath();   // helle Kante der Felswand
+            for (let i = 0; i <= 9; i++) { const yy = (i / 9) * (yh + H * 0.06), bx = br * (1.15 - 0.45 * (i / 9)) + h(seed + i + 1 * 9) * W * 0.045; if (i) g.lineTo(x0 - seite * bx, yy); else g.moveTo(x0 - seite * bx, yy); }
+            g.stroke();
+          }
+          // dichter Vordergrund-Nebel
+          nebelband(now, 0.52, 0.72, 7, 0.55, "rgba(165,188,205,A)", 0.014, 10);
+          nebelband(now, 0.74, 0.94, 5, 0.4, "rgba(140,165,185,A)", 0.01, 25);
+          g.fillStyle = "rgba(60,90,120," + (0.1 + 0.08 * (1 - e)).toFixed(3) + ")"; g.fillRect(0, 0, W, H);
+          break;
+        }
+        case "hafen": {   // Hafenmarkt: Steg, Marktstände, Fässer, Waage, Langschiff, Laternenlicht
+          const yw = H * 0.5, ys = H * 0.62, u = Math.min(W / 900, H / 560);   // Wasserlinie, Stegkante
+          g.fillStyle = verlauf("#2b2f46", "#d79a6a", yw); g.fillRect(0, 0, W, yw + 1);
+          schein(W * 0.72, yw - 10, W * 0.5, "rgba(255,190,120,A)", 0.45);
+          berge(103, yw, H * 0.2, "#2a2430", 7);
+          nebelband(now, 0.38, 0.52, 4, 0.3, "rgba(200,190,190,A)", 0.006, 30);
+          // Wasser mit Wellen
+          const wv = g.createLinearGradient(0, yw, 0, ys); wv.addColorStop(0, "#6b5a60"); wv.addColorStop(1, "#1d2733");
+          g.fillStyle = wv; g.fillRect(0, yw, W, ys - yw + 2);
+          g.lineCap = "round";
+          for (let i = 0; i < 18; i++) {
+            const yy = yw + 4 + h(i + 110) * (ys - yw - 8), bw = 24 + h(i + 111) * 60, xx = ((h(i + 112) * W + now * 0.012 * (0.5 + h(i + 113))) % (W + bw)) - bw / 2;
+            g.strokeStyle = "rgba(255,200,140," + (0.06 + 0.1 * h(i + 114) * (0.5 + 0.5 * Math.sin(now * 0.003 + i))).toFixed(3) + ")"; g.lineWidth = 1.5;
+            g.beginPath(); g.moveTo(xx - bw / 2, yy); g.quadraticCurveTo(xx, yy - 2 + Math.sin(now * 0.004 + i) * 1.5, xx + bw / 2, yy); g.stroke();
+          }
+          // Langschiff am Steg (fährt langsam heran, legt an)
+          const ank = 1 - Math.pow(1 - Math.min(1, p * 1.6), 2), sx = W * 0.74 + (1 - ank) * W * 0.3;
+          schiffspiegel(sx, ys - 4 * u, u * 0.95, -1, now, 1.3, { rumpf: "#2a1c14", segel: ["#a8352c", "#e6d3a8"], segelHoch: 0.0001 }, 0.18);
+          langschiff(sx, ys - 4 * u, u * 0.95, -1, now, 1.3, { rumpf: "#2a1c14", segel: ["#a8352c", "#e6d3a8"], schilde: true });
+          // Steg-Bohlen
+          g.fillStyle = "#3a2a1d"; g.fillRect(0, ys, W, H - ys);
+          g.fillStyle = "#4a3624"; g.fillRect(0, ys, W, 7 * u);
+          g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 2;
+          for (let i = 0; i < 24; i++) { const bx = (i / 23) * (W + 80) - 40; g.beginPath(); g.moveTo(bx, ys + 7 * u); g.lineTo(W / 2 + (bx - W / 2) * 1.6, H); g.stroke(); }
+          g.fillStyle = "rgba(255,170,90,.12)"; g.fillRect(0, ys + 7 * u, W, 5);
+          // Poller und Tau
+          for (const px of [0.1, 0.34, 0.6, 0.88]) { g.fillStyle = "#1c1410"; g.fillRect(W * px - 6 * u, ys - 14 * u, 12 * u, 16 * u); g.fillRect(W * px - 9 * u, ys - 18 * u, 18 * u, 6 * u); }
+          g.strokeStyle = "#8a6c44"; g.lineWidth = 2.5; g.beginPath(); g.moveTo(W * 0.6, ys - 12 * u); g.quadraticCurveTo(W * 0.66, ys + 2 * u, W * 0.7, ys - 18 * u); g.stroke();
+          // Marktstände auf der Hafenmauer
+          const sy2 = ys - 2 * u;
+          marktstand(W * 0.14, sy2, 62 * u, 82 * u, now, 0, 0);
+          marktstand(W * 0.37, sy2, 56 * u, 78 * u, now, 2, 1);
+          // Fässer, Kisten, Säcke
+          fass(W * 0.04, ys + 18 * u, 1.3 * u); fass(W * 0.07, ys + 22 * u, 1.1 * u);
+          kiste(W * 0.255, ys + 22 * u, 1.3 * u); kiste(W * 0.28, ys + 22 * u, 1.0 * u); sack(W * 0.235, ys + 18 * u, 1.2 * u);
+          sack(W * 0.50, ys + 20 * u, 1.3 * u); sack(W * 0.525, ys + 22 * u, 1.1 * u); fass(W * 0.56, ys + 20 * u, 1.3 * u);
+          fass(W * 0.9, ys + 22 * u, 1.4 * u); kiste(W * 0.945, ys + 22 * u, 1.3 * u);
+          // pendelnde Waage zwischen den Ständen
+          const wx = W * 0.545, wy = ys - 100 * u, sw = Math.sin(now * 0.0022) * 0.16;
+          g.strokeStyle = "#1a1210"; g.lineWidth = 3 * u; g.beginPath(); g.moveTo(wx, ys + 2 * u); g.lineTo(wx, wy); g.lineTo(wx + 20 * u, wy); g.stroke();
+          g.save(); g.translate(wx + 20 * u, wy); g.rotate(sw);
+          g.strokeStyle = "#c9a24a"; g.lineWidth = 3 * u; g.beginPath(); g.moveTo(-34 * u, 0); g.lineTo(34 * u, 0); g.stroke();
+          for (const sd of [-1, 1]) { const px2 = sd * 34 * u; g.save(); g.translate(px2, 0); g.rotate(-sw);
+            g.strokeStyle = "#8a6c44"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, 0); g.lineTo(-10 * u, 22 * u); g.moveTo(0, 0); g.lineTo(10 * u, 22 * u); g.stroke();
+            g.fillStyle = "#c9a24a"; g.beginPath(); g.ellipse(0, 23 * u, 12 * u, 3.5 * u, 0, 0, Math.PI); g.fill();
+            if (sd < 0) { g.fillStyle = "#cfd3d8"; g.fillRect(-5 * u, 14 * u, 10 * u, 8 * u); } else { g.fillStyle = "#c8702f"; g.beginPath(); g.arc(0, 17 * u, 5 * u, 0, TAU); g.fill(); }
+            g.restore(); }
+          g.restore();
+          // Wimpel am Schiffsmast-Bug und an den Ständen
+          if (W > 600) banner(W * 0.04, ys - 4 * u, 95 * u, now, "#a8352c");
+          // Laternen
+          laterne(W * 0.255, ys - 140 * u, now, 0.5); laterne(W * 0.5, ys - 96 * u, now, 2.2); laterne(W * 0.8, ys - 120 * u, now, 4.1);
+          g.fillStyle = "#2a1d14"; g.fillRect(W * 0.5 - 2.5 * u, ys - 88 * u, 5 * u, 90 * u);
+          // Händler-Silhouetten
+          figur(W * 0.145, sy2 - 2, 1.3 * u, "#120d0a"); figur(W * 0.37, sy2 - 2, 1.3 * u, "#120d0a");
+          nebelband(now, 0.56, 0.7, 4, 0.22, "rgba(210,190,175,A)", 0.01, 77);
+          g.fillStyle = "rgba(255,150,70,0.05)"; g.fillRect(0, 0, W, H);
           break;
         }
         default: break;

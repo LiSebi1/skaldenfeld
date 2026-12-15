@@ -389,6 +389,88 @@
           ]
         }
       ]
+    },
+    {
+      "id": "hrafnkels_rache",
+      "name": "Hrafnkels Rache",
+      "untertitel": "Glut unter dem Frost – Zweiter Teil",
+      "missionen": [
+        {
+          "id": "m6_nebelfjord",
+          "nr": 6,
+          "titel": "Spuren im Nebel",
+          "karte": "nebelfjord",
+          "aendern": {
+            "ki": {
+              "raben": {
+                "erster_angriff_s": 999999,
+                "erweitern_ab_s": 900
+              },
+              "frost": {
+                "erste_s": 600,
+                "abstand_s": 360
+              }
+            }
+          },
+          "neu": {
+            "handelsposten": 1
+          },
+          "ziele": [
+            {
+              "art": "besitzen",
+              "gebiet": "hafenmarkt",
+              "text": "Besetze den Hafenmarkt"
+            },
+            {
+              "art": "gebaeude",
+              "typ": "handelsposten",
+              "text": "Baue einen Handelsposten"
+            },
+            {
+              "art": "handel",
+              "anzahl": 3,
+              "text": "Handle dreimal am Handelsposten"
+            },
+            {
+              "art": "buerger",
+              "anzahl": 10,
+              "text": "Wachse auf 10 Bürger"
+            }
+          ],
+          "sterne_ruhm": [
+            60,
+            120
+          ],
+          "belohnung": {
+            "handelsposten": 1
+          },
+          "story": {
+            "vorher": [
+              "Die Urglut brennt wieder im Espenhain. Doch Hrafnkel ist entkommen – nach Westen, übers Wasser.",
+              "Deine Schiffe folgen seiner Spur in den Nebelfjord. Hier ist alles fremd, und hinter jedem Felsen kann er warten.",
+              "Am Hafenmarkt handeln die Leute der Fjorde. Besetze ihn, baue einen Handelsposten – Silber öffnet hier jede Tür."
+            ],
+            "nachher": [
+              "Die Händler am Hafen kennen jeden, der durch den Fjord kommt. Und sie erzählen von einem Jarl mit Rabenbanner.",
+              "Er hat einen Pakt geschlossen, flüstern sie – mit dem Frost. Wo seine Krieger ziehen, gefriert das Land."
+            ]
+          },
+          "film": [
+            {
+              "motiv": "fjord",
+              "text": "Die Urglut brennt wieder im Espenhain. Doch Hrafnkel ist entkommen – nach Westen, übers Wasser."
+            },
+            {
+              "motiv": "raben",
+              "text": "Deine Schiffe folgen seiner Spur in den Nebelfjord. Hier ist alles fremd, und hinter jedem Felsen kann er warten."
+            },
+            {
+              "motiv": "hafen",
+              "text": "Am Hafenmarkt handeln die Leute der Fjorde. Besetze ihn, baue einen Handelsposten – Silber öffnet hier jede Tür."
+            }
+          ]
+        }
+      ]
     }
   ],
   "welt": {
@@ -646,6 +728,11 @@
         "x": 99,
         "y": 129,
         "gepraege": "glut"
+      },
+      "m6_nebelfjord": {
+        "x": 122,
+        "y": 92,
+        "gepraege": "fjord"
       }
     }
   }

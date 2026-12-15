@@ -169,6 +169,7 @@ export function zielStatus(karte, z, ziel) {
     case "besiegen": { const n = mz.besiegt?.[ziel.typ] || 0; return { ok: n >= (ziel.anzahl || 1), stand: "" }; }
     case "siegel": return { ok: z.besitz[ziel.gebiet] === "spieler", stand: Math.floor(mz.ruhm || 0) + "/" + ziel.ruhm + " Ruhm" };
     case "ueberleben": { const t = Math.floor(z.zeit || 0); return { ok: t >= ziel.sekunden, stand: Math.min(t, ziel.sekunden) + "/" + ziel.sekunden + " s" }; }
+    case "handel": { const n = z.handel?.geschaefte || 0, soll = ziel.anzahl || 1; return { ok: n >= soll, stand: Math.min(n, soll) + "/" + soll }; }   // Geschäfte am Handelsposten
     default: return { ok: false, stand: "?" };
   }
 }

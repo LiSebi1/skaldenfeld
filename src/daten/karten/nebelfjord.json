@@ -105,7 +105,7 @@
   "start": {
     "lager": {
       "holz": 80,
-      "stein": 0,
+      "stein": 30,
       "nahrung": 60,
       "silber": 40
     },
@@ -135,7 +135,7 @@
       "ressourcen": {
         "holz": 450,
         "nahrung": 120,
-        "stein": 60
+        "stein": 160
       },
       "bonus": {
         "text": "Startgebiet – hier legen die Schiffe an"

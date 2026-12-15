@@ -94,6 +94,6 @@ test("Söldner: höchstens 4 gleichzeitig im Dienst – fällt einer, gibt es f�
 });
 
 test("Heerfahrt 1 bleibt wie sie war; das freie Spiel schaltet den Handelsposten frei", () => {
-  for (const m of alleMissionen(KA)) wahr(!(freigeschaltetFuer(KA, m.id).handelsposten > 0), m.id);
+  for (const m of alleMissionen(KA).filter((m) => m.heerfahrt === "espenhain")) wahr(!(freigeschaltetFuer(KA, m.id).handelsposten > 0), m.id);
   gleich(maxStufe(neueWirtschaft(K, M, D), D, "handelsposten"), 3);
 });

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte, gebietNachId } from "../src/logik/gebietskarte.js";
-import { neueWirtschaft, takt, winterFaktor, nutzbareRohstoffe } from "../src/logik/wirtschaft.js";
+import { neueWirtschaft, takt, winterFaktor, nutzbareRohstoffe, handeln } from "../src/logik/wirtschaft.js";
 import { armeeAnlegen, armeeTakt, einheitErzeugen, faehigkeitNutzen, faehigkeitRestS, lebend } from "../src/logik/armee.js";
 import { kiAnlegen } from "../src/logik/ki.js";
 import * as MI from "../src/logik/mission.js";
@@ -23,15 +23,16 @@ function missionStart(id, kamp = MI.neueKampagne()) {
 
 console.log("Missionen & Kampagne (Etappe 5):");
 
-test("Kampagne: 5 Missionen, jede mit Karte, Zielen, Story; Karten gibt es", () => {
+test("Kampagne: Heerfahrt 1 mit 5 Missionen, Heerfahrt 2 beginnt mit Mission 6; jede mit Karte, Zielen, Story; Karten gibt es", () => {
   const ms = MI.alleMissionen(K);
-  gleich(ms.length, 5);
+  gleich(ms.filter((m) => m.heerfahrt === "espenhain").length, 5);
+  gleich(ms.filter((m) => m.heerfahrt === "hrafnkels_rache")[0]?.nr, 6);
   for (const m of ms) {
     wahr(m.ziele.length >= 1 && m.story.vorher.length && m.story.nachher.length, m.id);
     const def = roh(m.karte);
     for (const g of Object.keys(m.aendern?.besitz || {})) wahr(def.gebiete.some((x) => x.id === g), m.id + ": Gebiet " + g);
     for (const z of m.ziele) if (z.gebiet) wahr(def.gebiete.some((x) => x.id === z.gebiet), m.id + ": Zielgebiet " + z.gebiet);
-    for (const z of m.ziele) if (z.typ) wahr(!!E.einheiten[z.typ], m.id + ": Gegner " + z.typ);
+    for (const z of m.ziele) if (z.typ) wahr(z.art === "gebaeude" ? !!D.gebaeude[z.typ] : !!E.einheiten[z.typ], m.id + ": " + (z.art === "gebaeude" ? "Gebäude " : "Gegner ") + z.typ);
   }
 });
 
@@ -268,4 +269,23 @@ test("Ruhm je Minute aus eigenen Ruhm-Gebieten (Leiste): ohne 0, mit Ahnenfeuer 
   const r0 = z.mission.ruhm;
   for (let i = 0; i < 600; i++) MI.missionTakt(karte, z, K, [], 0.1);   // 60 s
   gleich(z.mission.ruhm - r0, g.bonus.ruhm, "in einer Minute");
+});
+
+test("Mission 6 „Spuren im Nebel“: Nebelfjord, Handelsposten frei, Rabenclan wartet, Frost später; Ziel Handel zählt Geschäfte", () => {
+  const { m, karte, z } = missionStart("m6_nebelfjord");
+  gleich(karte.id, "nebelfjord");
+  gleich(z.freigeschaltet.handelsposten, 1, "neu in Mission 6");
+  gleich(z.freigeschaltet.schmelze, 2, "aus Heerfahrt 1");
+  wahr(!(z.freigeschaltet.koehlerei > 0) && !(z.freigeschaltet.speertraeger > 0), "Köhlerei/Speerträger erst später");
+  gleich(z.besitz.hafenmarkt, "neutral"); gleich(z.besitz.rabenschanze, "gegner");
+  wahr(z.ki.raben.naechsterAngriff > 100000, "Rabenclan greift in Mission 6 nicht an");
+  gleich(Math.round(z.ki.frost.naechste), 600);
+  const ziel = m.ziele.find((x) => x.art === "handel");
+  gleich(MI.zielStatus(karte, z, ziel), { ok: false, stand: "0/3" });
+  // Handelsposten hinstellen und dreimal handeln
+  z.bebaut.nebelwald[1] = { typ: "handelsposten", stufe: 1, arbeiter: 1, bezahlt: {}, bau: null };
+  z.lager.holz = 60;
+  for (let i = 0; i < 3; i++) wahr(handeln(z, D, "nebelwald", 1, "holz", "verkauf", T).ok, "Geschäft " + (i + 1));
+  gleich(MI.zielStatus(karte, z, ziel), { ok: true, stand: "3/3" });
+  gleich(MI.zielStatus(karte, z, m.ziele.find((x) => x.art === "gebaeude")).ok, true, "Handelsposten steht");
 });

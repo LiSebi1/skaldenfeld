@@ -143,6 +143,7 @@ export function handeln(z, D, gid, nr, ware, art, namen) {
   const p = kannHandeln(z, D, gid, nr, ware, art, namen);
   if (!p.ok) return p;
   bezahle(z, p.kosten); addiere(z.lager, p.erhalt);
+  (z.handel ||= { soeldner: 0 }).geschaefte = (z.handel.geschaefte || 0) + 1;   // für Missionsziele („Handle dreimal“)
   return p;
 }
 // Söldner (Wunsch 15.12.2026): höchstens „max“ GLEICHZEITIG im Dienst (Grenze aus der Mission, sonst regeln.soeldner_max).

@@ -107,7 +107,7 @@ export function zeigeKampagne(opts) {
     details.replaceChildren(...[
       el("div", { class: "k-dkopf", onclick: umschalten },
         el("span", { class: "k-nr gross" }, String(m.nr)),
-        el("div", { class: "k-dtitel" }, el("h2", {}, m.titel), el("div", { class: "k-unter" }, akt ? "Akt " + akt.nr + " · " + akt.name + " · Mission " + (hm.missionen.findIndex((x) => x.id === m.id) + 1) + " von " + hm.missionen.length : hm.name)),
+        el("div", { class: "k-dtitel" }, el("h2", {}, m.titel), el("div", { class: "k-unter" }, akt ? "Akt " + akt.nr + " · " + akt.name + " · Mission " + (hm.missionen.findIndex((x) => x.id === m.id) + 1) + " von " + Math.max(hm.missionen.length, akt.vorschau?.missionen || 0) : hm.name)),
         el("span", { class: "k-auf", "aria-hidden": "true" }, "▴")),
       storyKurz(m.story.vorher),
       el("h3", {}, "Ziele"), zieleListe(m),
