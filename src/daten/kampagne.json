@@ -469,6 +469,94 @@
               "text": "Am Hafenmarkt handeln die Leute der Fjorde. Besetze ihn, baue einen Handelsposten – Silber öffnet hier jede Tür."
             }
           ]
+        },
+        {
+          "id": "m7_eis",
+          "nr": 7,
+          "titel": "Das Eis wächst",
+          "karte": "nebelfjord",
+          "aendern": {
+            "besitz": {
+              "hafenmarkt": "spieler"
+            },
+            "start": {
+              "lager": {
+                "holz": 100,
+                "stein": 60,
+                "nahrung": 100,
+                "silber": 60
+              },
+              "siedler": 6
+            },
+            "ki": {
+              "raben": {
+                "erster_angriff_s": 999999,
+                "erweitern_ab_s": 1200
+              },
+              "frost": {
+                "erste_s": 900,
+                "abstand_s": 420,
+                "besetzen": true,
+                "besetzen_erste_s": 360,
+                "besetzen_abstand_s": 360,
+                "besetzen_trupp": 4,
+                "land_start": [
+                  "grauklippe",
+                  "kupferkuppe"
+                ]
+              }
+            }
+          },
+          "neu": {},
+          "ziele": [
+            {
+              "art": "auftauen",
+              "anzahl": 2,
+              "text": "Hole 2 Gebiete aus dem Frostland zurück"
+            },
+            {
+              "art": "halten",
+              "anzahl": 2,
+              "sekunden": 600,
+              "text": "Halte 2 zurückgeholte Gebiete 10 Minuten lang"
+            },
+            {
+              "art": "besitzen",
+              "gebiet": "nebelsenke",
+              "text": "Zerstöre das Frost-Nest in der Nebelsenke"
+            }
+          ],
+          "sterne_ruhm": [
+            100,
+            180
+          ],
+          "belohnung": {},
+          "story": {
+            "vorher": [
+              "Hrafnkels Pakt wirkt schneller, als du dachtest. Über Nacht ist der Frost von der Nebelsenke herabgekrochen.",
+              "Die Grauklippe und die Kupferkuppe sind Frostland – Stein und Erz, gleich neben deinem Lager, unter Eis.",
+              "Und das Eis wächst weiter. Hol dir das Land zurück, halte es, und brich das Frost-Nest in der Nebelsenke."
+            ],
+            "nachher": [
+              "Das Nest in der Nebelsenke ist zerschlagen, das Eis weicht von den Klippen. Wo deine Krieger stehen, taut der Boden.",
+              "Doch im Osten, hinter dem Fjord, glimmen Feuer in der Rabenschanze. Hrafnkel rüstet – und er braucht Stahl."
+            ]
+          },
+          "film": [
+            {
+              "motiv": "frost",
+              "text": "Hrafnkels Pakt wirkt schneller, als du dachtest. Über Nacht ist der Frost von der Nebelsenke herabgekrochen."
+            },
+            {
+              "motiv": "karte",
+              "fokus": "lage",
+              "text": "Die Grauklippe und die Kupferkuppe sind Frostland – Stein und Erz, gleich neben deinem Lager, unter Eis."
+            },
+            {
+              "motiv": "fjord",
+              "text": "Und das Eis wächst weiter. Hol dir das Land zurück, halte es, und brich das Frost-Nest in der Nebelsenke."
+            }
+          ]
         }
       ]
     }
@@ -733,6 +821,11 @@
         "x": 122,
         "y": 92,
         "gepraege": "fjord"
+      },
+      "m7_eis": {
+        "x": 128,
+        "y": 83,
+        "gepraege": "schnee"
       }
     }
   }

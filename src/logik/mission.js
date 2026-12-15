@@ -169,6 +169,11 @@ export function zielStatus(karte, z, ziel) {
     case "besiegen": { const n = mz.besiegt?.[ziel.typ] || 0; return { ok: n >= (ziel.anzahl || 1), stand: "" }; }
     case "siegel": return { ok: z.besitz[ziel.gebiet] === "spieler", stand: Math.floor(mz.ruhm || 0) + "/" + ziel.ruhm + " Ruhm" };
     case "ueberleben": { const t = Math.floor(z.zeit || 0); return { ok: t >= ziel.sekunden, stand: Math.min(t, ziel.sekunden) + "/" + ziel.sekunden + " s" }; }
+    case "auftauen": { const n = (mz.aufgetaut || []).length; return { ok: n >= ziel.anzahl, stand: Math.min(n, ziel.anzahl) + "/" + ziel.anzahl }; }   // aus dem Frostland zurückgeholt
+    case "halten": {
+      const t = Math.floor(mz.halten?.[ziel.anzahl] || 0), mmss = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+      return { ok: t >= ziel.sekunden, stand: mmss(Math.min(t, ziel.sekunden)) + " / " + mmss(ziel.sekunden) };
+    }
     case "handel": { const n = z.handel?.geschaefte || 0, soll = ziel.anzahl || 1; return { ok: n >= soll, stand: Math.min(n, soll) + "/" + soll }; }   // Geschäfte am Handelsposten
     default: return { ok: false, stand: "?" };
   }
@@ -202,6 +207,7 @@ export function missionTakt(karte, z, K, ev, dt) {
     if (e.art === "erobert") ruhmDazu(z, Q.erobert || 0, "Gebiet erobert", aus);
     else if (e.art === "ueberfallAbgewehrt" && e.opfer !== "raben") ruhmDazu(z, Q.ueberfallAbgewehrt || 0, "Überfall abgewehrt", aus);
     else if (e.art === "eroberungAbgebrochen" && e.von !== "spieler" && z.besitz[e.gid] === "spieler") ruhmDazu(z, Q.gehalten || 0, "Gebiet gehalten", aus);
+    else if (e.art === "frostAufgetaut") mz.aufgetaut = [...new Set([...(mz.aufgetaut || []), e.gid])];   // aus dem Frostland zurückgeholt
     else if ((e.art === "tot" || e.art === "geflohen") && e.seite === "gegner") {
       mz.besiegt[e.typ] = (mz.besiegt[e.typ] || 0) + 1;   // Jarl Hrafnkel flieht statt zu sterben – das zählt als besiegt
       ruhmDazu(z, Q.besiegt?.[e.typ] || 0, e.art === "geflohen" ? "Jarl Hrafnkel vertrieben" : "Gegner besiegt", aus);
@@ -211,6 +217,11 @@ export function missionTakt(karte, z, K, ev, dt) {
   const proMin = ruhmProMinute(karte, z);
   if (proMin) mz._hain = (mz._hain || 0) + (proMin / 60) * dt;
   if (mz._hain >= 1) { const n = Math.floor(mz._hain); mz._hain -= n; ruhmDazu(z, n, "Hain der Ahnen", aus); }
+  // „Halten“: so lange zählt die Uhr, wie mindestens „anzahl“ zurückgeholte Gebiete dir gehören – fällt eins, beginnt sie neu
+  for (const ziel of m?.ziele || []) if (ziel.art === "halten") {
+    const n = (mz.aufgetaut || []).filter((gid) => z.besitz[gid] === "spieler").length;
+    (mz.halten ||= {})[ziel.anzahl] = n >= ziel.anzahl ? (mz.halten[ziel.anzahl] || 0) + dt : 0;
+  }
   // Ziele (einmal erfüllt bleibt erfüllt)
   (m?.ziele || []).forEach((ziel, i) => {
     if (mz.erfuellt[i]) return;

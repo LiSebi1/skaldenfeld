@@ -193,6 +193,10 @@ function ereignisse(ev) {
       case "ueberfallAbgewehrt": case "frostAbzug":
         log("frost", e.art === "frostAbzug" ? `Frostkriecher ziehen mit Beute ab (−${e.beute}), Opfer: ${e.opfer === "raben" ? "Rabenclan" : "du"}` : `Überfall abgewehrt (${gname(e.gid)}, Opfer: ${e.opfer === "raben" ? "Rabenclan" : "du"})`, true);
         if (raidOffen) { raidOffen.ende = Math.round(jetzt); raidOffen.ausgang = e.art === "frostAbzug" ? "abgezogen mit Beute" : "abgewehrt"; raidOffen = null; } break;
+      case "frostVormarsch": log("frost", `Frost-Vormarsch: ${e.anzahl} Frostkriecher → ${e.zielName}${e.deins ? " (dein Gebiet)" : ""}`); break;
+      case "frostBesetzt": log("frost", `${e.name} ist Frostland${e.warDeins ? " – " + e.eingefroren + " Gebäude eingefroren" : ""}`); break;
+      case "frostAufgetaut": log("erobert", `${e.name} aus dem Frostland zurückgeholt${e.gebaeude ? " – " + e.gebaeude + " Gebäude tauen auf" : ""}`); break;
+      case "frostVormarschGescheitert": log("frost", `Frost-Vormarsch auf ${gname(e.gid)} gescheitert`, false); break;
       case "kiAngriff": log("raben", `Rabenclan greift ${e.name} an`); break;
       case "kiFeldzug": log("raben", `Rabenclan zieht gegen Wächter in ${gname(e.gid)}`, false); break;
       case "kiBesetzt": case "kiErobert": log("raben", `Rabenclan ${e.art === "kiBesetzt" ? "besetzt" : "erobert"} ${e.name}`); break;
@@ -255,6 +259,7 @@ function zielGebiete() {
     if (z.mission.erfuellt[i]) return;
     if (zl.art === "besitzen" || zl.art === "siegel") out.add(zl.gebiet);
     if (zl.art === "besiegen") for (const g of karte.gebiete) if (z.besitz[g.id] !== "spieler" && (g.eroberung?.gegner || []).includes(zl.typ)) out.add(g.id);
+    if (zl.art === "auftauen" || zl.art === "halten") for (const gid of z.ki?.frost?.land || []) if (z.besitz[gid] !== "spieler") out.add(gid);   // Frostland zurückholen (Heerfahrt 2)
   });
   return out;
 }

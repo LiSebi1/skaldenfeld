@@ -181,7 +181,7 @@ async function start() {
   document.getElementById("missionsname").textContent = mission ? mission.nr + ". " + mission.titel : karte.name;
   if (mission) {   // in der Kampagne: „Zum Spiel“ wird „Kampagne“, Untertitel = Heerfahrt
     const zur = document.querySelector(".titel a"); if (zur) { zur.replaceChildren("🗺", el("span", { class: "lang" }, " Kampagne")); zur.href = "heerfahrt.html"; }
-    const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = K.heerfahrten[0].name + " · ";
+    const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = (K.heerfahrten.find((h) => h.id === mission.heerfahrt) || K.heerfahrten[0]).name + " · ";   // Heerfahrt der Mission
   } else { const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = "Freies Spiel · "; }
   if (zustand.winter) document.body.classList.add("winter");
 
@@ -1582,7 +1582,7 @@ async function start() {
     if (mission.film?.length && !zustand.mission.filmGesehen) {
       // Katalog der Erzählerstimme vorab laden (höchstens 1,5 s warten; fehlt er, läuft der Film still wie bisher)
       Promise.race([erzaehlerKatalog(), new Promise((ok) => setTimeout(() => ok(null), 1500))]).catch(() => null)
-        .then((katalog) => spieleFilm({ szenen: filmSzenen(), titel: mission.titel, untertitel: K.heerfahrten[0].name + " · Mission " + mission.nr, missionId: mission.id, katalog }))
+        .then((katalog) => spieleFilm({ szenen: filmSzenen(), titel: mission.titel, untertitel: (K.heerfahrten.find((h) => h.id === mission.heerfahrt) || K.heerfahrten[0]).name + " · Mission " + mission.nr, missionId: mission.id, katalog }))
         .then(() => { zustand.mission.filmGesehen = true; speichere(); besprechung(); });
     } else besprechung();
   }

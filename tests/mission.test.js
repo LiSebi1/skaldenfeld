@@ -289,3 +289,32 @@ test("Mission 6 „Spuren im Nebel“: Nebelfjord, Handelsposten frei, Rabenclan
   gleich(MI.zielStatus(karte, z, ziel), { ok: true, stand: "3/3" });
   gleich(MI.zielStatus(karte, z, m.ziele.find((x) => x.art === "gebaeude")).ok, true, "Handelsposten steht");
 });
+
+test("Mission 7 „Das Eis wächst“: startet mit Frostland; zurückholen zählt, Halten läuft 10 min und beginnt bei Verlust neu", () => {
+  const { m, karte, z } = missionStart("m7_eis");
+  gleich([...z.ki.frost.land].sort().join(","), "grauklippe,kupferkuppe", "Frostland zu Beginn");
+  wahr(z.ki.frost.cfg.besetzen, "Frost-Vormarsch an");
+  gleich(z.besitz.hafenmarkt, "spieler", "Hafenmarkt aus Mission 6");
+  z.ki.frost.eNaechste = 1e9; z.ki.frost.naechste = 1e9;   // im Test kein neuer Vormarsch/Überfall
+  const [auf, halt] = [m.ziele.find((x) => x.art === "auftauen"), m.ziele.find((x) => x.art === "halten")];
+  const zurueck = (gid) => {   // Wächter weg, ein Krieger ins Gebiet, Eroberung laufen lassen
+    for (const u of lebend(z)) if (u.heim === gid) u.lp = 0;
+    armeeTakt(karte, z, D, E, T, 0.1);
+    const g = gebietNachId(karte, gid);
+    einheitErzeugen(z, E, "krieger", { x: g.mitte.x + 0.5, y: g.mitte.y + 0.5 });
+    for (let t = 0; t < 60 && z.besitz[gid] !== "spieler"; t += 0.25) MI.missionTakt(karte, z, K, armeeTakt(karte, z, D, E, T, 0.25), 0.25);
+  };
+  zurueck("grauklippe");
+  gleich(z.besitz.grauklippe, "spieler");
+  gleich(MI.zielStatus(karte, z, auf), { ok: false, stand: "1/2" });
+  zurueck("kupferkuppe");
+  gleich(MI.zielStatus(karte, z, auf).ok, true, "2 zurückgeholt");
+  for (let t = 0; t < 300; t += 1) MI.missionTakt(karte, z, K, [], 1);
+  gleich(MI.zielStatus(karte, z, halt).stand, "5:00 / 10:00");
+  z.besitz.kupferkuppe = "neutral";   // eins geht verloren → Uhr beginnt neu
+  MI.missionTakt(karte, z, K, [], 1);
+  gleich(MI.zielStatus(karte, z, halt).stand, "0:00 / 10:00");
+  z.besitz.kupferkuppe = "spieler";
+  for (let t = 0; t < 600; t += 1) MI.missionTakt(karte, z, K, [], 1);
+  gleich(MI.zielStatus(karte, z, halt).ok, true, "10 Minuten gehalten");
+});

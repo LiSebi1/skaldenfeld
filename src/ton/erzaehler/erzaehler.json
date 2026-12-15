@@ -159,6 +159,30 @@
     "text": "Die Händler am Hafen kennen jeden, der durch den Fjord kommt. Und sie erzählen von einem Jarl mit Rabenbanner. Er hat einen Pakt geschlossen, flüstern sie – mit dem Frost. Wo seine Krieger ziehen, gefriert das Land.",
     "dauer": 14.64
    }
+  },
+  "m7_eis": {
+   "film": [
+    {
+     "datei": "m7_eis/film-1.mp3",
+     "text": "Hrafnkels Pakt wirkt schneller, als du dachtest. Über Nacht ist der Frost von der Nebelsenke herabgekrochen.",
+     "dauer": 7.27
+    },
+    {
+     "datei": "m7_eis/film-2.mp3",
+     "text": "Die Grauklippe und die Kupferkuppe sind Frostland – Stein und Erz, gleich neben deinem Lager, unter Eis.",
+     "dauer": 6.04
+    },
+    {
+     "datei": "m7_eis/film-3.mp3",
+     "text": "Und das Eis wächst weiter. Hol dir das Land zurück, halte es, und brich das Frost-Nest in der Nebelsenke.",
+     "dauer": 6.71
+    }
+   ],
+   "nachher": {
+    "datei": "m7_eis/nachher.mp3",
+    "text": "Das Nest in der Nebelsenke ist zerschlagen, das Eis weicht von den Klippen. Wo deine Krieger stehen, taut der Boden. Doch im Osten, hinter dem Fjord, glimmen Feuer in der Rabenschanze. Hrafnkel rüstet – und er braucht Stahl.",
+    "dauer": 16.8
+   }
   }
  }
 }

@@ -4,6 +4,41 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.69 — 15.12.2026
+**Mission 7 „Das Eis wächst“:** Zum ersten Mal erobert der Frost selbst Land – hol es dir zurück.
+
+### Hinzugefügt
+- **Mission 7 „Das Eis wächst“** (Nebelfjord):
+  - Die Mission beginnt mit **Grauklippe und Kupferkuppe als Frostland**. Der Frost-Vormarsch ist an: alle 6 Minuten zieht ein Trupp gegen ein angrenzendes Gebiet, auch gegen deins.
+  - Ziele: 2 Gebiete aus dem Frostland zurückholen, 2 zurückgeholte Gebiete 10 Minuten halten (die Uhr beginnt neu, wenn eins verloren geht), das Frost-Nest in der Nebelsenke zerstören
+  - Sterne: ★★ ab 100 Ruhm, ★★★ ab 180 Ruhm
+  - Der Hafenmarkt aus Mission 6 gehört dir schon.
+- **Neue Zielarten** „zurückholen“ (zählt die aus dem Frostland zurückgeholten Gebiete) und „halten“ (Uhr mm:ss / 10:00 in der Ziele-Box).
+- Missionen können mit Frostland beginnen (`ki.frost.land_start`).
+- Film mit den Motiven Frost, Lagekarte und Fjord; **Erzählerstimme** für die Filmszenen und den Abschluss (9 Sätze, alle von Whisper gegengehört).
+- Station 7 auf der Weltkarte (Akt 2).
+
+### Bugs
+- In Missionen der Heerfahrt 2 stand oben und im Film-Untertitel noch „Heerfahrt Espenhain“ – jetzt der Name der Heerfahrt der Mission („Hrafnkels Rache“).
+
+### Getestet
+- Alle 326 Tests grün (`node tests/lauf.js`), davon 1 neuer:
+  - Mission 7 startet mit Frostland und Vormarsch
+  - zurückholen 1/2 → 2/2
+  - Halten 5:00 → Verlust setzt auf 0:00 zurück → 10 Minuten erfüllt
+  - Gegenprobe mit der alten Logik: rot
+- **Bot-Durchspiel:**
+  - Mission 7: normal 20:51, vorsichtig 20:10, schnell 21:21 – jeweils Sieg mit 2 ★
+  - Der Frost-Vormarsch greift wirklich an (mehrmals auf den Hafenmarkt, abgewehrt; im schnellen Spiel wird der Nordstrand Frostland).
+  - Missionen 1–6 unverändert gewonnen.
+  - Der Bot kennt jetzt Frostland-Gebiete als Angriffsziele und protokolliert Vormarsch, Frostland und Zurückholen.
+- Browser (Playwright) auf Desktop und iPhone 13:
+  - Weltkarte → „Das Eis wächst, Akt 2 · Mission 2 von 7“ → Film → Frostland verschneit mit Frost-Hütten (angesehen)
+  - Ziele zeigen 0/2 und 0:00 / 10:00
+  - Zurückholen + 10 Minuten halten → „Sieg!“
+  - Kopfzeile „Hrafnkels Rache“; Startholz 100/100
+  - keine Seitenfehler
+
 ## 0.7.68 — 15.12.2026
 **Heerfahrt 2 „Hrafnkels Rache“ beginnt:** Mission 6 „Spuren im Nebel“ auf dem Nebelfjord. Damit öffnet sich Akt 2 auf der Weltkarte.
 

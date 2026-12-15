@@ -45,7 +45,8 @@ export const KI_STANDARD = {
   },
   frost: { erste_s: 480, abstand_s: 300, warnung_s: 60, basis: 2, zuwachs: 0,   /* Wellen werden nicht größer (Wunsch 11.12.); je Mission über karte.ki.frost einstellbar */
     pluendern_s: 5, pluendern_menge: 8, max_pluendern_s: 35,
-    besetzen: false, besetzen_erste_s: 420, besetzen_abstand_s: 360, besetzen_trupp: 4 },   /* Frost erobert (Heerfahrt 2, je Mission einschalten) */
+    besetzen: false, besetzen_erste_s: 420, besetzen_abstand_s: 360, besetzen_trupp: 4,
+    land_start: [] },   /* land_start: Gebiete, die bei Missionsbeginn schon Frostland sind (Mission 7) */   /* Frost erobert (Heerfahrt 2, je Mission einschalten) */
 };
 const LAGER_MAX = 400;
 
@@ -79,7 +80,7 @@ export function kiAnlegen(karte, z, D, E, themen, mission) {
     zeit: 0, bebaut, uebernahmen: [],
     raben: { aktiv: !!gebietNachId(karte, cfg.raben.heim) && z.besitz[cfg.raben.heim] === "gegner", heim: cfg.raben.heim, lager: { ...cfg.raben.lager },
       bev: cfg.raben.bevoelkerung, entscheidung: 3, wachstum: 0, ausbildung: [], feldzug: null, naechsterAngriff: cfg.raben.erster_angriff_s, cfg: cfg.raben, besiegt: false },
-    frost: { naechste: cfg.frost.erste_s, welle: 0, gewarnt: false, zug: null, cfg: cfg.frost },
+    frost: { naechste: cfg.frost.erste_s, welle: 0, gewarnt: false, zug: null, cfg: cfg.frost, land: (cfg.frost.land_start || []).filter((id) => gebietNachId(karte, id)) },
   });
   if (ki.raben.aktiv) bebaut[ki.raben.heim][0] = { typ: "langhaus", stufe: 1, bau: null, clan: "raben" };
   lagerBautenAnlegen(karte, z);
