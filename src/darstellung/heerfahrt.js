@@ -114,8 +114,13 @@ async function start() {
   ]);
   const kamp = ladeKampagne();
   // Direkt geöffnet (Neuladen, App wieder geöffnet, nach dem Abgleich): zuletzt wurde woanders etwas anderes gespielt → dorthin
-  const umleiten = MI.weiterleitung(K, kamp, { mission: missionId, karte: kartenParam });
+  // – aber nur, wenn dieser Tab die Adresse schon selbst geöffnet hatte; ein angeklickter Link gilt so, wie er ist
+  const EIGENE = "skaldenfeld-eigene-adresse";
+  const merkeAdresse = () => { try { sessionStorage.setItem(EIGENE, location.search); } catch (_) {} };
+  let eigene = null; try { eigene = sessionStorage.getItem(EIGENE); } catch (_) {}
+  const umleiten = MI.weiterleitungBeimStart(K, kamp, { mission: missionId, karte: kartenParam }, eigene, location.search);
   if (umleiten) { location.replace(umleiten); return; }
+  merkeAdresse();
   tonEinrichten();   // Ton entsteht beim ersten Antippen (Browser-Regel)
   if (!missionId && !kartenParam) {   // Kampagnenkarte
     document.body.classList.add("auf-kampagne");
@@ -140,6 +145,7 @@ async function start() {
     });
     missionId = wahl.mission || ""; kartenParam = wahl.karte || "";
     history.pushState(null, "", wahl.mission ? "heerfahrt.html?mission=" + wahl.mission : "heerfahrt.html?karte=" + wahl.karte);
+    merkeAdresse();   // selbst geöffnet: beim Neuladen darf „zuletzt“ von einem anderen Gerät wieder weiterleiten
     window.addEventListener("popstate", () => location.reload());   // „Zurück“ (Browser/Wischgeste) → Kampagnenkarte neu laden
     for (const e of document.querySelectorAll("#kampagne, #anmeldung, .app-einladung, .app-pfeil, #ton-feld")) e.remove();
     document.body.classList.remove("auf-kampagne");

@@ -218,6 +218,17 @@ test("Geräte-Wechsel: Handy war in Mission 3, iPad spielt Mission 4 → das Han
   gleich(MI.weiterleitung(K, MI.neueKampagne(), { mission: m1 }), null, "alter Stand: bleibt");
 });
 
+test("Angeklickter Link gilt (Wunsch 15.12.2026): ?karte=nebelfjord wird nicht zur zuletzt gespielten Mission umgeleitet", () => {
+  const [m1, m2, m3] = MI.alleMissionen(K).map((m) => m.id);
+  const kamp = MI.neueKampagne();
+  for (const id of [m1, m2]) MI.missionAbschliessen(K, kamp, id, 50);
+  MI.zuletztSetzen(kamp, { mission: m3 });   // zuletzt: Rabenfels
+  gleich(MI.weiterleitungBeimStart(K, kamp, { karte: "nebelfjord" }, null, "?karte=nebelfjord"), null, "frischer Tab mit Link: bleibt");
+  gleich(MI.weiterleitungBeimStart(K, kamp, { karte: "nebelfjord" }, "?mission=" + m3, "?karte=nebelfjord"), null, "Link im selben Tab: bleibt");
+  gleich(MI.weiterleitungBeimStart(K, kamp, { karte: "nebelfjord" }, "?karte=nebelfjord", "?karte=nebelfjord"), "heerfahrt.html?mission=" + m3, "Neuladen derselben Adresse: folgt „zuletzt“ (anderes Gerät)");
+  gleich(MI.weiterleitungBeimStart(K, kamp, {}, null, ""), null, "Kampagnenkarte: bleibt");
+});
+
 test("Ziel-Fortschritt fürs Siegel (Mission 5): Ruhm, Eisen, Stein je ist/soll; bereit erst, wenn alles da und ein Nachbargebiet deins ist", () => {
   const ids = MI.alleMissionen(K).map((m) => m.id), m5 = ids.find((id) => MI.missionNach(K, id).nr === 5);
   const { karte, z } = missionStart(m5);

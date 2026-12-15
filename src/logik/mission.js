@@ -135,6 +135,13 @@ export function weiterleitung(K, kamp, aktuell) {
   if (z.karte) return /^[a-z0-9_]+$/.test(z.karte) ? "heerfahrt.html?karte=" + z.karte : null;
   return null;
 }
+// Beim Seitenstart (Wunsch 15.12.2026): Ein angeklickter Link (?karte=… / ?mission=…) gilt – nur wenn dieser Tab dieselbe
+// Adresse schon selbst geöffnet hatte (Neuladen, App wieder offen), folgt die Seite „zuletzt“ von einem anderen Gerät.
+// eigeneAdresse = die Adresse, die dieser Tab zuletzt selbst aufgerufen hat (sessionStorage), adresse = location.search.
+export function weiterleitungBeimStart(K, kamp, aktuell, eigeneAdresse, adresse) {
+  if ((aktuell.mission || aktuell.karte) && eigeneAdresse !== adresse) return null;   // neu geöffneter Link: so wie angeklickt
+  return weiterleitung(K, kamp, aktuell);
+}
 export function faehigkeitenFrei(K, kamp) { return (K.faehigkeiten || []).filter((f) => (kamp?.clanRuhm || 0) >= f.ruhm).map((f) => f.id); }
 
 // ---------- Mission im Spiel ----------

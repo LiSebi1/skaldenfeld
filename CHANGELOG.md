@@ -4,6 +4,31 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.66 — 15.12.2026
+Ein angeklickter Link führt jetzt dorthin, wohin er zeigt – auch wenn zuletzt eine andere Mission gespielt wurde.
+
+### Hinzugefügt
+- Keine neuen Funktionen.
+
+### Bugs
+- Der Link `heerfahrt.html?karte=nebelfjord` leitete zur zuletzt gespielten Mission (Rabenfels) weiter. Die Weiterleitung von v0.7.38 (auf allen Geräten bei der letzten Mission weitermachen) gilt jetzt nur noch, wenn ein Tab seine eigene Adresse neu lädt bzw. die App wieder geöffnet wird. Ein neu angeklickter Link gilt so, wie er ist, und wird zur neuen „zuletzt gespielt“-Stelle für die anderen Geräte.
+
+### Getestet
+- Alle 316 Tests grün (`node tests/lauf.js`), davon 1 neuer:
+  - frischer Tab mit Link bleibt
+  - Link im selben Tab bleibt
+  - Neuladen derselben Adresse folgt „zuletzt“
+  - Kampagnenkarte bleibt
+  - Die bisherigen Weiterleitungs-Tests bleiben grün. Gegenprobe mit der alten Regel: rot.
+- Browser (Playwright) auf Desktop und iPhone 13:
+  - „zuletzt“ = Rabenfels, Nebelfjord-Link geklickt → bleibt auf dem Nebelfjord
+  - neu geladen → bleibt
+  - ein anderes Gerät spielt Rabenfels, neu geladen → weiter zum Rabenfels
+  - keine Seitenfehler
+
+### Danke
+- Danke an Sebastian für die Meldung.
+
 ## 0.7.65 — 15.12.2026
 Heerfahrt 2, letzte Grundlage: größere Karten und Fjorde – und die erste neue Karte, der **Nebelfjord** (60×44, 14 Gebiete).
 
