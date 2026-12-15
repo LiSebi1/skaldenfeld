@@ -604,6 +604,7 @@ function figurTakt(W, karte, z, D, f, s) {
     case "holzfaeller": return holzfaeller(W, karte, f, ort);
     case "schmelze": return schmelzer(W, karte, z, f, ort);
     case "koehlerei": return koehler(W, karte, f, ort);
+    case "handelsposten": f.werkzeug = null; return amOrt(W, karte, f, ort.tuer, () => warte(f, 5, "stehen", ort.p));   // der Händler wartet am Stand
     case "schmiede": {   // nur hämmern, solange ein Ausrüstungs-Auftrag läuft – sonst ruhig an der Schmiede warten
       const [gid, nr] = f.job.key.split("/"), g = z.bebaut[gid]?.[Number(nr)];
       if (g?.schmieden) return amOrt(W, karte, f, ort.tuer, () => warte(f, 4, "arbeiten", ort.p));

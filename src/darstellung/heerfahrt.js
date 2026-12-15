@@ -688,6 +688,56 @@ async function start() {
         heim.map((u) => el("div", { class: "vert" }, el("span", {}, "↩ " + einheitIcon(u.typ) + " " + (E.einheiten[u.typ]?.name || u.typ)), el("span", { class: "dim kl" }, "wird Bürger"))))));
     return out;
   }
+  // ----- Handelsposten (Heerfahrt 2): Waren ↔ Silber, Söldner für Silber -----
+  function handelsAbschnitte(g, p, gb) {
+    const out = [], d = typDef(gb.typ), preise = W.handelsPreise(zustand, D, gb.typ), waren = W.handelsWaren(zustand, D, gb), si = res("silber");
+    const max = W.maxStufe(zustand, D, gb.typ), abStufe = (feld, wert) => d.stufen.findIndex((s) => (s[feld] || []).includes(wert)) + 1;
+    const knopfH = (id, art, text) => {
+      const k = W.kannHandeln(zustand, D, g.id, p.nr, id, art, themen);
+      return el("button", { class: "knopf sek hk", type: "button", disabled: !k.ok, title: k.ok ? "" : k.grund, onclick: () => {
+        const r = W.handeln(zustand, D, g.id, p.nr, id, art, themen);
+        if (!r.ok) { toast(r.grund, true); aktualisiere(true); return; }
+        const tx = (o) => Object.entries(o).map(([w, n]) => n + " " + res(w).icon + " " + res(w).name).join(" + ");
+        toast("⚖️ " + (art === "verkauf" ? "Verkauft: " : "Gekauft: ") + tx(art === "verkauf" ? r.kosten : r.erhalt) + (art === "verkauf" ? " → +" + tx(r.erhalt) : " für " + tx(r.kosten)));
+        nachAktion();
+      } }, text);
+    };
+    const offen = waren.filter((id) => preise[id]?.menge);
+    const spaeter = Object.keys(preise).filter((id) => !waren.includes(id) && abStufe("handelt", id) > 0 && abStufe("handelt", id) <= max);
+    const haendler = W.kannHandeln(zustand, D, g.id, p.nr, offen[0], "verkauf", themen);
+    out.push(abschnitt("⚖️ Handel",
+      el("div", { class: "dim kl" }, "Ein Tipp tauscht ein Bündel – sofort, zu festen Preisen."),
+      haendler.haendler ? el("div", { class: "warn kl" }, "💤 " + haendler.grund) : null,
+      ...offen.map((id) => { const pr = preise[id];
+        return el("div", { class: "handel" }, erzName(id, "im Lager " + Math.floor(zustand.lager[id] || 0)),
+          knopfH(id, "verkauf", "Verkaufen " + pr.menge + " → " + pr.verkauf + " " + si.icon),
+          knopfH(id, "kauf", "Kaufen " + pr.menge + " für " + pr.kauf + " " + si.icon)); }),
+      spaeter.length ? el("div", { class: "dim kl" }, "🔒 Mit Ausbau: " + spaeter.map((id) => res(id).icon + " " + res(id).name + " (Stufe " + abStufe("handelt", id) + ")").join(", ")) : null));
+    const st = W.soeldnerStand(zustand, D);
+    const arten = Object.keys(d.soeldner || {}).filter((t) => abStufe("heuert", t) > 0 && abStufe("heuert", t) <= max && E.einheiten[t]);
+    if (arten.length) out.push(abschnitt("🗡 Söldner",
+      el("div", { class: "dim kl" }, "Sofort kampfbereit – ohne Siedler, nur für Silber. Sie essen nicht mit, brauchen keinen Wohnplatz und werden nie zu Bürgern."),
+      el("div", { class: "zeile" }, el("span", {}, "In dieser Mission angeheuert"), dyn("b", {}, st.n + " von " + st.max)),
+      ...arten.map((t) => {
+        const k = A.kannAnheuern(zustand, D, E, g.id, p.nr, t, themen), ed = E.einheiten[t], w = A.wirksameWerte(zustand, E, { typ: t, seite: "spieler" });
+        return el("div", { class: "opt" + (k.ok ? "" : " aus") + (k.gesperrt ? " gesperrt" : "") },
+          el("div", { class: "oben" }, el("div", { class: "oi" }, einheitIcon(t)),
+            el("div", { class: "ot" }, el("b", {}, ed.name + " (Söldner)"), el("div", { class: "dim kl" }, "❤ " + ed.lp + " · ⚔ " + w.angriff + " · 🛡 " + w.ruestung + (w.ausruestung ? " · " + ausruestungName(w.ausruestung) : "")))),
+          el("div", { class: "unten" }, chipsVon(d.soeldner[t], k.fehlt)),
+          el("div", { class: "unten" },
+            el("button", { class: "knopf", type: "button", disabled: !k.ok, onclick: () => heuere(g, p, t) }, "Anheuern"),
+            k.ok ? null : k.gesperrt ? el("span", { class: "dim kl" }, "🔒 " + k.grund) : dyn("span", { class: "warn kl" }, k.grund)));
+      })));
+    return out;
+  }
+  function heuere(g, p, typ) {
+    const r = A.anheuern(karte, zustand, D, E, themen, g.id, p.nr, typ, themen);
+    if (!r.ok) { toast(r.grund, true); aktualisiere(true); return; }
+    const st = W.soeldnerStand(zustand, D);
+    toast("🗡 Ein Söldner (" + (E.einheiten[typ]?.name || typ) + ") steht vor dem Handelsposten bereit" + (st.frei ? " – noch " + st.frei + " möglich" : " – mehr gibt es in dieser Mission nicht"), false, true);
+    ansicht.setzeArmee?.(zustand.armee, E);
+    nachAktion();
+  }
   // ----- Erz-Kette: Schmelze und Schmiede -----
   // Ausrüstungsstufe der Armee als Text, z. B. „🟫 Bronze (⚔ +2 · 🛡 +1)“
   function ausruestungName(st) {
@@ -904,6 +954,7 @@ async function start() {
     if ((gb.typ === "langhaus" || gb.typ === "haus") && gb.stufe >= 1 && !i.abriss) teile.push(buergerAbschnitt());
     if (gb.typ === "kriegerhalle" && gb.stufe >= 1 && !i.abriss) teile.push(...hallenAbschnitte(g, p, gb));
     if (i.schmelze && !i.abriss) teile.push(...schmelzeAbschnitte(i, g, p));
+    if (gb.typ === "handelsposten" && gb.stufe >= 1 && !gb.bau && !i.abriss && !gb.eingefroren) teile.push(...handelsAbschnitte(g, p, gb));
     if (i.schmiede && !i.abriss) teile.push(...schmiedeAbschnitte(g, p, i));
     if (gb.typ === "wachturm" && gb.stufe >= 1 && !gb.bau && !i.abriss) {
       const tu = A.tuerme(zustand).find((u) => u.turm && u.turm.gid === g.id && u.turm.nr === p.nr);

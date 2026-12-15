@@ -106,6 +106,70 @@ function kostenText(fehlt, D, namen) {
 function bezahle(z, kosten) { for (const [id, n] of Object.entries(kosten || {})) z.lager[id] = runde((z.lager[id] || 0) - n); }
 function addiere(a, b, f = 1) { for (const [id, n] of Object.entries(b || {})) a[id] = (a[id] || 0) + n * f; return a; }
 
+// ---------- Handelsposten (Heerfahrt 2): Waren ↔ Silber zu festen Preisen ----------
+// Daten: gebaeude.handelsposten.handel = { ware: { menge, verkauf (Silber für „menge“ Stück), kauf (Silber für „menge“ Stück) } },
+// je Stufe „handelt“ = welche Waren. Eine Mission kann Preise überschreiben (mission.handel → z.handel.preise).
+// Gehandelt wird sofort (ein Tipp = ein Bündel), nur mit Händler (1 Arbeiter) und nicht eingefroren.
+export function handelsPreise(z, D, typ = "handelsposten") {
+  const basis = gebaeudeDef(D, typ)?.handel || {}, eigen = z.handel?.preise || {}, out = {};
+  for (const id of new Set([...Object.keys(basis), ...Object.keys(eigen)])) out[id] = { ...(basis[id] || {}), ...(eigen[id] || {}) };
+  return out;
+}
+export function handelsWaren(z, D, g) { return g ? (stufeDef(D, g.typ, g.stufe)?.handelt || []) : []; }
+function postenBereit(z, D, g, d, was) {
+  if (!g || !d) return { ok: false, grund: "Kein Handelsposten" };
+  if (g.stufe < 1 || g.bau || g.abriss) return { ok: false, grund: "Der Handelsposten ist nicht bereit" };
+  if (g.eingefroren) return { ok: false, grund: "Eingefroren – erobere das Gebiet zurück" };
+  if (arbeiterDa(g) < 1) return { ok: false, grund: "Kein Händler da – teile einen Arbeiter zu", haendler: true };
+  return null;
+}
+export function kannHandeln(z, D, gid, nr, ware, art, namen) {
+  const g = z.bebaut[gid]?.[nr], d = g && gebaeudeDef(D, g.typ);
+  if (!d?.handel) return { ok: false, grund: "Kein Handelsposten" };
+  const p = handelsPreise(z, D, g.typ)[ware];
+  if (!p || !p.menge) return { ok: false, grund: "Wird hier nicht gehandelt" };
+  const kosten = art === "verkauf" ? { [ware]: p.menge } : { silber: p.kauf };
+  const erhalt = art === "verkauf" ? { silber: p.verkauf } : { [ware]: p.menge };
+  const basis = { ware, art, kosten, erhalt };
+  if (!handelsWaren(z, D, g).includes(ware)) return { ...basis, ok: false, gesperrt: true, grund: "Braucht einen größeren Handelsposten" };
+  const nicht = postenBereit(z, D, g, d);
+  if (nicht) return { ...basis, ...nicht };
+  const fehlt = fehlendeKosten(z, kosten);
+  if (Object.keys(fehlt).length) return { ...basis, ok: false, fehlt, grund: kostenText(fehlt, D, namen?.ressourcen) };
+  for (const [id, n] of Object.entries(erhalt)) if (lagerPlatzFuer(z, D, id) < n - 1e-9) return { ...basis, ok: false, voll: true, grund: "Kein Platz im Lager für " + (namen?.ressourcen?.[id]?.name || id) };
+  return { ...basis, ok: true };
+}
+export function handeln(z, D, gid, nr, ware, art, namen) {
+  const p = kannHandeln(z, D, gid, nr, ware, art, namen);
+  if (!p.ok) return p;
+  bezahle(z, p.kosten); addiere(z.lager, p.erhalt);
+  return p;
+}
+// Söldner: wie viele diese Mission noch erlaubt (Grenze aus der Mission, sonst regeln.soeldner_max)
+export function soeldnerStand(z, D) {
+  const max = z.handel?.soeldnerMax ?? D.regeln.soeldner_max ?? 4, n = z.handel?.soeldner || 0;
+  return { n, max, frei: Math.max(0, max - n) };
+}
+export function kannAnheuernWirtschaft(z, D, gid, nr, typ, namen) {
+  const g = z.bebaut[gid]?.[nr], d = g && gebaeudeDef(D, g.typ);
+  if (!d?.soeldner) return { ok: false, grund: "Kein Handelsposten" };
+  const kosten = d.soeldner[typ];
+  if (!kosten) return { ok: false, grund: "Diese Truppe gibt es hier nicht" };
+  const basis = { typ, kosten };
+  if (!(stufeDef(D, g.typ, g.stufe)?.heuert || []).includes(typ)) {
+    const ab = d.stufen.findIndex((s) => (s.heuert || []).includes(typ)) + 1;
+    return { ...basis, ok: false, gesperrt: true, grund: "Braucht Handelsposten Stufe " + (ab || "?") };
+  }
+  const nicht = postenBereit(z, D, g, d);
+  if (nicht) return { ...basis, ...nicht };
+  const st = soeldnerStand(z, D);
+  if (!st.frei) return { ...basis, ok: false, grenze: true, grund: "Mehr Söldner gibt es in dieser Mission nicht (" + st.max + ")" };
+  const fehlt = fehlendeKosten(z, kosten);
+  if (Object.keys(fehlt).length) return { ...basis, ok: false, fehlt, grund: kostenText(fehlt, D, namen?.ressourcen) };
+  return { ...basis, ok: true };
+}
+export function soeldnerBezahlen(z, kosten) { bezahle(z, kosten); (z.handel ||= { soeldner: 0 }).soeldner = (z.handel.soeldner || 0) + 1; }
+
 // ---------- Anlegen / Speichern ----------
 export function neueWirtschaft(karte, mission, D) {
   const z = startZustand(karte);
@@ -115,6 +179,8 @@ export function neueWirtschaft(karte, mission, D) {
   z.siedler = mission.start?.siedler ?? 3;
   z.freigeschaltet = { ...(mission.freigeschaltet || {}) };
   z.winter = !!mission.winter;   // Winter-Mission: Nahrungs-Gebäude liefern weniger (regeln.winter_nahrung_faktor)
+  // Handelsposten (Heerfahrt 2): angeheuerte Söldner (Grenze je Mission: soeldner_max), eigene Preise der Mission (handel)
+  z.handel = { soeldner: 0, soeldnerMax: mission.soeldner_max ?? null, preise: mission.handel || null };
   z.vorrat = {};
   for (const g of karte.gebiete) z.vorrat[g.id] = { ...g.ressourcen };
   for (const s of mission.start?.gebaeude || []) {
@@ -654,7 +720,8 @@ export function setzeErze(z, D, gid, nr, id, anzahl) {
 
 // Kämpfer der Armee (ohne Jarl) zählen zur Bevölkerung und essen mit (siehe armee.js; hier ohne Import,
 // damit es keinen Ring-Import gibt)
-export function kaempfer(z) { let n = 0; for (const u of z.armee?.einheiten || []) if (u.seite === "spieler" && u.typ !== "jarl" && u.typ !== "turm" && u.typ !== "turm2" && u.rolle !== "landwehr") n++; return n; }
+// Söldner (Handelsposten) sind mit Silber bezahlt: kein Siedler, kein Wohnplatz, essen nicht mit
+export function kaempfer(z) { let n = 0; for (const u of z.armee?.einheiten || []) if (u.seite === "spieler" && u.typ !== "jarl" && u.typ !== "turm" && u.typ !== "turm2" && u.rolle !== "landwehr" && !u.soeldner) n++; return n; }
 export function bevoelkerung(z) { return z.siedler + kaempfer(z); }
 // Wann kommt der nächste Bürger? (für Langhaus/Wohnhaus) – gleiche Regeln wie das Wachstum in schritt():
 // freier Wohnplatz + mind. wachstum_nahrung_min Nahrung + kein Hunger → alle wachstum_s Sekunden einer.

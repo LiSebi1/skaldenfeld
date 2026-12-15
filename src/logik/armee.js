@@ -15,7 +15,7 @@
 
 import { BODEN, gebietNachId, grenztAnEigenes, hash2 } from "./gebietskarte.js";
 import { findePfadGitter, naechsteBegehbare } from "./wege.js";
-import { stufeDef, freieSiedler, fehlendeKosten, ausruestungsStufe } from "./wirtschaft.js";
+import { stufeDef, freieSiedler, fehlendeKosten, ausruestungsStufe, kannAnheuernWirtschaft, soeldnerBezahlen } from "./wirtschaft.js";
 
 const SCHRITT = 0.1;
 const NEU_PFAD_S = 0.6;
@@ -171,13 +171,28 @@ export function ausbilden(z, D, E, gid, nr, typ, namen) {
   (g.ausbildung ||= []).push({ typ, rekrut: true, t: 0 });
   return { ok: true };
 }
+// ---------- Söldner (Handelsposten, Heerfahrt 2) ----------
+// Sofort ein Krieger/Bogenschütze vor dem Handelsposten – für Silber, ohne Siedler, begrenzt je Mission.
+export function kannAnheuern(z, D, E, gid, nr, typ, namen) {
+  if (!einheitDef(E, typ)) return { ok: false, grund: "Unbekannte Truppe" };
+  return kannAnheuernWirtschaft(z, D, gid, nr, typ, namen);
+}
+export function anheuern(karte, z, D, E, themen, gid, nr, typ, namen) {
+  const p = kannAnheuern(z, D, E, gid, nr, typ, namen);
+  if (!p.ok) return p;
+  const platz = gebietNachId(karte, gid)?.bauplaetze[nr];
+  if (!platz) return { ok: false, grund: "Kein Bauplatz" };
+  soeldnerBezahlen(z, p.kosten);
+  const u = neueEinheit(z.armee, E, typ, vorDemHaus(karte, themen, platz, z), { soeldner: true });
+  return { ok: true, id: u.id, typ };
+}
 // Zurückbilden (Wunsch 13.12.2026): Ein Krieger/Bogenschütze geht zur Kriegerhalle, legt die Waffen ab und ist
 // wieder ein Siedler (arbeitet, zählt weiter zur Bevölkerung). Die Ausbildungskosten gibt es nicht zurück.
 // Gewählt wird einer, der gerade nicht kämpft – am liebsten der, der der Halle am nächsten steht.
 export function kannZurueckbilden(z, E, typ) {
   if (!(E.einheiten[typ]?.kosten) || typ === "jarl") return { ok: false, grund: "Nicht möglich" };
-  const alle = spielerEinheiten(z).filter((u) => u.typ === typ);
-  if (!alle.length) return { ok: false, grund: "Keine " + (E.einheiten[typ]?.name || typ) + " da" };
+  const alle = spielerEinheiten(z).filter((u) => u.typ === typ && !u.soeldner);   // Söldner waren nie Siedler
+  if (!alle.length) return { ok: false, grund: "Keine " + (E.einheiten[typ]?.name || typ) + " da" + (spielerEinheiten(z).some((u) => u.typ === typ) ? " (Söldner bleiben Söldner)" : "") };
   const frei = alle.filter((u) => !u.zurueck && !(z.armee.zeit - (u.imKampf ?? -99) < 3) && u.ziel?.art !== "angriff");
   if (!frei.length) return { ok: false, grund: alle.some((u) => !u.zurueck) ? "Alle sind gerade im Kampf" : "Schon alle auf dem Weg zur Halle" };
   return { ok: true, frei };

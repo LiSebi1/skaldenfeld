@@ -52,6 +52,18 @@
                      "stufen": [ { "kosten": { "holz": 40, "stein": 20 },  "bauzeit": 30, "arbeiter": 2, "rate": 1.5, "stellt_her": ["kohle"] },
                                  { "kosten": { "holz": 50, "stein": 40 },  "bauzeit": 40, "arbeiter": 3, "rate": 1.5, "stellt_her": ["kohle"] },
                                  { "kosten": { "holz": 60, "stein": 70 },  "bauzeit": 50, "arbeiter": 4, "rate": 1.5, "stellt_her": ["kohle"] } ] },
+    "handelsposten":{ "name": "Handelsposten",    "icon": "⚖️", "einzigartig": true,
+                     "text": "Tauscht Waren gegen Silber (und Silber gegen Waren) und heuert Söldner an – ohne Siedler, nur für Silber.",
+                     "handel": { "holz":    { "menge": 10, "verkauf": 3,  "kauf": 6 },
+                                 "stein":   { "menge": 10, "verkauf": 4,  "kauf": 8 },
+                                 "nahrung": { "menge": 10, "verkauf": 3,  "kauf": 6 },
+                                 "bronze":  { "menge": 5,  "verkauf": 10, "kauf": 18 },
+                                 "eisen":   { "menge": 5,  "verkauf": 14, "kauf": 25 },
+                                 "kohle":   { "menge": 5,  "verkauf": 5,  "kauf": 10 } },
+                     "soeldner": { "krieger": { "silber": 30 }, "bogenschuetze": { "silber": 35 } },
+                     "stufen": [ { "kosten": { "holz": 50, "stein": 20 },  "bauzeit": 35, "arbeiter": 1, "handelt": ["holz", "stein", "nahrung"], "heuert": [] },
+                                 { "kosten": { "holz": 60, "stein": 50 },  "bauzeit": 45, "arbeiter": 1, "handelt": ["holz", "stein", "nahrung", "bronze", "eisen"], "heuert": ["krieger"] },
+                                 { "kosten": { "holz": 80, "stein": 80 },  "bauzeit": 60, "arbeiter": 1, "handelt": ["holz", "stein", "nahrung", "bronze", "eisen", "kohle"], "heuert": ["krieger", "bogenschuetze"] } ] },
     "schmiede":    { "name": "Schmiede",          "icon": "⚒️", "einzigartig": true,
                      "text": "Schmiedet Waffen, Helme und Rüstung – je Truppenart (Axtkrieger, Bogenschützen, Jarl).",
                      "auftraege": { "1": { "name": "Bronze-Ausrüstung", "kosten": { "bronze": 20, "holz": 30 }, "dauer": 40 },
@@ -80,6 +92,7 @@
     "nachwachsend_prozent_min": 2,
     "nachwachsend": ["holz", "nahrung", "fisch"],
     "ohne_lagergrenze": ["nahrung", "silber"],
+    "soeldner_max": 4,
     "abriss_rueckgabe": 0.5
   }
 }

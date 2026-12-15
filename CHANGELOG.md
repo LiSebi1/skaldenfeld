@@ -4,6 +4,40 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.61 — 15.12.2026
+Heerfahrt 2, dritte Grundlage: Handel und Söldner. Am Handelsposten tauschst du Waren gegen Silber und heuerst für Silber Söldner an.
+
+### Hinzugefügt
+- **Handelsposten** (⚖️, einmal je Siedlung, Stufe 1–3, 1 Händler): Ein Tipp tauscht ein Bündel sofort zu festen Preisen, in beide Richtungen.
+  - Stufe 1: Holz, Stein, Nahrung (z. B. 10 Holz → 3 Silber, 10 Stein für 8 Silber)
+  - Stufe 2: dazu Bronze und Eisen
+  - Stufe 3: dazu Kohle
+  - Ohne Händler, bei vollem Lager oder eingefroren geht nichts, und das Fenster sagt warum.
+- **Söldner:** ab Stufe 2 Axtkrieger für 30 Silber, ab Stufe 3 Bogenschützen für 35 Silber. Sie stehen sofort vor dem Posten bereit, kosten keinen Siedler, essen nicht mit, brauchen keinen Wohnplatz und werden nie zu Bürgern. **Höchstens 4 je Mission**; Gefallene zählen weiter mit. Eine Mission kann die Grenze und die Preise selbst festlegen.
+- Das Fenster zeigt je Ware „Verkaufen“ und „Kaufen“ mit Lagerstand, was mit dem Ausbau dazukommt, und „In dieser Mission angeheuert: x von 4“.
+- Der Händler wartet am Stand (statt zu hämmern).
+- **Freies Spiel** schaltet den Handelsposten (Stufe 3) frei. Heerfahrt 1 bleibt unverändert – im Feldzug kommt er mit Mission 6, die Söldner mit Mission 9.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 299 Tests grün (`node tests/lauf.js`), davon 6 neue (`tests/handel.test.js`):
+  - Verkaufen und Kaufen mit den richtigen Mengen
+  - Bronze erst ab Stufe 2; ohne Händler, zu wenig Ware, volles Lager oder eingefroren kein Handel
+  - eigene Preise einer Mission
+  - Söldner ab Stufe 2 für 30 Silber – Siedler und Bevölkerung bleiben gleich
+  - höchstens 4 je Mission, auch nach Verlusten; eine Mission kann 2 festlegen; Söldner können nicht zurück zu den Bürgern
+  - keine Mission der Heerfahrt 1 schaltet den Posten frei
+  - Gegenprobe mit der alten Logik: die 5 Verhaltens-Tests rot.
+- Browser (Playwright) im freien Spiel auf Desktop, iPad quer, iPhone 13 und iPhone SE:
+  - Der Handelsposten steht im Bau-Menü.
+  - Verkaufen: 10 Holz → +3 Silber.
+  - Viermal Anheuern bringt 4 Söldner in die Truppenleiste; danach „mehr gibt es in dieser Mission nicht“.
+  - Keine Seitenfehler.
+  - Selbst gefunden und behoben: Am Desktop waren die Handelsknöpfe zu breit und abgeschnitten – jetzt zweizeilig (Ware oben, Knöpfe darunter).
+- Die Preise sind Startwerte; der Bot-Durchspiel von Mission 6 und 9 prüft sie.
+
 ## 0.7.60 — 14.12.2026
 Heerfahrt 2, zweite Grundlage: Kohle und Stahl. Die Köhlerei macht aus Holz Kohle, die Schmelze aus Eisen und Kohle Stahl, die Schmiede Stahl-Ausrüstung – die stärkste Stufe.
 
