@@ -318,3 +318,14 @@ test("Mission 7 „Das Eis wächst“: startet mit Frostland; zurückholen zähl
   for (let t = 0; t < 600; t += 1) MI.missionTakt(karte, z, K, [], 1);
   gleich(MI.zielStatus(karte, z, halt).ok, true, "10 Minuten gehalten");
 });
+
+test("Mission 8 „Kohle und Stahl“: Startsiedlung aus den Vormissionen, Köhlerei/Schmelze 3/Schmiede 3 frei, Rabenclan greift an", () => {
+  const { m, z } = missionStart("m8_stahl");
+  gleich([z.freigeschaltet.koehlerei, z.freigeschaltet.schmelze, z.freigeschaltet.schmiede], [3, 3, 3]);
+  for (const gid of ["hafenmarkt", "grauklippe", "kupferkuppe", "nebelsenke"]) gleich(z.besitz[gid], "spieler", gid);
+  const typen = Object.values(z.bebaut).flat().filter(Boolean).map((b) => b.typ + b.stufe).sort().join(",");
+  for (const t of ["langhaus2", "schmelze2", "schmiede2", "mine1", "fischer1", "steinmetz1"]) wahr(typen.includes(t), "Startgebäude " + t + ": " + typen);
+  wahr(z.ki.raben.aktiv && z.ki.raben.naechsterAngriff <= 1200, "Rabenclan wird aktiv");
+  wahr(z.ki.frost.cfg.besetzen, "Frost-Vormarsch weiter an");
+  gleich(m.ziele.map((x) => x.art).join(","), "gebaeude,besitzen,lager,ausruestung");
+});

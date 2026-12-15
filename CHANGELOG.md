@@ -4,6 +4,41 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.70 — 15.12.2026
+**Mission 8 „Kohle und Stahl“:** Köhlerei, Schmelze Stufe 3 und Stahl-Ausrüstung – der Nebelfjord ist damit durchgespielt.
+
+### Hinzugefügt
+- **Mission 8 „Kohle und Stahl“** (Nebelfjord):
+  - Hrafnkel lässt in der Rabenschanze Stahl schmieden – deine Krieger brauchen ihn auch.
+  - Ziele: Köhlerei bauen, die Eisenrinne erobern (Eisen für den Stahl), 20 Stahl schmelzen, Stahl-Ausrüstung für die Axtkrieger schmieden
+  - Sterne: ★★ ab 50 Ruhm, ★★★ ab 110 Ruhm
+  - Neu: Köhlerei, Schmelze und Schmiede bis Stufe 3
+  - Der Rabenclan greift ab Minute 20 an, der Frost-Vormarsch läuft weiter (seltener).
+- **Startsiedlung aus den Vormissionen:** Mission 8 beginnt mit Langhaus 2, drei Holzfällern, zwei Wohnhäusern, Mine an der Kupferkuppe, Schmelze und Schmiede (Stufe 2) am Hafenmarkt, Fischer in der Nebelsenke und Steinbruch an der Grauklippe. Hafenmarkt, Grauklippe, Kupferkuppe und Nebelsenke gehören dir. So geht es gleich mit dem Neuen los, statt das Bekannte noch einmal aufzubauen.
+- Film mit den Motiven Hafen, Esse und Raben; **Erzählerstimme** für Film und Abschluss (10 Sätze, alle von Whisper gegengehört).
+- Station 8 auf der Weltkarte.
+
+### Bugs
+- Keine gemeldet. Selbst gefunden und behoben: Die erste Fassung der Startsiedlung hatte keine Nahrungsquelle (Hunger nach 10 Minuten) und zu wenig Stein.
+
+### Getestet
+- Alle 329 Tests grün (`node tests/lauf.js`), davon 1 neuer: Mission 8 mit Startgebäuden, Freischaltungen, Gebieten, Rabenclan und Zielen. Gegenprobe ohne Mission 8: rot.
+- **Bot-Durchspiel** (alle 8 Missionen × 3 Stile):
+  - Mission 8: normal 24:05, vorsichtig 25:58, schnell 31:29 – jeweils Sieg mit 2 ★
+  - Mission 7: 20–21 min, 2 ★
+  - Mission 6: normal 38:55 (vorher 23:28 – der Bot spart jetzt für den Handelsposten), vorsichtig 27:37, schnell 27:17
+  - Missionen 1–5: unverändert. Mission 4 „schnell“ erreicht wie schon vorher das Zeitlimit.
+- **Bot erweitert** (`werkzeuge/durchspielen.mjs`):
+  - Stahl-Kette: Bedarf an Stahl, Eisen und Kohle; Köhlerei bauen, Schmelze und Schmiede auf Stufe 3; Stahl-Ausrüstung direkt
+  - Köhler arbeiten erst, wenn die Schmelze Stahl kann
+  - Die Schmelze teilt ihre Arbeiter auf Eisen und Stahl auf
+  - Für die Stahl-Ausbauten und Ziel-Gebäude wird angespart, sie kommen zuerst an die Reihe
+- Browser (Playwright) auf Desktop und iPhone 13:
+  - Weltkarte → „Kohle und Stahl, Akt 2 · Mission 3 von 7“, „Neu: Schmelze bis Stufe 3, Schmiede bis Stufe 3, Köhlerei“
+  - Mission startet mit der Startsiedlung (angesehen)
+  - Ziele 0/4 mit Stahl-Balken, Kopfzeile „Hrafnkels Rache“
+  - keine Seitenfehler
+
 ## 0.7.69 — 15.12.2026
 **Mission 7 „Das Eis wächst“:** Zum ersten Mal erobert der Frost selbst Land – hol es dir zurück.
 

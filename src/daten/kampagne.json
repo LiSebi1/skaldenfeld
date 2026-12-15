@@ -557,6 +557,186 @@
               "text": "Und das Eis wächst weiter. Hol dir das Land zurück, halte es, und brich das Frost-Nest in der Nebelsenke."
             }
           ]
+        },
+        {
+          "id": "m8_stahl",
+          "nr": 8,
+          "titel": "Kohle und Stahl",
+          "karte": "nebelfjord",
+          "aendern": {
+            "besitz": {
+              "hafenmarkt": "spieler",
+              "grauklippe": "spieler",
+              "kupferkuppe": "spieler",
+              "nebelsenke": "spieler"
+            },
+            "start": {
+              "lager": {
+                "holz": 100,
+                "stein": 120,
+                "nahrung": 120,
+                "silber": 60
+              },
+              "siedler": 14,
+              "gebaeude": [
+                {
+                  "gebiet": "nebelwald",
+                  "platz": 0,
+                  "typ": "langhaus",
+                  "stufe": 2,
+                  "arbeiter": 0
+                },
+                {
+                  "gebiet": "nebelwald",
+                  "platz": 1,
+                  "typ": "holzfaeller",
+                  "stufe": 1,
+                  "arbeiter": 2
+                },
+                {
+                  "gebiet": "nebelwald",
+                  "platz": 2,
+                  "typ": "holzfaeller",
+                  "stufe": 1,
+                  "arbeiter": 2
+                },
+                {
+                  "gebiet": "nebelwald",
+                  "platz": 3,
+                  "typ": "haus",
+                  "stufe": 1,
+                  "arbeiter": 0
+                },
+                {
+                  "gebiet": "kupferkuppe",
+                  "platz": 0,
+                  "typ": "mine",
+                  "stufe": 1,
+                  "arbeiter": 2
+                },
+                {
+                  "gebiet": "hafenmarkt",
+                  "platz": 0,
+                  "typ": "schmelze",
+                  "stufe": 2,
+                  "arbeiter": 2
+                },
+                {
+                  "gebiet": "hafenmarkt",
+                  "platz": 1,
+                  "typ": "schmiede",
+                  "stufe": 2,
+                  "arbeiter": 1
+                },
+                {
+                  "gebiet": "nebelwald",
+                  "platz": 4,
+                  "typ": "holzfaeller",
+                  "stufe": 1,
+                  "arbeiter": 2
+                },
+                {
+                  "gebiet": "nebelsenke",
+                  "platz": 0,
+                  "typ": "fischer",
+                  "stufe": 1,
+                  "arbeiter": 2
+                },
+                {
+                  "gebiet": "grauklippe",
+                  "platz": 0,
+                  "typ": "steinmetz",
+                  "stufe": 1,
+                  "arbeiter": 2
+                },
+                {
+                  "gebiet": "grauklippe",
+                  "platz": 1,
+                  "typ": "haus",
+                  "stufe": 1,
+                  "arbeiter": 0
+                }
+              ]
+            },
+            "ki": {
+              "raben": {
+                "erster_angriff_s": 1200,
+                "erweitern_ab_s": 600,
+                "angriff_pause_s": 480
+              },
+              "frost": {
+                "erste_s": 900,
+                "abstand_s": 480,
+                "besetzen": true,
+                "besetzen_erste_s": 600,
+                "besetzen_abstand_s": 540,
+                "besetzen_trupp": 4
+              }
+            }
+          },
+          "neu": {
+            "koehlerei": 3,
+            "schmelze": 3,
+            "schmiede": 3
+          },
+          "ziele": [
+            {
+              "art": "gebaeude",
+              "typ": "koehlerei",
+              "text": "Baue eine Köhlerei"
+            },
+            {
+              "art": "besitzen",
+              "gebiet": "eisenrinne",
+              "text": "Erobere die Eisenrinne – dort liegt das Eisen für den Stahl"
+            },
+            {
+              "art": "lager",
+              "ware": "stahl",
+              "menge": 20,
+              "text": "Schmelze 20 Stahl"
+            },
+            {
+              "art": "ausruestung",
+              "stufe": 3,
+              "typ": "krieger",
+              "text": "Schmiede Stahl-Ausrüstung für deine Axtkrieger"
+            }
+          ],
+          "sterne_ruhm": [
+            50,
+            110
+          ],
+          "belohnung": {
+            "koehlerei": 3,
+            "schmelze": 3,
+            "schmiede": 3
+          },
+          "story": {
+            "vorher": [
+              "Die Händler am Hafen wissen mehr: Hrafnkel lässt in der Rabenschanze Stahl schmieden – härter als alles, was dein Clan kennt.",
+              "Stahl braucht Glut, die heißer brennt als Holz. Die Köhler des Fjords verkohlen Holz im Meiler – Eisen und Kohle ergeben Stahl.",
+              "Deine Siedlung aus den letzten Kämpfen steht. Baue eine Köhlerei, bring die Schmelze zur höchsten Glut und rüste deine Krieger mit Stahl. Doch Hrafnkel schaut nicht länger nur zu."
+            ],
+            "nachher": [
+              "Blau glänzt der Stahl an den Äxten deiner Krieger. Zum ersten Mal sind sie Hrafnkels Leuten ebenbürtig.",
+              "Seine Späher sind über den Fjord nach Westen geflohen – zur Eisküste. Dort, sagen die Händler, wartet etwas Großes im Eis."
+            ]
+          },
+          "film": [
+            {
+              "motiv": "hafen",
+              "text": "Die Händler am Hafen wissen mehr: Hrafnkel lässt in der Rabenschanze Stahl schmieden – härter als alles, was dein Clan kennt."
+            },
+            {
+              "motiv": "esse",
+              "text": "Stahl braucht Glut, die heißer brennt als Holz. Die Köhler des Fjords verkohlen Holz im Meiler – Eisen und Kohle ergeben Stahl."
+            },
+            {
+              "motiv": "raben",
+              "text": "Deine Siedlung aus den letzten Kämpfen steht. Baue eine Köhlerei, bring die Schmelze zur höchsten Glut und rüste deine Krieger mit Stahl. Doch Hrafnkel schaut nicht länger nur zu."
+            }
+          ]
         }
       ]
     }
@@ -826,6 +1006,11 @@
         "x": 128,
         "y": 83,
         "gepraege": "schnee"
+      },
+      "m8_stahl": {
+        "x": 134,
+        "y": 74,
+        "gepraege": "fels"
       }
     }
   }

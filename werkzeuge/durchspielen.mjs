@@ -266,7 +266,7 @@ function zielGebiete() {
 
 // ----- Bedarf der Erz-Kette
 function bedarfKette() {
-  const b = { bronze: 0, eisen: 0, ausrZiel: 0, wunsch: [] };
+  const b = { bronze: 0, eisen: 0, stahl: 0, kohle: 0, ausrZiel: 0, wunsch: [] };
   const offen = (art) => mission.ziele.some((zl, i) => !z.mission.erfuellt[i] && zl.art === art);
   const eisenQuelle = karte.gebiete.some((g) => z.besitz[g.id] !== "gesperrt" && (g.ressourcen.eisenerz || 0) > 0);
   const kampfMission = mission.ziele.some((zl) => zl.art === "besiegen") || (z.ki?.raben?.aktiv);
@@ -276,7 +276,7 @@ function bedarfKette() {
   let zielAusr = 0;
   mission.ziele.forEach((zl, i) => {
     if (z.mission.erfuellt[i]) return;
-    if (zl.art === "lager" && (zl.ware === "bronze" || zl.ware === "eisen")) b[zl.ware] += Math.max(0, zl.menge - Math.floor(z.lager[zl.ware] || 0));
+    if (zl.art === "lager" && (zl.ware === "bronze" || zl.ware === "eisen" || zl.ware === "stahl")) b[zl.ware] += Math.max(0, zl.menge - Math.floor(z.lager[zl.ware] || 0));
     if (zl.art === "ausruestung") zielAusr = Math.max(zielAusr, zl.stufe);
     if (zl.art === "siegel") b.eisen += Math.max(0, (zl.kosten?.eisen || 0) - Math.floor(z.lager.eisen || 0));
   });
@@ -287,14 +287,18 @@ function bedarfKette() {
   if (wollen && frei("schmiede")) {
     for (const t of typen) {
       const ziel = Math.max(zielAusr, kampfMission && STIL !== STILE.schnell ? b.ausrZiel : 0);
-      if (t === "krieger" && ziel > (ausr[t] || 0)) b.wunsch.push({ typ: t, stufe: Math.min(ziel, (ausr[t] || 0) + (ziel === 2 && b.ausrZiel === 2 ? 2 - (ausr[t] || 0) : 1)) });
+      if (t === "krieger" && zielAusr >= 3 && zielAusr > (ausr[t] || 0)) b.wunsch.push({ typ: t, stufe: zielAusr });   // Stahl-Ziel (Heerfahrt 2): direkt Stahl, ohne Bronze/Eisen dazwischen
+      else if (t === "krieger" && ziel > (ausr[t] || 0)) b.wunsch.push({ typ: t, stufe: Math.min(ziel, (ausr[t] || 0) + (ziel === 2 && b.ausrZiel === 2 ? 2 - (ausr[t] || 0) : 1)) });
       else if (t !== "krieger" && b.ausrZiel > (ausr[t] || 0) && t !== "jarl") b.wunsch.push({ typ: t, stufe: Math.min(b.ausrZiel, (ausr[t] || 0) + 1) });
       else if (t === "jarl" && b.ausrZiel > (ausr[t] || 0)) b.wunsch.push({ typ: t, stufe: Math.min(b.ausrZiel, (ausr[t] || 0) + 1) });
     }
     // bei Eisen-Ziel ohne Bronze-Zwischenschritt: Stufe direkt auf ausrZiel für Krieger
-    for (const w of b.wunsch) { const k = D.gebaeude.schmiede.auftraege[w.stufe]?.kosten || {}; for (const [id, n] of Object.entries(k)) if (id === "bronze" || id === "eisen") b[id] += n; }
+    for (const w of b.wunsch) { const k = D.gebaeude.schmiede.auftraege[w.stufe]?.kosten || {}; for (const [id, n] of Object.entries(k)) if (id === "bronze" || id === "eisen" || id === "stahl") b[id] += n; }
   }
   // Der Vorrat im Lager zählt schon
+  // Stahl = 1 Eisen + 1 Kohle (Schmelze Stufe 3); was davon fehlt, kommt zum Eisen- bzw. Kohlebedarf dazu
+  b.stahl = Math.max(0, b.stahl - Math.floor(z.lager.stahl || 0));
+  b.kohle = Math.max(0, b.stahl - Math.floor(z.lager.kohle || 0)); b.eisen += b.stahl;
   b.bronze = Math.max(0, b.bronze - Math.floor(z.lager.bronze || 0)); b.eisen = Math.max(0, b.eisen - Math.floor(z.lager.eisen || 0));
   b.erze = [];
   if (b.bronze > 0) b.erze.push("kupfererz", "zinnerz");
@@ -449,7 +453,7 @@ function wuensche(L) {
   }
   // 2a. Missionsziel „Gebäude“ (Heerfahrt 2, z. B. Handelsposten) – gleich nach Holz und Nahrung, vor allem anderen,
   // sonst geht das Holz dauernd an Häuser und die Erz-Kette (wie ein Spieler: das Ziel zuerst)
-  for (const [i, zl] of mission.ziele.entries()) if (zl.art === "gebaeude" && !z.mission.erfuellt[i] && !W.alleGebaeude(z).some(({ g }) => g.typ === zl.typ)) add(bauWunsch(zl.typ, "Ziel", { kern: true }));
+  for (const [i, zl] of mission.ziele.entries()) if (zl.art === "gebaeude" && !z.mission.erfuellt[i] && !W.alleGebaeude(z).some(({ g }) => g.typ === zl.typ)) { const w = bauWunsch(zl.typ, "Ziel", { kern: true }); if (w) w.ziel = true; add(w); }   // Ziel-Gebäude zuerst (vor Spar-Ausbauten)
   // 3. Holz (zweite Quelle) – vor dem Wohnraum, sonst fehlt das Holz für alles andere
   holzWunsch(L, ws, add, kapNot, (x) => { arbeitMangel = arbeitMangel || x; });
   // 3a. Kriegerhalle/Armee früh (Plätze und Holz sind knapp – nicht von Häusern wegnehmen lassen).
@@ -535,7 +539,7 @@ function kettenWuensche(L, ws, add, stellenOk) {
     if (!gebieteMitErz.length) stauMelde("erz:gebiet", "Benötigtes Erz (" + k.erze.map((id) => T.ressourcen[id]?.name).join(", ") + ") liegt in keinem eigenen Gebiet – Gebiet muss erst erobert werden");
     else if (fehlt.length && minenDort.size < 2) { const w = bauWunsch("mine", "Erz", { kern: true, erze: k.erze }); if (w) add(w); }
   }
-  const bedarfSchmelze = k.bronze > 0 || k.eisen > 0;
+  const bedarfSchmelze = k.bronze > 0 || k.eisen > 0 || k.stahl > 0;
   if (bedarfSchmelze && frei("schmelze") && hat("schmelze") === 0) add(bauWunsch("schmelze", "Barren", { kern: true }));
   if (k.wunsch.length && frei("schmiede") && hat("schmiede") === 0) add(bauWunsch("schmiede", "Ausrüstung", { kern: true }));
   // Eisen braucht Schmelze Stufe 2, Eisen-Ausrüstung Schmiede Stufe 2
@@ -543,13 +547,19 @@ function kettenWuensche(L, ws, add, stellenOk) {
   if (k.eisen > 0 && sc && sc.g.stufe < 2) add(ausbauWunsch(sc.gid, sc.nr, "Eisen", true));
   const sd2 = gebaeudeListe("schmiede").find(fertig);
   if (k.wunsch.some((w) => w.stufe === 2) && sd2 && sd2.g.stufe < 2) add(ausbauWunsch(sd2.gid, sd2.nr, "Eisen-Ausrüstung", true));
+  // Stahl (Heerfahrt 2): Köhlerei für Kohle, Schmelze und Schmiede bis Stufe 3
+  if (k.stahl > 0 && frei("koehlerei") && hat("koehlerei") === 0) add(bauWunsch("koehlerei", "Kohle", { kern: true }));
+  // Die Stahl-Ausbauten sind teuer: dafür wird angespart (ziel), sonst schnappen Truppen und Häuser das Holz immer weg
+  const spar = (w) => { if (w) w.ziel = true; return w; };
+  if (k.stahl > 0 && sc && sc.g.stufe < 3) add(spar(ausbauWunsch(sc.gid, sc.nr, "Stahl", true)));
+  if (k.wunsch.some((w) => w.stufe === 3) && sd2 && sd2.g.stufe < 3) add(spar(ausbauWunsch(sd2.gid, sd2.nr, "Stahl-Ausrüstung", true)));
   // Ausrüstung schmieden (ein Auftrag zur Zeit)
   const sm = gebaeudeListe("schmiede").find(fertig);
   if (sm && !sm.g.schmieden && !W.alleGebaeude(z).some(({ g }) => g.schmieden)) {
     for (const w of k.wunsch) {
       const p = W.kannSchmieden(z, D, sm.gid, sm.nr, w.stufe, T, w.typ);
       if (p.erledigt || p.gesperrt) continue;
-      if (p.ok || p.fehlt) { add({ id: `schmieden:${w.typ}:${w.stufe}`, name: `${p.name} für ${E.einheiten[w.typ]?.name || w.typ} schmieden`, art: "schmieden", gid: sm.gid, nr: sm.nr, stufe: w.stufe, typ: w.typ, kosten: p.kosten, kern: true }); break; }
+      if (p.ok || p.fehlt) { add({ id: `schmieden:${w.typ}:${w.stufe}`, name: `${p.name} für ${E.einheiten[w.typ]?.name || w.typ} schmieden`, art: "schmieden", gid: sm.gid, nr: sm.nr, stufe: w.stufe, typ: w.typ, kosten: p.kosten, kern: true, ziel: w.stufe >= 3 }); break; }   // Stahl: ansparen
     }
   }
 }
@@ -660,6 +670,7 @@ function fuehreAus(w) {
 const wichtigBau = () => true;
 
 function abarbeiten(ws, L) {
+  ws = [...ws.filter((w) => w.ziel), ...ws.filter((w) => !w.ziel)];   // Spar-Wünsche (Stahl-Schritte) zuerst – sonst ist das Holz schon weg
   const budget = { ...z.lager };
   let getan = 0, kopfBlock = null;
   for (const w of ws) {
@@ -674,7 +685,7 @@ function abarbeiten(ws, L) {
       // zu teuer: erster solcher Wunsch ist der „Stau“-Kandidat; sparen, wenn es in absehbarer Zeit reicht
       const ersatz = fehltText(w.kosten, eff);
       if (!kopfBlock) { kopfBlock = w; }
-      const savable = Object.entries(w.kosten).every(([id, n]) => (eff[id] || 0) >= n || (L.bil[id] || 0) > 0.5 && (n - (eff[id] || 0)) / L.bil[id] * 60 < 240);
+      const savable = w.ziel || Object.entries(w.kosten).every(([id, n]) => (eff[id] || 0) >= n || (L.bil[id] || 0) > 0.5 && (n - (eff[id] || 0)) / L.bil[id] * 60 < 240);
       if (savable) for (const [id, n] of Object.entries(w.kosten)) budget[id] = Math.max(0, (budget[id] || 0) - n);
       if (w.kern || w === kopfBlock) stauMelde("geld:" + w.id.split(":").slice(0, 2).join(":"), `Wartet auf ${ersatz} für „${w.name}“`);
     }
@@ -706,10 +717,19 @@ function verteileArbeiter(L, erzwungen) {
   const reserve = Math.min(3, L.neuSites) + (gebaeudeListe("kriegerhalle").some(fertig) && L.armeeFehlt > 0 && W.rekruten(z) < 2 ? 1 : 0);
   const avail = Math.max(0, kand.reduce((n, { g }) => n + (g.arbeiter || 0), 0) + W.freieSiedler(z) - reserve);
   const rang = kand.map((b) => ({ ...b, cap: W.stufeDef(D, b.g.typ, b.g.stufe).arbeiter, score: sollScore(L, b.g.typ, b.gid, b.g) })).sort((a, b) => b.score - a.score);
+  // Köhlerei (Heerfahrt 2): Köhler erst, wenn die Schmelze Stahl kann und Kohle fehlt – sonst verheizen sie nur Holz
+  const stahlSchmelze = gebaeudeListe("schmelze").some(({ g }) => g.stufe >= 3 && !g.bau);
+  const kohleNoetig = stahlSchmelze && L.kette.stahl > 0 && (z.lager.kohle || 0) < Math.max(6, L.kette.kohle);
   let rest = avail;
-  for (const b of rang) { b.ziel = Math.min(b.cap, rest); rest -= b.ziel; }
+  for (const b of rang) { b.ziel = b.g.typ === "koehlerei" && !kohleNoetig ? 0 : Math.min(b.cap, rest); rest -= b.ziel; }
   for (const b of rang) if (b.ziel < (b.g.arbeiter || 0)) W.setzeArbeiter(z, D, b.gid, b.nr, b.ziel);
   for (const b of rang) if (b.ziel > (b.g.arbeiter || 0)) W.setzeArbeiter(z, D, b.gid, b.nr, b.ziel);
+  // Schmelze Stufe 3 bei Stahlbedarf: Arbeiter auf Eisen und Stahl (Bronze nur, wenn noch gebraucht) – wie −/+ im Fenster
+  for (const b of rang) if (b.g.typ === "schmelze" && b.g.stufe >= 3 && L.kette.stahl > 0 && b.g.arbeiter) {
+    const n = b.g.arbeiter, br = L.kette.bronze > 0 && n >= 3 ? 1 : 0, rest2 = n - br;
+    b.g.waren = { bronze: br, eisen: Math.ceil(rest2 / 2), stahl: Math.floor(rest2 / 2) || (rest2 > 0 ? 0 : 0) };
+    if (!b.g.waren.stahl && rest2 >= 1) b.g.waren = { bronze: br, eisen: rest2 - 1, stahl: 1 };
+  }
   // Minen: nur die gebrauchten Erze fördern (sonst fördert „automatisch“ auch Unnötiges)
   for (const b of rang) if (b.g.typ === "mine" && b.g.arbeiter) {
     const ids = D.gebaeude.mine.rohstoff.filter((id) => L.kette.erze.includes(id) && (z.vorrat[b.gid]?.[id] || 0) > 0);
