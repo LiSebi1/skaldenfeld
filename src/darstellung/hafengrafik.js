@@ -284,10 +284,11 @@ export function zeichneHandelsschiff(ctx, sx, sy, o) {
   for (let i = 0; i < pts.length; i++) { const p = px(...A(pts[i].a, pts[i].w * 0.85 + 0.4, 0.2)); if (i) C.lineTo(p[0], p[1]); else C.moveTo(p[0], p[1]); }
   for (let i = pts.length - 1; i >= 0; i--) { const p = px(...A(pts[i].a, -pts[i].w * 0.85 - 0.4, 0.2)); C.lineTo(p[0], p[1]); }
   C.closePath(); C.stroke();
-  if (o.fahrt) {   // Bugwelle und Kielwasser
+  if (o.fahrt) {   // Bugwelle und Kielwasser (Deckkraft der Karte beibehalten: Fernfahrer verblassen auf See)
+    const ga0 = C.globalAlpha;
     C.strokeStyle = "rgba(235,248,255,0.4)"; C.lineWidth = 0.8;
     for (const s of [-1, 1]) { const a = px(...A(hl * 0.55, s * 3.6, 0.2)), b = px(...A(hl * 0.1, s * 8, 0.2)); C.beginPath(); C.moveTo(a[0], a[1]); C.lineTo(b[0], b[1]); C.stroke(); }
-    for (const [k, s] of [[0, 1], [0, -1], [1, 1], [1, -1]]) { const w = (Math.sin(t / 300 + k * 1.7) * 0.6); const a = px(...A(-hl - 1, s * 2, 0.2)), b = px(...A(-hl - 9 - k * 5, s * (4 + k * 2.2 + w), 0.2)); C.globalAlpha = 0.5 - k * 0.2; C.beginPath(); C.moveTo(a[0], a[1]); C.lineTo(b[0], b[1]); C.stroke(); C.globalAlpha = 1; }
+    for (const [k, s] of [[0, 1], [0, -1], [1, 1], [1, -1]]) { const w = (Math.sin(t / 300 + k * 1.7) * 0.6); const a = px(...A(-hl - 1, s * 2, 0.2)), b = px(...A(-hl - 9 - k * 5, s * (4 + k * 2.2 + w), 0.2)); C.globalAlpha = ga0 * (0.5 - k * 0.2); C.beginPath(); C.moveTo(a[0], a[1]); C.lineTo(b[0], b[1]); C.stroke(); C.globalAlpha = ga0; }
   }
   // Deck (Innenraum)
   const rim = [];

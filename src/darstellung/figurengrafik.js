@@ -27,6 +27,14 @@ const KLEIDER_RABEN = [
 
 // Bodenschatten (kräftig) + heller Bodenring + zarter heller Hof hinter dem Körper (h = Körperhöhe, 0 = keiner),
 // damit sich Figuren und Tiere vom Grün/Wald abheben. Billig: nur Ellipsen, kein Blur.
+// Hafenarbeiter der Händler: gedeckte Erdfarben (Leinen, Lehm, Moosgrün, Braun), schlichte Ledergürtel
+const KLEIDER_HAENDLER = [
+  { k: "#8b7355", h: "#4a3d2e", haar: "#3a2a1c", bart: 1 },
+  { k: "#6f7a55", h: "#43392b", haar: "#8a6a3a", bart: 0 },
+  { k: "#a39274", h: "#4d4034", haar: "#2d2118", bart: 1 },
+  { k: "#7a5f4a", h: "#3f3428", haar: "#b0a898", bart: 1 },
+];
+
 function schattenOval(c, rx, ry, a, h = 0) {
   c.fillStyle = "rgba(0,0,0," + Math.min(0.5, a * 1.5) + ")";
   c.beginPath(); c.ellipse(0, 0.6, rx, ry, 0, 0, 7); c.fill();
@@ -224,7 +232,7 @@ function bootVorn(c, t, rot, off, pose, ph, hx, hy, fisch) {
 export function zeichneSiedler(ctx, sx, sy, o = {}) {
   const pose = o.pose || "stehen", t = o.t || 0, hinten = !!o.hinten;
   // o.clan === "raben": Kleidung des Rabenclans (Gegner)
-  const K = o.clan === "raben" ? KLEIDER_RABEN[((o.kleid | 0) % 4 + 4) % 4] : KLEIDER[((o.kleid | 0) % 8 + 8) % 8];
+  const K = o.clan === "raben" ? KLEIDER_RABEN[((o.kleid | 0) % 4 + 4) % 4] : o.clan === "haendler" ? KLEIDER_HAENDLER[((o.kleid | 0) % 4 + 4) % 4] : KLEIDER[((o.kleid | 0) % 8 + 8) % 8];
   const c = ctx;
   c.save();
   c.translate(sx, sy);
@@ -280,7 +288,7 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
 
   // --- Last auf dem Rücken (hinter dem Körper)
   const traegt = o.traegt;
-  const inHaenden = traegt === "kupfererz" || traegt === "zinnerz" || traegt === "eisenerz" || traegt === "bronze" || traegt === "eisen" || traegt === "stahl" || traegt === "kohle";
+  const inHaenden = traegt === "kupfererz" || traegt === "zinnerz" || traegt === "eisenerz" || traegt === "bronze" || traegt === "eisen" || traegt === "stahl" || traegt === "kohle" || traegt === "kiste";
   const rucken = traegt && traegt !== "holz" && traegt !== "fisch" && traegt !== "milch" && !inHaenden;
   if (rucken) {
     if (traegt === "stein") { c.fillStyle = "#8f8b82"; c.strokeStyle = KONTUR; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-5, -4.6); c.lineTo(-4.4, -8.6); c.lineTo(-1.6, -9.1); c.lineTo(-1, -4.6); c.closePath(); c.fill(); c.stroke(); }
@@ -293,6 +301,15 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
       c.strokeStyle = "rgba(150,110,40,0.7)"; c.lineWidth = 0.35; c.beginPath(); c.moveTo(-1.2, -3.6); c.lineTo(-0.3, 0); c.moveTo(0, -3.7); c.lineTo(0, 0); c.moveTo(1.2, -3.6); c.lineTo(0.3, 0); c.stroke();
       c.fillStyle = "#c9a245"; for (const ox of [-1.6, -0.5, 0.6, 1.6]) { c.beginPath(); c.ellipse(ox, -4.2, 0.55, 0.9, 0, 0, 7); c.fill(); }   // Ähren
       c.fillStyle = "#7a5a2a"; c.fillRect(-0.9, -0.4, 1.8, 0.8);   // Band
+      c.restore();
+    }
+    else if (traegt === "sack") {   // Jutesack auf dem Rücken: hell, oben zugebunden, Zipfel
+      c.save(); c.translate(-3.4, -6.4); c.rotate(-0.25);
+      c.fillStyle = "#d3bf8a"; c.strokeStyle = KONTUR; c.lineWidth = 0.6;
+      c.beginPath(); c.moveTo(-1.6, -3.6); c.quadraticCurveTo(-3.4, -1, -2.6, 2.4); c.quadraticCurveTo(0, 3.6, 2.6, 2.4); c.quadraticCurveTo(3.4, -1, 1.6, -3.6); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = "#e6d6a4"; c.beginPath(); c.ellipse(-0.6, -0.4, 1.0, 1.9, 0.2, 0, 7); c.fill();
+      c.fillStyle = "#bba66f"; c.beginPath(); c.moveTo(-1.6, -3.6); c.lineTo(-0.2, -5.2); c.lineTo(1.6, -3.6); c.closePath(); c.fill(); c.stroke();
+      c.strokeStyle = "#6a4a28"; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-1.5, -3.4); c.lineTo(1.5, -3.4); c.stroke();
       c.restore();
     }
     else if (traegt === "fleisch") { c.fillStyle = "#b9503f"; c.strokeStyle = KONTUR; c.lineWidth = 0.6; c.beginPath(); c.ellipse(-3.2, -6.4, 2.3, 2.9, 0.2, 0, 7); c.fill(); c.stroke(); c.fillStyle = "#e8c9a0"; c.fillRect(-3.8, -9.6, 1.2, 1.4); }
@@ -425,7 +442,13 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
   if (inHaenden) {   // Erzbrocken bzw. Barren zwischen den Händen
     const mx = (hx1 + hx2) / 2 + 0.4, my = (hy1 + hy2) / 2 - 0.4;
     c.strokeStyle = KONTUR; c.lineWidth = 0.45;
-    if (traegt === "bronze" || traegt === "eisen" || traegt === "stahl") {
+    if (traegt === "kiste") {   // Holzkiste vor der Brust: Deckel, Latten, Eckbeschläge
+      const x0 = mx - 3.2, y0 = my - 3.6, w = 6.4, h = 4.6;
+      c.fillStyle = "#b58650"; c.fillRect(x0, y0, w, h); c.strokeRect(x0, y0, w, h);
+      c.fillStyle = "#c79a5e"; c.fillRect(x0, y0, w, 1.3);
+      c.fillStyle = "#8a6238"; c.fillRect(x0, y0 + h * 0.52, w, 0.7); c.fillRect(x0 + w * 0.5 - 0.35, y0 + 1.3, 0.7, h - 1.3);
+      c.fillStyle = "#4a3a2a"; for (const [ox, oy] of [[0.5, 1.7], [w - 0.9, 1.7], [0.5, h - 0.9], [w - 0.9, h - 0.9]]) c.fillRect(x0 + ox, y0 + oy, 0.4, 0.4);
+    } else if (traegt === "bronze" || traegt === "eisen" || traegt === "stahl") {
       c.fillStyle = traegt === "bronze" ? "#c98a42" : traegt === "stahl" ? "#5d7388" : "#8a929c";
       c.beginPath(); c.moveTo(mx - 1.8, my); c.lineTo(mx - 1.2, my - 1.1); c.lineTo(mx + 1.8, my - 1.1); c.lineTo(mx + 1.2, my); c.closePath(); c.fill(); c.stroke();
       c.fillStyle = traegt === "bronze" ? "#e2ac62" : traegt === "stahl" ? "#c6dcef" : "#b4bcc6"; c.fillRect(mx - 1.1, my - 1.0, 2.6, 0.35);

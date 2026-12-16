@@ -11,13 +11,15 @@
 
 import { BODEN, hash2 } from "./gebietskarte.js";
 
-export const LIEGEZEIT = 7;      // Sekunden am Steg
+export const LIEGEZEIT = 20;     // Sekunden am Steg (Zeit zum Ent- und Beladen durch die Hafenarbeiter)
+const ARB_TEMPO = 1.1;           // Hafenarbeiter: Kacheln je Sekunde
+const ARB_PAUSE = 1.2;           // Sekunden zum Aufnehmen/Absetzen einer Last
 export const WENDEZEIT = 3;      // Sekunden Wende auf See
 const TEMPO = 0.5;               // Kacheln je Sekunde im Durchschnitt (gemächlich)
 const STEG_MAX = 3;              // Länge des Stegs über dem Wasser (Kacheln)
 const ROUTE_MIN = 7, ROUTE_MAX = 12;   // gewünschte Fahrstrecke (Wegkosten) bis zum Wendepunkt
 const SCHIFFE = 3;
-const FERN = 16;                 // Fernfahrer fahren so weit (Kacheln) über den Kartenrand hinaus aufs offene Meer
+const FERN = 10;                 // Fernfahrer fahren so weit (Kacheln) über den Kartenrand hinaus (verblassen ab dem Rand, nach 6 Kacheln unsichtbar)
 const SEITE = 0.14;              // Rechtsverkehr: seitlicher Versatz der Schiffe (Kacheln)
 const ANLEGE = 0.34;             // Das Schiff liegt so weit aus der Kachelmitte zum Steg hin
 
@@ -46,14 +48,29 @@ export function hafenAnlage(karte, themen) {
   }
   const deko = new Set((karte.deko || []).map((d) => d.x + "," + d.y));
 
+  // Je Hafen: der Händler-Hafen (Steg, Stände, Kran, 3 Schiffe) und – gibt es einen Kai-Bauplatz – der Hafen des Spielers
+  // am Kai (eigener Steg, 1 Schiff), der erst sichtbar wird, wenn dort der Handelsposten steht (Wunsch 16.12.2026).
+  // Die Stege liegen auseinander; Schiffe fahren nicht durch den anderen Steg.
+  const kacheln = (a) => new Set(a ? a.steg.kacheln.map((k) => k.x + "," + k.y) : []);
   for (const g of karte.gebiete) {
     if (!istHafen(g)) continue;
-    const a = baue(g);
-    if (a) aus[g.id] = a;
+    // Abstand Händler-Steg ↔ Kai: möglichst 4 Felder, an kurzen Küsten (Silberhafen) notfalls weniger
+    const haendler = (fremd) => { for (const ab of [4, 3, 2, 1]) { const h = baue(g, "haendler", fremd, ab); if (h) return h; } return null; };
+    // der Hafen des Spielers zuerst (er ist wichtiger), die Händler weichen aus; danach der Kai-Hafen noch einmal mit
+    // Rücksicht auf den Händler-Steg (damit sein Schiff nicht hindurchfährt)
+    const hatKai = (g.bauplaetze || []).some((p) => p.kai);
+    const kai0 = hatKai ? baue(g, "kai") : null;
+    let a = kai0 ? haendler(kacheln(kai0)) : haendler(new Set());   // nie über den Kai-Steg hinweg
+    let kaiA = hatKai && a ? baue(g, "kai", kacheln(a)) || kai0 : null;
+    // Zu wenig Küste für zwei Stege (Silberhafen: offenes Meer nur an der Spitze): ein gemeinsamer Steg am Kai –
+    // Händler wie bisher, dazu Arbeiter für den Handelsposten, sobald er auf dem Kai steht
+    if (hatKai && !a) { a = baue(g, "geteilt"); kaiA = null; }
+    if (a) { if (kaiA) a.kai = kaiA; aus[g.id] = a; }
   }
   return aus;
 
-  function baue(g) {
+  function baue(g, modus = "haendler", fremd = new Set(), abstandKai = 4) {
+    const istKai = modus === "kai", geteilt = modus === "geteilt";
     const gv = (x, y) => (inK(x, y) ? karte.gebietVon[y * W + x] : -1);
     const bp = g.bauplaetze;
     const bauplatz = (x, y) => bp.some((p) => p.x === x && p.y === y);
@@ -101,14 +118,16 @@ export function hafenAnlage(karte, themen) {
 
     // 2) Steg: Uferkachel + bis zu 3 Wasserkacheln in einer Richtung; daneben mindestens ein Liegeplatz
     // Gibt es einen Kai-Bauplatz (gebietskarte.js 5b), beginnt der Steg direkt daneben – dort steht der Handelsposten
+    // Kai-Hafen: der Steg beginnt direkt neben dem Kai. Händler-Hafen: mindestens 4 Felder vom Kai entfernt.
     const kai = (g.bauplaetze || []).find((p) => p.kai);
-    const wurzelOk = (x, y) => kai ? land(x, y) && Math.abs(x - kai.x) + Math.abs(y - kai.y) === 1 : standOk(x, y);
+    const wurzelOk = (x, y) => istKai || geteilt ? land(x, y) && Math.abs(x - kai.x) + Math.abs(y - kai.y) === 1
+      : standOk(x, y) && !fremd.has(x + "," + y) && (!kai || Math.max(Math.abs(x - kai.x), Math.abs(y - kai.y)) >= abstandKai);
     let best = null;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       if (!wurzelOk(x, y)) continue;
       for (const d of N4) {
         const pier = [];
-        for (let k = 1; k <= STEG_MAX && imC(x + d[0] * k, y + d[1] * k); k++) pier.push({ x: x + d[0] * k, y: y + d[1] * k });
+        for (let k = 1; k <= STEG_MAX && imC(x + d[0] * k, y + d[1] * k) && !fremd.has((x + d[0] * k) + "," + (y + d[1] * k)); k++) pier.push({ x: x + d[0] * k, y: y + d[1] * k });
         if (!pier.length) continue;
         const liegen = liegeplaetze(pier, d);
         if (!liegen.length) continue;
@@ -167,7 +186,7 @@ export function hafenAnlage(karte, themen) {
     }
     // Kran an der Stegwurzel – gibt es einen Kai daneben (dort steht der Handelsposten), auf das nächste freie Uferfeld
     let kx = wx, ky = wy;
-    if (kai) {
+    if (kai && !istKai && bauNah(wx, wy, 1)) {
       const frei = [];
       for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
         const x = wx + i, y = wy + j;
@@ -213,7 +232,7 @@ export function hafenAnlage(karte, themen) {
     };
     const laenge = (r) => r.reduce((s, p, i) => s + (i ? Math.hypot(p[0] - r[i - 1][0], p[1] - r[i - 1][1]) : 0), 0);
 
-    const sperrSet = pierSet, ende0 = pier[pier.length - 1];
+    const sperrSet = new Set([...pierSet, ...fremd]), ende0 = pier[pier.length - 1];   // auch den anderen Steg meiden
     let fensterAn = true;   // Fernfahrer (unten) suchen ihren Weg über den ganzen Wasserkörper
     const ok = (x, y) => imC(x, y) && !sperrSet.has(x + "," + y) && (!fensterAn || (Math.abs(x - ende0.x) <= fenster && Math.abs(y - ende0.y) <= fenster));
     const lauf = lieg.map((l) => dijkstra(l.x, l.y, sperrSet, ende0));
@@ -228,10 +247,10 @@ export function hafenAnlage(karte, themen) {
     const ziele = [];
     for (const abst of [4, 3, 2, 1]) {
       for (const c of cands) {
-        if (ziele.length >= SCHIFFE) break;
+        if (ziele.length >= (istKai ? 1 : SCHIFFE)) break;
         if (ziele.every((z) => Math.hypot(z.x - c.x, z.y - c.y) >= abst)) ziele.push(c);
       }
-      if (ziele.length >= SCHIFFE) break;
+      if (ziele.length >= (istKai ? 1 : SCHIFFE)) break;
     }
     const schiffe = [];
     // Liegeplatz je Schiff: der Reihe nach, aber nur mit einer Ausfahrt von mindestens AUSFAHRT_MIN Feldern (am Kai liegt
@@ -302,13 +321,67 @@ export function hafenAnlage(karte, themen) {
       s.tempo = s.laenge / s.fahrzeit;
       s.variante = i;
     });
+    // 5) Hafenarbeiter (Wunsch 16.12.2026: „Personen entladen/beladen die Schiffe“): Weg vom Stegende über die Stegwurzel
+    //    an Land bis vor einen Stand (Händler-Hafen) bzw. vor den Handelsposten auf dem Kai. Gearbeitet wird nur, solange
+    //    ein Schiff dieses Stegs angelegt hat (arbeiterZustand).
+    const fertigeStaende = istKai ? [] : staende, fertigerKran = istKai ? null : kran;
+    const belegtLand = new Set([...fertigeStaende.map((st) => st.x + "," + st.y), ...(fertigerKran ? [fertigerKran.x + "," + fertigerKran.y] : [])]);
+    const landWeg = (ziel) => {   // BFS über begehbares Land des Gebiets bis neben das Ziel (nicht über Bauplätze/Stände)
+      const start = wx + "," + wy, vor = new Map([[start, null]]), q = [[wx, wy]];
+      const neben = (x, y) => Math.abs(x - ziel.x) + Math.abs(y - ziel.y) === 1;
+      for (let i = 0; i < q.length; i++) {
+        const [x, y] = q[i];
+        if (neben(x, y)) { const out = []; for (let k = x + "," + y; k; k = vor.get(k)) { const [px, py] = k.split(",").map(Number); out.push({ x: px + 0.5, y: py + 0.5 }); } return out.reverse(); }
+        for (const [dx, dy] of N4) {
+          const nx = x + dx, ny = y + dy, k = nx + "," + ny;
+          if (vor.has(k) || !land(nx, ny) || bauplatz(nx, ny) || belegtLand.has(k) || q.length > 400) continue;
+          vor.set(k, x + "," + y); q.push([nx, ny]);
+        }
+      }
+      return null;
+    };
+    // zumKai: arbeitet für den Handelsposten auf dem Kai (nur sichtbar, wenn er dort steht)
+    const ziele2 = istKai ? [kai, kai] : geteilt ? [...fertigeStaende, kai] : fertigeStaende;
+    const ende = pier[pier.length - 1], arbeiter = [];
+    ziele2.forEach((zz, i) => {
+      const land2 = zz && landWeg(zz);
+      if (!land2) return;
+      const weg = [{ x: ende.x + 0.5, y: ende.y + 0.5 }, ...land2];
+      arbeiter.push({ nr: arbeiter.length, weg, laenge: laenge(weg.map((p) => [p.x, p.y])), versatz: i * 2.4, hin: i % 2 ? "sack" : "kiste", zurueck: i % 2 ? "kiste" : "sack", zumKai: zz === kai });
+    });
     return {
-      gid: g.id, index: g.index,
+      gid: g.id, index: g.index, modus,
       steg: { wurzel: { x: wx, y: wy }, richtung: { dx: d[0], dy: d[1] }, kacheln: [{ x: wx, y: wy }, ...pier] },
-      staende, kran, kram, liegeplaetze: lieg.map((l) => ({ x: l.x, y: l.y, px: l.px, py: l.py })),
-      schiffe, zyklus, fahrzeit, liegezeit: LIEGEZEIT, wendezeit: WENDEZEIT,
+      staende: fertigeStaende, kran: fertigerKran, kram: istKai ? [] : kram, liegeplaetze: lieg.map((l) => ({ x: l.x, y: l.y, px: l.px, py: l.py })),
+      schiffe, zyklus, fahrzeit, liegezeit: LIEGEZEIT, wendezeit: WENDEZEIT, arbeiter,
     };
   }
+}
+
+// ---------- Hafenarbeiter ----------
+// Lage eines Arbeiters zur Zeit t: Hat ein Schiff dieses Stegs angelegt, trägt er in ganzen Runden Last vom Stegende an
+// Land (hin) und zurück (z. B. Kisten ausladen, Säcke einladen); sonst wartet er am Stegende. Jede Runde endet wieder am
+// Stegende, bevor das Schiff ablegt – so springt nichts.
+// → { x, y, pose: "stehen" | "gehen", traegt: "kiste" | "sack" | null, blick: Richtung (Kacheln), arbeitet }
+export function arbeiterZustand(anlage, nr, tSek) {
+  const A = anlage.arbeiter?.[nr];
+  if (!A) return null;
+  const L = A.laenge, gehZeit = L / ARB_TEMPO, runde = 2 * gehZeit + 2 * ARB_PAUSE;
+  const start = A.weg[0], ruhe = { x: start.x, y: start.y, pose: "stehen", traegt: null, blick: richtungAn(A.weg.map((p) => p), 0, L), arbeitet: false };
+  // Runden auf festem Zeitraster: eine Runde findet nur statt, wenn während der GANZEN Runde ein Schiff anliegt – so
+  // beginnt und endet jede Runde am Stegende (auch wenn zwei Schiffe einander am Steg ablösen)
+  const T0 = tSek - A.versatz, k = Math.floor(T0 / runde), rs = k * runde + A.versatz;
+  const liegtGanz = anlage.schiffe.some((sh) => {
+    const Z = sh.zyklus ?? anlage.zyklus, u = (((rs + sh.versatz) % Z) + Z) % Z;
+    return u + runde <= anlage.liegezeit;
+  });
+  if (!liegtGanz) return ruhe;
+  const p = T0 - k * runde;
+  const auf = (s, last, rueck) => { const q = aufRoute(A.weg, s); return { x: q.x, y: q.y, pose: "gehen", traegt: last, blick: richtungAn(A.weg, s, L) + (rueck ? Math.PI : 0), arbeitet: true }; };
+  if (p < ARB_PAUSE) return { ...ruhe, traegt: A.hin, arbeitet: true };                                         // Last vom Schiff nehmen
+  if (p < ARB_PAUSE + gehZeit) return auf(L * (p - ARB_PAUSE) / gehZeit, A.hin, false);                         // an Land tragen
+  if (p < 2 * ARB_PAUSE + gehZeit) { const e = A.weg[A.weg.length - 1]; return { x: e.x, y: e.y, pose: "stehen", traegt: A.zurueck, blick: richtungAn(A.weg, L, L), arbeitet: true }; }
+  return auf(L * (1 - (p - 2 * ARB_PAUSE - gehZeit) / gehZeit), A.zurueck, true);                                // zurück aufs Schiff
 }
 
 // ---------- Schiffsbewegung ----------

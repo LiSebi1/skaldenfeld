@@ -4,6 +4,49 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.86 — 16.12.2026
+Der Hafen lebt: Arbeiter laden Schiffe ent und be, der Kai im Hafenmarkt bekommt seinen eigenen Steg, und die Schiffe verschwinden hinter dem Kartenrand im Dunst. Die Eishütte passt jetzt zum Rest.
+
+### Hinzugefügt
+- **Hafenarbeiter:**
+  - Sobald ein Schiff am Steg liegt, tragen Arbeiter Kisten und Säcke zwischen Schiff und Marktständen hin und her.
+  - Ohne Schiff am Steg ruhen sie.
+  - Die Händler am Steg tragen eigene Kleidung.
+- **Eigener Kai-Hafen:**
+  - Im Hafenmarkt liegt der Kai (Bauplatz für den Handelsposten) jetzt getrennt vom Händler-Steg und hat einen eigenen Steg.
+  - Sobald dort ein Handelsposten steht, legt ein eigenes Schiff an, und zwei Arbeiter laden zum Handelsposten.
+  - Gehört der Hafen dem Rabenclan, tragen die Kai-Arbeiter dessen Farben.
+  - Im Silberhafen (Eisküste) ist das offene Ufer zu kurz: Händler und Kai teilen sich dort einen Steg, mit je einem Arbeiter.
+- **Schiffe aus der Ferne:**
+  - Hinter dem Kartenrand blenden die Schiffe schrittweise aus und sind nach 6 Kacheln ganz verschwunden.
+  - Sie fahren nur noch 10 statt 16 Kacheln hinaus und kommen so schneller wieder.
+- **Eishütte (Frost) neu gezeichnet:**
+  - unregelmäßige grauweiße Eisblöcke
+  - Schneehaube
+  - Eingang aus Knochen und Fell
+  - im selben Zeichenstil wie die übrigen Gebäude
+
+### Bugs
+- Die Schiffsgrafik setzte beim Zeichnen des Kielwassers die Deckkraft hart auf voll zurück. Fahrende Schiffe konnten deshalb nie verblassen.
+
+### Getestet
+- Alle 374 Tests grün (`node tests/lauf.js`), davon 3 neu:
+  - Kai-Hafen: eigener Steg im Hafenmarkt, im Silberhafen ein geteilter Steg.
+  - Hafenarbeiter:
+    - Sie arbeiten nur bei angelegtem Schiff.
+    - Sie tragen Kisten und Säcke.
+    - Sie laufen nur auf Land und Steg und springen nie.
+  - Das Schiff hält die vorgegebene Deckkraft, auch in Fahrt.
+  - Gegenprobe: Mit der alten Hafenlogik schlagen die beiden Hafen-Tests an. Mit der alten Schiffsgrafik schlägt der Deckkraft-Test an.
+- Browser (Playwright), keine Seitenfehler:
+  - Arbeiter im Hafenmarkt mit und ohne Handelsposten am Kai, und im Silberhafen; Desktop, iPad und iPhone.
+  - Schiff am Kartenrand zu festen Zeitpunkten fotografiert: Es blendet ab dem Rand schrittweise aus.
+- Kein Bot-Durchlauf: Die Hafen-Anlage ist reine Darstellung und ändert weder Spiellogik noch Spielstand. Alte Spielstände sind nicht betroffen.
+- Nicht geprüft: echtes Safari auf iPad und iPhone.
+
+### Danke
+- Danke an Sebastian für die Hinweise.
+
 ## 0.7.85 — 16.12.2026
 Der Handelsposten braucht Metall – M6 und M9 lassen sich nicht mehr ohne Kampf lösen. Das verbaute Metall sieht man am Gebäude.
 

@@ -1341,34 +1341,66 @@ function eishoehle() {
   kaelteHauch(mx + 1, my - 6, 3);
 }
 
-// Eishütte: Iglu aus Eisblöcken mit Eingangstunnel, Fellvorhang und Eiszacke auf dem Dach
+// Eishütte: grob aus Eis- und Schneeblöcken geschichtete, leicht schiefe Behausung der Frostwesen –
+// unregelmäßige Blöcke, Schneekappe, dunkler Eingang mit grob gehauenem Rahmen, Fellvorhang und Eiszapfen
 function eishuette() {
   schneeFleck(4.1);
   bodenSchatten(13, 6);
-  const cx = 1, cy = 4, rx = 11.5, ry = 13.5;
-  C.fillStyle = "#d7e9f4"; C.strokeStyle = "rgba(70,110,145,0.7)"; C.lineWidth = 0.7;
-  C.beginPath(); C.ellipse(cx, cy, rx, ry, 0, Math.PI, 0); C.closePath(); C.fill(); C.stroke();
-  // Schattenseite rechts
-  C.save(); C.beginPath(); C.ellipse(cx, cy, rx, ry, 0, Math.PI, 0); C.closePath(); C.clip();
-  C.fillStyle = "rgba(90,140,180,0.32)"; C.beginPath(); C.ellipse(cx + 7, cy, rx * 0.75, ry * 1.1, 0, 0, 7); C.fill();
-  // Blockfugen
-  C.strokeStyle = "rgba(80,125,160,0.55)"; C.lineWidth = 0.55; C.beginPath();
-  for (let k = 1; k <= 3; k++) { const yy = cy - (ry * k) / 4; C.moveTo(cx - rx, yy); C.lineTo(cx + rx, yy); }
-  for (let k = 0; k < 4; k++) for (let j = -3; j <= 3; j++) {
-    const yy0 = cy - (ry * k) / 4, yy1 = cy - (ry * (k + 1)) / 4, xx = cx + j * 3.6 + (k % 2) * 1.8;
-    C.moveTo(xx, yy0); C.lineTo(xx, yy1);
-  }
-  C.stroke(); C.restore();
-  // Eingangstunnel (vorn links) mit Fellvorhang
-  const tx = -5, ty = 7;
-  C.fillStyle = "#e6f2f9"; C.strokeStyle = "rgba(70,110,145,0.7)"; C.lineWidth = 0.7;
-  C.beginPath(); C.moveTo(tx - 5, ty + 1); C.lineTo(tx - 5, ty - 4); C.quadraticCurveTo(tx, ty - 9.5, tx + 5, ty - 4); C.lineTo(tx + 5, ty + 1); C.closePath(); C.fill(); C.stroke();
-  C.fillStyle = "#1d2632"; C.beginPath(); C.moveTo(tx - 2.8, ty + 1); C.lineTo(tx - 2.8, ty - 3.2); C.quadraticCurveTo(tx, ty - 6.6, tx + 2.8, ty - 3.2); C.lineTo(tx + 2.8, ty + 1); C.closePath(); C.fill();
-  C.fillStyle = "#7a6048"; C.beginPath(); C.moveTo(tx - 2.8, ty - 3.2); C.quadraticCurveTo(tx - 1.2, ty - 6, tx + 0.6, ty - 5.4); C.lineTo(tx - 0.6, ty + 0.4); C.lineTo(tx - 2.8, ty + 0.6); C.closePath(); C.fill();
-  augen(tx + 1.4, ty - 2.2, "#8ff0ff", 1.5);
-  eiszapfen(tx - 4, tx + 4, ty - 6.3, 4, 1.8);
-  kristall(cx + 2, cy - ry + 1.2, 7, 1.8, 0.5);
-  kristall(11, 7, 6, 1.8, 1); kristall(-12, 6, 4.5, 1.4, -0.6);
+  // Umriss der Hütte (leicht schief, handgemacht)
+  const umriss = [[-12.5, 5.5], [-12, -0.5], [-9.5, -6], [-4.5, -9.2], [1.5, -10], [7, -8.2], [11, -3.5], [12.5, 1.5], [12, 5.5], [5, 7], [-5, 7]];
+  flaeche(umriss, "#a9bccb");
+  C.save();
+  C.beginPath(); umriss.forEach(([x, y], i) => (i ? C.lineTo(x, y) : C.moveTo(x, y))); C.closePath(); C.clip();
+  // Blockreihen: feste, unregelmäßige Breiten je Reihe (keine Zufallszahlen, nichts flackert)
+  const reihen = [
+    [-10.5, [5, 4.2, 5.6, 4.6, 5.2], 3.4],
+    [-6.8, [4.4, 5.4, 4.2, 5.8, 4.6], 3.6],
+    [-3.4, [5.6, 4.2, 5, 5.2, 4.4], 3.3],
+    [0.2, [4.2, 5.6, 4.6, 5.4, 4.8], 3.6],
+    [3.9, [5.2, 4.4, 5.8, 4.4, 5.2], 3.8],
+  ];
+  const farben = ["#d2e1ec", "#bccfdd", "#a9bccb", "#93a8ba", "#7f95a9"];
+  reihen.forEach(([y0, bs, h], r) => {
+    let x = -14 + (r % 2) * 1.6 - r * 0.3;
+    bs.forEach((w, k) => {
+      const ya = y0 + ((k * 3 + r) % 3) * 0.35 - 0.3, yb = ya + h + (((k + r) % 2) ? 0.4 : -0.2);
+      const t = (x + w / 2 + 12) / 24;   // 0 = links (Licht), 1 = rechts (Schatten)
+      const fi = Math.max(0, Math.min(4, Math.floor(t * 4.2 + ((k + r) % 3) * 0.35 - 0.2)));
+      flaeche([[x, ya + 0.3], [x + w * 0.5, ya - 0.2], [x + w, ya + 0.15], [x + w + 0.3, yb - 0.2], [x + w * 0.55, yb + 0.25], [x - 0.2, yb]], farben[fi]);
+      // helle Kante oben links = Licht von links oben
+      C.strokeStyle = "rgba(255,255,255,0.45)"; C.lineWidth = 0.5;
+      C.beginPath(); C.moveTo(x + 0.4, ya + 0.9); C.lineTo(x + w * 0.5, ya + 0.3); C.stroke();
+      x += w;
+    });
+  });
+  C.restore();
+  // Umriss kräftig wie bei den anderen Gebäuden
+  C.beginPath(); umriss.forEach(([x, y], i) => (i ? C.lineTo(x, y) : C.moveTo(x, y))); C.closePath();
+  C.strokeStyle = LIN; C.lineWidth = 0.9; C.stroke();
+  // Schneekappe mit Tropfkante
+  flaeche([[-11, -2.5], [-9.8, -6.2], [-4.6, -9.4], [1.5, -10.3], [7, -8.5], [10.5, -4.6], [9.5, -2.4], [7.4, -4], [5.6, -2.6], [3.2, -4.6], [0.6, -3], [-2, -5], [-4.8, -3.2], [-7.2, -5], [-9, -2.8]], "#f1f8fc");
+  flaeche([[1.5, -10.3], [7, -8.5], [10.5, -4.6], [9.5, -2.4], [7.4, -4], [5.6, -2.6], [3.2, -4.6], [2, -6]], "#d5e6f1", null);   // Schattenseite der Kappe
+  // Rauchloch / Eisblock als Dachspitze
+  flaeche([[-1.5, -9.8], [-0.5, -12.4], [2.2, -12.8], [3.4, -10.2]], "#cfe0ec");
+  flaeche([[-0.5, -12.4], [2.2, -12.8], [2.6, -11.8], [-0.2, -11.4]], "#f1f8fc", null);
+  // Eingang vorn links: dunkle Öffnung, grober Rahmen aus Stein/Eis mit Knochenbalken
+  const tx = -4.5, ty = 7;
+  flaeche([[tx - 5.4, ty + 1], [tx - 5.6, ty - 4.2], [tx - 3.4, ty - 7.4], [tx + 2.6, ty - 7.8], [tx + 5.2, ty - 4.4], [tx + 5.6, ty + 1]], "#8a9fb0");
+  C.fillStyle = "#171d27";
+  C.beginPath(); C.moveTo(tx - 3.2, ty + 1); C.lineTo(tx - 3.4, ty - 3.4); C.lineTo(tx - 1.6, ty - 5.8); C.lineTo(tx + 1.8, ty - 5.6); C.lineTo(tx + 3.4, ty - 3.2); C.lineTo(tx + 3.2, ty + 1); C.closePath(); C.fill();
+  // Fellvorhang, links zur Seite geschlagen
+  flaeche([[tx - 3.4, ty - 3.4], [tx - 1.6, ty - 5.8], [tx - 0.2, ty - 5.5], [tx - 1.2, ty - 1.2], [tx - 2.2, ty + 0.8], [tx - 3.2, ty + 1]], "#7a6048");
+  C.strokeStyle = "rgba(40,28,20,0.6)"; C.lineWidth = 0.4; C.beginPath(); C.moveTo(tx - 2.4, ty - 3.6); C.lineTo(tx - 2.2, ty - 0.2); C.moveTo(tx - 1.4, ty - 4.8); C.lineTo(tx - 1.1, ty - 1.6); C.stroke();
+  augen(tx + 1.3, ty - 2.2, "#8ff0ff", 1.5);
+  // Knochenbalken über dem Eingang
+  C.strokeStyle = "#e9e1cc"; C.lineWidth = 1.1; C.beginPath(); C.moveTo(tx - 4.8, ty - 6.3); C.lineTo(tx + 4.2, ty - 6.8); C.stroke();
+  kreis(tx - 5, ty - 6.3, 0.8, "#e9e1cc"); kreis(tx + 4.4, ty - 6.8, 0.8, "#e9e1cc");
+  // Schnee auf dem Rahmen + Eiszapfen
+  flaeche([[tx - 5.8, ty - 4.4], [tx - 3.4, ty - 7.8], [tx + 2.8, ty - 8.2], [tx + 5.8, ty - 4.6], [tx + 3.6, ty - 6.2], [tx - 0.5, ty - 6.8], [tx - 3.6, ty - 6]], "#f1f8fc", null);
+  eiszapfen(tx - 3.2, tx + 3.4, ty - 6.7, 4, 2.2);
+  // Schnee am Fuß und ein paar Eiskristalle
+  flaeche([[-12, 5.5], [-7, 4.6], [-2, 7.6], [4, 7.4], [8, 5], [12.5, 5.2], [7, 8.2], [-6, 8.4]], "#e8f2f8", null);
+  kristall(9.5, 2, 6, 1.6, 0.8); kristall(-12.5, 6, 4.5, 1.4, -0.6);
 }
 
 // Eiszacke: Gruppe großer Frost-Kristalle, die von innen bläulich glühen

@@ -18,7 +18,7 @@ import { istTurm } from "../logik/armee.js";
 import { zeichneErzBrocken } from "./erzgrafik.js";
 import { zeichneFelsKachel, FELS_RGB } from "./felsgrafik.js";
 import { gebaeudeUnter } from "./treffer.js";
-import { hafenAnlage, schiffZustand } from "../logik/hafen.js";
+import { hafenAnlage, schiffZustand, arbeiterZustand } from "../logik/hafen.js";
 import { stilFuer, zeichneStegKachel, zeichneStand, zeichneKran, zeichneKram, zeichneHandelsschiff } from "./hafengrafik.js";
 import { zeichneSiedler, zeichneTier, zeichneFeuer, zeichneBaum, zeichnePfeil, zeichneZzz, zeichneStatusBlase, zeichnePlatzAbzeichen, baumVariante } from "./figurengrafik.js";
 
@@ -1116,6 +1116,7 @@ export class GebietskarteAnsicht {
       case 14: { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * (it.alpha ?? 1);
         zeichneHandelsschiff(ctx, it.mx, it.my, { kurs: it.z.kurs, var: it.v, stil: it.stil, t, fahrt: it.z.phase !== "liegt", einfach: it.einfach, merk: it.merk });
         ctx.globalAlpha = ga; break; }
+      case 15: zeichneSiedler(ctx, it.mx, it.my, { pose: it.pose, blick: it.blick, hinten: it.hinten, kleid: it.kleid, traegt: it.traegt, clan: it.clan, t: t + it.id * 173 }); break;
       case 8: {   // Leiche, verblasst in der letzten Sekunde
         const f = it.f, alter = performance.now() - f.t0, al = alter < f.dauer - 1000 ? 1 : Math.max(0, 1 - (alter - (f.dauer - 1000)) / 1000);
         ctx.globalAlpha = al;
@@ -1162,6 +1163,25 @@ export class GebietskarteAnsicht {
       if (this.sicht[a.index] === "nebel") continue;
       const be = this.zustand.besitz?.[gid], pr = this.praegung?.[a.index];
       const stil = pr === "frost" ? "frost" : be === "spieler" ? "spieler" : be === "gegner" || pr === "raben" ? "raben" : stilFuer(be, false);
+      const kaiFertig = this._kaiFertig(gid);   // Handelsposten steht fertig auf dem Kai (Kai-Hafen sichtbar, Kai-Arbeiter da)
+      if (this._hafenTeil(items, a, gid, "", stil, zoom, t, innen, detail, kaiFertig, true)) bewegt = true;
+      if (a.kai && kaiFertig && this._hafenTeil(items, a.kai, gid, "/kai", stil, zoom, t, innen, detail, true, false)) bewegt = true;
+    }
+    return bewegt;
+  }
+
+  // Steht auf dem Kai-Bauplatz des Hafen-Gebiets ein fertiger Handelsposten (nicht im Bau)?
+  _kaiFertig(gid) {
+    const g = this.karte.gebiete[this.karte.index.get(gid)];
+    const kai = g?.bauplaetze?.find((p) => p.kai);
+    const b = kai && this.zustand.bebaut?.[gid]?.[kai.nr];
+    return !!(b && b.typ === "handelsposten" && b.stufe >= 1 && !b.bau);
+  }
+
+  // Ein Hafenteil (Steg, Schiffe, Arbeiter; beim Händler-Hafen auch Stände, Kran, Kleinkram). Liefert true, wenn etwas Bewegtes zu sehen ist.
+  _hafenTeil(items, a, gid, tag, stil, zoom, t, innen, detail, kaiFertig, mitDeko) {
+    let bewegt = false;
+    {
       const ax = a.steg.richtung.dx !== 0 ? 0 : 1, n = a.steg.kacheln.length;
       a.steg.kacheln.forEach((k, i) => {
         const [mx, my] = iso(k.x + 0.5, k.y + 0.5);
@@ -1171,25 +1191,39 @@ export class GebietskarteAnsicht {
         const [mx, my] = iso(s.x + 0.5, s.y + 0.5);
         if (innen(mx, my)) items.push({ y: my + 4, x: mx, a: 11, mx, my, v: s.variante, stil, einfach: !detail });
       }
-      { const [mx, my] = iso(a.kran.x + 0.5, a.kran.y + 0.5); if (innen(mx, my)) items.push({ y: my + 3, x: mx, a: 12, mx, my, dx: a.kran.dx, dy: a.kran.dy, stil }); }
+      if (a.kran) { const [mx, my] = iso(a.kran.x + 0.5, a.kran.y + 0.5); if (innen(mx, my)) items.push({ y: my + 3, x: mx, a: 12, mx, my, dx: a.kran.dx, dy: a.kran.dy, stil }); }
       if (detail) for (const k of a.kram) {
         const [mx, my] = iso(k.x, k.y);
         if (innen(mx, my)) items.push({ y: my + 1, x: mx, a: 13, mx, my, art: k.art, stil });
       }
-      if (stil === "frost") continue;   // Frostland: verlassen, keine Schiffe
+      if (stil === "frost") return bewegt;   // Frostland: verlassen, keine Schiffe, niemand arbeitet
       for (const sh of a.schiffe) {
         const z = schiffZustand(a, sh.nr, t / 1000);
         if (this._inNebel(z.x, z.y)) continue;
         const [mx, my] = iso(z.x, z.y);
         if (!innen(mx, my)) continue;
-        const mk = (this._schiffMerk ||= new Map()), key = gid + "/" + sh.nr;   // je Schiff dauerhaft (gegen Flackern)
+        const mk = (this._schiffMerk ||= new Map()), key = gid + tag + "/" + sh.nr;   // je Schiff dauerhaft (gegen Flackern)
         if (!mk.has(key)) mk.set(key, {});
         // Fernfahrer verblassen weit draußen im Dunst (kommen „aus der Ferne“, Wunsch 16.12.2026)
         const K = this.karte, draussen = Math.max(-z.x, -z.y, z.x - K.breite, z.y - K.hoehe);
-        const alpha = 1 - 0.9 * Math.max(0, Math.min(1, (draussen - 6) / 9));
+        const alpha = 1 - Math.max(0, Math.min(1, draussen / 6));   // Verblassen ab dem Kartenrand, nach 6 Kacheln unsichtbar
+        bewegt = true;   // läuft weiter, auch wenn das Schiff gerade unsichtbar auf See ist (sonst bliebe das Bild stehen)
+        if (alpha <= 0.02) continue;
         items.push({ y: my + 2, x: mx, a: 14, mx, my, z, v: sh.variante, stil, einfach: zoom < 0.45, merk: mk.get(key), alpha });
         bewegt = true;
       }
+      // Hafenarbeiter (Wunsch 16.12.2026): Händler-Arbeiter immer, Kai-Arbeiter (zumKai) nur bei fertigem Handelsposten
+      if (detail) (a.arbeiter || []).forEach((A, i) => {
+        if (A.zumKai && !kaiFertig) return;
+        const w = arbeiterZustand(a, i, t / 1000);
+        if (!w || this._inNebel(w.x, w.y)) return;
+        const [mx, my] = iso(w.x, w.y);
+        if (!innen(mx, my)) return;
+        const dx = Math.cos(w.blick), dy = Math.sin(w.blick);
+        items.push({ y: my + 2, x: mx, a: 15, mx, my, pose: w.pose, traegt: w.traegt, blick: dx - dy >= 0 ? "rechts" : "links", hinten: dx + dy < -1e-6,
+          kleid: [0, 1, 2, 4, 5, 6][(gid.length + i + (A.zumKai ? 3 : 0)) % 6], clan: A.zumKai ? (stil === "raben" ? "raben" : null) : "haendler", id: (tag ? 40 : 0) + i });
+        bewegt = true;
+      });
     }
     return bewegt;
   }

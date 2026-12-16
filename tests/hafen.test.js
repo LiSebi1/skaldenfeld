@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte, BODEN } from "../src/logik/gebietskarte.js";
-import { hafenAnlage, schiffZustand, istHafen, LIEGEZEIT } from "../src/logik/hafen.js";
+import { hafenAnlage, schiffZustand, istHafen, LIEGEZEIT , arbeiterZustand } from "../src/logik/hafen.js";
 
 const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const T = lies("../src/daten/gebietsthemen.json");
@@ -175,7 +175,7 @@ test("Handelsschiff flackert nicht: pendelt der Kurs knapp um den Grenzwinkel, b
 });
 
 // Wunsch 16.12.2026: „Die Schiffe sollen auch außerhalb der Karte fahren, als ob sie von weiter Ferne kommen“
-test("Fernfahrer: je Hafen fahren 2 Schiffe über den Kartenrand hinaus aufs offene Meer, eins bleibt im Becken", () => {
+test("Fernfahrer: je Hafen fahren 2 Schiffe über den Kartenrand hinaus aufs offene Meer (≥ 8 Kacheln, verblassen dort), eins bleibt im Becken", () => {
   for (const { K, gid, A } of geladen) {
     const a = A[gid], fern = a.schiffe.filter((s) => s.fern);
     gleich(fern.length, 2, gid + ": zwei Fernfahrer");
@@ -183,12 +183,71 @@ test("Fernfahrer: je Hafen fahren 2 Schiffe über den Kartenrand hinaus aufs off
     for (const s of fern) {
       const e = s.route[s.route.length - 1];
       const draussen = Math.max(-e.x, -e.y, e.x - K.breite, e.y - K.hoehe);
-      wahr(draussen >= 10, gid + " Schiff " + s.nr + ": nur " + draussen.toFixed(1) + " Kacheln über den Rand");
+      wahr(draussen >= 8, gid + " Schiff " + s.nr + ": nur " + draussen.toFixed(1) + " Kacheln über den Rand");   // dort längst verblasst (ab 6)
       // eigene Fahrzeit: Fernfahrer brauchen länger, das Küstenschiff bleibt flott
       wahr(s.fahrzeit > a.schiffe.find((x) => !x.fern).fahrzeit, gid + ": Fernfahrer langsamer unterwegs als das Küstenschiff");
     }
     // der Fernfahrer ist zur Wendezeit wirklich draußen
     const s = fern[0], tw = -s.versatz + a.liegezeit + s.fahrzeit + a.wendezeit / 2, z = schiffZustand(a, s.nr, tw);
     wahr(z.x < 0 || z.y < 0 || z.x >= K.breite || z.y >= K.hoehe, gid + ": bei der Wende außerhalb der Karte (" + z.x.toFixed(1) + "," + z.y.toFixed(1) + ")");
+  }
+});
+
+// Wunsch 16.12.2026: „Der Hafen soll lebendiger sein (Personen ent-/beladen die Schiffe). Der zu bebauende Hafen soll
+// woanders sein, und wenn er dort gebaut wird, soll auch alles gemacht werden.“
+test("Kai-Hafen: im Hafenmarkt eigener Steg am Kai (mit Schiff und Arbeitern), getrennt vom Händler-Steg; Silberhafen teilt einen Steg", () => {
+  const sm = geladen.find((x) => x.gid === "hafenmarkt"), a = sm.A.hafenmarkt, kai = sm.K.gebiete[sm.K.index.get("hafenmarkt")].bauplaetze.find((p) => p.kai);
+  wahr(a.kai && a.kai.modus === "kai", "Hafenmarkt hat einen Kai-Hafen");
+  const w = a.kai.steg.wurzel;
+  gleich(Math.abs(w.x - kai.x) + Math.abs(w.y - kai.y), 1, "Kai-Steg beginnt am Kai");
+  const hw = a.steg.wurzel;
+  wahr(Math.max(Math.abs(hw.x - kai.x), Math.abs(hw.y - kai.y)) >= 4, "Händler-Steg mindestens 4 Felder vom Kai");
+  const kk = new Set(a.kai.steg.kacheln.map((k) => k.x + "," + k.y));
+  wahr(!a.steg.kacheln.some((k) => kk.has(k.x + "," + k.y)), "Stege überschneiden sich nicht");
+  gleich([a.kai.schiffe.length, a.kai.staende.length, a.kai.kran], [1, 0, null], "Kai-Hafen: 1 Schiff, keine fremden Stände/Kran");
+  wahr(a.kai.arbeiter.length >= 1 && a.kai.arbeiter.every((x) => x.zumKai), "Kai-Arbeiter tragen zum Handelsposten");
+  // Schiffe fahren nicht durch den jeweils anderen Steg
+  for (const [an, andere] of [[a, a.kai], [a.kai, a]]) {
+    const sperr = new Set(andere.steg.kacheln.slice(1).map((k) => k.x + "," + k.y));
+    for (const sh of an.schiffe) for (let t = 0; t < (sh.zyklus || an.zyklus); t += 0.25) { const z = schiffZustand(an, sh.nr, t); wahr(!sperr.has(Math.floor(z.x) + "," + Math.floor(z.y)), "Schiff fährt durch den anderen Steg"); }
+  }
+  const sh = geladen.find((x) => x.gid === "silberhafen").A.silberhafen;
+  gleich([sh.modus, sh.kai ?? null], ["geteilt", null], "Silberhafen: ein gemeinsamer Steg (zu wenig offene Küste)");
+  wahr(sh.arbeiter.some((x) => x.zumKai) && sh.arbeiter.some((x) => !x.zumKai), "dort Arbeiter für Händler und Kai");
+});
+
+test("Hafenarbeiter: laden nur bei angelegtem Schiff, tragen dabei Kisten/Säcke, laufen auf Land/Steg und springen nie", () => {
+  for (const { K, gid, A } of geladen) {
+    for (const an of [A[gid], A[gid].kai].filter(Boolean)) {
+      const steg = new Set(an.steg.kacheln.map((k) => k.x + "," + k.y));
+      an.arbeiter.forEach((arb, i) => {
+        let vor = null, arbeitete = false, trug = false;
+        for (let t = 0; t < 400; t += 0.1) {
+          const z = arbeiterZustand(an, i, t), x = Math.floor(z.x), y = Math.floor(z.y);
+          wahr(steg.has(x + "," + y) || begehbar(K, x, y), gid + " Arbeiter " + i + " im Wasser bei t=" + t.toFixed(1));
+          const liegt = an.schiffe.some((sh) => schiffZustand(an, sh.nr, t).phase === "liegt");
+          if (z.arbeitet) { arbeitete = true; wahr(liegt, gid + " Arbeiter " + i + " arbeitet ohne Schiff bei t=" + t.toFixed(1)); }
+          if (z.traegt) trug = true;
+          if (vor) wahr(Math.hypot(z.x - vor.x, z.y - vor.y) < 0.3, gid + " Arbeiter " + i + " springt bei t=" + t.toFixed(1));
+          vor = z;
+        }
+        wahr(arbeitete && trug, gid + " Arbeiter " + i + " lädt nie");
+      });
+    }
+  }
+});
+
+// Meldung 16.12.2026: „Das Schiff fährt zu weit raus, das müsste gleich nach der Grenze immer mehr verblassen“ –
+// die Karte setzt die Deckkraft, das Kielwasser stellte sie aber hart auf 1 zurück → Schiff blieb weit draußen voll sichtbar.
+test("Handelsschiff hält die vorgegebene Deckkraft (auch in Fahrt mit Kielwasser)", () => {
+  for (const fahrt of [false, true]) {
+    let max = 0;
+    const ctx = new Proxy({ globalAlpha: 0.3 }, {
+      get: (o, k) => (k === "fill" || k === "stroke" || k === "fillRect" || k === "drawImage") ? () => { max = Math.max(max, o.globalAlpha); } : (k in o ? o[k] : () => {}),
+      set: (o, k, v) => { o[k] = v; return true; },
+    });
+    zeichneHandelsschiff(ctx, 0, 0, { kurs: 0.4, var: 1, stil: "frei", t: 2000, fahrt, einfach: false, merk: {} });
+    wahr(max <= 0.3 + 1e-9, (fahrt ? "in Fahrt" : "am Steg") + ": höchste Deckkraft " + max.toFixed(2) + " statt ≤ 0,30");
+    wahr(max > 0, "es wurde gezeichnet");
   }
 });
