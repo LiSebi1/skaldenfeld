@@ -99,9 +99,12 @@ export function hafenAnlage(karte, themen) {
     }
 
     // 2) Steg: Uferkachel + bis zu 3 Wasserkacheln in einer Richtung; daneben mindestens ein Liegeplatz
+    // Gibt es einen Kai-Bauplatz (gebietskarte.js 5b), beginnt der Steg direkt daneben – dort steht der Handelsposten
+    const kai = (g.bauplaetze || []).find((p) => p.kai);
+    const wurzelOk = (x, y) => kai ? land(x, y) && Math.abs(x - kai.x) + Math.abs(y - kai.y) === 1 : standOk(x, y);
     let best = null;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      if (!standOk(x, y)) continue;
+      if (!wurzelOk(x, y)) continue;
       for (const d of N4) {
         const pier = [];
         for (let k = 1; k <= STEG_MAX && imC(x + d[0] * k, y + d[1] * k); k++) pier.push({ x: x + d[0] * k, y: y + d[1] * k });
@@ -161,12 +164,23 @@ export function hafenAnlage(karte, themen) {
       if (staende.length >= 2) break;
       if (!staende.some((s) => s.x === c.x && s.y === c.y)) staende.push({ x: c.x, y: c.y, variante: staende.length });
     }
-    const kran = { x: wx, y: wy, dx: d[0], dy: d[1] };
+    // Kran an der Stegwurzel – gibt es einen Kai daneben (dort steht der Handelsposten), auf das nächste freie Uferfeld
+    let kx = wx, ky = wy;
+    if (kai) {
+      const frei = [];
+      for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
+        const x = wx + i, y = wy + j;
+        if ((i || j) && land(x, y) && !bauNah(x, y, 1) && !pierSet.has(x + "," + y) && !staende.some((st) => st.x === x && st.y === y)) frei.push({ x, y, w: Math.hypot(i, j) - (N4.some(([dx, dy]) => istW(x + dx, y + dy)) ? 1 : 0) });
+      }
+      frei.sort((a, b) => a.w - b.w || a.y - b.y || a.x - b.x);
+      if (frei.length) { kx = frei[0].x; ky = frei[0].y; }
+    }
+    const kran = { x: kx, y: ky, dx: d[0], dy: d[1] };
     const kram = [];
     const ort = (x, y, art, ox, oy) => kram.push({ x: x + ox, y: y + oy, art });
     staende.forEach((s, i) => { ort(s.x, s.y, i ? "fass" : "kiste", 0.78, 0.18); ort(s.x, s.y, i ? "sack" : "fass", 0.2, 0.82); });
-    ort(wx, wy, "kiste", 0.25 + (d[0] > 0 ? 0 : 0.35), 0.25 + (d[1] > 0 ? 0 : 0.35));
-    ort(wx, wy, "fass", 0.8 - (d[0] > 0 ? 0.4 : 0), 0.8 - (d[1] > 0 ? 0.4 : 0));
+    ort(kx, ky, "kiste", 0.25 + (d[0] > 0 ? 0 : 0.35), 0.25 + (d[1] > 0 ? 0 : 0.35));
+    ort(kx, ky, "fass", 0.8 - (d[0] > 0 ? 0.4 : 0), 0.8 - (d[1] > 0 ? 0.4 : 0));
 
     // 4) Schiffe: Liegeplätze, Wege (Dijkstra auf dem Wasserkörper, Steg gesperrt), Wendepunkte
     const lieg = best.liegen.map((l) => {
@@ -218,17 +232,26 @@ export function hafenAnlage(karte, themen) {
       if (ziele.length >= SCHIFFE) break;
     }
     const schiffe = [];
-    ziele.forEach((z, nr) => {
-      const li = nr % lieg.length, L = lieg[li], { dist, vor } = lauf[li];
+    // Liegeplatz je Schiff: der Reihe nach, aber nur mit einer Ausfahrt von mindestens AUSFAHRT_MIN Feldern (am Kai liegt
+    // ein Liegeplatz oft in einer engen Bucht – dort fuhr ein Schiff nur 1 Feld weit und „legte nie ab“)
+    const AUSFAHRT_MIN = 3;
+    const routeVon = (li, z) => {
+      const L = lieg[li], { dist, vor } = lauf[li];
       let k = z.y * W + z.x;
-      if (!dist.has(k)) return;
+      if (!dist.has(k)) return null;
       const kett = [];
       for (; k !== undefined; k = vor.get(k)) kett.push([(k % W) + 0.5, ((k / W) | 0) + 0.5]);
       kett.reverse();
-      const roh = [[L.px, L.py], ...kett];
-      const route = ziehen(roh).map(([x, y]) => ({ x, y }));
-      if (route.length < 2) return;
-      schiffe.push({ nr: schiffe.length, liegeplatz: li, route, laenge: laenge(route.map((p) => [p.x, p.y])) });
+      const route = ziehen([[L.px, L.py], ...kett]).map(([x, y]) => ({ x, y }));
+      return route.length < 2 ? null : { route, laenge: laenge(route.map((p) => [p.x, p.y])) };
+    };
+    ziele.forEach((z, nr) => {
+      for (let v = 0; v < lieg.length; v++) {
+        const li = (nr + v) % lieg.length, r = routeVon(li, z);
+        if (!r || r.laenge < AUSFAHRT_MIN) continue;
+        schiffe.push({ nr: schiffe.length, liegeplatz: li, route: r.route, laenge: r.laenge });
+        return;
+      }
     });
     if (!schiffe.length) return null;
     const lmax = Math.max(...schiffe.map((s) => s.laenge));

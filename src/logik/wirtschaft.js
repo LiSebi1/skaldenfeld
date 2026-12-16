@@ -121,8 +121,13 @@ export function handelsPreise(z, D, typ = "handelsposten", hafen = null) {
   }
   return out;
 }
-// Hafen-Bonus eines Gebiets (null = keiner); karte darf fehlen (dann ohne Bonus)
-export function hafenBonus(karte, gid) { return (karte && gebietNachId(karte, gid)?.bonus?.handel) || null; }
+// Hafen-Bonus (null = keiner): nur für den Handelsposten auf dem Kai-Bauplatz eines Hafen-Gebiets (Wunsch 16.12.2026);
+// karte darf fehlen (dann ohne Bonus)
+export function hafenBonus(karte, gid, nr) {
+  const g = karte && gebietNachId(karte, gid);
+  return (g?.bonus?.handel && g.bauplaetze[nr]?.kai && g.bonus.handel) || null;
+}
+export const istKai = (karte, gid, nr) => !!(karte && gebietNachId(karte, gid)?.bauplaetze[nr]?.kai);
 export function handelsWaren(z, D, g) { return g ? (stufeDef(D, g.typ, g.stufe)?.handelt || []) : []; }
 function postenBereit(z, D, g, d, was) {
   if (!g || !d) return { ok: false, grund: "Kein Handelsposten" };
@@ -134,7 +139,7 @@ function postenBereit(z, D, g, d, was) {
 export function kannHandeln(z, D, gid, nr, ware, art, namen, karte = null) {
   const g = z.bebaut[gid]?.[nr], d = g && gebaeudeDef(D, g.typ);
   if (!d?.handel) return { ok: false, grund: "Kein Handelsposten" };
-  const p = handelsPreise(z, D, g.typ, hafenBonus(karte, gid))[ware];
+  const p = handelsPreise(z, D, g.typ, hafenBonus(karte, gid, nr))[ware];
   if (!p || !p.menge) return { ok: false, grund: "Wird hier nicht gehandelt" };
   const kosten = art === "verkauf" ? { [ware]: p.menge } : { silber: p.kauf };
   const erhalt = art === "verkauf" ? { silber: p.verkauf } : { [ware]: p.menge };
@@ -256,6 +261,7 @@ export function kannBauen(karte, z, D, gid, nr, typ, namen) {
   if (maxStufe(z, D, typ) < 1) return { ok: false, grund: "Noch nicht freigeschaltet", gesperrt: true };
   // einmal: gibt es schon (Schmiede, Handelsposten); ort: passt nicht an diesen Platz/in dieses Gebiet (kein Wasser,
   // kein Erz/Stein, falsches Gelände) – beides erscheint im Bau-Menü gar nicht (bauMenueOptionen)
+  if (g.bauplaetze[nr].kai && typ !== "handelsposten") return { ok: false, ort: true, kai: true, grund: "Der Kai ist dem Handelsposten vorbehalten" };
   if (d.einzigartig && alleGebaeude(z).some((b) => b.g.typ === typ)) return { ok: false, einmal: true, grund: "Gibt es nur einmal" };
   if (d.themen && !d.themen.includes(g.thema)) return { ok: false, ort: true, grund: "Nur in: " + d.themen.map((t) => namen?.themen?.[t]?.name || t).join(", ") };
   if (d.rohstoff && !rohstoffQuelle(z, d, gid)) return { ok: false, ort: true, grund: "Kein " + d.rohstoff.map((id) => namen?.ressourcen?.[id]?.name || id).join("/") + " in diesem Gebiet" };

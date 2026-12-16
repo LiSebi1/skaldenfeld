@@ -1,8 +1,9 @@
 // Heerfahrt 2: Handelsposten (Waren ↔ Silber) und Söldner (für Silber, ohne Siedler, begrenzt je Mission)
 import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
-import { erzeugeKarte } from "../src/logik/gebietskarte.js";
-import { neueWirtschaft, kannHandeln, handeln, soeldnerStand, freieSiedler, bevoelkerung, lagerKapazitaet, maxStufe } from "../src/logik/wirtschaft.js";
+import { erzeugeKarte, BODEN } from "../src/logik/gebietskarte.js";
+import { kiAnlegen } from "../src/logik/ki.js";
+import { kannBauen, neueWirtschaft, kannHandeln, handeln, soeldnerStand, freieSiedler, bevoelkerung, lagerKapazitaet, maxStufe } from "../src/logik/wirtschaft.js";
 import { armeeAnlegen, kannAnheuern, anheuern, kannZurueckbilden, lebend } from "../src/logik/armee.js";
 import { alleMissionen, freigeschaltetFuer } from "../src/logik/mission.js";
 
@@ -104,8 +105,13 @@ test("Hafen: Handelsposten im Hafen verkauft 50 % teurer und kauft 25 % billiger
   const MN = lies("../src/daten/karten/nebelfjord.json"), KN = erzeugeKarte(MN, T);
   const z = neueWirtschaft(KN, MN, D);
   z.siedler = 6; Object.assign(z.lager, { holz: 50, stein: 20, silber: 40 });
-  const nr = 0;
+  // Bonus nur auf dem Kai (Wunsch 16.12.2026); derselbe Posten auf einem anderen Platz bekommt Grundpreise
+  const nr = KN.gebiete[KN.index.get("hafenmarkt")].bauplaetze.findIndex((p) => p.kai);
+  wahr(nr >= 0, "Hafenmarkt hat einen Kai");
   z.besitz.hafenmarkt = "spieler";
+  z.bebaut.hafenmarkt[0] = { typ: "handelsposten", stufe: 1, arbeiter: 1, bezahlt: {}, bau: null };
+  gleich(kannHandeln(z, D, "hafenmarkt", 0, "holz", "verkauf", T, KN).erhalt.silber, 3, "Platz 1 (kein Kai): kein Bonus");
+  z.bebaut.hafenmarkt[0] = null;
   z.bebaut.hafenmarkt[nr] = { typ: "handelsposten", stufe: 1, arbeiter: 1, bezahlt: {}, bau: null };
   const v = kannHandeln(z, D, "hafenmarkt", nr, "holz", "verkauf", T, KN), k = kannHandeln(z, D, "hafenmarkt", nr, "stein", "kauf", T, KN);
   gleich([v.erhalt.silber, k.kosten.silber], [5, 6], "Hafen: 3 → 5 Silber (4,5 gerundet), 8 → 6 Silber");
@@ -120,5 +126,24 @@ test("Hafen: Handelsposten im Hafen verkauft 50 % teurer und kauft 25 % billiger
     const g = lies("../src/daten/karten/" + datei + ".json").gebiete.find((x) => x.id === gid);
     gleich(g.bonus.handel, { verkauf: 1.5, kauf: 0.75 }, gid);
     wahr(/50 %/.test(g.bonus.text) && /25 %/.test(g.bonus.text), gid + ": Text nennt den Bonus");
+  }
+});
+
+test("Kai: jeder Hafen hat genau einen Kai am offenen Wasser, nur für den Handelsposten; alte Spielstände bekommen den Platz dazu", () => {
+  for (const [datei, gid] of [["nebelfjord", "hafenmarkt"], ["eiskueste", "silberhafen"]]) {
+    const Mk = lies("../src/daten/karten/" + datei + ".json"), Kk = erzeugeKarte(Mk, T), g = Kk.gebiete[Kk.index.get(gid)];
+    const kais = g.bauplaetze.filter((p) => p.kai);
+    gleich(kais.length, 1, gid + ": ein Kai");
+    const k = kais[0], W = Kk.breite, wasser = (x, y) => Kk.boden[y * W + x] === BODEN.indexOf("wasser");
+    wahr([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => wasser(k.x + dx, k.y + dy)), gid + ": Kai liegt am Wasser");
+    gleich(Kk.gebiete.filter((x) => !x.bonus?.hafen).flatMap((x) => x.bauplaetze.filter((p) => p.kai)).length, 0, datei + ": Kais nur in Häfen");
+    const z = neueWirtschaft(Kk, Mk, D); z.besitz[gid] = "spieler"; Object.assign(z.lager, { holz: 500, stein: 500, nahrung: 500 }); z.siedler = 10;
+    const kb = (typ) => kannBauen(Kk, z, D, gid, k.nr, typ, T);
+    wahr(kb("haus").kai && kb("haus").ort, "kein Wohnhaus auf dem Kai");
+    wahr(!kb("handelsposten").kai, "Handelsposten darf auf den Kai: " + kb("handelsposten").grund);
+    // alter Spielstand (vor v0.7.80): nur 3 Plätze → beim Laden kommt der Kai dazu
+    z.bebaut[gid].length = g.bauplaetze.length - 1;
+    armeeAnlegen(Kk, z, E, T); kiAnlegen(Kk, z, D, E, T, Mk); kiAnlegen(Kk, z, D, E, T, Mk);
+    gleich(z.bebaut[gid].length, g.bauplaetze.length, gid + ": Platz ergänzt");
   }
 });

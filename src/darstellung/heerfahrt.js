@@ -615,8 +615,9 @@ async function start() {
           el("button", { class: "knopf", type: "button", disabled: !o.ok, onclick: () => baueHier(g, p, o.typ) }, "Bauen"),
           o.ok ? null : dyn("span", { class: "warn kl" }, o.grund)));
     });
-    return [kopf("🧱", "Bauplatz Nr. " + (p.nr + 1), "in " + g.name),
-      el("div", { class: "inhalt" }, zurueck(g), abschnitt("Was soll hier entstehen?"), ...karten,
+    const kai = p.kai ? el("div", { class: "kl hafen-bonus" }, "⚓ Kai am Wasser – nur für den Handelsposten. Nur hier gilt der Hafen-Bonus (50 % mehr Silber beim Verkauf, 25 % billiger beim Kauf).") : null;
+    return [kopf(p.kai ? "⚓" : "🧱", p.kai ? "Kai (Bauplatz " + (p.nr + 1) + ")" : "Bauplatz Nr. " + (p.nr + 1), "in " + g.name),
+      el("div", { class: "inhalt" }, zurueck(g), kai, abschnitt("Was soll hier entstehen?"), ...karten,
         karten.length ? null : el("div", { class: "dim kl" }, "Hier passt gerade nichts – alles Einmalige steht schon, und für den Rest fehlt im Gebiet das Nötige."))];
   }
 
@@ -701,7 +702,7 @@ async function start() {
   }
   // ----- Handelsposten (Heerfahrt 2): Waren ↔ Silber, Söldner für Silber -----
   function handelsAbschnitte(g, p, gb) {
-    const hafen = W.hafenBonus(karte, g.id);
+    const hafen = W.hafenBonus(karte, g.id, p.nr);
     const out = [], d = typDef(gb.typ), preise = W.handelsPreise(zustand, D, gb.typ, hafen), waren = W.handelsWaren(zustand, D, gb), si = res("silber");
     const max = W.maxStufe(zustand, D, gb.typ), abStufe = (feld, wert) => d.stufen.findIndex((s) => (s[feld] || []).includes(wert)) + 1;
     const knopfH = (id, art, text) => {

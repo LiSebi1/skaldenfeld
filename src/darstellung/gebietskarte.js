@@ -471,7 +471,7 @@ export class GebietskarteAnsicht {
     }
     const be = this.besitzDe[k], pr = this.praegung?.[k];
     const mischen = (t, a) => { r += (t[0] - r) * a; g += (t[1] - g) * a; bl += (t[2] - bl) * a; };
-    if (pr === "frost") { if (bn === "wasser") mischen([196, 222, 236], 0.62); else mischen([236, 242, 247], bn === "fels" ? 0.3 : 0.8); }   // Fels bleibt als Stein erkennbar   // verschneit / vereist
+    if (pr === "frost") { if (bn === "wasser") mischen([196, 222, 236], 0.62); else mischen([236, 242, 247], bn === "fels" ? 0.5 : 0.8); }   // Fels bleibt als Stein erkennbar   // verschneit / vereist
     else if (pr === "raben") { if (bn === "wasser") mischen([92, 52, 50], 0.3); else mischen([128, 56, 42], 0.45); }   // verbranntes, rotes Land
     if (be === "spieler") mischen([230, 188, 82], 0.2);
     else if (be === "gesperrt") mischen([30, 20, 42], 0.5);
@@ -902,7 +902,7 @@ export class GebietskarteAnsicht {
     if (nae > 0.03) {
       ctx.save(); ctx.globalAlpha = nae;
       // Lager der Frostwesen stehen ohne Bauplatz-Fundament – ihr eigener Schnee-/Geröllfleck deckt die Fläche ab
-      for (const e of sichtbar) if (e.geb?.clan !== "frost") this._bauplatz(ctx, e.cx, e.cy, !e.geb);
+      for (const e of sichtbar) if (e.geb?.clan !== "frost") this._bauplatz(ctx, e.cx, e.cy, !e.geb, e.p.kai);
       ctx.restore();
     }
     this._hatBau = false; this._hatAnim = false;
@@ -1494,7 +1494,7 @@ export class GebietskarteAnsicht {
 
   _raute(ctx, cx, cy, f) { ctx.beginPath(); ctx.moveTo(cx, cy - HH * f); ctx.lineTo(cx + HW * f, cy); ctx.lineTo(cx, cy + HH * f); ctx.lineTo(cx - HW * f, cy); ctx.closePath(); }
 
-  _bauplatz(ctx, cx, cy, frei) {
+  _bauplatz(ctx, cx, cy, frei, kai = false) {
     const raute = (f) => this._raute(ctx, cx, cy, f);
     raute(0.84); ctx.fillStyle = "rgba(95,88,78,0.82)"; ctx.fill();
     ctx.strokeStyle = "rgba(20,16,12,0.9)"; ctx.lineWidth = 1.4; ctx.stroke();
@@ -1505,6 +1505,13 @@ export class GebietskarteAnsicht {
     if (frei) {
       ctx.save(); ctx.setLineDash([3, 2.5]); raute(0.97);
       ctx.strokeStyle = "rgba(230,188,82,0.95)"; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+    }
+    // Kai (Hafen-Gebiet, nur Handelsposten): kleiner Anker auf dem freien Platz
+    if (kai && frei) {
+      ctx.save(); ctx.translate(cx, cy); ctx.strokeStyle = "rgba(40,30,20,0.9)"; ctx.lineWidth = 3.2; ctx.lineCap = "round";
+      const anker = () => { ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(0, 5); ctx.moveTo(-3.5, -3); ctx.lineTo(3.5, -3);
+        ctx.moveTo(-6, 1); ctx.quadraticCurveTo(-5, 6, 0, 6); ctx.quadraticCurveTo(5, 6, 6, 1); ctx.stroke(); ctx.beginPath(); ctx.arc(0, -7.5, 1.8, 0, 7); ctx.stroke(); };
+      anker(); ctx.strokeStyle = "#e6bc52"; ctx.lineWidth = 1.6; anker(); ctx.restore();
     }
   }
 

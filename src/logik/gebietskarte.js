@@ -248,6 +248,40 @@ export function erzeugeKarte(def, themenDaten) {
     }
   }
 
+  // 5b) Kai (Wunsch 16.12.2026): Hafen-Gebiete (bonus.hafen) bekommen einen zusätzlichen Bauplatz direkt am offenen Wasser –
+  //     nur für den Handelsposten, nur dort gilt der Hafen-Bonus. Der Steg der Händler (hafen.js) liegt gleich daneben.
+  {
+    const WASSER = BODEN.indexOf("wasser"), N4k = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const istW = (x, y) => x >= 0 && y >= 0 && x < W && y < H && boden[I(x, y)] === WASSER;
+    const wk = new Int32Array(W * H).fill(-1), wg = [];
+    for (let i = 0; i < W * H; i++) {
+      if (boden[i] !== WASSER || wk[i] >= 0) continue;
+      const n = wg.length, q = [i]; wk[i] = n; let m = 1;
+      while (q.length) { const j = q.pop(), x = j % W, y = (j - x) / W;
+        for (const [dx, dy] of N4k) { const nx = x + dx, ny = y + dy; if (!istW(nx, ny) || wk[I(nx, ny)] >= 0) continue; wk[I(nx, ny)] = n; q.push(I(nx, ny)); m++; } }
+      wg.push(m);
+    }
+    const offenesW = (x, y) => istW(x, y) && wg[wk[I(x, y)]] >= 40;
+    const landIn = (x, y, k) => x >= 0 && y >= 0 && x < W && y < H && gebietVon[I(x, y)] === k && boden[I(x, y)] !== WASSER;
+    for (const g of gebiete) {
+      if (!def.gebiete[g.index].bonus?.hafen) continue;
+      let best = null;
+      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+        if (!landIn(x, y, g.index) || !N4k.some(([dx, dy]) => offenesW(x + dx, y + dy))) continue;
+        if (g.bauplaetze.some((p) => Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) < 2)) continue;
+        // daneben eine Landkachel, die selbst ans offene Wasser grenzt (dort beginnt der Steg)
+        if (!N4k.some(([dx, dy]) => landIn(x + dx, y + dy, g.index) && N4k.some(([ex, ey]) => offenesW(x + dx + ex, y + dy + ey)))) continue;
+        let offen = 0; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (offenesW(x + i, y + j)) offen++;
+        const wert = offen - Math.hypot(x - g.mitte.x, y - g.mitte.y) * 0.3 + hash2(saat + 77, x, y) * 0.5;
+        if (!best || wert > best.wert) best = { x, y, wert };
+      }
+      if (!best) continue;
+      g.bauplaetze.push({ x: best.x, y: best.y, nr: g.bauplaetze.length, kai: true });
+      if (!bebaubar(boden[I(best.x, best.y)])) boden[I(best.x, best.y)] = BODEN.indexOf(bebaubar(BODEN.indexOf(g.themaDef.boden)) ? g.themaDef.boden : "erde");
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = best.x + dx, ny = best.y + dy; if (nx >= 0 && ny >= 0 && nx < W && ny < H) belegt[I(nx, ny)] = 1; }
+    }
+  }
+
   // 6) Zierobjekte (nur Optik) – nach Boden gefiltert, Bauplätze bleiben frei
   const PASST = {
     baum: ["gras", "wald", "erde", "moor"], tanne: ["gras", "wald", "schnee", "erde", "fels"], busch: ["gras", "erde"],

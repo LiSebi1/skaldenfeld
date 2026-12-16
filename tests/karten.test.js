@@ -52,7 +52,7 @@ for (const K of KARTEN) {
 
   test(K.id + ": alle Bauplätze liegen im eigenen Gebiet auf begehbarem, bebaubaren Boden (volle Anzahl)", () => {
     for (const g of karte.gebiete) {
-      gleich(g.bauplaetze.length, g.bauplatzZahl, g.id + " Bauplatzzahl");
+      gleich(g.bauplaetze.length, g.bauplatzZahl + (g.bonus?.hafen ? 1 : 0), g.id + " Bauplatzzahl (Häfen: + Kai)");
       for (const p of g.bauplaetze) {
         gleich(karte.gebietVon[I(p.x, p.y)], g.index, g.id + " Platz " + p.nr + " im Gebiet");
         wahr(begehbar(karte, p.x, p.y), g.id + " Platz " + p.nr + " nicht begehbar");

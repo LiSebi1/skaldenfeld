@@ -27,7 +27,17 @@ export function zeichneFelsKachel(g, o) {
       const [x, y] = innen(r(1 + i * 4) * 2 - 1, r(2 + i * 4) * 2 - 1), w = (r(3 + i * 4) - 0.5) * 0.7;
       const rx = 4 + r(4 + i * 4) * 3.5, ry = rx * 0.45;
       blob(x + 0.8, y + 1, rx, ry, "rgba(8,12,24,0.13)", w);        // Schatten rechts unten
-      blob(x - 0.6, y - 0.7, rx * 0.85, ry * 0.8, kalt ? "rgba(255,255,255,0.20)" : "rgba(214,226,244,0.10)", w);   // Licht links oben
+      blob(x - 0.6, y - 0.7, rx * 0.85, ry * 0.8, kalt ? "rgba(255,255,255,0.10)" : "rgba(214,226,244,0.10)", w);   // Licht links oben
+    }
+    // Frostland: dicke Schneedecke auf den Schollen (Stein nur an Rändern, Rissen und Schattenseiten)
+    if (kalt) {
+      const m = 2 + Math.floor(r(70) * 2);
+      for (let i = 0; i < m; i++) {
+        const [x, y] = innen(r(71 + i * 3) * 2 - 1, r(72 + i * 3) * 2 - 1), w = (r(73 + i * 3) - 0.5) * 0.8, rx = 6.5 + r(74 + i) * 3.5, ry = rx * 0.48;
+        blob(x + 1, y + 1.3, rx, ry, "rgba(96,124,160,0.45)", w);          // bläulicher Schatten unter der Decke
+        blob(x, y, rx, ry, "rgba(244,249,253,0.93)", w);                    // Schnee
+        blob(x - 1, y - 0.9, rx * 0.6, ry * 0.55, "rgba(255,255,255,0.8)", w);   // Licht links oben
+      }
     }
     // kurze, unregelmäßige Risse (innen, in beliebiger Richtung)
     const nr = r(30) > 0.45 ? 1 + (r(31) > 0.75 ? 1 : 0) : 0;
@@ -38,8 +48,7 @@ export function zeichneFelsKachel(g, o) {
       g.beginPath(); g.moveTo(x, y); g.lineTo(x1, y1); g.lineTo(x2, y2); g.stroke();
     }
     // Schneehäubchen (Frostland) bzw. Glimmfleck (verbrannt)
-    if (kalt && r(50) < 0.55) { const [x, y] = innen(r(51) * 2 - 1, r(52) * 2 - 1); blob(x, y, 2.6 + r(53) * 2.4, 0.9 + r(54), "rgba(255,255,255,0.62)", (r(55) - 0.5) * 0.6); }
-    else if (raben && r(50) > 0.8) { const [x, y] = innen(r(51) * 2 - 1, r(52) * 2 - 1); blob(x, y, 2.4, 0.8, "rgba(255,120,50,0.32)"); }
+    if (raben && r(50) > 0.8) { const [x, y] = innen(r(51) * 2 - 1, r(52) * 2 - 1); blob(x, y, 2.4, 0.8, "rgba(255,120,50,0.32)"); }
   }
 
   // 2) Abgrenzung zu begehbarem Boden: unterbrochener, ungleich tiefer Saum
@@ -60,8 +69,8 @@ export function zeichneFelsKachel(g, o) {
     }
     g.closePath(); g.fill();
   };
-  if (offen.so) saum(R, B, "rgba(14,18,30,0.34)", 4.2, 60);
-  if (offen.sw) saum(L, B, "rgba(14,18,30,0.24)", 3.4, 80);
+  if (offen.so) saum(R, B, kalt ? "rgba(40,60,92,0.38)" : "rgba(14,18,30,0.34)", 4.2, 60);
+  if (offen.sw) saum(L, B, kalt ? "rgba(40,60,92,0.28)" : "rgba(14,18,30,0.24)", 3.4, 80);
   // Lichtkanten NW/NO: nur kurze, unterbrochene Striche
   g.strokeStyle = "rgba(255,255,255,0.26)"; g.lineWidth = 1; g.lineCap = "round";
   const licht = (a, b, k) => { for (let i = 0; i < 3; i++) if (r(k + i) > 0.35) { const t0 = i / 3 + r(k + 5) * 0.1, p = lerp(a, b, t0), q = lerp(a, b, t0 + 0.2 + r(k + 8) * 0.1); g.beginPath(); g.moveTo(p[0], p[1] + 0.9); g.lineTo(q[0], q[1] + 0.9); g.stroke(); } };

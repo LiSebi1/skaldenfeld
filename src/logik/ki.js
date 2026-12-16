@@ -71,6 +71,8 @@ export function kiAnlegen(karte, z, D, E, themen, mission) {
   const cfg = { raben: { ...KI_STANDARD.raben, ...(mission?.ki?.raben || {}) }, frost: { ...KI_STANDARD.frost, ...(mission?.ki?.frost || {}) } };
   if (z.ki) {   // geladener Spielstand: immer die aktuellen Spielwerte (Balance-Änderungen wirken auch in laufenden Spielen)
     z.ki.raben.cfg = cfg.raben; z.ki.frost.cfg = cfg.frost; z.ki.uebernahmen ||= [];
+    // neue Bauplätze (z. B. der Kai in Hafen-Gebieten, v0.7.80): ältere Spielstände bekommen leere Einträge dazu
+    for (const g of karte.gebiete) for (const liste of [z.bebaut?.[g.id], z.ki.bebaut?.[g.id]]) if (liste) while (liste.length < g.bauplaetze.length) liste.push(null);
     if (!z.ki.lagerBauten) { lagerBautenAnlegen(karte, z); wachenFreistellen(karte, z, themen); }   // ältere Spielstände bekommen die Lager-Bauten nachträglich
     return z.ki;
   }

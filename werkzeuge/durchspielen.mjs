@@ -371,6 +371,7 @@ function platzFuer(typ, o = {}) {
         s = -verschwendet + (g.id === lhGid ? 1 : 0) - gleiche * 0.3;
         if (typ === "wachturm") s += g.nachbarn.some((nb) => z.besitz[nb] === "gegner") ? 3 : 0;
       }
+      if (typ === "handelsposten" && W.istKai(karte, g.id, nr)) s += 100;   // im Hafen auf den Kai (nur dort Hafen-Bonus)
       if (!best || s > best.s) best = { gid: g.id, nr, s };
     });
   }

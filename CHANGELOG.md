@@ -4,6 +4,36 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.80 — 16.12.2026
+Der Handelsposten gehört ans Wasser: Häfen bekommen einen Kai, nur dort gilt der Hafen-Bonus. Fels im Frostland ist verschneit.
+
+### Hinzugefügt
+- **Kai** in Hafen-Gebieten (Hafenmarkt M6, Silberhafen M9): ein zusätzlicher Bauplatz ganz vorne am offenen Wasser, direkt am Steg der Händler.
+  - Auf der Karte mit einem goldenen Anker markiert.
+  - Nur für den Handelsposten. Der Hafen-Bonus (50 % mehr Silber beim Verkauf, 25 % billiger beim Kauf) gilt nur für einen Handelsposten auf dem Kai.
+  - Das Bau-Menü des Kais erklärt das.
+  - Die drei bisherigen Bauplätze bleiben unverändert. Laufende Spielstände bekommen den Kai beim Laden dazu.
+  - Steht dein Handelsposten schon auf einem anderen Platz, gibt es dort keinen Bonus mehr. Du kannst ihn abreißen und auf dem Kai neu bauen (es gibt ihn nur einmal).
+- **Fels im Frostland verschneit:** Fels trägt im Frost eine überwiegend weiße Schneedecke. Stein sieht man nur an Kanten, Rissen und Schattenseiten, damit er vom glatten, begehbaren Schnee unterscheidbar bleibt.
+
+### Bugs
+- Hafen-Anlage:
+  - Kran und Kisten stehen nicht mehr direkt neben dem Kai, wo sie den Handelsposten verdecken würden.
+  - Ein Handelsschiff hatte an einem Liegeplatz in enger Bucht nur 1 Feld Ausfahrt und legte nie ab. Liegeplätze brauchen jetzt mindestens 3 Felder Ausfahrt.
+
+### Getestet
+- Alle 367 Tests grün (`node tests/lauf.js`), davon 1 neu: Jeder Hafen hat genau einen Kai am offenen Wasser, nur für den Handelsposten, und alte Spielstände bekommen den Platz dazu.
+- Angepasste Tests: Bauplatzzahl (Häfen +1), Bau-Menü (Kai nur Handelsposten), Hafen-Preise nur auf dem Kai, Platz 1 ohne Bonus.
+- Browser (Playwright) auf Desktop, iPad und iPhone 13:
+  - Kai mit Anker am Steg; Bau-Menü zeigt nur den Handelsposten mit Hinweis.
+  - Handelsposten auf dem Kai: 10 Holz → 5 Silber.
+  - Keine Seitenfehler.
+- Bot: 27 von 30 Läufen gewonnen (der Bot baut den Handelsposten auf den Kai). M6 und M9 in allen Stilen. Nicht gewonnen, wie zuvor: M2 „schnell“, M4 „schnell“, M5 „vorsichtig“.
+- Nicht geprüft: echtes Safari; die Backzeit der verschneiten Fels-Grafik ist nicht gemessen.
+
+### Danke
+- Danke an Sebastian für die Ideen.
+
 ## 0.7.79 — 16.12.2026
 Pässe durch den Fels, Fels sieht jetzt wie Fels aus, und die Knöpfe im Missionsfenster sind immer sichtbar.
 

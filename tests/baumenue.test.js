@@ -25,6 +25,7 @@ for (const kartenId of ["espenhain_tal", "nebelfjord"]) {
     let geprueft = 0, mineDa = 0, fischerDa = 0;
     for (const g of K.gebiete) g.bauplaetze.forEach((_, nr) => {
       if (z.bebaut[g.id][nr]) return;
+      if (g.bauplaetze[nr].kai) { gleich(typen(K, z, g.id, nr).filter((x) => x !== "handelsposten"), [], g.id + "/" + nr + " Kai: nur Handelsposten"); return; }
       const t = typen(K, z, g.id, nr), res = Object.keys(z.vorrat[g.id] || {});
       const erz = res.some((id) => /erz$/.test(id)), stein = res.includes("stein"), wasser = (eignung(K, g.id, nr, "fischer")?.anzahl || 0) >= D.gebaeude.fischer.umgebung.min;
       gleich(t.includes("mine"), erz, g.id + "/" + nr + " Mine (Erz: " + erz + ")");
