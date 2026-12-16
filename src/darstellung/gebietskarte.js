@@ -1114,7 +1114,7 @@ export class GebietskarteAnsicht {
       case 12: zeichneKran(ctx, it.mx, it.my, it.dx, it.dy, it.stil, t); break;
       case 13: zeichneKram(ctx, it.mx, it.my, it.art, it.stil); break;
       case 14: { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * (it.alpha ?? 1);
-        zeichneHandelsschiff(ctx, it.mx, it.my, { kurs: it.z.kurs, var: it.v, stil: it.stil, t, fahrt: it.z.phase !== "liegt", einfach: it.einfach, merk: it.merk });
+        zeichneHandelsschiff(ctx, it.mx, it.my, { kurs: it.z.kurs, var: it.v, stil: it.stil, t, fahrt: it.z.phase !== "liegt", einfach: it.einfach, eigen: it.eigen, merk: it.merk });
         ctx.globalAlpha = ga; break; }
       case 15: zeichneSiedler(ctx, it.mx, it.my, { pose: it.pose, blick: it.blick, hinten: it.hinten, kleid: it.kleid, traegt: it.traegt, clan: it.clan, t: t + it.id * 173 }); break;
       case 8: {   // Leiche, verblasst in der letzten Sekunde
@@ -1209,7 +1209,7 @@ export class GebietskarteAnsicht {
         const alpha = 1 - Math.max(0, Math.min(1, draussen / 6));   // Verblassen ab dem Kartenrand, nach 6 Kacheln unsichtbar
         bewegt = true;   // läuft weiter, auch wenn das Schiff gerade unsichtbar auf See ist (sonst bliebe das Bild stehen)
         if (alpha <= 0.02) continue;
-        items.push({ y: my + 2, x: mx, a: 14, mx, my, z, v: sh.variante, stil, einfach: zoom < 0.45, merk: mk.get(key), alpha });
+        items.push({ y: my + 2, x: mx, a: 14, mx, my, z, v: sh.variante, stil, einfach: zoom < 0.45, merk: mk.get(key), alpha, eigen: tag === "/kai" });
         bewegt = true;
       }
       // Hafenarbeiter (Wunsch 16.12.2026): Händler-Arbeiter immer, Kai-Arbeiter (zumKai) nur bei fertigem Handelsposten

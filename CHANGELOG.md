@@ -4,6 +4,42 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.89 — 16.12.2026
+Abreißen beginnt sofort, auch wenn kein Siedler frei ist. Dein eigenes Handelsschiff am Kai erkennst du jetzt auf den ersten Blick.
+
+### Hinzugefügt
+- **Eigenes Handelsschiff am Kai (Hafenmarkt):** Sobald dein Handelsposten am Kai steht, legt dort dein eigenes Schiff an:
+  - tiefblaues Segel mit Goldrand, goldenen Streifen und goldenem Ring
+  - langer blau-goldener Wimpel
+  - blau-goldene Rundschilde an der Bordwand
+  - Die Händlerschiffe bleiben, wie sie sind. Auch weit herausgezoomt hat dein Schiff ein blaues Segel.
+
+### Bugs
+- **Abriss ohne freien Siedler ruhte:**
+  - Bisher kam ein Abrissarbeiter nur, wenn gerade ein Siedler frei war. Arbeiteten alle, wartete der Abriss, bis zufällig ein neuer Bürger kam. Ohne Zuwachs wartete er für immer.
+  - Jetzt verlässt der nächste Arbeiter kurz seinen Arbeitsplatz, reißt ab und geht danach dorthin zurück.
+  - Der Hinweis im Gebäudefenster heißt jetzt „Abrissarbeiter ist unterwegs …“.
+  - Das Durchspiel-Werkzeug (Bot) rechnet nach derselben Regel.
+
+### Getestet
+- Alle 377 Tests grün (`node tests/lauf.js`), davon 2 neu:
+  - Abriss, während alle 4 Siedler beim Holzfäller arbeiten und kein Zuwachs möglich ist:
+    - Der Arbeiter kommt sofort.
+    - Das Gebäude ist abgerissen.
+    - Danach sind wieder alle 4 beim Holzfäller.
+    - Gegenprobe mit altem Code: „Abrissarbeiter kam nie“.
+  - Eigenes Schiff mit blauem Segel, Händlerschiffe ohne:
+    - Gilt in normaler und in einfacher Darstellung.
+    - Gegenprobe mit alter Grafik schlägt an.
+- Bestehender Test angepasst: neuer Hinweistext beim Abriss.
+- Sebastians M6-Stand nachgespielt (Steinmetz im Nebelwald abreißen, kein Siedler frei): Der Arbeiter ist nach 0,9 s da, der Abriss dauert 10,3 s statt der vorgesehenen 10 s.
+- Browser (Playwright): eigenes Schiff am Kai und in Fahrt auf iPhone, iPad und Desktop, keine Seitenfehler.
+- Kein Bot-Durchlauf: Der Bot reißt nie ab.
+- Nicht geprüft: echtes Safari.
+
+### Danke
+- Danke an Sebastian für die Hinweise.
+
 ## 0.7.88 — 16.12.2026
 Die Hafenarbeiter stehen nicht mehr herum, wenn kein Schiff am Steg liegt.
 

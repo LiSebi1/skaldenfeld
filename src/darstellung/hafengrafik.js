@@ -241,12 +241,14 @@ export function zeichneKram(ctx, sx, sy, art, stil) {
 }
 
 // ---------- Handelsschiff (Knorr mit einem Rahsegel) ----------
-// o: { kurs (Winkel in Kachelkoordinaten), var, stil, t (ms), fahrt (true = in Fahrt), einfach }
+// o: { kurs (Winkel in Kachelkoordinaten), var, stil, t (ms), fahrt (true = in Fahrt), einfach, eigen }
+// o.eigen: das eigene Schiff des Spielers (Kai-Hafen): tiefblaues Segel mit Goldrand und Goldring, langer Wimpel, Schilde an der Bordwand
 const N_RUMPF = 10;
 const L_RUMPF = 25, B_RUMPF = 5.6;   // Länge und halbe Breite in Pixeln (kleiner als ein Kriegs-Langschiff)
 // o.merk: je Schiff ein dauerhaftes Objekt – Entscheidungen, die an einem Grenzwinkel kippen (was liegt vorn/hinten),
 // wechseln erst mit Abstand zur Grenze (Hysterese). Ohne das flackerten Mast/Segel/Bordwand beim Schaukeln am Steg
 // (gemeldet 16.12.2026, iPad: „die Masten flackern komplett“ – bis zu 591 Wechsel in 2 min).
+const SPIELERBLAU = "#3f6aa0";   // Spielerfarbe (wie die Wimpel)
 const HYST = 0.15;
 function kippe(merk, name, wert) {
   if (!merk) return wert > 0;
@@ -271,7 +273,8 @@ export function zeichneHandelsschiff(ctx, sx, sy, o) {
     C.fillStyle = "rgba(10,25,40,0.22)"; C.beginPath(); for (let i = 0; i < pts.length; i++) { const p = px(...A(pts[i].a, pts[i].w + 1, 0)); if (i) C.lineTo(p[0], p[1]); else C.moveTo(p[0], p[1]); } for (let i = pts.length - 1; i >= 0; i--) { const p = px(...A(pts[i].a, -pts[i].w - 1, 0)); C.lineTo(p[0], p[1]); } C.closePath(); C.fill();
     const rim = []; for (const p of pts) rim.push(A(p.a, p.w, p.z)); for (let i = pts.length - 1; i >= 0; i--) rim.push(A(pts[i].a, -pts[i].w, pts[i].z));
     poly(rim, S.rumpf.l, LIN, 0.7);
-    poly([A(1, 0, 9), A(1, 0, 27), A(1 + 6, 6, 27), A(1 + 6, 6, 9)].map((p, i) => i ? p : p), S.segel[v % S.segel.length][0], LIN, 0.6);
+    poly([A(1, 0, 9), A(1, 0, 27), A(1 + 6, 6, 27), A(1 + 6, 6, 9)].map((p, i) => i ? p : p), o.eigen ? SPIELERBLAU : S.segel[v % S.segel.length][0], LIN, 0.6);
+    if (o.eigen) { const q = px(...A(4, 3, 18)); C.strokeStyle = GOLD; C.lineWidth = 1.4; C.beginPath(); C.arc(q[0], q[1], 2.2, 0, 7); C.stroke(); }
     ctx.restore(); RO = 0; return;
   }
   // Wasser: Schatten, Schaum am Rumpf, Kielwasser
@@ -318,6 +321,12 @@ export function zeichneHandelsschiff(ctx, sx, sy, o) {
   C.strokeStyle = S.rand; C.lineWidth = 1; C.stroke();
   C.beginPath(); for (let i = 0; i < pts.length; i++) { const p = pts[i], pp = px(...A(p.a, -sv * p.w, p.z)); if (i) C.lineTo(pp[0], pp[1]); else C.moveTo(pp[0], pp[1]); }
   C.strokeStyle = "rgba(28,18,10,0.7)"; C.lineWidth = 0.7; C.stroke();
+  if (o.eigen) for (let i = 1; i < pts.length - 1; i += 2) {   // runde Schilde an der Bordwand (blau/gold im Wechsel)
+    const p = pts[i], q = px(...A(p.a, sv * (p.w * 0.97 + 0.1), Math.max(2.2, p.z - 2)));
+    C.fillStyle = (i >> 1) % 2 ? GOLD : SPIELERBLAU; C.strokeStyle = LIN; C.lineWidth = 0.5;
+    C.beginPath(); C.arc(q[0], q[1], 1.9, 0, 7); C.fill(); C.stroke();
+    C.fillStyle = (i >> 1) % 2 ? SPIELERBLAU : GOLD; C.beginPath(); C.arc(q[0], q[1], 0.7, 0, 7); C.fill();
+  }
   // Vor-/Achtersteven
   sl([[...A(hl - 0.2, 0, zs(1)), ...A(hl + 2.4, 0, zs(1) + 4.6)]], S.rand, 1.5);
   sl([[...A(-hl + 0.2, 0, zs(-1)), ...A(-hl - 1.2, 0, zs(-1) + 4)]], S.rand, 1.5);
@@ -347,12 +356,19 @@ export function zeichneHandelsschiff(ctx, sx, sy, o) {
       const pt = (s, z, br) => [mu + yx * sw * s * br + px_ * bauch(s, z), mv + yy * sw * s * br + py_ * bauch(s, z), z + bob];
       let f = i % 2 ? sg[1] : sg[0];
       if (o.stil === "spieler") f = (i === 3 || i === 4) ? (i === 3 ? "#3f6aa0" : GOLD) : sg[0];
+      if (o.eigen) f = (i === 0 || i === NS - 1 || i === 3 || i === 4) ? GOLD : SPIELERBLAU;   // blaues Segel, Goldrand und Goldstreifen mittig
       if (o.stil === "raben") f = (i === 3 || i === 4) ? "#b3261e" : "#1c1a1e";
       if (o.stil === "frost") f = i % 2 ? sg[1] : sg[0];
       poly([pt(s0, zy, 1), pt(s1, zy, 1), pt(s1, zf, 0.93), pt(s0, zf, 0.93)], f, "rgba(28,18,10,0.35)", 0.4);
     }
     // Rah (oben), Saum
     sl([[mu - yx * (sw + 1.4), mv - yy * (sw + 1.4), zy + 0.4 + bob, mu + yx * (sw + 1.4), mv + yy * (sw + 1.4), zy + 0.4 + bob]], o.stil === "raben" ? "#241a16" : "#5e4228", 1.4);
+    if (o.eigen) {   // goldener Ring auf dem Segel
+      const q = px(mu + px_ * 2.2, mv + py_ * 2.2, 19 + bob);
+      C.strokeStyle = LIN; C.lineWidth = 3.2; C.beginPath(); C.arc(q[0], q[1], 2.6, 0, 7); C.stroke();
+      C.strokeStyle = SPIELERBLAU; C.lineWidth = 2; C.beginPath(); C.arc(q[0], q[1], 2.6, 0, 7); C.stroke();
+      C.strokeStyle = GOLD; C.lineWidth = 1.2; C.beginPath(); C.arc(q[0], q[1], 2.6, 0, 7); C.stroke();
+    }
     if (o.stil === "raben") {   // Rabe auf dem Segel
       const q = px(mu + px_ * 1.6, mv + py_ * 1.6, 19 + bob);
       C.fillStyle = "#e8dfc6"; C.beginPath(); C.ellipse(q[0], q[1], 1.9, 1.1, -0.25, 0, 7); C.fill();
@@ -364,9 +380,16 @@ export function zeichneHandelsschiff(ctx, sx, sy, o) {
   // Wimpel am Masttop, weht nach achtern
   {
     const w = Math.sin(t / 260 + v) * 1.1, top = px(mu, mv, zy + 3.6 + bob), back = px(-fx * 7, -fy * 7, 0);
+    if (o.eigen) {   // langer blau-goldener Wimpel mit Schwalbenschwanz
+      const L = 2.1, wl = Math.sin(t / 220 + v) * 1.6, ex = top[0] + back[0] * L, ey = top[1] + back[1] * L + wl;
+      C.strokeStyle = LIN; C.lineWidth = 0.5;
+      C.fillStyle = SPIELERBLAU; C.beginPath(); C.moveTo(top[0], top[1]); C.lineTo(ex, ey - 1.2); C.lineTo(ex - back[0] * 0.25, ey + 0.8); C.lineTo(ex, ey + 2.8); C.lineTo(top[0], top[1] + 3.6); C.closePath(); C.fill(); C.stroke();
+      C.fillStyle = GOLD; C.beginPath(); C.moveTo(top[0], top[1] + 1.1); C.lineTo(top[0] + back[0] * L * 0.6, top[1] + back[1] * L * 0.6 + wl * 0.6 + 0.4); C.lineTo(top[0], top[1] + 2.5); C.closePath(); C.fill();
+    } else {
     C.fillStyle = S.wimpel[0]; C.strokeStyle = "rgba(20,10,10,0.6)"; C.lineWidth = 0.4;
     C.beginPath(); C.moveTo(top[0], top[1]); C.lineTo(top[0] + back[0] * 0.75, top[1] + back[1] * 0.75 + w); C.lineTo(top[0], top[1] + 2.6); C.closePath(); C.fill(); C.stroke();
     C.fillStyle = S.wimpel[1]; C.beginPath(); C.moveTo(top[0], top[1] + 0.5); C.lineTo(top[0] + back[0] * 0.35, top[1] + back[1] * 0.35 + w * 0.5); C.lineTo(top[0], top[1] + 1.8); C.closePath(); C.fill();
+    }
   }
   // Wanten zum Bug und Heck
   sl([[mu, mv, zy + 2, ...A(hl - 0.5, 0, zs(1))], [mu, mv, zy + 2, ...A(-hl + 0.4, 0, zs(-1))]], "rgba(70,50,30,0.55)", 0.5);

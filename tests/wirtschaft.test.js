@@ -236,7 +236,7 @@ test("Abriss ruht ohne Abrissarbeiter (wie der Bau); Wohnhaus im Abriss zählt n
   takt(K, z, D, 10, { bauAktiv: new Set() });
   gleich(z.bebaut.espenwald[1].abriss.rest, rest, "niemand da → ruht");
   const info = gebaeudeInfo(K, z, D, "espenwald", 1, T, { bauAktiv: new Set() });
-  gleich([info.abriss.aktiv, info.abriss.wartet], [false, "Wartet auf Abrissarbeiter …"]);
+  gleich([info.abriss.aktiv, info.abriss.wartet], [false, "Abrissarbeiter ist unterwegs …"]);
   takt(K, z, D, 30, { bauAktiv: new Set(["espenwald/1"]) });
   gleich(z.bebaut.espenwald[1], null, "mit Arbeiter fertig");
 });

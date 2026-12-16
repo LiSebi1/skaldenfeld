@@ -928,7 +928,7 @@ export function gebaeudeInfo(karte, z, D, gid, nr, namen, opts) {
     abriss: g.abriss ? {
       fortschritt: g.abriss.dauer > 0 ? 1 - g.abriss.rest / g.abriss.dauer : 1, restS: Math.max(0, Math.ceil(g.abriss.rest)),
       aktiv: opts?.bauAktiv ? opts.bauAktiv.has(gid + "/" + nr) : true,
-      wartet: opts?.bauAktiv && !opts.bauAktiv.has(gid + "/" + nr) ? (freieSiedler(z) === 0 ? "Keine freien Siedler – der Abriss ruht" : "Wartet auf Abrissarbeiter …") : null,
+      wartet: opts?.bauAktiv && !opts.bauAktiv.has(gid + "/" + nr) ? (z.siedler === 0 ? "Keine Siedler – der Abriss ruht" : "Abrissarbeiter ist unterwegs …") : null,
     } : null,
     bau: g.bau ? {
       ziel: g.bau.ziel, fortschritt: g.bau.dauer > 0 ? 1 - g.bau.rest / g.bau.dauer : 1, restS: Math.max(0, Math.ceil(g.bau.rest)),

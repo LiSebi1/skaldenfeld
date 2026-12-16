@@ -948,6 +948,8 @@ function bauAktivMenge() {
   }
   let frei = W.freieSiedler(z);
   for (const k of liste) if (frei > 0) { aktiv.add(k); frei--; }
+  // Abriss ohne freien Siedler: einer kommt kurz von seinem Arbeitsplatz (wie in bewohner.js)
+  for (const { gid, nr, g } of W.alleGebaeude(z)) if (g.abriss && !aktiv.has(gid + "/" + nr) && z.siedler > 0) aktiv.add(gid + "/" + nr);
   return aktiv;
 }
 function fertigmeldungen() {

@@ -367,7 +367,7 @@ function sync(W, karte, z, D) {
     const rek = !W.clan && b.g.typ === "kriegerhalle" ? (b.g.ausbildung || []).filter((q) => q.rekrut).length : 0;
     if (rek && !b.g.abriss) { soll.set(b.key, { n: rek, art: "rekrut", typ: b.g.typ }); continue; }
     // Abriss: ein Abrissarbeiter (wie Bauen, gleiche Haltung; zählt in W.amBauen → Wirtschaft: Fortschritt)
-    if (b.g.abriss) soll.set(b.key, { n: 1, art: "bauen", typ: b.g.typ });
+    if (b.g.abriss) soll.set(b.key, { n: 1, art: "bauen", typ: b.g.typ, abriss: true });
     else if (b.g.bau) soll.set(b.key, { n: W.clan || b.g.stufe === 0 ? 2 : Math.max(1, b.g.arbeiter || 0), art: "bauen", typ: b.g.typ });   // Raben-Baustellen sind immer Neubauten
     else if (b.g.arbeiter - (b.g.weg || 0) > 0) soll.set(b.key, { n: b.g.arbeiter - (b.g.weg || 0), art: b.g.typ, typ: b.g.typ });
   }
@@ -403,6 +403,19 @@ function sync(W, karte, z, D) {
   for (const [key, s] of soll) if (s.art !== "bauen") zuteilen(key, s, s.n);               // zuerst: Arbeitsplätze laut Wirtschaft
   for (const [key, s] of soll) if (s.art === "bauen") zuteilen(key, s, Math.min(1, s.n));   // dann: je Baustelle EIN Bauarbeiter
   for (const [key, s] of soll) if (s.art === "bauen") zuteilen(key, s, s.n);               // dann erst: weitere Bauarbeiter
+  // Abriss ohne freien Siedler (Meldung 16.12.2026: „sofort abreißen, zumindest eine Person, dann erst weiter zum nächsten“):
+  // der nächste Arbeiter verlässt kurz seinen Arbeitsplatz, reißt ab und geht danach dorthin zurück (zuteilen oben).
+  for (const [key, s] of soll) {
+    if (!s.abriss || (ist.get(key) || 0) > 0 || W.figuren.some((f) => !f.job)) continue;
+    const ort = W._orte.get(key);
+    const f = W.figuren.filter((q) => q.job && q.job.art !== "bauen" && q.job.art !== "rekrut")
+      .sort((a, b) => Math.hypot(a.x - ort.tuer.x, a.y - ort.tuer.y) - Math.hypot(b.x - ort.tuer.x, b.y - ort.tuer.y) || a.id - b.id)[0];
+    if (!f) continue;
+    ist.set(f.job.key, (ist.get(f.job.key) || 1) - 1);
+    freigeben(W, f); f.traegt = null; f.werkzeug = null;
+    f.job = { key, art: s.art, typ: s.typ }; unterbrechen(f);
+    ist.set(key, 1);
+  }
   // Holzfäller-Wälder und Jagdgründe
   for (const b of geb) {
     if (b.g.stufe < 1) continue;

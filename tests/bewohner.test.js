@@ -280,6 +280,28 @@ test("Abrissarbeiter: ein Siedler geht hin, erst dann läuft der Abriss", () => 
   gleich(W.figuren.filter((f) => f.job?.art === "bauen").length, 0, "Abrissarbeiter ist danach wieder frei");
 });
 
+// Meldung 16.12.2026: „Wenn ich Abreißen klicke, soll sofort abgerissen werden, zumindest eine Person, dann erst soll er
+// weiter gehen zum nächsten“ – ohne freien Siedler ruhte der Abriss, bis zufällig ein neuer Bürger kam.
+test("Abriss ohne freien Siedler: ein Arbeiter kommt sofort von seinem Arbeitsplatz und geht danach dorthin zurück", () => {
+  const D2 = JSON.parse(JSON.stringify(D)); D2.regeln.wachstum_s = 1e9;   // kein Zuwachs: kein neuer Bürger rettet den Abriss
+  const z = neueWirtschaft(K, M, D2), W = neueBewohner(K, T, 7);
+  const lauf2 = (s) => { for (let t = 0; t < s - 1e-9; t += 0.1) { takt(K, z, D2, 0.1, { bauAktiv: W.amBauen || new Set() }); bewohnerTakt(W, K, z, D2, 0.1); } };
+  z.lager.holz = 999; z.lager.stein = 999;
+  for (const [nr, typ] of [[1, "holzfaeller"], [4, "holzfaeller"], [2, "haus"]]) baue(K, z, D2, "espenwald", nr, typ, T);
+  lauf2(80);
+  setzeArbeiter(z, D2, "espenwald", 1, 2); setzeArbeiter(z, D2, "espenwald", 4, 2); z.siedler = 4;
+  lauf2(3);
+  gleich(W.figuren.filter((f) => f.job?.art === "holzfaeller").length, 4, "alle vier arbeiten, keiner frei");
+  abreissen(z, D2, "espenwald", 2);
+  let an = null;
+  for (let t = 0; t < 40 && z.bebaut.espenwald[2]; t += 0.1) { lauf2(0.1); if (an == null && W.amBauen.has("espenwald/2")) an = t; }
+  wahr(an != null && an < 12, "Abrissarbeiter kam " + (an == null ? "nie" : "erst nach " + an.toFixed(1) + " s"));
+  gleich(z.bebaut.espenwald[2], null, "abgerissen");
+  gleich(z.siedler, 4, "kein neuer Bürger (Prüfung ohne Zuwachs)");
+  lauf2(2);
+  gleich(W.figuren.filter((f) => f.job?.art === "holzfaeller").length, 4, "danach wieder alle vier beim Holzfäller");
+});
+
 test("Niemand läuft durch Gebäude (Lager, Hütten …) – Wege führen außen herum", () => {
   const { z, W } = start();
   z.lager.holz = 300; z.lager.stein = 100; z.lager.nahrung = 200;

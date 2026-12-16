@@ -277,3 +277,20 @@ test("Hafenarbeiter stehen auch ohne Schiff nie untätig herum (einräumen, schl
     }
   }
 });
+
+test("Eigenes Schiff (eigen: true) hat ein blaues Segel in Spielerfarbe, Händlerschiffe nicht", () => {
+  const fuell = (eigen, einfach, stil) => {
+    const spur = [];
+    const ctx = new Proxy({}, {
+      get: (o, k) => (k in o ? o[k] : () => {}),
+      set: (o, k, v) => { if (k === "fillStyle") spur.push(v); o[k] = v; return true; },
+    });
+    zeichneHandelsschiff(ctx, 0, 0, { kurs: 0.4, var: 0, stil, t: 1000, fahrt: false, einfach, eigen, merk: {} });
+    return spur.filter((f) => f === "#3f6aa0").length;
+  };
+  for (const einfach of [false, true]) {
+    wahr(fuell(true, einfach, "frei") > 0, "eigen: blaues Segel (einfach=" + einfach + ")");
+    gleich(fuell(false, einfach, "frei"), 0, "ohne eigen kein Spielerblau (einfach=" + einfach + ")");
+  }
+  wahr(fuell(true, false, "spieler") >= fuell(false, false, "spieler") + 5, "eigen: mehrere blaue Flächen (Segel, Schilde, Wimpel)");
+});
