@@ -696,3 +696,26 @@ test("Truppenleiste: Ausrüstung je Soldat (Bronze/Eisen aus der Schmiede, je Tr
   z.armee.ausruestung = { jarl: 2, krieger: 1 };   // Jarl Eisen, Axtkrieger Bronze, Bogenschützen nichts
   gleich(truppenUebersicht(z, E).map((e) => e.typ + ":" + e.ausruestung), ["jarl:2", "krieger:1", "bogenschuetze:0"]);
 });
+
+// Meldung 16.12.2026 (M6): „wenn ich Kupferkuppe angreife, kommt ein Gegner von Grauklippe über Nebelwald und Hafenmarkt“ –
+// die Kupferkuppe ist durch Fels geteilt, der Verteidiger lief außen herum durch fremdes Land (auch deins)
+test("Verteidigen auf allen Karten: Wächter verlassen ihr Gebiet auch im Kampf nicht (auch bei geteilten Gebieten)", () => {
+  for (const kid of ["espenhain_tal", "nebelfjord", "eiskueste"]) {
+    const Mk = lies("../src/daten/karten/" + kid + ".json"), Kk = erzeugeKarte(Mk, T);
+    const gv = (u) => { const gi = Kk.gebietVon[Math.floor(u.y) * Kk.breite + Math.floor(u.x)]; return gi >= 0 ? Kk.gebiete[gi].id : null; };
+    const z0 = neueWirtschaft(Kk, Mk, D); armeeAnlegen(Kk, z0, E, T);
+    const heime = [...new Set(z0.armee.einheiten.filter((u) => u.wache).map((u) => u.heim))];
+    const draussen = new Set();
+    for (const heim of heime) {
+      const z = neueWirtschaft(Kk, Mk, D); armeeAnlegen(Kk, z, E, T);
+      const w = z.armee.einheiten.filter((u) => u.heim === heim && u.wache);
+      // Angreifer direkt neben dem ersten Wächter – das ganze Lager wehrt sich
+      for (let i = 0; i < 3; i++) einheitErzeugen(z, E, "krieger", { x: w[0].x + 0.4 * i, y: w[0].y + 0.3 }, { seite: "spieler" });
+      for (let t = 0; t < 300; t++) {
+        armeeTakt(Kk, z, D, E, T, 0.1);
+        for (const u of w) if (u.lp > 0 && gv(u) !== heim) draussen.add(u.typ + "/" + heim + "→" + gv(u));
+      }
+    }
+    gleich([...draussen], [], kid);
+  }
+});

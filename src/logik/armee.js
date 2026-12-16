@@ -498,7 +498,7 @@ function wegDurchFremdesEinzeln(karte, themen, z, ids, ziel) {
 function laufeZu(karte, themen, z, u, ziel, s, tempo, marsch = false) {
   u.pfadAlter += s;
   const regel = grenzRegelGilt(u);
-  if (regel && u.keinWegBis > z.armee.zeit) { u.pose = "stehen"; return false; }   // kein erlaubter Weg: kurz warten, dann neu suchen
+  if ((regel || (u.wache && u.heim && !u.ziel)) && u.keinWegBis > z.armee.zeit) { u.pose = "stehen"; return false; }   // kein erlaubter Weg: kurz warten, dann neu suchen
   // gewählter Weg gilt, bis die Einheit im Zielgebiet ist (dann kämpft sie wie gewohnt)
   if (u.korridor && u.ziel?.gid && gebietIdVon(karte, u) === u.ziel.gid) u.korridor = null;
   if (!u.pfad.length || u.pfadAlter >= NEU_PFAD_S) {
@@ -506,6 +506,17 @@ function laufeZu(karte, themen, z, u, ziel, s, tempo, marsch = false) {
     // Verfolgen unterwegs (Gebietsangriff: jeder Verteidiger ist Ziel): auch auf dem gewählten Weg bleiben – ist der Gegner
     // so nicht erreichbar, erst zum Ankunftspunkt (M6: der Verteidiger im Norden der Kupferkuppe lockte durch die Grauklippe)
     const imKorridor = !regel && !marsch && u.korridor?.length && u.ziel && u.seite === "spieler";
+    // Lagerwächter (ohne Befehl) laufen nur innerhalb ihres Gebiets – auch beim Verteidigen und Zurückkehren. Ist ein Gebiet
+    // durch Fels geteilt, ging der Weg sonst außen herum durch fremdes Land (M6: Frostkriecher der Kupferkuppe über
+    // Grauklippe → Nebelwald → Hafenmarkt, gemeldet 16.12.2026). Nicht erreichbar → stehen bleiben.
+    const heimGi = u.wache && u.heim && u.seite === "gegner" && !u.ziel ? karte.index.get(u.heim) : null;
+    if (heimGi != null && karte.gebietVon[Math.floor(u.y) * karte.breite + Math.floor(u.x)] === heimGi) {
+      const B = karte.breite, p = findePfadGitter(B, karte.hoehe, (x, y) => ok(x, y) && karte.gebietVon[y * B + x] === heimGi, u, ziel, 1500);
+      u.pfad = p || []; u.pfadAlter = 0;
+      if (!p) { u.keinWegBis = z.armee.zeit + 1; u.endpunkt = null; u.pose = "stehen"; return false; }
+      u.keinWegBis = 0; u.endpunkt = { x: ziel.x, y: ziel.y }; u.pose = "gehen";
+      return bewege(u, s, tempo);
+    }
     const p = regel ? regelPfad(karte, z, ok, u, ziel, 1500)
       : imKorridor ? (korridorPfad(karte, z, ok, u, ziel, 1500) || korridorPfad(karte, z, ok, u, u.ziel, 1500) || findePfadGitter(karte.breite, karte.hoehe, ok, u, ziel, 1500))
       : marsch ? marschPfad(karte, z, ok, u, ziel, 1500) : findePfadGitter(karte.breite, karte.hoehe, ok, u, ziel, 1500);

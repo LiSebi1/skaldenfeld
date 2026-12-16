@@ -4,6 +4,28 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.78 — 16.12.2026
+Lagerwächter bleiben auch im Kampf in ihrem Gebiet.
+
+### Hinzugefügt
+- Keine neuen Funktionen.
+
+### Bugs
+- **Mission 6:** Beim Angriff auf die Kupferkuppe lief ein Frostkriecher über Grauklippe, Nebelwald (dein Land) und Hafenmarkt zur Kupferkuppe.
+  - Ursache: Die Kupferkuppe ist durch Fels in Teile getrennt. Greifst du einen Teil an, wehrt sich das ganze Lager. Der Wächter aus dem anderen Teil fand seinen Weg nur außen herum durch fremdes Land.
+  - Die Korrektur aus v0.7.74 galt nur fürs Umherstreifen. Jetzt laufen Lagerwächter auch beim Verteidigen, Verfolgen und Zurückkehren nur innerhalb ihres Gebiets.
+  - Ist der Angreifer so nicht erreichbar, bleibt der Wächter stehen; wer ihm nahe kommt, wird angegriffen.
+  - Wächter, die gerade einen Befehl haben (z. B. ein Feldzug des Rabenclans), sind davon nicht betroffen.
+
+### Getestet
+- Alle 365 Tests grün (`node tests/lauf.js`), davon 1 neu: Auf allen drei Karten greifen für jedes bewachte Gebiet Krieger an, und kein Wächter verlässt sein Gebiet.
+- Gegenprobe mit der alten Datei: Der Test findet genau die Meldung (Frostkriecher der Kupferkuppe → Grauklippe, Nebelwald, Hafenmarkt).
+- Browser (Playwright): M6, Jarl greift die Kupferkuppe über den Hafenmarkt an. 60 s vorgespult, kein Wächter verlässt die Kupferkuppe, keine Seitenfehler.
+- Bot: 27 von 30 Läufen gewonnen (vorher 26). M5 „normal“ gewinnt wieder. Nicht gewonnen: M2 „schnell“, M4 „schnell“, M5 „vorsichtig“ (bekannte Schwächen der Bot-Strategie).
+
+### Danke
+- Danke an Sebastian für die Meldung.
+
 ## 0.7.77 — 16.12.2026
 Häfen mit echtem Bonus und lebendigem Handel, dazu die Wahl, über welches Gebiet deine Truppen ziehen.
 
