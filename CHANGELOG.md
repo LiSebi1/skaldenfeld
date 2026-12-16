@@ -4,6 +4,56 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.77 — 16.12.2026
+Häfen mit echtem Bonus und lebendigem Handel, dazu die Wahl, über welches Gebiet deine Truppen ziehen.
+
+### Hinzugefügt
+- **Hafen-Bonus** (Hafenmarkt in M6, Silberhafen in M9): Ein Handelsposten im Hafen verkauft 50 % teurer und kauft 25 % billiger (gerundet), z. B. 10 Holz → 5 statt 3 Silber.
+  - Bisher stand dort nur ein Text ohne Wirkung.
+  - Im Handelsposten zeigt eine Zeile „⚓ Hafen-Bonus“, die Preise sind gleich mit Bonus angegeben.
+- **Leben im Hafen:** fremde Händler mit Steg, zwei Marktständen, Lastkran, Kisten und Fässern. Dazu drei Handelsschiffe (Knorr), die zwischen Steg und offener See hin- und herfahren und am Steg anlegen.
+  - Rein Zierde: Sie belegen keine Bauplätze und sind nicht anklickbar.
+  - Immer sichtbar, in der Bauweise des Besitzers:
+    - frei: gestreifte Dächer und bunte Segel
+    - deins: Schindeldach, blau-gold
+    - Rabenclan: dunkles Holz, schwarz-rot mit Raben
+  - Ist der Hafen Frostland, liegen Schnee und Reif auf allem, und es fahren keine Schiffe.
+- **Wegwahl:** Führen mehrere Wege durch fremdes Land, fragt der Dialog „Über welches Gebiet sollen deine Truppen ziehen?“ und zeigt je Weg einen Knopf mit Besitz und Verteidigern. Beispiel M6, Nebelwald → Kupferkuppe: „Über Hafenmarkt (frei)“ oder „Über Grauklippe (3 Verteidiger)“.
+  - Die Truppen bleiben bis zur Ankunft im Zielgebiet auf dem gewählten Weg, auch wenn sie unterwegs Verteidiger verfolgen. Danach kämpfen sie wie gewohnt.
+  - Gibt es nur einen Weg, bleibt der Dialog wie bisher.
+
+### Bugs
+- Der Dialog „Kein Weg über dein Land“ nannte das Ziel selbst als Durchgangsgebiet („führt durch: Hafenmarkt, Kupferkuppe“).
+  - Ursache: Die Mitte der Kupferkuppe liegt an Fels, und die Suche nach einem freien Zielfeld rutschte ins Nachbargebiet.
+  - Zielfelder eines Gebietsangriffs liegen jetzt immer im Zielgebiet, auch beim Aufstellen der Truppen.
+- Ein Gebiet, das durch Fels geteilt ist (Kupferkuppe: Süden über den Hafenmarkt, Norden über die Grauklippe), wird jetzt auf beiden Wegen erkannt.
+
+### Getestet
+- Alle 364 Tests grün (`node tests/lauf.js`), davon 11 neu:
+  - Hafen-Preise mit Bonus und ohne Karte bzw. außerhalb eines Hafens unverändert.
+  - 9 Tests zur Hafen-Anlage, u. a.:
+    - Steg beginnt am Ufer und liegt sonst auf Wasser.
+    - Stände und Kran stehen auf Land und nicht an Bauplätzen.
+    - Schiffe immer auf dem Wasser, ohne Sprünge.
+    - Die Anlage ist bei jedem Aufbau gleich.
+  - Wegwahl M6: zwei Wege (Hafenmarkt frei, Grauklippe 3 Verteidiger). Die Truppen bleiben bis zur Ankunft auf dem gewählten Weg, ein neuer Befehl löscht den Weg.
+- Gegenproben:
+  - Hafen-Preise mit der alten Datei: 3/8 statt 5/6 Silber.
+  - Ohne Korridor lief der Jarl bei der Verfolgung durch die Grauklippe.
+- Browser (Playwright) auf Desktop, iPad und iPhone 13:
+  - M6 Armee-Befehl auf die Kupferkuppe zeigt beide Weg-Knöpfe. Die Wahl landet als Weg beim Jarl.
+  - Hafenmarkt und Silberhafen in allen Besitzer-Stilen; die Schiffe bewegen sich.
+  - Bonus-Text im Gebiet sichtbar; Handelsposten im Hafen zeigt 5 statt 3 Silber.
+  - Keine Seitenfehler.
+- Bot: 26 von 30 Läufen gewonnen.
+  - M6 und M9 mit Hafen-Bonus in allen Stilen gewonnen.
+  - Nicht gewonnen: M2 „schnell“, M4 „schnell“, M5 „normal“, M5 „vorsichtig“.
+  - In M5 findet der Bot keinen freien Bauplatz für die Schmelze, und der Rabenclan erobert den Flammenhang zuerst. Das ist eine bekannte Schwäche der Bot-Strategie, die durch die neue Aufstellung im Zielgebiet anders gewürfelt wird. M5 „schnell“ gewinnt jetzt dafür.
+- Nicht geprüft: echtes Safari auf iPad/iPhone (nur Chromium mit Geräte-Nachbildung).
+
+### Danke
+- Danke an Sebastian für die Ideen und die Meldung.
+
 ## 0.7.76 — 16.12.2026
 Der Erzähler liest jetzt in jeder Mission die Ziele vor, nicht nur in Mission 1.
 

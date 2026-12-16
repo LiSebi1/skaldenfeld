@@ -490,7 +490,7 @@ async function start() {
     // Rohstoffe, die man in dieser Mission nicht gewinnen kann, und Boni dazu werden nicht gezeigt
     const nutzbar = W.nutzbareRohstoffe(zustand, D);
     const rs = Object.entries(g.ressourcen).filter(([id]) => nutzbar.has(id));
-    const bonusRoh = Object.keys(g.bonus || {}).filter((k) => k !== "text" && k !== "ruhm");
+    const bonusRoh = Object.keys(g.bonus || {}).filter((k) => !["text", "ruhm", "handel", "hafen"].includes(k));   // Hafen-Bonus gilt immer
     const bonusZeigen = !!g.bonus?.text && (bonusRoh.length ? bonusRoh.some((k) => nutzbar.has(k))
       : !/erz|stein|eisen|kupfer|zinn|bronze/i.test(g.bonus.text) || Object.keys(g.ressourcen).some((id) => nutzbar.has(id) && /erz|stein/.test(id)));
     teile.push(abschnitt(eigen ? "Vorrat im Gebiet" : "Ressourcen", rs.length
@@ -701,12 +701,13 @@ async function start() {
   }
   // ----- Handelsposten (Heerfahrt 2): Waren ↔ Silber, Söldner für Silber -----
   function handelsAbschnitte(g, p, gb) {
-    const out = [], d = typDef(gb.typ), preise = W.handelsPreise(zustand, D, gb.typ), waren = W.handelsWaren(zustand, D, gb), si = res("silber");
+    const hafen = W.hafenBonus(karte, g.id);
+    const out = [], d = typDef(gb.typ), preise = W.handelsPreise(zustand, D, gb.typ, hafen), waren = W.handelsWaren(zustand, D, gb), si = res("silber");
     const max = W.maxStufe(zustand, D, gb.typ), abStufe = (feld, wert) => d.stufen.findIndex((s) => (s[feld] || []).includes(wert)) + 1;
     const knopfH = (id, art, text) => {
-      const k = W.kannHandeln(zustand, D, g.id, p.nr, id, art, themen);
+      const k = W.kannHandeln(zustand, D, g.id, p.nr, id, art, themen, karte);
       return el("button", { class: "knopf sek hk", type: "button", disabled: !k.ok, title: k.ok ? "" : k.grund, onclick: () => {
-        const r = W.handeln(zustand, D, g.id, p.nr, id, art, themen);
+        const r = W.handeln(zustand, D, g.id, p.nr, id, art, themen, karte);
         if (!r.ok) { toast(r.grund, true); aktualisiere(true); return; }
         const tx = (o) => Object.entries(o).map(([w, n]) => n + " " + res(w).icon + " " + res(w).name).join(" + ");
         toast("⚖️ " + (art === "verkauf" ? "Verkauft: " : "Gekauft: ") + tx(art === "verkauf" ? r.kosten : r.erhalt) + (art === "verkauf" ? " → +" + tx(r.erhalt) : " für " + tx(r.kosten)));
@@ -715,9 +716,10 @@ async function start() {
     };
     const offen = waren.filter((id) => preise[id]?.menge);
     const spaeter = Object.keys(preise).filter((id) => !waren.includes(id) && abStufe("handelt", id) > 0 && abStufe("handelt", id) <= max);
-    const haendler = W.kannHandeln(zustand, D, g.id, p.nr, offen[0], "verkauf", themen);
+    const haendler = W.kannHandeln(zustand, D, g.id, p.nr, offen[0], "verkauf", themen, karte);
     out.push(abschnitt("⚖️ Handel",
       el("div", { class: "dim kl" }, "Ein Tipp tauscht ein Bündel – sofort, zu festen Preisen."),
+      hafen ? el("div", { class: "kl hafen-bonus" }, "⚓ Hafen-Bonus: " + Math.round(((hafen.verkauf ?? 1) - 1) * 100) + " % mehr Silber beim Verkauf, " + Math.round((1 - (hafen.kauf ?? 1)) * 100) + " % billiger beim Kauf") : null,
       haendler.haendler ? el("div", { class: "warn kl" }, "💤 " + haendler.grund) : null,
       ...offen.map((id) => { const pr = preise[id];
         return el("div", { class: "handel" }, erzName(id, "im Lager " + Math.floor(zustand.lager[id] || 0)),
@@ -1478,19 +1480,26 @@ async function start() {
       ziel = { art: "gebiet", gid: g.id }; marker = "angriff"; mx = g.mitte.x + 0.5; my = g.mitte.y + 0.5;
     } else ziel = { art: "gehen", x: t.x, y: t.y };
     const los = (zz, mk, x, y) => { if (A.befehl(karte, zustand, E, themen, ids, zz)) ansicht.befehlsmarker?.(x, y, mk); };
-    // Kein Weg über dein Land? Erst fragen (Wunsch 14.12.2026): durchziehen, zuerst das Gebiet angreifen oder abbrechen
-    const durch = A.wegDurchFremdes(karte, themen, zustand, ids, ziel);
-    if (!durch.length) { los(ziel, marker, mx, my); return; }
+    // Kein Weg über dein Land? Erst fragen (Wunsch 14.12.2026): durchziehen, zuerst das Gebiet angreifen oder abbrechen.
+    // Mehrere Wege (Wunsch 16.12.2026): je Weg ein Knopf „Über …“ – die Truppen bleiben dann auf diesem Weg (Korridor)
+    const wege = A.wegeDurchFremdes(karte, themen, zustand, ids, ziel);
+    if (!wege.length) { los(ziel, marker, mx, my); return; }
     const zielName = (g || karte.gebiete[karte.gebietVon[Math.floor(my) * karte.breite + Math.floor(mx)]])?.name || "zum Ziel";
-    frageDurchzug(durch, zielName, () => los(ziel, marker, mx, my), (v) => {
+    const mitWeg = (w) => {
+      if (!w.ueber) { los(ziel, marker, mx, my); return; }
+      const an = ziel.art === "gebiet" && w.ankunft ? w.ankunft : null;
+      los({ ...ziel, ueber: w.ueber, ...(an ? { ankunft: an } : {}) }, marker, an ? an.x : mx, an ? an.y : my);
+    };
+    frageDurchzug(wege, zielName, mitWeg, (v) => {
       const gv = karte.gebiete.find((x) => x.id === v.gid);
       los({ art: "gebiet", gid: v.gid }, "angriff", gv.mitte.x + 0.5, gv.mitte.y + 0.5);
     });
   }
   // Rückfrage-Fenster: der Weg führt durch fremde Gebiete
-  function frageDurchzug(durch, zielName, durchziehen, angreifen) {
+  function frageDurchzug(wege, zielName, durchziehen, angreifen) {
     document.getElementById("durchzug")?.remove();
-    const kampf = durch.filter((v) => v.verteidiger > 0), zuerst = kampf[0];
+    const durch = wege[0].durch, mehrere = wege.length > 1;
+    const kampf = durch.filter((v) => v.verteidiger > 0), zuerst = wege.every((w) => w.verteidiger > 0) ? kampf[0] : null;
     const zeile = (v) => el("li", {}, el("b", {}, v.name), " – " + (v.raben ? "Rabenclan" : v.besitz === "neutral" ? "neutral" : v.besitz)
       + (v.verteidiger ? ", " + v.verteidiger + " Verteidiger" : ", frei"));
     const zu = () => box.remove();
@@ -1498,11 +1507,19 @@ async function start() {
     const box = el("div", { id: "durchzug", class: "k-overlay", onclick: (e) => { if (e.target === box) zu(); } },
       el("div", { class: "k-fenster durchzug", role: "dialog", "aria-label": "Weg durch fremdes Land" },
         el("h2", {}, "🧭 Kein Weg über dein Land"),
-        el("p", {}, "Der Weg nach " + zielName + " führt durch:"),
-        el("ul", { class: "durchzug-liste" }, ...durch.map(zeile)),
-        el("p", { class: "dim" }, kampf.length ? "Unterwegs wird gekämpft, wo Verteidiger stehen. Sollen deine Truppen durchziehen?" : "Sollen deine Truppen durch fremdes Land ziehen?"),
+        ...(mehrere ? [
+          el("p", {}, "Nach " + zielName + " gibt es " + wege.length + " Wege durch fremdes Land. Über welches Gebiet sollen deine Truppen ziehen?"),
+          el("div", { class: "durchzug-wege" }, ...wege.map((w, i) => el("button", { type: "button", class: "k-knopf durchzug-weg" + (i ? " sek" : ""), onclick: () => { zu(); durchziehen(w); } },
+            el("span", { class: "dw-titel" }, (w.verteidiger ? "⚔️ " : "🚶 ") + "Über " + w.durch.map((v) => v.name).join(" → ")),
+            el("span", { class: "dw-info" }, w.durch.map((v) => v.name + ": " + (v.raben ? "Rabenclan" : v.besitz === "neutral" ? "neutral" : v.besitz) + (v.verteidiger ? ", " + v.verteidiger + " Verteidiger" : ", frei")).join(" · "))))),
+          el("p", { class: "dim" }, "Unterwegs wird gekämpft, wo Verteidiger stehen. Deine Truppen bleiben auf dem gewählten Weg."),
+        ] : [
+          el("p", {}, "Der Weg nach " + zielName + " führt durch:"),
+          el("ul", { class: "durchzug-liste" }, ...durch.map(zeile)),
+          el("p", { class: "dim" }, kampf.length ? "Unterwegs wird gekämpft, wo Verteidiger stehen. Sollen deine Truppen durchziehen?" : "Sollen deine Truppen durch fremdes Land ziehen?"),
+        ]),
         el("div", { class: "k-knoepfe" },
-          knopf(kampf.length ? "⚔️ Durchziehen" : "🚶 Durchziehen", false, durchziehen),
+          mehrere ? null : knopf(kampf.length ? "⚔️ Durchziehen" : "🚶 Durchziehen", false, () => durchziehen(wege[0])),
           zuerst ? knopf("🎯 Zuerst " + zuerst.name + " angreifen", true, () => angreifen(zuerst)) : null,
           knopf("Abbrechen", true, null))));
     document.body.appendChild(symboleErsetzen(box));

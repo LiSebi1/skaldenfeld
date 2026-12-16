@@ -1,0 +1,135 @@
+// Hafen-Gebiete (Heerfahrt 2): Steg, Marktstände, Kran und Handelsschiffe (rein dekorativ, belegen keine Bauplätze)
+import { readFileSync } from "node:fs";
+import { test, gleich, wahr } from "./pruef.js";
+import { erzeugeKarte, BODEN } from "../src/logik/gebietskarte.js";
+import { hafenAnlage, schiffZustand, istHafen, LIEGEZEIT } from "../src/logik/hafen.js";
+
+const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
+const T = lies("../src/daten/gebietsthemen.json");
+const KARTEN = [["nebelfjord", "hafenmarkt"], ["eiskueste", "silberhafen"]];
+const geladen = KARTEN.map(([k, gid]) => { const K = erzeugeKarte(lies("../src/daten/karten/" + k + ".json"), T); return { k, gid, K, A: hafenAnlage(K, T) }; });
+const wasser = (K, x, y) => x >= 0 && y >= 0 && x < K.breite && y < K.hoehe && BODEN[K.boden[y * K.breite + x]] === "wasser";
+const begehbar = (K, x, y) => !wasser(K, x, y) && T.boeden[BODEN[K.boden[y * K.breite + x]]].begehbar !== false;
+const gebietVon = (K, x, y) => K.gebietVon[y * K.breite + x];
+
+console.log("Hafen (Steg, Stände, Kran, Handelsschiffe):");
+
+test("beide Hafen-Gebiete haben eine Anlage mit Steg, 2 Ständen, Kran und 2–3 Schiffen", () => {
+  for (const { gid, A } of geladen) {
+    const a = A[gid];
+    wahr(a, gid + ": keine Anlage");
+    wahr(a.steg.kacheln.length >= 2, gid + ": Steg zu kurz");
+    gleich(a.staende.length, 2, gid + " Stände");
+    wahr(a.kran && Number.isInteger(a.kran.x), gid + " Kran");
+    wahr(a.schiffe.length >= 2 && a.schiffe.length <= 3, gid + ": Schiffszahl " + a.schiffe.length);
+  }
+});
+
+test("nur Gebiete mit bonus.hafen haben eine Anlage", () => {
+  for (const { K, gid, A } of geladen) {
+    gleich(Object.keys(A), [gid]);
+    for (const g of K.gebiete) gleich(istHafen(g), g.id === gid, g.id);
+  }
+  // ohne Hafen-Bonus: keine Anlage
+  const M = lies("../src/daten/karten/espenhain_tal.json");
+  gleich(hafenAnlage(erzeugeKarte(M, T), T), {});
+});
+
+test("Steg beginnt an einer Uferkachel des Gebiets und liegt sonst auf Wasser", () => {
+  for (const { K, gid, A } of geladen) {
+    const g = K.gebiete.find((q) => q.id === gid), s = A[gid].steg, [w, ...rest] = s.kacheln;
+    gleich(gebietVon(K, w.x, w.y), g.index, gid + " Wurzel im Gebiet");
+    wahr(begehbar(K, w.x, w.y), gid + ": Wurzel ist kein Land");
+    wahr(rest.length >= 1 && rest.every((k) => wasser(K, k.x, k.y)), gid + ": Steg nicht auf Wasser");
+    wahr(wasser(K, w.x + s.richtung.dx, w.y + s.richtung.dy), gid + ": Wurzel grenzt nicht ans Wasser");
+    // Kacheln liegen in einer Reihe
+    rest.forEach((k, i) => gleich([k.x, k.y], [w.x + s.richtung.dx * (i + 1), w.y + s.richtung.dy * (i + 1)], gid + " Reihe"));
+  }
+});
+
+test("Stände, Kran und Kleinkram stehen auf begehbarem Land des Gebiets, nie auf/neben einem Bauplatz", () => {
+  for (const { K, gid, A } of geladen) {
+    const g = K.gebiete.find((q) => q.id === gid), a = A[gid];
+    const nahe = (x, y) => g.bauplaetze.some((p) => Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) <= 1);
+    for (const o of [...a.staende, a.kran]) {
+      wahr(begehbar(K, o.x, o.y), gid + ": " + o.x + "," + o.y + " kein Land");
+      gleich(gebietVon(K, o.x, o.y), g.index, gid + " Gebiet");
+      wahr(!nahe(o.x, o.y), gid + ": " + o.x + "," + o.y + " auf/neben Bauplatz");
+    }
+    for (const k of a.kram) {
+      const x = Math.floor(k.x), y = Math.floor(k.y);
+      wahr(begehbar(K, x, y) && gebietVon(K, x, y) === g.index, gid + ": Kleinkram nicht auf Gebietsland");
+      wahr(!g.bauplaetze.some((p) => p.x === x && p.y === y), gid + ": Kleinkram auf Bauplatz");
+    }
+    gleich(new Set(a.staende.map((s) => s.x + "," + s.y)).size, a.staende.length, gid + " Stände verschieden");
+  }
+});
+
+test("alle Routenpunkte liegen auf Wasser und nicht auf dem Steg", () => {
+  for (const { K, gid, A } of geladen) {
+    const a = A[gid], steg = new Set(a.steg.kacheln.slice(1).map((k) => k.x + "," + k.y));
+    for (const s of a.schiffe) {
+      wahr(s.route.length >= 2 && s.laenge > 1, gid + ": Route zu kurz");
+      for (const p of s.route) {
+        const x = Math.floor(p.x), y = Math.floor(p.y);
+        wahr(wasser(K, x, y), gid + ": Routenpunkt " + p.x + "," + p.y + " nicht auf Wasser");
+        wahr(!steg.has(x + "," + y), gid + ": Routenpunkt auf dem Steg");
+      }
+    }
+  }
+});
+
+test("Schiffe sind zu jeder Zeit auf Wasser (nie auf dem Steg) und fahren wirklich", () => {
+  for (const { K, gid, A } of geladen) {
+    const a = A[gid], steg = new Set(a.steg.kacheln.slice(1).map((k) => k.x + "," + k.y));
+    for (const s of a.schiffe) {
+      let weg = 0, vx = null, vy = null;
+      for (let t = 0; t < a.zyklus * 2.2; t += 0.2) {
+        const z = schiffZustand(a, s.nr, t), x = Math.floor(z.x), y = Math.floor(z.y);
+        wahr(wasser(K, x, y), gid + " Schiff " + s.nr + " t=" + t.toFixed(1) + " an Land (" + z.x.toFixed(2) + "," + z.y.toFixed(2) + ")");
+        wahr(!steg.has(x + "," + y), gid + " Schiff " + s.nr + " auf dem Steg bei t=" + t.toFixed(1));
+        wahr(Number.isFinite(z.kurs), "Kurs");
+        if (vx != null) weg += Math.hypot(z.x - vx, z.y - vy);
+        vx = z.x; vy = z.y;
+      }
+      wahr(weg > s.laenge * 2, gid + " Schiff " + s.nr + " bewegt sich kaum");
+    }
+  }
+});
+
+test("Schiffe liegen am Steg (einige Sekunden) und fahren dann wieder ab", () => {
+  for (const { gid, A } of geladen) {
+    const a = A[gid];
+    for (const s of a.schiffe) {
+      const t0 = -s.versatz;   // Zeit, zu der dieses Schiff gerade ankommt/anlegt (Zyklusbeginn)
+      const L = a.liegeplaetze[s.liegeplatz];
+      const z0 = schiffZustand(a, s.nr, t0 + 0.01), z1 = schiffZustand(a, s.nr, t0 + LIEGEZEIT - 0.05), z2 = schiffZustand(a, s.nr, t0 + LIEGEZEIT + a.fahrzeit * 0.5);
+      gleich(z0.phase, "liegt"); gleich(z1.phase, "liegt");
+      wahr(Math.hypot(z0.x - L.px, z0.y - L.py) < 1e-6 && Math.hypot(z1.x - L.px, z1.y - L.py) < 1e-6, "liegt nicht am Liegeplatz");
+      gleich(z2.phase, "hin");
+      wahr(Math.hypot(z2.x - L.px, z2.y - L.py) > 1, "fährt nicht ab");
+      // Liegeplatz grenzt an den Steg
+      wahr(a.steg.kacheln.slice(1).some((k) => Math.abs(k.x - L.x) + Math.abs(k.y - L.y) === 1), "Liegeplatz nicht neben dem Steg");
+    }
+  }
+});
+
+test("Bewegung ist flüssig (keine Sprünge zwischen zwei Bildern) und der Kurs dreht stetig", () => {
+  for (const { gid, A } of geladen) {
+    const a = A[gid];
+    for (const s of a.schiffe) {
+      let p = schiffZustand(a, s.nr, 0);
+      for (let t = 0.05; t < a.zyklus; t += 0.05) {
+        const z = schiffZustand(a, s.nr, t);
+        wahr(Math.hypot(z.x - p.x, z.y - p.y) < 0.12, gid + " Schiff " + s.nr + ": Sprung bei t=" + t.toFixed(2));
+        let dk = Math.abs(z.kurs - p.kurs) % (2 * Math.PI); if (dk > Math.PI) dk = 2 * Math.PI - dk;
+        wahr(dk < 0.45, gid + " Schiff " + s.nr + ": Kurssprung " + dk.toFixed(2) + " bei t=" + t.toFixed(2));
+        p = z;
+      }
+    }
+  }
+});
+
+test("Anlage ist deterministisch (zweimal gleich)", () => {
+  for (const { K, A } of geladen) gleich(hafenAnlage(K, T), A);
+});

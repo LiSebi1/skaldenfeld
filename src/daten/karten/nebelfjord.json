@@ -183,7 +183,12 @@
         "fisch": 300
       },
       "bonus": {
-        "text": "Händler am Hafen – hier lohnt ein Handelsposten"
+        "text": "Hafen: Ein Handelsposten hier verkauft 50 % teurer und kauft 25 % billiger",
+        "handel": {
+          "verkauf": 1.5,
+          "kauf": 0.75
+        },
+        "hafen": true
       },
       "eroberung": {
         "art": "besetzen",

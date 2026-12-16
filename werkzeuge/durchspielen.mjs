@@ -920,7 +920,7 @@ function handelsZug() {
     ["stein", "verkauf", (z.lager.stein || 0) > 150], ["stein", "kauf", (z.lager.silber || 0) >= (soeldnerOffen ? 50 : 20) && (z.lager.stein || 0) < 100]];
   for (const [ware, art, sinnvoll] of versuche) {
     if (!sinnvoll) continue;
-    const r = W.handeln(z, D, posten.gid, posten.nr, ware, art, T);
+    const r = W.handeln(z, D, posten.gid, posten.nr, ware, art, T, karte);
     if (r.ok) { log("handel", `Handel: ${art === "verkauf" ? "verkauft" : "gekauft"} ${ware} (Geschäft ${z.handel.geschaefte})`); return; }
   }
 }

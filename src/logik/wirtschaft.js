@@ -110,11 +110,19 @@ function addiere(a, b, f = 1) { for (const [id, n] of Object.entries(b || {})) a
 // Daten: gebaeude.handelsposten.handel = { ware: { menge, verkauf (Silber für „menge“ Stück), kauf (Silber für „menge“ Stück) } },
 // je Stufe „handelt“ = welche Waren. Eine Mission kann Preise überschreiben (mission.handel → z.handel.preise).
 // Gehandelt wird sofort (ein Tipp = ein Bündel), nur mit Händler (1 Arbeiter) und nicht eingefroren.
-export function handelsPreise(z, D, typ = "handelsposten") {
+// hafen: Preis-Bonus des Gebiets (bonus.handel, z. B. Hafenmarkt { verkauf: 1.5, kauf: 0.75 }) – Wunsch 16.12.2026
+export function handelsPreise(z, D, typ = "handelsposten", hafen = null) {
   const basis = gebaeudeDef(D, typ)?.handel || {}, eigen = z.handel?.preise || {}, out = {};
-  for (const id of new Set([...Object.keys(basis), ...Object.keys(eigen)])) out[id] = { ...(basis[id] || {}), ...(eigen[id] || {}) };
+  for (const id of new Set([...Object.keys(basis), ...Object.keys(eigen)])) {
+    const p = { ...(basis[id] || {}), ...(eigen[id] || {}) };
+    if (hafen && p.verkauf != null) p.verkauf = Math.round(p.verkauf * (hafen.verkauf ?? 1));
+    if (hafen && p.kauf != null) p.kauf = Math.max(1, Math.round(p.kauf * (hafen.kauf ?? 1)));
+    out[id] = p;
+  }
   return out;
 }
+// Hafen-Bonus eines Gebiets (null = keiner); karte darf fehlen (dann ohne Bonus)
+export function hafenBonus(karte, gid) { return (karte && gebietNachId(karte, gid)?.bonus?.handel) || null; }
 export function handelsWaren(z, D, g) { return g ? (stufeDef(D, g.typ, g.stufe)?.handelt || []) : []; }
 function postenBereit(z, D, g, d, was) {
   if (!g || !d) return { ok: false, grund: "Kein Handelsposten" };
@@ -123,10 +131,10 @@ function postenBereit(z, D, g, d, was) {
   if (arbeiterDa(g) < 1) return { ok: false, grund: "Kein Händler da – teile einen Arbeiter zu", haendler: true };
   return null;
 }
-export function kannHandeln(z, D, gid, nr, ware, art, namen) {
+export function kannHandeln(z, D, gid, nr, ware, art, namen, karte = null) {
   const g = z.bebaut[gid]?.[nr], d = g && gebaeudeDef(D, g.typ);
   if (!d?.handel) return { ok: false, grund: "Kein Handelsposten" };
-  const p = handelsPreise(z, D, g.typ)[ware];
+  const p = handelsPreise(z, D, g.typ, hafenBonus(karte, gid))[ware];
   if (!p || !p.menge) return { ok: false, grund: "Wird hier nicht gehandelt" };
   const kosten = art === "verkauf" ? { [ware]: p.menge } : { silber: p.kauf };
   const erhalt = art === "verkauf" ? { silber: p.verkauf } : { [ware]: p.menge };
@@ -139,8 +147,8 @@ export function kannHandeln(z, D, gid, nr, ware, art, namen) {
   for (const [id, n] of Object.entries(erhalt)) if (lagerPlatzFuer(z, D, id) < n - 1e-9) return { ...basis, ok: false, voll: true, grund: "Kein Platz im Lager für " + (namen?.ressourcen?.[id]?.name || id) };
   return { ...basis, ok: true };
 }
-export function handeln(z, D, gid, nr, ware, art, namen) {
-  const p = kannHandeln(z, D, gid, nr, ware, art, namen);
+export function handeln(z, D, gid, nr, ware, art, namen, karte = null) {
+  const p = kannHandeln(z, D, gid, nr, ware, art, namen, karte);
   if (!p.ok) return p;
   bezahle(z, p.kosten); addiere(z.lager, p.erhalt);
   (z.handel ||= { soeldner: 0 }).geschaefte = (z.handel.geschaefte || 0) + 1;   // für Missionsziele („Handle dreimal“)

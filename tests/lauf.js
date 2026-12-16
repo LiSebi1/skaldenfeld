@@ -18,6 +18,7 @@ await import("./frosterobern.test.js");
 await import("./weltkarte.test.js");
 await import("./stahl.test.js");
 await import("./handel.test.js");
+await import("./hafen.test.js");
 await import("./einheiten2.test.js");
 await import("./grossekarte.test.js");
 await import("./baumenue.test.js");

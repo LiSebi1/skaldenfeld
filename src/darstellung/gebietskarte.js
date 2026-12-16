@@ -17,6 +17,8 @@ import { zeichneEinheit, zeichneLebensbalken, einheitHoehe, zeichneAuswahlring, 
 import { istTurm } from "../logik/armee.js";
 import { zeichneErzBrocken } from "./erzgrafik.js";
 import { gebaeudeUnter } from "./treffer.js";
+import { hafenAnlage, schiffZustand } from "../logik/hafen.js";
+import { stilFuer, zeichneStegKachel, zeichneStand, zeichneKran, zeichneKram, zeichneHandelsschiff } from "./hafengrafik.js";
 import { zeichneSiedler, zeichneTier, zeichneFeuer, zeichneBaum, zeichnePfeil, zeichneZzz, zeichneStatusBlase, zeichnePlatzAbzeichen, baumVariante } from "./figurengrafik.js";
 
 const CH = 8;                         // Kacheln je Chunk-Kante
@@ -118,6 +120,8 @@ export class GebietskarteAnsicht {
     this._hatKi = false;               // KI-Anzeige (Halten/Warnung) läuft: Schleife mit ~20 Bildern/s
     this._bauplatzKacheln = null;
     this._tm = 0;
+    this._hafen = null;                // Hafen-Anlagen (hafen.js): Steg, Stände, Kran, Handelsschiffe – nur Dekoration
+    try { const h = hafenAnlage(karte, themen); this._hafen = Object.keys(h).length ? h : null; } catch (_) { this._hafen = null; }
     this._baueGeometrie();
     this._baueChunkListen();
     this._messen();
@@ -904,6 +908,7 @@ export class GebietskarteAnsicht {
     const lebt = this._sammleBewohner(items, wx0, wx1, wy0, wy1, zoom, stufe);
     const arm = this._sammleArmee(items, wx0, wx1, wy0, wy1, zoom, t);
     if (arm.leben) lebt.leben = true;
+    if (this._hafen && this._sammleHafen(items, wx0, wx1, wy0, wy1, zoom, t) && this._laeuft) this._hatAnim = true;   // Handelsschiffe fahren
     items.sort((u, v) => u.y - v.y || u.x - v.x);
     for (const it of items) this._zeichneItem(ctx, it, t, nae);
     if (this._plaketten.length) this._zeichnePlaketten(ctx, zoom);
@@ -1098,6 +1103,11 @@ export class GebietskarteAnsicht {
         break;
       }
       case 7: zeichneFahne(ctx, it.mx, it.my, { seite: it.fs, t }); break;
+      case 10: zeichneStegKachel(ctx, it.mx, it.my, it.ax, it.rolle, it.stil, t); break;
+      case 11: zeichneStand(ctx, it.mx, it.my, it.v, it.stil, t, it.einfach); break;
+      case 12: zeichneKran(ctx, it.mx, it.my, it.dx, it.dy, it.stil, t); break;
+      case 13: zeichneKram(ctx, it.mx, it.my, it.art, it.stil); break;
+      case 14: zeichneHandelsschiff(ctx, it.mx, it.my, { kurs: it.z.kurs, var: it.v, stil: it.stil, t, fahrt: it.z.phase !== "liegt", einfach: it.einfach }); break;
       case 8: {   // Leiche, verblasst in der letzten Sekunde
         const f = it.f, alter = performance.now() - f.t0, al = alter < f.dauer - 1000 ? 1 : Math.max(0, 1 - (alter - (f.dauer - 1000)) / 1000);
         ctx.globalAlpha = al;
@@ -1130,6 +1140,45 @@ export class GebietskarteAnsicht {
         break;
       }
     }
+  }
+
+  // Hafen-Gebiete: Steg, Stände, Kran, Kisten und Handelsschiffe in die Tiefenliste (rein dekorativ, keine Bauplätze).
+  // Der Stil folgt dem Besitzer: frei (neutral), spieler, raben (Rabenclan) oder frost (eingefroren, keine Schiffe).
+  // Liefert true, wenn etwas Bewegtes zu sehen ist.
+  _sammleHafen(items, wx0, wx1, wy0, wy1, zoom, t) {
+    const detail = zoom >= ZOOM_FIGUREN;
+    const innen = (mx, my) => mx > wx0 - 50 && mx < wx1 + 50 && my > wy0 - 70 && my < wy1 + 80;
+    let bewegt = false;
+    for (const gid of Object.keys(this._hafen)) {
+      const a = this._hafen[gid];
+      if (this.sicht[a.index] === "nebel") continue;
+      const be = this.zustand.besitz?.[gid], pr = this.praegung?.[a.index];
+      const stil = pr === "frost" ? "frost" : be === "spieler" ? "spieler" : be === "gegner" || pr === "raben" ? "raben" : stilFuer(be, false);
+      const ax = a.steg.richtung.dx !== 0 ? 0 : 1, n = a.steg.kacheln.length;
+      a.steg.kacheln.forEach((k, i) => {
+        const [mx, my] = iso(k.x + 0.5, k.y + 0.5);
+        if (innen(mx, my)) items.push({ y: my - 1, x: mx, a: 10, mx, my, ax, rolle: i === 0 ? "wurzel" : i === n - 1 ? "ende" : "mitte", stil });
+      });
+      for (const s of a.staende) {
+        const [mx, my] = iso(s.x + 0.5, s.y + 0.5);
+        if (innen(mx, my)) items.push({ y: my + 4, x: mx, a: 11, mx, my, v: s.variante, stil, einfach: !detail });
+      }
+      { const [mx, my] = iso(a.kran.x + 0.5, a.kran.y + 0.5); if (innen(mx, my)) items.push({ y: my + 3, x: mx, a: 12, mx, my, dx: a.kran.dx, dy: a.kran.dy, stil }); }
+      if (detail) for (const k of a.kram) {
+        const [mx, my] = iso(k.x, k.y);
+        if (innen(mx, my)) items.push({ y: my + 1, x: mx, a: 13, mx, my, art: k.art, stil });
+      }
+      if (stil === "frost") continue;   // Frostland: verlassen, keine Schiffe
+      for (const sh of a.schiffe) {
+        const z = schiffZustand(a, sh.nr, t / 1000);
+        if (this._inNebel(z.x, z.y)) continue;
+        const [mx, my] = iso(z.x, z.y);
+        if (!innen(mx, my)) continue;
+        items.push({ y: my + 2, x: mx, a: 14, mx, my, z, v: sh.variante, stil, einfach: zoom < 0.45 });
+        bewegt = true;
+      }
+    }
+    return bewegt;
   }
 
   _turmBalken(ctx, sx, sy, q) {

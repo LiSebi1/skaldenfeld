@@ -1,0 +1,311 @@
+// Hafen-Gebiete (Heerfahrt 2): sichtbarer Handel – Steg, Marktstände, Kran und fremde Handelsschiffe.
+// Reine Logik, kennt keine Darstellung. Alles ist rein dekorativ: kein Bauplatz, nicht anklickbar.
+//
+// hafenAnlage(karte, themen) legt je Hafen-Gebiet (bonus.hafen === true) deterministisch fest:
+//   - den Steg (erste Kachel = Uferkachel des Gebiets, danach Wasserkacheln),
+//   - zwei Marktstände, einen Kran und etwas Kleinkram (Kisten/Fässer) auf Landkacheln des Gebiets,
+//     nie auf/neben einem Bauplatz und nicht dort, wo ein Gebäude sie verdecken würde,
+//   - 2–3 Handelsschiffe mit je einer Route (Punkte nur auf Wasser), die sie zwischen Steg und offener See befahren.
+// schiffZustand(anlage, nr, tSek) liefert die Lage eines Schiffs zur Zeit t (Hin- und Herfahrt mit Liegezeit am Steg).
+// Es wird nichts gewürfelt: gleiche Karte = gleiche Anlage.
+
+import { BODEN, hash2 } from "./gebietskarte.js";
+
+export const LIEGEZEIT = 7;      // Sekunden am Steg
+export const WENDEZEIT = 3;      // Sekunden Wende auf See
+const TEMPO = 0.5;               // Kacheln je Sekunde im Durchschnitt (gemächlich)
+const STEG_MAX = 3;              // Länge des Stegs über dem Wasser (Kacheln)
+const ROUTE_MIN = 7, ROUTE_MAX = 12;   // gewünschte Fahrstrecke (Wegkosten) bis zum Wendepunkt
+const SCHIFFE = 3;
+const SEITE = 0.14;              // Rechtsverkehr: seitlicher Versatz der Schiffe (Kacheln)
+const ANLEGE = 0.34;             // Das Schiff liegt so weit aus der Kachelmitte zum Steg hin
+
+const N4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+const N8 = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+
+export const istHafen = (g) => !!g?.bonus?.hafen;
+
+export function hafenAnlage(karte, themen) {
+  const aus = {};
+  const W = karte.breite, H = karte.hoehe, wasserIdx = BODEN.indexOf("wasser");
+  const inK = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+  const istW = (x, y) => inK(x, y) && karte.boden[y * W + x] === wasserIdx;
+  const begehbar = (x, y) => inK(x, y) && karte.boden[y * W + x] !== wasserIdx && themen?.boeden?.[BODEN[karte.boden[y * W + x]]]?.begehbar !== false;
+  // Wasserkörper (4er-Nachbarschaft) einmal für die ganze Karte
+  const komp = new Int16Array(W * H).fill(-1), groesse = [];
+  for (let i = 0; i < W * H; i++) {
+    if (komp[i] >= 0 || !istW(i % W, (i / W) | 0)) continue;
+    const id = groesse.length, st = [i]; let n = 0; komp[i] = id;
+    while (st.length) {
+      const j = st.pop(); n++;
+      const x = j % W, y = (j / W) | 0;
+      for (const [dx, dy] of N4) { const a = x + dx, b = y + dy; if (istW(a, b) && komp[b * W + a] < 0) { komp[b * W + a] = id; st.push(b * W + a); } }
+    }
+    groesse.push(n);
+  }
+  const deko = new Set((karte.deko || []).map((d) => d.x + "," + d.y));
+
+  for (const g of karte.gebiete) {
+    if (!istHafen(g)) continue;
+    const a = baue(g);
+    if (a) aus[g.id] = a;
+  }
+  return aus;
+
+  function baue(g) {
+    const gv = (x, y) => (inK(x, y) ? karte.gebietVon[y * W + x] : -1);
+    const bp = g.bauplaetze;
+    const bauplatz = (x, y) => bp.some((p) => p.x === x && p.y === y);
+    const bauNah = (x, y, r) => bp.some((p) => Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) <= r);
+    // Ein Gebäude (≈ 40 px hoch, 30 px breit) würde dort stehende Stände verdecken (oder sie das Gebäude)
+    const sichtFrei = (x, y) => bp.every((p) => {
+      const dx = ((x - y) - (p.x - p.y)) * 16, dy = ((x + y) - (p.x + p.y)) * 8;
+      return !(Math.abs(dx) < 30 && dy > -78 && dy < 14);
+    });
+    const land = (x, y) => gv(x, y) === g.index && begehbar(x, y);
+    const standOk = (x, y) => land(x, y) && !bauNah(x, y, 1) && sichtFrei(x, y);
+
+    // 1) Wasserkörper am Gebiet: der größte, der an Gebietsland grenzt
+    let C = -1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!land(x, y)) continue;
+      for (const [dx, dy] of N4) { const c = istW(x + dx, y + dy) ? komp[(y + dy) * W + x + dx] : -1; if (c >= 0 && (C < 0 || groesse[c] > groesse[C] || (groesse[c] === groesse[C] && c < C))) C = c; }
+    }
+    if (C < 0) return null;
+    const imC = (x, y) => istW(x, y) && komp[y * W + x] === C;
+    const offen = (x, y, r) => { let n = 0; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (imC(x + i, y + j)) n++; return n; };
+
+    const fenster = 24;
+    const nahLand = (x, y) => N8.some(([dx, dy]) => !istW(x + dx, y + dy));
+    // Wegkosten auf dem Wasserkörper ab (sx, sy); die Stegkacheln sind gesperrt
+    function dijkstra(sx, sy, ps, ex) {
+      const ok = (x, y) => imC(x, y) && !ps.has(x + "," + y) && Math.abs(x - ex.x) <= fenster && Math.abs(y - ex.y) <= fenster;
+      const dist = new Map(), vor = new Map(), key = (x, y) => y * W + x, heap = [[0, sx, sy]];
+      dist.set(key(sx, sy), 0);
+      const push = (e) => { heap.push(e); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+      const pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (;;) { let m = i; const a = 2 * i + 1, b = a + 1; if (a < heap.length && heap[a][0] < heap[m][0]) m = a; if (b < heap.length && heap[b][0] < heap[m][0]) m = b; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return t; };
+      while (heap.length) {
+        const [c, x, y] = pop();
+        if (c > dist.get(key(x, y))) continue;
+        for (const [dx, dy] of N8) {
+          const a = x + dx, b = y + dy;
+          if (!ok(a, b)) continue;
+          if (dx && dy && !(ok(x + dx, y) && ok(x, y + dy))) continue;   // keine Ecken schneiden
+          const nc = c + (dx && dy ? 1.414 : 1) + (nahLand(a, b) ? 0.4 : 0);
+          if (nc < (dist.has(key(a, b)) ? dist.get(key(a, b)) : Infinity)) { dist.set(key(a, b), nc); vor.set(key(a, b), key(x, y)); push([nc, a, b]); }
+        }
+      }
+      return { dist, vor };
+    }
+
+    // 2) Steg: Uferkachel + bis zu 3 Wasserkacheln in einer Richtung; daneben mindestens ein Liegeplatz
+    let best = null;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!standOk(x, y)) continue;
+      for (const d of N4) {
+        const pier = [];
+        for (let k = 1; k <= STEG_MAX && imC(x + d[0] * k, y + d[1] * k); k++) pier.push({ x: x + d[0] * k, y: y + d[1] * k });
+        if (!pier.length) continue;
+        const liegen = liegeplaetze(pier, d);
+        if (!liegen.length) continue;
+        const ende = pier[pier.length - 1], ps = new Set(pier.map((p) => p.x + "," + p.y));
+        // Es muss ein langer Fahrweg übrig bleiben (der Steg darf die Fahrrinne nicht sperren)
+        let reich = 0;
+        for (const c of dijkstra(liegen[0].x, liegen[0].y, ps, ende).dist.values()) if (c > reich) reich = c;
+        if (reich < 3.5) continue;
+        let raum = 0;
+        for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) if ((i || j) && Math.hypot(i, j) <= 4.2 && standOk(x + i, y + j)) raum++;
+        const wert = pier.length * 4 + Math.min(reich, ROUTE_MAX) * 1.2 + Math.min(offen(ende.x, ende.y, 3), 40) * 0.3 + Math.min(raum, 8) * 0.8 + (liegen[0].passt ? 3 : 0)
+          - Math.hypot(x - g.mitte.x, y - g.mitte.y) * 0.15 + hash2(7, x, y) * 0.2;
+        if (!best || wert > best.wert) best = { wert, x, y, d, pier, liegen };
+      }
+    }
+    if (!best) return null;
+    const { x: wx, y: wy, d, pier } = best;
+
+    function liegeplaetze(pier, d) {
+      const pk = new Set(pier.map((p) => p.x + "," + p.y)), out = [];
+      const sx = -d[1], sy = d[0];
+      pier.forEach((p, k) => {
+        for (const s of [1, -1]) {
+          const bx = p.x + sx * s, by = p.y + sy * s;
+          if (!imC(bx, by) || pk.has(bx + "," + by)) continue;
+          const passt = imC(bx + d[0], by + d[1]) && imC(bx - d[0], by - d[1]) && !pk.has((bx + d[0]) + "," + (by + d[1])) && !pk.has((bx - d[0]) + "," + (by - d[1]));
+          out.push({ x: bx, y: by, zu: [-sx * s, -sy * s], passt, k, wert: (passt ? 10 : 0) + k * 0.5 + offen(bx, by, 2) * 0.2 });
+        }
+      });
+      out.sort((a, b) => b.wert - a.wert || a.y - b.y || a.x - b.x);
+      return out.slice(0, 2);
+    }
+
+    // 3) Stände, Kran, Kleinkram auf Land
+    const pierSet = new Set(pier.map((p) => p.x + "," + p.y));
+    const dichteDeko = (x, y) => { let n = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (deko.has((x + i) + "," + (y + j))) n++; return n; };
+    const cand = [];
+    for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) {
+      const x = wx + i, y = wy + j, dist = Math.hypot(i, j);
+      if (!i && !j) continue;
+      if (dist < 1.9 || dist > 5.2 || !standOk(x, y) || pierSet.has(x + "," + y)) continue;
+      const ufer = N4.some(([dx, dy]) => istW(x + dx, y + dy)) ? 1.2 : 0;
+      const vor = i * d[0] + j * d[1];   // Richtung Wasser: weiter vorn steht ein Stand eher im Weg der Schiffe
+      cand.push({ x, y, wert: -dist + ufer - Math.max(0, vor) * 1.6 - dichteDeko(x, y) * 1.2 + hash2(11, x, y) * 0.4 });
+    }
+    cand.sort((a, b) => b.wert - a.wert || a.y - b.y || a.x - b.x);
+    const staende = [];
+    for (const c of cand) {
+      if (staende.length >= 2) break;
+      if (staende.some((s) => Math.max(Math.abs(s.x - c.x), Math.abs(s.y - c.y)) < 2)) continue;
+      staende.push({ x: c.x, y: c.y, variante: staende.length });
+    }
+    if (staende.length < 2) for (const c of cand) {   // notfalls enger zusammen
+      if (staende.length >= 2) break;
+      if (!staende.some((s) => s.x === c.x && s.y === c.y)) staende.push({ x: c.x, y: c.y, variante: staende.length });
+    }
+    const kran = { x: wx, y: wy, dx: d[0], dy: d[1] };
+    const kram = [];
+    const ort = (x, y, art, ox, oy) => kram.push({ x: x + ox, y: y + oy, art });
+    staende.forEach((s, i) => { ort(s.x, s.y, i ? "fass" : "kiste", 0.78, 0.18); ort(s.x, s.y, i ? "sack" : "fass", 0.2, 0.82); });
+    ort(wx, wy, "kiste", 0.25 + (d[0] > 0 ? 0 : 0.35), 0.25 + (d[1] > 0 ? 0 : 0.35));
+    ort(wx, wy, "fass", 0.8 - (d[0] > 0 ? 0.4 : 0), 0.8 - (d[1] > 0 ? 0.4 : 0));
+
+    // 4) Schiffe: Liegeplätze, Wege (Dijkstra auf dem Wasserkörper, Steg gesperrt), Wendepunkte
+    const lieg = best.liegen.map((l) => {
+      const px = l.x + 0.5 + l.zu[0] * ANLEGE, py = l.y + 0.5 + l.zu[1] * ANLEGE;
+      return { x: l.x, y: l.y, px, py, achse: d.slice() };
+    });
+    // Sichtlinie auf dem Wasser (mit Randabstand, damit der Rumpf nicht ans Ufer streift)
+    const frei = (ax, ay, bx, by) => {
+      const L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(L / 0.1)), nx = -(by - ay) / (L || 1), ny = (bx - ax) / (L || 1);
+      for (let i = 0; i <= n; i++) {
+        const x = ax + (bx - ax) * i / n, y = ay + (by - ay) * i / n;
+        if (!ok(Math.floor(x), Math.floor(y))) return false;
+        for (const s of [-0.3, 0.3]) {
+          const qx = Math.floor(x + nx * s), qy = Math.floor(y + ny * s);
+          if (!istW(qx, qy)) return false;
+          if (i * L / n > 1.1 && sperrSet.has(qx + "," + qy)) return false;   // vom Steg Abstand halten (am Liegeplatz nicht)
+        }
+      }
+      return true;
+    };
+    const ziehen = (pts) => {   // Zickzack der Kachelmitten zu wenigen Punkten straffen
+      const out = [pts[0]]; let i = 0;
+      while (i < pts.length - 1) {
+        let j = pts.length - 1;
+        while (j > i + 1 && !frei(pts[i][0], pts[i][1], pts[j][0], pts[j][1])) j--;
+        out.push(pts[j]); i = j;
+      }
+      return out;
+    };
+    const laenge = (r) => r.reduce((s, p, i) => s + (i ? Math.hypot(p[0] - r[i - 1][0], p[1] - r[i - 1][1]) : 0), 0);
+
+    const sperrSet = pierSet, ende0 = pier[pier.length - 1];
+    const ok = (x, y) => imC(x, y) && !sperrSet.has(x + "," + y) && Math.abs(x - ende0.x) <= fenster && Math.abs(y - ende0.y) <= fenster;
+    const lauf = lieg.map((l) => dijkstra(l.x, l.y, sperrSet, ende0));
+    // Wendepunkte aus dem Wegkostenfeld des ersten Liegeplatzes
+    const d0 = lauf[0].dist, cands = [];
+    for (const [k, c] of d0) {
+      const x = k % W, y = (k / W) | 0;
+      if (c < 3) continue;
+      cands.push({ x, y, c, w: Math.min(offen(x, y, 2), 20) * 0.5 + (c >= ROUTE_MIN && c <= ROUTE_MAX ? 12 : 0) + (c > ROUTE_MAX ? -(c - ROUTE_MAX) * 1.5 : 0) + hash2(13, x, y) * 1.5 });
+    }
+    cands.sort((a, b) => b.w - a.w || a.y - b.y || a.x - b.x);
+    const ziele = [];
+    for (const abst of [4, 3, 2, 1]) {
+      for (const c of cands) {
+        if (ziele.length >= SCHIFFE) break;
+        if (ziele.every((z) => Math.hypot(z.x - c.x, z.y - c.y) >= abst)) ziele.push(c);
+      }
+      if (ziele.length >= SCHIFFE) break;
+    }
+    const schiffe = [];
+    ziele.forEach((z, nr) => {
+      const li = nr % lieg.length, L = lieg[li], { dist, vor } = lauf[li];
+      let k = z.y * W + z.x;
+      if (!dist.has(k)) return;
+      const kett = [];
+      for (; k !== undefined; k = vor.get(k)) kett.push([(k % W) + 0.5, ((k / W) | 0) + 0.5]);
+      kett.reverse();
+      const roh = [[L.px, L.py], ...kett];
+      const route = ziehen(roh).map(([x, y]) => ({ x, y }));
+      if (route.length < 2) return;
+      schiffe.push({ nr: schiffe.length, liegeplatz: li, route, laenge: laenge(route.map((p) => [p.x, p.y])) });
+    });
+    if (!schiffe.length) return null;
+    const lmax = Math.max(...schiffe.map((s) => s.laenge));
+    const fahrzeit = Math.max(8, lmax / TEMPO), zyklus = LIEGEZEIT + WENDEZEIT + 2 * fahrzeit;
+    // Anlegekurs je Liegeplatz: parallel zum Steg, in die Richtung, aus der das Schiff ankommt
+    schiffe.forEach((s, i) => {
+      const r = s.route, ax = r[0].x - r[1].x, ay = r[0].y - r[1].y;   // Ankunftsrichtung = rückwärts auf dem Hinweg
+      const dot = ax * d[0] + ay * d[1];
+      s.anlegeKurs = Math.atan2(d[1] * (dot >= 0 ? 1 : -1), d[0] * (dot >= 0 ? 1 : -1));
+      // Beim Ablegen dreht das Schiff meist um fast 180°: dann immer im Uhrzeigersinn (kein Umspringen der Drehrichtung)
+      s.uturn = false;
+      for (let q = 0; q <= 1.1; q += 0.05) {
+        let dk = (richtungAn(r, Math.min(q, s.laenge), s.laenge) - s.anlegeKurs) % (2 * Math.PI);
+        if (dk > Math.PI) dk -= 2 * Math.PI; if (dk < -Math.PI) dk += 2 * Math.PI;
+        if (Math.abs(dk) > Math.PI - 0.7) s.uturn = true;
+      }
+      s.versatz = (i * zyklus) / schiffe.length;
+      s.tempo = s.laenge / fahrzeit;
+      s.variante = i;
+    });
+    return {
+      gid: g.id, index: g.index,
+      steg: { wurzel: { x: wx, y: wy }, richtung: { dx: d[0], dy: d[1] }, kacheln: [{ x: wx, y: wy }, ...pier] },
+      staende, kran, kram, liegeplaetze: lieg.map((l) => ({ x: l.x, y: l.y, px: l.px, py: l.py })),
+      schiffe, zyklus, fahrzeit, liegezeit: LIEGEZEIT, wendezeit: WENDEZEIT,
+    };
+  }
+}
+
+// ---------- Schiffsbewegung ----------
+const glatt = (p) => p * p * (3 - 2 * p);
+const klemme = (v, a, b) => Math.max(a, Math.min(b, v));
+const wink = (a, b, p) => { let d = ((b - a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; return a + d * p; };
+function aufRoute(r, s) {   // Punkt in Weglänge s (Kacheln) entlang der Route
+  let rest = Math.max(0, s);
+  for (let i = 1; i < r.length; i++) {
+    const l = Math.hypot(r[i].x - r[i - 1].x, r[i].y - r[i - 1].y);
+    if (rest <= l || i === r.length - 1) { const p = l ? Math.min(1, rest / l) : 0; return { x: r[i - 1].x + (r[i].x - r[i - 1].x) * p, y: r[i - 1].y + (r[i].y - r[i - 1].y) * p }; }
+    rest -= l;
+  }
+  return { x: r[0].x, y: r[0].y };
+}
+function richtungAn(r, s, L) {   // Fahrtrichtung (Winkel in Kachelkoordinaten) mit Vorausschau geglättet
+  const a = aufRoute(r, Math.max(0, s - 0.45)), b = aufRoute(r, Math.min(L, s + 0.45));
+  return Math.atan2(b.y - a.y, b.x - a.x);
+}
+
+// Lage von Schiff nr zur Zeit tSek (Sekunden, läuft nur bei laufendem Spiel).
+// Ergebnis: { x, y (Kachelkoordinaten), kurs (Winkel in Kachelkoordinaten, 0 = +x), phase: "liegt"|"hin"|"wendet"|"zurueck", fahrt: 0..1 }
+export function schiffZustand(anlage, nr, tSek) {
+  const sh = anlage.schiffe[nr], r = sh.route, L = sh.laenge, Z = anlage.zyklus, F = anlage.fahrzeit;
+  const u = (((tSek + sh.versatz) % Z) + Z) % Z;
+  const D = anlage.liegezeit, Wd = anlage.wendezeit;
+  const sanft = (p) => 0.5 * p + 0.5 * glatt(p);   // gemächlich anfahren und ausrollen
+  let s, phase, aus;   // aus = Fahrtrichtung: +1 hin, -1 zurück
+  if (u < D) { s = 0; phase = "liegt"; aus = 1; }
+  else if (u < D + F) { const p = (u - D) / F; s = L * sanft(p); phase = "hin"; aus = 1; }
+  else if (u < D + F + Wd) { s = L; phase = "wendet"; aus = 1; }
+  else { const p = (u - D - F - Wd) / F; s = L * (1 - sanft(p)); phase = "zurueck"; aus = -1; }
+  const pos = aufRoute(r, s);
+  let kurs;
+  if (phase === "liegt") kurs = sh.anlegeKurs;
+  else if (phase === "wendet") {
+    const k0 = richtungAn(r, L, L), w = glatt((u - D - F) / Wd);
+    kurs = k0 + Math.PI * w;   // ganze Drehung um 180°
+  } else {
+    let k = richtungAn(r, s, L);
+    if (aus < 0) k += Math.PI;
+    // nahe am Steg: in den Anlegekurs ein- bzw. ausdrehen
+    const w = 1 - klemme(s / 1.1, 0, 1);
+    if (aus > 0 && sh.uturn) kurs = sh.anlegeKurs + ((((k - sh.anlegeKurs) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) * (1 - glatt(w));
+    else kurs = wink(k, sh.anlegeKurs, glatt(w));
+  }
+  // Rechtsverkehr: etwas zur Seite (am Steg nicht); bei der Wende wechselt das Schiff die Seite
+  const k1 = richtungAn(r, phase === "wendet" ? L : s, L);
+  let sw = (phase === "liegt" ? 0 : klemme(s / 1.6, 0, 1)) * aus;
+  if (phase === "wendet") sw = 1 - 2 * glatt((u - D - F) / Wd);
+  const x = pos.x - Math.sin(k1) * SEITE * sw, y = pos.y + Math.cos(k1) * SEITE * sw;
+  return { x, y, kurs, phase, fahrt: s / (L || 1), s };
+}

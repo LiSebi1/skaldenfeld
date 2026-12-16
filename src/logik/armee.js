@@ -247,18 +247,21 @@ export function befehlFuer(karte, z, E, themen, auswahl, ziel) {
     const opfer = a.einheiten.find((u) => u.id === ziel.id && fraktion(u) !== fraktion(auswahl[0]));
     if (!opfer) return 0;
     // Wer einen Lager-Verteidiger angreift, greift das Lager an: gid merken → danach die übrigen Verteidiger
-    for (const u of auswahl) { u.ziel = { art: "angriff", id: ziel.id, gid: opfer.heim }; u.pfad = []; u.pfadAlter = 99; u.posten = null; }
+    for (const u of auswahl) { u.ziel = { art: "angriff", id: ziel.id, gid: opfer.heim }; u.pfad = []; u.pfadAlter = 99; u.posten = null; u.korridor = null; }
     return auswahl.length;
   }
   let mx = ziel.x, my = ziel.y;
-  if (ziel.art === "gebiet") { const g = gebietNachId(karte, ziel.gid); if (!g) return 0; mx = g.mitte.x + 0.5; my = g.mitte.y + 0.5; }
+  if (ziel.art === "gebiet") { const g = gebietNachId(karte, ziel.gid); if (!g) return 0; mx = g.mitte.x + 0.5; my = g.mitte.y + 0.5;
+    if (ziel.ankunft) { mx = ziel.ankunft.x; my = ziel.ankunft.y; } }   // gewählter Weg: dort ankommen, wo er ins Gebiet führt
   // Formation: Ringe um den Zielpunkt, Jarl in die Mitte
   const sortiert = [...auswahl].sort((p, q) => (p.typ === "jarl" ? -1 : q.typ === "jarl" ? 1 : p.id - q.id));
   sortiert.forEach((u, i) => {
     let px = mx, py = my;
     if (i > 0) { const ring = 1 + Math.floor((i - 1) / 6), k = (i - 1) % 6, w = (k / 6) * Math.PI * 2 + ring * 0.5; px += Math.cos(w) * ring * 0.75; py += Math.sin(w) * ring * 0.75; }
-    const t = naechsteBegehbare(karte.breite, karte.hoehe, ok, px, py, 3) || { x: mx, y: my };
+    const zg = ziel.art === "gebiet" ? gebietNachId(karte, ziel.gid) : null;
+    const t = (zg ? wachPlatz(karte, ok, zg, px, py) : naechsteBegehbare(karte.breite, karte.hoehe, ok, px, py, 3)) || { x: mx, y: my };   // Gebiet: Feld IM Gebiet
     u.ziel = { art: ziel.art, x: t.x, y: t.y, gid: ziel.gid }; u.posten = null;
+    u.korridor = ziel.ueber?.length ? [...ziel.ueber] : null;   // gewählter Weg durch fremdes Land
     u.pfad = marschPfad(karte, z, ok, u, t, 3000) || [];
     u.pfadAlter = 0;
   });
@@ -344,8 +347,24 @@ export function regelPfad(karte, z, ok, u, ziel, max) {
   return findePfadGitter(B, karte.hoehe, (x, y) => ok(x, y) && frei.has(karte.gebietVon[y * B + x]), u, ziel, max);
 }
 
+// Weg nur über dein Land, die Gebiete des gewählten Weges (u.korridor), das Gebiet, in dem die Einheit steht, und das
+// Zielgebiet ihres Befehls; null = so nicht erreichbar (oder kein Korridor)
+function korridorPfad(karte, z, ok, u, ziel, max) {
+  if (!u.korridor?.length || u.seite !== "spieler") return null;
+  const B = karte.breite, gv = (p) => karte.gebietVon[Math.floor(p.y) * B + Math.floor(p.x)], hier = gv(u);
+  const zg = new Set([gv(ziel), u.ziel?.gid ? karte.index.get(u.ziel.gid) : -1]);
+  const frei = new Set(u.korridor.map((id) => karte.index.get(id)));
+  return findePfadGitter(B, karte.hoehe, (x, y) => {
+    if (!ok(x, y)) return false;
+    const k = karte.gebietVon[y * B + x];
+    return zg.has(k) || k === hier || frei.has(k) || z.besitz[karte.gebiete[k]?.id] === "spieler";
+  }, u, ziel, Math.max(max, 3000));
+}
 function marschPfad(karte, z, ok, u, ziel, max) {
   if (grenzRegelGilt(u)) return regelPfad(karte, z, ok, u, ziel, max);
+  // gewählter Weg (Wunsch 16.12.2026): nur über dein Land und die gewählten fremden Gebiete (u.korridor = [gid, …])
+  const pk = korridorPfad(karte, z, ok, u, ziel, max);
+  if (pk) return pk;
   if (u.seite === "spieler" || fraktion(u) === "raben") {
     for (const streng of ["eigen", "streng", "locker"]) {
       const p = findePfadGitter(karte.breite, karte.hoehe, sichererGrund(karte, z, ok, u, ziel, streng), u, ziel, Math.max(max, 3000));   // Umwege über eigenes Land können lang sein
@@ -359,11 +378,106 @@ function marschPfad(karte, z, ok, u, ziel, max) {
 // durch welche fremden Gebiete führt der Weg dann? (ohne das Gebiet, in dem sie stehen, und das Ziel)
 // ziel: { art: "gehen", x, y } | { art: "gebiet", gid }. Ergebnis in Wegreihenfolge:
 // [{ gid, name, besitz, verteidiger, raben }] – leer = Weg über dein Land (oder kein Weg) → keine Rückfrage.
-export function wegDurchFremdes(karte, themen, z, ids, ziel) {
+// (bester Weg; mehrere zur Auswahl: wegeDurchFremdes)
+export function wegDurchFremdes(karte, themen, z, ids, ziel) { return wegeDurchFremdes(karte, themen, z, ids, ziel)[0]?.durch || []; }
+
+// Zielfeld eines Marschbefehls: bei einem Gebiet ein freies Feld IN diesem Gebiet (liegt die Mitte an Fels, rutschte die
+// Suche sonst ins Nachbargebiet – M6: „Weg nach Kupferkuppe führt durch … Kupferkuppe“, gemeldet 16.12.2026)
+function zielPunkt(karte, ok, ziel) {
+  if (ziel.art === "gebiet") {
+    const g = gebietNachId(karte, ziel.gid), m = gebietMitte(karte, ziel.gid);
+    return (g && wachPlatz(karte, ok, g, m.x, m.y)) || m;
+  }
+  return naechsteBegehbare(karte.breite, karte.hoehe, ok, ziel.x, ziel.y, 6) || { x: ziel.x, y: ziel.y };
+}
+
+// Mehrere Wege durch fremdes Land (Wunsch 16.12.2026: „hier gibt es 2 Wege – klicken lassen, über welches Gebiet“).
+// Gibt es für die Einheiten keinen Weg nur über dein Land: Wege über die Gebiets-Nachbarschaft suchen (fremde Gebiete =
+// alle außer deinem Land, Start und Ziel), jeden mit der echten Wegsuche bestätigen, unnötige Umwege (Obermengen eines
+// anderen Weges) weglassen, sortiert nach Verteidigern, Zahl fremder Gebiete, Länge.
+// Ergebnis: [{ ueber: [gid, …] (Wegreihenfolge), durch: [{ gid, name, besitz, verteidiger, raben }], verteidiger, laenge }]
+export function wegeDurchFremdes(karte, themen, z, ids, ziel, max = 3) {
   if (!z.armee || !ziel || (ziel.art !== "gehen" && ziel.art !== "gebiet")) return [];
   const ok = begehbarFn(karte, themen, z), B = karte.breite, gi = (p) => karte.gebietVon[Math.floor(p.y) * B + Math.floor(p.x)];
-  const zp0 = ziel.art === "gebiet" ? gebietMitte(karte, ziel.gid) : { x: ziel.x, y: ziel.y };
-  const zp = naechsteBegehbare(B, karte.hoehe, ok, zp0.x, zp0.y, 6) || zp0;   // Mitte kann ein Gebäude sein → nächstes freies Feld
+  const einh = spielerEinheiten(z).filter((q) => ids.includes(q.id)).slice(0, 8);
+  const zp = zielPunkt(karte, ok, ziel), zg = gi(zp);
+  if (!einh.length || zg < 0) return [];
+  const brauchen = einh.filter((q) => !findePfadGitter(B, karte.hoehe, sichererGrund(karte, z, ok, q, zp, "eigen"), q, zp, 3000));
+  if (!brauchen.length) return [];
+  const u = brauchen.find((q) => q.typ === "jarl") || brauchen[0], hier = gi(u);
+  if (hier < 0) return [];
+  const besitz = (i) => z.besitz[karte.gebiete[i].id];
+  const nachbarn = (i) => (karte.gebiete[i].nachbarn || []).map((id) => karte.index.get(id)).filter((j) => j != null && j >= 0);
+  // einfache Wege im Gebiets-Graphen (klein: ~15 Gebiete), höchstens 4 fremde Gebiete
+  const kandidaten = new Map(), weg = [hier], besucht = new Set([hier]);
+  const suche = (i, fremd) => {
+    if (kandidaten.size > 200) return;
+    if (i === zg) { const key = [...fremd].sort((a, b) => a - b).join(","); if (!kandidaten.has(key)) kandidaten.set(key, [...fremd]); return; }
+    for (const j of nachbarn(i)) {
+      if (besucht.has(j) || besitz(j) === "gesperrt") continue;
+      const istFremd = j !== zg && besitz(j) !== "spieler";
+      if (istFremd && fremd.length >= 4) continue;
+      besucht.add(j); weg.push(j); if (istFremd) fremd.push(j);
+      suche(j, fremd);
+      besucht.delete(j); weg.pop(); if (istFremd) fremd.pop();
+    }
+  };
+  suche(hier, []);
+  // erst prüfen, ob der Weg wirklich begehbar ist (Nachbarn laut Karte können durch Fels/Fjord getrennt sein), dann Umwege weg
+  const liste = [...kandidaten.values()].map((f) => new Set(f)).sort((a, b) => a.size - b.size);
+  let routen = [];
+  // Ankunft: beim Gebietsziel jedes erreichbare Feld des Zielgebiets (am nächsten an der Mitte) – ein Gebiet kann durch
+  // Fels geteilt sein (M6 Kupferkuppe: Süden über den Hafenmarkt, Norden über die Grauklippe); beim Gehen genau das Zielfeld
+  const ankunftFuer = (erlaubt) => {
+    const seen = new Uint8Array(B * karte.hoehe), q = [Math.floor(u.y) * B + Math.floor(u.x)];
+    seen[q[0]] = 1; let best = null, bd = Infinity;
+    for (let h = 0; h < q.length; h++) {
+      const i = q[h], x = i % B, y = (i - x) / B;
+      if (karte.gebietVon[i] === zg) {
+        if (ziel.art !== "gebiet") { if (x === Math.floor(zp.x) && y === Math.floor(zp.y)) return zp; }
+        else { const d = Math.hypot(x + 0.5 - zp.x, y + 0.5 - zp.y); if (d < bd) { bd = d; best = { x: x + 0.5, y: y + 0.5 }; } }
+      }
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy, j = ny * B + nx;
+        if (nx < 0 || ny < 0 || nx >= B || ny >= karte.hoehe || seen[j] || !erlaubt(nx, ny)) continue;
+        seen[j] = 1; q.push(j);
+      }
+    }
+    return best;
+  };
+  for (const fremd of liste) {
+    const erlaubt = (x, y) => {
+      if (!ok(x, y)) return false;
+      const k = karte.gebietVon[y * B + x];
+      return k === zg || k === hier || fremd.has(k) || besitz(k) === "spieler";
+    };
+    const ankunft = ankunftFuer(erlaubt);
+    const p = ankunft && findePfadGitter(B, karte.hoehe, erlaubt, u, ankunft, 6000);
+    if (!p) continue;
+    const reihe = [];
+    for (const q of p) { const k = gi(q); if (fremd.has(k) && !reihe.includes(k)) reihe.push(k); }
+    if (!reihe.length) continue;
+    const durch = reihe.map((k) => { const g = karte.gebiete[k];
+      return { gid: g.id, name: g.name, besitz: besitz(k), verteidiger: verteidiger(z, g.id).filter((v) => v.lp > 0).length, raben: besitz(k) === "gegner" }; });
+    const key = durch.map((d) => d.gid).join(",");
+    if (routen.some((r) => r.ueber.join(",") === key)) continue;   // derselbe Weg aus einer anderen Gebietsmenge
+    routen.push({ fremd: new Set(reihe), ueber: durch.map((d) => d.gid), durch, verteidiger: durch.reduce((s, d) => s + d.verteidiger, 0), laenge: p.length, ankunft });
+  }
+  routen = routen.filter((r) => !routen.some((t) => t !== r && t.fremd.size < r.fremd.size && [...t.fremd].every((k) => r.fremd.has(k))))   // keine Umwege
+    .map(({ fremd, ...r }) => r);
+  if (!routen.length) {   // Rückfall: bisherige Berechnung je Einheit, ohne festen Korridor
+    const durch = wegDurchFremdesEinzeln(karte, themen, z, ids, ziel);
+    return durch.length ? [{ ueber: null, durch, verteidiger: durch.reduce((s, d) => s + d.verteidiger, 0), laenge: 0 }] : [];
+  }
+  routen.sort((a, b) => a.verteidiger - b.verteidiger || a.durch.length - b.durch.length || a.laenge - b.laenge);
+  return routen.slice(0, max);
+}
+
+// alte Fassung (nur noch als Rückfall, falls der Gebiets-Graph keinen Weg findet)
+function wegDurchFremdesEinzeln(karte, themen, z, ids, ziel) {
+  if (!z.armee || !ziel || (ziel.art !== "gehen" && ziel.art !== "gebiet")) return [];
+  const ok = begehbarFn(karte, themen, z), B = karte.breite, gi = (p) => karte.gebietVon[Math.floor(p.y) * B + Math.floor(p.x)];
+  const zp = zielPunkt(karte, ok, ziel);
   const zg = gi(zp), durch = new Map();
   for (const u of spielerEinheiten(z).filter((q) => ids.includes(q.id)).slice(0, 8)) {
     if (findePfadGitter(B, karte.hoehe, sichererGrund(karte, z, ok, u, zp, "eigen"), u, zp, 3000)) continue;
@@ -385,9 +499,16 @@ function laufeZu(karte, themen, z, u, ziel, s, tempo, marsch = false) {
   u.pfadAlter += s;
   const regel = grenzRegelGilt(u);
   if (regel && u.keinWegBis > z.armee.zeit) { u.pose = "stehen"; return false; }   // kein erlaubter Weg: kurz warten, dann neu suchen
+  // gewählter Weg gilt, bis die Einheit im Zielgebiet ist (dann kämpft sie wie gewohnt)
+  if (u.korridor && u.ziel?.gid && gebietIdVon(karte, u) === u.ziel.gid) u.korridor = null;
   if (!u.pfad.length || u.pfadAlter >= NEU_PFAD_S) {
     const ok = begehbarFn(karte, themen, z);
-    const p = regel ? regelPfad(karte, z, ok, u, ziel, 1500) : marsch ? marschPfad(karte, z, ok, u, ziel, 1500) : findePfadGitter(karte.breite, karte.hoehe, ok, u, ziel, 1500);
+    // Verfolgen unterwegs (Gebietsangriff: jeder Verteidiger ist Ziel): auch auf dem gewählten Weg bleiben – ist der Gegner
+    // so nicht erreichbar, erst zum Ankunftspunkt (M6: der Verteidiger im Norden der Kupferkuppe lockte durch die Grauklippe)
+    const imKorridor = !regel && !marsch && u.korridor?.length && u.ziel && u.seite === "spieler";
+    const p = regel ? regelPfad(karte, z, ok, u, ziel, 1500)
+      : imKorridor ? (korridorPfad(karte, z, ok, u, ziel, 1500) || korridorPfad(karte, z, ok, u, u.ziel, 1500) || findePfadGitter(karte.breite, karte.hoehe, ok, u, ziel, 1500))
+      : marsch ? marschPfad(karte, z, ok, u, ziel, 1500) : findePfadGitter(karte.breite, karte.hoehe, ok, u, ziel, 1500);
     u.pfad = p || []; u.pfadAlter = 0;
     // Gegner ohne erlaubten Weg bleiben stehen (statt quer über fremdes Land direkt aufs Ziel zuzulaufen)
     if (regel && !p) { u.keinWegBis = z.armee.zeit + 1; u.endpunkt = null; u.pose = "stehen"; return false; }

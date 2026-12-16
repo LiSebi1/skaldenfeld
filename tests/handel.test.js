@@ -97,3 +97,28 @@ test("Heerfahrt 1 bleibt wie sie war; das freie Spiel schaltet den Handelsposten
   for (const m of alleMissionen(KA).filter((m) => m.heerfahrt === "espenhain")) wahr(!(freigeschaltetFuer(KA, m.id).handelsposten > 0), m.id);
   gleich(maxStufe(neueWirtschaft(K, M, D), D, "handelsposten"), 3);
 });
+
+// Wunsch 16.12.2026: Hafen-Gebiete (Hafenmarkt M6, Silberhafen M9) bekommen einen echten Bonus – bessere Preise
+console.log("Hafen-Bonus:");
+test("Hafen: Handelsposten im Hafen verkauft 50 % teurer und kauft 25 % billiger (gerundet), anderswo normal", () => {
+  const MN = lies("../src/daten/karten/nebelfjord.json"), KN = erzeugeKarte(MN, T);
+  const z = neueWirtschaft(KN, MN, D);
+  z.siedler = 6; Object.assign(z.lager, { holz: 50, stein: 20, silber: 40 });
+  const nr = 0;
+  z.besitz.hafenmarkt = "spieler";
+  z.bebaut.hafenmarkt[nr] = { typ: "handelsposten", stufe: 1, arbeiter: 1, bezahlt: {}, bau: null };
+  const v = kannHandeln(z, D, "hafenmarkt", nr, "holz", "verkauf", T, KN), k = kannHandeln(z, D, "hafenmarkt", nr, "stein", "kauf", T, KN);
+  gleich([v.erhalt.silber, k.kosten.silber], [5, 6], "Hafen: 3 → 5 Silber (4,5 gerundet), 8 → 6 Silber");
+  wahr(handeln(z, D, "hafenmarkt", nr, "holz", "verkauf", T, KN).ok);
+  gleich([z.lager.holz, z.lager.silber], [40, 45]);
+  // ohne Karte (alte Aufrufe) bzw. in einem Gebiet ohne Hafen: Grundpreise
+  gleich(kannHandeln(z, D, "hafenmarkt", nr, "holz", "verkauf", T).erhalt.silber, 3);
+  const z2 = posten(1);
+  gleich(kannHandeln(z2, D, "espenwald", 1, "holz", "verkauf", T, K).erhalt.silber, 3, "Espenwald ist kein Hafen");
+  // beide Häfen haben den Bonus, der Text nennt ihn
+  for (const [datei, gid] of [["nebelfjord", "hafenmarkt"], ["eiskueste", "silberhafen"]]) {
+    const g = lies("../src/daten/karten/" + datei + ".json").gebiete.find((x) => x.id === gid);
+    gleich(g.bonus.handel, { verkauf: 1.5, kauf: 0.75 }, gid);
+    wahr(/50 %/.test(g.bonus.text) && /25 %/.test(g.bonus.text), gid + ": Text nennt den Bonus");
+  }
+});

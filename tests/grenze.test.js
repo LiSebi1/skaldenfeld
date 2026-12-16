@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte, gebietNachId } from "../src/logik/gebietskarte.js";
 import { neueWirtschaft, baue, takt } from "../src/logik/wirtschaft.js";
-import { armeeAnlegen, armeeTakt, befehl, einheitErzeugen, spielerEinheiten, lebend, verteidiger, wegDurchFremdes } from "../src/logik/armee.js";
+import { armeeAnlegen, armeeTakt, befehl, einheitErzeugen, spielerEinheiten, lebend, verteidiger, wegDurchFremdes, wegeDurchFremdes } from "../src/logik/armee.js";
 import { kiAnlegen, kiTakt } from "../src/logik/ki.js";
 import * as MI from "../src/logik/mission.js";
 
@@ -191,4 +191,33 @@ test("Rückfrage vor dem Marsch: kein Weg über dein Land → welche fremden Geb
   gleich(wegDurchFremdes(b.karte, T, b.z, [j2.id], { art: "gehen", x: z2.x, y: z2.y }), [], "eigener Weg → keine Rückfrage");
   // Angriff auf eine Einheit: nie Rückfrage
   gleich(wegDurchFremdes(a.karte, T, a.z, [j.id], { art: "angriff", id: 1 }), []);
+});
+
+// Wunsch 16.12.2026 (M6): „Hier gibt es 2 Wege – bitte klicken lassen, über welches Gebiet er laufen soll“
+test("Mehrere Wege (M6 Nebelwald → Kupferkuppe): über Hafenmarkt oder Grauklippe; die Truppen bleiben auf dem gewählten Weg", () => {
+  const M6 = MI.missionsKarte(lies("../src/daten/kampagne.json"), "m6_nebelfjord", lies("../src/daten/karten/nebelfjord.json")), K6 = erzeugeKarte(M6, T);
+  const neu = () => { const z = neueWirtschaft(K6, M6, D); armeeAnlegen(K6, z, E, T); return z; };
+  const gv = (u) => K6.gebiete[K6.gebietVon[Math.floor(u.y) * K6.breite + Math.floor(u.x)]]?.id;
+  const z = neu(), j = z.armee.einheiten.find((u) => u.typ === "jarl");
+  const wege = wegeDurchFremdes(K6, T, z, [j.id], { art: "gebiet", gid: "kupferkuppe" });
+  gleich(wege.map((w) => w.ueber), [["hafenmarkt"], ["grauklippe"]], "freier Weg zuerst, dann der mit Verteidigern");
+  gleich(wege.map((w) => w.verteidiger), [0, 3]);
+  wahr(!wege.some((w) => w.ueber.includes("kupferkuppe")), "das Ziel selbst ist kein Durchgangsgebiet");
+  gleich(wegDurchFremdes(K6, T, z, [j.id], { art: "gebiet", gid: "kupferkuppe" }).map((d) => d.gid), ["hafenmarkt"], "alte Abfrage = bester Weg");
+  for (const w of wege) {
+    const zz = neu(), jj = zz.armee.einheiten.find((u) => u.typ === "jarl"), anders = w.ueber[0] === "hafenmarkt" ? "grauklippe" : "hafenmarkt";
+    befehl(K6, zz, E, T, [jj.id], { art: "gebiet", gid: "kupferkuppe", ueber: w.ueber, ankunft: w.ankunft });
+    // bis zur Ankunft im Zielgebiet (danach kämpft er dort wie gewohnt, auch im anderen Teil der Kupferkuppe)
+    const gesehen = new Set();
+    for (let i = 0; i < 600 && jj.lp > 0 && !gesehen.has("kupferkuppe"); i++) { armeeTakt(K6, zz, D, E, T, 0.1); gesehen.add(gv(jj)); }
+    wahr(gesehen.has("kupferkuppe"), "kommt in der Kupferkuppe an: " + [...gesehen]);
+    wahr(gesehen.has(w.ueber[0]), "zieht über " + w.ueber[0] + ": " + [...gesehen]);
+    wahr(!gesehen.has(anders), "nicht über " + anders + ": " + [...gesehen]);
+  }
+  // Befehl ohne gewählten Weg setzt den Korridor zurück
+  const z3 = neu(), j3 = z3.armee.einheiten.find((u) => u.typ === "jarl");
+  befehl(K6, z3, E, T, [j3.id], { art: "gebiet", gid: "kupferkuppe", ueber: ["grauklippe"] });
+  gleich(j3.korridor, ["grauklippe"]);
+  befehl(K6, z3, E, T, [j3.id], { art: "gebiet", gid: "kupferkuppe" });
+  gleich(j3.korridor, null);
 });
