@@ -1,6 +1,7 @@
 // Erzählerstimme (erzaehler.js): Aufnahme-Auswahl nur bei exakt gleichem Text, Szenendauer mit Stimme
 import { test, gleich, wahr } from "./pruef.js";
-import { aufnahmeFilm, aufnahmeNachher, szenenDauerMs, ERZAEHLER_NACHLAUF_MS } from "../src/logik/erzaehler.js";
+import { aufnahmeFilm, aufnahmeNachher, szenenDauerMs, ERZAEHLER_NACHLAUF_MS, zieleSzene, filmTexte } from "../src/logik/erzaehler.js";
+import { readFileSync, existsSync } from "node:fs";
 
 console.log("Erzähler");
 
@@ -48,4 +49,28 @@ test("Szenendauer mit Stimme: max(bisher, Stimme + Nachlauf), ohne Stimme unver�
   gleich(szenenDauerMs(5200, 3), 5200, "kurze Stimme: Szene bleibt wie bisher");
   gleich(szenenDauerMs(5200, 7.43), 8030, "lange Stimme verlängert die Szene");
   wahr(szenenDauerMs(5200, 4.6) === 5200 && szenenDauerMs(5200, 4.61) === 5210);
+});
+
+test("Ziel-Szene: wird angehängt, wenn der Film keine eigene hat (M1 hat eine eigene)", () => {
+  const m = { film: [{ motiv: "fjord", text: "A." }], ziele: [{ text: "Baue X" }, { text: "Erobere Y" }] };
+  gleich(zieleSzene(m), { motiv: "karte", fokus: "ziele", text: "Deine Ziele: Baue X · Erobere Y" });
+  gleich(filmTexte(m), ["A.", "Deine Ziele: Baue X · Erobere Y"]);
+  gleich(zieleSzene({ ...m, film: [...m.film, { motiv: "karte", fokus: "ziele", text: "Eigene." }] }), null);
+});
+
+// Meldung 16.12.2026: „bei M1 werden die Ziele vorgelesen, bei M6 nicht – entweder bei jedem oder bei keinem“
+test("Jede Szene jeder Mission (auch die angehängte Ziel-Szene) und jeder Abschluss hat eine passende Aufnahme", () => {
+  const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
+  const K = lies("../src/daten/kampagne.json"), KAT = lies("../src/ton/erzaehler/erzaehler.json");
+  const fehlt = [];
+  for (const h of K.heerfahrten) for (const m of h.missionen) {
+    filmTexte(m).forEach((text, i) => {
+      if (!text) return;
+      const a = aufnahmeFilm(KAT, m.id, i, text);
+      if (!a || !existsSync(new URL("../src/ton/erzaehler/" + a.datei, import.meta.url))) fehlt.push(m.id + " Szene " + (i + 1));
+    });
+    const n = m.story?.nachher || [];
+    if (n.length && !aufnahmeNachher(KAT, m.id, n)) fehlt.push(m.id + " Abschluss");
+  }
+  gleich(fehlt, []);
 });

@@ -4,6 +4,35 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.76 — 16.12.2026
+Der Erzähler liest jetzt in jeder Mission die Ziele vor, nicht nur in Mission 1.
+
+### Hinzugefügt
+- **Ziele vorgelesen in M2–M10:** Die letzte Filmszene „Deine Ziele: …“ hat jetzt in allen Missionen eine Erzählerstimme.
+  - Gesprochen werden die Ziele als einzelne Sätze.
+  - Der Untertitel bleibt wie bisher.
+
+### Bugs
+- In Mission 1 wurden die Ziele vorgelesen, ab Mission 2 nicht.
+  - Ursache: Nur M1 hat die Ziel-Szene im Film eingetragen. Ab M2 hängt das Spiel sie selbst an, und für diese angehängte Szene hat das Erzähler-Werkzeug nie eine Aufnahme gemacht.
+  - Die Regel „Ziel-Szene anhängen“ liegt jetzt in der Logik (`zieleSzene` in `src/logik/erzaehler.js`). Spiel und Erzähler-Werkzeug verwenden denselben Text.
+
+### Getestet
+- Alle 353 Tests grün (`node tests/lauf.js`), davon 2 neu.
+  - Neuer Test: Jede Szene jeder Mission, auch die angehängte Ziel-Szene, und jeder Abschluss hat eine passende Aufnahme. So eine Lücke fällt künftig sofort auf.
+  - Gegenprobe mit dem alten Katalog: Der Test meldet genau die 9 fehlenden Ziel-Szenen von M2–M10.
+- Erzähler: die 9 neuen Aufnahmen als ganze Datei gegengehört.
+  - Für M6 und M9 blieb von zwei Fassungen die bessere. M4 und M7 wurden ein zweites Mal vertont.
+  - Alle 52 Aufnahmen ohne Nachgeräusch nach dem letzten Wort.
+- Browser: Die Ziel-Szene in M6 erscheint unverändert, keine Seitenfehler.
+- Bekannte Schwächen der Stimme (von Whisper erkannt):
+  - Das „H“ am Wortanfang wird oft verschluckt („andle“ statt „Handle“, „Heure“ statt „Heuere“).
+  - „Fjordbestie“ (M4) und „Ruhm“ (M5) klingen undeutlich.
+- Nicht geprüft: Anhören im Browser (der Test-Browser spielt keinen Ton ab).
+
+### Danke
+- Danke an Sebastian für die Meldung.
+
 ## 0.7.75 — 15.12.2026
 Erzähler im Intro von Mission 6: kein Nachgeräusch mehr nach dem letzten Satz.
 

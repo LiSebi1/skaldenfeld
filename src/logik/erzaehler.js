@@ -26,6 +26,19 @@ export function aufnahmeNachher(katalog, missionId, zeilen) {
   return gueltig(a, zeilen.join(" ")) ? a : null;
 }
 
+// Ziel-Szene am Ende des Films: Hat die Mission in film[] keine Karte mit fokus „ziele“, hängt das Spiel diese an
+// (Text aus den Missionszielen). Dieselbe Regel nutzt werkzeuge/stimme/erzaehler.py – so wird sie überall vorgelesen
+// (gemeldet 16.12.2026: in M1 wurden die Ziele vorgelesen, ab M2 nicht). null = die Mission hat schon eine eigene.
+export function zieleSzene(mission) {
+  if (!mission || (mission.film || []).some((sz) => sz.motiv === "karte" && sz.fokus === "ziele")) return null;
+  return { motiv: "karte", fokus: "ziele", text: "Deine Ziele: " + (mission.ziele || []).map((z) => z.text).join(" · ") };
+}
+// alle Szenen-Texte eines Missionsfilms in Abspiel-Reihenfolge (ohne Titelbild)
+export function filmTexte(mission) {
+  const z = zieleSzene(mission);
+  return [...(mission?.film || []), ...(z ? [z] : [])].map((sz) => sz.text || "");
+}
+
 // Szenendauer in ms: mindestens die bisherige Dauer, mindestens Stimme + Nachlauf. Ohne Stimme unverändert.
 export function szenenDauerMs(basisMs, stimmeSek) {
   if (!(stimmeSek > 0)) return basisMs;

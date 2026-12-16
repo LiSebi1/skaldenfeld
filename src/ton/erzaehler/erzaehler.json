@@ -56,6 +56,11 @@
      "datei": "m2_kupferhang/film-3.mp3",
      "text": "Erobere den Hang, baue eine Schmelze und eine Schmiede – Bronze macht deine Krieger stärker.",
      "dauer": 5.84
+    },
+    {
+     "datei": "m2_kupferhang/film-4.mp3",
+     "text": "Deine Ziele: Erobere den Kupferhang · Schmelze 10 Bronze · Schmiede Bronze-Ausrüstung für deine Krieger",
+     "dauer": 6.67
     }
    ],
    "nachher": {
@@ -80,6 +85,11 @@
      "datei": "m3_rabenfels/film-3.mp3",
      "text": "Vergiss den Frost nicht: Er kümmert sich nicht darum, wer gegen wen kämpft.",
      "dauer": 3.84
+    },
+    {
+     "datei": "m3_rabenfels/film-4.mp3",
+     "text": "Deine Ziele: Schlage Jarl Hrafnkel in die Flucht · Erobere den Rabenfels",
+     "dauer": 5.21
     }
    ],
    "nachher": {
@@ -104,6 +114,11 @@
      "datei": "m4_frostpass/film-3.mp3",
      "text": "Im Norden schlägt das Frostherz, eine riesige Bestie aus Eis, die den Pass bewacht. Zerschlage es.",
      "dauer": 7.4
+    },
+    {
+     "datei": "m4_frostpass/film-4.mp3",
+     "text": "Deine Ziele: Erobere die Eisengrube · Schmiede Eisen-Ausrüstung für deine Krieger · Besiege das Frostherz (Fjordbestie)",
+     "dauer": 8.53
     }
    ],
    "nachher": {
@@ -128,6 +143,11 @@
      "datei": "m5_gluttal/film-3.mp3",
      "text": "Sammle Ruhm, Eisen und Stein, kämpf dich zur Glutspalte durch und öffne das Siegel.",
      "dauer": 5.32
+    },
+    {
+     "datei": "m5_gluttal/film-4.mp3",
+     "text": "Deine Ziele: Öffne das Siegel in der Glutspalte (20 Eisen, 40 Stein, ab 100 Ruhm)",
+     "dauer": 6.05
     }
    ],
    "nachher": {
@@ -152,6 +172,11 @@
      "datei": "m6_nebelfjord/film-3.mp3",
      "text": "Am Hafenmarkt handeln die Leute der Fjorde. Besetze ihn, baue einen Handelsposten – Silber öffnet hier jede Tür.",
      "dauer": 8.35
+    },
+    {
+     "datei": "m6_nebelfjord/film-4.mp3",
+     "text": "Deine Ziele: Besetze den Hafenmarkt · Baue einen Handelsposten · Handle dreimal am Handelsposten · Wachse auf 10 Bürger",
+     "dauer": 8.61
     }
    ],
    "nachher": {
@@ -176,6 +201,11 @@
      "datei": "m7_eis/film-3.mp3",
      "text": "Und das Eis wächst weiter. Hol dir das Land zurück, halte es, und brich das Frost-Nest in der Nebelsenke.",
      "dauer": 6.71
+    },
+    {
+     "datei": "m7_eis/film-4.mp3",
+     "text": "Deine Ziele: Hole 2 Gebiete aus dem Frostland zurück · Halte 2 zurückgeholte Gebiete 10 Minuten lang · Zerstöre das Frost-Nest in der Nebelsenke",
+     "dauer": 9.93
     }
    ],
    "nachher": {
@@ -200,6 +230,11 @@
      "datei": "m8_stahl/film-3.mp3",
      "text": "Deine Siedlung aus den letzten Kämpfen steht. Baue eine Köhlerei, bring die Schmelze zur höchsten Glut und rüste deine Krieger mit Stahl. Doch Hrafnkel schaut nicht länger nur zu.",
      "dauer": 11.86
+    },
+    {
+     "datei": "m8_stahl/film-4.mp3",
+     "text": "Deine Ziele: Baue eine Köhlerei · Erobere die Eisenrinne – dort liegt das Eisen für den Stahl · Schmelze 20 Stahl · Schmiede Stahl-Ausrüstung für deine Axtkrieger",
+     "dauer": 16.61
     }
    ],
    "nachher": {
@@ -224,6 +259,11 @@
      "datei": "m9_silber/film-3.mp3",
      "text": "Deine Schiffe legen im Silberhafen an. Baue einen Handelsposten, heuere Söldner an und nimm Hrafnkel die Rabenwacht.",
      "dauer": 8.03
+    },
+    {
+     "datei": "m9_silber/film-4.mp3",
+     "text": "Deine Ziele: Baue einen Handelsposten und bau ihn auf Stufe 2 aus · Heuere 3 Söldner an · Erobere die Rabenwacht",
+     "dauer": 8.63
     }
    ],
    "nachher": {
@@ -248,6 +288,11 @@
      "datei": "m10_eisriese/film-3.mp3",
      "text": "Bilde Speerträger aus, zieh durch den Kaltwald zum Riesengrab und besiege den Eisriesen. Dann brich das Frost-Nest im Eisfjord.",
      "dauer": 8.07
+    },
+    {
+     "datei": "m10_eisriese/film-4.mp3",
+     "text": "Deine Ziele: Besiege den Eisriesen im Riesengrab · Zerstöre das Frost-Nest im Eisfjord",
+     "dauer": 5.81
     }
    ],
    "nachher": {

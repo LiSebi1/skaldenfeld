@@ -92,6 +92,22 @@ def satz_erzeugen(modell, whisper, satz):
     return beste
 
 
+def film_szenen(m):
+    """Szenen wie im Spiel (src/logik/erzaehler.js → zieleSzene): fehlt im Film eine Karte mit fokus „ziele“,
+    hängt das Spiel „Deine Ziele: A · B · …“ an – die wird hier mit vertont (Meldung 16.12.2026: ab M2 blieb sie still)."""
+    film = list(m.get("film", []))
+    if not any(sz.get("motiv") == "karte" and sz.get("fokus") == "ziele" for sz in film):
+        film.append({"motiv": "karte", "fokus": "ziele", "text": "Deine Ziele: " + " · ".join(z["text"] for z in m.get("ziele", []))})
+    return film
+
+
+def vorlesbar(text):
+    """Nur fürs Sprechen: „ · “ trennt Ziele → eigene Sätze; Klammern als Einschub; am Ende ein Punkt.
+    Die Aufnahme behält im Katalog den gezeigten Text (sonst spielt das Spiel sie nicht)."""
+    t = text.replace(" · ", ". ").replace(" (", ", ").replace(")", "")
+    return t if t.rstrip().endswith((".", "!", "?")) else t.rstrip() + "."
+
+
 def stueck(modell, whisper, absaetze, datei, log):
     teile = []
     for ai, absatz in enumerate(absaetze):
@@ -133,14 +149,14 @@ if __name__ == "__main__":
             ein = {"film": [], "nachher": None}
             alt = manifest["missionen"].get(m["id"], {})
             alt_film = alt.get("film") or []
-            for i, sz in enumerate(m.get("film", [])):
+            for i, sz in enumerate(film_szenen(m)):
                 if not sz.get("text"):
                     ein["film"].append(None); continue
                 d = ZIEL / m["id"] / f"film-{i + 1}.mp3"
                 vorher = alt_film[i] if i < len(alt_film) else None
                 if not neu_machen(m["id"], f"film-{i + 1}") and vorher and vorher.get("text") == sz["text"] and d.exists():
                     ein["film"].append(vorher); continue                  # Aufnahme passt noch – behalten
-                ein["film"].append({"datei": f"{m['id']}/{d.name}", "text": sz["text"], "dauer": stueck(modell, whisper, [sz["text"]], d, log)})
+                ein["film"].append({"datei": f"{m['id']}/{d.name}", "text": sz["text"], "dauer": stueck(modell, whisper, [vorlesbar(sz["text"])], d, log)})
             nach = m.get("story", {}).get("nachher", [])
             alt_nach = alt.get("nachher") or {}
             if nach and not neu_machen(m["id"], "nachher") and alt_nach.get("text") == " ".join(nach) and (ZIEL / m["id"] / "nachher.mp3").exists():

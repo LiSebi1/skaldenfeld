@@ -12,6 +12,7 @@ import * as KI from "../logik/ki.js";
 import { VERSION } from "../version.js";
 import { richteInstallierenEin, ladeEvtlEin } from "./installieren.js";
 import * as MI from "../logik/mission.js";
+import { zieleSzene } from "../logik/erzaehler.js";
 import { speicher, kontoStart, abgleich, allesHochladen, angemeldet, zeigeAnmeldung, abmelden, beanspruchen, istPassiv, beiUeberholt, zeigeUeberholt, neuLaden } from "./konto.js";
 import { zeigeKampagne, zeigeEinsatz, zeigeAbschluss, neueFreischaltungen, vorherFrei, ruhmChips, sterneEl } from "./kampagne.js";
 import { spieleFilm } from "./film.js";
@@ -1586,7 +1587,8 @@ async function start() {
       return { id: g.id, name: g.name, sx: x - y, sy: (x + y) / 2, typ, icon, ziel: zielNr(g.id), nachbarn: g.nachbarn };
     });
     const szenen = mission.film.map((sz) => (sz.motiv === "karte" ? { ...sz, karte: { gebiete } } : sz));
-    if (!szenen.some((sz) => sz.motiv === "karte" && sz.fokus === "ziele")) szenen.push({ motiv: "karte", fokus: "ziele", karte: { gebiete }, text: "Deine Ziele: " + mission.ziele.map((z) => z.text).join(" · ") });
+    const zs = zieleSzene(mission);   // gleiche Regel wie das Erzähler-Werkzeug (dann wird sie auch vorgelesen)
+    if (zs) szenen.push({ ...zs, karte: { gebiete } });
     return szenen;
   }
   // Einsatzbesprechung vor dem ersten Start einer Mission (Spiel steht so lange)
