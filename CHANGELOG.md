@@ -4,6 +4,38 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.85 — 16.12.2026
+Der Handelsposten braucht Metall – M6 und M9 lassen sich nicht mehr ohne Kampf lösen. Das verbaute Metall sieht man am Gebäude.
+
+### Hinzugefügt
+- **Handelsposten kostet Metall** (zusätzlich zu Holz und Stein):
+  - Stufe 1: 5 Bronze
+  - Stufe 2: 5 Eisen
+  - Stufe 3: 3 Stahl
+  - Bronze braucht Kupfer- und Zinnerz, das es in M6 nur in bewachten Gebieten gibt (Kupferkuppe, Eisenrinne). In M9 liegt das Erz in der bewachten Erzklippe oder der Rabenwacht.
+  - Bereits gebaute Handelsposten in laufenden Spielständen bleiben, wie sie sind.
+- **Metall am Gebäude sichtbar**, je Stufe mehr:
+  - Stufe 1: Kupferwaage und Kupferbeschläge am Stand
+  - Stufe 2: zusätzlich eisenbeschlagene Kisten, eine Eisenlaterne und ein Kupferschild mit Waage
+  - Stufe 3: zusätzlich ein Stahlgitter vor dem Lagerfenster und schwere Stahlbänder am Tor
+
+### Bugs
+- Bot (Durchspiel-Werkzeug):
+  - Er kannte Metall in den Baukosten von Zielgebäuden nicht und förderte in der Kupferkuppe nur Eisenerz statt Kupfer und Zinn.
+  - Er legte Holz und Stein für den Handelsposten zurück, die er für die Schmelze brauchte, die das fehlende Eisen erst liefert (Verklemmung).
+  - Im Stil „schnell“ griff er Erzgebiete für ein Zielgebäude nie an.
+
+### Getestet
+- Alle 371 Tests grün (`node tests/lauf.js`), davon 1 neu: Der Handelsposten kostet 5 Bronze, 5 Eisen bzw. 3 Stahl und ist ohne Bronze nicht baubar. Gegenprobe mit den alten Kosten schlägt an.
+- Bot über alle 30 Läufe: 27 gewonnen.
+  - M6 jetzt 37–64 min (vorher 17–24), M9 41–75 min (vorher 20–29), jeweils in allen Stilen gewonnen, meist mit 3 Sternen.
+  - Nicht gewonnen, wie zuvor: M2 „schnell“, M4 „schnell“, M5 „vorsichtig“.
+- Browser (Playwright): Handelsposten Stufe 1–3 auf Kai und Landplatz, Desktop und iPad, keine Seitenfehler.
+- Nicht geprüft: Rabenclan- und Frost-Färbung des neuen Metalls im Bild; echtes Safari.
+
+### Danke
+- Danke an Sebastian für den Hinweis.
+
 ## 0.7.84 — 16.12.2026
 Als App auf dem iPad: Titel und Rohstoffleiste oben sollen nicht mehr verschwommen wirken.
 

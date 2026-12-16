@@ -1522,16 +1522,56 @@ function hKiste(u, v, z, w, hz) {
   sl([[u - w, v + w, z, u + w, v + w, z + hz]], "rgba(60,36,16,0.5)", 0.6);
 }
 // Balkenwaage auf einem Ständer (Fuß bei Bildschirmpunkt x, y)
-function waage(x, y) {
+function waage(x, y, kup) {
   const k = ANIM ? Math.sin(T / 700) * 0.5 : 0;
   C.strokeStyle = "#3a281a"; C.lineWidth = 0.9; C.beginPath(); C.moveTo(x, y); C.lineTo(x, y - 6.5); C.stroke();
-  C.strokeStyle = GOLD; C.lineWidth = 0.9; C.beginPath(); C.moveTo(x - 4.2, y - 6.4 - k); C.lineTo(x + 4.2, y - 6.4 + k); C.stroke();
-  kreis(x, y - 6.6, 0.8, GOLD);
+  C.strokeStyle = kup ? KUPFER : GOLD; C.lineWidth = 0.9; C.beginPath(); C.moveTo(x - 4.2, y - 6.4 - k); C.lineTo(x + 4.2, y - 6.4 + k); C.stroke();
+  kreis(x, y - 6.6, 0.8, kup ? KUPFER_H : GOLD);
   for (const sg of [-1, 1]) {
     const px = x + sg * 4.2, py = y - 6.4 + sg * k;
     C.strokeStyle = "rgba(60,40,20,0.8)"; C.lineWidth = 0.35; C.beginPath(); C.moveTo(px, py); C.lineTo(px - 1.7, py + 3); C.moveTo(px, py); C.lineTo(px + 1.7, py + 3); C.stroke();
-    C.fillStyle = "#d8b24a"; C.strokeStyle = LIN; C.lineWidth = 0.4; C.beginPath(); C.ellipse(px, py + 3.2, 2, 0.7, 0, 0, 7); C.fill(); C.stroke();
+    C.fillStyle = kup ? "#d98a4c" : "#d8b24a"; C.strokeStyle = LIN; C.lineWidth = 0.4; C.beginPath(); C.ellipse(px, py + 3.2, 2, 0.7, 0, 0, 7); C.fill(); C.stroke();
+    if (kup) { C.strokeStyle = KUPFER_H; C.lineWidth = 0.3; C.beginPath(); C.moveTo(px - 1.3, py + 3.0); C.lineTo(px + 0.3, py + 2.9); C.stroke(); }
   }
+}
+// Metall am Handelsposten: Stufe 1 Kupfer/Bronze, Stufe 2 Eisen, Stufe 3 Stahl (Licht von links oben: helle Kante oben/links)
+const KUPFER = "#c8742f", KUPFER_H = "#f2b47c", KUPFER_D = "#8f4f22";
+const HP_EISEN = "#4a4f57", HP_EISEN_H = "#838b96";
+const HP_STAHL = "#b4c2d2", HP_STAHL_H = "#eaf3fb", HP_STAHL_D = "#6a7889";
+function nieten(pts, f, r = 0.4) { for (const [u, v, z] of pts) { const [x, y] = P(u, v, z); kreis(x, y, r, f); } }
+// waagerechtes Band auf einer Vorderwand (v fest), von u0 bis u1, Höhe z0..z1, mit heller Oberkante
+function wandband(u0, u1, v, z0, z1, f, h, d) {
+  poly([[u0, v, z0], [u1, v, z0], [u1, v, z1], [u0, v, z1]], f, "rgba(28,18,10,0.55)");
+  sl([[u0, v, z1 - 0.15, u1, v, z1 - 0.15]], h, 0.4);
+  if (d) sl([[u0, v, z0 + 0.1, u1, v, z0 + 0.1]], d, 0.3);
+}
+// kleine Balkenwaage als Schildzeichen (Mittelpunkt x, y)
+function schildWaage(x, y) {
+  C.strokeStyle = KUPFER_H; C.lineWidth = 0.55; C.beginPath(); C.moveTo(x, y + 1.3); C.lineTo(x, y - 1.2); C.moveTo(x - 1.5, y - 0.7); C.lineTo(x + 1.5, y - 0.7); C.stroke();
+  C.fillStyle = "#e0904f"; C.beginPath(); C.ellipse(x - 1.5, y + 0.3, 0.7, 0.3, 0, 0, 7); C.ellipse(x + 1.5, y + 0.3, 0.7, 0.3, 0, 0, 7); C.fill();
+}
+// Kiste mit Eisenbändern und Nieten (Stufe 2+)
+function eKiste(u, v, z, w, hz) {
+  hKiste(u, v, z, w, hz);
+  const vf = v + w;
+  for (const du of [-0.55, 0.55]) {
+    const a = u + du * w, e = 0.28;
+    poly([[a - e, vf, z], [a + e, vf, z], [a + e, vf, z + hz], [a - e, vf, z + hz]], HP_EISEN, null);
+    sl([[a - e, vf, z + 0.1, a - e, vf, z + hz - 0.1]], HP_EISEN_H, 0.25);
+    nieten([[a, vf, z + hz * 0.22], [a, vf, z + hz * 0.78]], HP_EISEN_H, 0.28);
+  }
+  sl([[u - w, v - w, z + hz, u - w, v + w, z + hz], [u - w, v + w, z + hz, u + w, v + w, z + hz]], HP_EISEN, 0.5);
+}
+// Eisenlaterne an einem Wandarm (Aufhängung bei u, v, z an der Wand)
+function eLaterne(u, v, z) {
+  const [x, y] = P(u, v, z);
+  C.strokeStyle = HP_EISEN; C.lineWidth = 0.7; C.beginPath(); C.moveTo(x - 2.6, y - 0.2); C.lineTo(x + 0.2, y - 0.2); C.lineTo(x + 0.2, y + 1); C.stroke();
+  C.fillStyle = HP_EISEN; C.strokeStyle = LIN; C.lineWidth = 0.4; C.beginPath(); C.moveTo(x - 1.6, y + 1.2); C.lineTo(x + 2, y + 1.2); C.lineTo(x + 1.3, y + 0.4); C.lineTo(x - 0.9, y + 0.4); C.closePath(); C.fill(); C.stroke();
+  C.fillStyle = "#f4cf6a"; C.fillRect(x - 1.2, y + 1.3, 2.4, 2.7);
+  C.strokeStyle = HP_EISEN; C.lineWidth = 0.5; C.strokeRect(x - 1.3, y + 1.3, 2.6, 2.8);
+  C.beginPath(); C.moveTo(x, y + 1.3); C.lineTo(x, y + 4.1); C.stroke();
+  C.fillStyle = HP_EISEN; C.fillRect(x - 1.6, y + 4.1, 3.2, 0.7);
+  C.fillStyle = HP_EISEN_H; C.fillRect(x - 1.6, y + 0.45, 1.2, 0.3);
 }
 // Stoffvordach (rot/creme gestreift) von hinten (vb, zb) nach vorn (vf, zf), Breite u0..u1
 function vordach(u0, u1, vb, zb, vf, zf, n) {
@@ -1557,7 +1597,11 @@ function handelsposten(s) {
     sl([[-a + 0.4, -3, 0, -a + 0.4, -3, 11.5], [a - 0.4, -3, 0, a - 0.4, -3, 11.5], [-a + 0.4, 6.4, 0, -a + 0.4, 6.4, 8.6], [a - 0.4, 6.4, 0, a - 0.4, 6.4, 8.6]], "#6f4c2a", 1.4);
     poly([[a + 0.3, -3.2, 11.6], [a + 0.3, 6.8, 8.6], [a + 0.3, 6.8, 7.4], [a + 0.3, -3.2, 10.4]], "#8a1f18");
     vordach(-a - 0.3, a + 0.3, -3.2, 11.6, 6.8, 8.6, 6);
-    const [wx, wy] = P(-2.5, 3.2, 3.4); waage(wx, wy);
+    const [wx, wy] = P(-2.5, 3.2, 3.4); waage(wx, wy, true);   // Kupferwaage
+    wandband(-a, a, 5, 2.3, 3.0, KUPFER, KUPFER_H, KUPFER_D);   // Kupferband an der Tischkante
+    nieten([[-6.5, 5, 2.65], [-2, 5, 2.65], [2, 5, 2.65], [6.5, 5, 2.65]], KUPFER_H, 0.3);
+    sl([[-a - 0.3, 6.8, 8.75, a + 0.3, 6.8, 8.75]], KUPFER, 0.9);   // Kupferleiste am Vordachsaum
+    sl([[-a - 0.3, 6.8, 8.95, a + 0.3, 6.8, 8.95]], KUPFER_H, 0.3);
     const [s1, s2] = [P(3, 3, 3.4), P(5.4, 3.8, 3.4)]; hSack(s1[0], s1[1] + 0.6, "#d9c9a0"); hSack(s2[0], s2[1] + 0.6, "#b8a47c");
     hKiste(-6, 3, 3.4, 1.4, 2);
     const [f1x, f1y] = P(-10, 5, 0); hFass(f1x, f1y);
@@ -1569,19 +1613,27 @@ function handelsposten(s) {
   if (s === 1) {   // Kontor: Holzhaus mit vorgezogenem Stoffvordach, Schild, Waren davor
     C.save(); C.translate(0, -3);
     const h = halle({ a: 8, b: 4.8, wh: 5.4, rh: 4, ov: 1.3, dach: DACH_B, wand: { l: "#a37a48", r: "#765330", t: "#b58650" }, tu: -2, tw: 2, th: 4.6, fenster: 5, first: "#a98150", tuerRahmen: "#3a281a" });
+    // Kupferbeschläge: Band unter der Traufe, Türbänder
+    wandband(-8, 8, 4.8, 4.9, 5.4, KUPFER, KUPFER_H, KUPFER_D);
+    wandband(-3.9, -0.1, 4.8, 1.0, 1.5, KUPFER, KUPFER_H, KUPFER_D);
+    wandband(-3.9, -0.1, 4.8, 3.2, 3.7, KUPFER, KUPFER_H, KUPFER_D);
+    nieten([[-3.4, 4.8, 1.25], [-0.6, 4.8, 1.25], [-3.4, 4.8, 3.45], [-0.6, 4.8, 3.45], [-7.4, 4.8, 5.15], [-3, 4.8, 5.15], [1.5, 4.8, 5.15], [6, 4.8, 5.15]], KUPFER_H, 0.3);
+    eLaterne(-4.5, 4.8, 4.2);   // Eisenlaterne neben der Tür
     C.restore();
-    // Schild über der Tür: Waage in Gold auf blauem Grund
+    // Schild über der Tür: Waage in Gold auf blauem Grund, Kupferwaage als Schildzeichen
     rundschild(-2, 1.8 + 4.8 - 3, 6.6, 1.9, "#3f6aa0", GOLD);
+    { const [sx, sy] = P(-2, 1.8 + 4.8 - 3, 6.6); schildWaage(sx, sy); }
     // Stand vorn: Tisch + Vordach auf Pfosten
     box(2, 8.2, 12, 11.2, 0, 3, { l: "#a37a48", r: "#765330", t: "#c79a5e" });
     sl([[2.4, 8, 0, 2.4, 8, 7.6], [11.6, 8, 0, 11.6, 8, 7.6], [2.4, 12, 0, 2.4, 12, 6], [11.6, 12, 0, 11.6, 12, 6]], "#6f4c2a", 1.2);
     vordach(1.6, 12.4, 7.6, 7.6, 12.6, 5.8, 5);
-    const [wx, wy] = P(6, 9.8, 3); waage(wx, wy);
+    const [wx, wy] = P(6, 9.8, 3); waage(wx, wy, true);
+    wandband(2, 12, 11.2, 2.1, 2.8, KUPFER, KUPFER_H, KUPFER_D);   // Kupferband an der Tischkante
     const [px, py] = P(11.6, 12, 6); wimpel(px, py, 7);
     const [f1x, f1y] = P(-13, 5, 0); hFass(f1x, f1y);
     const [f2x, f2y] = P(-12, 10, 0); hFass(f2x, f2y);
     const [f3x, f3y] = P(-8, 11, 0); hFass(f3x, f3y);
-    hKiste(-9, 4, 0, 1.8, 3); hKiste(-9, 4, 3, 1.4, 2.4);
+    eKiste(-9, 4, 0, 1.8, 3); eKiste(-9, 4, 3, 1.4, 2.4);   // eisenbeschlagen
     for (const [u, v] of [[-4, 12], [-1.4, 11.2], [-2.8, 13.6]]) { const [x, y] = P(u, v, 0); hSack(x, y); }
     return;
   }
@@ -1595,6 +1647,19 @@ function handelsposten(s) {
   C.save(); C.translate(0, -3);
   const h = halle({ a: 12, b: 6, sh: 2, wh: 6.8, rh: 5, ov: 1.4, kurve: 0.6, dach: { l: "#7a5236", r: "#583a26" }, wand: { l: "#a37a48", r: "#765330", t: "#b58650" }, tu: -4, tw: 2.6, th: 5.2, first: GOLD, tuerRahmen: "#3a281a" });
   sl([[-6.6, 6, 2, -1.4, 6, 7.2], [-1.4, 6, 2, -6.6, 6, 7.2]], "#c79a5e", 0.8);   // Torbalken
+  // Bronze: Band unter der Traufe; Eisen: Laterne am Tor; Stahl: schwere Torbänder und Gitter am Lagerraum
+  wandband(-12, 12, 6, 7.9, 8.5, KUPFER, KUPFER_H, KUPFER_D);
+  wandband(-6.5, -1.5, 6, 3.0, 3.8, HP_STAHL, HP_STAHL_H, HP_STAHL_D);
+  wandband(-6.5, -1.5, 6, 5.5, 6.3, HP_STAHL, HP_STAHL_H, HP_STAHL_D);
+  nieten([[-6, 6, 3.4], [-4, 6, 3.4], [-2, 6, 3.4], [-6, 6, 5.9], [-4, 6, 5.9], [-2, 6, 5.9]], HP_STAHL_H, 0.35);
+  eLaterne(-0.2, 6, 6.8);
+  poly([[4, 6, 3.4], [9.4, 6, 3.4], [9.4, 6, 6.8], [4, 6, 6.8]], "#1e1812", null);   // Lagerraum-Fenster
+  { const gu = [4, 5.35, 6.7, 8.05, 9.4];
+    sl(gu.map((u) => [u, 6.1, 3.4, u, 6.1, 6.8]), HP_STAHL, 0.9);
+    sl([[4, 6.1, 4.55, 9.4, 6.1, 4.55], [4, 6.1, 5.7, 9.4, 6.1, 5.7]], HP_STAHL, 0.9);
+    sl([[4, 6.1, 3.4, 4, 6.1, 6.8], [4, 6.1, 6.8, 9.4, 6.1, 6.8]], HP_STAHL_H, 0.7);   // Glanzkante links/oben
+    sl([[9.4, 6.1, 3.4, 9.4, 6.1, 6.8], [4, 6.1, 3.4, 9.4, 6.1, 3.4]], HP_STAHL_D, 0.7);
+  }
   // Kranausleger am rechten Giebel mit pendelnder Last
   const [ax, ay] = P(12.4, 0, 2 + 6.8 + 2);
   const k = ANIM ? Math.sin(T / 900) * 1.2 : 0;
@@ -1608,8 +1673,9 @@ function handelsposten(s) {
   C.restore();
   // Waren vor dem Haus
   box(6, 9, 14, 12, 0, 3, { l: "#a37a48", r: "#765330", t: "#c79a5e" });
-  const [wx, wy] = P(10, 10.5, 3); waage(wx, wy);
-  hKiste(14, 6, 0, 1.8, 3); hKiste(14, 6, 3, 1.4, 2.4); hKiste(11, 7.6, 0, 1.6, 2.4);
+  const [wx, wy] = P(10, 10.5, 3); waage(wx, wy, true);
+  wandband(6, 14, 12.0, 2.1, 2.8, KUPFER, KUPFER_H, KUPFER_D);
+  eKiste(14, 6, 0, 1.8, 3); eKiste(14, 6, 3, 1.4, 2.4); eKiste(11, 7.6, 0, 1.6, 2.4);
   const [f1x, f1y] = P(-12, 8, 0); hFass(f1x, f1y);
   const [f2x, f2y] = P(-14, 3, 0); hFass(f2x, f2y);
   for (const [u, v] of [[2, 11.4], [4.6, 12.4], [3, 13.6]]) { const [x, y] = P(u, v, 0); hSack(x, y); }

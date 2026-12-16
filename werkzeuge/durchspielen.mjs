@@ -279,6 +279,14 @@ function bedarfKette() {
     if (zl.art === "lager" && (zl.ware === "bronze" || zl.ware === "eisen" || zl.ware === "stahl")) b[zl.ware] += Math.max(0, zl.menge - Math.floor(z.lager[zl.ware] || 0));
     if (zl.art === "ausruestung") zielAusr = Math.max(zielAusr, zl.stufe);
     if (zl.art === "siegel") b.eisen += Math.max(0, (zl.kosten?.eisen || 0) - Math.floor(z.lager.eisen || 0));
+    // Zielgebäude mit Metall in den Baukosten (Handelsposten: Bronze/Eisen/Stahl, v0.7.85): die noch fehlenden Stufen
+    if (zl.art === "gebaeude" && D.gebaeude[zl.typ]) {
+      const hat = Math.max(0, ...W.alleGebaeude(z).filter(({ g }) => g.typ === zl.typ).map(({ g }) => g.stufe + (g.bau ? 1 : 0)));
+      for (let st = hat + 1; st <= (zl.stufe || 1); st++) {
+        const k = D.gebaeude[zl.typ].stufen[st - 1]?.kosten || {};
+        for (const id of ["bronze", "eisen", "stahl"]) if (k[id]) { b[id] += k[id]; b.zielMetall = true; }
+      }
+    }
   });
   // Ausrüstung: Ziel oder (in Kampfmissionen, nicht im „schnell“-Stil) Wunsch. Je Truppenart die nächste Stufe bis ausrZiel.
   const ausr = W.ausruestungObjekt(z);
@@ -644,7 +652,7 @@ function besetzKandidaten() {
     if (!(w.ok || w.fehlt)) continue;
     let wert = 1 + g.bauplaetze.length * 0.3;
     if (ziele.has(g.id)) wert += 10; else if (pfadKnoten.has(g.id)) wert += 6;
-    if (k.erze.some((id) => (g.ressourcen[id] || 0) > 0)) wert += 4;
+    if (k.erze.some((id) => (g.ressourcen[id] || 0) > 0)) wert += k.zielMetall ? 6 : 4;   // Erz für ein Zielgebäude (Handelsposten: Bronze) zählt wie ein Ziel
     if (g.ressourcen.stein > 100 && frei("steinmetz")) wert += 3;
     if (g.thema === "weide" || g.thema === "kueste") wert += 2.5;
     if (g.bonus?.ruhm) wert += 2;
@@ -696,7 +704,10 @@ function abarbeiten(ws, L) {
       // zu teuer: erster solcher Wunsch ist der „Stau“-Kandidat; sparen, wenn es in absehbarer Zeit reicht
       const ersatz = fehltText(w.kosten, eff);
       if (!kopfBlock) { kopfBlock = w; }
-      const savable = (w.ziel && sparen) || Object.entries(w.kosten).every(([id, n]) => (eff[id] || 0) >= n || (L.bil[id] || 0) > 0.5 && (n - (eff[id] || 0)) / L.bil[id] * 60 < 240);
+      // Fehlt noch Metall (Bronze/Eisen/Stahl), nichts dafür zurücklegen – sonst fehlen Holz/Stein genau für die Kette, die
+      // das Metall liefert (M9: Handelsposten Stufe 2 wartete auf Eisen, die Schmelze für Eisen auf zurückgelegtes Holz)
+      const metallFehlt = ["bronze", "eisen", "stahl"].some((id) => (w.kosten[id] || 0) > (eff[id] || 0));
+      const savable = !metallFehlt && ((w.ziel && sparen) || Object.entries(w.kosten).every(([id, n]) => (eff[id] || 0) >= n || (L.bil[id] || 0) > 0.5 && (n - (eff[id] || 0)) / L.bil[id] * 60 < 240));
       if (savable) for (const [id, n] of Object.entries(w.kosten)) budget[id] = Math.max(0, (budget[id] || 0) - n);
       if (w.kern || w === kopfBlock) stauMelde("geld:" + w.id.split(":").slice(0, 2).join(":"), `Wartet auf ${ersatz} für „${w.name}“`);
     }
@@ -814,7 +825,7 @@ function armeeFuehren(L) {
   const bewertet = kand.map((g) => {
     let wert = 1;
     if (ziele.has(g.id)) wert += 10; else if (pfadK.has(g.id)) wert += 6;
-    if (k.erze.some((id) => (g.ressourcen[id] || 0) > 0)) wert += 4;
+    if (k.erze.some((id) => (g.ressourcen[id] || 0) > 0)) wert += k.zielMetall ? 6 : 4;   // Erz für ein Zielgebäude (Handelsposten: Bronze) zählt wie ein Ziel
     if (g.ressourcen.stein > 100 && frei("steinmetz")) wert += gebaeudeListe("steinmetz").some(({ gid }) => (z.vorrat[gid]?.stein || 0) > 60) ? 2 : 4;   // ohne Steinquelle ist Stein dringend
     if (z.besitz[g.id] === "gegner") wert += 1;   // Raben schwächen
     if (mission.ziele.some((zl) => zl.art === "siegel") && (z.mission.ruhm < (mission.ziele.find((zl) => zl.art === "siegel").ruhm || 0))) wert += 3;   // Ruhm sammeln

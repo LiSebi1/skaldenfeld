@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte } from "../src/logik/gebietskarte.js";
-import { neueWirtschaft, bauMenueOptionen, baue } from "../src/logik/wirtschaft.js";
+import { neueWirtschaft, bauMenueOptionen, baue , kannBauen } from "../src/logik/wirtschaft.js";
 import { eignung } from "../src/logik/standort.js";
 
 const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
@@ -45,6 +45,7 @@ test("Schmiede und Handelsposten: sobald einer steht (auch im Bau), verschwinden
   wahr(typen(K, z, "espenwald", frei("espenwald")).includes("schmiede"), "vorher da");
   wahr(baue(K, z, D, "espenwald", frei("espenwald"), "schmiede", T).ok, "Schmiede gebaut");
   for (const g of K.gebiete) { const nr = frei(g.id); if (nr >= 0) wahr(!typen(K, z, g.id, nr).includes("schmiede"), "keine zweite Schmiede in " + g.id); }
+  z.lager.bronze = 5;   // Handelsposten kostet seit v0.7.85 auch Bronze
   wahr(baue(K, z, D, "espenwald", frei("espenwald"), "handelsposten", T).ok, "Handelsposten gebaut");
   wahr(!typen(K, z, "espenwald", frei("espenwald")).includes("handelsposten"), "kein zweiter Handelsposten");
 });
@@ -54,4 +55,17 @@ test("Fehlen nur Rohstoffe, bleibt das Gebäude im Menü (grau, mit Grund)", () 
   z.lager = { holz: 0, stein: 0, nahrung: 0, silber: 0 };
   const o = bauMenueOptionen(K, z, D, "espenwald", z.bebaut.espenwald.findIndex((b) => !b), T).find((x) => x.typ === "haus");
   wahr(o && !o.ok && /Zu wenig/.test(o.grund), "Wohnhaus bleibt sichtbar: " + (o && o.grund));
+});
+
+// Wunsch 16.12.2026: Der Handelsposten braucht Metall – sonst ist M6 ohne Kampf zu lösen
+test("Handelsposten braucht Metall: Stufe 1 Bronze, Stufe 2 Eisen, Stufe 3 Stahl (dazu Holz und Stein)", () => {
+  const st = D.gebaeude.handelsposten.stufen.map((s) => s.kosten);
+  gleich([st[0].bronze, st[1].eisen, st[2].stahl], [5, 5, 3]);
+  const { K, z } = allesMeins("espenhain_tal");
+  const nr = z.bebaut.espenwald.findIndex((b) => !b);
+  Object.assign(z.lager, { holz: 200, stein: 200, bronze: 0 });
+  const ohne = kannBauen(K, z, D, "espenwald", nr, "handelsposten", T);
+  wahr(!ohne.ok && ohne.fehlt?.bronze === 5, "ohne Bronze nicht baubar: " + ohne.grund);
+  z.lager.bronze = 5;
+  wahr(kannBauen(K, z, D, "espenwald", nr, "handelsposten", T).ok, "mit 5 Bronze baubar");
 });
