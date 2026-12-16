@@ -4,6 +4,26 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.84 — 16.12.2026
+Als App auf dem iPad: Titel und Rohstoffleiste oben sollen nicht mehr verschwommen wirken.
+
+### Hinzugefügt
+- Keine neuen Funktionen.
+
+### Bugs
+- **iPad (als App): oben verschwommen.** Titel und Rohstoffleiste wirkten blass und weichgezeichnet, das Ziele-Fenster darunter nicht.
+  - Gemessen im Bildschirmfoto: Bis etwa 110 Bildpunkte unter dem oberen Rand ist alles abgedunkelt und weichgezeichnet. Die Schrift dort ist nur etwa 178 statt 240 hell, das Gold des Titels ins Grau verschoben.
+  - Im Spiel liegt dort keine Ebene darüber, alle Kacheln sind gleich gestylt. Der Schleier kommt von iPadOS: Die App reicht unter die durchsichtige Statusleiste, und das System legt dort einen Weichzeichner über den oberen Rand.
+  - Die App fordert jetzt eine deckende schwarze Statusleiste an (`apple-mobile-web-app-status-bar-style: black`). Das Spiel beginnt damit unterhalb der Statusleiste. Im Browser ändert sich nichts.
+
+### Getestet
+- Alle 370 Tests grün (`node tests/lauf.js`), Inline-Skripte syntaktisch geprüft.
+- Browser (Playwright) auf Desktop, iPad und iPhone 13: Angabe vorhanden, Rohstoffleiste sichtbar, keine Seitenfehler.
+- **Nicht geprüft:** die Wirkung auf einem echten iPad. Die Statusleiste einer App lässt sich nur dort testen. Unter Umständen übernimmt iPadOS die neue Einstellung erst, wenn die App einmal ganz geschlossen und neu geöffnet wird.
+
+### Danke
+- Danke an Sebastian für die Meldung.
+
 ## 0.7.83 — 16.12.2026
 Handelsschiffe kommen aus der Ferne: Sie fahren über den Kartenrand hinaus aufs offene Meer und wieder zurück.
 
