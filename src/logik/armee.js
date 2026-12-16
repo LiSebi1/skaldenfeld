@@ -768,6 +768,10 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
 
   // Einheiten nicht übereinander (sanft auseinanderschieben, nur auf begehbaren Boden)
   const ok = begehbarFn(karte, themen, z);
+  // Gegner werden nie über eine Gebietsgrenze geschoben (Grenz-Regel; an den Pässen landeten Wächter bzw. Rabenkrieger sonst
+  // im Nachbargebiet – auch in deinem). Deine Einheiten dürfen geschoben werden.
+  const gvon = (p) => karte.gebietVon[Math.floor(p.y) * karte.breite + Math.floor(p.x)];
+  const darfHin = (u, n) => ok(Math.floor(n.x), Math.floor(n.y)) && (u.seite === "spieler" || gvon(n) === gvon(u));
   const L = a.einheiten;
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
     const p = L[i], q = L[j];
@@ -778,8 +782,8 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
     const pg = p.pose === "gehen", qg = q.pose === "gehen";
     const wp = pg && !qg ? 0 : !pg && qg ? 1 : 0.5, k = (0.38 - dd) / dd;
     const pn = { x: p.x - dx * k * wp, y: p.y - dy * k * wp }, qn = { x: q.x + dx * k * (1 - wp), y: q.y + dy * k * (1 - wp) };
-    if (ok(Math.floor(pn.x), Math.floor(pn.y))) { p.x = pn.x; p.y = pn.y; }
-    if (ok(Math.floor(qn.x), Math.floor(qn.y))) { q.x = qn.x; q.y = qn.y; }
+    if (darfHin(p, pn)) { p.x = pn.x; p.y = pn.y; }
+    if (darfHin(q, qn)) { q.x = qn.x; q.y = qn.y; }
   }
 
   // Zurückgebildet: an der Halle angekommen (oder nach 60 s, falls der Weg hakt) → wieder Siedler

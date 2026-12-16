@@ -322,8 +322,90 @@ export function erzeugeKarte(def, themenDaten) {
   //    Fels/Glut zur großen Landmasse freigeschlagen (diese Kacheln werden Erde). Wasser bleibt Wasser.
   zugaengeFreischlagen(W, H, gebietVon, boden, gebiete, deko, themenDaten);
 
+  // 9) Pässe (Wunsch 16.12.2026): Fels ist nicht begehbar. Er darf ein Gebiet nicht in Inseln teilen (M6 Kupferkuppe) und
+  //    zwei Nachbargebiete nicht ganz trennen (Nebelwald ↔ Kupferkuppe). Dann wird der kürzeste Weg durch Fels zu Erde.
+  //    Wasser/Fjord und Glut bleiben, wie sie sind; Bauplätze werden nie durchquert.
+  paesseFreischlagen(W, H, gebietVon, boden, gebiete, deko, themenDaten);
+
   const index = new Map(gebiete.map((g) => [g.id, g.index]));
   return { id: def.id, name: def.name || def.id, breite: W, hoehe: H, saat, gebietVon, boden, deko, gebiete, grenzen, index };
+}
+
+function paesseFreischlagen(W, H, gebietVon, boden, gebiete, deko, themenDaten) {
+  const geht = BODEN.map((b) => !!themenDaten.boeden?.[b]?.begehbar);
+  const I = (x, y) => y * W + x, ERDE = BODEN.indexOf("erde"), FELS = BODEN.indexOf("fels"), N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const plaetze = new Set(gebiete.flatMap((g) => g.bauplaetze.map((p) => I(p.x, p.y))));
+  const brocken = new Set(deko.filter((d) => d.vorkommen).map((d) => I(d.x, d.y)));
+  const frei = (i) => gebietVon[i] >= 0 && geht[boden[i]] && !plaetze.has(i);
+  // günstigster Weg innerhalb der erlaubten Gebiete von den Startkacheln zu einer Zielkachel: frei kostet 1, Fels 6
+  // (+3 mit Erzbrocken); andere unbegehbare Böden (Wasser, Glut) und Bauplätze sind gesperrt. Fels auf dem Weg → Erde.
+  const schlage = (start, istZiel, erlaubt) => {
+    const kosten = new Float64Array(W * H).fill(Infinity), her = new Int32Array(W * H).fill(-1), offen = [];
+    for (const s of start) { kosten[s] = 0; offen.push([0, s]); }
+    let ziel = -1;
+    while (offen.length) {
+      let bi = 0;
+      for (let k = 1; k < offen.length; k++) if (offen[k][0] < offen[bi][0]) bi = k;
+      const [c, j] = offen.splice(bi, 1)[0];
+      if (c > kosten[j]) continue;
+      if (istZiel(j)) { ziel = j; break; }
+      const x = j % W, y = (j - x) / W;
+      for (const [dx, dy] of N4) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const k = I(nx, ny);
+        if (!erlaubt(gebietVon[k]) || plaetze.has(k) || (!frei(k) && boden[k] !== FELS)) continue;
+        const nc = c + (frei(k) ? 1 : 6 + (brocken.has(k) ? 3 : 0));
+        if (nc < kosten[k]) { kosten[k] = nc; her[k] = j; offen.push([nc, k]); }
+      }
+    }
+    if (ziel < 0) return false;
+    for (let k = ziel; k >= 0; k = her[k]) if (boden[k] === FELS) boden[k] = ERDE;
+    return true;
+  };
+  // Inseln eines Gebiets (4er-Nachbarschaft, freie Kacheln)
+  const inseln = (gi) => {
+    const komp = new Map(), liste = [];
+    for (let i = 0; i < W * H; i++) {
+      if (gebietVon[i] !== gi || !frei(i) || komp.has(i)) continue;
+      const n = liste.length, q = [i], teil = [i]; komp.set(i, n);
+      while (q.length) {
+        const j = q.pop(), x = j % W, y = (j - x) / W;
+        for (const [dx, dy] of N4) {
+          const nx = x + dx, ny = y + dy, k = I(nx, ny);
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H || gebietVon[k] !== gi || !frei(k) || komp.has(k)) continue;
+          komp.set(k, n); q.push(k); teil.push(k);
+        }
+      }
+      liste.push(teil);
+    }
+    return { komp, liste };
+  };
+  // (a) jedes Gebiet in sich zusammenhängend: kleinere Inseln an die größte anschließen
+  for (const g of gebiete) {
+    for (let runde = 0; runde < 50; runde++) {
+      const { komp, liste } = inseln(g.index);
+      if (liste.length < 2) break;
+      const gross = liste.reduce((a, b, i) => (b.length > liste[a].length ? i : a), 0);
+      const klein = liste.findIndex((t, i) => i !== gross);
+      if (!schlage(liste[klein], (j) => komp.get(j) === gross, (k) => k === g.index)) break;
+    }
+  }
+  // (b) Nachbargebiete: mindestens ein begehbarer Übergang (sofern nicht nur Wasser/Glut dazwischen liegt)
+  const verbunden = (a, b) => {
+    for (let i = 0; i < W * H; i++) {
+      if (gebietVon[i] !== a || !frei(i)) continue;
+      const x = i % W, y = (i - x) / W;
+      for (const [dx, dy] of N4) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < W && ny < H && gebietVon[I(nx, ny)] === b && frei(I(nx, ny))) return true; }
+    }
+    return false;
+  };
+  for (const g of gebiete) for (const nid of g.nachbarn) {
+    const h = gebiete.find((x) => x.id === nid);
+    if (!h || h.index < g.index || verbunden(g.index, h.index)) continue;
+    const start = []; for (let i = 0; i < W * H; i++) if (gebietVon[i] === g.index && frei(i)) start.push(i);
+    if (start.length) schlage(start, (j) => gebietVon[j] === h.index && frei(j), (k) => k === g.index || k === h.index);
+  }
 }
 
 function zugaengeFreischlagen(W, H, gebietVon, boden, gebiete, deko, themenDaten) {

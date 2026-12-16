@@ -292,6 +292,10 @@
   .kampagne.welt .k-details{position:absolute;z-index:3;margin:0;top:calc(132px + var(--sat));right:calc(14px + var(--sar));bottom:calc(14px + var(--sab));
     width:min(420px,42vw);overflow:auto;overscroll-behavior:contain}
   .k-auf{display:none} .kampagne.welt .k-fuss{margin-top:12px;gap:10px;flex-wrap:wrap}
+  /* Knöpfe bleiben unten im Fenster sichtbar, auch wenn der Inhalt scrollt (Mac blendet die Scrollleiste aus – gemeldet 16.12.2026) */
+  .kampagne.welt .k-details>.k-knoepfe{position:sticky;bottom:-16px;z-index:2;margin:12px -18px -16px;padding:12px 18px 16px;background:var(--wood-dark);
+    box-shadow:0 -12px 14px -8px rgba(0,0,0,.55);border-top:1px solid rgba(255,255,255,.06)}
+  .kampagne.welt .k-details>.k-fuss{margin-top:18px}
   .kampagne.welt .k-details{transition:transform .28s ease,opacity .28s ease}
   .kampagne.welt .k-details.weg{transform:translateX(calc(100% + 40px));opacity:0;pointer-events:none}
   .k-vorschau{display:flex;flex-direction:column;gap:7px}
@@ -365,6 +369,8 @@
     .kampagne.welt .k-auf{display:block;flex:none;color:var(--gold);font-size:20px;transition:transform .2s}
     .kampagne.welt .k-details:not(.zu) .k-auf{transform:rotate(180deg)}
     .kampagne.welt .k-details.zu .k-knoepfe{margin-top:8px}
+    .kampagne.welt .k-details>.k-knoepfe{bottom:0;margin:10px -14px 0;padding:10px 14px 10px}
+    .kampagne.welt .k-details.zu>.k-knoepfe{box-shadow:none;border-top:0;margin-top:8px}
     .k-weltknoepfe{left:auto;bottom:auto;right:calc(8px + var(--sar));top:calc(112px + var(--sat));gap:6px}
     .k-wk{width:40px;height:40px;font-size:19px;border-radius:10px}
   }

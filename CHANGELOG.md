@@ -4,6 +4,40 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.79 — 16.12.2026
+Pässe durch den Fels, Fels sieht jetzt wie Fels aus, und die Knöpfe im Missionsfenster sind immer sichtbar.
+
+### Hinzugefügt
+- **Pässe durch Fels (alle Karten):** Fels ist nicht begehbar und hat Gebiete in Inseln geteilt oder Nachbarn ganz getrennt. Die Kartenerzeugung schlägt jetzt schmale Pässe frei, damit
+  - jedes Gebiet in sich zusammenhängt und
+  - benachbarte Gebiete mindestens einen begehbaren Übergang haben.
+  - Wasser, Fjorde und Glut trennen weiterhin, Bauplätze werden nie angetastet.
+  - Beispiele M6:
+    - vom Nebelwald direkt in die Kupferkuppe
+    - von der eroberten Kupferkuppe direkt in die Grauklippe
+    - ohne den Umweg über den Hafenmarkt
+  - Wirkt auch in laufenden Spielständen; Gebäude und Bauplätze bleiben, wo sie sind.
+- **Fels gut erkennbar:** Fels wird als zusammenhängendes, graues Geröllfeld gezeichnet, mit weichen, unregelmäßigen Kanten zum begehbaren Boden. Im Frostland liegen Schneehauben darauf; vorher war Fels dort nicht von Schnee zu unterscheiden. Die freigeschlagenen Pässe heben sich als Wege ab.
+
+### Bugs
+- **Weltkarte:** Im Missionsfenster rechts waren „Weiterspielen“ und „Neu beginnen“ bei kleineren Fensterhöhen (z. B. Mac im Vollbild) unten abgeschnitten. Das Fenster war scrollbar, aber macOS blendet die Scrollleiste aus. Die Knopfleiste bleibt jetzt unten im Fenster stehen, der übrige Inhalt scrollt darüber.
+- Die erste Fassung der Fels-Optik hatte harte, gerade Kanten entlang des Kachelrasters („Zwischenfelsen“). Sie ist überarbeitet, bevor sie veröffentlicht wurde.
+- Gegner wurden beim Auseinanderschieben gedrängter Einheiten über Gebietsgrenzen gedrückt, an den neuen Pässen sogar in dein Land. Gegner werden jetzt nie mehr über eine Grenze geschoben, deine Einheiten schon.
+
+### Getestet
+- Alle 366 Tests grün (`node tests/lauf.js`), davon 1 neu: Auf allen 5 Karten hängt jedes Gebiet in sich zusammen, und Nachbarn haben einen Übergang (außer über Wasser/Glut).
+  - Gegenprobe mit der alten Kartenerzeugung: Schon in Heerfahrt 1 waren Grauer Bruch, Kupferhang und Glutspalte durch Fels geteilt, dazu Kupferhang/Frostsenke und Ahnenhain/Rabenfels getrennt.
+  - Die Weg-Tests sind an die neuen Karten angepasst. Zur Kupferkuppe geht es jetzt direkt; zwei Wege gibt es z. B. Nebelwald → Nebelsenke und M5 Aschenküste → Flammenhang.
+- Browser (Playwright):
+  - Fels vorher/nachher auf Espenhain, Nebelfjord und Eisküste, Desktop/iPad/iPhone.
+  - Missionsfenster bei 1440×900, 1366×768, iPad und iPhone: Knöpfe immer sichtbar, Fußzeile durch Scrollen erreichbar.
+  - Keine Seitenfehler.
+- Bot: 27 von 30 Läufen gewonnen, dieselben drei Ausnahmen wie zuvor: M2 „schnell“, M4 „schnell“, M5 „vorsichtig“.
+- Nicht geprüft: echtes Safari auf Mac/iPad/iPhone (nur Chromium); die Backzeit der Fels-Grafik ist nicht gemessen.
+
+### Danke
+- Danke an Sebastian für die Meldungen.
+
 ## 0.7.78 — 16.12.2026
 Lagerwächter bleiben auch im Kampf in ihrem Gebiet.
 

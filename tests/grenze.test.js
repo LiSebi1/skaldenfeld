@@ -176,7 +176,11 @@ test("Rückfrage vor dem Marsch: kein Weg über dein Land → welche fremden Geb
   a.z.besitz.aschenkueste = "spieler"; a.z.besitz.flammenhang = "spieler";
   const j = a.z.armee.einheiten.find((u) => u.typ === "jarl"), s = a.mi("aschenkueste"), ziel = a.mi("flammenhang");
   j.x = s.x; j.y = s.y;
-  const d = wegDurchFremdes(a.karte, T, a.z, [j.id], { art: "gehen", x: ziel.x, y: ziel.y });
+  // seit den Pässen (v0.7.79) gibt es zwei Wege: über das Rabenmoor (frei) und über die Schwarzwacht (Rabenland)
+  const wege = wegeDurchFremdes(a.karte, T, a.z, [j.id], { art: "gehen", x: ziel.x, y: ziel.y });
+  gleich(wege.map((w) => w.ueber), [["rabenmoor"], ["schwarzwacht"]], "freier Weg zuerst");
+  const d = wege.flatMap((w) => w.durch);
+  gleich(wegDurchFremdes(a.karte, T, a.z, [j.id], { art: "gehen", x: ziel.x, y: ziel.y }), wege[0].durch, "alte Abfrage = bester Weg");
   const sw = d.find((x) => x.gid === "schwarzwacht");
   wahr(!!sw, "Schwarzwacht genannt: " + JSON.stringify(d.map((x) => x.gid)));
   wahr(sw.raben && sw.verteidiger > 0, "als Rabenland mit Verteidigern: " + JSON.stringify(sw));
@@ -194,23 +198,24 @@ test("Rückfrage vor dem Marsch: kein Weg über dein Land → welche fremden Geb
 });
 
 // Wunsch 16.12.2026 (M6): „Hier gibt es 2 Wege – bitte klicken lassen, über welches Gebiet er laufen soll“
-test("Mehrere Wege (M6 Nebelwald → Kupferkuppe): über Hafenmarkt oder Grauklippe; die Truppen bleiben auf dem gewählten Weg", () => {
+test("Mehrere Wege (M6 Nebelwald → Nebelsenke): über Grauklippe oder Kupferkuppe; die Truppen bleiben auf dem gewählten Weg", () => {
   const M6 = MI.missionsKarte(lies("../src/daten/kampagne.json"), "m6_nebelfjord", lies("../src/daten/karten/nebelfjord.json")), K6 = erzeugeKarte(M6, T);
   const neu = () => { const z = neueWirtschaft(K6, M6, D); armeeAnlegen(K6, z, E, T); return z; };
   const gv = (u) => K6.gebiete[K6.gebietVon[Math.floor(u.y) * K6.breite + Math.floor(u.x)]]?.id;
   const z = neu(), j = z.armee.einheiten.find((u) => u.typ === "jarl");
-  const wege = wegeDurchFremdes(K6, T, z, [j.id], { art: "gebiet", gid: "kupferkuppe" });
-  gleich(wege.map((w) => w.ueber), [["hafenmarkt"], ["grauklippe"]], "freier Weg zuerst, dann der mit Verteidigern");
-  gleich(wege.map((w) => w.verteidiger), [0, 3]);
-  wahr(!wege.some((w) => w.ueber.includes("kupferkuppe")), "das Ziel selbst ist kein Durchgangsgebiet");
-  gleich(wegDurchFremdes(K6, T, z, [j.id], { art: "gebiet", gid: "kupferkuppe" }).map((d) => d.gid), ["hafenmarkt"], "alte Abfrage = bester Weg");
+  // Seit den Pässen (v0.7.79) geht es zur Kupferkuppe direkt (keine Rückfrage); zur Nebelsenke gibt es zwei Wege
+  gleich(wegeDurchFremdes(K6, T, z, [j.id], { art: "gebiet", gid: "kupferkuppe" }), [], "Kupferkuppe direkt erreichbar");
+  const wege = wegeDurchFremdes(K6, T, z, [j.id], { art: "gebiet", gid: "nebelsenke" });
+  gleich(wege.map((w) => w.ueber).sort(), [["grauklippe"], ["kupferkuppe"]]);
+  wahr(!wege.some((w) => w.ueber.includes("nebelsenke")), "das Ziel selbst ist kein Durchgangsgebiet");
   for (const w of wege) {
-    const zz = neu(), jj = zz.armee.einheiten.find((u) => u.typ === "jarl"), anders = w.ueber[0] === "hafenmarkt" ? "grauklippe" : "hafenmarkt";
-    befehl(K6, zz, E, T, [jj.id], { art: "gebiet", gid: "kupferkuppe", ueber: w.ueber, ankunft: w.ankunft });
-    // bis zur Ankunft im Zielgebiet (danach kämpft er dort wie gewohnt, auch im anderen Teil der Kupferkuppe)
+    const zz = neu(), jj = zz.armee.einheiten.find((u) => u.typ === "jarl"), anders = w.ueber[0] === "kupferkuppe" ? "grauklippe" : "kupferkuppe";
+    jj.lp = 1e6;   // nur der Weg wird geprüft, nicht der Kampf
+    befehl(K6, zz, E, T, [jj.id], { art: "gebiet", gid: "nebelsenke", ueber: w.ueber, ankunft: w.ankunft });
+    // bis zur Ankunft im Zielgebiet (danach kämpft er dort wie gewohnt)
     const gesehen = new Set();
-    for (let i = 0; i < 600 && jj.lp > 0 && !gesehen.has("kupferkuppe"); i++) { armeeTakt(K6, zz, D, E, T, 0.1); gesehen.add(gv(jj)); }
-    wahr(gesehen.has("kupferkuppe"), "kommt in der Kupferkuppe an: " + [...gesehen]);
+    for (let i = 0; i < 900 && !gesehen.has("nebelsenke"); i++) { armeeTakt(K6, zz, D, E, T, 0.1); gesehen.add(gv(jj)); }
+    wahr(gesehen.has("nebelsenke"), "kommt in der Nebelsenke an: " + [...gesehen]);
     wahr(gesehen.has(w.ueber[0]), "zieht über " + w.ueber[0] + ": " + [...gesehen]);
     wahr(!gesehen.has(anders), "nicht über " + anders + ": " + [...gesehen]);
   }

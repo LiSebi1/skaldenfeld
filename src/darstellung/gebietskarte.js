@@ -16,6 +16,7 @@ import { dynamischeBaumSchluessel } from "../logik/bewohner.js";
 import { zeichneEinheit, zeichneLebensbalken, einheitHoehe, zeichneAuswahlring, zeichneBefehlsmarker, zeichneTreffer, zeichneSchaden, zeichneFahne, zeichneWarnpfeil, zeichnePluendern, zeichneAusruestungsZeichen } from "./einheitengrafik.js";
 import { istTurm } from "../logik/armee.js";
 import { zeichneErzBrocken } from "./erzgrafik.js";
+import { zeichneFelsKachel, FELS_RGB } from "./felsgrafik.js";
 import { gebaeudeUnter } from "./treffer.js";
 import { hafenAnlage, schiffZustand } from "../logik/hafen.js";
 import { stilFuer, zeichneStegKachel, zeichneStand, zeichneKran, zeichneKram, zeichneHandelsschiff } from "./hafengrafik.js";
@@ -31,7 +32,7 @@ const FELD_ZYKLUS = 60;               // Getreidefeld: Sekunden von frisch bis r
 const ZOOM_FIGUREN = 0.7;             // Figuren, Rehe, Pfeile erst ab diesem Zoom (darunter nur Pixel)
 
 const BODEN_RGB = {
-  gras: [100, 142, 72], wald: [64, 108, 60], fels: [130, 124, 116], wasser: [56, 102, 134],
+  gras: [100, 142, 72], wald: [64, 108, 60], fels: FELS_RGB, wasser: [56, 102, 134],
   erde: [138, 108, 74], sand: [202, 180, 122], moor: [82, 98, 72], glut: [152, 62, 36], schnee: [228, 236, 242],
 };
 const GRENZ_FARBE = { gold: "#e6bc52", rot: "#c8503c", neutral: "#c2b295", dim: "rgba(194,178,149,0.45)" };
@@ -460,7 +461,7 @@ export class GebietskarteAnsicht {
     const saat = this.karte.saat;
     const bn = BODEN[b];
     let [r, g, bl] = BODEN_RGB[bn];
-    const v = (hash2(saat + 11, x, y) - 0.5) * 14 + (rauschen(saat + 21, x, y, 4) - 0.5) * 16;
+    const v = (hash2(saat + 11, x, y) - 0.5) * (bn === "fels" ? 4 : 14) + (rauschen(saat + 21, x, y, 4) - 0.5) * 16;   // Fels: kaum Kachel-Rauschen, damit die Fläche verschmilzt
     r += v; g += v; bl += v;
     if (k < 0) { r = 40 + v * 0.5; g = 82 + v * 0.5; bl = 112 + v * 0.5; return [r, g, bl]; }
     if (sicht === "nebel") {
@@ -470,7 +471,7 @@ export class GebietskarteAnsicht {
     }
     const be = this.besitzDe[k], pr = this.praegung?.[k];
     const mischen = (t, a) => { r += (t[0] - r) * a; g += (t[1] - g) * a; bl += (t[2] - bl) * a; };
-    if (pr === "frost") { if (bn === "wasser") mischen([196, 222, 236], 0.62); else mischen([236, 242, 247], 0.8); }   // verschneit / vereist
+    if (pr === "frost") { if (bn === "wasser") mischen([196, 222, 236], 0.62); else mischen([236, 242, 247], bn === "fels" ? 0.3 : 0.8); }   // Fels bleibt als Stein erkennbar   // verschneit / vereist
     else if (pr === "raben") { if (bn === "wasser") mischen([92, 52, 50], 0.3); else mischen([128, 56, 42], 0.45); }   // verbranntes, rotes Land
     if (be === "spieler") mischen([230, 188, 82], 0.2);
     else if (be === "gesperrt") mischen([30, 20, 42], 0.5);
@@ -496,7 +497,12 @@ export class GebietskarteAnsicht {
       g.beginPath();
       g.moveTo(px, py - 0.6); g.lineTo(px + HW + 0.9, py + HH); g.lineTo(px, py + 2 * HH + 0.6); g.lineTo(px - HW - 0.9, py + HH);
       g.closePath(); g.fill();
-      if (fein && sicht !== "nebel") this._bodenDetail(g, BODEN[b], x, y, px, py + HH, k < 0, k >= 0 ? this.praegung?.[k] : null);
+      if (k >= 0 && sicht !== "nebel" && BODEN[b] === "fels") {   // unbegehbarer Fels: Platten, Risse, Abbruchkanten (felsgrafik.js)
+        const H = kt.hoehe, pr = this.praegung?.[k];
+        const offen = (nx, ny) => nx >= 0 && ny >= 0 && nx < W && ny < H && (kt.gebietVon[ny * W + nx] < 0 || BODEN[kt.boden[ny * W + nx]] !== "fels");
+        zeichneFelsKachel(g, { mx: px, my: py + HH, hw: HW, hh: HH, offen: { nw: offen(x - 1, y), no: offen(x, y - 1), so: offen(x + 1, y), sw: offen(x, y + 1) },
+          h1: hash2(saat + 31, x, y), h2: hash2(saat + 32, x, y), h3: hash2(saat + 33, x, y), kalt: pr === "frost", raben: pr === "raben", fein });
+      } else if (fein && sicht !== "nebel") this._bodenDetail(g, BODEN[b], x, y, px, py + HH, k < 0, k >= 0 ? this.praegung?.[k] : null);
     }
     if (fein) {
       const l = this.dekoVon.get(c.cy * this.cxN + c.cx);

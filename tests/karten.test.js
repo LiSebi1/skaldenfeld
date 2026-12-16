@@ -162,3 +162,38 @@ for (const K of KARTEN) {
     wahr(pruefeKartenDef({ ...def, fjorde: [{ punkte: [[1, 1]] }] }, THEMEN).some((t) => /fjord 1/.test(t)), "zu wenige Punkte");
   });
 }
+
+// Wunsch 16.12.2026: Fels darf kein Gebiet in Inseln teilen und Nachbarn nicht ganz trennen (M6: Kupferkuppe ↔ Nebelwald,
+// Kupferkuppe ↔ Grauklippe) – sonst laufen Truppen weite Umwege. Ausnahme: nur Wasser/Glut dazwischen.
+test("Pässe: jedes Gebiet hängt in sich zusammen, Nachbarn haben einen begehbaren Übergang (außer über Wasser/Glut)", () => {
+  for (const datei of KARTEN.map((k) => k.id)) {
+    const K = erzeugeKarte(lies("../src/daten/karten/" + datei + ".json"), THEMEN), W = K.breite, H = K.hoehe;
+    const plaetze = new Set(K.gebiete.flatMap((g) => g.bauplaetze.map((p) => p.y * W + p.x)));
+    const geht = (i) => !!THEMEN.boeden[BODEN[K.boden[i]]]?.begehbar;
+    const frei = (i) => K.gebietVon[i] >= 0 && geht(i) && !plaetze.has(i);
+    const fels = (i) => K.gebietVon[i] >= 0 && BODEN[K.boden[i]] === "fels" && !plaetze.has(i);
+    // Zusammenhang in einer Kachelmenge (erlaubt), ab Start
+    const flut = (start, erlaubt) => { const seen = new Set(start), q = [...start];
+      while (q.length) { const j = q.pop(), x = j % W, y = (j - x) / W;
+        for (const [dx, dy] of N4) { const nx = x + dx, ny = y + dy, k = ny * W + nx; if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen.has(k) || !erlaubt(k)) continue; seen.add(k); q.push(k); } }
+      return seen; };
+    const fehler = [];
+    for (const g of K.gebiete) {
+      const teil = []; for (let i = 0; i < W * H; i++) if (K.gebietVon[i] === g.index && frei(i)) teil.push(i);
+      if (!teil.length) continue;
+      // Inseln, die nur Fels trennt (Wasser/Glut dürfen trennen, z. B. Inseln an der Fjordküste)
+      const erreicht = flut([teil[0]], (k) => K.gebietVon[k] === g.index && frei(k));
+      const mitFelsG = flut([teil[0]], (k) => K.gebietVon[k] === g.index && (frei(k) || fels(k)));
+      if (teil.some((i) => !erreicht.has(i) && mitFelsG.has(i))) fehler.push(g.id + " in Inseln (Fels)");
+      for (const nid of g.nachbarn) {
+        const h = K.gebiete[K.index.get(nid)]; if (h.index < g.index) continue;
+        const inAB = (k) => K.gebietVon[k] === g.index || K.gebietVon[k] === h.index;
+        const ziel = (set) => [...set].some((k) => K.gebietVon[k] === h.index);
+        const begehbar = ziel(flut(teil, (k) => inAB(k) && frei(k)));
+        const mitFels = ziel(flut(teil, (k) => inAB(k) && (frei(k) || fels(k))));
+        if (mitFels && !begehbar) fehler.push(g.id + "↔" + h.id + " nur durch Fels getrennt");
+      }
+    }
+    gleich(fehler, [], datei);
+  }
+});
