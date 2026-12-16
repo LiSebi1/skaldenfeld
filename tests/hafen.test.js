@@ -9,6 +9,8 @@ const T = lies("../src/daten/gebietsthemen.json");
 const KARTEN = [["nebelfjord", "hafenmarkt"], ["eiskueste", "silberhafen"]];
 const geladen = KARTEN.map(([k, gid]) => { const K = erzeugeKarte(lies("../src/daten/karten/" + k + ".json"), T); return { k, gid, K, A: hafenAnlage(K, T) }; });
 const wasser = (K, x, y) => x >= 0 && y >= 0 && x < K.breite && y < K.hoehe && BODEN[K.boden[y * K.breite + x]] === "wasser";
+// offenes Meer: Wasserkachel oder jenseits des Kartenrands (dorthin fahren die Fernfahrer, v0.7.83)
+const meer = (K, x, y) => x < 0 || y < 0 || x >= K.breite || y >= K.hoehe || wasser(K, x, y);
 const begehbar = (K, x, y) => !wasser(K, x, y) && T.boeden[BODEN[K.boden[y * K.breite + x]]].begehbar !== false;
 const gebietVon = (K, x, y) => K.gebietVon[y * K.breite + x];
 
@@ -72,7 +74,7 @@ test("alle Routenpunkte liegen auf Wasser und nicht auf dem Steg", () => {
       wahr(s.route.length >= 2 && s.laenge > 1, gid + ": Route zu kurz");
       for (const p of s.route) {
         const x = Math.floor(p.x), y = Math.floor(p.y);
-        wahr(wasser(K, x, y), gid + ": Routenpunkt " + p.x + "," + p.y + " nicht auf Wasser");
+        wahr(meer(K, x, y), gid + ": Routenpunkt " + p.x + "," + p.y + " nicht auf Wasser");
         wahr(!steg.has(x + "," + y), gid + ": Routenpunkt auf dem Steg");
       }
     }
@@ -86,7 +88,7 @@ test("Schiffe sind zu jeder Zeit auf Wasser (nie auf dem Steg) und fahren wirkli
       let weg = 0, vx = null, vy = null;
       for (let t = 0; t < a.zyklus * 2.2; t += 0.2) {
         const z = schiffZustand(a, s.nr, t), x = Math.floor(z.x), y = Math.floor(z.y);
-        wahr(wasser(K, x, y), gid + " Schiff " + s.nr + " t=" + t.toFixed(1) + " an Land (" + z.x.toFixed(2) + "," + z.y.toFixed(2) + ")");
+        wahr(meer(K, x, y), gid + " Schiff " + s.nr + " t=" + t.toFixed(1) + " an Land (" + z.x.toFixed(2) + "," + z.y.toFixed(2) + ")");
         wahr(!steg.has(x + "," + y), gid + " Schiff " + s.nr + " auf dem Steg bei t=" + t.toFixed(1));
         wahr(Number.isFinite(z.kurs), "Kurs");
         if (vx != null) weg += Math.hypot(z.x - vx, z.y - vy);
@@ -103,7 +105,7 @@ test("Schiffe liegen am Steg (einige Sekunden) und fahren dann wieder ab", () =>
     for (const s of a.schiffe) {
       const t0 = -s.versatz;   // Zeit, zu der dieses Schiff gerade ankommt/anlegt (Zyklusbeginn)
       const L = a.liegeplaetze[s.liegeplatz];
-      const z0 = schiffZustand(a, s.nr, t0 + 0.01), z1 = schiffZustand(a, s.nr, t0 + LIEGEZEIT - 0.05), z2 = schiffZustand(a, s.nr, t0 + LIEGEZEIT + a.fahrzeit * 0.5);
+      const z0 = schiffZustand(a, s.nr, t0 + 0.01), z1 = schiffZustand(a, s.nr, t0 + LIEGEZEIT - 0.05), z2 = schiffZustand(a, s.nr, t0 + LIEGEZEIT + (s.fahrzeit ?? a.fahrzeit) * 0.5);
       gleich(z0.phase, "liegt"); gleich(z1.phase, "liegt");
       wahr(Math.hypot(z0.x - L.px, z0.y - L.py) < 1e-6 && Math.hypot(z1.x - L.px, z1.y - L.py) < 1e-6, "liegt nicht am Liegeplatz");
       gleich(z2.phase, "hin");
@@ -170,4 +172,23 @@ test("Handelsschiff flackert nicht: pendelt der Kurs knapp um den Grenzwinkel, b
   }
   // ohne Gedächtnis (alte Zeichnung) unterscheiden sich die Bilder an derselben Stelle – die Prüfung greift also
   wahr(aufnahme(3 * Math.PI / 4 + 0.05, undefined) !== aufnahme(3 * Math.PI / 4 - 0.05, undefined), "ohne Gedächtnis kippt die Reihenfolge");
+});
+
+// Wunsch 16.12.2026: „Die Schiffe sollen auch außerhalb der Karte fahren, als ob sie von weiter Ferne kommen“
+test("Fernfahrer: je Hafen fahren 2 Schiffe über den Kartenrand hinaus aufs offene Meer, eins bleibt im Becken", () => {
+  for (const { K, gid, A } of geladen) {
+    const a = A[gid], fern = a.schiffe.filter((s) => s.fern);
+    gleich(fern.length, 2, gid + ": zwei Fernfahrer");
+    gleich(a.schiffe.filter((s) => !s.fern).length, 1, gid + ": ein Küstenschiff");
+    for (const s of fern) {
+      const e = s.route[s.route.length - 1];
+      const draussen = Math.max(-e.x, -e.y, e.x - K.breite, e.y - K.hoehe);
+      wahr(draussen >= 10, gid + " Schiff " + s.nr + ": nur " + draussen.toFixed(1) + " Kacheln über den Rand");
+      // eigene Fahrzeit: Fernfahrer brauchen länger, das Küstenschiff bleibt flott
+      wahr(s.fahrzeit > a.schiffe.find((x) => !x.fern).fahrzeit, gid + ": Fernfahrer langsamer unterwegs als das Küstenschiff");
+    }
+    // der Fernfahrer ist zur Wendezeit wirklich draußen
+    const s = fern[0], tw = -s.versatz + a.liegezeit + s.fahrzeit + a.wendezeit / 2, z = schiffZustand(a, s.nr, tw);
+    wahr(z.x < 0 || z.y < 0 || z.x >= K.breite || z.y >= K.hoehe, gid + ": bei der Wende außerhalb der Karte (" + z.x.toFixed(1) + "," + z.y.toFixed(1) + ")");
+  }
 });

@@ -17,6 +17,7 @@ const TEMPO = 0.5;               // Kacheln je Sekunde im Durchschnitt (gemächl
 const STEG_MAX = 3;              // Länge des Stegs über dem Wasser (Kacheln)
 const ROUTE_MIN = 7, ROUTE_MAX = 12;   // gewünschte Fahrstrecke (Wegkosten) bis zum Wendepunkt
 const SCHIFFE = 3;
+const FERN = 16;                 // Fernfahrer fahren so weit (Kacheln) über den Kartenrand hinaus aufs offene Meer
 const SEITE = 0.14;              // Rechtsverkehr: seitlicher Versatz der Schiffe (Kacheln)
 const ANLEGE = 0.34;             // Das Schiff liegt so weit aus der Kachelmitte zum Steg hin
 
@@ -78,8 +79,8 @@ export function hafenAnlage(karte, themen) {
     const fenster = 24;
     const nahLand = (x, y) => N8.some(([dx, dy]) => !istW(x + dx, y + dy));
     // Wegkosten auf dem Wasserkörper ab (sx, sy); die Stegkacheln sind gesperrt
-    function dijkstra(sx, sy, ps, ex) {
-      const ok = (x, y) => imC(x, y) && !ps.has(x + "," + y) && Math.abs(x - ex.x) <= fenster && Math.abs(y - ex.y) <= fenster;
+    function dijkstra(sx, sy, ps, ex, ohneFenster = false) {
+      const ok = (x, y) => imC(x, y) && !ps.has(x + "," + y) && (ohneFenster || (Math.abs(x - ex.x) <= fenster && Math.abs(y - ex.y) <= fenster));
       const dist = new Map(), vor = new Map(), key = (x, y) => y * W + x, heap = [[0, sx, sy]];
       dist.set(key(sx, sy), 0);
       const push = (e) => { heap.push(e); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
@@ -213,7 +214,8 @@ export function hafenAnlage(karte, themen) {
     const laenge = (r) => r.reduce((s, p, i) => s + (i ? Math.hypot(p[0] - r[i - 1][0], p[1] - r[i - 1][1]) : 0), 0);
 
     const sperrSet = pierSet, ende0 = pier[pier.length - 1];
-    const ok = (x, y) => imC(x, y) && !sperrSet.has(x + "," + y) && Math.abs(x - ende0.x) <= fenster && Math.abs(y - ende0.y) <= fenster;
+    let fensterAn = true;   // Fernfahrer (unten) suchen ihren Weg über den ganzen Wasserkörper
+    const ok = (x, y) => imC(x, y) && !sperrSet.has(x + "," + y) && (!fensterAn || (Math.abs(x - ende0.x) <= fenster && Math.abs(y - ende0.y) <= fenster));
     const lauf = lieg.map((l) => dijkstra(l.x, l.y, sperrSet, ende0));
     // Wendepunkte aus dem Wegkostenfeld des ersten Liegeplatzes
     const d0 = lauf[0].dist, cands = [];
@@ -253,9 +255,35 @@ export function hafenAnlage(karte, themen) {
         return;
       }
     });
+    // Fernfahrer (Wunsch 16.12.2026: „als ob sie von weiter Ferne kommen“): Schiff 1 und 2 fahren vom Liegeplatz über
+    // das Wasser bis an den Kartenrand und FERN Kacheln darüber hinaus aufs offene Meer; das dritte bleibt im Hafenbecken.
+    // Geht das nicht (Wasser erreicht den Rand nicht), bleibt die Route im Becken.
+    fensterAn = false;
+    const B4 = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    for (const sh of schiffe) {
+      if (sh.nr % 3 === 2) continue;
+      const L = lieg[sh.liegeplatz], { dist, vor } = dijkstra(L.x, L.y, sperrSet, L, true);
+      let rand = null;
+      for (const [k, c] of dist) {
+        const x = k % W, y = (k / W) | 0;
+        if (x !== 0 && y !== 0 && x !== W - 1 && y !== H - 1) continue;
+        if (!rand || c < rand.c) rand = { k, c, x, y };
+      }
+      if (!rand) continue;
+      const kett = [];
+      for (let k = rand.k; k !== undefined; k = vor.get(k)) kett.push([(k % W) + 0.5, ((k / W) | 0) + 0.5]);
+      kett.reverse();
+      const innen = ziehen([[L.px, L.py], ...kett]);
+      const [ax, ay] = rand.x === 0 ? B4[0] : rand.x === W - 1 ? B4[1] : rand.y === 0 ? B4[2] : B4[3];
+      const quer = (sh.nr % 2 ? 1.5 : -1.5);   // die Fernfahrer laufen draußen nicht genau übereinander
+      const e = innen[innen.length - 1];
+      const route = [...innen, [e[0] + ax * 2, e[1] + ay * 2], [e[0] + ax * FERN - ay * quer, e[1] + ay * FERN + ax * quer]].map(([x, y]) => ({ x, y }));
+      sh.route = route; sh.laenge = laenge(route.map((p) => [p.x, p.y])); sh.fern = true;
+    }
+    fensterAn = true;
     if (!schiffe.length) return null;
     const lmax = Math.max(...schiffe.map((s) => s.laenge));
-    const fahrzeit = Math.max(8, lmax / TEMPO), zyklus = LIEGEZEIT + WENDEZEIT + 2 * fahrzeit;
+    const fahrzeit = Math.max(8, lmax / TEMPO), zyklus = LIEGEZEIT + WENDEZEIT + 2 * fahrzeit;   // (längste; je Schiff: s.fahrzeit, s.zyklus)
     // Anlegekurs je Liegeplatz: parallel zum Steg, in die Richtung, aus der das Schiff ankommt
     schiffe.forEach((s, i) => {
       const r = s.route, ax = r[0].x - r[1].x, ay = r[0].y - r[1].y;   // Ankunftsrichtung = rückwärts auf dem Hinweg
@@ -268,8 +296,10 @@ export function hafenAnlage(karte, themen) {
         if (dk > Math.PI) dk -= 2 * Math.PI; if (dk < -Math.PI) dk += 2 * Math.PI;
         if (Math.abs(dk) > Math.PI - 0.7) s.uturn = true;
       }
-      s.versatz = (i * zyklus) / schiffe.length;
-      s.tempo = s.laenge / fahrzeit;
+      // eigene Fahrzeit je Schiff (sonst führen die Küstenschiffe so langsam wie die Fernfahrer)
+      s.fahrzeit = Math.max(8, s.laenge / TEMPO); s.zyklus = LIEGEZEIT + WENDEZEIT + 2 * s.fahrzeit;
+      s.versatz = (i * s.zyklus) / schiffe.length;
+      s.tempo = s.laenge / s.fahrzeit;
       s.variante = i;
     });
     return {
@@ -302,7 +332,7 @@ function richtungAn(r, s, L) {   // Fahrtrichtung (Winkel in Kachelkoordinaten) 
 // Lage von Schiff nr zur Zeit tSek (Sekunden, läuft nur bei laufendem Spiel).
 // Ergebnis: { x, y (Kachelkoordinaten), kurs (Winkel in Kachelkoordinaten, 0 = +x), phase: "liegt"|"hin"|"wendet"|"zurueck", fahrt: 0..1 }
 export function schiffZustand(anlage, nr, tSek) {
-  const sh = anlage.schiffe[nr], r = sh.route, L = sh.laenge, Z = anlage.zyklus, F = anlage.fahrzeit;
+  const sh = anlage.schiffe[nr], r = sh.route, L = sh.laenge, Z = sh.zyklus ?? anlage.zyklus, F = sh.fahrzeit ?? anlage.fahrzeit;
   const u = (((tSek + sh.versatz) % Z) + Z) % Z;
   const D = anlage.liegezeit, Wd = anlage.wendezeit;
   const sanft = (p) => 0.5 * p + 0.5 * glatt(p);   // gemächlich anfahren und ausrollen

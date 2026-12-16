@@ -4,6 +4,28 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.83 — 16.12.2026
+Handelsschiffe kommen aus der Ferne: Sie fahren über den Kartenrand hinaus aufs offene Meer und wieder zurück.
+
+### Hinzugefügt
+- **Fernfahrer im Hafen** (Hafenmarkt M6, Silberhafen M9): Zwei der drei Handelsschiffe fahren vom Steg über das Wasser bis an den Kartenrand und rund 16 Felder darüber hinaus aufs offene Meer, wenden dort und kommen zurück.
+  - Weit draußen verblassen sie im Dunst, als kämen sie von weit her.
+  - Das dritte Schiff bleibt im Hafenbecken, damit am Steg immer etwas los ist.
+- Jedes Schiff hat jetzt seine eigene Fahrzeit. Die langen Fahrten der Fernfahrer bremsen das Küstenschiff nicht aus.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 370 Tests grün (`node tests/lauf.js`), davon 1 neu: Je Hafen fahren 2 Fernfahrer mindestens 10 Felder über den Kartenrand und sind zur Wendezeit wirklich draußen. Fernfahrer sind länger unterwegs als das Küstenschiff.
+- Die Wasser-Tests gelten jetzt für „offenes Meer“, also Wasserkacheln oder jenseits des Kartenrands. Die Schiffe sind zu jeder Zeit auf dem Wasser und nie auf dem Steg.
+- Gegenprobe mit der alten Datei: keine Fernfahrer.
+- Browser (Playwright): 1 Minute am Südrand vor dem Hafenmarkt aufgenommen. Schiffe fahren aus dem Hafen über den Kartenrand ins Meer und zurück, keine Seitenfehler.
+- Nicht geprüft: echtes Safari.
+
+### Danke
+- Danke an Sebastian für die Idee.
+
 ## 0.7.82 — 16.12.2026
 Die Masten der Handelsschiffe flackern nicht mehr.
 
