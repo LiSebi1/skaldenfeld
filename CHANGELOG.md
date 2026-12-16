@@ -4,6 +4,33 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.87 — 16.12.2026
+Am iPhone: Die Befehlsleiste der Armee ist nicht mehr riesig, und die Bewohner-Anzeige zeigt ehrlich, wie voll die Wohnplätze sind.
+
+### Hinzugefügt
+- Keine.
+
+### Bugs
+- **Befehlsleiste am Handy viel zu hoch:**
+  - Der Hinweis „Tippe ein Ziel …“ stand in derselben Zeile wie „Schlachtruf“ und „Heilung“. Ihm blieben nur etwa 60 px Breite, deshalb brach er auf 7 Zeilen um und streckte die Fähigkeitsknöpfe auf die gleiche Höhe.
+  - Jetzt steht er am Handy in einer eigenen Zeile darunter. Die Höhe sinkt von 162 auf 117 px, die Knöpfe sind wieder normal groß.
+  - Am Tablet, am Desktop und am quer gehaltenen Handy bleibt alles in einer Zeile.
+- **Bewohner-Anzeige am Handy (kompakt) zählte die Krieger nicht mit:**
+  - Angezeigt wurde „12 · 🏠14“, das sah nach 2 freien Wohnplätzen aus. Mit 2 Kriegern waren aber alle 14 belegt, deshalb kamen keine neuen Bürger.
+  - Jetzt steht dort „🏠14/14“ (belegt/alle), rot, wenn alles voll ist.
+
+### Getestet
+- Alle 374 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright), M6 im Befehlsmodus, keine Seitenfehler:
+  - iPhone hochkant: Leiste 117 statt 162 px hoch, Fähigkeitsknöpfe 46 px, Truppenleiste sitzt darüber.
+  - iPad, iPhone quer, Desktop: unverändert in einer Zeile.
+  - Bewohner bei voller Belegung durch Krieger: „🏠5/5“.
+  - Gegenprobe mit den alten Dateien: 162 px hohe Leiste und „🏠5“.
+- Nicht geprüft: echtes Safari am iPhone.
+
+### Danke
+- Danke an Sebastian für den Hinweis.
+
 ## 0.7.86 — 16.12.2026
 Der Hafen lebt: Arbeiter laden Schiffe ent und be, der Kai im Hafenmarkt bekommt seinen eigenen Steg, und die Schiffe verschwinden hinter dem Kartenrand im Dunst. Die Eishütte passt jetzt zum Rest.
 

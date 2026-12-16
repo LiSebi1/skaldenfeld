@@ -308,7 +308,9 @@ async function start() {
     const bc = leistenChip("_bev", "👥");
     setzeChip(bc, "rc bev", "Bürger " + z.siedler + " (davon " + belegt + " bei der Arbeit, " + frei + " frei)" + (kaempfer ? " + Krieger " + kaempfer + " = " + (z.siedler + kaempfer) : "") + " · Wohnplätze " + wohn,
       kompakt ? String(z.siedler) : z.siedler + (kaempfer ? " + ⚔️ " + kaempfer + " = " + (z.siedler + kaempfer) : ""),
-      kompakt + "|" + frei + "|" + wohn, () => kompakt ? [frei > 0 ? el("span", { class: "frei" }, frei + " frei") : "🏠" + wohn]   // kompakt: Krieger stehen auf „Armee (n)“
+      kompakt + "|" + frei + "|" + wohn + "|" + kaempfer, () => kompakt ? [frei > 0 ? el("span", { class: "frei" }, frei + " frei")
+          // belegte/alle Wohnplätze – Krieger wohnen mit (Meldung 16.12.2026: „12 · 🏠14“ sah nach 2 freien Plätzen aus, war aber voll)
+          : el("span", { class: z.siedler + kaempfer >= wohn ? "neg" : "" }, "🏠" + (z.siedler + kaempfer) + "/" + wohn)]   // kompakt: Krieger stehen auf „Armee (n)“
         : [frei > 0 ? el("span", { class: "frei" }, frei + " frei · ") : "", "Plätze " + wohn]);
     roots.push(bc.root);
     // Ruhm der Mission (Wunsch 14.12.2026): Stand und laufender Zuwachs aus eigenen Ruhm-Gebieten (z. B. Ahnenfeuer +1/min)
