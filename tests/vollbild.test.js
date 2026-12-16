@@ -18,7 +18,7 @@ function browser(art) {   // nachgebautes document: "standard" (Chrome/Firefox/E
 
 console.log("Vollbild:");
 
-test("Chrome/Firefox/Edge: möglich, einschalten (Leiste ausgeblendet) und wieder aus", async () => {
+test("Chrome/Firefox/Edge: möglich, einschalten (Leiste ausgeblendet) und wieder aus", () => {
   const { d, log } = browser("standard");
   wahr(vollbildMoeglich(d));
   vollbildUmschalten(d); wahr(imVollbild(d), "an");

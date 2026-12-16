@@ -4,6 +4,36 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.82 — 16.12.2026
+Die Masten der Handelsschiffe flackern nicht mehr.
+
+### Hinzugefügt
+- Keine neuen Funktionen.
+
+### Bugs
+- **Handelsschiffe im Hafen: Masten und Segel flackerten** (gemeldet am iPad).
+  - Ursache: Am Steg liegt ein Schiff oft genau in einem Grenzwinkel. Beim leichten Schaukeln kippten dort drei Entscheidungen bei jedem Bild hin und her:
+    - ob das Segel vor oder hinter dem Mast gezeichnet wird,
+    - welche Bordwand vorne liegt,
+    - zu welcher Seite die Rah zum Betrachter gedreht wird.
+  - Im Hafenmarkt waren das bis zu 591 Wechsel in 2 Minuten.
+  - Jetzt merkt sich jedes Schiff seinen Zustand und wechselt erst, wenn es deutlich über die Grenze hinaus gedreht hat. Das passiert nur noch einmal pro Wende. Das Segel bleibt dabei immer mindestens zur Hälfte sichtbar.
+- **Tests:** Die Testhilfe hat async-Tests nicht wirklich geprüft; ihre Fehler wurden verschluckt.
+  - Betroffen war der erste Vollbild-Test aus v0.7.73. Er ist jetzt synchron und besteht wirklich.
+  - Die Testhilfe meldet async-Tests künftig als Fehler.
+
+### Getestet
+- Alle 370 Tests grün (`node tests/lauf.js`), davon 1 neu: Ein Schiff pendelt knapp um die vier Grenzwinkel, und das Bild bleibt gleich aufgebaut. Die Rah springt an keinem von 128 Kurswinkeln.
+- Gegenproben mit der alten Zeichnung:
+  - Zeichenreihenfolge kippt am Grenzwinkel 2,36.
+  - Die Rah springt an 6 von 128 Kurswinkeln.
+- Gemessen über 2 Minuten je Schiff: Rah-Wechsel von bis zu 535 auf 6–17 (nur bei Wenden).
+- Browser (Playwright): Hafenmarkt auf Desktop und iPad, Schiffe fahren, keine Seitenfehler.
+- Nicht geprüft: echtes iPad-Safari.
+
+### Danke
+- Danke an Sebastian für die Meldung.
+
 ## 0.7.81 — 16.12.2026
 Wichtige Korrektur: Spielstände von vor dem Kai gingen beim Laden verloren. Dazu ein Schutz, damit ein versehentlicher Neustart auf einem Gerät den Fortschritt auf den anderen nicht mehr löscht.
 

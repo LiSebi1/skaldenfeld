@@ -133,3 +133,41 @@ test("Bewegung ist flüssig (keine Sprünge zwischen zwei Bildern) und der Kurs 
 test("Anlage ist deterministisch (zweimal gleich)", () => {
   for (const { K, A } of geladen) gleich(hafenAnlage(K, T), A);
 });
+
+// Meldung 16.12.2026 (iPad): „Die Masten von den Schiffen flackern komplett“ – am Steg liegt ein Schiff oft genau im
+// Grenzwinkel; beim Schaukeln kippten Zeichenreihenfolge (Segel vor/hinter dem Mast), Bordwand-Seite und Rah hin und her.
+const { zeichneHandelsschiff } = await import("../src/darstellung/hafengrafik.js");   // pruef.js ist synchron → vorab laden
+test("Handelsschiff flackert nicht: pendelt der Kurs knapp um den Grenzwinkel, bleibt das Bild gleich aufgebaut", () => {
+  const aufnahme = (kurs, merk) => {
+    const spur = [];
+    const ctx = new Proxy({}, {
+      get: (o, k) => (k in o ? o[k] : () => {}),
+      set: (o, k, v) => { if (k === "fillStyle" || k === "strokeStyle") spur.push(k[0] + ":" + v); o[k] = v; return true; },
+    });
+    zeichneHandelsschiff(ctx, 0, 0, { kurs, var: 0, stil: "frei", t: 1000, fahrt: false, einfach: false, merk });
+    return spur.join("|");
+  };
+  for (const grenze of [3 * Math.PI / 4, -Math.PI / 4, Math.PI / 4, -3 * Math.PI / 4]) {
+    const merk = {};
+    const bilder = [0.02, -0.02, 0.05, -0.05, 0.01].map((d) => aufnahme(grenze + d, merk));
+    gleich(new Set(bilder).size, 1, "Grenzwinkel " + grenze.toFixed(2) + ": gleiche Zeichenreihenfolge");
+  }
+  // Rah (Segelstange, Farbe #5e4228): ihre Richtung auf dem Bildschirm springt beim Pendeln nicht
+  const rah = (kurs, merk) => {
+    let pfad = [], pts = [];
+    const ctx = new Proxy({}, {
+      get: (o, k) => k === "beginPath" ? () => { pfad = []; } : (k === "moveTo" || k === "lineTo") ? (x, y) => { pfad.push([x, y]); }
+        : k === "stroke" ? () => { if (o.strokeStyle === "#5e4228" && pfad.length === 2) pts = pfad.slice(); } : (k in o ? o[k] : () => {}),
+      set: (o, k, v) => { o[k] = v; return true; },
+    });
+    zeichneHandelsschiff(ctx, 0, 0, { kurs, var: 0, stil: "frei", t: 1000, fahrt: false, einfach: false, merk });
+    const [p, q] = pts.slice(-2); return Math.atan2(q[1] - p[1], q[0] - p[0]);
+  };
+  for (let g = -Math.PI; g < Math.PI; g += Math.PI / 64) {   // 128 Kurswinkel (der alte Code sprang an 6 davon)
+    const merk = {}, w = [0.03, -0.03, 0.06, -0.06, 0].map((d) => rah(g + d, merk));
+    const spanne = Math.max(...w.map((x) => Math.abs(Math.atan2(Math.sin(x - w[0]), Math.cos(x - w[0])))));
+    wahr(spanne < 0.3, "Rah springt bei Kurs " + g.toFixed(2) + " (Spanne " + spanne.toFixed(2) + ")");
+  }
+  // ohne Gedächtnis (alte Zeichnung) unterscheiden sich die Bilder an derselben Stelle – die Prüfung greift also
+  wahr(aufnahme(3 * Math.PI / 4 + 0.05, undefined) !== aufnahme(3 * Math.PI / 4 - 0.05, undefined), "ohne Gedächtnis kippt die Reihenfolge");
+});

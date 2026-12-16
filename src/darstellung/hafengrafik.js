@@ -244,6 +244,16 @@ export function zeichneKram(ctx, sx, sy, art, stil) {
 // o: { kurs (Winkel in Kachelkoordinaten), var, stil, t (ms), fahrt (true = in Fahrt), einfach }
 const N_RUMPF = 10;
 const L_RUMPF = 25, B_RUMPF = 5.6;   // Länge und halbe Breite in Pixeln (kleiner als ein Kriegs-Langschiff)
+// o.merk: je Schiff ein dauerhaftes Objekt – Entscheidungen, die an einem Grenzwinkel kippen (was liegt vorn/hinten),
+// wechseln erst mit Abstand zur Grenze (Hysterese). Ohne das flackerten Mast/Segel/Bordwand beim Schaukeln am Steg
+// (gemeldet 16.12.2026, iPad: „die Masten flackern komplett“ – bis zu 591 Wechsel in 2 min).
+const HYST = 0.15;
+function kippe(merk, name, wert) {
+  if (!merk) return wert > 0;
+  const alt = merk[name];
+  const neu = alt === undefined ? wert > 0 : alt ? wert > -HYST : wert > HYST;
+  merk[name] = neu; return neu;
+}
 export function zeichneHandelsschiff(ctx, sx, sy, o) {
   const S = STILE[o.stil] || STILE.frei, t = o.t, v = o.var | 0;
   C = ctx; ctx.save(); ctx.translate(sx, sy);
@@ -287,13 +297,13 @@ export function zeichneHandelsschiff(ctx, sx, sy, o) {
   // Fracht an Deck (vor dem Mast, im Heck)
   const kiste = (a, b, h, m) => { const [u, w] = [fx * a + nx * b, fy * a + ny * b]; box(u - 2, w - 2, u + 2, w + 2, zs(a / hl) - 0.4 + bob, zs(a / hl) - 0.4 + h + bob, m, "rgba(28,18,10,0.5)"); };
   const kistenM = o.stil === "raben" ? { l: "#4a3a34", r: "#2f2420", t: "#5a463c" } : { l: "#b58650", r: "#8a6238", t: "#c79a5e" };
-  const hinten = fx + fy >= 0;   // Schiff schaut zum Betrachter: Heck liegt hinten
+  const hinten = kippe(o.merk, "hinten", fx + fy);   // Schiff schaut zum Betrachter: Heck liegt hinten
   const lad = [[-0.55 * hl, 0.9, 3.4], [-0.3 * hl, -1.2, 3.4]];
   if (!hinten) lad.reverse();
   for (const [a, b, h] of lad) kiste(a, b, h, kistenM);
   // nahe Bordwand (die dem Betrachter zugewandte Seite)
-  const sv = nx + ny >= 0 ? 1 : -1;
-  const hell = (nx - ny) * sv < 0;   // Außenseite zeigt nach links -> hell
+  const sv = kippe(o.merk, "seite", nx + ny) ? 1 : -1;
+  const links = kippe(o.merk, "links", ny - nx), hell = sv > 0 ? links : !links;   // Außenseite zeigt nach links -> hell
   const wand = hell ? S.rumpf.l : S.rumpf.r;
   for (let i = 0; i < pts.length - 1; i++) {
     const p = pts[i], q = pts[i + 1];
@@ -314,12 +324,19 @@ export function zeichneHandelsschiff(ctx, sx, sy, o) {
   // Mast, Rah, Segel
   const am = hl * 0.1, zy = 25, zf = 12.5, sw = 7.6;
   const tau = Math.atan2(-1, 1), nuw = o.kurs + Math.PI / 2;   // Rah möglichst quer über den Bildschirm
-  let dl = ((tau - nuw) % Math.PI + Math.PI * 1.5) % Math.PI - Math.PI / 2;
-  dl = Math.max(-0.87, Math.min(0.87, dl));
+  // Drehung der Rah zum Betrachter (bis 0,87), damit das Segel gut zu sehen ist. Die Rah ist eine Linie (π-periodisch):
+  // An der Grenze kann sie auf beide Seiten drehen – früher sprang sie dort bei jedem Schaukeln von −0,87 auf +0,87
+  // (Flackern). Jetzt bleibt sie auf ihrer Seite, bis das Schiff 0,3 rad über die Grenze hinaus gedreht hat.
+  let d0 = ((tau - nuw) % Math.PI + Math.PI * 1.5) % Math.PI - Math.PI / 2;
+  if (o.merk && o.merk.dRah !== undefined) for (const k of [-Math.PI, Math.PI]) {
+    if (Math.abs(d0 + k - o.merk.dRah) < Math.abs(d0 - o.merk.dRah) && Math.abs(d0 + k) < Math.PI / 2 + 0.3) d0 += k;
+  }
+  if (o.merk) o.merk.dRah = d0;
+  const dl = Math.max(-0.87, Math.min(0.87, d0));
   const ya = nuw + dl, yx = Math.cos(ya), yy = Math.sin(ya);
   let px_ = -yy, py_ = yx; if (px_ * fx + py_ * fy < 0) { px_ = -px_; py_ = -py_; }   // Bauchrichtung = nach vorn
   const mu = fx * am, mv = fy * am;
-  const segelHinter = fx + fy > 0;   // Segelbauch zeigt zum Betrachter: Segel liegt vor dem Mast
+  const segelHinter = kippe(o.merk, "segel", fx + fy);   // Segelbauch zeigt zum Betrachter: Segel liegt vor dem Mast
   const sg = S.segel[v % S.segel.length], NS = 8;
   const mast = () => sl([[mu, mv, zs(am / hl) + bob - 1, mu, mv, zy + 3.4 + bob]], o.stil === "raben" ? "#241a16" : "#4b3220", 1.7);
   const segel = () => {
