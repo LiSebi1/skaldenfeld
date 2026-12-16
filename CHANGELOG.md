@@ -4,6 +4,30 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.88 — 16.12.2026
+Die Hafenarbeiter stehen nicht mehr herum, wenn kein Schiff am Steg liegt.
+
+### Hinzugefügt
+- **Hafenarbeit zwischen den Schiffen:** Liegt kein Schiff am Steg, arbeiten die Arbeiter abwechselnd an Land:
+  - Sie holen Kisten vom Steg, tragen sie zum Stand (bzw. zum Handelsposten) und schlichten sie dort kniend.
+  - Sie holen Säcke vom Stand und stellen sie für das nächste Schiff am Stegende bereit.
+  - Jede Runde beginnt und endet am Stegende. Kommt ein Schiff, gehen sie ohne Sprung zum Be- und Entladen über.
+
+### Bugs
+- Ohne Schiff standen die Hafenarbeiter bis zu 80 Sekunden still am Stegende.
+
+### Getestet
+- Alle 375 Tests grün (`node tests/lauf.js`), davon 1 neu:
+  - In allen Häfen (Hafenmarkt, Kai, Silberhafen) steht kein Arbeiter länger als 1,5 s untätig.
+  - Ohne Schiff wird getragen und geschlichtet.
+  - Kein Schritt führt ins Wasser, kein Arbeiter springt.
+  - Gegenprobe mit dem alten Code: 80,5 s Stillstand, der Test schlägt an.
+- Browser (Playwright, iPhone): Hafenmarkt zu sechs Zeitpunkten ohne angelegtes Schiff. Die Arbeiter tragen Säcke und Kisten oder schlichten kniend am Stand. Keine Seitenfehler.
+- Nicht geprüft: echtes Safari.
+
+### Danke
+- Danke an Sebastian für den Hinweis.
+
 ## 0.7.87 — 16.12.2026
 Am iPhone: Die Befehlsleiste der Armee ist nicht mehr riesig, und die Bewohner-Anzeige zeigt ehrlich, wie voll die Wohnplätze sind.
 

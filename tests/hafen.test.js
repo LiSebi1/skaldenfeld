@@ -251,3 +251,29 @@ test("Handelsschiff hält die vorgegebene Deckkraft (auch in Fahrt mit Kielwasse
     wahr(max > 0, "es wurde gezeichnet");
   }
 });
+
+// Meldung 16.12.2026 (iPhone): „Personen bleiben einfach stehen, die sollen trotzdem was schlichten usw., auch wenn die
+// Schiffe nicht da sind“ – zwischen den Schiffen räumen sie Ware ein, schlichten und stellen für das nächste Schiff bereit.
+test("Hafenarbeiter stehen auch ohne Schiff nie untätig herum (einräumen, schlichten, bereitstellen)", () => {
+  for (const { K, gid, A } of geladen) {
+    for (const an of [A[gid], A[gid].kai].filter(Boolean)) {
+      const steg = new Set(an.steg.kacheln.map((k) => k.x + "," + k.y));
+      an.arbeiter.forEach((arb, i) => {
+        let untaetig = 0, laengste = 0, ohneSchiffGetragen = false, ohneSchiffGeschlichtet = false, vor = null;
+        for (let t = 0; t < 400; t += 0.1) {
+          const z = arbeiterZustand(an, i, t), x = Math.floor(z.x), y = Math.floor(z.y);
+          wahr(steg.has(x + "," + y) || begehbar(K, x, y), gid + " Arbeiter " + i + " im Wasser bei t=" + t.toFixed(1));
+          if (vor) wahr(Math.hypot(z.x - vor.x, z.y - vor.y) < 0.3, gid + " Arbeiter " + i + " springt bei t=" + t.toFixed(1));
+          vor = z;
+          untaetig = z.pose === "stehen" && !z.traegt ? untaetig + 0.1 : 0;
+          laengste = Math.max(laengste, untaetig);
+          const liegt = an.schiffe.some((sh) => schiffZustand(an, sh.nr, t).phase === "liegt");
+          if (!liegt && z.pose === "gehen" && z.traegt) ohneSchiffGetragen = true;
+          if (!liegt && z.pose === "knien") ohneSchiffGeschlichtet = true;
+        }
+        wahr(laengste < 1.5, gid + " Arbeiter " + i + " steht " + laengste.toFixed(1) + " s untätig herum");
+        wahr(ohneSchiffGetragen && ohneSchiffGeschlichtet, gid + " Arbeiter " + i + " trägt/schlichtet ohne Schiff nicht");
+      });
+    }
+  }
+});

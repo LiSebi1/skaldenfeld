@@ -360,9 +360,10 @@ export function hafenAnlage(karte, themen) {
 
 // ---------- Hafenarbeiter ----------
 // Lage eines Arbeiters zur Zeit t: Hat ein Schiff dieses Stegs angelegt, trägt er in ganzen Runden Last vom Stegende an
-// Land (hin) und zurück (z. B. Kisten ausladen, Säcke einladen); sonst wartet er am Stegende. Jede Runde endet wieder am
-// Stegende, bevor das Schiff ablegt – so springt nichts.
-// → { x, y, pose: "stehen" | "gehen", traegt: "kiste" | "sack" | null, blick: Richtung (Kacheln), arbeitet }
+// Land (hin) und zurück (z. B. Kisten ausladen, Säcke einladen). Ohne Schiff arbeitet er trotzdem (Meldung 16.12.2026):
+// abwechselnd Kisten vom Steg zum Stand einräumen und dort schlichten, bzw. Säcke für das nächste Schiff ans Stegende
+// bereitstellen. Jede Runde beginnt und endet am Stegende – so springt nichts, wenn ein Schiff kommt oder geht.
+// → { x, y, pose: "stehen" | "gehen" | "knien", traegt: "kiste" | "sack" | null, blick: Richtung (Kacheln), arbeitet (= am Schiff) }
 export function arbeiterZustand(anlage, nr, tSek) {
   const A = anlage.arbeiter?.[nr];
   if (!A) return null;
@@ -375,9 +376,16 @@ export function arbeiterZustand(anlage, nr, tSek) {
     const Z = sh.zyklus ?? anlage.zyklus, u = (((rs + sh.versatz) % Z) + Z) % Z;
     return u + runde <= anlage.liegezeit;
   });
-  if (!liegtGanz) return ruhe;
-  const p = T0 - k * runde;
-  const auf = (s, last, rueck) => { const q = aufRoute(A.weg, s); return { x: q.x, y: q.y, pose: "gehen", traegt: last, blick: richtungAn(A.weg, s, L) + (rueck ? Math.PI : 0), arbeitet: true }; };
+  const p = T0 - k * runde, am = liegtGanz;
+  const auf = (s, last, rueck) => { const q = aufRoute(A.weg, s); return { x: q.x, y: q.y, pose: "gehen", traegt: last, blick: richtungAn(A.weg, s, L) + (rueck ? Math.PI : 0), arbeitet: am }; };
+  if (!am) {   // kein Schiff: Hafenarbeit an Land (gerade Runden einräumen, ungerade bereitstellen)
+    const e = A.weg[A.weg.length - 1], amStand = { x: e.x, y: e.y, blick: richtungAn(A.weg, L, L), arbeitet: false };
+    const einraeumen = ((k % 2) + 2) % 2 === 0, last = einraeumen ? A.hin : A.zurueck;
+    if (p < ARB_PAUSE) return { ...ruhe, pose: "knien", traegt: einraeumen ? null : last };                       // am Steg: aufnehmen bzw. abstellen
+    if (p < ARB_PAUSE + gehZeit) return auf(L * (p - ARB_PAUSE) / gehZeit, einraeumen ? last : null, false);    // zum Stand
+    if (p < 2 * ARB_PAUSE + gehZeit) return { ...amStand, pose: "knien", traegt: null };                         // schlichten bzw. aufnehmen
+    return auf(L * (1 - (p - 2 * ARB_PAUSE - gehZeit) / gehZeit), einraeumen ? null : last, true);              // zurück zum Steg
+  }
   if (p < ARB_PAUSE) return { ...ruhe, traegt: A.hin, arbeitet: true };                                         // Last vom Schiff nehmen
   if (p < ARB_PAUSE + gehZeit) return auf(L * (p - ARB_PAUSE) / gehZeit, A.hin, false);                         // an Land tragen
   if (p < 2 * ARB_PAUSE + gehZeit) { const e = A.weg[A.weg.length - 1]; return { x: e.x, y: e.y, pose: "stehen", traegt: A.zurueck, blick: richtungAn(A.weg, L, L), arbeitet: true }; }
