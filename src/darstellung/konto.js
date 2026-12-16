@@ -12,6 +12,12 @@
 
 const ABGLEICH = /^skaldenfeld-(kampagne|mission-[a-z0-9_]+|heerfahrt-[a-z0-9_]+)$/;
 const META = "skaldenfeld-sync";
+// Sicherung eines Spielstands, bevor ein anderer ihn ersetzt (nur auf diesem Gerät, wird nicht abgeglichen).
+// Anlass 16.12.2026: Ein Gerät fing M6 versehentlich neu an, der Abgleich ersetzte den Fortschritt überall.
+const VORHER = "skaldenfeld-vorher:";
+export const vorherigerStand = (k) => lsLies(VORHER + k);
+export const vorherigenVerwerfen = (k) => lsSetze(VORHER + k, null);
+export const vorherigenSichern = (k, wert) => { if (wert != null) lsSetze(VORHER + k, wert); };
 const GERAET = "skaldenfeld-geraet";
 const KOPF = { "Content-Type": "application/json", "X-Skaldenfeld": "1" };
 
@@ -105,7 +111,8 @@ export async function abgleich() {
     if (!ABGLEICH.test(k)) continue;
     const s = server[k], lz = m[k] || (lsLies(k) != null ? 1 : 0);   // Stand von vor der Anmeldung: sehr alt
     if (s && s.zeit > lz) {
-      if (lsLies(k) !== s.wert) neu.add(k);
+      const alt = lsLies(k);
+      if (alt !== s.wert) { neu.add(k); if (alt != null && /^skaldenfeld-(mission|heerfahrt)-/.test(k)) lsSetze(VORHER + k, alt); }
       lsSetze(k, s.wert); metaSetze(k, s.zeit);
     } else if (lz && (!s || lz > s.zeit)) {
       if (lz === 1) metaSetze(k, Date.now());

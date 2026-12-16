@@ -4,6 +4,31 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.81 — 16.12.2026
+Wichtige Korrektur: Spielstände von vor dem Kai gingen beim Laden verloren. Dazu ein Schutz, damit ein versehentlicher Neustart auf einem Gerät den Fortschritt auf den anderen nicht mehr löscht.
+
+### Hinzugefügt
+- **Spielstand-Rettung:** Bevor der Abgleich einen Spielstand auf diesem Gerät durch einen neueren vom Server ersetzt, legt er eine Sicherungskopie auf dem Gerät an. Dasselbe gilt für Stände, die sich nicht laden lassen.
+  - Beim Start der Mission fragt das Spiel: „Spielstand mit mehr Fortschritt gefunden“. Es zeigt Spielzeit, Gebiete und Gebäude beider Stände und bietet „Wiederherstellen“ oder „Neuen Stand behalten“ an.
+  - Gefragt wird nur, wenn der gesicherte Stand mindestens eine Minute weiter war.
+
+### Bugs
+- **M6 am iPad begann neu (mit Intro), der Fortschritt vom Browser war weg** (eingeführt in v0.7.80).
+  - Ursache: Das Spiel verwarf beim Laden jeden Spielstand, dessen Bauplatzzahl nicht zur Karte passte. Mit dem Kai hatte der Hafenmarkt einen Platz mehr. Das iPad holte den Browser-Stand vom Server, verwarf ihn, begann neu und überschrieb den Stand auf dem Server.
+  - Jetzt werden fehlende Bauplätze beim Laden ergänzt, und der Spielstand bleibt erhalten.
+  - Der Test aus v0.7.80 hatte den Ladeweg übersprungen; der neue Test lädt den Spielstand wirklich als Text.
+
+### Getestet
+- Alle 368 Tests grün (`node tests/lauf.js`), davon 1 neu: Ein Spielstand mit 3 Hafen-Plätzen lädt mit allem Fortschritt und bekommt den Kai dazu; Stände mit mehr Plätzen als die Karte bleiben ungültig.
+- Browser (Playwright), mit nachgebildetem Server:
+  - Alter M6-Stand (10 min, 3 Hafen-Plätze) lädt ohne Intro weiter, Gebäude erhalten.
+  - Server hat einen neueren, frisch begonnenen Stand: Der Dialog erscheint, „Wiederherstellen“ holt die 10 min zurück und lädt sie hoch.
+  - Gegenprobe mit dem alten Code: Intro bei 0 min und keine Rettung – genau die Meldung.
+- Nicht geprüft: echtes Safari; der Abgleich mit dem echten Server nur nachgebildet.
+
+### Danke
+- Danke an Sebastian für die Meldung.
+
 ## 0.7.80 — 16.12.2026
 Der Handelsposten gehört ans Wasser: Häfen bekommen einen Kai, nur dort gilt der Hafen-Bonus. Fels im Frostland ist verschneit.
 

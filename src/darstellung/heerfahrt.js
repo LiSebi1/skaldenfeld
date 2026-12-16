@@ -13,7 +13,7 @@ import { VERSION } from "../version.js";
 import { richteInstallierenEin, ladeEvtlEin } from "./installieren.js";
 import * as MI from "../logik/mission.js";
 import { zieleSzene } from "../logik/erzaehler.js";
-import { speicher, kontoStart, abgleich, allesHochladen, angemeldet, zeigeAnmeldung, abmelden, beanspruchen, istPassiv, beiUeberholt, zeigeUeberholt, neuLaden } from "./konto.js";
+import { speicher, kontoStart, abgleich, allesHochladen, angemeldet, zeigeAnmeldung, abmelden, beanspruchen, istPassiv, beiUeberholt, zeigeUeberholt, neuLaden, vorherigerStand, vorherigenVerwerfen, vorherigenSichern } from "./konto.js";
 import { zeigeKampagne, zeigeEinsatz, zeigeAbschluss, neueFreischaltungen, vorherFrei, ruhmChips, sterneEl } from "./kampagne.js";
 import { spieleFilm } from "./film.js";
 import { vollbildKnopf } from "./vollbild.js";
@@ -169,6 +169,9 @@ async function start() {
     try { if (bew) zustand.anzeige = { bew: bewohnerSichern(bew), raben: bewRaben ? bewohnerSichern(bewRaben) : null }; } catch (_) { /* nur Anzeige */ }
     try { speicher.setze(SPEICHER, W.speichern(zustand)); } catch (_) { /* privater Modus o. ä. */ }
   };
+  // Ein gespeicherter Stand, der sich nicht laden lässt, wird nicht einfach überschrieben, sondern gesichert
+  // (bis v0.7.80 verwarf das Spiel z. B. Stände mit weniger Bauplätzen und fing die Mission neu an)
+  { const roh = speicher.lies(SPEICHER); if (roh && !ladeStand()) vorherigenSichern(SPEICHER, roh); }
   let zustand = ladeStand() || neuerStand();
   A.armeeAnlegen(karte, zustand, E, themen);   // auch für alte Spielstände ohne Armee
   KI.kiAnlegen(karte, zustand, D, E, themen, def);   // Gegner-KI (Etappe 4), ebenfalls für alte Spielstände
@@ -1666,6 +1669,29 @@ async function start() {
   }
 
   aktualisiere(true);
+  // Gesicherter Stand mit mehr Fortschritt (vom Abgleich ersetzt oder beim Laden nicht lesbar)? Wiederherstellen anbieten
+  pruefeVorherigen();
+  function pruefeVorherigen() {
+    const alt = vorherigerStand(SPEICHER);
+    if (!alt) return;
+    const za = W.laden(alt, karte);
+    if (!za) return;   // (noch) nicht lesbar: aufheben, ein späteres Update kann ihn vielleicht laden
+    const dauer = (z) => Math.max(z?.ki?.zeit || 0, z?.armee?.zeit || 0);
+    if (dauer(za) <= dauer(zustand) + 60) { vorherigenVerwerfen(SPEICHER); return; }
+    const info = (z) => Math.round(dauer(z) / 60) + " min gespielt, " + Object.values(z.besitz).filter((b) => b === "spieler").length + " Gebiete, "
+      + Object.values(z.bebaut).flat().filter(Boolean).length + " Gebäude";
+    const zu = () => box.remove();
+    const box = el("div", { id: "wiederherstellen", class: "k-overlay", style: "z-index:9999" },
+      el("div", { class: "k-fenster durchzug", role: "dialog", "aria-label": "Spielstand wiederherstellen" },
+        el("h2", {}, "💾 Spielstand mit mehr Fortschritt gefunden"),
+        el("p", {}, "Auf diesem Gerät ist ein früherer Stand " + (mission ? "dieser Mission" : "dieses Spiels") + " gesichert, der weiter war als der jetzige:"),
+        el("ul", { class: "durchzug-liste" }, el("li", {}, el("b", {}, "Gesichert: "), info(za)), el("li", {}, el("b", {}, "Jetzt: "), info(zustand))),
+        el("p", { class: "dim" }, "Er wurde ersetzt, weil auf einem anderen Gerät neu angefangen wurde (oder er sich nicht laden ließ)."),
+        el("div", { class: "k-knoepfe" },
+          el("button", { type: "button", class: "k-knopf", onclick: () => { speicher.setze(SPEICHER, alt); vorherigenVerwerfen(SPEICHER); allesHochladen(); zu(); neuLaden(); } }, "↩ Wiederherstellen"),   // neuLaden: der jetzige Stand wird beim Verlassen nicht mehr gespeichert
+          el("button", { type: "button", class: "k-knopf sek", onclick: () => { vorherigenVerwerfen(SPEICHER); zu(); } }, "Neuen Stand behalten"))));
+    document.body.appendChild(symboleErsetzen(box));
+  }
   if (mission && !zustand.mission?.gesehen) einsatzZeigen();
   else if (mission) zieleKurzAuf();   // Spielstand geladen: Ziele kurz zeigen
   if (mission && zustand.mission?.ende) missionEnde();   // (sollte nicht vorkommen – Spielstand wird beim Ende gelöscht)

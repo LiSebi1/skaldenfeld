@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte, BODEN } from "../src/logik/gebietskarte.js";
 import { kiAnlegen } from "../src/logik/ki.js";
-import { kannBauen, neueWirtschaft, kannHandeln, handeln, soeldnerStand, freieSiedler, bevoelkerung, lagerKapazitaet, maxStufe } from "../src/logik/wirtschaft.js";
+import { laden, speichern, kannBauen, neueWirtschaft, kannHandeln, handeln, soeldnerStand, freieSiedler, bevoelkerung, lagerKapazitaet, maxStufe } from "../src/logik/wirtschaft.js";
 import { armeeAnlegen, kannAnheuern, anheuern, kannZurueckbilden, lebend } from "../src/logik/armee.js";
 import { alleMissionen, freigeschaltetFuer } from "../src/logik/mission.js";
 
@@ -146,4 +146,20 @@ test("Kai: jeder Hafen hat genau einen Kai am offenen Wasser, nur für den Hande
     armeeAnlegen(Kk, z, E, T); kiAnlegen(Kk, z, D, E, T, Mk); kiAnlegen(Kk, z, D, E, T, Mk);
     gleich(z.bebaut[gid].length, g.bauplaetze.length, gid + ": Platz ergänzt");
   }
+});
+
+// Meldung 16.12.2026: Am iPad begann M6 neu (Intro), weil laden() einen Spielstand mit 3 statt 4 Hafen-Plätzen verwarf
+test("Laden: ein Spielstand von vor dem Kai (3 Plätze im Hafen) wird geladen und ergänzt, nicht verworfen", () => {
+  const MN = lies("../src/daten/karten/nebelfjord.json"), KN = erzeugeKarte(MN, T);
+  const z = neueWirtschaft(KN, MN, D); armeeAnlegen(KN, z, E, T); kiAnlegen(KN, z, D, E, T, MN);
+  z.lager.holz = 77; z.besitz.hafenmarkt = "spieler";
+  z.bebaut.hafenmarkt[0] = { typ: "haus", stufe: 1, arbeiter: 0, bezahlt: {}, bau: null };
+  z.bebaut.hafenmarkt.length = 3; z.ki.bebaut.hafenmarkt.length = 3;   // so sah der Stand bis v0.7.79 aus
+  const g = laden(speichern(z), KN);
+  wahr(g !== null, "Spielstand geladen");
+  gleich([g.bebaut.hafenmarkt.length, g.ki.bebaut.hafenmarkt.length], [4, 4], "Kai-Platz ergänzt");
+  gleich([g.lager.holz, g.bebaut.hafenmarkt[0].typ, g.besitz.hafenmarkt], [77, "haus", "spieler"], "Fortschritt bleibt");
+  // zu viele Plätze oder fremde Karte bleiben ungültig
+  const zuviel = JSON.parse(speichern(z)); zuviel.bebaut.hafenmarkt = [null, null, null, null, null];
+  gleich(laden(JSON.stringify(zuviel), KN), null, "mehr Plätze als die Karte: ungültig");
 });

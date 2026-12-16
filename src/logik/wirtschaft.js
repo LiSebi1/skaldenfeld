@@ -212,7 +212,11 @@ export function laden(text, karte) {
   try {
     const z = JSON.parse(text);
     if (!z || z.version !== ZUSTAND_VERSION || z.karte !== karte.id) return null;
-    for (const g of karte.gebiete) if (!Array.isArray(z.bebaut?.[g.id]) || z.bebaut[g.id].length !== g.bauplaetze.length || !z.besitz?.[g.id]) return null;
+    for (const g of karte.gebiete) if (!Array.isArray(z.bebaut?.[g.id]) || z.bebaut[g.id].length > g.bauplaetze.length || !z.besitz?.[g.id]) return null;
+    // Neue Bauplätze (z. B. der Kai in Häfen, v0.7.80) dürfen alte Spielstände nicht ungültig machen: leere Plätze ergänzen.
+    // (Bis v0.7.80 wurde so ein Stand verworfen und die Mission begann neu – gemeldet 16.12.2026, M6 am iPad.)
+    for (const g of karte.gebiete) while (z.bebaut[g.id].length < g.bauplaetze.length) z.bebaut[g.id].push(null);
+    for (const g of karte.gebiete) { const l = z.ki?.bebaut?.[g.id]; if (Array.isArray(l)) while (l.length < g.bauplaetze.length) l.push(null); }
     return z;
   } catch { return null; }
 }
