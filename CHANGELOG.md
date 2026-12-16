@@ -23,7 +23,7 @@ Die Masten der Handelsschiffe flackern nicht mehr.
   - Die Testhilfe meldet async-Tests künftig als Fehler.
 
 ### Getestet
-- Alle 370 Tests grün (`node tests/lauf.js`), davon 1 neu: Ein Schiff pendelt knapp um die vier Grenzwinkel, und das Bild bleibt gleich aufgebaut. Die Rah springt an keinem von 128 Kurswinkeln.
+- Alle 369 Tests grün (`node tests/lauf.js`), davon 1 neu: Ein Schiff pendelt knapp um die vier Grenzwinkel, und das Bild bleibt gleich aufgebaut. Die Rah springt an keinem von 128 Kurswinkeln.
 - Gegenproben mit der alten Zeichnung:
   - Zeichenreihenfolge kippt am Grenzwinkel 2,36.
   - Die Rah springt an 6 von 128 Kurswinkeln.
