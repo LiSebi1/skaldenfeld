@@ -452,8 +452,8 @@
           },
           "story": {
             "vorher": [
-              "Die Urglut brennt wieder im Espenhain. Doch Hrafnkel ist entkommen – nach Westen, übers Wasser.",
-              "Deine Schiffe folgen seiner Spur in den Nebelfjord. Hier ist alles fremd, und hinter jedem Felsen kann er warten.",
+              "Die Urglut brennt wieder im Espenhain. Doch Hrafnkel ist entkommen – nach Westen, durch eine schmale Klamm im Gebirge.",
+              "Dein Heer folgt seiner Spur über den Pass in den Nebelfjord. Hier ist alles fremd, und hinter jedem Felsen kann er warten.",
               "Am Hafenmarkt handeln die Leute der Fjorde. Besetze ihn, baue einen Handelsposten – Silber öffnet hier jede Tür."
             ],
             "nachher": [
@@ -463,12 +463,12 @@
           },
           "film": [
             {
-              "motiv": "fjord",
-              "text": "Die Urglut brennt wieder im Espenhain. Doch Hrafnkel ist entkommen – nach Westen, übers Wasser."
+              "motiv": "klamm",
+              "text": "Die Urglut brennt wieder im Espenhain. Doch Hrafnkel ist entkommen – nach Westen, durch eine schmale Klamm im Gebirge."
             },
             {
-              "motiv": "raben",
-              "text": "Deine Schiffe folgen seiner Spur in den Nebelfjord. Hier ist alles fremd, und hinter jedem Felsen kann er warten."
+              "motiv": "fjord",
+              "text": "Dein Heer folgt seiner Spur über den Pass in den Nebelfjord. Hier ist alles fremd, und hinter jedem Felsen kann er warten."
             },
             {
               "motiv": "hafen",
@@ -811,7 +811,7 @@
             "vorher": [
               "Hrafnkels Späher sind zur Eisküste geflohen. Hier ist der Boden hart, der Wind schneidend – und das Silber locker.",
               "Im Silberhafen verkaufen Söldner ihre Äxte an den, der am besten zahlt. Und die Speermacher der Küste kennen ein Mittel gegen große Bestien.",
-              "Deine Schiffe legen im Silberhafen an. Baue einen Handelsposten, heuere Söldner an und nimm Hrafnkel die Rabenwacht."
+              "Dein Heer erreicht den Silberhafen. Baue einen Handelsposten, heuere Söldner an und nimm Hrafnkel die Rabenwacht."
             ],
             "nachher": [
               "Die Rabenwacht brennt. Unter den Gefangenen ist ein Späher, der redet – über das Riesengrab im Westen.",
@@ -829,7 +829,7 @@
             },
             {
               "motiv": "raben",
-              "text": "Deine Schiffe legen im Silberhafen an. Baue einen Handelsposten, heuere Söldner an und nimm Hrafnkel die Rabenwacht."
+              "text": "Dein Heer erreicht den Silberhafen. Baue einen Handelsposten, heuere Söldner an und nimm Hrafnkel die Rabenwacht."
             }
           ]
         },
@@ -1012,9 +1012,8 @@
         "untertitel": "Glut unter dem Frost – Zweiter Teil",
         "heerfahrt": "hrafnkels_rache",
         "biom": "fjord",
-        "anreise": "see",
         "gebirge": [
-          { "von": { "x": 104, "y": 113 }, "bis": { "x": 134, "y": 113.5 }, "breite": 1.7 }
+          { "von": { "x": 104, "y": 113 }, "bis": { "x": 134, "y": 113.5 }, "breite": 1.7, "pass": { "x": 120, "y": 113.2, "breite": 1.1 } }
         ],
         "mitte": {
           "x": 127.5,

@@ -1,6 +1,6 @@
 // Zwischensequenz („Film“) vor einer Mission – reine Canvas-Animation im Spielstil (offline, kein Video).
 // spieleFilm({ szenen: [{ motiv, text }], titel, untertitel }) → Promise, aufgelöst nach dem Ende oder „Überspringen“.
-// Motive: fjord, hafen, glut, frost, pforte, wanderung, dorf, erz, raben, esse, festung, pass, frostherz, gluttal, siegel,
+// Motive: klamm, fjord, hafen, glut, frost, pforte, wanderung, dorf, erz, raben, esse, festung, pass, frostherz, gluttal, siegel,
 // karte (gezeichnete Lagekarte der Mission: szene.karte = { gebiete: [{ sx, sy, name, typ, icon, ziel }] },
 //        szene.fokus = "lage" (Start + Gegner hervorgehoben) | "ziele" (Zielgebiete mit Pfeilen vom Langhaus)).
 // Jede Szene läuft je nach Textlänge 5–9 s (Antippen = weiter); am Ende eine Titelkarte mit „Zur Einsatzbesprechung“.
@@ -375,7 +375,74 @@ export function spieleFilm({ szenen = [], titel = "", untertitel = "", knopf = "
           for (let i = 0; i < 6; i++) { g.beginPath(); let x = W * h(i + 20), y = H * 0.72; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (h(i * 7 + k) - 0.5) * 80; y += 30; g.lineTo(x, y); } g.stroke(); }
           break;
         }
-        case "fjord": {   // Nebelfjord: dunkle Felswände, ruhiges Wasser, treibender Nebel, Langschiffe gleiten herein
+        case "klamm": {   // schmale Klamm im Gebirge: hohe Felswände, Himmelsspalt, Rabenleute ziehen in die Tiefe
+          const u = Math.min(W / 900, H / 560), yf = H * 0.5;   // yf = Ende der Klamm (Fluchtpunkt)
+          const bg = g.createLinearGradient(0, 0, 0, H);   // Himmel oben, Licht am Klammende, darunter weich in dunklen Boden
+          bg.addColorStop(0, "#34475a"); bg.addColorStop(yf / H, "#9fb2c0"); bg.addColorStop(Math.min(1, yf / H + 0.22), "#1b252e"); bg.addColorStop(1, "#0a1016");
+          g.fillStyle = bg; g.fillRect(0, 0, W, H);
+          schein(cx, yf - H * 0.04, W * 0.3, "rgba(220,232,240,A)", 0.5);   // fahles Licht am Ende der Klamm
+          schnee(now, 0.35, 0.1);   // Schneetreiben nur im Spalt (die Wände werden danach darübergezeichnet)
+          // Wand: Kante je Höhe von innen (a) nach außen (b) bis zum Bildrand; Schichten mit Rissen, Kanten, helleren Graten
+          const wand = (seite, seed, a, b, farbe, ymax) => {
+            g.fillStyle = farbe; g.beginPath(); g.moveTo(cx + seite * W, ymax); g.lineTo(cx + seite * W, 0);
+            const n = 12, pts = [];
+            for (let i = 0; i <= n; i++) { const y = (i / n) * ymax, ex = cx + seite * (a + (b - a) * (i / n) + (h(seed + i) - 0.5) * W * 0.035); pts.push([ex, y]); g.lineTo(ex, y); }
+            g.closePath(); g.fill();
+            g.save(); g.clip();   // alles Weitere nur auf dem Fels
+            const gr = g.createLinearGradient(cx + seite * a, 0, cx + seite * W * 0.5, 0); gr.addColorStop(0, "rgba(110,135,155,.3)"); gr.addColorStop(1, "rgba(110,135,155,0)");
+            g.fillStyle = gr; g.fillRect(0, 0, W, ymax);   // zum Licht hin etwas heller, nach außen dunkler
+            for (let i = 0; i < n; i++) {   // Felsflächen (Facetten) wechselnd heller/dunkler
+              const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], w0 = W * (0.05 + h(seed + i * 5) * 0.12), w1 = W * (0.05 + h(seed + i * 5 + 1) * 0.12);
+              g.fillStyle = h(seed + i * 7) > 0.5 ? "rgba(120,148,170,.09)" : "rgba(0,0,0,.22)";
+              g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.lineTo(x1 + seite * w1, y1 + (h(seed + i) - 0.3) * H * 0.05); g.lineTo(x0 + seite * w0, y0 + (h(seed + i + 3) - 0.3) * H * 0.05); g.closePath(); g.fill();
+            }
+            g.lineCap = "round";
+            for (let i = 0; i < 9; i++) {   // Risse (dunkel) und Grate (hell)
+              const k = Math.floor(h(seed + i * 11) * n), [x0, y0] = pts[Math.min(n, k)], L = W * (0.05 + h(seed + i * 13) * 0.14);
+              let x = x0 + seite * W * 0.01, y = y0 + H * 0.02; g.strokeStyle = i % 3 ? "rgba(0,0,0,.45)" : "rgba(140,165,185,.16)"; g.lineWidth = i % 3 ? 2 : 1.5; g.beginPath(); g.moveTo(x, y);
+              for (let q = 0; q < 3; q++) { x += seite * L / 3; y += H * (0.04 + h(seed + i + q * 17) * 0.07); g.lineTo(x + (h(seed + i * 19 + q) - 0.5) * W * 0.02, y); }
+              g.stroke();
+            }
+            g.restore();
+            g.strokeStyle = "rgba(150,170,185,.3)"; g.lineWidth = 1.5; g.beginPath(); pts.forEach(([x, y], i) => { if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke();   // hellere Felskante zum Licht
+            return pts;
+          };
+          const schneeKante = (pts, dick) => {   // wenige dünne Schneereste direkt auf der Felskante zum Spalt
+            g.strokeStyle = "rgba(226,236,244,.75)"; g.lineCap = "round"; g.lineWidth = Math.max(2, dick * 0.45);
+            for (let i = 1; i < pts.length - 1; i++) { if (h(i * 3 + dick) < 0.72) continue; const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+              g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + (x1 - x0) * 0.6, y0 + (y1 - y0) * 0.6); g.stroke(); }
+          };
+          for (const sd of [-1, 1]) { const pf = wand(sd, 140 + sd * 7, W * 0.055, W * 0.075, "#34424f", H * 0.8); schneeKante(pf, 3 * u + 2); }
+          nebelband(now, 0.4, 0.62, 3, 0.4, "rgba(200,216,228,A)", 0.005, 120);
+          for (const sd of [-1, 1]) { const pm = wand(sd, 150 + sd * 5, W * 0.08, W * 0.14, "#202b36", H * 0.92); schneeKante(pm, 4 * u + 2); }
+          for (const sd of [-1, 1]) { const pn = wand(sd, 160 + sd * 3, W * 0.115, W * 0.24, "#0f161d", H); schneeKante(pn, 6 * u + 2); }
+          // Boden der Klamm: dunkler Fels mit schmalem Schneepfad; oben weich ausgeblendet (kein Rand am Klammende)
+          const bo = g.createLinearGradient(0, yf - H * 0.05, 0, yf + H * 0.16); bo.addColorStop(0, "rgba(22,31,40,0)"); bo.addColorStop(1, "rgba(18,26,34,1)");
+          g.fillStyle = bo; g.beginPath(); g.moveTo(cx - W * 0.075, yf - H * 0.05); g.lineTo(cx + W * 0.075, yf - H * 0.05); g.lineTo(cx + W * 0.24, H); g.lineTo(cx - W * 0.24, H); g.closePath(); g.fill();
+          const pf2 = g.createLinearGradient(0, yf - H * 0.02, 0, yf + H * 0.25); pf2.addColorStop(0, "rgba(170,190,205,0)"); pf2.addColorStop(1, "rgba(150,170,186,.38)");
+          g.fillStyle = pf2; g.beginPath(); g.moveTo(cx - W * 0.01, yf - H * 0.02); g.lineTo(cx + W * 0.01, yf - H * 0.02); g.lineTo(cx + W * 0.11, H); g.lineTo(cx - W * 0.11, H); g.closePath(); g.fill();
+          nebelband(now, yf / H - 0.05, yf / H + 0.08, 5, 0.45, "rgba(175,195,210,A)", 0.01, 230);   // Nebel verwischt das Klammende
+          const fg = g.createLinearGradient(0, yf - H * 0.07, 0, yf + H * 0.12); fg.addColorStop(0, "rgba(170,190,205,0)"); fg.addColorStop(0.45, "rgba(170,190,205,.3)"); fg.addColorStop(1, "rgba(170,190,205,0)");
+          g.fillStyle = fg; g.fillRect(0, yf - H * 0.07, W, H * 0.19);
+          // Rabenleute: ziehen mit schwarz-rotem Banner in die Tiefe und werden kleiner
+          const nz = 7, e = 1 - Math.pow(1 - p, 1.6);
+          for (let i = nz - 1; i >= 0; i--) {
+            const t = Math.min(0.98, 0.12 + 0.8 * e + i * 0.032), sc = (1.35 - 1.1 * t) * Math.max(1.6, u * 1.2);
+            const y = yf + (H * 0.77 - yf) * Math.pow(1 - t, 1.25), x = cx + (h(i + 170) - 0.5) * W * 0.05 * (1 - t) * 4 + Math.sin(now * 0.0004 + i) * 2;
+            g.save(); g.globalAlpha = 1 - t * 0.35; figur(x, y - Math.abs(Math.sin(now * 0.006 + i * 1.7)) * 2 * sc, sc, "#080607", i % 2 === 0);
+            if (i === 1) { g.translate(x + 8 * sc, y); g.scale(sc * 0.9, sc * 0.9); banner(0, 0, 80, now, "#7a1d1a"); }
+            g.restore();
+          }
+          // Raben kreisen im Himmelsspalt
+          for (let i = 0; i < 7; i++) { const a = now * 0.0009 * (0.6 + h(i + 180)) + h(i + 182) * TAU, r = W * 0.04 + h(i + 184) * W * 0.03;
+            rabe(cx + Math.cos(a) * r, H * (0.1 + 0.1 * h(i + 186)) + Math.sin(a) * r * 0.5, 0.55 + h(i + 188) * 0.5, now, i); }
+          // Nebel am Boden, leichtes Schneetreiben, kalte Dunkelheit
+          nebelband(now, 0.5, 0.7, 6, 0.5, "rgba(165,188,205,A)", 0.012, 200);
+          nebelband(now, 0.84, 0.98, 4, 0.4, "rgba(140,165,185,A)", 0.009, 215);
+          g.fillStyle = "rgba(10,20,34," + (0.22 + 0.1 * p).toFixed(3) + ")"; g.fillRect(0, 0, W, H);
+          break;
+        }
+        case "fjord": {   // Nebelfjord: dunkle Felswände, ruhiges Wasser, treibender Nebel; das Heer zieht zu Fuß am Ufer entlang
           const yh = H * 0.56, u = Math.min(W / 900, H / 560), e = 1 - Math.pow(1 - p, 2);
           g.fillStyle = verlauf("#27384a", "#9ab0bf", yh); g.fillRect(0, 0, W, yh + 1);
           schein(W * 0.5, yh - H * 0.08, W * 0.5, "rgba(210,225,235,A)", 0.4);
@@ -391,19 +458,34 @@ export function spieleFilm({ szenen = [], titel = "", untertitel = "", knopf = "
             const xx = ((h(i + 72) * W + now * 0.004 * (1 + h(i + 73))) % (W + bw)) - bw / 2;
             g.strokeStyle = "rgba(190,215,235," + (0.05 + 0.08 * h(i + 74)).toFixed(3) + ")"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(xx - bw / 2, yy); g.lineTo(xx + bw / 2, yy); g.stroke();
           }
-          // Schiffe: von rechts hinten langsam ins Bild
-          const flotte = [[0.30, 0.0, 1.0, 0.64, true], [0.60, 0.12, 0.72, 0.60, false], [0.48, 0.24, 0.5, 0.585, true]];
-          for (let i = flotte.length - 1; i >= 0; i--) {
-            const [fx, vz, gs, fy, fa] = flotte[i];
-            const ein = Math.max(0, Math.min(1, (p * 1.25 - vz * 1.2)));
-            const ex = 1 - Math.pow(1 - ein, 2);
-            const sx = W * fx + (1 - ex) * W * 0.28, sy = H * fy, ss = u * gs * 0.95;
-            const o = { rumpf: i === 0 ? "#1d1612" : i === 1 ? "#251c17" : "#2b231e", segel: i === 1 ? ["#4a6a8a", "#d8d2c0"] : ["#8e2a24", "#d8c9a6"], fackel: fa };
-            g.globalAlpha = Math.min(1, ein * 2.2);
-            schiffspiegel(sx, sy, ss, -1, now, i * 2.1, o, 0.2);
-            langschiff(sx, sy, ss, -1, now, i * 2.1, o);
-            g.globalAlpha = 1;
-            if (i === 1) nebelband(now, fy - 0.07, fy - 0.01, 4, 0.38, "rgba(170,192,208,A)", 0.01, 60);   // Schwaden zwischen den Schiffen
+          // weit hinten ein fremdes Händlerschiff vor Anker (nicht die Schiffe des Spielers: klein, graues Segel, kein Banner)
+          { const hs = u * 0.3, hx = W * 0.64, hy = H * 0.585;
+            const ho = { rumpf: "#2a2f35", segel: ["#6f7c86", "#9aa4ab"], schilde: false, segelHoch: 0.9 };
+            schiffspiegel(hx, hy, hs, 1, now, 3.3, ho, 0.16); langschiff(hx, hy, hs, 1, now, 3.3, ho);
+            nebelband(now, 0.545, 0.6, 3, 0.4, "rgba(170,192,208,A)", 0.008, 60); }
+          // Uferpfad am Fuß der Felswand (vorne): das Heer des Spielers zieht zu Fuß mit Fackeln, Schilden und goldenem Banner
+          { const py = H * 0.755, su = Math.max(1, u * 1.35);
+            g.fillStyle = "#18222b"; g.beginPath(); g.moveTo(0, H); g.lineTo(0, py);
+            for (let i = 0; i <= 24; i++) g.lineTo((i / 24) * W, py - 12 * u + (h(i + 130) - 0.5) * 9 * u + Math.sin(i * 0.7) * 3 * u);
+            g.lineTo(W, H); g.closePath(); g.fill();
+            g.strokeStyle = "rgba(205,222,235,.5)"; g.lineWidth = Math.max(3, 5 * u); g.lineJoin = "round"; g.beginPath();   // Schneekante des Pfads
+            for (let i = 0; i <= 24; i++) { const x = (i / 24) * W, y = py - 12 * u + (h(i + 130) - 0.5) * 9 * u + Math.sin(i * 0.7) * 3 * u; if (i) g.lineTo(x, y); else g.moveTo(x, y); }
+            g.stroke();
+            g.fillStyle = "rgba(60,80,95,.55)"; g.fillRect(0, py + 22 * u, W, H);   // Pfad dunkelt nach unten ab
+            const lx = W * (0.36 + 0.42 * p), n = 9, ab = 40 * su;
+            const fl = (i) => 0.85 + 0.15 * Math.sin(now * 0.017 + i * 2.3);
+            for (let i = 0; i < n; i++) if (i % 2 === 0) schein(lx - i * ab - 8 * su, py + 4 * su - 44 * su, 70 * su * fl(i), "rgba(255,170,80,A)", 0.45 * fl(i));
+            for (let i = n - 1; i >= 0; i--) {
+              const x = lx - i * ab, y = py + 8 * u + (i % 2) * 7 * u - Math.abs(Math.sin(now * 0.007 + i * 1.3)) * 2 * su;
+              figur(x, y, su, "#0c0f12", i % 3 === 1);
+              g.fillStyle = i % 2 ? "#3f6aa0" : "#b08a36"; g.strokeStyle = "#0a0806"; g.lineWidth = 1.5;   // Rundschild
+              g.beginPath(); g.arc(x + 4 * su, y - 15 * su, 8 * su, 0, TAU); g.fill(); g.stroke();
+              g.fillStyle = "#d8c9a6"; g.beginPath(); g.arc(x + 4 * su, y - 15 * su, 2 * su, 0, TAU); g.fill();
+              if (i % 2 === 0) { const f = fl(i);   // Fackel
+                g.fillStyle = "#1a1210"; g.fillRect(x - 10 * su, y - 44 * su, 2.5 * su, 24 * su);
+                g.fillStyle = FARBE.glut; flamme(x - 8.8 * su, y - 42 * su, 5 * su * f, 13 * su * f); g.fillStyle = FARBE.hell; flamme(x - 8.8 * su, y - 42 * su, 2.5 * su, 7 * su * f); }
+            }
+            g.save(); g.translate(lx + 14 * su, py + 8 * u); g.scale(su, su); banner(0, 0, 72, now, "#e6bc52"); g.restore();
           }
           // Felswände links und rechts (zackig, mit Schnee- und Felsschichten)
           for (const [seite, seed] of [[-1, 90], [1, 95]]) {

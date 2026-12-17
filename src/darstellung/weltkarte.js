@@ -157,14 +157,25 @@ function baueGelaende(welt) {
   // Gebirgsriegel (Akt mit „gebirge“, Wunsch 17.12.2026): geschlossener Kamm quer über eine Landenge – dort gibt es keinen
   // Landweg, nach Akt 2 geht es nur übers Meer. riegelT(px, py): 0 … 1 (Kern), leicht gewellt.
   const riegel = akte.flatMap((a) => a.gebirge || []);
+  // Pass (Wunsch 17.12.2026: „über einen schmalen Spalt der Berge“): quer durch den Riegel ein schmaler Durchgang –
+  // passT(px, py): 1 im Spalt, wandT: 1 direkt daneben (steile Felswände).
   const riegelT = (px, py) => {
     let t = 0;
     for (const r of riegel) {
       const s = abstandStrecke(px, py, r.von.x, r.von.y, r.bis.x, r.bis.y), d = s.d + (rauschen(SAAT + 41, px, py, 5) - 0.5) * 1.2;
-      t = Math.max(t, glatt(r.breite + 0.6, r.breite * 0.5, d));
+      let v = glatt(r.breite + 0.6, r.breite * 0.5, d);
+      if (r.pass) v *= 1 - passT1(r, px, py);
+      t = Math.max(t, v);
     }
     return t;
   };
+  const entlang = (r, px, py) => {   // Abstand zum Pass entlang des Kamms
+    const lx = r.bis.x - r.von.x, ly = r.bis.y - r.von.y, l = Math.hypot(lx, ly) || 1;
+    return Math.abs(((px - r.pass.x) * lx + (py - r.pass.y) * ly) / l);
+  };
+  const passT1 = (r, px, py) => (abstandStrecke(px, py, r.von.x, r.von.y, r.bis.x, r.bis.y).d < r.breite + 2.5 ? glatt(r.pass.breite + 0.5, r.pass.breite, entlang(r, px, py)) : 0);
+  const passT = (px, py) => { let t = 0; for (const r of riegel) if (r.pass) t = Math.max(t, passT1(r, px, py)); return t; };
+  const wandT = (px, py) => { let t = 0; for (const r of riegel) if (r.pass && abstandStrecke(px, py, r.von.x, r.von.y, r.bis.x, r.bis.y).d < r.breite + 0.8) { const e = entlang(r, px, py); t = Math.max(t, e >= r.pass.breite && e < r.pass.breite + 2.2 ? 1 : 0); } return t; };
   const lava = [];   // Kachel-Indizes mit Lava (für das Glühen)
   const brueckeSeg = [];
   for (let i = 0; i + 1 < akte.length; i++) brueckeSeg.push([akte[i].mitte, akte[i + 1].mitte]);
@@ -259,7 +270,7 @@ function baueGelaende(welt) {
     // Eis-Platten im Eisland, Eisdecke über Glutland
     if (gew[3] > 0.4 && n3 > 0.6) { const t = glatt(0.6, 0.72, n3) * 0.5; r = lerp(r, 168, t); g = lerp(g, 208, t); bl = lerp(bl, 232, t); }
     // Küste: Sand bzw. Eis
-    const rt = riegel.length ? riegelT(px, py) : 0;
+    const rt = riegel.length ? riegelT(px, py) : 0, pt = riegel.length ? passT(px, py) : 0;
     if (rt > 0.3) sperre[i] = 1;
     const kueste = rt > 0.5 ? 0 : 1 - glatt(0, 0.075, fv - LAND);   // im Riegel kein Sandstrand: die Berge reichen bis ans Wasser
     if (kueste > 0) {
@@ -282,6 +293,10 @@ function baueGelaende(welt) {
       const fels = bb === 3 ? [168, 186, 200] : bb === 4 ? [74, 56, 54] : bb === 1 ? [98, 104, 110] : [128, 118, 104];
       const t = glatt(0.14, 0.5, gebirge) * 0.9;
       r = lerp(r, fels[0], t); g = lerp(g, fels[1], t); bl = lerp(bl, fels[2], t);
+    }
+    if (pt > 0.3) {   // Klamm: dunkler, kahler Felsboden im Spalt
+      const t = glatt(0.3, 0.9, pt) * 0.85;
+      r = lerp(r, 92, t); g = lerp(g, 86, t); bl = lerp(bl, 82, t);
     }
     // Prägung um die Stationen
     if (zone && zt > 0) {
@@ -321,7 +336,11 @@ function baueGelaende(welt) {
     let acc = 0, wb = bb; for (let b = 0; b < 5; b++) { acc += gew[b]; if (h3 < acc) { wb = b; break; } }
     const dichteWald = glatt(0.38, 0.62, nf);
     let art = 0;
-    if (rt > 0.5) {   // Riegel: dicht an dicht große Gipfel, dazwischen Fels – kein Durchkommen
+    if (pt > 0.3) {   // im Spalt: nur vereinzelt Geröll, der Weg bleibt frei
+      art = h1 < 0.12 ? D.fels : 0;
+    } else if (rt > 0.5 && wandT(px, py)) {   // steile Wände direkt am Spalt: lückenlos große Gipfel
+      art = D.berg;
+    } else if (rt > 0.5) {   // Riegel: dicht an dicht große Gipfel, dazwischen Fels – kein Durchkommen
       art = h1 < 0.72 ? (h2 < 0.62 ? D.berg : D.bergM) : D.fels;
     } else if (gebirge > 0.3) {   // Kette: in der Mitte große Gipfel, zum Rand kleiner; keine Bäume dazwischen
       const pp = 0.05 + glatt(0.3, 0.85, gebirge) * 0.3;

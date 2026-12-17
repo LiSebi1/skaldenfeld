@@ -4,6 +4,46 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.93 — 17.12.2026
+Noch keine eigenen Schiffe: Nach Akt 2 zieht dein Heer zu Fuß durch eine schmale Klamm im Gebirge. Seefahrt kommt erst in Akt 3.
+
+### Hinzugefügt
+- **Klamm im Gebirgsriegel (Weltkarte):**
+  - Der Kamm zwischen Gluttal und Nebelfjord hat jetzt einen schmalen Pass (2 Kacheln breit) mit dunklem Felsboden. Direkt daneben stehen lückenlos hohe Gipfel als steile Wände.
+  - Der goldene Weg führt zu Fuß durch die Klamm zu „Spuren im Nebel“.
+  - Die Seeroute mit Schiff ist dort weg, bleibt aber als Möglichkeit für später erhalten (Akt 3 → Insel in Akt 4).
+- **Neue Filmszene „Klamm“ (Intro M6, Szene 1):** Eine enge Schlucht aus dunklem Fels mit hellem Himmelsspalt, Nebel und Schneetreiben. Hrafnkels Leute ziehen mit dem Rabenbanner in die Tiefe, Raben kreisen im Spalt.
+- **Filmszene „Fjord“ ohne eigene Schiffe:** Statt deiner Langschiffe zieht dein Heer mit Fackeln, Rundschilden und goldenem Banner über einen Uferpfad in den Fjord. Weit hinten liegt nur ein kleines fremdes Händlerschiff. Das gilt für M6, M7 und M9.
+- **Texte und Erzählerstimme neu:**
+  - M6: „… Doch Hrafnkel ist entkommen – nach Westen, durch eine schmale Klamm im Gebirge.“
+  - M6: „Dein Heer folgt seiner Spur über den Pass in den Nebelfjord. …“
+  - M9: „Dein Heer erreicht den Silberhafen. …“
+- Das Kai-Schiff im Hafenmarkt (blau-gold) bleibt. Es ist ein gecharterter Händler unter deiner Flagge, kein selbst gebautes Schiff.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 378 Tests grün (`node tests/lauf.js`).
+- Weltkarten-Test umgestellt:
+  - Akt 2 wird über Land erreicht, der Weg führt durch die Klamm.
+  - Mit der Klamm gibt es eine Landverbindung, ohne die Klamm keine (Gebirge geschlossen).
+  - Die Klamm ist schmal (1–4 Kacheln).
+  - Der Seeweg bleibt als eigene Prüfung (Land, See, Land).
+  - Gegenprobe mit geschlossenem Riegel: Der Test schlägt an.
+- Erzählerstimme:
+  - Alle neuen Sätze sind von Whisper gegengehört, keiner unter 80 %. „Espenhain“ und „Gebirge“ werden richtig erkannt.
+  - Am Ende von M6 Szene 2 steht eine kurze Pause vor dem Schluss-„t“ von „warten“. Das stimmt mit der alten Aufnahme überein und ist kein Nachgeräusch.
+  - Der Erzähler-Test (jede Szene hat eine passende Aufnahme) ist grün.
+- Browser (Playwright):
+  - Weltkarte mit Kampagne bis M6 auf Desktop und iPhone, die Klamm auch nah gezoomt.
+  - Intro-Film M6 (Klamm und Fjord) auf Desktop, iPad und iPhone.
+  - Keine Seitenfehler.
+- Nicht geprüft: echtes Safari; die Fjord-Szene in M7 und M9 nicht eigens angesehen (gleicher Code wie M6).
+
+### Danke
+- Danke an Sebastian für die Idee.
+
 ## 0.7.92 — 17.12.2026
 Weltkarte: Ein Gebirge riegelt die Landenge zwischen Akt 1 und Akt 2 ab. Nach Akt 2 kommt man nur noch übers Meer.
 

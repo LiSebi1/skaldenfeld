@@ -160,13 +160,13 @@
    "film": [
     {
      "datei": "m6_nebelfjord/film-1.mp3",
-     "text": "Die Urglut brennt wieder im Espenhain. Doch Hrafnkel ist entkommen – nach Westen, übers Wasser.",
-     "dauer": 5.65
+     "text": "Die Urglut brennt wieder im Espenhain. Doch Hrafnkel ist entkommen – nach Westen, durch eine schmale Klamm im Gebirge.",
+     "dauer": 7.33
     },
     {
      "datei": "m6_nebelfjord/film-2.mp3",
-     "text": "Deine Schiffe folgen seiner Spur in den Nebelfjord. Hier ist alles fremd, und hinter jedem Felsen kann er warten.",
-     "dauer": 6.67
+     "text": "Dein Heer folgt seiner Spur über den Pass in den Nebelfjord. Hier ist alles fremd, und hinter jedem Felsen kann er warten.",
+     "dauer": 6.95
     },
     {
      "datei": "m6_nebelfjord/film-3.mp3",
@@ -257,8 +257,8 @@
     },
     {
      "datei": "m9_silber/film-3.mp3",
-     "text": "Deine Schiffe legen im Silberhafen an. Baue einen Handelsposten, heuere Söldner an und nimm Hrafnkel die Rabenwacht.",
-     "dauer": 8.03
+     "text": "Dein Heer erreicht den Silberhafen. Baue einen Handelsposten, heuere Söldner an und nimm Hrafnkel die Rabenwacht.",
+     "dauer": 7.39
     },
     {
      "datei": "m9_silber/film-4.mp3",

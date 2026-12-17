@@ -100,9 +100,10 @@ test("Sterne: Akt 1 fertig, aber zu wenig Sterne → Akt 2 bleibt zu; mit genug 
 // Meldung 17.12.2026 (iPhone, Weltkarte): „Dieser Weg/Übergang passt nicht“ – vom letzten Ort eines Akts lief eine gerade Kurve
 // quer über das Meer Richtung Mitte des nächsten Akts und endete dort im Nichts.
 const { weltGelaende, aktUebergaenge } = await import("../src/darstellung/weltkarte.js");   // pruef.js ist synchron → vorab laden
-// Nachtrag 17.12.2026 (Sebastian): „Wir müssen hier schon übers Meer – im Intro ist Hrafnkel übers Wasser geflohen“ → Akt 2 hat
-// „anreise: see“: an Land zur Küste, übers Meer, am anderen Ufer an Land bis zum ersten Ort.
-test("Übergang zwischen Akten: zum Ziel (erster Ort bzw. Nebel); Landstücke nur über Land, nach Akt 2 per Schiff übers Meer", () => {
+// Entscheidung 17.12.2026 (Sebastian): Schiffe gibt es erst ab Akt 3 (Werft) – nach Akt 2 marschiert das Heer über Land durch
+// eine schmale Klamm im Gebirgsriegel. Der Seeweg („anreise: see“) bleibt für später (Akt 3 → Insel in Akt 4).
+const { seeweg } = await import("../src/darstellung/weltkarte.js");
+test("Übergang zwischen Akten: zum Ziel (erster Ort bzw. Nebel), über Land; nach Akt 2 nur durch die Klamm im Gebirge", () => {
   const gel = weltGelaende(K.welt), land = (x, y) => gel.f[Math.floor(y) * gel.W + Math.floor(x)] >= 0.12;
   const kurve = (P) => {   // wie Weltkarte._kurve (Catmull-Rom), in Weltkoordinaten
     const out = [];
@@ -135,30 +136,38 @@ test("Übergang zwischen Akten: zum Ziel (erster Ort bzw. Nebel); Landstücke nu
     }
   };
   u.forEach(pruefe);
-  gleich(a12.abschnitte.map((t) => t.art).join(","), "land,see,land", "Akt 2 per Schiff: an Land zur Küste, übers Meer, an Land weiter");
-  const see = a12.abschnitte[1].punkte, seeLang = see.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - see[i].x, p.y - see[i].y), 0);
-  wahr(seeLang >= 10, "eine echte Seefahrt, nicht nur ein Bach: " + seeLang.toFixed(1) + " Kacheln");
-  for (const x of u) if (x.nach !== "akt2") wahr(x.abschnitte.every((t) => t.art === "land"), x.von + " → " + x.nach + " bleibt ein Landweg");
-  // Wunsch 17.12.2026: „das Gebirge komplett zumachen, dass es wirklich keinen Weg übers Land gibt“ – Gebirgsriegel über die Landenge
-  const verbunden = (sx, sy, zx, zy) => {
+  for (const x of u) wahr(x.abschnitte.every((t) => t.art === "land"), x.von + " → " + x.nach + ": Landweg (noch keine Schiffe)");
+  // Gebirgsriegel über die Landenge mit schmalem Pass: der Weg führt durch die Klamm, sonst gibt es keinen Landweg
+  const riegel = K.welt.akte.find((a) => a.id === "akt2").gebirge[0], pass = riegel.pass;
+  wahr(a12.punkte.some((p) => Math.hypot(p.x - pass.x, p.y - pass.y) <= 2), "der Weg führt durch die Klamm");
+  const verbunden = (sx, sy, zx, zy, zu = () => false) => {
     const seen = new Uint8Array(gel.W * gel.H), q = [sy * gel.W + sx]; seen[q[0]] = 1;
     for (let k = 0; k < q.length; k++) {
       const i = q[k], x = i % gel.W, y = (i / gel.W) | 0;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nx = x + dx, ny = y + dy, j = ny * gel.W + nx;
-        if (nx < 0 || ny < 0 || nx >= gel.W || ny >= gel.H || seen[j] || gel.f[j] < 0.12 || gel.sperre[j]) continue;
+        if (nx < 0 || ny < 0 || nx >= gel.W || ny >= gel.H || seen[j] || gel.f[j] < 0.12 || gel.sperre[j] || zu(nx, ny)) continue;
         seen[j] = 1; q.push(j);
       }
     }
     return !!seen[zy * gel.W + zx];
   };
-  gleich(verbunden(Math.floor(m5.x), Math.floor(m5.y), Math.floor(m6.x), Math.floor(m6.y)), false, "zwischen Gluttal und Nebelfjord kein Landweg (Gebirge)");
+  gleich(verbunden(Math.floor(m5.x), Math.floor(m5.y), Math.floor(m6.x), Math.floor(m6.y)), true, "durch die Klamm kommt man nach Akt 2");
+  const passZu = (x, y) => Math.hypot(x + 0.5 - pass.x, y + 0.5 - pass.y) <= pass.breite + 2.5;
+  gleich(verbunden(Math.floor(m5.x), Math.floor(m5.y), Math.floor(m6.x), Math.floor(m6.y), passZu), false, "ohne die Klamm: kein Landweg (Gebirge geschlossen)");
+  const passKacheln = [];
+  for (let y = Math.floor(pass.y) - 3; y <= Math.floor(pass.y) + 3; y++) for (let x = Math.floor(pass.x) - 3; x <= Math.floor(pass.x) + 3; x++) if (gel.f[y * gel.W + x] >= 0.12 && !gel.sperre[y * gel.W + x] && Math.abs(y + 0.5 - riegel.von.y) < 1) passKacheln.push(x);
+  wahr(passKacheln.length >= 1 && passKacheln.length <= 4, "die Klamm ist schmal (" + passKacheln.length + " Kacheln breit im Kamm)");
   for (const t of a12.abschnitte) if (t.art === "land") for (const p of t.punkte) wahr(!gel.sperre[Math.floor(p.y) * gel.W + Math.floor(p.x)], "Landstück läuft nicht übers Gebirge");
   // Akt 2 noch im Nebel: der Weg führt verblassend über Land Richtung seiner Mitte
   const w1 = weltStand(K, kamp(Object.fromEntries(alle.slice(0, 5).map((m) => [m.id, { sterne: 1, ruhm: 10 }]))));
   const n12 = aktUebergaenge(K.welt, gel, w1).find((x) => x.von === "akt1");
   gleich(w1.akte[1].zustand, "nebel"); gleich(n12?.nebel, true, "in den Nebel");
-  pruefe(n12); gleich(n12.abschnitte.map((t) => t.art).join(","), "land,see,land", "auch in den Nebel per Schiff");
+  pruefe(n12); gleich(n12.abschnitte.map((t) => t.art).join(","), "land", "auch in den Nebel über Land");
+  // Seeweg für später (Akt 3 → 4): an Land zur Küste, übers Meer, an Land weiter – hier am Beispiel Gluttal → Nebelfjord
+  const sw = seeweg(gel, { x: m5.x, y: m5.y }, { x: m6.x, y: m6.y });
+  gleich(sw.map((t) => t.art).join(","), "land,see,land", "Seeweg: Land, See, Land");
+  pruefe({ von: "Gluttal", nach: "Nebelfjord (Seeweg)", abschnitte: sw });
   // kein Weg in den Nebel, solange der letzte Ort des Akts noch gesperrt ist (Akt 2 mit nur M6 geschafft: Eisriese gesperrt)
   gleich(u.some((x) => x.von === "akt2"), false, "kein Nebelweg quer durch Akt 2");
   const w2 = weltStand(K, kamp(Object.fromEntries(alle.map((m) => [m.id, { sterne: 3, ruhm: 80 }]))));
