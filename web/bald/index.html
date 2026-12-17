@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Skaldenfeld – bald verfügbar</title>
+<meta name="description" content="Skaldenfeld – Glut unter dem Frost. Ein nordisches Aufbau- und Eroberungsspiel. Die Website ist in Arbeit.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/web/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/web/basis.css">
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; background:
+    radial-gradient(ellipse at 50% 38%, rgba(240,135,44,.20), transparent 55%),
+    radial-gradient(ellipse at 50% 100%, rgba(127,180,212,.14), transparent 60%), var(--holz-dunkel); }
+  main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px 16px; }
+  .logo { width: 132px; height: 132px; filter: drop-shadow(0 0 28px rgba(240,135,44,.45)); animation: glut 4s ease-in-out infinite; }
+  @keyframes glut { 50% { filter: drop-shadow(0 0 42px rgba(255,157,60,.65)); } }
+  h1 { font-size: clamp(44px, 11vw, 78px); margin: 18px 0 4px; text-shadow: 0 2px 0 #000; }
+  .unter { font-size: clamp(17px, 4.4vw, 22px); color: var(--frost); font-weight: 700; margin: 0 0 26px; }
+  .satz { max-width: 520px; color: var(--text); font-size: 17px; margin: 0 0 30px; }
+  .bald { display: inline-block; padding: 10px 22px; border: 2px solid var(--gold); border-radius: 999px; color: var(--gold); font-weight: 800; letter-spacing: .04em; }
+  @media (prefers-reduced-motion: reduce) { .logo { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="/web/logo.svg" alt="Skaldenfeld-Logo">
+  <h1>Skaldenfeld</h1>
+  <p class="unter">Glut unter dem Frost</p>
+  <p class="satz">Das Herdfeuer der Ahnen ist erloschen, und der Frost kriecht aus den Bergen. Führe deinen Clan in ein neues Tal, baue, kämpfe und entfache die Glut von Neuem.</p>
+  <span class="bald">Website in Arbeit – bald verfügbar</span>
+</main>
+<footer class="fuss"><a href="/web/impressum.html">Impressum</a> · <a href="/web/datenschutz.html">Datenschutz</a></footer>
+</body>
+</html>

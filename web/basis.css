@@ -1,0 +1,23 @@
+/* Skaldenfeld-Website: gemeinsame Grundgestaltung (Farben wie im Spiel, Schriften lokal) */
+@import url("schrift/schrift.css");
+:root {
+  --holz-dunkel: #161311; --holz: #221b17; --holz-hell: #31261f; --kante: #0b0908;
+  --frost: #7fb4d4; --glut: #f0872c; --glut-hell: #ff9d3c; --gold: #e6bc52;
+  --text: #f0e7d6; --text-dim: #a99a82; --rot: #c8503c; --meer: #1f4560;
+  --schrift-titel: 'Grenze Gotisch', 'UnifrakturMaguntia', Georgia, serif;
+  --schrift: 'Nunito', system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font-family: var(--schrift); color: var(--text); background: var(--holz-dunkel); line-height: 1.55; }
+a { color: var(--gold); }
+a:hover { color: var(--glut-hell); }
+h1, h2, h3 { font-family: var(--schrift-titel); font-weight: 800; color: var(--gold); line-height: 1.15; margin: 0 0 .5em; }
+.rahmen { max-width: 860px; margin: 0 auto; padding: 32px 16px 48px; }
+.fuss { border-top: 1px solid var(--holz-hell); color: var(--text-dim); font-size: 14px; text-align: center; padding: 20px 16px 28px; }
+.fuss a { color: var(--text-dim); margin: 0 8px; }
+.fuss a:hover { color: var(--gold); }
+.zurueck { display: inline-block; margin-bottom: 24px; text-decoration: none; font-weight: 700; }
+.text h2 { font-size: 22px; margin-top: 1.6em; }
+.text p, .text li { color: var(--text); }
+.text .dim { color: var(--text-dim); }
