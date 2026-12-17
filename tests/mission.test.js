@@ -290,24 +290,29 @@ test("Mission 6 „Spuren im Nebel“: Nebelfjord, Handelsposten frei, Rabenclan
   gleich(MI.zielStatus(karte, z, m.ziele.find((x) => x.art === "gebaeude")).ok, true, "Handelsposten steht");
 });
 
-test("Mission 7: fast alles ist Frostland mit Frost-Wachen – frei nur die Fjordweide (ohne Kampf zu besetzen); Nebelwald und Hafenmarkt sind deine, die Rabenschanze bleibt beim Rabenclan", () => {
+// Nachtrag 17.12.2026: „Alle Gebiete muss der Frost haben, nur eins oder zwei hat der (verbündete) Rabenclan – und der
+// Rabenclan kann genauso überfallen wie der Frost“ → auch der Hafenmarkt ist Frostland; Rabenclan: Rabenschanze + Kohlwald
+test("Mission 7: alles Frostland mit Frost-Wachen – frei nur die Fjordweide (ohne Kampf); dein ist nur der Nebelwald; Rabenclan: Rabenschanze + Kohlwald, er greift an", () => {
   const { karte, z } = missionStart("m7_eis");
   for (const g of karte.gebiete) {
-    if (["nebelwald", "hafenmarkt"].includes(g.id)) { gleich(z.besitz[g.id], "spieler", g.id + " gehört dir"); continue; }
+    if (g.id === "nebelwald") { gleich(z.besitz[g.id], "spieler", g.id + " gehört dir"); continue; }
     if (g.id === "fjordweide") { gleich([z.besitz[g.id], istFrostland(z, g.id), verteidiger(z, g.id).length, g.eroberung?.art], ["neutral", false, 0, "besetzen"], "Fjordweide frei, ohne Kampf zu besetzen"); continue; }
-    if (g.id === "rabenschanze") { gleich(z.besitz[g.id], "gegner", "Rabenschanze: Rabenclan"); continue; }
+    if (["rabenschanze", "kohlwald"].includes(g.id)) { gleich([z.besitz[g.id], istFrostland(z, g.id)], ["gegner", false], g.id + ": Rabenclan"); wahr(verteidiger(z, g.id).length >= 3, g.id + ": Rabenkrieger"); continue; }
     wahr(istFrostland(z, g.id), g.id + " ist Frostland");
     const w = verteidiger(z, g.id);
     wahr(w.length >= 3, g.id + ": Frost-Wachen (" + w.length + ") – zurückholen heißt kämpfen");
   }
+  wahr(z.ki.raben.aktiv, "Rabenclan aktiv");
+  wahr(z.ki.raben.cfg.erster_angriff_s <= 900, "Rabenclan überfällt dich (erster Angriff nach " + z.ki.raben.cfg.erster_angriff_s + " s)");
+  wahr(z.ki.frost.cfg.pakt_raben, "Pakt: Frost und Rabenclan verbündet");
 });
 
 test("Mission 7 „Das Eis wächst“: startet mit Frostland; zurückholen zählt, Halten läuft 10 min und beginnt bei Verlust neu", () => {
   const { m, karte, z } = missionStart("m7_eis");
   // Wunsch 17.12.2026: „fast alles vom Frost erobert bis auf die Fjordweide, die hole ich mir ohne Krieg“
-  gleich([...z.ki.frost.land].sort().join(","), "eisenrinne,eisfeld,grauklippe,kohlwald,kupferkuppe,nebelmoor,nebelsenke,nordstrand,ostbucht,runenhain", "Frostland zu Beginn");
+  gleich([...z.ki.frost.land].sort().join(","), "eisenrinne,eisfeld,grauklippe,hafenmarkt,kupferkuppe,nebelmoor,nebelsenke,nordstrand,ostbucht,runenhain", "Frostland zu Beginn");
   wahr(z.ki.frost.cfg.besetzen, "Frost-Vormarsch an");
-  gleich(z.besitz.hafenmarkt, "spieler", "Hafenmarkt aus Mission 6");
+  gleich(istFrostland(z, "hafenmarkt"), true, "auch der Hafenmarkt liegt unter Eis");
   z.ki.frost.eNaechste = 1e9; z.ki.frost.naechste = 1e9;   // im Test kein neuer Vormarsch/Überfall
   const [auf, halt] = [m.ziele.find((x) => x.art === "auftauen"), m.ziele.find((x) => x.art === "halten")];
   const zurueck = (gid) => {   // Wächter weg, ein Krieger ins Gebiet, Eroberung laufen lassen

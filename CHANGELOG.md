@@ -4,6 +4,32 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.101 — 17.12.2026
+M7 „Das Eis wächst“: Jetzt liegt wirklich fast alles unter Eis, auch der Hafenmarkt. Der verbündete Rabenclan hält zwei Gebiete und überfällt dich.
+
+### Hinzugefügt
+- **M7: Frost hat alles:**
+  - Auch der Hafenmarkt ist jetzt Frostland mit Frost-Wachen.
+  - Insgesamt sind 10 Gebiete vom Frost besetzt.
+  - Dein ist nur der Nebelwald. Frei ist nur die Fjordweide, ohne Kampf zu besetzen.
+- **Rabenclan (mit dem Frost verbündet):**
+  - Er hält die Rabenschanze und neu auch den Kohlwald, beide mit Rabenkriegern.
+  - Er **greift dich an** wie der Frost: das erste Mal nach 12 Minuten, danach alle 7 Minuten (vorher nie).
+- Ein schon laufendes M7 bleibt, wie es ist. Die neue Ausgangslage gilt mit ↻ Neu oder beim nächsten Start.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 391 Tests grün (`node tests/lauf.js`), geprüft in einer sauberen Kopie nur mit dieser Änderung.
+  - M7-Test: nur der Nebelwald ist deins, die Fjordweide frei, Rabenschanze und Kohlwald gehören dem Rabenclan (mit Kriegern), alles andere ist Frostland mit Wachen, der Rabenclan greift an, und der Pakt gilt.
+  - Gegenprobe mit dem vorigen Stand: Beide M7-Tests schlagen an.
+- Bot (Durchspiel-Werkzeug), M7 in drei Stilen: alle gewonnen, je 2 Sterne (normal 21:32, vorsichtig 22:04, schnell 20:27). Der Rabenclan griff im Lauf an (normal: nach 13:47 Minuten auf die Eisenrinne).
+- Nicht geprüft: echtes Safari. Die Eis-Rot-Mischung für das Rabenland ist noch in Arbeit und folgt gleich.
+
+### Danke
+- Danke an Sebastian für den Hinweis.
+
 ## 0.7.100 — 17.12.2026
 Intro von M1: Der Clan zieht gemächlich durch den Schnee, statt durchs Bild zu rasen. Der Erzähler spricht „Weg“ jetzt mit langem e.
 

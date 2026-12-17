@@ -483,7 +483,7 @@
           "karte": "nebelfjord",
           "aendern": {
             "besitz": {
-              "hafenmarkt": "spieler"
+              "kohlwald": "gegner"
             },
             "start": {
               "lager": {
@@ -496,7 +496,7 @@
             },
             "ki": {
               "raben": {
-                "erster_angriff_s": 999999,
+                "erster_angriff_s": 720,
                 "erweitern_ab_s": 1200
               },
               "frost": {
@@ -515,7 +515,7 @@
                   "nordstrand",
                   "nebelmoor",
                   "runenhain",
-                  "kohlwald",
+                  "hafenmarkt",
                   "ostbucht"
                 ]
               }
@@ -524,7 +524,8 @@
               "nordstrand": { "art": "waechter", "gegner": ["frostkriecher", "frostkriecher", "frostkriecher"] },
               "nebelmoor": { "art": "waechter", "gegner": ["frostkriecher", "frostkriecher", "frostkriecher"] },
               "runenhain": { "art": "waechter", "gegner": ["frostkriecher", "frostkriecher", "frostkriecher"] },
-              "kohlwald": { "art": "waechter", "gegner": ["frostkriecher", "frostkriecher", "frostkriecher"] },
+              "hafenmarkt": { "art": "waechter", "gegner": ["frostkriecher", "frostkriecher", "frostkriecher"] },
+              "kohlwald": { "art": "angriff", "gegner": ["gegner_krieger", "gegner_krieger", "gegner_krieger"] },
               "ostbucht": { "art": "waechter", "gegner": ["frostkriecher", "frostkriecher", "frostkriecher"] }
             }
           },
