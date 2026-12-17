@@ -45,9 +45,12 @@ test("Schmiede und Handelsposten: sobald einer steht (auch im Bau), verschwinden
   wahr(typen(K, z, "espenwald", frei("espenwald")).includes("schmiede"), "vorher da");
   wahr(baue(K, z, D, "espenwald", frei("espenwald"), "schmiede", T).ok, "Schmiede gebaut");
   for (const g of K.gebiete) { const nr = frei(g.id); if (nr >= 0) wahr(!typen(K, z, g.id, nr).includes("schmiede"), "keine zweite Schmiede in " + g.id); }
-  z.lager.bronze = 5;   // Handelsposten kostet seit v0.7.85 auch Bronze
-  wahr(baue(K, z, D, "espenwald", frei("espenwald"), "handelsposten", T).ok, "Handelsposten gebaut");
-  wahr(!typen(K, z, "espenwald", frei("espenwald")).includes("handelsposten"), "kein zweiter Handelsposten");
+  // Handelsposten (nur am Kai, seit v0.7.96): im Hafenmarkt bauen, danach in keinem Bau-Menü mehr
+  const H = allesMeins("nebelfjord"), kai = H.K.gebiete.find((g) => g.id === "hafenmarkt").bauplaetze.findIndex((q) => q.kai);
+  H.z.lager.bronze = 5;   // Handelsposten kostet seit v0.7.85 auch Bronze
+  wahr(typen(H.K, H.z, "hafenmarkt", kai).includes("handelsposten"), "am Kai im Menü");
+  wahr(baue(H.K, H.z, D, "hafenmarkt", kai, "handelsposten", T).ok, "Handelsposten gebaut");
+  for (const g of H.K.gebiete) g.bauplaetze.forEach((_, nr) => { if (!H.z.bebaut[g.id][nr]) wahr(!typen(H.K, H.z, g.id, nr).includes("handelsposten"), "kein zweiter Handelsposten: " + g.id + "/" + nr); });
 });
 
 test("Fehlen nur Rohstoffe, bleibt das Gebäude im Menü (grau, mit Grund)", () => {
@@ -61,11 +64,40 @@ test("Fehlen nur Rohstoffe, bleibt das Gebäude im Menü (grau, mit Grund)", () 
 test("Handelsposten braucht Metall: Stufe 1 Bronze, Stufe 2 Eisen, Stufe 3 Stahl (dazu Holz und Stein)", () => {
   const st = D.gebaeude.handelsposten.stufen.map((s) => s.kosten);
   gleich([st[0].bronze, st[1].eisen, st[2].stahl], [5, 5, 3]);
-  const { K, z } = allesMeins("espenhain_tal");
-  const nr = z.bebaut.espenwald.findIndex((b) => !b);
+  const { K, z } = allesMeins("nebelfjord");
+  const nr = K.gebiete.find((g) => g.id === "hafenmarkt").bauplaetze.findIndex((q) => q.kai);
   Object.assign(z.lager, { holz: 200, stein: 200, bronze: 0 });
-  const ohne = kannBauen(K, z, D, "espenwald", nr, "handelsposten", T);
+  const ohne = kannBauen(K, z, D, "hafenmarkt", nr, "handelsposten", T);
   wahr(!ohne.ok && ohne.fehlt?.bronze === 5, "ohne Bronze nicht baubar: " + ohne.grund);
   z.lager.bronze = 5;
-  wahr(kannBauen(K, z, D, "espenwald", nr, "handelsposten", T).ok, "mit 5 Bronze baubar");
+  wahr(kannBauen(K, z, D, "hafenmarkt", nr, "handelsposten", T).ok, "mit 5 Bronze baubar");
+});
+
+// Wunsch 17.12.2026: „Der Handelsposten soll generell nur auf bestimmten Plätzen möglich sein – wie bei M6 am Hafen.
+// Den muss man erobern, sonst kann man nicht handeln (und nicht bauen).“ → nur auf einem Kai-Platz eines Hafen-Gebiets
+test("Handelsposten nur am Kai: auf allen anderen Plätzen aller Karten nicht baubar (auch nicht im Menü)", () => {
+  let kaiPlaetze = 0, andere = 0;
+  for (const kartenId of ["espenhain_tal", "frostpass", "gluttal", "nebelfjord", "eiskueste"]) {
+    const { K, z } = allesMeins(kartenId);
+    Object.assign(z.lager, { bronze: 50 });
+    for (const g of K.gebiete) g.bauplaetze.forEach((p, nr) => {
+      if (z.bebaut[g.id][nr]) return;
+      const r = kannBauen(K, z, D, g.id, nr, "handelsposten", T);
+      if (p.kai) { kaiPlaetze++; wahr(r.ok, kartenId + " " + g.id + "/" + nr + " Kai: baubar (" + r.grund + ")"); }
+      else { andere++; wahr(!r.ok && (r.ort || r.gesperrt), kartenId + " " + g.id + "/" + nr + ": kein Handelsposten abseits des Kais"); wahr(!typen(K, z, g.id, nr).includes("handelsposten"), kartenId + " " + g.id + "/" + nr + ": nicht im Menü"); }
+    });
+  }
+  gleich(kaiPlaetze, 2, "Kais: Hafenmarkt (Nebelfjord) und Silberhafen (Eisküste)");
+  wahr(andere > 100, "genug andere Plätze geprüft: " + andere);
+  // gehört dir der Hafen nicht, geht es auch am Kai nicht
+  const { K, z } = allesMeins("nebelfjord"); z.besitz.hafenmarkt = "neutral"; z.lager.bronze = 50;
+  const kai = K.gebiete.find((g) => g.id === "hafenmarkt").bauplaetze.findIndex((q) => q.kai);
+  wahr(!kannBauen(K, z, D, "hafenmarkt", kai, "handelsposten", T).ok, "ohne den Hafen zu besitzen: nicht baubar");
+});
+test("Missionen: Wo ein Handelsposten am Start steht, steht er am Kai", () => {
+  const Kp = lies("../src/daten/kampagne.json");
+  for (const h of Kp.heerfahrten) for (const m of h.missionen || []) for (const b of m.aendern?.start?.gebaeude || []) if (b.typ === "handelsposten") {
+    const K = erzeugeKarte(lies("../src/daten/karten/" + m.karte + ".json"), T);
+    wahr(!!K.gebiete.find((g) => g.id === b.gebiet)?.bauplaetze[b.platz]?.kai, m.id + ": Start-Handelsposten in " + b.gebiet + "/" + b.platz + " liegt am Kai");
+  }
 });

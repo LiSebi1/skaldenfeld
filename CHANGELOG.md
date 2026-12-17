@@ -4,6 +4,34 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.96 — 17.12.2026
+Der Handelsposten lässt sich nur noch am Kai eines Hafens bauen. Wer handeln will, muss den Hafen erobern.
+
+### Hinzugefügt
+- **Handelsposten nur am Kai:**
+  - Er ist nur auf dem Kai-Platz eines Hafen-Gebiets baubar: Hafenmarkt (Nebelfjord) und Silberhafen (Eisküste).
+  - Auf allen anderen Plätzen erscheint er im Bau-Menü nicht mehr.
+  - Ohne den Hafen zu besitzen, gibt es also weder Handelsposten noch Handel.
+  - Die Beschreibung des Gebäudes sagt jetzt „Nur am Kai eines Hafens baubar“.
+- **M10 „Der Eisriese“:** Der Handelsposten der Startsiedlung steht jetzt am Kai des Silberhafens statt auf Platz 0.
+- Schon gebaute Handelsposten auf anderen Plätzen (ältere Spielstände) bleiben stehen und funktionieren weiter.
+- Im freien Spiel auf Karten ohne Hafen (z. B. Espenhain-Tal) gibt es keinen Handelsposten mehr.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 388 Tests grün (`node tests/lauf.js`), davon 2 neu:
+  - Auf allen 5 Karten ist der Handelsposten nur an den 2 Kais baubar, an allen anderen Plätzen weder baubar noch im Menü. Ohne Besitz des Hafens geht es auch am Kai nicht.
+  - Jeder Start-Handelsposten einer Mission steht am Kai.
+  - Gegenprobe mit dem alten Code: Der Test schlägt an.
+  - Zwei bestehende Tests bauen ihren Handelsposten jetzt am Kai statt im Espenwald.
+- Bot (Durchspiel-Werkzeug), M6, M9 und M10 in je drei Stilen: alle 9 Läufe gewonnen, meist mit 3 Sternen.
+- Nicht geprüft: echtes Safari.
+
+### Danke
+- Danke an Sebastian für den Hinweis.
+
 ## 0.7.95 — 17.12.2026
 Der Endgegner für das Finale von Akt 2 ist fertig: Hrafnkel, der Frostgebundene. Er ist viel stärker als in Akt 1, das sieht man, und er ist trotzdem machbar.
 

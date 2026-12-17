@@ -266,6 +266,8 @@ export function kannBauen(karte, z, D, gid, nr, typ, namen) {
   // einmal: gibt es schon (Schmiede, Handelsposten); ort: passt nicht an diesen Platz/in dieses Gebiet (kein Wasser,
   // kein Erz/Stein, falsches Gelände) – beides erscheint im Bau-Menü gar nicht (bauMenueOptionen)
   if (g.bauplaetze[nr].kai && typ !== "handelsposten") return { ok: false, ort: true, kai: true, grund: "Der Kai ist dem Handelsposten vorbehalten" };
+  // Handelsposten nur am Kai eines Hafens (Wunsch 17.12.2026) – wer handeln will, muss den Hafen erobern
+  if (d.nur_kai && !g.bauplaetze[nr].kai) return { ok: false, ort: true, nurKai: true, grund: "Nur am Kai eines Hafens" };
   if (d.einzigartig && alleGebaeude(z).some((b) => b.g.typ === typ)) return { ok: false, einmal: true, grund: "Gibt es nur einmal" };
   if (d.themen && !d.themen.includes(g.thema)) return { ok: false, ort: true, grund: "Nur in: " + d.themen.map((t) => namen?.themen?.[t]?.name || t).join(", ") };
   if (d.rohstoff && !rohstoffQuelle(z, d, gid)) return { ok: false, ort: true, grund: "Kein " + d.rohstoff.map((id) => namen?.ressourcen?.[id]?.name || id).join("/") + " in diesem Gebiet" };
