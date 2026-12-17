@@ -1404,24 +1404,48 @@ function eishuette() {
   kristall(9.5, 2, 6, 1.6, 0.8); kristall(-12.5, 6, 4.5, 1.4, -0.6);
 }
 
-// Eiszacke: Gruppe großer Frost-Kristalle, die von innen bläulich glühen
+// Eisformation: gedrungener, leicht schiefer Gletscherkristall (Licht von links oben, gedämpftes Eisblau),
+// Spitze wahlweise abgebrochen (br > 0 = Tiefe des Bruchs)
+function eisKristall(x, y, h, w, neig, br = 0, fa = ["#d3e3ee", "#a9c3d6", "#e6f1f8"]) {
+  const tx = x + neig, ty = y - h, mx = x + w * 0.15, my = y + w * 0.42;
+  const tl = br ? [tx - w * 0.45, ty + br * 0.5] : [tx, ty], pk = [tx + (br ? w * 0.05 : 0), ty], tr = br ? [tx + w * 0.55, ty + br] : [tx, ty];
+  flaeche([[x - w, y], tl, pk, [mx, my]], fa[0], LIN);
+  flaeche([[mx, my], pk, tr, [x + w, y]], fa[1], LIN);
+  if (br) flaeche([tl, pk, tr, [tx + w * 0.1, ty + br * 0.9]], fa[2], null);   // Bruchfläche, weiches Licht
+  C.strokeStyle = "rgba(255,255,255,0.38)"; C.lineWidth = 0.5;
+  C.beginPath(); C.moveTo(x - w * 0.55, y - h * 0.12); C.lineTo(tl[0] - w * 0.05, tl[1] + h * 0.3); C.stroke();
+}
+
+// Eiszacke: Eisformation, die aus dem verschneiten Boden wächst – mehrere schräge Kristalle,
+// Fuß in Schneewehen, vereiste Felsbrocken, ein dezenter kalter Schimmer
 function eiszacke() {
   schneeFleck(7.7);
-  bodenSchatten(12, 5.5);
-  const puls = ANIM ? 0.5 + 0.5 * Math.sin(T / 900) : 0.6;
-  C.fillStyle = `rgba(120,210,255,${(0.12 + 0.16 * puls).toFixed(2)})`;
-  C.beginPath(); C.ellipse(0, 1, 14, 7, 0, 0, 7); C.fill();
-  // Ring aus verschneiten Steinen
-  for (const [x, y, r] of [[-11, 2, 2.2], [-7, 6, 1.8], [7, 6, 2], [11, 2, 2.1], [0, 8, 1.7]]) {
-    C.fillStyle = "#8a95a0"; C.beginPath(); C.ellipse(x, y, r * 1.3, r, 0, 0, 7); C.fill();
-    C.fillStyle = "#eef6fc"; C.beginPath(); C.ellipse(x - 0.3, y - r * 0.5, r * 1.05, r * 0.5, 0, 0, 7); C.fill();
+  bodenSchatten(13, 5.5);
+  const puls = ANIM ? 0.5 + 0.5 * Math.sin(T / 1100) : 0.5;
+  C.fillStyle = `rgba(170,215,240,${(0.10 + 0.07 * puls).toFixed(2)})`;
+  C.beginPath(); C.ellipse(0, 3.5, 12, 4.6, 0, 0, 7); C.fill();
+  // vereiste Felsbrocken hinten
+  for (const [x, y, r] of [[-13, 4, 3.6], [13, 3.5, 3.2]]) {
+    flaeche([[x - r * 1.3, y + r * 0.5], [x - r, y - r * 0.5], [x - r * 0.2, y - r], [x + r * 0.8, y - r * 0.6], [x + r * 1.3, y + r * 0.5], [x, y + r * 0.9]], "#76838f");
+    flaeche([[x - r * 1.2, y + r * 0.2], [x - r, y - r * 0.5], [x - r * 0.2, y - r], [x + r * 0.5, y - r * 0.7], [x - r * 0.1, y - r * 0.2]], "#c4d0da", null);
+    flaeche([[x - r * 0.9, y - r * 0.55], [x - r * 0.1, y - r * 1.05], [x + r * 0.8, y - r * 0.65], [x + r * 0.2, y - r * 0.35]], "#eef5f9", null);
   }
-  kristall(-4, 2, 15, 3, -2.5); kristall(4.5, 2.5, 12, 2.8, 2.2, "#d4f0ff", "#7ab9dc");
-  kristall(0, 4, 24, 3.8, 0.4, "#e8f9ff", "#8fd0ee");
-  kristall(-7.5, 5.5, 7, 2, -1.5); kristall(8, 6, 8, 2.2, 1.6);
-  if (ANIM) {   // Funkeln
-    const ph = (T / 1300) % 1, x = -2 + Math.sin(T / 2100) * 4, y = -10 - ph * 8;
-    C.fillStyle = `rgba(255,255,255,${(0.9 * (1 - ph)).toFixed(2)})`; C.beginPath(); C.arc(x, y, 0.9, 0, 7); C.fill();
+  // Kristalle von hinten nach vorn
+  eisKristall(-4.5, 1, 10, 3.6, -3.4, 3);
+  eisKristall(6, 0.5, 8.5, 3.4, 3.2, 0);
+  eisKristall(0.5, 2.5, 13, 4.8, -1.6, 4.5);
+  eisKristall(-8, 4.5, 6, 3, -3, 2.2, ["#cfdee9", "#9fb9cc", "#e2eef6"]);
+  eisKristall(9.5, 4.5, 5, 2.8, 2.6, 0, ["#cfdee9", "#9fb9cc", "#e2eef6"]);
+  eisKristall(4, 5.5, 5.5, 2.8, -0.8, 1.6);
+  // Schneewehen am Fuß
+  flaeche([[-13, 5.5], [-9, 3.6], [-5, 5.2], [-1, 6.6], [3, 6.4], [7, 4.2], [11.5, 3.8], [13, 6], [7, 8.4], [-3, 9], [-10, 8]], "#eaf3f8", null);
+  flaeche([[-8, 6.4], [-3, 5.8], [1, 7.4], [-4, 8.6]], "#f6fafc", null);
+  flaeche([[3, 7.6], [8, 5.8], [11, 6.4], [6, 8.8]], "#dbe8f0", null);
+  kristall(-12, 6, 3.5, 1.2, -0.5, "#d3e3ee", "#a9c3d6");
+  kaelteHauch(0, -2, 2);
+  if (ANIM) {   // sehr dezentes Funkeln
+    const ph = (T / 1700) % 1, x = -2 + Math.sin(T / 2100) * 4;
+    C.fillStyle = `rgba(255,255,255,${(0.6 * (1 - ph)).toFixed(2)})`; C.beginPath(); C.arc(x, -8 - ph * 4, 0.7, 0, 7); C.fill();
   }
 }
 

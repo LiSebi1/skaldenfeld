@@ -4,6 +4,33 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.103 — 17.12.2026
+Die Eiszacke im Frost-Lager passt jetzt in die Schneelandschaft.
+
+### Hinzugefügt
+- Keine.
+
+### Bugs
+- **Eiszacke passte nicht in die Landschaft:**
+  - Sie bestand aus hohen, knallblauen, glasigen Splittern mit grellen Flächen und stand steif auf einer Schneeplatte, etwa doppelt so hoch wie die Eishütte.
+  - Jetzt wächst eine gedrungene Eisformation aus dem Schnee:
+    - sechs Kristalle in verschiedenen Größen, teils schräg und abgebrochen
+    - vereiste Brocken und Schneewehen am Fuß
+    - gedämpftes Gletscherblau bis Weißgrau, dieselbe Umrisslinie wie Eishütte und Felsen
+    - nur ein leiser kalter Schimmer
+  - Die Trefferhöhe für das Antippen ist an die neue Größe angepasst (46 → 30).
+
+### Getestet
+- Alle 392 Tests grün (`node tests/lauf.js`).
+- Browser (Playwright), Frost-Lager im Nebelfjord, vorher und nachher, Desktop, iPad und iPhone: keine Seitenfehler.
+- Nicht geprüft:
+  - echtes Safari
+  - Antippen der Eiszacke mit der neuen Trefferhöhe
+  - Kupferkuppe und Nebelsenke einzeln (nur die Grauklippe genau angesehen)
+
+### Danke
+- Danke an Sebastian für den Hinweis.
+
 ## 0.7.102 — 17.12.2026
 Das Rabenland zeigt jetzt, dass der Rabenclan mit dem Frost verbündet ist: rot verbrannt, aber mit Schnee und Eis, nicht ganz Frostland.
 

@@ -4,7 +4,7 @@
 // gezeichnet ist. Liegen mehrere übereinander, gewinnt das vordere (größeres y = näher am Betrachter).
 
 // Höhe über dem Fußpunkt (Iso-Pixel bei Zoom 1); Breite je Seite
-export const UMRISS_HOEHE = { wachturm: 62, langhaus: 52, schmelze: 50, kriegerhalle: 46, mine: 42, eishoehle: 46, felshoehle: 44, eiszacke: 46 };
+export const UMRISS_HOEHE = { wachturm: 62, langhaus: 52, schmelze: 50, kriegerhalle: 46, mine: 42, eishoehle: 46, felshoehle: 44, eiszacke: 30 };
 export const UMRISS_HOEHE_STANDARD = 42;
 export const UMRISS_BREITE = 25;
 const UNTEN = 10;   // etwas unter dem Fußpunkt (Bodenplatte)
