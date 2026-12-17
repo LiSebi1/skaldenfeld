@@ -100,7 +100,9 @@ test("Sterne: Akt 1 fertig, aber zu wenig Sterne → Akt 2 bleibt zu; mit genug 
 // Meldung 17.12.2026 (iPhone, Weltkarte): „Dieser Weg/Übergang passt nicht“ – vom letzten Ort eines Akts lief eine gerade Kurve
 // quer über das Meer Richtung Mitte des nächsten Akts und endete dort im Nichts.
 const { weltGelaende, aktUebergaenge } = await import("../src/darstellung/weltkarte.js");   // pruef.js ist synchron → vorab laden
-test("Übergang zwischen Akten: Landweg vom letzten Ort zum ersten Ort des offenen Akts (bzw. in den Nebel), nie übers Wasser", () => {
+// Nachtrag 17.12.2026 (Sebastian): „Wir müssen hier schon übers Meer – im Intro ist Hrafnkel übers Wasser geflohen“ → Akt 2 hat
+// „anreise: see“: an Land zur Küste, übers Meer, am anderen Ufer an Land bis zum ersten Ort.
+test("Übergang zwischen Akten: zum Ziel (erster Ort bzw. Nebel); Landstücke nur über Land, nach Akt 2 per Schiff übers Meer", () => {
   const gel = weltGelaende(K.welt), land = (x, y) => gel.f[Math.floor(y) * gel.W + Math.floor(x)] >= 0.12;
   const kurve = (P) => {   // wie Weltkarte._kurve (Catmull-Rom), in Weltkoordinaten
     const out = [];
@@ -123,21 +125,27 @@ test("Übergang zwischen Akten: Landweg vom letzten Ort zum ersten Ort des offen
   gleich([a12.punkte[0].x, a12.punkte[0].y], [m5.x, m5.y], "beginnt am letzten Ort von Akt 1 (Gluttal)");
   gleich([a12.punkte.at(-1).x, a12.punkte.at(-1).y], [m6.x, m6.y], "endet am ersten Ort von Akt 2 (Nebelfjord)");
   gleich(a12.fertig, true, "Akt 1 geschafft: Weg in Gold");
-  for (const x of u) {
-    const nass = kurve(x.punkte).filter(([px, py]) => !land(px, py)).length;
-    gleich(nass, 0, x.von + " → " + x.nach + ": Punkte der gezeichneten Kurve im Wasser");
-  }
+  const pruefe = (x) => {
+    for (const t of x.abschnitte) {
+      // an der Anlegestelle (Uferkante, geteilt mit dem Nachbarabschnitt) darf die Kurve das Wasser berühren
+      const kanten = x.abschnitte.length > 1 ? x.abschnitte.flatMap((q, i) => [i ? q.punkte[0] : null, i < x.abschnitte.length - 1 ? q.punkte.at(-1) : null]).filter(Boolean) : [];
+      const k = kurve(t.punkte).filter(([px, py]) => !kanten.some((e) => Math.hypot(px - e.x, py - e.y) <= 0.6)), nass = k.filter(([px, py]) => !land(px, py)).length;
+      if (t.art === "land") gleich(nass, 0, x.von + " → " + x.nach + ": Landstück mit Punkten im Wasser");
+      else wahr(nass >= k.length * 0.8, x.von + " → " + x.nach + ": Seestrecke liegt nur zu " + Math.round(100 * nass / k.length) + " % auf dem Meer");
+    }
+  };
+  u.forEach(pruefe);
+  gleich(a12.abschnitte.map((t) => t.art).join(","), "land,see,land", "Akt 2 per Schiff: an Land zur Küste, übers Meer, an Land weiter");
+  const see = a12.abschnitte[1].punkte, seeLang = see.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - see[i].x, p.y - see[i].y), 0);
+  wahr(seeLang >= 10, "eine echte Seefahrt, nicht nur ein Bach: " + seeLang.toFixed(1) + " Kacheln");
+  for (const x of u) if (x.nach !== "akt2") wahr(x.abschnitte.every((t) => t.art === "land"), x.von + " → " + x.nach + " bleibt ein Landweg");
   // Akt 2 noch im Nebel: der Weg führt verblassend über Land Richtung seiner Mitte
   const w1 = weltStand(K, kamp(Object.fromEntries(alle.slice(0, 5).map((m) => [m.id, { sterne: 1, ruhm: 10 }]))));
   const n12 = aktUebergaenge(K.welt, gel, w1).find((x) => x.von === "akt1");
   gleich(w1.akte[1].zustand, "nebel"); gleich(n12?.nebel, true, "in den Nebel");
-  gleich(kurve(n12.punkte).filter(([px, py]) => !land(px, py)).length, 0, "auch der Nebelweg nicht übers Wasser");
+  pruefe(n12); gleich(n12.abschnitte.map((t) => t.art).join(","), "land,see,land", "auch in den Nebel per Schiff");
   // kein Weg in den Nebel, solange der letzte Ort des Akts noch gesperrt ist (Akt 2 mit nur M6 geschafft: Eisriese gesperrt)
   gleich(u.some((x) => x.von === "akt2"), false, "kein Nebelweg quer durch Akt 2");
   const w2 = weltStand(K, kamp(Object.fromEntries(alle.map((m) => [m.id, { sterne: 3, ruhm: 80 }]))));
-  if (w2.akte[2].zustand === "nebel") wahr(aktUebergaenge(K.welt, gel, w2).some((x) => x.von === "akt2" && x.nebel), "Akt 2 fertig: Weg in den Nebel von Akt 3");
-  // so sah es vorher aus: die gerade Linie vom Gluttal Richtung Akt-2-Mitte lief übers Meer
-  let nassAlt = 0; const A2 = K.welt.akte[1].mitte;
-  for (let t = 0; t <= 0.62; t += 0.01) if (!land(m5.x + (A2.x - m5.x) * t, m5.y + (A2.y - m5.y) * t)) nassAlt++;
-  wahr(nassAlt > 5, "die alte Gerade kreuzt Wasser (" + nassAlt + " Punkte)");
+  if (w2.akte[2].zustand === "nebel") { const n23 = aktUebergaenge(K.welt, gel, w2).find((x) => x.von === "akt2" && x.nebel); wahr(!!n23, "Akt 2 fertig: Weg in den Nebel von Akt 3"); pruefe(n23); wahr(n23.abschnitte.every((t) => t.art === "land"), "Akt 3: Landweg"); }
 });

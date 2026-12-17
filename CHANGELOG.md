@@ -4,6 +4,31 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.91 — 17.12.2026
+Weltkarte: Nach Akt 2 geht es jetzt per Schiff übers Meer, so wie in der Geschichte („Hrafnkel ist entkommen – übers Wasser. Deine Schiffe folgen seiner Spur in den Nebelfjord.“).
+
+### Hinzugefügt
+- **Seeweg zwischen Akt 1 und Akt 2:**
+  - Vom Gluttal geht es an Land zur Küste, dann gepunktet übers Meer und am anderen Ufer an Land weiter bis „Spuren im Nebel“.
+  - Auf der Seestrecke fährt dein eigenes blau-goldenes Schiff, in Fahrtrichtung ausgerichtet.
+  - Ist Akt 2 geschafft, ist der ganze Weg golden. Liegt Akt 2 noch im Nebel, verblasst auch die Seeroute in den Nebel.
+- In der Kampagne lässt sich je Akt einstellen, ob man per Schiff anreist (`anreise: "see"`). Bisher gilt das nur für Akt 2. Alle anderen Übergänge bleiben Landwege.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 378 Tests grün (`node tests/lauf.js`). Der Weltkarten-Test zu den Übergängen wurde erweitert:
+  - Akt 1 → Akt 2 verläuft als „Land, See, Land“, mit mindestens 10 Kacheln Seefahrt.
+  - Die Landstücke liegen nur auf Land (außer an der Anlegestelle auf der Uferkante). Die Seestrecke liegt zu mindestens 80 % auf dem Meer.
+  - Der Nebelweg geht ebenso per Schiff. Der Übergang zu Akt 3 bleibt ein Landweg.
+  - Gegenprobe ohne `anreise: "see"`: Der Test schlägt an („land“ statt „land,see,land“).
+- Browser (Playwright), Kampagne bis M6, iPhone und Desktop: Der Weg vom Gluttal über die Bucht nach „Spuren im Nebel“ ist mit Schiff zu sehen, keine Seitenfehler.
+- Nicht geprüft: echtes Safari.
+
+### Danke
+- Danke an Sebastian für die Idee.
+
 ## 0.7.90 — 17.12.2026
 Weltkarte: Der Weg von Akt 1 nach Akt 2 führt jetzt über Land bis zur ersten Mission von Akt 2, statt übers Meer zu laufen und im Nichts zu enden.
 

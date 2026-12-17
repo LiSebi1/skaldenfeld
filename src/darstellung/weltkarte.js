@@ -7,6 +7,7 @@
 import { HW, HH, hash2, rauschen } from "../logik/gebietskarte.js";
 import { zeichneBaum } from "./figurengrafik.js";
 import { findePfadGitter, naechsteBegehbare } from "../logik/wege.js";
+import { zeichneHandelsschiff } from "./hafengrafik.js";
 
 const SAAT = 90210;
 const CH = 12;                         // Kacheln je Chunk-Kante
@@ -64,6 +65,56 @@ export function landweg(gel, von, nach) {
   cache.set(key, out);
   return out;
 }
+// Seeweg (Akt mit „anreise: see“, Meldung 17.12.2026: „Hrafnkel ist entkommen – übers Wasser. Deine Schiffe folgen …“):
+// an Land zur Küste, übers Meer, am anderen Ufer an Land bis zum Ziel. Dijkstra mit drei Abschnitten (Land → See → Land);
+// Land kostet das Dreifache, damit möglichst viel gesegelt wird. Ergebnis: [{ art: "land"|"see", punkte }] (Übergänge geteilt).
+export function seeweg(gel, von, nach) {
+  const { W, H, f } = gel, N = W * H, istLand = (i) => f[i] >= LAND;
+  const cache = (gel._wege ||= new Map()), key = "see:" + von.x + "," + von.y + ">" + nach.x + "," + nach.y;
+  if (cache.has(key)) return cache.get(key);
+  const lb = (x, y) => istLand(y * W + x);
+  const a = naechsteBegehbare(W, H, lb, von.x, von.y, 6), b = naechsteBegehbare(W, H, lb, nach.x, nach.y, 8);
+  if (!a || !b) { cache.set(key, null); return null; }
+  const LAND_K = 3, start = (Math.floor(a.y) * W + Math.floor(a.x)) * 3, ziel = (Math.floor(b.y) * W + Math.floor(b.x)) * 3 + 2;
+  const dist = new Float64Array(N * 3).fill(Infinity), her = new Int32Array(N * 3).fill(-1), heap = [];
+  const push = (d, s) => { heap.push([d, s]); let i = heap.length - 1; while (i > 0) { const q = (i - 1) >> 1; if (heap[q][0] <= heap[i][0]) break; [heap[q], heap[i]] = [heap[i], heap[q]]; i = q; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  dist[start] = 0; push(0, start);
+  while (heap.length) {
+    const [d, s] = pop();
+    if (d > dist[s]) continue;
+    if (s === ziel) break;
+    const i = (s / 3) | 0, ph = s % 3, x = i % W, y = (i / W) | 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const j = ny * W + nx, l = istLand(j);
+      if (dx && dy && (istLand(y * W + nx) !== l || istLand(ny * W + x) !== l)) continue;   // keine Ecken über fremden Grund
+      const np = ph === 0 ? (l ? 0 : 1) : ph === 1 ? (l ? 2 : 1) : (l ? 2 : -1);
+      if (np < 0) continue;
+      const nd = d + (dx && dy ? 1.4142 : 1) * (l ? LAND_K : 1), t = j * 3 + np;
+      if (nd < dist[t]) { dist[t] = nd; her[t] = s; push(nd, t); }
+    }
+  }
+  if (!isFinite(dist[ziel])) { cache.set(key, null); return null; }
+  const kette = []; for (let s = ziel; s >= 0; s = her[s]) kette.push(s); kette.reverse();
+  const teile = [];
+  for (const s of kette) {
+    const i = (s / 3) | 0, art = s % 3 === 1 ? "see" : "land", p = { x: (i % W) + 0.5, y: ((i / W) | 0) + 0.5 };
+    const t = teile[teile.length - 1];
+    if (!t || t.art !== art) {   // Übergangspunkt (Anlegestelle) genau auf der Uferkante, von beiden Abschnitten geteilt
+      if (t) { const v = t.roh[t.roh.length - 1], kante = { x: (v.x + p.x) / 2, y: (v.y + p.y) / 2 }; t.roh.push(kante); teile.push({ art, roh: [kante, p] }); }
+      else teile.push({ art, roh: [p] });
+    }
+    else t.roh.push(p);
+  }
+  const out = teile.map((t) => ({ art: t.art, punkte: t.roh.filter((_, k) => k % 3 === 0 || k === t.roh.length - 1) }));
+  if (Math.hypot(von.x - a.x, von.y - a.y) < 2) out[0].punkte[0] = { x: von.x, y: von.y };
+  if (Math.hypot(nach.x - b.x, nach.y - b.y) < 2) { const z = out[out.length - 1].punkte; z[z.length - 1] = { x: nach.x, y: nach.y }; }
+  cache.set(key, out);
+  return out;
+}
 export function aktUebergaenge(welt, gel, stand) {
   const akte = stand?.akte || [], st = stand?.stationen || [], out = [];
   const von = (id) => st.filter((s) => s.akt === id).sort((x, y) => x.nr - y.nr);
@@ -76,9 +127,13 @@ export function aktUebergaenge(welt, gel, stand) {
     if (nebel && last.zustand === "gesperrt") continue;   // Weg in den Nebel erst, wenn der letzte Ort des Akts erreichbar ist (sonst quer durch den Akt)
     const ziel = nebel ? (welt.akte.find((q) => q.id === n.id)?.mitte || n.mitte) : sn[0];
     if (!ziel) continue;
-    const punkte = landweg(gel, { x: last.x, y: last.y }, { x: ziel.x, y: ziel.y });
-    if (!punkte) continue;
-    out.push({ von: a.id, nach: n.id, punkte, nebel, fertig: last.zustand === "fertig" && !nebel && sn[0].zustand !== "gesperrt" });
+    const see = welt.akte.find((q) => q.id === n.id)?.anreise === "see";
+    const A = { x: last.x, y: last.y }, Z = { x: ziel.x, y: ziel.y };
+    let abschnitte = see ? seeweg(gel, A, Z) : null;
+    if (!abschnitte) { const p = landweg(gel, A, Z); abschnitte = p ? [{ art: "land", punkte: p }] : null; }
+    if (!abschnitte) continue;
+    const punkte = abschnitte.flatMap((t, k) => (k ? t.punkte.slice(1) : t.punkte));
+    out.push({ von: a.id, nach: n.id, punkte, abschnitte, nebel, fertig: last.zustand === "fertig" && !nebel && sn[0].zustand !== "gesperrt" });
   }
   return out;
 }
@@ -945,6 +1000,15 @@ export class Weltkarte {
     out.push(pts[pts.length - 1]);
     return out;
   }
+  // Dein Schiff auf dem Seeweg zwischen zwei Akten (blau-gold wie am Kai), in Fahrtrichtung, in der Mitte der Seestrecke
+  _seeSchiff(g, m, sk) {
+    const k = Math.floor(m.length / 2), p = m[k], q = m[Math.min(m.length - 1, k + 3)], r = m[Math.max(0, k - 3)];
+    // Schirmrichtung → Kachelrichtung (Iso umkehren): dx_k ∝ dx/HW + dy/HH, dy_k ∝ dy/HH − dx/HW
+    const dx = q[0] - r[0], dy = q[1] - r[1], kurs = Math.atan2(dy / HH - dx / HW, dx / HW + dy / HH);
+    g.save(); g.setLineDash([]); g.globalAlpha = 1; g.translate(p[0], p[1]); g.scale(1.05 * sk, 1.05 * sk);
+    try { zeichneHandelsschiff(g, 0, 0, { kurs, var: 0, stil: "spieler", t: 0, fahrt: true, einfach: false, merk: (this._seeMerk ||= {}), eigen: true }); } catch (_) { /* Zier darf die Karte nicht stoppen */ }
+    g.restore();
+  }
   _strich(g, pts, farbe, breite, dash, alpha = 1) {
     g.globalAlpha = alpha; g.strokeStyle = farbe; g.lineWidth = breite; g.setLineDash(dash); g.lineCap = "round"; g.lineJoin = "round";
     g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.stroke();
@@ -969,21 +1033,26 @@ export class Weltkarte {
     }
     // Übergänge zwischen den Akten: Landweg (nicht übers Meer). Offener Akt → bis zu seinem ersten Ort, sonst verblassend in den Nebel
     for (const u of (this._uebergaenge ||= aktUebergaenge(this.welt, this.gelaende, this.stand))) {
-      const P = u.punkte.map((q) => this._schirm(...isoXY(q.x, q.y)));
-      if (P.length < 2) continue;
-      const m = this._kurve(g, P);
+      // je Abschnitt eine eigene Kurve (Land: lange Striche, See: kurze Striche + Schiff); Übergangspunkte sind geteilt
+      const teile = u.abschnitte.map((t) => ({ art: t.art, m: t.punkte.length > 1 ? this._kurve(g, t.punkte.map((q) => this._schirm(...isoXY(q.x, q.y)))) : [] })).filter((t) => t.m.length > 1);
+      const muster = (art) => (art === "see" ? [3 * sk, 6 * sk] : [9 * sk, 7 * sk]);
       if (!u.nebel) {
-        this._strich(g, m, "rgba(20,12,6,0.6)", 4.4 * sk, [9 * sk, 7 * sk], 1);
-        this._strich(g, m, u.fertig ? "#f2c75a" : "#f4ecd2", 2.2 * sk, [9 * sk, 7 * sk], 1);
+        for (const t of teile) {
+          this._strich(g, t.m, "rgba(20,12,6,0.6)", 4.4 * sk, muster(t.art), 1);
+          this._strich(g, t.m, u.fertig ? "#f2c75a" : t.art === "see" ? "#d8ecf6" : "#f4ecd2", 2.2 * sk, muster(t.art), 1);
+        }
+        const see = teile.find((t) => t.art === "see");
+        if (see) this._seeSchiff(g, see.m, sk);
         continue;
       }
+      const m = teile.flatMap((t) => t.m.map((q) => [q[0], q[1], t.art]));
       const a = akte.find((q) => q.id === u.von), tl = Math.max(2, Math.round(m.length * 0.62)), pieces = 12;
       for (let q = 0; q < pieces; q++) {
         const a0 = Math.floor(q / pieces * (tl - 1)), a1 = Math.floor((q + 1) / pieces * (tl - 1)) + 1;
         const al = Math.pow(1 - q / pieces, 1.4) * (a && a.fertig >= a.gesamt ? 0.95 : 0.55);
         const sl = m.slice(a0, a1 + 1); if (sl.length < 2) continue;
-        this._strich(g, sl, "rgba(20,12,6,0.6)", 4.2 * sk, [9 * sk, 7 * sk], al);
-        this._strich(g, sl, "#f4ecd2", 2.1 * sk, [9 * sk, 7 * sk], al);
+        this._strich(g, sl, "rgba(20,12,6,0.6)", 4.2 * sk, muster(sl[0][2]), al);
+        this._strich(g, sl, "#f4ecd2", 2.1 * sk, muster(sl[0][2]), al);
       }
     }
     g.setLineDash([]); g.globalAlpha = 1;
