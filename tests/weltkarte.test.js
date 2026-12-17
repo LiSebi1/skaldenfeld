@@ -173,3 +173,33 @@ test("Übergang zwischen Akten: zum Ziel (erster Ort bzw. Nebel), über Land; na
   const w2 = weltStand(K, kamp(Object.fromEntries(alle.map((m) => [m.id, { sterne: 3, ruhm: 80 }]))));
   if (w2.akte[2].zustand === "nebel") { const n23 = aktUebergaenge(K.welt, gel, w2).find((x) => x.von === "akt2" && x.nebel); wahr(!!n23, "Akt 2 fertig: Weg in den Nebel von Akt 3"); pruefe(n23); wahr(n23.abschnitte.every((t) => t.art === "land"), "Akt 3: Landweg"); }
 });
+
+// Wunsch 17.12.2026: „Akt 4 als Insel, Akt 5 auch eine separate Insel – von 3 auf 4 und von 4 auf 5 mit dem Schiff“
+test("Akt 4 und Akt 5 sind eigene Inseln (nur per Schiff): Festland 1–3, Seeweg 3 → 4 und 4 → 5", () => {
+  const gel = weltGelaende(K.welt), W = gel.W, H = gel.H, land = (i) => gel.f[i] >= 0.12;
+  const masse = new Int32Array(W * H).fill(-1);
+  let n = 0;
+  for (let s = 0; s < W * H; s++) {
+    if (masse[s] >= 0 || !land(s)) continue;
+    const q = [s]; masse[s] = n;
+    for (let k = 0; k < q.length; k++) {
+      const i = q[k], x = i % W, y = (i / W) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy, j = ny * W + nx;
+        if (nx >= 0 && ny >= 0 && nx < W && ny < H && masse[j] < 0 && land(j)) { masse[j] = n; q.push(j); }
+      }
+    }
+    n++;
+  }
+  const akt = (id) => K.welt.akte.find((a) => a.id === id), von = (a) => masse[Math.floor(a.mitte.y) * W + Math.floor(a.mitte.x)];
+  const [m1, m2, m3, m4, m5] = ["akt1", "akt2", "akt3", "akt4", "akt5"].map((id) => von(akt(id)));
+  wahr([m1, m2, m3, m4, m5].every((x) => x >= 0), "jede Akt-Mitte liegt auf Land");
+  wahr(m1 === m2 && m2 === m3, "Akt 1–3: ein Festland");
+  wahr(m4 !== m3 && m4 !== m5 && m5 !== m3, "Akt 4 und Akt 5: je eine eigene Insel");
+  gleich([akt("akt4").anreise, akt("akt5").anreise], ["see", "see"]);
+  for (const a of K.welt.akte) for (const o of a.orte || []) wahr(land(Math.floor(o.y) * W + Math.floor(o.x)), a.id + ": Ort „" + o.name + "“ liegt auf Land");
+  for (const [a, b] of [["akt3", "akt4"], ["akt4", "akt5"]]) {
+    const sw = seeweg(gel, akt(a).mitte, akt(b).mitte);
+    gleich(sw?.map((t) => t.art).join(","), "land,see,land", a + " → " + b + ": an Land zur Küste, übers Meer, an Land weiter");
+  }
+});

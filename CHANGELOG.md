@@ -4,6 +4,31 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.94 — 17.12.2026
+Weltkarte: Akt 4 und Akt 5 sind jetzt eigene Inseln. Später kommt man nur per Schiff hin (von Akt 3 auf 4, von 4 auf 5).
+
+### Hinzugefügt
+- **Inseln für Akt 4 („Der Ewige Winter“) und Akt 5 („Muspels Herz“):**
+  - Beide sind ringsum von Meer umgeben.
+  - Die Landbrücken zum Festland und zwischen den beiden Inseln sind weg, entlang der Grenze zu den Nachbar-Akten läuft ein Meereskanal.
+  - Akt 1–3 bleiben ein zusammenhängendes Festland.
+- Sobald Akt 4 und 5 Missionen haben, führt der Weg dorthin automatisch per Schiff: an Land zur Küste, übers Meer, an Land weiter, mit deinem blau-goldenen Schiff auf der Seestrecke. Seefahrt selbst lernt man in Akt 3 (geplant).
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 379 Tests grün (`node tests/lauf.js`), davon 1 neu:
+  - Landmassen werden per Flutfüllung gezählt: Akt 1–3 ein Festland, Akt 4 und Akt 5 je eine eigene Insel.
+  - Alle Ortsnamen liegen auf Land.
+  - Der Seeweg Akt 3 → 4 und 4 → 5 verläuft als „Land, See, Land“.
+  - Gegenprobe mit dem alten Stand: Der Test schlägt an („je eine eigene Insel“).
+- Browser (Playwright), ganze Welt auf Desktop und iPhone: beide Inseln mit Meer ringsum zu sehen, keine Seitenfehler.
+- Nicht geprüft: echtes Safari.
+
+### Danke
+- Danke an Sebastian für die Idee.
+
 ## 0.7.93 — 17.12.2026
 Noch keine eigenen Schiffe: Nach Akt 2 zieht dein Heer zu Fuß durch eine schmale Klamm im Gebirge. Seefahrt kommt erst in Akt 3.
 

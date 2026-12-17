@@ -1146,6 +1146,7 @@
         "name": "Der Ewige Winter",
         "untertitel": "Glut unter dem Frost – Vierter Teil",
         "biom": "eis",
+        "anreise": "see",
         "mitte": {
           "x": 76,
           "y": 36
@@ -1185,6 +1186,7 @@
         "name": "Muspels Herz",
         "untertitel": "Glut unter dem Frost – Finale",
         "biom": "glut",
+        "anreise": "see",
         "mitte": {
           "x": 21,
           "y": 41

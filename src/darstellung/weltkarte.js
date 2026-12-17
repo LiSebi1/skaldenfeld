@@ -16,6 +16,7 @@ const MARG = { l: 34, r: 34, o: 60, u: 12 };
 const PIXEL_BUDGET = 24e6;             // Summe der Chunk-Pixel (Stufe 1 und 2) im Cache
 const ZOOM_MAX = 1.6;
 const LAND = 0.12;                     // Geländewert, ab dem Land beginnt
+const INSEL_KANAL = 0.12;              // Breite des Meereskanals um Inseln (Abstand der Einflüsse zweier Akte)
 const MEER_BG = [30, 64, 92];
 const SERIF = "'Grenze Gotisch','UnifrakturMaguntia',Georgia,serif";
 const SANS = "'Nunito',system-ui,sans-serif";
@@ -178,7 +179,9 @@ function baueGelaende(welt) {
   const wandT = (px, py) => { let t = 0; for (const r of riegel) if (r.pass && abstandStrecke(px, py, r.von.x, r.von.y, r.bis.x, r.bis.y).d < r.breite + 0.8) { const e = entlang(r, px, py); t = Math.max(t, e >= r.pass.breite && e < r.pass.breite + 2.2 ? 1 : 0); } return t; };
   const lava = [];   // Kachel-Indizes mit Lava (für das Glühen)
   const brueckeSeg = [];
-  for (let i = 0; i + 1 < akte.length; i++) brueckeSeg.push([akte[i].mitte, akte[i + 1].mitte]);
+  // Landbrücken nur zwischen Festland-Akten; Inseln (anreise „see“, Wunsch 17.12.2026: Akt 4 und 5) erreicht man nur per Schiff
+  const insel = (a) => a.anreise === "see";
+  for (let i = 0; i + 1 < akte.length; i++) if (!insel(akte[i]) && !insel(akte[i + 1])) brueckeSeg.push([akte[i].mitte, akte[i + 1].mitte]);
   // Fjord-Arme (Meeresarme, die in den Akt hineinreichen), nur im Fjord-Akt
   const arme = [];
   for (const a of akte) if (a.biom === "fjord") for (const ang of [0.0, 0.85, 4.0, 5.2]) {
@@ -213,6 +216,15 @@ function baueGelaende(welt) {
     // Rand der Welt läuft ins Meer aus
     const rand = Math.min(x, y, W - 1 - x, H - 1 - y);
     v -= 1.0 * (1 - glatt(0, 7, rand));
+    // Inseln: Meereskanal entlang der Grenze zwischen einer Insel und ihren Nachbarn (die zwei stärksten Akte liegen gleichauf)
+    if (akte.some(insel)) {
+      let e1 = -9, e2 = -9, a1 = null, a2 = null;
+      for (const a of akte) {
+        const e = 1 - Math.hypot(wx - a.mitte.x, wy - a.mitte.y) / (a.radius * 1.32);
+        if (e > e1) { e2 = e1; a2 = a1; e1 = e; a1 = a; } else if (e > e2) { e2 = e; a2 = a; }
+      }
+      if ((insel(a1) || insel(a2)) && e1 - e2 < INSEL_KANAL) v = Math.min(v, LAND - 0.25 * (1 - (e1 - e2) / INSEL_KANAL) - 0.02);
+    }
     f[i] = v;
     hoehe[i] = v + Math.max(0, ruecken) * 0.9 * (rauschen(SAAT + 8, px, py, 4) + 0.2);
     rel[i] = 0;
