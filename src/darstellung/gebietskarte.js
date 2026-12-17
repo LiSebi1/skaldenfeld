@@ -13,7 +13,7 @@ import {
 } from "../logik/zoomkamera.js";
 import { kannBesetzen, nutzbareRohstoffe, ausruestungsStufe } from "../logik/wirtschaft.js";
 import { dynamischeBaumSchluessel } from "../logik/bewohner.js";
-import { zeichneEinheit, zeichneLebensbalken, einheitHoehe, zeichneAuswahlring, zeichneBefehlsmarker, zeichneTreffer, zeichneSchaden, zeichneFahne, zeichneWarnpfeil, zeichnePluendern, zeichneAusruestungsZeichen } from "./einheitengrafik.js";
+import { zeichneEinheit, zeichneLebensbalken, einheitHoehe, zeichneAuswahlring, zeichneBefehlsmarker, zeichneTreffer, zeichneSchaden, zeichneFahne, zeichneWarnpfeil, zeichnePluendern, zeichneAusruestungsZeichen, zeichneFrostschlag, zeichneEispanzerBlitz, zeichneEisausbruch } from "./einheitengrafik.js";
 import { istTurm } from "../logik/armee.js";
 import { zeichneErzBrocken } from "./erzgrafik.js";
 import { zeichneFelsKachel, FELS_RGB } from "./felsgrafik.js";
@@ -27,7 +27,7 @@ const STUFEN = [0.5, 1, 2, 3.2];      // Zoom-Stufen der vorgebackenen Chunks
 const MARG = { l: 14, r: 14, o: 42, u: 8 };   // Rand um den Chunk (hohe Zierobjekte ragen nach oben)
 const PIXEL_BUDGET = 22e6;            // Summe der Chunk-Pixel im Cache (LRU)
 const MEER = "#1f4560";
-const T_TREFFER = 300, T_SCHADEN = 800, T_PFEIL = 350, T_LEICHE = 3000, T_MARKER = 1000, T_PLUENDERN = 1500, T_SCHUSS = 380;   // Dauer der kurzen Effekte (ms)
+const T_TREFFER = 300, T_SCHADEN = 800, T_PFEIL = 350, T_LEICHE = 3000, T_MARKER = 1000, T_PLUENDERN = 1500, T_SCHUSS = 380, T_FROSTSCHLAG = 800, T_EISPANZER = 1000, T_EISAUSBRUCH = 1200;   // Dauer der kurzen Effekte (ms)
 const FELD_ZYKLUS = 60;               // Getreidefeld: Sekunden von frisch bis reif
 const ZOOM_FIGUREN = 0.7;             // Figuren, Rehe, Pfeile erst ab diesem Zoom (darunter nur Pixel)
 
@@ -241,6 +241,15 @@ export class GebietskarteAnsicht {
           this._fx.push({ art: "pluendern", x: x + 0.5, y: y + 0.5, t0: jetzt, dauer: T_PLUENDERN });
           break;
         }
+        case "frostschlag":   // Boss: Eiswelle um ihn herum bis zum Radius (Kacheln)
+          this._fx.push({ art: "frostschlag", x: e.x, y: e.y, radius: e.radius || 1.3, t0: jetzt, dauer: T_FROSTSCHLAG });
+          break;
+        case "eispanzer":   // Boss: Eisblitz, der Panzer schließt sich
+          this._fx.push({ art: "eispanzer", x: e.x, y: e.y, h: einheitHoehe(typVon(e.id)), t0: jetzt, dauer: T_EISPANZER });
+          break;
+        case "beschwoerung":   // Boss: an jedem Punkt bricht ein Frostkriecher aus dem Boden
+          (e.punkte || []).forEach((q, i) => this._fx.push({ art: "eisausbruch", x: q.x, y: q.y, seed: i * 7 + 1, t0: jetzt + i * 90, dauer: T_EISAUSBRUCH }));
+          break;
         case "tot":
           this._fx.push({ art: "leiche", typ: e.typ, seite: e.seite, x: e.x, y: e.y, blick: e.blick, t0: jetzt, dauer: T_LEICHE });
           break;
@@ -1097,7 +1106,8 @@ export class GebietskarteAnsicht {
         const gt = Math.max(0, 1 - (this.armee.zeit - u.getroffen) / 0.25);
         const ta = (u.schlendern ? t * 0.55 : t) + u.id * 173;   // Schlendern: langsamere Schritte, kein „Rutschen“
         if (u.rolle === "landwehr") this._landwehr(ctx, it.mx, it.my, u, ta, gt);
-        else zeichneEinheit(ctx, it.mx, it.my, { typ: u.typ, pose: u.pose, blick: u.blick, t: ta, getroffen: gt, seite: u.seite, ausruestung: ausruestungsStufe({ armee: this.armee }, u.typ) });
+        else zeichneEinheit(ctx, it.mx, it.my, { typ: u.typ, pose: u.pose, blick: u.blick, t: ta, getroffen: gt, seite: u.seite, ausruestung: ausruestungsStufe({ armee: this.armee }, u.typ),
+          wut: !!(max && u.lp / max < 0.5), eispanzer: !!(u.eispanzer && u.eispanzer.bis > this.armee.zeit) });   // wut/eispanzer: nur Boss Hrafnkel (Akt 2) wertet es aus
         this._dekoVorFigur(ctx, u.x, u.y, it.mx, it.my);
         if (!u.flucht) zeichneLebensbalken(ctx, it.mx, it.my, max ? u.lp / max : 1, { typ: u.typ, seite: u.seite, immer: sel, heilt: this._heilt(u), t: this._echtT });
         if (u.seite === "spieler" && u.rolle !== "landwehr") { const st = ausruestungsStufe({ armee: this.armee }, u.typ); if (st > 0) zeichneAusruestungsZeichen(ctx, it.mx, it.my - einheitHoehe(u.typ) - 9.5, st); }
@@ -1298,7 +1308,7 @@ export class GebietskarteAnsicht {
         items.push({ y: my, x: mx, a: 6, o: u, mx, my });
         const h = einheitHoehe(u.typ);
         this._figRects.push({ x0: mx - 6, x1: mx + 6, y0: my - h, y1: my, sy: my });
-        if (u.pose !== "stehen") res.leben = true;
+        if (u.pose !== "stehen" || u.typ === "gegner_hrafnkel") res.leben = true;   // der Frostgebundene wabert (Aura, Kristalle) auch im Stehen
         if (sel) res.ring = true;
         if (max && u.lp < max) res.verletzt = true;
         if (max && u.lp < max && this._heilt(u)) res.heilt = true;
@@ -1384,7 +1394,7 @@ export class GebietskarteAnsicht {
   _zeichnePunkte(ctx, k) {   // Bildschirmraum (nach den Beschriftungen)
     ctx.save();
     for (const p of this._punkte) {
-      const jarl = p.u.typ === "jarl" || p.u.typ === "gegner_jarl", r = jarl ? 5.6 : 3.7, eigen = p.u.seite === "spieler";
+      const jarl = p.u.typ === "jarl" || p.u.typ === "gegner_jarl" || p.u.typ === "gegner_hrafnkel", r = p.u.typ === "gegner_hrafnkel" ? 7.4 : jarl ? 5.6 : 3.7, eigen = p.u.seite === "spieler";
       const sp = weltZuSchirm(k, this.vw, this.vh, p.mx, p.my);
       ctx.beginPath(); ctx.arc(sp.x, sp.y - r, r, 0, 7);
       ctx.fillStyle = eigen ? "#e6bc52" : "#d8503c"; ctx.fill();
@@ -1408,6 +1418,14 @@ export class GebietskarteAnsicht {
       if (f.art === "pluendern") {
         const [mx, my] = iso(f.x, f.y);
         zeichnePluendern(ctx, mx, my - 26, p);
+        continue;
+      }
+      if (f.art === "frostschlag" || f.art === "eispanzer" || f.art === "eisausbruch") {
+        if (jetzt < f.t0 || this._inNebel(f.x, f.y)) continue;
+        const [mx, my] = iso(f.x, f.y);
+        if (f.art === "frostschlag") zeichneFrostschlag(ctx, mx, my, f.radius * HW * Math.SQRT2, p);
+        else if (f.art === "eispanzer") zeichneEispanzerBlitz(ctx, mx, my, f.h, p);
+        else zeichneEisausbruch(ctx, mx, my, p, f.seed);
         continue;
       }
       if (f.seite === "gegner" && this._inNebel(f.x, f.y)) continue;

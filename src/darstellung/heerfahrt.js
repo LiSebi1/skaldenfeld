@@ -2,7 +2,8 @@
 // Ressourcenleiste, Info-Fenster (Gebiet / Bau-Menü / Gebäude), Meldungen.
 // Die Spielregeln stehen in ../logik/wirtschaft.js – hier ist nur die Oberfläche.
 
-import { erzeugeKarte, grenztAnEigenes, bauplaetzeFrei } from "../logik/gebietskarte.js";
+import { erzeugeKarte, grenztAnEigenes, bauplaetzeFrei, BODEN } from "../logik/gebietskarte.js";
+import { naechsteBegehbare } from "../logik/wege.js";
 import * as W from "../logik/wirtschaft.js";
 import { neueBewohner, bewohnerTakt, bewohnerSichern, bewohnerLaden } from "../logik/bewohner.js";
 import { GebietskarteAnsicht, gebietsArt } from "./gebietskarte.js";
@@ -1325,6 +1326,13 @@ async function start() {
   document.addEventListener("visibilitychange", () => { gedrueckt = false; });
 
   // ---------- Armee: Takt, Meldungen, Befehlsmodus ----------
+  // Probe im freien Spiel (?karte=…&probe=hrafnkel): der Boss des Finales von Akt 2 erscheint ein paar Schritte vor deinem Jarl
+  if (!mission && q.get("probe") === "hrafnkel" && zustand.armee && !zustand.armee.einheiten.some((u) => u.typ === "gegner_hrafnkel")) {
+    const j = A.spielerEinheiten(zustand).find((u) => u.typ === "jarl");
+    const ok = (x, y) => karte.gebietVon[y * karte.breite + x] >= 0 && themen.boeden?.[BODEN[karte.boden[y * karte.breite + x]]]?.begehbar !== false;
+    const p = j && naechsteBegehbare(karte.breite, karte.hoehe, ok, j.x + 3.5, j.y + 1, 4);
+    if (p) { A.einheitErzeugen(zustand, E, "gegner_hrafnkel", p, { clan: "raben" }); setTimeout(() => toast("❄️ Probe: Hrafnkel, der Frostgebundene, steht vor deinem Jarl!", true, true), 600); }
+  }
   ansicht.setzeArmee?.(zustand.armee, E);
   let armeeRest = 0;
   let pluenderT = 0;
@@ -1366,6 +1374,9 @@ async function start() {
       else if (e.art === "aufgebotZurueck" && e.rest === 0) toast("🏠 Deine Siedler gehen zurück an die Arbeit");
       else if (e.art === "frostAbzug") toast("❄️ Die Frostkriecher ziehen mit Beute ab (−" + e.beute + ")", true);
       else if (e.art === "turmZerstoert") { toast("🗼 Wachturm zerstört", true); neuZeichnen = true; }
+      else if (e.art === "eispanzer") toast("❄️ Hrafnkel hüllt sich in einen Eispanzer – kurz kaum zu verwunden!", true, true);
+      else if (e.art === "beschwoerung") toast("❄️ Hrafnkel ruft Frostkriecher aus dem Eis!", true, true);
+      else if (e.art === "tot" && E.einheiten[e.typ]?.boss) toast("⚔️ " + (E.einheiten[e.typ]?.name || e.typ) + " ist gefallen!", false, true);
       else if (e.art === "geflohen") toast("🏔️ " + (E.einheiten[e.typ]?.name || e.typ) + " flieht in die Berge! „Das ist nicht das Ende, Glutträger!“", false, true);
       else if (e.art === "zurueckgebildet") { toast("🏠 " + (E.einheiten[e.typ]?.name || e.typ) + " ist wieder Bürger"); neuZeichnen = true; }
       else if (e.art === "ausgebildet") toast((E.einheiten[e.typ]?.name || e.typ) + " ist bereit");
@@ -1391,6 +1402,26 @@ async function start() {
     const alle = kev.length ? ev.concat(kev) : ev;
     armeeEreignisse(alle);
     if (mission) missionsSchritt(alle, sek);
+    bossAnzeige();
+  }
+  // ----- Boss-Leiste (Wunsch 17.12.2026): sobald deine Truppen in der Nähe eines Bosses sind – Name, große Lebensleiste,
+  // Marken an den Phasen (75 / 50 / 25 %), Eispanzer und Wut sichtbar -----
+  const bossBox = document.getElementById("boss");
+  function bossAnzeige() {
+    const a = zustand.armee, meine = A.spielerEinheiten(zustand);
+    const boss = a && a.einheiten.find((u) => u.lp > 0 && E.einheiten[u.typ]?.boss && meine.some((v) => Math.hypot(v.x - u.x, v.y - u.y) < 10));
+    if (!boss) { if (!bossBox.hidden) { bossBox.hidden = true; bossBox.dataset.sig = ""; } return; }
+    const d = E.einheiten[boss.typ], anteil = Math.max(0, Math.min(1, boss.lp / d.lp)), panzer = !!(boss.eispanzer && boss.eispanzer.bis > a.zeit);
+    const wut = anteil < (d.boss.eispanzer?.ab ?? 0.5), lp = Math.ceil(boss.lp);
+    const sig = boss.id + "|" + lp + "|" + panzer + "|" + wut;
+    if (bossBox.dataset.sig === sig) return;
+    bossBox.dataset.sig = sig; bossBox.hidden = false;
+    bossBox.classList.toggle("panzer", panzer); bossBox.classList.toggle("wut", wut);
+    const marken = [...new Set([...(d.boss.beschwoerung?.bei || []), ...(d.boss.eispanzer ? [d.boss.eispanzer.ab] : [])])];
+    bossBox.replaceChildren(
+      el("div", { class: "boss-kopf" }, el("b", {}, d.name), el("span", {}, lp + " / " + d.lp)),
+      el("div", { class: "boss-balken" }, el("i", { style: "width:" + (anteil * 100).toFixed(1) + "%" }), ...marken.map((m) => el("span", { class: "marke" + (anteil < m ? " vorbei" : ""), style: "left:" + m * 100 + "%" }))),
+      el("small", {}, panzer ? "❄️ Eispanzer – kaum zu verwunden" : wut ? "🔥 Wut – der Frost tobt in ihm" : "Jeder dritte Schlag trifft alle um ihn herum"));
   }
 
   const armeeBox = document.getElementById("armee"), armeeKnopf = document.getElementById("b-armee");

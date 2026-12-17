@@ -179,6 +179,21 @@
   @media (max-width:600px){.pause-schild{padding:10px 20px 9px}.pause-schild b{font-size:36px}.pause-schild .pz{width:18px;height:24px;border-left-width:6px;border-right-width:6px}.pause-schild small{font-size:12px}}
 
   /* ---------- Etappe 5: Missionsziele, Fähigkeiten, Winter ---------- */
+  /* Boss-Leiste (Wunsch 17.12.2026): groß, unter den Zielen */
+  .boss-leiste{margin-top:6px;width:min(420px,calc(100vw - 20px));padding:7px 10px 6px;border-radius:12px;background:rgba(14,18,26,.92);border:2px solid #5d7ea0;box-shadow:0 0 18px rgba(120,190,255,.25),0 6px 16px rgba(0,0,0,.5);pointer-events:none}
+  .boss-leiste .boss-kopf{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .boss-leiste .boss-kopf b{font:400 18px/1.1 'Grenze Gotisch','UnifrakturMaguntia',Georgia,serif;color:#cfe8ff;text-shadow:0 0 8px rgba(120,190,255,.6)}
+  .boss-leiste .boss-kopf span{font-size:12px;font-weight:800;color:#a9c4dd;font-variant-numeric:tabular-nums}
+  .boss-leiste .boss-balken{position:relative;height:14px;margin:5px 0 3px;border-radius:7px;background:#1c1416;border:1.5px solid #3a2a2e;overflow:hidden}
+  .boss-leiste .boss-balken i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,#e0573c,#8e2a24);transition:width .25s ease}
+  .boss-leiste .boss-balken .marke{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(220,240,255,.85)}
+  .boss-leiste .boss-balken .marke.vorbei{background:rgba(220,240,255,.25)}
+  .boss-leiste small{display:block;font-size:11.5px;font-weight:700;color:#a9c4dd}
+  .boss-leiste.wut{border-color:#b8402e;box-shadow:0 0 22px rgba(224,87,60,.35),0 6px 16px rgba(0,0,0,.5)}
+  .boss-leiste.wut small{color:#ffb4a4}
+  .boss-leiste.panzer{border-color:#9fd8ff;box-shadow:0 0 26px rgba(160,220,255,.6),0 6px 16px rgba(0,0,0,.5)}
+  .boss-leiste.panzer .boss-balken i{background:linear-gradient(180deg,#bfe6ff,#5b9ccc)}
+  .boss-leiste.panzer small{color:#cfe8ff}
   .ziele{display:block;margin-top:6px;max-width:min(420px,calc(100vw - 20px));padding:6px 10px;text-align:left;cursor:pointer;color:var(--text);
     font:700 12.5px/1.35 'Nunito',sans-serif;background:linear-gradient(180deg,#2b3a42,#1a1512);border:2px solid var(--panel-edge);border-radius:11px;box-shadow:0 6px 16px rgba(0,0,0,.45);pointer-events:auto}
   .ziele[hidden]{display:none}
@@ -566,6 +581,7 @@
   </div>
   <div id="res" class="res" aria-label="Vorräte"></div>
   <button id="ziele" class="ziele" type="button" hidden aria-label="Missionsziele (antippen zum Auf-/Zuklappen)"></button>
+  <div id="boss" class="boss-leiste" hidden aria-live="polite" aria-label="Boss"></div>
   <div id="warnungen" class="warnungen" aria-live="polite"></div>
   <div id="toasts" class="toasts" aria-live="polite"></div>
 </div>

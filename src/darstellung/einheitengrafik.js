@@ -47,6 +47,57 @@ const METALL = [null,
   { helm: "#3a5068", hell: "#bfe0ff", klinge: "#b4cbe2", axt: "#8fa9c4", buckel: "#7f9cbc", kamm: "#2c3f55" }];
 const MIT_AUSRUESTUNG = ["jarl", "krieger", "speertraeger", "berserker", "bogenschuetze"];
 let _M = null, _stufe = 0;
+// Hrafnkel (Frostpakt): _Z = { wut, eis } nur während seines Aufrufs gesetzt (wut = unter 50 % LP, eis = Eispanzer aktiv)
+let _Z = null;
+const EIS = "#bfe8fb", EIS2 = "#8fd0ee", EIS3 = "#e8f8ff";
+function eisPoly(c, pts, fill, rand, lw = 0.45) {   // halbdurchsichtige Eisfläche mit hellem Rand
+  c.fillStyle = fill; c.strokeStyle = rand; c.lineWidth = lw;
+  c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+  c.closePath(); c.fill(); c.stroke();
+}
+const glitzer = (c, x, y, t, ph, r = 0.9) => {   // Glitzerkreuz, blinkt kurz auf
+  const q = Math.sin(t / 260 + ph); if (q < 0.55) return;
+  c.strokeStyle = "rgba(255,255,255," + Math.min(1, (q - 0.55) * 3) + ")"; c.lineWidth = 0.4;
+  c.beginPath(); c.moveTo(x - r, y); c.lineTo(x + r, y); c.moveTo(x, y - r); c.lineTo(x, y + r); c.stroke();
+};
+// Schwebende Eiskristalle um Hrafnkel (in Figurenkoordinaten). hinten = nur die Kristalle hinter dem Körper
+function eisKristalle(c, t, hinten) {
+  const wut = !!(_Z && _Z.wut), n = wut ? 9 : 6;
+  for (let i = 0; i < n; i++) {
+    const a = t / (wut ? 700 : 1100) + i * 6.2832 / n, tiefe = Math.sin(a);
+    if ((tiefe < 0) !== hinten) continue;
+    const x = Math.cos(a) * (6.6 + (i % 3) * 1.1), y = -3.5 - ((i * 37) % 11) * 0.95 + Math.sin(t / 420 + i * 1.7) * 0.9;
+    const g = 0.75 + (i % 3) * 0.3 + (wut ? 0.25 : 0);
+    eisPoly(c, [[x, y - g * 1.9], [x + g * 0.9, y], [x, y + g * 1.3], [x - g * 0.9, y]], "rgba(190,236,255,0.85)", "rgba(240,252,255,0.95)", 0.35);
+    c.strokeStyle = "rgba(255,255,255,0.7)"; c.lineWidth = 0.25; c.beginPath(); c.moveTo(x, y - g * 1.9); c.lineTo(x, y + g * 1.3); c.stroke();
+  }
+}
+// Pulsierende Frostaura am Boden (Weltmaß, vor dem Spiegeln der Figur)
+function frostAura(c, t, R) {
+  const wut = _Z.wut, p = 0.5 + 0.5 * Math.sin(t / (wut ? 230 : 520));
+  const rx = (R[0] + 4.5 + p * 2.6) * (wut ? 1.32 : 1), ry = rx * 0.38;
+  c.save(); c.translate(0, 0.6); c.lineJoin = "round";
+  c.fillStyle = "rgba(80,175,255," + (0.10 + p * 0.06 + (wut ? 0.09 : 0)) + ")"; c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, 7); c.fill();
+  c.fillStyle = "rgba(150,222,255," + (0.12 + p * 0.07 + (wut ? 0.08 : 0)) + ")"; c.beginPath(); c.ellipse(0, 0, rx * 0.68, ry * 0.68, 0, 0, 7); c.fill();
+  c.strokeStyle = "rgba(170,230,255," + (0.55 + p * 0.3) + ")"; c.lineWidth = wut ? 1.1 : 0.8; c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, 7); c.stroke();
+  // Runenring, dreht sich
+  c.setLineDash([1.6, 2.4]); c.lineDashOffset = -t / (wut ? 40 : 90);
+  c.strokeStyle = "rgba(220,246,255,0.65)"; c.lineWidth = 0.6; c.beginPath(); c.ellipse(0, 0, rx * 0.8, ry * 0.8, 0, 0, 7); c.stroke();
+  c.setLineDash([]);
+  // Eiszacken am Rand (in Wut mehr, höher, unruhiger)
+  const n = wut ? 24 : 15;
+  for (let i = 0; i < n; i++) {
+    const a = i * 6.2832 / n + t / 5000, x = Math.cos(a) * rx, y = Math.sin(a) * ry;
+    const h = (1.6 + (i % 3) * 0.9) * (0.75 + 0.25 * Math.sin(t / (wut ? 120 : 330) + i * 2.3)) * (wut ? 1.4 : 1);
+    c.fillStyle = i % 2 ? "rgba(200,240,255,0.85)" : "rgba(130,205,245,0.85)"; c.strokeStyle = "rgba(235,250,255,0.9)"; c.lineWidth = 0.3;
+    c.beginPath(); c.moveTo(x - 0.9, y); c.lineTo(x + 0.15, y - h * 2); c.lineTo(x + 0.9, y); c.closePath(); c.fill(); c.stroke();
+  }
+  if (_Z.eis) {   // Eispanzer: zweiter heller Ring
+    c.strokeStyle = "rgba(255,255,255," + (0.5 + p * 0.4) + ")"; c.lineWidth = 1.2; c.beginPath(); c.ellipse(0, 0, rx * 0.55, ry * 0.55, 0, 0, 7); c.stroke();
+  }
+  c.restore();
+}
 // Glanzlicht auf der Helmkuppel (bei Eisen zusätzlich ein Kamm über den Scheitel)
 function helmGlanz(c, hx, hy) {
   if (!_M) return;
@@ -105,6 +156,8 @@ const MENSCH = {
   berserker: { s: 1.12, tunika: "#d9a47c", hose: "#5a4630", haar: "#9a4a1e", bart: 3, helm: "wild", waffe: "doppelaxt", schild: null, rand: "#c8503c", pelz: true, schuh: "#3a2a1a", ring: [5.8, 2.2] },
   bogenschuetze: { s: 1.06, tunika: "#587f3a", hose: "#5e4a32", haar: "#6a4226", bart: 0, helm: "kapuze", bogen: true, schuh: "#3a2a1a", ring: [5.2, 2.0] },
   gegner_jarl: { s: 1.22, tunika: "#26222a", hose: "#2a2024", haar: "#1c1a1e", bart: 2, helm: "raben", cape: "#1d1a20", capeD: "#b8402e", waffe: "schwert", schild: "rabe", rand: "#17141a", kragen: "#3a3236", schuh: "#17141a", ring: [6.8, 2.6] },
+  // Hrafnkel, der Frostgebundene (Akt 2): Rabenclan-Schwarzrot, vom Frost durchdrungen, deutlich größer als Hrafnkel aus Akt 1
+  gegner_hrafnkel: { s: 1.75, frost: true, tunika: "#2a1f2a", hose: "#241a22", haar: "#9bb0c2", bart: 2, helm: "frostkrone", cape: "#17141a", capeD: "#c0402e", waffe: "schwert", schild: "rabe", rand: "#17141a", kragen: "#cfe6f2", schuh: "#17141a", ring: [11, 4.0] },
   gegner_krieger: { s: 1.1, tunika: "#8e2a24", hose: "#2a2024", haar: "#1c1a1e", bart: 1, helm: "schwarz", waffe: "axt", schild: "rotschwarz", rand: "#17141a", kragen: null, schuh: "#17141a", ring: [5.6, 2.1] },
 };
 const MONSTER = {
@@ -113,7 +166,7 @@ const MONSTER = {
   fjordbestie: { ring: [9.4, 3.2] },
   eisriese: { ring: [12.6, 4.2] },
 };
-const HOEHE = { jarl: 18, krieger: 15, speertraeger: 15, berserker: 16, bogenschuetze: 14, landwehr: 14, landwehr_bogen: 14, gegner_jarl: 18, gegner_krieger: 15, frostkriecher: 9, hoehlenwicht: 13, fjordbestie: 14, eisriese: 22 };
+const HOEHE = { jarl: 18, krieger: 15, speertraeger: 15, berserker: 16, bogenschuetze: 14, landwehr: 14, landwehr_bogen: 14, gegner_jarl: 18, gegner_hrafnkel: 30, gegner_krieger: 15, frostkriecher: 9, hoehlenwicht: 13, fjordbestie: 14, eisriese: 22 };
 
 export function einheitHoehe(typ) { return HOEHE[typ] || HOEHE.krieger; }
 
@@ -259,7 +312,7 @@ function kopf(c, D, hx, hy, t) {
     helmGlanz(c, hx, hy);
     c.fillStyle = fc(GOLD); c.fillRect(hx - 2.45, hy - 0.9, 4.9, 0.9);          // Goldrand
     c.fillRect(hx + 1.5, hy - 0.2, 0.55, 1.9);                                   // Nasenschiene
-  } else if (h === "raben") {
+  } else if (h === "raben" || h === "frostkrone") {
     // Rabenflügel-Kamm (schwarz mit roten Spitzen) auf schwarzem Helm
     poly(c, [[hx - 1.6, hy - 1.8], [hx - 5.0, hy - 4.2], [hx - 2.2, hy - 3.0], [hx - 4.2, hy - 6.0], [hx - 0.4, hy - 3.2]], "#17141a", 0.5);
     poly(c, [[hx + 1.4, hy - 1.8], [hx + 4.6, hy - 4.4], [hx + 2.0, hy - 3.0], [hx + 3.8, hy - 6.2], [hx + 0.2, hy - 3.2]], "#17141a", 0.5);
@@ -267,6 +320,18 @@ function kopf(c, D, hx, hy, t) {
     dom("#2c2830");
     c.fillStyle = fc("#c8503c"); c.fillRect(hx - 2.45, hy - 0.9, 4.9, 0.9);
     c.fillRect(hx + 1.5, hy - 0.2, 0.55, 1.9);
+    if (h === "frostkrone") {
+      // Eiskrone: Reif auf dem Rabenhelm, Eisband statt Rotband, hohe Eiszacken
+      c.fillStyle = fc(EIS2); c.fillRect(hx - 2.45, hy - 0.9, 4.9, 0.9);
+      c.fillStyle = "rgba(235,250,255,0.9)"; c.fillRect(hx - 2.2, hy - 0.9, 4.4, 0.3);
+      const zk = [[-2.1, 2.2, 0], [-1.1, 3.8, 1], [0.0, 5.4, 0], [1.1, 3.9, 1], [2.1, 2.3, 0]];
+      for (const [dx, hh, k] of zk) eisPoly(c, [[hx + dx - 0.55, hy - 2.1], [hx + dx + 0.05, hy - 2.2 - hh], [hx + dx + 0.6, hy - 2.1]], k ? "rgba(150,215,245,0.95)" : "rgba(205,242,255,0.95)", "rgba(245,252,255,0.95)", 0.35);
+      glitzer(c, hx - 0.8, hy - 5.2, t, 0.3, 0.8);
+      // Augen: leuchtend blau, in Wut heller und größer (mit Schein)
+      const ex = hx + 1.25, ey = hy - 0.1, wut = _Z && _Z.wut;
+      c.fillStyle = "rgba(90,200,255," + (wut ? 0.55 : 0.32) + ")"; c.beginPath(); c.arc(ex, ey, wut ? 2.0 : 1.5, 0, 7); c.fill();
+      c.fillStyle = wut ? "#f2fdff" : "#6fd6ff"; c.fillRect(ex - 0.35, ey - 0.45, wut ? 1.25 : 0.95, wut ? 0.95 : 0.8);
+    }
   } else if (h === "schwarz") {
     dom("#34343a");
     c.fillStyle = fc("#c8503c"); c.fillRect(hx - 0.3, hy - 2.65, 0.8, 2.5);      // roter Streifen
@@ -336,6 +401,7 @@ function mensch(c, D, pose, t) {
     c.globalAlpha = 0.72; c.translate(0, -2.4); c.rotate(-1.45);
   }
   c.translate(lunge, 0);
+  if (D.frost && !tot) eisKristalle(c, t, true);
 
   // Umhang (hinter dem Körper)
   if (D.cape) {
@@ -343,6 +409,16 @@ function mensch(c, D, pose, t) {
     poly(c, [[-1.4, -8.8], [1.2, -8.8], [0.8, -2.0], [-2.4 - sw, -0.9], [-5.4 - sw * 1.5, -1.8]], D.cape, 0.6);
     c.strokeStyle = fc(D.capeD); c.lineWidth = 0.6;
     c.beginPath(); c.moveTo(-0.2, -8.2); c.lineTo(-1.6 - sw * 0.6, -1.6); c.moveTo(-1.8, -8.0); c.lineTo(-3.8 - sw, -1.5); c.stroke();
+    if (D.frost) {   // bereifter Umhang: Eiskante am Saum, Reifstreifen, glitzernde Stellen
+      const ax = -2.4 - sw, bx = -5.4 - sw * 1.5;
+      for (let i = 0; i < 5; i++) {
+        const u = i / 4, x = ax + (bx - ax) * u, y = -0.9 + (-1.8 + 0.9) * u;
+        eisPoly(c, [[x + 0.7, y - 0.3], [x + 0.1 - 0.3 * (i % 2), y + 1.3 + (i % 2) * 0.9], [x - 0.7, y - 0.2]], "rgba(205,242,255,0.95)", "rgba(245,252,255,0.9)", 0.3);
+      }
+      c.strokeStyle = "rgba(200,240,255,0.75)"; c.lineWidth = 0.45;
+      c.beginPath(); c.moveTo(-1.4, -8.8); c.lineTo(1.2, -8.8); c.lineTo(0.8, -2.0); c.moveTo(-0.4, -7.0); c.lineTo(-2.4 - sw * 0.7, -3.6); c.stroke();   // Reifkante + Frostader
+      glitzer(c, -2.2 - sw * 0.5, -4.6, t, 0.9, 0.8);
+    }
   }
   // Köcher (hinter dem Körper)
   if (D.bogen) {
@@ -445,8 +521,41 @@ function mensch(c, D, pose, t) {
       waffe(c, "axt", hx1, hy1, a + (pose === "angriff" ? 0.15 : 0), 5.8);
       if (_M) for (const [x, y] of [[hx1, hy1], [hx2, hy2]]) { c.strokeStyle = fc(_M.helm); c.lineWidth = 0.9; c.beginPath(); c.arc(x, y, 0.95, 0, 7); c.stroke(); }   // Armreif
       else for (const [x, y] of [[hx1, hy1], [hx2, hy2]]) { c.strokeStyle = fc("#4a3420"); c.lineWidth = 0.8; c.beginPath(); c.arc(x, y, 0.95, 0, 7); c.stroke(); }   // Lederband
-    } else waffe(c, D.waffe, hx1, hy1, a + (pose === "angriff" ? 0.15 : 0), D.waffe === "schwert" ? (D.s > 1.2 ? 7.4 : 6.2) : 5.2);
+    } else {
+      const wa = a + (pose === "angriff" ? 0.15 : 0), wl = D.waffe === "schwert" ? (D.s > 1.2 ? 7.4 : 6.2) : 5.2;
+      if (D.frost) {   // Runenschwert: blau glühende Klinge mit Schein, Runen und Funken
+        const dx = Math.cos(wa), dy = Math.sin(wa), nx = -dy, ny = dx, ex = hx1 + dx * wl, ey = hy1 + dy * wl, wut = _Z && _Z.wut;
+        const pu = 0.6 + 0.4 * Math.sin(t / (wut ? 110 : 240));
+        c.strokeStyle = "rgba(80,190,255," + (0.22 + 0.18 * pu) + ")"; c.lineWidth = wut ? 3.6 : 3.0;
+        c.beginPath(); c.moveTo(hx1 + dx * 0.5, hy1 + dy * 0.5); c.lineTo(ex, ey); c.stroke();
+        waffe(c, D.waffe, hx1, hy1, wa, wl);
+        strich(c, () => { c.moveTo(hx1 + dx * 1.6, hy1 + dy * 1.6); c.lineTo(ex, ey); }, "#7fdcff", 0.95);
+        c.strokeStyle = "rgba(240,252,255,0.95)"; c.lineWidth = 0.3; c.beginPath(); c.moveTo(hx1 + dx * 1.6, hy1 + dy * 1.6); c.lineTo(ex, ey); c.stroke();
+        c.strokeStyle = "rgba(20,70,120,0.9)"; c.lineWidth = 0.35;
+        for (let i = 0; i < 3; i++) { const u = 2.6 + i * 1.6, mx = hx1 + dx * u, my = hy1 + dy * u; c.beginPath(); c.moveTo(mx + nx * 0.35, my + ny * 0.35); c.lineTo(mx - nx * 0.35 + dx * 0.4, my - ny * 0.35 + dy * 0.4); c.stroke(); }
+        glitzer(c, ex, ey, t, 1.7, 1.1);
+        if (wut) { c.fillStyle = "rgba(200,240,255,0.9)"; for (let i = 0; i < 3; i++) { const q = ((t / 400 + i / 3) % 1); c.fillRect(ex - dx * i * 1.8 + nx * (q - 0.5) * 3 - 0.2, ey - dy * i * 1.8 + ny * (q - 0.5) * 3 - q * 3, 0.4, 0.4); } }
+      } else waffe(c, D.waffe, hx1, hy1, wa, wl);
+    }
   }
+  if (D.frost && !tot) {
+    if (_Z && _Z.eis) eisPanzer(c, t);
+    eisKristalle(c, t, false);
+  }
+}
+// Eispanzer: Eisplatten über Brust, Schultern und Hüfte, leicht durchscheinend, glitzernd
+function eisPanzer(c, t) {
+  const F = "rgba(185,232,252,0.36)", F2 = "rgba(140,205,240,0.42)", R = "rgba(235,250,255,0.8)";
+  eisPoly(c, [[-3.0, -8.9], [0.2, -9.8], [3.2, -8.9], [3.1, -4.4], [0.2, -3.2], [-3.1, -4.4]], F, R, 0.5);       // Brustpanzer
+  c.strokeStyle = "rgba(255,255,255,0.45)"; c.lineWidth = 0.3;
+  c.beginPath(); c.moveTo(0.2, -9.8); c.lineTo(0.2, -3.2); c.moveTo(-3.0, -6.4); c.lineTo(3.1, -6.4); c.stroke();
+  eisPoly(c, [[-2.7, -9.2], [-5.3, -8.6], [-4.6, -11.9], [-3.0, -10.4]], F2, R, 0.45);                          // Schulterzacken links
+  eisPoly(c, [[2.8, -9.2], [5.5, -8.5], [4.8, -12.2], [3.1, -10.6]], F2, R, 0.45);                              // rechts
+  eisPoly(c, [[-5.0, -8.3], [-4.0, -6.0], [-2.8, -8.0]], F, R, 0.35);
+  eisPoly(c, [[-3.2, -4.6], [-0.6, -3.4], [-2.2, -1.4], [-4.0, -2.8]], F2, R, 0.4);                             // Hüftplatten
+  eisPoly(c, [[3.2, -4.6], [0.8, -3.4], [2.4, -1.4], [4.2, -2.8]], F2, R, 0.4);
+  eisPoly(c, [[-1.0, -10.0], [0.2, -12.0], [1.4, -10.0]], F, R, 0.35);                                           // Kragenzacke
+  glitzer(c, -1.6, -7.8, t, 0.0, 1.0); glitzer(c, 1.9, -6.2, t, 1.9, 1.0); glitzer(c, -4.6, -10.4, t, 3.1, 1.0); glitzer(c, 4.6, -10.8, t, 4.4, 1.0); glitzer(c, 0.4, -4.2, t, 5.2, 0.8);
 }
 
 // ------------------------------------------------------------------ Frostkriecher
@@ -702,6 +811,7 @@ function eisriese(c, pose, t) {
 
 // ------------------------------------------------------------------ Einstieg: eine Einheit
 // o: { typ, pose: stehen|gehen|angriff|tot, blick: links|rechts, t (ms), getroffen 0..1, seite: spieler|gegner,
+//      wut / eispanzer (nur gegner_hrafnkel: unter 50 % LP / Eispanzer aktiv),
 //      ausruestung: 0|1|2 (Schmiede: Bronze/Eisen – nur für deine Krieger, Bogenschützen und den Jarl) }
 export function zeichneEinheit(ctx, sx, sy, o = {}) {
   const c = ctx, t = o.t || 0, pose = o.pose || "stehen";
@@ -723,6 +833,8 @@ export function zeichneEinheit(ctx, sx, sy, o = {}) {
     c.beginPath(); c.ellipse(0, 0.6, R[0] + 1.0, R[1] + 0.6, 0, 0, 7); c.stroke();
     c.fillStyle = "rgba(255,250,225,0.12)"; c.beginPath(); c.ellipse(0, -einheitHoehe(typ) * 0.5, R[0] * 0.75, einheitHoehe(typ) * 0.6, 0, 0, 7); c.fill();
   }
+  _Z = typ === "gegner_hrafnkel" ? { wut: !!o.wut, eis: !!o.eispanzer } : null;
+  if (_Z && !tot) frostAura(c, t, R);
   if (o.blick === "links") c.scale(-1, 1);
   _fl = gt;
   _stufe = seite === "spieler" && MIT_AUSRUESTUNG.includes(typ) ? Math.max(0, Math.min(3, o.ausruestung | 0)) : 0;
@@ -733,7 +845,7 @@ export function zeichneEinheit(ctx, sx, sy, o = {}) {
     else if (typ === "fjordbestie") fjordbestie(c, pose, t);
     else if (typ === "eisriese") eisriese(c, pose, t);
     else mensch(c, MENSCH[typ], pose, t);
-  } finally { _fl = 0; _M = null; _stufe = 0; }
+  } finally { _fl = 0; _M = null; _stufe = 0; _Z = null; }
   c.restore();
 }
 
@@ -860,6 +972,82 @@ export function zeichneTreffer(ctx, sx, sy, p = 0) {
     const a = i * 0.9 + 0.3, d = 3 + q * (7 + (i % 3) * 2.5), l = 2.2 * (1 - q * 0.6);
     c.strokeStyle = i % 2 ? "#ffd070" : "#fff0c0"; c.lineWidth = 0.9;
     c.beginPath(); c.moveTo(Math.cos(a) * d, Math.sin(a) * d * 0.8 + q * 3); c.lineTo(Math.cos(a) * (d + l), Math.sin(a) * (d + l) * 0.8 + q * 3); c.stroke();
+  }
+  c.restore();
+}
+
+// ------------------------------------------------------------------ Frost-Effekte des Bosses (Boden-Ellipsen = isometrisch)
+const _rnd = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+// Frostschlag: Eiswelle breitet sich am Boden aus. rx = Endradius in Pixeln (Breite der Iso-Ellipse), p 0..1 (~0,8 s)
+export function zeichneFrostschlag(ctx, sx, sy, rx, p = 0) {
+  const q = Math.max(0, Math.min(1, p)); if (q >= 1) return;
+  const c = ctx, e = 1 - (1 - Math.min(1, q / 0.7)) ** 2, r = Math.max(2, rx * e), ry = r * 0.5, al = q < 0.6 ? 1 : 1 - (q - 0.6) / 0.4;
+  c.save(); c.translate(sx, sy); c.lineJoin = "round"; c.lineCap = "round";
+  c.globalAlpha = al * 0.32; c.fillStyle = "#8fd0ff"; c.beginPath(); c.ellipse(0, 0, r, ry, 0, 0, 7); c.fill();
+  c.globalAlpha = al; c.strokeStyle = "rgba(40,110,170,0.8)"; c.lineWidth = 3.4; c.beginPath(); c.ellipse(0, 0, r, ry, 0, 0, 7); c.stroke();
+  c.strokeStyle = "#e8f8ff"; c.lineWidth = 1.7; c.beginPath(); c.ellipse(0, 0, r, ry, 0, 0, 7); c.stroke();
+  c.strokeStyle = "rgba(190,235,255,0.7)"; c.lineWidth = 0.8; c.beginPath(); c.ellipse(0, 0, r * 0.72, ry * 0.72, 0, 0, 7); c.stroke();
+  const n = 22;
+  for (let i = 0; i < n; i++) {   // Eiszacken am Wellenrand, wachsen kurz und schmelzen
+    const a = i * 6.2832 / n + _rnd(i) * 0.2, x = Math.cos(a) * r, y = Math.sin(a) * ry, h = (4 + _rnd(i + 9) * 6) * Math.sin(Math.min(1, q / 0.5) * 3.14) * (1 - q * 0.4);
+    if (h < 0.5) continue;
+    c.fillStyle = i % 2 ? "#d4f1ff" : "#9ad6f5"; c.strokeStyle = "rgba(30,90,150,0.8)"; c.lineWidth = 0.5;
+    c.beginPath(); c.moveTo(x - 1.5, y); c.lineTo(x + (_rnd(i + 3) - 0.5) * 1.6, y - h); c.lineTo(x + 1.5, y); c.closePath(); c.fill(); c.stroke();
+  }
+  for (let i = 0; i < 16; i++) {   // Splitter fliegen hoch
+    const a = _rnd(i + 40) * 6.2832, d = e * r * (0.45 + 0.55 * _rnd(i + 70)), x = Math.cos(a) * d, y = Math.sin(a) * d * 0.5 - q * (10 + _rnd(i) * 14) - 1;
+    c.fillStyle = "rgba(235,250,255," + (0.95 * (1 - q)) + ")"; c.beginPath(); c.moveTo(x, y - 1.8); c.lineTo(x + 0.9, y); c.lineTo(x, y + 1.2); c.lineTo(x - 0.9, y); c.closePath(); c.fill();
+  }
+  c.restore();
+}
+// Eispanzer: heller Blitz, Ringe schließen sich um den Boss (~1 s). h = Figurenhöhe
+export function zeichneEispanzerBlitz(ctx, sx, sy, h, p = 0) {
+  const q = Math.max(0, Math.min(1, p)); if (q >= 1) return;
+  const c = ctx; c.save(); c.translate(sx, sy); c.lineJoin = "round"; c.lineCap = "round";
+  if (q < 0.35) {   // Blitz: weiße Säule + Scheibe
+    const b = 1 - q / 0.35;
+    c.globalAlpha = b * 0.75; c.fillStyle = "#f4fcff"; c.beginPath(); c.ellipse(0, -h * 0.5, 8 + (1 - b) * 4, h * 0.65, 0, 0, 7); c.fill();
+    c.globalAlpha = b * 0.9; c.fillStyle = "#bfe8fb"; c.beginPath(); c.ellipse(0, 0, 17, 6.5, 0, 0, 7); c.fill();
+  }
+  const sch = Math.min(1, q / 0.6), al = q < 0.7 ? 1 : 1 - (q - 0.7) / 0.3;
+  for (let k = 0; k < 3; k++) {   // drei Ringe, die sich nach innen und nach oben zuziehen
+    const u = Math.max(0, Math.min(1, sch * 1.4 - k * 0.2)), rx = 24 - u * 17 + k * 1.5, y = -u * h * (0.35 + k * 0.28) * 0.9;
+    c.globalAlpha = al * (0.4 + 0.6 * u);
+    c.strokeStyle = "rgba(40,110,170,0.8)"; c.lineWidth = 2.6; c.beginPath(); c.ellipse(0, y, rx, rx * 0.4, 0, 0, 7); c.stroke();
+    c.strokeStyle = "#e8f8ff"; c.lineWidth = 1.2; c.beginPath(); c.ellipse(0, y, rx, rx * 0.4, 0, 0, 7); c.stroke();
+  }
+  c.globalAlpha = al;
+  for (let i = 0; i < 10; i++) {   // Eisplättchen schießen heran und setzen sich
+    const a = i * 0.628 + 0.2, u = 1 - sch, x = Math.cos(a) * (6 + u * 18), y = -h * (0.15 + (i % 5) * 0.16) + Math.sin(a) * u * 4;
+    c.fillStyle = "rgba(200,240,255,0.9)"; c.strokeStyle = "rgba(240,252,255,1)"; c.lineWidth = 0.35;
+    c.beginPath(); c.moveTo(x, y - 2.2); c.lineTo(x + 1.2, y); c.lineTo(x, y + 1.6); c.lineTo(x - 1.2, y); c.closePath(); c.fill(); c.stroke();
+  }
+  c.restore();
+}
+// Eisausbruch aus dem Boden (Beschwörung eines Frostkriechers, ~1,2 s): Risse, Eissplitter, Nebel. seed = pro Punkt anders
+export function zeichneEisausbruch(ctx, sx, sy, p = 0, seed = 0) {
+  const q = Math.max(0, Math.min(1, p)); if (q >= 1) return;
+  const c = ctx, al = q < 0.7 ? 1 : 1 - (q - 0.7) / 0.3; c.save(); c.translate(sx, sy); c.lineJoin = "round"; c.lineCap = "round";
+  const rg = Math.min(1, q / 0.3);
+  c.globalAlpha = al * 0.4; c.fillStyle = "#162434"; c.beginPath(); c.ellipse(0, 0, 8 * rg + 1, 3.6 * rg + 0.5, 0, 0, 7); c.fill();   // dunkles Loch
+  c.globalAlpha = al; c.strokeStyle = "#cfeeff"; c.lineWidth = 0.9;
+  for (let i = 0; i < 7; i++) {   // Risse im Boden
+    const a = i * 0.9 + _rnd(seed + i) * 0.5, L = (6 + _rnd(seed + i + 5) * 8) * rg, m = L * 0.55;
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a) * m + 1.2, Math.sin(a) * m * 0.5 - 0.8); c.lineTo(Math.cos(a + 0.25) * L, Math.sin(a + 0.25) * L * 0.5); c.stroke();
+  }
+  const hz = Math.min(1, q / 0.4) * (q < 0.75 ? 1 : 1 - (q - 0.75) / 0.25);
+  for (let i = 0; i < 7; i++) {   // Eissplitter-Säulen, schießen hoch
+    const x = (i - 3) * 1.9 + (_rnd(seed + i + 20) - 0.5) * 1.6, h = (7 + _rnd(seed + i + 30) * 9) * hz, bw = 1.5 + _rnd(seed + i + 50);
+    c.fillStyle = i % 2 ? "rgba(205,243,255,0.95)" : "rgba(130,200,240,0.95)"; c.strokeStyle = "rgba(30,90,150,0.85)"; c.lineWidth = 0.5;
+    c.beginPath(); c.moveTo(x - bw, -0.3); c.lineTo(x - bw * 0.2 + (_rnd(seed + i) - 0.5) * 1.5, -h); c.lineTo(x + bw, -0.3); c.closePath(); c.fill(); c.stroke();
+  }
+  for (let i = 0; i < 9; i++) {   // fliegende Splitter
+    const a = _rnd(seed + i + 80) * 6.2832, d = (q * 12 + 3) * (0.5 + _rnd(seed + i + 90)), x = Math.cos(a) * d, y = -Math.abs(Math.sin(a)) * d * 1.3 - q * 6 + q * q * 12;
+    c.fillStyle = "rgba(235,250,255," + (0.95 * (1 - q)) + ")"; c.fillRect(x - 0.6, y - 0.6, 1.2, 1.2);
+  }
+  for (let i = 0; i < 4; i++) {   // Nebel
+    const u = Math.min(1, q / 0.8), x = (i - 1.5) * 3.2, y = -2 - u * (5 + i * 1.5), r = 3.5 + u * 3.5;
+    c.globalAlpha = al * 0.28 * (1 - u * 0.6); c.fillStyle = "#e6f6ff"; c.beginPath(); c.ellipse(x, y, r * 1.3, r * 0.75, 0, 0, 7); c.fill();
   }
   c.restore();
 }

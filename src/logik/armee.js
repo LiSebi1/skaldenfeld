@@ -54,7 +54,9 @@ export function wirksameWerte(z, E, u) {
   const d = einheitDef(E, u.typ);
   const st = d && u.seite === "spieler" && (E.ausruestung?.fuer || []).includes(u.typ) ? ausruestungsStufe(z, u.typ) : 0;   // je Truppenart
   const b = st ? E.ausruestung?.stufen?.[st] : null;
-  return b ? { ...d, angriff: d.angriff + (b.angriff || 0), ruestung: (d.ruestung || 0) + (b.ruestung || 0), ausruestung: st } : d;
+  const w = b ? { ...d, angriff: d.angriff + (b.angriff || 0), ruestung: (d.ruestung || 0) + (b.ruestung || 0), ausruestung: st } : d;
+  // Boss-Eispanzer (Hrafnkel, Finale Akt 2): solange er hält, deutlich mehr Rüstung
+  return u.eispanzer && z?.armee && u.eispanzer.bis > z.armee.zeit ? { ...w, ruestung: (w.ruestung || 0) + u.eispanzer.ruestung } : w;
 }
 export function lebend(z) { return z.armee?.einheiten || []; }
 // Fraktion: "spieler", "raben" (Rabenclan), "wild" (Wächter-Monster und Frost-Überfälle).
@@ -530,6 +532,46 @@ function laufeZu(karte, themen, z, u, ziel, s, tempo, marsch = false) {
   return bewege(u, s, tempo);
 }
 
+// ---------- Boss: Hrafnkel, der Frostgebundene (Finale Akt 2, Wunsch 17.12.2026: „um einiges stärker, das soll man sehen“) ----------
+// Frostschlag: jeder n-te Schlag trifft zusätzlich alle Feinde im Umkreis (Eiswelle). Eispanzer: einmal unter x % LP für
+// einige Sekunden mehr Rüstung. Beschwörung: bei den Schwellen brechen Frostkriecher aus dem Boden (gehören zu ihm).
+function frostschlag(z, E, u, d, ziel, ev) {
+  const f = d.boss.frostschlag;
+  u.schlaege = (u.schlaege || 0) + 1;
+  if (u.schlaege % f.jeder) return;
+  const getroffen = [];
+  for (const v of z.armee.einheiten) {
+    if (v === ziel || v.lp <= 0 || fraktion(v) === fraktion(u) || dist(u, v) > f.radius) continue;
+    const sch = Math.max(1, wirksameWerte(z, E, u).angriff - (wirksameWerte(z, E, v).ruestung || 0));
+    v.lp -= sch; v.getroffen = z.armee.zeit; v.imKampf = z.armee.zeit; getroffen.push(v.id);
+    ev.push({ art: "treffer", vonId: u.id, zielId: v.id, x: v.x, y: v.y, schaden: sch, fern: false });
+  }
+  ev.push({ art: "frostschlag", id: u.id, x: u.x, y: u.y, radius: f.radius, getroffen });
+}
+function bossPhasen(karte, themen, z, E, u, d, ev) {
+  const B = d.boss, anteil = u.lp / d.lp, a = z.armee;
+  if (B.eispanzer && !u.eispanzerGenutzt && anteil < B.eispanzer.ab) {
+    u.eispanzerGenutzt = true;
+    u.eispanzer = { bis: a.zeit + B.eispanzer.dauer_s, ruestung: B.eispanzer.ruestung };
+    ev.push({ art: "eispanzer", id: u.id, x: u.x, y: u.y, dauer: B.eispanzer.dauer_s });
+  }
+  if (B.beschwoerung) {
+    u.beschworen ||= [];
+    for (const schwelle of B.beschwoerung.bei) {
+      if (anteil >= schwelle || u.beschworen.includes(schwelle)) continue;
+      u.beschworen.push(schwelle);
+      const ok = begehbarFn(karte, themen, z), punkte = [], n = B.beschwoerung.anzahl;
+      for (let i = 0; i < n; i++) {
+        const w = (i / n) * Math.PI * 2 + u.beschworen.length;
+        const p = naechsteBegehbare(karte.breite, karte.hoehe, ok, u.x + Math.cos(w) * 1.2, u.y + Math.sin(w) * 1.2, 3) || { x: u.x, y: u.y };
+        neueEinheit(a, E, B.beschwoerung.typ, p, { clan: fraktion(u), rolle: "beschworen" });
+        punkte.push({ x: p.x, y: p.y });
+      }
+      ev.push({ art: "beschwoerung", id: u.id, x: u.x, y: u.y, typ: B.beschwoerung.typ, punkte });
+    }
+  }
+}
+
 // ---------- Flucht des gegnerischen Jarls ----------
 // Einheitstypen, die bei 0 LP fliehen statt zu sterben (Story: „Hrafnkel entkommt in die Berge“)
 const FLIEHT = new Set(["gegner_jarl"]);
@@ -715,6 +757,7 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
           const fern = d.reichweite > 1.5;
           if (fern) ev.push({ art: "pfeil", vonId: u.id, zielId: feind.id, x0: u.x, y0: u.y, x1: feind.x, y1: feind.y });
           ev.push({ art: "treffer", vonId: u.id, zielId: feind.id, x: feind.x, y: feind.y, schaden, fern });
+          if (d.boss?.frostschlag) frostschlag(z, E, u, d, feind, ev);
           // Wer getroffen wird, wehrt sich (sofern er nicht gerade einen Befehl ausführt)
           if (!feind.ziel && feind.lp > 0) feind.ziel = null;
         }
@@ -795,6 +838,8 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
       ev.push({ art: "zurueckgebildet", typ: u.typ, gid: u.zurueck.gid, x: u.x, y: u.y });
     }
   }
+  // Bosse: Phasen nach Lebenspunkten (Eispanzer, Frostkriecher rufen)
+  for (const u of L) if (u.lp > 0) { const d = einheitDef(E, u.typ); if (d?.boss) bossPhasen(karte, themen, z, E, u, d, ev); }
   // Jarl Hrafnkel stirbt nicht: bei 0 LP bricht er den Kampf ab und flieht (unverwundbar, kein Ziel mehr)
   for (const u of L) if (u.lp <= 0 && !u.flucht && FLIEHT.has(u.typ)) fluchtBeginn(karte, themen, z, E, u, ev);
   // Gefallene

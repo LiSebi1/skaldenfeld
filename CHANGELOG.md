@@ -4,6 +4,51 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.95 — 17.12.2026
+Der Endgegner für das Finale von Akt 2 ist fertig: Hrafnkel, der Frostgebundene. Er ist viel stärker als in Akt 1, das sieht man, und er ist trotzdem machbar.
+
+### Hinzugefügt
+- **Boss „Hrafnkel, der Frostgebundene“** für M12 „Hrafnkels Ende“:
+  - 2000 LP (Akt 1: 200), Angriff 28 (13), Rüstung 9 (3).
+  - Er zählt als groß, Speerträger machen also den vielfachen Schaden.
+  - Er flieht nicht mehr, sondern fällt.
+  - **Frostschlag:** Jeder 3. Schlag trifft alle deine Einheiten im Umkreis von 1,3 Feldern. Eine Eiswelle läuft über den Boden.
+  - **Eispanzer:** Einmal unter 50 % LP schließt sich ein Eispanzer um ihn, 8 s lang +8 Rüstung.
+  - **Frostkriecher:** Bei 75 % und 25 % LP brechen je 3 Frostkriecher aus dem Eis und kämpfen für ihn.
+- **Optik:**
+  - etwa 1,4-mal so groß wie Hrafnkel in Akt 1
+  - Eiskrone auf dem Rabenhelm, leuchtend blaue Augen, bereifter schwarz-roter Umhang, blau glühendes Runenschwert
+  - pulsierende Frostaura mit Runenring und schwebenden Eiskristallen
+  - Unter 50 % LP („Wut“) wird alles wilder, im Eispanzer tragen Brust und Schultern sichtbare Eisplatten.
+  - Effekte für Frostschlag, Eispanzer und den Eisausbruch der Frostkriecher.
+- **Große Boss-Leiste:**
+  - Sobald deine Truppen in seiner Nähe sind, erscheint sie unter den Zielen: Name, Lebenspunkte und Marken bei 75 / 50 / 25 %.
+  - Sie wird eisblau im Eispanzer und rot in der Wut.
+  - Dazu kommen Meldungen für Eispanzer, Frostkriecher und seinen Fall.
+- **Zum Ausprobieren im freien Spiel:** `heerfahrt.html?karte=nebelfjord&probe=hrafnkel` stellt ihn vor deinen Jarl. Die Missionen M11 und M12 folgen noch.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 386 Tests grün (`node tests/lauf.js`), davon 7 neu (`tests/hrafnkel.test.js`):
+  - Werte, Frostschlag (genau jeder 3. Schlag, trifft mehrere), Eispanzer (+8 für 8 s, nur einmal), Frostkriecher (je 3 bei 75 % und 25 %, greifen ihn nicht an), keine Flucht, Speerträger-Bonus.
+  - **Machbarkeit** per Kampfsimulation mit Stahl-Ausrüstung:
+    - Jarl + 5 Krieger verliert, auch mit Schlachtruf und Heilung.
+    - 14 Einheiten verlieren ohne Fähigkeiten knapp und gewinnen mit Schlachtruf + Heilung.
+    - 16 Einheiten gewinnen mit Verlusten.
+  - Gegenprobe mit dem alten Kampf-Code: Die Tests zu Frostschlag, Eispanzer und Frostkriechern schlagen an.
+- Browser (Playwright), freies Spiel mit Probe-Boss auf Desktop, iPad und iPhone:
+  - Figur, Wut, Eispanzer, Frostschlag und Eisausbruch sind zu sehen.
+  - Die Boss-Leiste ist da, keine Seitenfehler.
+- Kein Bot-Durchlauf: Keine bestehende Mission enthält den Boss.
+- Nicht geprüft:
+  - echtes Safari,
+  - der Kampf in einer echten Mission (M12 gibt es noch nicht).
+
+### Danke
+- Danke an Sebastian für die Idee.
+
 ## 0.7.94 — 17.12.2026
 Weltkarte: Akt 4 und Akt 5 sind jetzt eigene Inseln. Später kommt man nur per Schiff hin (von Akt 3 auf 4, von 4 auf 5).
 
