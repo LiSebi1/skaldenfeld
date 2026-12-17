@@ -50,7 +50,7 @@ export function weltGelaende(welt) { return GELAENDE_CACHE.get(welt) || (GELAEND
 // bis zu seinem ersten Ort; liegt er im Nebel, verblassend Richtung seiner Mitte.
 // Ergebnis je Übergang: { von, nach, punkte: [{x,y}] (Weltkacheln), nebel, fertig }
 export function landweg(gel, von, nach) {
-  const { W, H, f } = gel, land = (x, y) => f[y * W + x] >= LAND;
+  const { W, H, f } = gel, land = (x, y) => f[y * W + x] >= LAND && !gel.sperre?.[y * W + x];   // Gebirgsriegel ist unpassierbar
   const cache = (gel._wege ||= new Map()), key = von.x + "," + von.y + ">" + nach.x + "," + nach.y;
   if (cache.has(key)) return cache.get(key);
   const a = naechsteBegehbare(W, H, land, von.x, von.y, 6), b = naechsteBegehbare(W, H, land, nach.x, nach.y, 8);
@@ -69,10 +69,10 @@ export function landweg(gel, von, nach) {
 // an Land zur Küste, übers Meer, am anderen Ufer an Land bis zum Ziel. Dijkstra mit drei Abschnitten (Land → See → Land);
 // Land kostet das Dreifache, damit möglichst viel gesegelt wird. Ergebnis: [{ art: "land"|"see", punkte }] (Übergänge geteilt).
 export function seeweg(gel, von, nach) {
-  const { W, H, f } = gel, N = W * H, istLand = (i) => f[i] >= LAND;
+  const { W, H, f } = gel, N = W * H, istLand = (i) => f[i] >= LAND, gesperrt = (i) => !!gel.sperre?.[i];
   const cache = (gel._wege ||= new Map()), key = "see:" + von.x + "," + von.y + ">" + nach.x + "," + nach.y;
   if (cache.has(key)) return cache.get(key);
-  const lb = (x, y) => istLand(y * W + x);
+  const lb = (x, y) => istLand(y * W + x) && !gesperrt(y * W + x);
   const a = naechsteBegehbare(W, H, lb, von.x, von.y, 6), b = naechsteBegehbare(W, H, lb, nach.x, nach.y, 8);
   if (!a || !b) { cache.set(key, null); return null; }
   const LAND_K = 3, start = (Math.floor(a.y) * W + Math.floor(a.x)) * 3, ziel = (Math.floor(b.y) * W + Math.floor(b.x)) * 3 + 2;
@@ -90,6 +90,7 @@ export function seeweg(gel, von, nach) {
       const nx = x + dx, ny = y + dy;
       if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
       const j = ny * W + nx, l = istLand(j);
+      if (l && gesperrt(j)) continue;   // über den Gebirgsriegel geht es nicht
       if (dx && dy && (istLand(y * W + nx) !== l || istLand(ny * W + x) !== l)) continue;   // keine Ecken über fremden Grund
       const np = ph === 0 ? (l ? 0 : 1) : ph === 1 ? (l ? 2 : 1) : (l ? 2 : -1);
       if (np < 0) continue;
@@ -152,7 +153,18 @@ function baueGelaende(welt) {
   const stat = Object.entries(welt.stationen || {}).map(([id, s]) => ({ id, x: s.x, y: s.y, g: s.gepraege }));
   const f = new Float32Array(N), hoehe = new Float32Array(N);
   const rgb = new Uint8ClampedArray(N * 3);
-  const dk = new Uint8Array(N), rel = new Uint8Array(N), bio = new Uint8Array(N), geb = new Uint8Array(N);
+  const dk = new Uint8Array(N), rel = new Uint8Array(N), bio = new Uint8Array(N), geb = new Uint8Array(N), sperre = new Uint8Array(N);
+  // Gebirgsriegel (Akt mit „gebirge“, Wunsch 17.12.2026): geschlossener Kamm quer über eine Landenge – dort gibt es keinen
+  // Landweg, nach Akt 2 geht es nur übers Meer. riegelT(px, py): 0 … 1 (Kern), leicht gewellt.
+  const riegel = akte.flatMap((a) => a.gebirge || []);
+  const riegelT = (px, py) => {
+    let t = 0;
+    for (const r of riegel) {
+      const s = abstandStrecke(px, py, r.von.x, r.von.y, r.bis.x, r.bis.y), d = s.d + (rauschen(SAAT + 41, px, py, 5) - 0.5) * 1.2;
+      t = Math.max(t, glatt(r.breite + 0.6, r.breite * 0.5, d));
+    }
+    return t;
+  };
   const lava = [];   // Kachel-Indizes mit Lava (für das Glühen)
   const brueckeSeg = [];
   for (let i = 0; i + 1 < akte.length; i++) brueckeSeg.push([akte[i].mitte, akte[i + 1].mitte]);
@@ -247,7 +259,9 @@ function baueGelaende(welt) {
     // Eis-Platten im Eisland, Eisdecke über Glutland
     if (gew[3] > 0.4 && n3 > 0.6) { const t = glatt(0.6, 0.72, n3) * 0.5; r = lerp(r, 168, t); g = lerp(g, 208, t); bl = lerp(bl, 232, t); }
     // Küste: Sand bzw. Eis
-    const kueste = 1 - glatt(0, 0.075, fv - LAND);
+    const rt = riegel.length ? riegelT(px, py) : 0;
+    if (rt > 0.3) sperre[i] = 1;
+    const kueste = rt > 0.5 ? 0 : 1 - glatt(0, 0.075, fv - LAND);   // im Riegel kein Sandstrand: die Berge reichen bis ans Wasser
     if (kueste > 0) {
       const eisK = gew[1] + gew[3] > 0.5, glutK = gew[4] > 0.5;
       const sand = glutK ? [38, 28, 32] : eisK ? [220, 232, 240] : [204, 186, 134];
@@ -262,6 +276,7 @@ function baueGelaende(welt) {
     gebirge = Math.max(gebirge, gew[1] * glatt(0.5, 0.72, nf2) * 0.95, gew[2] * glatt(0.58, 0.78, nf2) * 0.8, gew[3] * glatt(0.55, 0.74, nf2) * 0.85, gew[4] * glatt(0.6, 0.78, nf2) * 0.75);
     gebirge *= 1 - (zone ? zt : 0);
     if (fv < LAND + 0.1) gebirge *= glatt(LAND, LAND + 0.1, fv);
+    gebirge = Math.max(gebirge, rt);
     geb[i] = Math.min(255, Math.round(gebirge * 255));
     if (gebirge > 0.14) {   // Boden wird steinig, grau-braun, weich ausblendend
       const fels = bb === 3 ? [168, 186, 200] : bb === 4 ? [74, 56, 54] : bb === 1 ? [98, 104, 110] : [128, 118, 104];
@@ -306,7 +321,9 @@ function baueGelaende(welt) {
     let acc = 0, wb = bb; for (let b = 0; b < 5; b++) { acc += gew[b]; if (h3 < acc) { wb = b; break; } }
     const dichteWald = glatt(0.38, 0.62, nf);
     let art = 0;
-    if (gebirge > 0.3) {   // Kette: in der Mitte große Gipfel, zum Rand kleiner; keine Bäume dazwischen
+    if (rt > 0.5) {   // Riegel: dicht an dicht große Gipfel, dazwischen Fels – kein Durchkommen
+      art = h1 < 0.72 ? (h2 < 0.62 ? D.berg : D.bergM) : D.fels;
+    } else if (gebirge > 0.3) {   // Kette: in der Mitte große Gipfel, zum Rand kleiner; keine Bäume dazwischen
       const pp = 0.05 + glatt(0.3, 0.85, gebirge) * 0.3;
       if (h1 < pp) art = gebirge > 0.7 ? D.berg : gebirge > 0.48 ? D.bergM : D.kleinBerg;
       else if (h1 < pp + 0.06) art = D.fels;
@@ -326,7 +343,7 @@ function baueGelaende(welt) {
       else if (wb === 3) art = h1 < 0.1 * dichteWald ? D.nadel : h1 < 0.1 * dichteWald + 0.05 ? D.frostTanne : h1 < 0.1 * dichteWald + 0.08 ? D.fels : h1 < 0.1 * dichteWald + 0.11 ? D.frostLaub : 0;
       else art = h1 < 0.09 ? D.schwarz : h1 < 0.097 ? D.kahl : 0;
     }
-    if (art && fv < LAND + 0.1 && (art === D.berg || art === D.bergM || art === D.kleinBerg)) art = D.fels;
+    if (art && fv < LAND + 0.1 && rt <= 0.5 && (art === D.berg || art === D.bergM || art === D.kleinBerg)) art = D.fels;
     dk[i] = art;
   }
 
@@ -337,7 +354,7 @@ function baueGelaende(welt) {
     const s = klammer((hoehe[i - 1] - hoehe[i + 1] + hoehe[i - W] - hoehe[i + W]) * 0.55, -0.16, 0.16);
     for (let k = 0; k < 3; k++) rgb[i * 3 + k] = rgb[i * 3 + k] * (1 + s);
   }
-  return { W, H, f, rgb, dk, rel, bio, geb, lava, ruecken: null };
+  return { W, H, f, rgb, dk, rel, bio, geb, lava, sperre, ruecken: null };
 }
 
 // ---------------------------------------------------------------- Zeichen-Hilfen

@@ -139,6 +139,21 @@ test("Übergang zwischen Akten: zum Ziel (erster Ort bzw. Nebel); Landstücke nu
   const see = a12.abschnitte[1].punkte, seeLang = see.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - see[i].x, p.y - see[i].y), 0);
   wahr(seeLang >= 10, "eine echte Seefahrt, nicht nur ein Bach: " + seeLang.toFixed(1) + " Kacheln");
   for (const x of u) if (x.nach !== "akt2") wahr(x.abschnitte.every((t) => t.art === "land"), x.von + " → " + x.nach + " bleibt ein Landweg");
+  // Wunsch 17.12.2026: „das Gebirge komplett zumachen, dass es wirklich keinen Weg übers Land gibt“ – Gebirgsriegel über die Landenge
+  const verbunden = (sx, sy, zx, zy) => {
+    const seen = new Uint8Array(gel.W * gel.H), q = [sy * gel.W + sx]; seen[q[0]] = 1;
+    for (let k = 0; k < q.length; k++) {
+      const i = q[k], x = i % gel.W, y = (i / gel.W) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy, j = ny * gel.W + nx;
+        if (nx < 0 || ny < 0 || nx >= gel.W || ny >= gel.H || seen[j] || gel.f[j] < 0.12 || gel.sperre[j]) continue;
+        seen[j] = 1; q.push(j);
+      }
+    }
+    return !!seen[zy * gel.W + zx];
+  };
+  gleich(verbunden(Math.floor(m5.x), Math.floor(m5.y), Math.floor(m6.x), Math.floor(m6.y)), false, "zwischen Gluttal und Nebelfjord kein Landweg (Gebirge)");
+  for (const t of a12.abschnitte) if (t.art === "land") for (const p of t.punkte) wahr(!gel.sperre[Math.floor(p.y) * gel.W + Math.floor(p.x)], "Landstück läuft nicht übers Gebirge");
   // Akt 2 noch im Nebel: der Weg führt verblassend über Land Richtung seiner Mitte
   const w1 = weltStand(K, kamp(Object.fromEntries(alle.slice(0, 5).map((m) => [m.id, { sterne: 1, ruhm: 10 }]))));
   const n12 = aktUebergaenge(K.welt, gel, w1).find((x) => x.von === "akt1");

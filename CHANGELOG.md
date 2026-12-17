@@ -4,6 +4,30 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.92 — 17.12.2026
+Weltkarte: Ein Gebirge riegelt die Landenge zwischen Akt 1 und Akt 2 ab. Nach Akt 2 kommt man nur noch übers Meer.
+
+### Hinzugefügt
+- **Gebirgsriegel zwischen Akt 1 und Akt 2:**
+  - Ein geschlossener Kamm aus großen Gipfeln zieht sich quer über die Landenge zwischen Gluttal und Nebelfjord, von der Bucht bis zum Meer im Osten.
+  - Kein Sandstrand als Lücke: Die Berge reichen bis ans Wasser.
+  - Die Wege der Weltkarte gelten dort als unpassierbar, die Seeroute führt daran vorbei.
+- In den Weltdaten lässt sich je Akt ein solcher Riegel festlegen (`gebirge`: Strecke und Breite).
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 378 Tests grün (`node tests/lauf.js`). Der Weltkarten-Test wurde erweitert:
+  - Zwischen Gluttal und Nebelfjord gibt es keine Landverbindung mehr (Flutfüllung über Land).
+  - Die Landstücke des Seewegs laufen nicht übers Gebirge.
+  - Gegenprobe ohne Riegel: Der Test schlägt an („war true“).
+- Browser (Playwright), Kampagne bis M6, iPhone und Desktop: Der Gebirgskamm ist durchgehend, der Weg mit Schiff ist unverändert, keine Seitenfehler.
+- Nicht geprüft: echtes Safari.
+
+### Danke
+- Danke an Sebastian für die Idee.
+
 ## 0.7.91 — 17.12.2026
 Weltkarte: Nach Akt 2 geht es jetzt per Schiff übers Meer, so wie in der Geschichte („Hrafnkel ist entkommen – übers Wasser. Deine Schiffe folgen seiner Spur in den Nebelfjord.“).
 
