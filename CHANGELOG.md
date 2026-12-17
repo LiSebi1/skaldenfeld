@@ -4,6 +4,33 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.100 — 17.12.2026
+Intro von M1: Der Clan zieht gemächlich durch den Schnee, statt durchs Bild zu rasen. Der Erzähler spricht „Weg“ jetzt mit langem e.
+
+### Hinzugefügt
+- Keine.
+
+### Bugs
+- **Wanderung im Intro von M1 viel zu schnell:** Die Kolonne lief in wenigen Sekunden über die volle Bildbreite. Jetzt legt sie je Szene gut ein Drittel des Bildes zurück und wippt beim Gehen leicht.
+- **„Weg“ falsch ausgesprochen:**
+  - Die Stimme sprach „Weg“ kurz wie „weg“ (fort).
+  - Für die Stimme steht es jetzt als „Weeg“ da. Die Regel gilt nur für das ganze Wort, „weg“, „Wege“ und „Wegweiser“ bleiben unverändert.
+  - Neu aufgenommen:
+    - M1, Szene 5: „… Dorthin ist der Weg noch versperrt.“
+    - M4, Abschluss: „… Der Weg nach Norden ist frei. …“
+
+### Getestet
+- Alle 391 Tests grün (`node tests/lauf.js`), auch „jede Szene hat eine passende Aufnahme“.
+- Erzählerstimme:
+  - Alle neuen Aufnahmen sind von Whisper vollständig richtig erkannt.
+  - Die Stimme schwingt im Wort „Weg“ jetzt länger (M1: 330 statt 250 ms, M4: 370 ms).
+  - Nach dem letzten Wort gibt es kein Nachgeräusch.
+- Browser (Playwright, iPad): Szene „Wanderung“ alt gegen neu im Abstand von 2 s. Vorher legte die Kolonne in 2 s etwa die halbe Bildbreite zurück, jetzt etwa ein Neuntel. Keine Seitenfehler.
+- Nicht geprüft: echtes Safari. Den Klang des langen e konnte ich nur messen, nicht selbst hören. Bitte reinhören.
+
+### Danke
+- Danke an Sebastian für die Hinweise.
+
 ## 0.7.99 — 17.12.2026
 M7 „Das Eis wächst“: Fast das ganze Land liegt jetzt unter Eis. Frei ist nur noch die Fjordweide.
 

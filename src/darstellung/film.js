@@ -290,8 +290,9 @@ export function spieleFilm({ szenen = [], titel = "", untertitel = "", knopf = "
           berge(17, H * 0.74, H * 0.16, "#1e252c", 6);
           g.fillStyle = "#e8eef2"; g.fillRect(0, H * 0.78, W, H * 0.22);
           schnee(now, 0.5, 0.2);
-          const x0 = -60 + (W + 200) * p;
-          for (let i = 0; i < 7; i++) figur(x0 - i * 34, H * 0.82 + (i % 2) * 6, 1, "#141110", i === 0);
+          // gemächlich (Meldung 17.12.2026: „laufen viel zu schnell“): nur gut ein Drittel des Bildes je Szene, mit Gehwippen
+          const x0 = W * 0.24 + W * 0.36 * p;
+          for (let i = 0; i < 7; i++) figur(x0 - i * 34, H * 0.82 + (i % 2) * 6 - Math.abs(Math.sin(now * 0.005 + i * 1.7)) * 2.5, 1, "#141110", i === 0);
           banner(x0 + 16, H * 0.82, 70, now, "#e6bc52"); break;
         }
         case "dorf": {   // Dorf im Morgengrauen

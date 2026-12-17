@@ -26,7 +26,7 @@
     {
      "datei": "m1_ankunft/film-5.mp3",
      "text": "Dein Langhaus steht im Espenwald. Im Norden hausen Frostkriecher und ein Höhlenwicht in ihren Lagern – von dort ziehen auch Frost-Überfälle heran. Im Süden, am Rabenfels, wehen fremde Banner: Dorthin ist der Weg noch versperrt.",
-     "dauer": 15.58
+     "dauer": 15.15
     },
     {
      "datei": "m1_ankunft/film-6.mp3",
@@ -124,7 +124,7 @@
    "nachher": {
     "datei": "m4_frostpass/nachher.mp3",
     "text": "Mit dem Frostherz bricht die Kälte am Pass. Der Weg nach Norden ist frei. Am Horizont steigt Rauch auf: das Gluttal. Und auf den Hängen davor wehen schwarze Rabenbanner.",
-    "dauer": 12.56
+    "dauer": 11.45
    }
   },
   "m5_gluttal": {

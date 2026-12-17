@@ -43,9 +43,15 @@ def saetze(text):
     return aus
 
 
+# ganze Wörter (Meldung 17.12.2026: „Weg“ klang wie „weg“ = fort – kurzes e; als „Weeg“ geschrieben spricht sie es lang)
+AUSSPRACHE_WORT = [(r"\bWeg\b", "Weeg")]
+
+
 def sprechbar(t):
     for a, b in AUSSPRACHE.items():
         t = t.replace(a, b)
+    for a, b in AUSSPRACHE_WORT:
+        t = re.sub(a, b, t)
     return t
 
 
