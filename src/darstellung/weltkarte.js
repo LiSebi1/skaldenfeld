@@ -6,6 +6,7 @@
 
 import { HW, HH, hash2, rauschen } from "../logik/gebietskarte.js";
 import { zeichneBaum } from "./figurengrafik.js";
+import { findePfadGitter, naechsteBegehbare } from "../logik/wege.js";
 
 const SAAT = 90210;
 const CH = 12;                         // Kacheln je Chunk-Kante
@@ -40,6 +41,47 @@ const R = { normal: 0, lava: 1, eisLava: 2, riss: 3, strand: 4 };   // Besonderh
 
 // ---------------------------------------------------------------- Gelände erzeugen
 const GELAENDE_CACHE = new WeakMap();
+export function weltGelaende(welt) { return GELAENDE_CACHE.get(welt) || (GELAENDE_CACHE.set(welt, baueGelaende(welt)), GELAENDE_CACHE.get(welt)); }
+
+// ---------------------------------------------------------------- Übergänge zwischen den Akten
+// Meldung 17.12.2026 („dieser Weg/Übergang passt nicht“): der Weg vom letzten Ort eines Akts zum nächsten Akt lief als
+// gerade Kurve quer über das Meer und endete im Nichts. Jetzt: Landweg (A* nur über Land) – ist der nächste Akt offen,
+// bis zu seinem ersten Ort; liegt er im Nebel, verblassend Richtung seiner Mitte.
+// Ergebnis je Übergang: { von, nach, punkte: [{x,y}] (Weltkacheln), nebel, fertig }
+export function landweg(gel, von, nach) {
+  const { W, H, f } = gel, land = (x, y) => f[y * W + x] >= LAND;
+  const cache = (gel._wege ||= new Map()), key = von.x + "," + von.y + ">" + nach.x + "," + nach.y;
+  if (cache.has(key)) return cache.get(key);
+  const a = naechsteBegehbare(W, H, land, von.x, von.y, 6), b = naechsteBegehbare(W, H, land, nach.x, nach.y, 8);
+  const pfad = a && b ? findePfadGitter(W, H, land, a, b, W * H) : null;
+  let out = null;
+  if (pfad) {   // ausdünnen (jede 3. Kachelmitte), damit die Kurve weich wird – Anfang und Ende bleiben
+    const roh = [a, ...pfad];
+    out = roh.filter((_, i) => i % 3 === 0 || i === roh.length - 1);
+    if (Math.hypot(von.x - a.x, von.y - a.y) < 2) out[0] = { x: von.x, y: von.y };
+    if (pfad.length && Math.hypot(nach.x - b.x, nach.y - b.y) < 2) out[out.length - 1] = { x: nach.x, y: nach.y };
+  }
+  cache.set(key, out);
+  return out;
+}
+export function aktUebergaenge(welt, gel, stand) {
+  const akte = stand?.akte || [], st = stand?.stationen || [], out = [];
+  const von = (id) => st.filter((s) => s.akt === id).sort((x, y) => x.nr - y.nr);
+  for (let i = 0; i + 1 < akte.length; i++) {
+    const a = akte[i], n = akte[i + 1];
+    if (a.zustand === "nebel") continue;
+    const sa = von(a.id); if (!sa.length) continue;
+    const last = sa[sa.length - 1], sn = von(n.id);
+    const nebel = n.zustand === "nebel" || !sn.length;
+    if (nebel && last.zustand === "gesperrt") continue;   // Weg in den Nebel erst, wenn der letzte Ort des Akts erreichbar ist (sonst quer durch den Akt)
+    const ziel = nebel ? (welt.akte.find((q) => q.id === n.id)?.mitte || n.mitte) : sn[0];
+    if (!ziel) continue;
+    const punkte = landweg(gel, { x: last.x, y: last.y }, { x: ziel.x, y: ziel.y });
+    if (!punkte) continue;
+    out.push({ von: a.id, nach: n.id, punkte, nebel, fertig: last.zustand === "fertig" && !nebel && sn[0].zustand !== "gesperrt" });
+  }
+  return out;
+}
 function fbm(x, y, s) {
   return rauschen(s, x, y, 34) * 0.46 + rauschen(s + 1, x, y, 15) * 0.28 + rauschen(s + 2, x, y, 6.5) * 0.17 + rauschen(s + 3, x, y, 3) * 0.09;
 }
@@ -354,7 +396,7 @@ export class Weltkarte {
     this.tween = null; this.traegheit = null;
     this.raf = 0; this.letzter = 0; this.laeuft = true;
     this.warte = null;
-    this.gelaende = GELAENDE_CACHE.get(welt) || (GELAENDE_CACHE.set(welt, baueGelaende(welt)), GELAENDE_CACHE.get(welt));
+    this.gelaende = weltGelaende(welt);
     this.cx = Math.ceil(welt.breite / CH); this.cy = Math.ceil(welt.hoehe / CH);
     // Begrenzung: Umriss der Akte
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
@@ -380,6 +422,7 @@ export class Weltkarte {
   // ---------- Schnittstelle
   setzeStand(stand, gewaehltId) {
     this.stand = stand || { akte: [], stationen: [] };
+    this._uebergaenge = null;   // Akt-Übergänge neu berechnen (Landwege selbst bleiben im Gelände zwischengespeichert)
     this.stat = new Map();
     for (const s of this.stand.stationen || []) this.stat.set(s.id, s);
     if (gewaehltId !== undefined) this.gewaehlt = gewaehltId;
@@ -923,22 +966,24 @@ export class Weltkarte {
         this._strich(g, mitte, "rgba(20,12,6,0.6)", 4.4 * sk, [9 * sk, 7 * sk], 1);
         this._strich(g, mitte, fertig ? "#f2c75a" : gesperrt ? "rgba(190,190,196,0.75)" : "#f4ecd2", 2.2 * sk, [9 * sk, 7 * sk], 1);
       }
-      // Weg in den Nebel hinein: am Ende des Akts, verblassend
-      const nxt = akte[ai + 1];
-      if (nxt) {
-        const lastS = st[st.length - 1], [lx, ly] = isoXY(lastS.x, lastS.y), [nx, ny] = isoXY(nxt.mitte.x, nxt.mitte.y);
-        const ziel = [lx + (nx - lx) * 0.62, ly + (ny - ly) * 0.62], mid = [(lx + ziel[0]) / 2 + (ny - ly) * 0.07, (ly + ziel[1]) / 2 - (nx - lx) * 0.07];
-        const vor = st.length > 1 ? isoXY(st[st.length - 2].x, st[st.length - 2].y) : [lx, ly];
-        const pts = this._kurve(g, [this._schirm(...vor), this._schirm(lx, ly), this._schirm(...mid), this._schirm(...ziel)]);
-        const m = pts.slice(14);
-        const tl = m.length, pieces = 12;
-        for (let q = 0; q < pieces; q++) {
-          const a0 = Math.floor(q / pieces * (tl - 1)), a1 = Math.floor((q + 1) / pieces * (tl - 1)) + 1;
-          const al = Math.pow(1 - q / pieces, 1.4) * (a.fertig >= a.gesamt ? 0.95 : 0.55);
-          const sl = m.slice(a0, a1 + 1); if (sl.length < 2) continue;
-          this._strich(g, sl, "rgba(20,12,6,0.6)", 4.2 * sk, [9 * sk, 7 * sk], al);
-          this._strich(g, sl, "#f4ecd2", 2.1 * sk, [9 * sk, 7 * sk], al);
-        }
+    }
+    // Übergänge zwischen den Akten: Landweg (nicht übers Meer). Offener Akt → bis zu seinem ersten Ort, sonst verblassend in den Nebel
+    for (const u of (this._uebergaenge ||= aktUebergaenge(this.welt, this.gelaende, this.stand))) {
+      const P = u.punkte.map((q) => this._schirm(...isoXY(q.x, q.y)));
+      if (P.length < 2) continue;
+      const m = this._kurve(g, P);
+      if (!u.nebel) {
+        this._strich(g, m, "rgba(20,12,6,0.6)", 4.4 * sk, [9 * sk, 7 * sk], 1);
+        this._strich(g, m, u.fertig ? "#f2c75a" : "#f4ecd2", 2.2 * sk, [9 * sk, 7 * sk], 1);
+        continue;
+      }
+      const a = akte.find((q) => q.id === u.von), tl = Math.max(2, Math.round(m.length * 0.62)), pieces = 12;
+      for (let q = 0; q < pieces; q++) {
+        const a0 = Math.floor(q / pieces * (tl - 1)), a1 = Math.floor((q + 1) / pieces * (tl - 1)) + 1;
+        const al = Math.pow(1 - q / pieces, 1.4) * (a && a.fertig >= a.gesamt ? 0.95 : 0.55);
+        const sl = m.slice(a0, a1 + 1); if (sl.length < 2) continue;
+        this._strich(g, sl, "rgba(20,12,6,0.6)", 4.2 * sk, [9 * sk, 7 * sk], al);
+        this._strich(g, sl, "#f4ecd2", 2.1 * sk, [9 * sk, 7 * sk], al);
       }
     }
     g.setLineDash([]); g.globalAlpha = 1;

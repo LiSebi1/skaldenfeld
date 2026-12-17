@@ -4,6 +4,36 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.90 — 17.12.2026
+Weltkarte: Der Weg von Akt 1 nach Akt 2 führt jetzt über Land bis zur ersten Mission von Akt 2, statt übers Meer zu laufen und im Nichts zu enden.
+
+### Hinzugefügt
+- Keine.
+
+### Bugs
+- **Übergang zwischen den Akten:**
+  - Vom letzten Ort eines Akts lief eine gerade Kurve Richtung Mitte des nächsten Akts. Sie querte dabei die Bucht zwischen Gluttal und Nebelfjord und hörte nach 62 % der Strecke einfach auf, auch wenn der nächste Akt längst offen war.
+  - Jetzt sucht die Karte einen Landweg (A* nur über Land).
+    - Ist der nächste Akt offen, führt der Weg durchgehend bis zu dessen erster Mission, in Gold, wenn der Akt davor geschafft ist.
+    - Liegt der nächste Akt im Nebel, verblasst der Weg über Land Richtung Nebel.
+  - Der Weg in den Nebel erscheint erst, wenn der letzte Ort eines Akts erreichbar ist. Vorher lief er vom gesperrten „Der Eisriese“ quer durch Akt 2.
+
+### Getestet
+- Alle 378 Tests grün (`node tests/lauf.js`), davon 1 neu:
+  - Übergang Akt 1 → Akt 2 beginnt im Gluttal und endet im Nebelfjord.
+  - Kein Punkt der gezeichneten Kurve liegt im Wasser, auch nicht beim Weg in den Nebel.
+  - Kein Nebelweg, solange der letzte Ort des Akts gesperrt ist.
+  - Die alte Gerade kreuzt Wasser (15 von 63 Punkten).
+  - Gegenprobe mit der alten Weltkarte: Der Test schlägt an.
+- Browser (Playwright), Kampagne bis M6 geschafft, iPhone und Desktop:
+  - Der goldene Weg führt an der Bucht entlang über Land zu „Spuren im Nebel“.
+  - Keine blasse Linie mehr quer durch Akt 2.
+  - Keine Seitenfehler.
+- Nicht geprüft: echtes Safari.
+
+### Danke
+- Danke an Sebastian für den Hinweis.
+
 ## 0.7.89 — 16.12.2026
 Abreißen beginnt sofort, auch wenn kein Siedler frei ist. Dein eigenes Handelsschiff am Kai erkennst du jetzt auf den ersten Blick.
 
