@@ -4,6 +4,28 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.97 — 17.12.2026
+Weltkarte: Die Fjorde in Akt 2 sehen jetzt wie Fjorde aus, nicht mehr wie gerade Flüsse, und kein Weg zwischen zwei Missionen führt mehr übers Wasser.
+
+### Hinzugefügt
+- Keine.
+
+### Bugs
+- **Fjord-Arme sahen aus wie Flüsse:**
+  - Sie wurden nach innen breiter (2,8 → 4,4 Felder) statt schmaler.
+  - Einer reichte bis zwischen die Orte von Akt 2, sodass der Weg „Silber für Speere“ → „Der Eisriese“ quer übers Wasser lief.
+  - Jetzt sind sie an der Mündung breit, laufen nach innen keilförmig schmal aus und enden vor den Orten des Akts.
+
+### Getestet
+- Alle 389 Tests grün (`node tests/lauf.js`), davon 1 neu:
+  - Kein Weg zwischen zwei Orten eines Akts läuft übers Wasser. Geprüft auf der gezeichneten Kurve, alle 8 Wege.
+  - Gegenprobe mit dem alten Gelände: Der Test schlägt an (M9 → M10, 6 Punkte im Wasser).
+- Browser (Playwright), Weltkarte auf Desktop und iPhone sowie ganze Welt: Fjorde keilförmig, Weg M9 → M10 über Land, keine Seitenfehler.
+- Nicht geprüft: echtes Safari.
+
+### Danke
+- Danke an Sebastian für den Hinweis.
+
 ## 0.7.96 — 17.12.2026
 Der Handelsposten lässt sich nur noch am Kai eines Hafens bauen. Wer handeln will, muss den Hafen erobern.
 

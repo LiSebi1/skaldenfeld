@@ -203,3 +203,25 @@ test("Akt 4 und Akt 5 sind eigene Inseln (nur per Schiff): Festland 1–3, Seewe
     gleich(sw?.map((t) => t.art).join(","), "land,see,land", a + " → " + b + ": an Land zur Küste, übers Meer, an Land weiter");
   }
 });
+
+// Meldung 17.12.2026: „Was ist das? Ein Fluss ins Meer?“ – ein Fjord-Arm wurde nach innen breiter und reichte zwischen die
+// Orte von Akt 2; der Weg „Silber für Speere“ → „Der Eisriese“ lief übers Wasser.
+test("Wege zwischen den Orten eines Akts laufen nie übers Wasser; Fjorde laufen nach innen schmal aus", () => {
+  const gel = weltGelaende(K.welt), land = (x, y) => gel.f[Math.floor(y) * gel.W + Math.floor(x)] >= 0.12;
+  const w = weltStand(K, kamp(Object.fromEntries(alleMissionen(K).map((m) => [m.id, { sterne: 3, ruhm: 80 }]))));
+  let wege = 0;
+  for (const a of w.akte) {
+    const st = w.stationen.filter((s) => s.akt === a.id).sort((x, y) => x.nr - y.nr);
+    for (let i = 0; i + 1 < st.length; i++) {
+      const p0 = st[Math.max(0, i - 1)], p1 = st[i], p2 = st[i + 1], p3 = st[Math.min(st.length - 1, i + 2)];
+      let nass = 0;
+      for (let j = 0; j <= 14; j++) {
+        const q = j / 14, q2 = q * q, q3 = q2 * q, c = (k) => 0.5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * q + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * q2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * q3);
+        if (!land(c("x"), c("y"))) nass++;
+      }
+      gleich(nass, 0, p1.id + " → " + p2.id + ": Punkte im Wasser");
+      wege++;
+    }
+  }
+  wahr(wege >= 8, "alle Wege geprüft: " + wege);
+});

@@ -186,7 +186,8 @@ function baueGelaende(welt) {
   const arme = [];
   for (const a of akte) if (a.biom === "fjord") for (const ang of [0.0, 0.85, 4.0, 5.2]) {
     const r = a.radius, dx = Math.cos(ang), dy = Math.sin(ang);
-    arme.push([a.mitte.x + dx * r * 1.9, a.mitte.y + dy * r * 1.9, a.mitte.x + dx * r * 0.42, a.mitte.y + dy * r * 0.42]);
+    // Meldung 17.12.2026 („ein Fluss ins Meer?“): Fjorde enden vor den Orten des Akts (0,62 r statt 0,42 r)
+    arme.push([a.mitte.x + dx * r * 1.9, a.mitte.y + dy * r * 1.9, a.mitte.x + dx * r * 0.62, a.mitte.y + dy * r * 0.62]);
   }
 
   // Pass 1: Landfeld
@@ -211,7 +212,8 @@ function baueGelaende(welt) {
     // Meeresarme
     for (const [ax, ay, bx, by] of arme) {
       const s = abstandStrecke(wx, wy, ax, ay, bx, by);
-      v -= 1.4 * glatt(2.8 + s.t * 1.6, 0.8, s.d) * (0.6 + 0.4 * n);
+      // wie ein echter Fjord: an der Mündung (t = 0) breit, nach innen schmal auslaufend (vorher umgekehrt – sah aus wie ein Fluss)
+      v -= 1.4 * glatt(4.2 - s.t * 3.0, 0.5, s.d) * (0.6 + 0.4 * n) * (1 - glatt(0.85, 1, s.t) * 0.6);
     }
     // Rand der Welt läuft ins Meer aus
     const rand = Math.min(x, y, W - 1 - x, H - 1 - y);
