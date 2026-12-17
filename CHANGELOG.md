@@ -4,6 +4,37 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.102 — 17.12.2026
+Das Rabenland zeigt jetzt, dass der Rabenclan mit dem Frost verbündet ist: rot verbrannt, aber mit Schnee und Eis, nicht ganz Frostland.
+
+### Hinzugefügt
+- **Mischprägung „Rabenland im Pakt“:** Solange der Pakt mit dem Frost gilt (ganz Akt 2), sieht Rabenclan-Land so aus:
+  - roter, verbrannter Grundton, etwas kühler
+  - auf etwa einem Drittel der Felder Schneeflecken und Reif
+  - Asche und glimmende Risse, dazu kleine Eiskristalle
+  - kahle Bäume mit Reif und Schnee auf den Ästen
+  - Felsen teils mit Schneekappen, Büsche mit Reif
+  - Rabenclan-Gebäude mit Schneehaube auf dem Dach, Eiszapfen an der Traufe und Raureif am Fuß; Rauch und Glut laufen weiter
+- Ohne Pakt (Akt 1) bleibt das Rabenland wie bisher rot.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 392 Tests grün (`node tests/lauf.js`), davon 1 neu:
+  - Prägung: Rabenland mit Pakt ergibt „rabenfrost“, ohne Pakt „raben“, Frostland „frost“ (Frost hat Vorrang), eigenes Land keine Prägung.
+  - Gegenprobe (Mischprägung abgeschaltet): Der Test schlägt an.
+- Browser (Playwright), M7 mit aufgedeckter Rabenschanze auf Desktop, iPad und iPhone:
+  - Vergleich Rabenland ohne Pakt, Rabenland mit Pakt und Frostland.
+  - Keine Seitenfehler.
+- Nicht geprüft:
+  - echtes Safari
+  - höhere Gebäudestufen im Rabenland mit Vereisung (nur Langhaus und Baugerüste angesehen)
+  - der Hafen im Rabenland (sieht aus wie bisher)
+
+### Danke
+- Danke an Sebastian für die Idee.
+
 ## 0.7.101 — 17.12.2026
 M7 „Das Eis wächst“: Jetzt liegt wirklich fast alles unter Eis, auch der Hafenmarkt. Der verbündete Rabenclan hält zwei Gebiete und überfällt dich.
 

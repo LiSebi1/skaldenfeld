@@ -9,6 +9,8 @@ import {
   kameraAufRahmen, START_MINDESTZOOM,
 } from "../src/logik/zoomkamera.js";
 
+import { praegungFuer } from "../src/darstellung/gebietskarte.js";
+
 const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const DEF = lies("../src/daten/karten/espenhain_tal.json");
 const THEMEN = lies("../src/daten/gebietsthemen.json");
@@ -232,4 +234,21 @@ test("Handy hoch: „nah“ erst bei lesbarer Kachelgröße, nicht schon knapp �
   const k = neueKamera(390, 844, R);
   gleich(detailStufe({ ...k, zoom: 0.6 }), "fern");
   gleich(detailStufe({ ...k, zoom: 1.1 }), "nah");
+});
+
+test("Prägung: Rabenland mit Frost-Pakt = rabenfrost, ohne Pakt = raben, Frostland = frost, eigenes Land = null", () => {
+  const g = { id: "a" };
+  const z = (be, pakt, extra = {}) => ({ besitz: { a: be }, ki: { bebaut: {}, frost: { cfg: { pakt_raben: pakt }, land: [] }, ...extra } });
+  gleich(praegungFuer(z("gegner", true), g), "rabenfrost");
+  gleich(praegungFuer(z("gegner", false), g), "raben");
+  gleich(praegungFuer(z("gegner", undefined), g), "raben");
+  gleich(praegungFuer(z("spieler", true), g), null);
+  gleich(praegungFuer(z("neutral", true), g), null);
+  gleich(praegungFuer(z("gesperrt", true), g), null);
+  gleich(praegungFuer(z("neutral", true, { frost: { cfg: { pakt_raben: true }, land: ["a"] } }), g), "frost");
+  gleich(praegungFuer(z("gegner", true, { frost: { cfg: { pakt_raben: true }, land: ["a"] } }), g), "frost");
+  gleich(praegungFuer(z("neutral", true, { bebaut: { a: [{ typ: "eishoehle", clan: "frost" }] } }), g), "frost");
+  gleich(praegungFuer(z("neutral", true, { bebaut: { a: [{ typ: "langhaus", clan: "raben" }] } }), g), "rabenfrost");
+  gleich(praegungFuer(z("neutral", false, { bebaut: { a: [{ typ: "langhaus", clan: "raben" }] } }), g), "raben");
+  gleich(praegungFuer({ besitz: { a: "gegner" } }, g), "raben");   // Heerfahrt 1: ganz ohne KI-Zustand
 });

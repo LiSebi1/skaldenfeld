@@ -22,6 +22,17 @@ import { hafenAnlage, schiffZustand, arbeiterZustand } from "../logik/hafen.js";
 import { stilFuer, zeichneStegKachel, zeichneStand, zeichneKran, zeichneKram, zeichneHandelsschiff } from "./hafengrafik.js";
 import { zeichneSiedler, zeichneTier, zeichneFeuer, zeichneBaum, zeichnePfeil, zeichneZzz, zeichneStatusBlase, zeichnePlatzAbzeichen, baumVariante } from "./figurengrafik.js";
 
+// Prägung eines Gebiets nach seinem Herrn: "frost" (Frostland), "raben" (Rabenclan), "rabenfrost" (Rabenland, solange
+// der Pakt Rabenclan/Frost gilt: zwei Drittel Rabenland, ein Drittel Eis), sonst null (eigenes/freies Land).
+export function praegungFuer(zustand, g) {
+  const be = zustand.besitz?.[g.id], kb = zustand.ki?.bebaut?.[g.id] || [];
+  if (be === "spieler") return null;
+  if (kb.some((b) => b?.clan === "frost") || zustand.ki?.frost?.land?.includes(g.id)) return "frost";   // Frostland (Heerfahrt 2): vom Frost erobert
+  if (be === "gegner" || kb.some((b) => b?.clan === "raben")) return zustand.ki?.frost?.cfg?.pakt_raben === true ? "rabenfrost" : "raben";
+  return null;
+}
+const istRaben = (pr) => pr === "raben" || pr === "rabenfrost";
+
 const CH = 8;                         // Kacheln je Chunk-Kante
 const STUFEN = [0.5, 1, 2, 3.2];      // Zoom-Stufen der vorgebackenen Chunks
 const MARG = { l: 14, r: 14, o: 42, u: 8 };   // Rand um den Chunk (hohe Zierobjekte ragen nach oben)
@@ -147,13 +158,7 @@ export class GebietskarteAnsicht {
     this._nutzbar = this.daten ? nutzbareRohstoffe(zustand, this.daten) : null;
     // Prägung je Gebiet nach seinem Herrn: "frost" (Lager der Frostwesen → verschneit, weiß), "raben" (Rabenclan →
     // rot verbranntes Land, kahle Bäume), sonst null. Erobert jemand das Gebiet, ändert sich die Prägung mit.
-    this.praegung = k.gebiete.map((g) => {
-      const be = zustand.besitz[g.id], kb = zustand.ki?.bebaut?.[g.id] || [];
-      if (be === "spieler") return null;
-      if (kb.some((b) => b?.clan === "frost") || zustand.ki?.frost?.land?.includes(g.id)) return "frost";   // Frostland (Heerfahrt 2): vom Frost erobert
-      if (be === "gegner" || kb.some((b) => b?.clan === "raben")) return "raben";
-      return null;
-    });
+    this.praegung = k.gebiete.map((g) => praegungFuer(zustand, g));   // "rabenfrost" = Rabenland im Pakt mit dem Frost
     // Grenzlinien nach Besitz in Pfade sortieren
     const P = { gold: new Path2D(), rot: new Path2D(), neutral: new Path2D(), dim: new Path2D(), dunkel: new Path2D() };
     for (const gr of k.grenzen) {
@@ -482,6 +487,15 @@ export class GebietskarteAnsicht {
     const mischen = (t, a) => { r += (t[0] - r) * a; g += (t[1] - g) * a; bl += (t[2] - bl) * a; };
     if (pr === "frost") { if (bn === "wasser") mischen([196, 222, 236], 0.62); else mischen([236, 242, 247], bn === "fels" ? 0.5 : 0.8); }   // Fels bleibt als Stein erkennbar   // verschneit / vereist
     else if (pr === "raben") { if (bn === "wasser") mischen([92, 52, 50], 0.3); else mischen([128, 56, 42], 0.45); }   // verbranntes, rotes Land
+    else if (pr === "rabenfrost") {   // Rabenland im Pakt: rot verbrannt, aber kühler; dazu unregelmäßige Schnee-/Reifflecken (etwa jede dritte Kachel)
+      if (bn === "wasser") { mischen([92, 52, 50], 0.22); mischen([180, 208, 224], 0.16); }
+      else {
+        mischen([128, 56, 42], 0.4); mischen([92, 82, 96], 0.14);   // rot, etwas entsättigt/kühl
+        const f = hash2(saat + 41, x, y), cl = rauschen(saat + 43, x, y, 3);   // Flecken zu Gruppen neigen lassen
+        if (f * 0.5 + cl * 0.5 > 0.64 || f > 0.9) mischen(bn === "fels" ? [200, 212, 224] : [226, 234, 242], bn === "fels" ? 0.32 : (f > 0.9 ? 0.6 : 0.5));
+        else if (f > 0.5) mischen([176, 200, 222], 0.16);   // Reif
+      }
+    }
     if (be === "spieler") mischen([230, 188, 82], 0.2);
     else if (be === "gesperrt") mischen([30, 20, 42], 0.5);
     return [r, g, bl];
@@ -510,7 +524,7 @@ export class GebietskarteAnsicht {
         const H = kt.hoehe, pr = this.praegung?.[k];
         const offen = (nx, ny) => nx >= 0 && ny >= 0 && nx < W && ny < H && (kt.gebietVon[ny * W + nx] < 0 || BODEN[kt.boden[ny * W + nx]] !== "fels");
         zeichneFelsKachel(g, { mx: px, my: py + HH, hw: HW, hh: HH, offen: { nw: offen(x - 1, y), no: offen(x, y - 1), so: offen(x + 1, y), sw: offen(x, y + 1) },
-          h1: hash2(saat + 31, x, y), h2: hash2(saat + 32, x, y), h3: hash2(saat + 33, x, y), kalt: pr === "frost", raben: pr === "raben", fein });
+          h1: hash2(saat + 31, x, y), h2: hash2(saat + 32, x, y), h3: hash2(saat + 33, x, y), kalt: pr === "frost", raben: istRaben(pr), reif: pr === "rabenfrost", fein });
       } else if (fein && sicht !== "nebel") this._bodenDetail(g, BODEN[b], x, y, px, py + HH, k < 0, k >= 0 ? this.praegung?.[k] : null);
     }
     if (fein) {
@@ -533,13 +547,23 @@ export class GebietskarteAnsicht {
       else if (h < 0.18) { g.fillStyle = "rgba(150,180,205,0.35)"; g.beginPath(); g.ellipse(mx + (h2 - 0.5) * 12, my + (h - 0.1) * 6, 3, 0.9, 0, 0, 7); g.fill(); }
       return;
     }
-    if (pr === "raben" && !meer && bn !== "wasser") {   // verbrannt: Asche und glimmende Risse
+    if (istRaben(pr) && !meer && bn !== "wasser") {   // verbrannt: Asche und glimmende Risse
       if (h > 0.8) {   // unregelmäßiger Glutriss mit Glimmpunkt
         const h3 = hash2(saat + 33, x, y), x0 = mx + (h2 - 0.5) * 12, y0 = my + (h3 - 0.5) * 4;
         g.strokeStyle = "rgba(255,112,40,0.5)"; g.lineWidth = 0.9;
         g.beginPath(); g.moveTo(x0 - 5, y0 + h3 * 1.5); g.lineTo(x0 - 2 + h * 1.5, y0 - 0.8); g.lineTo(x0 + 0.5, y0 + 0.6 + h2); g.lineTo(x0 + 3 + h3 * 2, y0 - 0.4); g.stroke();
         g.fillStyle = "rgba(255,170,70,0.6)"; g.beginPath(); g.arc(x0 + 0.5, y0 + 0.6 + h2, 0.9, 0, 7); g.fill();
       } else if (h > 0.45) { g.fillStyle = "rgba(40,30,28,0.32)"; g.beginPath(); g.ellipse(mx + (h2 - 0.5) * 14, my + (h - 0.6) * 5, 2.6, 1.1, 0, 0, 7); g.fill(); }
+      if (pr === "rabenfrost") {   // Frost im Bund: Schneeflecken, Reifkristalle, Eisglitzer
+        const h4 = hash2(saat + 34, x, y), h5 = hash2(saat + 35, x, y);
+        if (h4 > 0.62) { g.fillStyle = "rgba(246,250,253,0.78)"; g.beginPath(); g.ellipse(mx + (h5 - 0.5) * 12, my + (h4 - 0.8) * 5, 3.8 + h5 * 1.8, 1.3 + h4 * 0.5, 0, 0, 7); g.fill(); g.fillStyle = "rgba(120,150,190,0.3)"; g.beginPath(); g.ellipse(mx + (h5 - 0.5) * 12 + 0.8, my + (h4 - 0.8) * 5 + 0.9, 3.2, 0.8, 0, 0, 7); g.fill(); }
+        if (h4 < 0.14) {   // kleiner Eiskristall
+          const kx = mx + (h5 - 0.5) * 14, ky = my + (h4 - 0.05) * 18 - 1;
+          g.fillStyle = "#dff5ff"; g.strokeStyle = "rgba(60,110,160,0.6)"; g.lineWidth = 0.4;
+          g.beginPath(); g.moveTo(kx - 1.2, ky); g.lineTo(kx + 0.4, ky - 4.2 - h5 * 2); g.lineTo(kx + 1.4, ky); g.closePath(); g.fill(); g.stroke();
+          g.fillStyle = "rgba(255,255,255,0.9)"; g.beginPath(); g.arc(kx + 3, ky - 2, 0.7, 0, 7); g.fill();
+        }
+      }
       return;
     }
     if (meer || bn === "wasser") {
@@ -578,7 +602,7 @@ export class GebietskarteAnsicht {
     const cx = mx + (r - 0.5) * 14, cy = my + (r2 - 0.5) * 6 + 2;
     const pr = this.praegung?.[this.karte.gebietVon[d.y * this.karte.breite + d.x]];
     if (pr && (d.art === "baum" || d.art === "tanne") && skala === 1) {   // geprägtes Gebiet: verschneite bzw. kahle Bäume
-      zeichneBaum(g, cx, cy, { art: d.art, variante: r, variante2: r2, boden: bn, stil: pr === "frost" ? "frost" : "kahl" });
+      zeichneBaum(g, cx, cy, { art: d.art, variante: r, variante2: r2, boden: bn, stil: pr === "frost" ? "frost" : pr === "rabenfrost" ? "kahlfrost" : "kahl" });
       return;
     }
     if (pr === "frost") bn = "schnee";   // Felsen/Tannen kalt
@@ -608,7 +632,11 @@ export class GebietskarteAnsicht {
       }
       case "busch": {
         schatten(6);
-        if (pr === "raben") { kreis(-3, -3, 4.4, "#6b4a30"); kreis(3, -3.5, 4.8, "#7a5534"); kreis(0, -6, 4, "#8a6038"); break; }   // verdorrt
+        if (istRaben(pr)) {   // verdorrt (im Pakt mit etwas Reif obenauf)
+          kreis(-3, -3, 4.4, "#6b4a30"); kreis(3, -3.5, 4.8, "#7a5534"); kreis(0, -6, 4, "#8a6038");
+          if (pr === "rabenfrost" && r > 0.35) { g.fillStyle = "rgba(240,246,251,0.9)"; g.beginPath(); g.ellipse(0, -8.6, 4, 1.8, 0, Math.PI, 0); g.ellipse(-3.2, -6, 2.6, 1.3, 0, Math.PI, 0); g.fill(); }
+          break;
+        }
         kreis(-3, -3, 4.4, "#4d7d3c"); kreis(3, -3.5, 4.8, "#5c8f46"); kreis(0, -6, 4, "#68a050");
         if (pr === "frost") { g.fillStyle = "rgba(242,247,251,0.95)"; g.beginPath(); g.ellipse(0, -8.5, 5, 2.4, 0, Math.PI, 0); g.ellipse(-3.5, -6, 3.5, 1.8, 0, Math.PI, 0); g.ellipse(3.5, -6.5, 3.6, 1.8, 0, Math.PI, 0); g.fill(); break; }
         if (r > 0.6) { kreis(2, -6, 0.9, "#e65c5c"); kreis(-3, -4, 0.9, "#e65c5c"); }
@@ -621,13 +649,14 @@ export class GebietskarteAnsicht {
           g.fillStyle = f; g.beginPath(); g.moveTo(ox - w, oy); g.lineTo(ox - w * 0.7, oy - hh * 0.7); g.lineTo(ox - w * 0.1, oy - hh); g.lineTo(ox + w * 0.7, oy - hh * 0.8); g.lineTo(ox + w, oy); g.closePath(); g.fill();
           g.fillStyle = hl; g.beginPath(); g.moveTo(ox - w * 0.7, oy - hh * 0.7); g.lineTo(ox - w * 0.1, oy - hh); g.lineTo(ox + w * 0.7, oy - hh * 0.8); g.lineTo(ox + w * 0.1, oy - hh * 0.4); g.closePath(); g.fill();
         };
-        st(-2, 0, 8, 10 + r * 4, kalt ? "#8d9aa6" : pr === "raben" ? "#5f524c" : "#77716a", kalt ? "rgba(255,255,255,0.6)" : "rgba(255,255,255,0.22)");
-        if (r2 > 0.4) st(7, 2, 4.5, 6, kalt ? "#7f8c98" : pr === "raben" ? "#54483f" : "#69645d", kalt ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.18)");
+        st(-2, 0, 8, 10 + r * 4, kalt ? "#8d9aa6" : istRaben(pr) ? "#5f524c" : "#77716a", kalt ? "rgba(255,255,255,0.6)" : "rgba(255,255,255,0.22)");
+        if (pr === "rabenfrost" && r > 0.4) { g.fillStyle = "rgba(244,249,253,0.92)"; g.beginPath(); g.moveTo(-2 - 6.2, -7.2 - r * 2.8); g.lineTo(-2 - 0.8, -(10 + r * 4)); g.lineTo(-2 + 5.8, -(8 + r * 3.2)); g.lineTo(-2 + 1.2, -(5.2 + r * 2)); g.closePath(); g.fill(); }   // Schneekappe
+        if (r2 > 0.4) st(7, 2, 4.5, 6, kalt ? "#7f8c98" : istRaben(pr) ? "#54483f" : "#69645d", kalt ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.18)");
         break;
       }
       case "erz": {   // Zeichnung in erzgrafik.js
         schatten(8);
-        zeichneErzBrocken(g, { erz: d.erz, v: r, v2: r2, kalt: bn === "schnee", raben: pr === "raben" });
+        zeichneErzBrocken(g, { erz: d.erz, v: r, v2: r2, kalt: bn === "schnee", raben: istRaben(pr) });
         break;
       }
       case "schilf": {
@@ -1146,7 +1175,7 @@ export class GebietskarteAnsicht {
         const durch = dicht && this._verdecktFigur(it.mx, it.my, 11, 34 * (0.85 + it.v.variante * 0.3));
         if (durch) ctx.globalAlpha = 0.4;
         const pr = this.praegung?.[K.gebietVon[b.y * K.breite + b.x]];
-        zeichneBaum(ctx, it.mx, it.my, { art: b.art, zustand: b.zustand, p: b.p, richtung: b.fallRichtung, variante: it.v.variante, variante2: it.v.variante2, boden: BODEN[K.boden[b.y * K.breite + b.x]], stil: pr === "frost" ? "frost" : pr === "raben" ? "kahl" : null });
+        zeichneBaum(ctx, it.mx, it.my, { art: b.art, zustand: b.zustand, p: b.p, richtung: b.fallRichtung, variante: it.v.variante, variante2: it.v.variante2, boden: BODEN[K.boden[b.y * K.breite + b.x]], stil: pr === "frost" ? "frost" : pr === "rabenfrost" ? "kahlfrost" : pr === "raben" ? "kahl" : null });
         if (durch) ctx.globalAlpha = 1;
         break;
       }
@@ -1172,7 +1201,7 @@ export class GebietskarteAnsicht {
       const a = this._hafen[gid];
       if (this.sicht[a.index] === "nebel") continue;
       const be = this.zustand.besitz?.[gid], pr = this.praegung?.[a.index];
-      const stil = pr === "frost" ? "frost" : be === "spieler" ? "spieler" : be === "gegner" || pr === "raben" ? "raben" : stilFuer(be, false);
+      const stil = pr === "frost" ? "frost" : be === "spieler" ? "spieler" : be === "gegner" || istRaben(pr) ? "raben" : stilFuer(be, false);
       const kaiFertig = this._kaiFertig(gid);   // Handelsposten steht fertig auf dem Kai (Kai-Hafen sichtbar, Kai-Arbeiter da)
       if (this._hafenTeil(items, a, gid, "", stil, zoom, t, innen, detail, kaiFertig, true)) bewegt = true;
       if (a.kai && kaiFertig && this._hafenTeil(items, a.kai, gid, "/kai", stil, zoom, t, innen, detail, true, false)) bewegt = true;
@@ -1608,7 +1637,7 @@ export class GebietskarteAnsicht {
     if (g.bau || abr) this._hatBau = true;
     if (anim && (aktiv || g.bau || abr)) this._hatAnim = true;
     try {
-      if (grafikFn) grafikFn(ctx, g.typ, stufe, e.cx, e.cy, g.clan ? { bau, t, aktiv, anim, clan: g.clan, schuss, eingefroren: eis } : { bau, t, aktiv, anim, schuss, eingefroren: eis });
+      if (grafikFn) grafikFn(ctx, g.typ, stufe, e.cx, e.cy, g.clan ? { bau, t, aktiv, anim, clan: g.clan, schuss, eingefroren: eis, rabenfrost: g.clan === "raben" && this.praegung?.[e.g.index] === "rabenfrost" } : { bau, t, aktiv, anim, schuss, eingefroren: eis });
       else einfachesHaus(ctx, g.typ, stufe, e.cx, e.cy);
     } catch (_) { einfachesHaus(ctx, g.typ, stufe, e.cx, e.cy); }
     if (g.bau || abr) {   // Fortschrittsring über der Baustelle (beim Abriss rötlich)

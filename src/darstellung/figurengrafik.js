@@ -647,7 +647,7 @@ function baumDreieck(c, x, y, w, hh, f) { c.fillStyle = f; c.beginPath(); c.move
 
 // Wie _deko, jedoch ohne Schatten (dieser wird separat gezeichnet)
 // Prägung des Gebiets: "frost" = verschneit, "kahl" = Rabenland (Nadeln/Blätter abgefallen, Stamm angekohlt)
-function baumKroneKahl(c, art, r2) {
+function baumKroneKahl(c, art, r2, reif = false) {
   const stamm = r2 > 0.5 ? "#3d2b20" : "#4a3426";
   c.lineCap = "round";
   if (art === "tanne") {
@@ -667,9 +667,22 @@ function baumKroneKahl(c, art, r2) {
     c.fillStyle = "rgba(176,98,44,0.8)";   // ein paar welke Blätter
     for (const [x, y] of [[-7.5, -16.5], [5.5, -23], [8, -15.5], [-3, -21.8]]) { c.beginPath(); c.ellipse(x, y, 1.2, 0.8, 0.4, 0, 7); c.fill(); }
   }
+  if (reif) {   // Rabenland im Pakt mit dem Frost: Reif und Schnee auf einigen Ästen, ein Eiszapfen
+    c.fillStyle = "rgba(244,249,253,0.95)"; c.strokeStyle = "rgba(244,249,253,0.95)";
+    if (art === "tanne") {
+      for (const [i, s] of [[0, -1], [2, 1], [3, -1], [5, 1]]) { const y = -6 - i * 4, w = 7.5 - i * 1.1; c.lineWidth = 1.7; c.beginPath(); c.moveTo(s * w * 0.25, y + 0.2 + (s > 0 ? 0.3 : 0)); c.lineTo(s * w * 0.95, y + 2.2 + (s > 0 ? -0.3 : 0)); c.stroke(); }
+      c.beginPath(); c.ellipse(0, -30, 1.6, 1, 0, 0, 7); c.fill();
+    } else {
+      c.lineWidth = 1.8; c.beginPath(); c.moveTo(-1.5, -12.5); c.lineTo(-5.6, -17.4); c.moveTo(1.4, -12.8); c.lineTo(5.6, -18.3); c.stroke();
+      c.lineWidth = 1.1; c.beginPath(); c.moveTo(-6, -18.6); c.lineTo(-6.4, -22); c.moveTo(6, -19.6); c.lineTo(5.2, -23); c.stroke();
+      c.beginPath(); c.ellipse(0.5, -22.2, 1.3, 0.8, 0, 0, 7); c.fill();
+    }
+    c.fillStyle = "#e6f6ff"; c.beginPath(); c.moveTo(-7, -16); c.lineTo(-6, -16); c.lineTo(-6.6, -12.6); c.closePath(); c.fill();
+  }
 }
 function baumKrone(c, art, r2, bn, schnee, stil) {
   if (stil === "kahl") return baumKroneKahl(c, art, r2);
+  if (stil === "kahlfrost") return baumKroneKahl(c, art, r2, true);   // Rabenland im Pakt mit dem Frost: kahl, mit Reif
   if (stil === "frost") schnee = true;
   if (art === "tanne") {
     c.fillStyle = "#4a3320"; c.fillRect(-1.2, -5, 2.4, 6);
@@ -700,7 +713,7 @@ export function zeichneBaum(ctx, sx, sy, o = {}) {
   const art = o.art === "tanne" ? "tanne" : "baum", zustand = o.zustand || "steht";
   const p = Math.max(0, Math.min(1, o.p == null ? 0 : o.p));
   const r = o.variante == null ? 0.5 : o.variante, r2 = o.variante2 == null ? (o.variante == null ? 0.2 : o.variante) : o.variante2;
-  const bn = o.boden || "", schnee = bn === "schnee", stil = o.stil || null;   // stil: "frost" | "kahl"
+  const bn = o.boden || "", schnee = bn === "schnee", stil = o.stil || null;   // stil: "frost" | "kahl" | "kahlfrost"
   const s = 0.85 + r * 0.3, srx = art === "tanne" ? 7 : 8;
   const c = ctx;
   c.save();

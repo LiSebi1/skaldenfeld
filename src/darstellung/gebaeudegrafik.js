@@ -213,8 +213,9 @@ function eisZapfen(x, y, l, w) {
   C.strokeStyle = "rgba(255,255,255,0.9)"; C.lineWidth = 0.3; C.beginPath(); C.moveTo(x - w * 0.4, y + 0.3); C.lineTo(x - w * 0.05, y + l * 0.6); C.stroke();
 }
 // Eisdecke über dem Gebäude: Schneehaube am Umriss, Zapfen, Kristalle, Glitzern
-function frostUeberzug(q, t, glitzer) {
+function frostUeberzug(q, t, glitzer, leicht = false) {
   const F = FK, top = F.top;
+  const qf = leicht ? 0.62 : q;   // Formen (Haube, Zapfen, Kristalle) im leichten Rabenfrost-Stil größer als der Farbton
   // Eis-Glasur über allen gezeichneten Flächen (hebt Kanten und Flächen leicht an)
   C.fillStyle = `rgba(190,226,252,${(0.12 * q).toFixed(2)})`;
   for (const p of F.polys) { if (p.length < 3) continue; C.beginPath(); p.forEach((pt, i) => (i ? C.lineTo(pt[0], pt[1]) : C.moveTo(pt[0], pt[1]))); C.closePath(); C.fill(); }
@@ -223,7 +224,7 @@ function frostUeberzug(q, t, glitzer) {
   while (i < FB) {
     if (top[i] > 1e8) { i++; continue; }
     let j = i + 1; while (j < FB && top[j] < 1e8 && Math.abs(top[j] - top[j - 1]) < 3.5) j++;   // steile Sprünge trennen zwei Haubenstücke
-    const dep = (k) => (2.0 + 1.3 * Math.abs(Math.sin(k * 0.8 + 1)) + zuf(k) * 0.9) * q;
+    const dep = (k) => (2.0 + 1.3 * Math.abs(Math.sin(k * 0.8 + 1)) + zuf(k) * 0.9) * qf;
     C.beginPath();
     for (let k = i; k < j; k++) C.lineTo(k - FO, top[k] - 0.4);
     C.lineTo(j - FO, top[j - 1] - 0.4);
@@ -243,18 +244,18 @@ function frostUeberzug(q, t, glitzer) {
       const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(2, Math.floor(len / 2.3));
       for (let k = 0; k < n; k++) {
         const f = (k + 0.5) / n, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f;
-        eisZapfen(x, y + 0.3, (1.8 + zuf(k * 2 + x0) * 3.6) * q, 0.55 + zuf(k + 4) * 0.35);
+        eisZapfen(x, y + 0.3, (1.8 + zuf(k * 2 + x0) * 3.6) * qf, 0.55 + zuf(k + 4) * 0.35);
       }
     }
   } else {
     for (let k = 2; k < FB - 2; k += 3) {
       if (top[k] > 1e8 || top[k - 2] > 1e8 || top[k + 2] > 1e8) continue;
       const sl = Math.abs(top[k + 2] - top[k - 2]) / 4;
-      if (sl > 0.2 && sl < 1.4) eisZapfen(k - FO + 0.5, top[k] + 3.6 + zuf(k) * 3, (1.6 + zuf(k + 1) * 2.4) * q, 0.5);
+      if (sl > 0.2 && sl < 1.4) eisZapfen(k - FO + 0.5, top[k] + 3.6 + zuf(k) * 3, (1.6 + zuf(k + 1) * 2.4) * qf, 0.5);
     }
   }
   // Eiskristalle um den Fuß
-  for (const [x, y, h, w, n] of [[-19, 5, 8, 2.4, -1], [-13.5, 9.5, 5, 1.8, 0.5], [17, 4, 9, 2.6, 1], [12, 9.5, 5.5, 1.9, -0.4], [0, 11.5, 4.5, 1.7, 0.3], [-6, 11, 3.4, 1.4, -0.6]]) kristall(x, y, h * q, w, n);
+  for (const [x, y, h, w, n] of [[-19, 5, 8, 2.4, -1], [-13.5, 9.5, 5, 1.8, 0.5], [17, 4, 9, 2.6, 1], [12, 9.5, 5.5, 1.9, -0.4], [0, 11.5, 4.5, 1.7, 0.3], [-6, 11, 3.4, 1.4, -0.6]]) { if (leicht && (Math.abs(x) < 10 || zuf(x * 3.3) > 0.55)) continue; kristall(x, y, h * qf * 0.8, w, n); }
   // Glitzern
   if (glitzer) {
     for (let k = 0; k < 7; k++) {
@@ -1815,15 +1816,18 @@ export function zeichneGebaeude(ctx, typ, stufe, cx, cy, opts = {}) {
   SCHUSS = typeof opts.schuss === "number" ? Math.max(0, Math.min(1, opts.schuss)) : 0;
   const bau = typeof opts.bau === "number" ? Math.max(0, Math.min(1, opts.bau)) : null;
   FAHNE = bau == null && (st >= 3 || (st === 2 && max === 2));
-  const eis = bau == null && opts.eingefroren ? Math.max(0.25, Math.min(1, opts.eingefroren === true ? 1 : +opts.eingefroren || 1)) : 0;
+  // opts.rabenfrost: Rabenland im Pakt mit dem Frost – Rabenstil bleibt (rot-schwarz, animiert), dazu leichte Vereisung:
+  // Raureif am Fuß, Schnee auf den Dächern, Eiszapfen an den Traufen (kein Stillstand wie beim eingefrorenen Gebäude)
+  const leicht = bau == null && CLAN && !opts.eingefroren && !!opts.rabenfrost;
+  const eis = bau == null && opts.eingefroren ? Math.max(0.25, Math.min(1, opts.eingefroren === true ? 1 : +opts.eingefroren || 1)) : leicht ? 0.3 : 0;
   const glitzer = ANIM, tt = T;
-  if (eis) { ANIM = false; AKTIV = false; SCHUSS = 0; }   // eingefroren: steht still
+  if (eis && !leicht) { ANIM = false; AKTIV = false; SCHUSS = 0; }   // eingefroren: steht still
   try {
-    if (eis) { FK = new FrostKontext(CLAN ? rabenKontext(ctx) : ctx, Math.round(eis * 4) / 4); C = ctx; frostBoden(eis); C = FK; }
+    if (eis) { FK = new FrostKontext(CLAN ? rabenKontext(ctx) : ctx, Math.round(eis * 4) / 4); C = ctx; frostBoden(leicht ? 0.5 : eis); C = FK; }
     else if (CLAN) C = rabenKontext(ctx);   // alle Farben düster abbilden
     if (bau == null) fertig(typ, s);
     else { ANIM = opts.anim !== false; baustelle(typ, s, bau); }
-    if (eis) { C = ctx; frostUeberzug(eis, tt, glitzer); }
+    if (eis) { C = ctx; frostUeberzug(eis, tt, glitzer, leicht); }
     if (CLAN) { C = ctx; rabenBanner(); }
   } finally {
     ctx.restore();

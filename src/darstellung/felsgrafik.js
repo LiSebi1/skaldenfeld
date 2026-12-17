@@ -11,7 +11,7 @@ export const FELS_RGB = [96, 101, 110];
 // o: { mx, my (Kachelmitte), hw, hh, offen: { nw, no, so, sw }, h1, h2, h3 (Zufall 0..1),
 //      kalt (Schnee), raben (verbrannt), fein (Zoom >= 1) }
 export function zeichneFelsKachel(g, o) {
-  const { mx, my, hw, hh, offen, h1, h2, h3, kalt, raben, fein } = o;
+  const { mx, my, hw, hh, offen, h1, h2, h3, kalt, raben, reif, fein } = o;
   const s0 = h1 * 9973 + h2 * 991 + h3 * 97;
   const r = (i) => { const v = Math.sin(s0 * (i + 1) * 12.9898 + i) * 43758.5453; return v - Math.floor(v); };
   const T = [mx, my - hh], L = [mx - hw, my], B = [mx, my + hh], R = [mx + hw, my];
@@ -48,6 +48,7 @@ export function zeichneFelsKachel(g, o) {
       g.beginPath(); g.moveTo(x, y); g.lineTo(x1, y1); g.lineTo(x2, y2); g.stroke();
     }
     // Schneehäubchen (Frostland) bzw. Glimmfleck (verbrannt)
+    if (reif && r(60) > 0.55) { const [x, y] = innen(r(61) * 2 - 1, r(62) * 2 - 1), rx = 4.5 + r(63) * 3; blob(x + 0.8, y + 1, rx, rx * 0.45, "rgba(96,124,160,0.3)"); blob(x, y, rx, rx * 0.45, "rgba(240,246,252,0.85)"); }   // Rabenland im Pakt: Schneeflecken
     if (raben && r(50) > 0.8) { const [x, y] = innen(r(51) * 2 - 1, r(52) * 2 - 1); blob(x, y, 2.4, 0.8, "rgba(255,120,50,0.32)"); }
   }
 
