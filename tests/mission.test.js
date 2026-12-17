@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
 import { erzeugeKarte, gebietNachId } from "../src/logik/gebietskarte.js";
 import { neueWirtschaft, takt, winterFaktor, nutzbareRohstoffe, handeln } from "../src/logik/wirtschaft.js";
-import { armeeAnlegen, armeeTakt, einheitErzeugen, faehigkeitNutzen, faehigkeitRestS, lebend } from "../src/logik/armee.js";
+import { armeeAnlegen, armeeTakt, einheitErzeugen, faehigkeitNutzen, faehigkeitRestS, lebend, istFrostland, verteidiger } from "../src/logik/armee.js";
 import { kiAnlegen } from "../src/logik/ki.js";
 import * as MI from "../src/logik/mission.js";
 
@@ -290,9 +290,22 @@ test("Mission 6 „Spuren im Nebel“: Nebelfjord, Handelsposten frei, Rabenclan
   gleich(MI.zielStatus(karte, z, m.ziele.find((x) => x.art === "gebaeude")).ok, true, "Handelsposten steht");
 });
 
+test("Mission 7: fast alles ist Frostland mit Frost-Wachen – frei nur die Fjordweide (ohne Kampf zu besetzen); Nebelwald und Hafenmarkt sind deine, die Rabenschanze bleibt beim Rabenclan", () => {
+  const { karte, z } = missionStart("m7_eis");
+  for (const g of karte.gebiete) {
+    if (["nebelwald", "hafenmarkt"].includes(g.id)) { gleich(z.besitz[g.id], "spieler", g.id + " gehört dir"); continue; }
+    if (g.id === "fjordweide") { gleich([z.besitz[g.id], istFrostland(z, g.id), verteidiger(z, g.id).length, g.eroberung?.art], ["neutral", false, 0, "besetzen"], "Fjordweide frei, ohne Kampf zu besetzen"); continue; }
+    if (g.id === "rabenschanze") { gleich(z.besitz[g.id], "gegner", "Rabenschanze: Rabenclan"); continue; }
+    wahr(istFrostland(z, g.id), g.id + " ist Frostland");
+    const w = verteidiger(z, g.id);
+    wahr(w.length >= 3, g.id + ": Frost-Wachen (" + w.length + ") – zurückholen heißt kämpfen");
+  }
+});
+
 test("Mission 7 „Das Eis wächst“: startet mit Frostland; zurückholen zählt, Halten läuft 10 min und beginnt bei Verlust neu", () => {
   const { m, karte, z } = missionStart("m7_eis");
-  gleich([...z.ki.frost.land].sort().join(","), "grauklippe,kupferkuppe", "Frostland zu Beginn");
+  // Wunsch 17.12.2026: „fast alles vom Frost erobert bis auf die Fjordweide, die hole ich mir ohne Krieg“
+  gleich([...z.ki.frost.land].sort().join(","), "eisenrinne,eisfeld,grauklippe,kohlwald,kupferkuppe,nebelmoor,nebelsenke,nordstrand,ostbucht,runenhain", "Frostland zu Beginn");
   wahr(z.ki.frost.cfg.besetzen, "Frost-Vormarsch an");
   gleich(z.besitz.hafenmarkt, "spieler", "Hafenmarkt aus Mission 6");
   z.ki.frost.eNaechste = 1e9; z.ki.frost.naechste = 1e9;   // im Test kein neuer Vormarsch/Überfall

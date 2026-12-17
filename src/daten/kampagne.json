@@ -508,9 +508,24 @@
                 "besetzen_trupp": 4,
                 "land_start": [
                   "grauklippe",
-                  "kupferkuppe"
+                  "kupferkuppe",
+                  "nebelsenke",
+                  "eisenrinne",
+                  "eisfeld",
+                  "nordstrand",
+                  "nebelmoor",
+                  "runenhain",
+                  "kohlwald",
+                  "ostbucht"
                 ]
               }
+            },
+            "eroberung": {
+              "nordstrand": { "art": "waechter", "gegner": ["frostkriecher", "frostkriecher", "frostkriecher"] },
+              "nebelmoor": { "art": "waechter", "gegner": ["frostkriecher", "frostkriecher", "frostkriecher"] },
+              "runenhain": { "art": "waechter", "gegner": ["frostkriecher", "frostkriecher", "frostkriecher"] },
+              "kohlwald": { "art": "waechter", "gegner": ["frostkriecher", "frostkriecher", "frostkriecher"] },
+              "ostbucht": { "art": "waechter", "gegner": ["frostkriecher", "frostkriecher", "frostkriecher"] }
             }
           },
           "neu": {},
@@ -540,7 +555,7 @@
           "story": {
             "vorher": [
               "Hrafnkels Pakt wirkt schneller, als du dachtest. Über Nacht ist der Frost von der Nebelsenke herabgekrochen.",
-              "Die Grauklippe und die Kupferkuppe sind Frostland – Stein und Erz, gleich neben deinem Lager, unter Eis.",
+              "Fast das ganze Land liegt unter Eis – nur die Fjordweide ist noch frei. Stein, Erz und Holz: alles unter dem Frost.",
               "Und das Eis wächst weiter. Hol dir das Land zurück, halte es, und brich das Frost-Nest in der Nebelsenke."
             ],
             "nachher": [
@@ -556,7 +571,7 @@
             {
               "motiv": "karte",
               "fokus": "lage",
-              "text": "Die Grauklippe und die Kupferkuppe sind Frostland – Stein und Erz, gleich neben deinem Lager, unter Eis."
+              "text": "Fast das ganze Land liegt unter Eis – nur die Fjordweide ist noch frei. Stein, Erz und Holz: alles unter dem Frost."
             },
             {
               "motiv": "fjord",

@@ -4,6 +4,36 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.99 — 17.12.2026
+M7 „Das Eis wächst“: Fast das ganze Land liegt jetzt unter Eis. Frei ist nur noch die Fjordweide.
+
+### Hinzugefügt
+- **M7: Frost überall:**
+  - Zum Start sind 10 Gebiete Frostland: Grauklippe, Kupferkuppe, Nebelsenke, Eisenrinne, Eisfeld, Nordstrand, Nebelmoor, Runenhain, Kohlwald und Ostbucht.
+  - Jedes davon hat Frost-Wachen, also mindestens 3 Frostkriecher. Zurückholen heißt kämpfen.
+  - **Frei** ist nur die Fjordweide. Sie lässt sich ohne Kampf besetzen (40 Nahrung).
+  - Nebelwald und Hafenmarkt gehören dir, die Rabenschanze bleibt beim Rabenclan (mit dem Frost verbündet).
+- **Neuer Text samt Erzählerstimme:** „Fast das ganze Land liegt unter Eis – nur die Fjordweide ist noch frei. Stein, Erz und Holz: alles unter dem Frost.“ (vorher: „Die Grauklippe und die Kupferkuppe sind Frostland …“)
+- Missionen können jetzt die Eroberungsart einzelner Gebiete ändern (`aendern.eroberung`), z. B. Frost-Wachen in sonst freie Gebiete stellen.
+- Ein schon laufendes M7 bleibt, wie es ist. Die neue Ausgangslage gilt beim nächsten Start von M7 (oder mit ↻ Neu).
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle 391 Tests grün (`node tests/lauf.js`), davon 1 neu:
+  - In M7 sind alle Gebiete außer Nebelwald, Hafenmarkt, Fjordweide und Rabenschanze Frostland mit mindestens 3 Wachen.
+  - Die Fjordweide ist frei und ohne Kampf zu besetzen.
+  - Der bisherige M7-Test (Zurückholen, Halten, Verlust) ist an die 10 Frostgebiete angepasst und grün.
+  - Gegenprobe mit dem alten Stand: Beide Tests schlagen an.
+- Bot (Durchspiel-Werkzeug), M7 in drei Stilen: alle gewonnen (normal 18:35 und vorsichtig 21:43 mit 3 Sternen, schnell 30:30 mit 2 Sternen).
+- Erzählerstimme: Beide Sätze zu 100 % gegengehört, nach dem letzten Wort kein Nachgeräusch.
+- Browser (Playwright): Start von M7 auf iPad und Desktop, 10 Frostgebiete, keine Seitenfehler.
+- Nicht geprüft: echtes Safari.
+
+### Danke
+- Danke an Sebastian für die Idee.
+
 ## 0.7.98 — 17.12.2026
 Weltkarte: Die Fjorde gehen jetzt vom Meer ins Land. Draußen im Meer gibt es keinen dunklen „Fluss“ mehr.
 
