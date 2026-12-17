@@ -4,6 +4,29 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.98 — 17.12.2026
+Weltkarte: Die Fjorde gehen jetzt vom Meer ins Land. Draußen im Meer gibt es keinen dunklen „Fluss“ mehr.
+
+### Hinzugefügt
+- Keine.
+
+### Bugs
+- **Dunkle Rinne im Meer:**
+  - Ein Fjord-Arm begann weit draußen im Meer und vertiefte dort das Wasser entlang seiner Linie. Im offenen Meer lag dadurch eine dunkle Rinne, die wie ein Fluss aussah.
+  - Jetzt schneidet ein Fjord nur noch Land ein, das Meer bleibt unberührt.
+  - Im Land wird der Fjord nur mäßig tief, er erscheint als helle Bucht statt als schwarzer Kanal.
+
+### Getestet
+- Alle 390 Tests grün (`node tests/lauf.js`), davon 1 neu:
+  - Gemessen wird quer zur Fjord-Linie im offenen Meer: vorher 1,15 tiefer als das Wasser daneben, jetzt 0,21. Die natürliche Unebenheit ohne Fjord liegt bei 0,37.
+  - Gegenprobe mit dem alten Gelände: Der Test schlägt an.
+  - Kein Weg zwischen zwei Missionen läuft übers Wasser (Test aus v0.7.97 weiter grün).
+- Browser (Playwright), ganze Welt und Akt 2 auf Desktop: keine Rinne im Meer, Fjorde als Buchten im Land, keine Seitenfehler.
+- Nicht geprüft: echtes Safari.
+
+### Danke
+- Danke an Sebastian für den Hinweis.
+
 ## 0.7.97 — 17.12.2026
 Weltkarte: Die Fjorde in Akt 2 sehen jetzt wie Fjorde aus, nicht mehr wie gerade Flüsse, und kein Weg zwischen zwei Missionen führt mehr übers Wasser.
 

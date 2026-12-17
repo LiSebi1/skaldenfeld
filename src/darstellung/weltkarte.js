@@ -213,7 +213,10 @@ function baueGelaende(welt) {
     for (const [ax, ay, bx, by] of arme) {
       const s = abstandStrecke(wx, wy, ax, ay, bx, by);
       // wie ein echter Fjord: an der Mündung (t = 0) breit, nach innen schmal auslaufend (vorher umgekehrt – sah aus wie ein Fluss)
-      v -= 1.4 * glatt(4.2 - s.t * 3.0, 0.5, s.d) * (0.6 + 0.4 * n) * (1 - glatt(0.85, 1, s.t) * 0.6);
+      const schnitt = 1.4 * glatt(4.2 - s.t * 3.0, 0.5, s.d) * (0.6 + 0.4 * n) * (1 - glatt(0.85, 1, s.t) * 0.6);
+      // Meldung 17.12.2026: „im Meer sieht es aus wie ein Fluss“ – der Fjord schneidet nur LAND ein (Meer bleibt, wie es ist)
+      // und wird im Land nur mäßig tief, sonst zieht er eine dunkle Rinne durchs offene Wasser
+      if (schnitt > 0 && v >= LAND - 0.02) v = Math.min(v, Math.max(v - schnitt, LAND - 0.16));
     }
     // Rand der Welt läuft ins Meer aus
     const rand = Math.min(x, y, W - 1 - x, H - 1 - y);

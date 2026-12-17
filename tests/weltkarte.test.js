@@ -225,3 +225,24 @@ test("Wege zwischen den Orten eines Akts laufen nie übers Wasser; Fjorde laufen
   }
   wahr(wege >= 8, "alle Wege geprüft: " + wege);
 });
+
+// Meldung 17.12.2026: „Die Fjorde sollen ins Land gehen – jetzt sieht es aus, als wäre im Meer ein Fluss“: der Fjord-Arm zog
+// draußen im offenen Meer eine tiefe, dunkle Rinne. Messung: tiefste Stelle quer zur Fjord-Linie gegen das Wasser daneben.
+test("Fjorde schneiden nur ins Land: im offenen Meer keine Rinne entlang der Fjord-Linie", () => {
+  const gel = weltGelaende(K.welt), W = gel.W, f = (x, y) => gel.f[Math.floor(y) * W + Math.floor(x)];
+  let groesste = 0, gemessen = 0;
+  for (const a of K.welt.akte) if (a.biom === "fjord") for (const ang of [0.0, 0.85, 4.0, 5.2]) {
+    const dx = Math.cos(ang), dy = Math.sin(ang), nx = -dy, ny = dx;
+    for (let t = 0.75; t <= 1.9; t += 0.05) {
+      const cx = a.mitte.x + dx * a.radius * t, cy = a.mitte.y + dy * a.radius * t;
+      if (cx < 2 || cy < 2 || cx > W - 3 || cy > W - 3) continue;
+      let tief = 9; const rand = [];
+      for (let o = -7; o <= 7; o += 0.5) tief = Math.min(tief, f(cx + nx * o, cy + ny * o));
+      for (const o of [-12, -11, -10, 10, 11, 12]) rand.push(f(cx + nx * o, cy + ny * o));
+      if (rand.some((v) => v >= 0.12) || tief >= 0.12) continue;   // nur offenes Meer
+      groesste = Math.max(groesste, rand.reduce((s, v) => s + v, 0) / rand.length - tief); gemessen++;
+    }
+  }
+  wahr(gemessen >= 20, "genug Messpunkte im offenen Meer: " + gemessen);
+  wahr(groesste < 0.3, "keine Rinne: " + groesste.toFixed(2) + " (natürliche Unebenheit ohne Fjord ≈ 0,37; vorher 1,15)");
+});
