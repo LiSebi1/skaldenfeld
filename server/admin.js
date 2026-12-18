@@ -395,6 +395,10 @@ export function adminHandler(kontoAbl, A, opts = {}) {
         if (weg === "extern") return antw(res, 200, externStatus(A)), true;   // Schlüssel nur für angemeldete Admins
         if (weg === "server") return antw(res, 200, serverStatus(wurzel, opts)), true;
         if (weg === "laeufe") return antw(res, 200, { laeufe: opts.laeufe ? opts.laeufe.liste() : [] }), true;   // Testläufe zum Mitschauen (server/lauf.js)
+        if (weg === "statistik") {   // Besucher-Statistik (server/statistik.js), Beschreibung in ADMIN-API.md
+          const q = new URL(req.url, "http://x").searchParams;
+          return antw(res, 200, opts.statistik ? opts.statistik.auswertung({ tage: q.get("tage"), bereich: q.get("bereich") }) : { leer: true, fehler: "Statistik nicht aktiv" }), true;
+        }
         if (weg === "rechnungen") return antw(res, 200, { rechnungen: [] }), true;
         return antw(res, 404, { fehler: "Unbekannt" }), true;
       }

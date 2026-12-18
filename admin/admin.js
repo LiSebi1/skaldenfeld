@@ -714,10 +714,11 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   // ---------- Navigation ----------
   function zeige() {
     var ziel = (location.hash || "#dashboard").slice(1);
-    if (["dashboard", "spieler", "rechnungen", "meldungen", "testlaeufe"].indexOf(ziel) < 0) ziel = "dashboard";
+    if (["dashboard", "statistik", "spieler", "rechnungen", "meldungen", "testlaeufe"].indexOf(ziel) < 0) ziel = "dashboard";
     detailZu();
     document.querySelectorAll("main > section").forEach(function (s) { s.hidden = s.id !== "ansicht-" + ziel; });
     document.querySelectorAll(".nav a").forEach(function (n) { n.classList.toggle("an", n.getAttribute("href") === "#" + ziel); });
+    if (window.statistikAn) window.statistikAn(ziel === "statistik");   // Seite „Statistik-Website“ (admin/statistik.js) lädt/aktualisiert sich selbst
   }
   window.addEventListener("hashchange", zeige);
 

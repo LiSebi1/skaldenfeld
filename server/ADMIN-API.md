@@ -178,3 +178,33 @@ Routen für das Spiel (kein Admin; Anlegen nur Testkonto bzw. Testserver, Änder
 - `POST /api/lauf/<code>/ende` `{ grund? }` oder `DELETE /api/lauf/<code>`
 - `GET /api/lauf/<code>?seit=<ereignisNr>&stand=<standNr>&geraet=<Kennung>&art=<Geräteart>` (nur Code nötig) → Schnappschuss nur wenn neuer, Ereignisse seit `seit`
 - `POST /api/lauf/<code>/diagnose` `{ geraet, art, dSpielzeit, dEinheiten, dGebaeude }`
+
+
+### Statistik-Website (eigene Besucher-Statistik, `server/statistik.js`)
+Ohne Cookies, ohne Daten an Dritte. Der Server speichert nur **Tages-Zusammenfassungen** in `<Datenordner>/statistik/JJJJ-MM-TT.json` (Zähler je Seite, Quelle, Kampagne, Gerät, Land, Stunde, Trichterschritt); keine IP, kein User-Agent, keine Besucher-Kennungen. Besucher werden mit `sha256(Tagessalz + IP + User-Agent)` (gekürzt) je Tag einmal gezählt; Salz und Kennungen liegen nur im Arbeitsspeicher und wechseln um Mitternacht (Europe/Vienna). Tagesdateien werden nach 25 Monaten gelöscht (beim Start und täglich).
+
+`GET /admin/api/statistik?tage=1|7|30|90&bereich=website|spiel|beides` (nur angemeldet; Kurzformen `web`/`spiel`/`beides` gehen auch; ungültige Werte → 7 bzw. beides) →
+```json
+{ "stand": 1797620000000, "heute": "2026-12-18", "stunde": 15, "tage": 7, "bereich": "beides",
+  "live": { "web": 3, "spiel": 2 },
+  "von": "2026-12-12", "bis": "2026-12-18", "vorVon": "2026-12-05", "vorBis": "2026-12-11", "vorName": "Vorzeitraum", "leer": false,
+  "aktuell": { "besucher": 812, "aufrufe": 1900, "klicks": 160, "reg": 41 },
+  "vor":     { "besucher": 640, "aufrufe": 1500, "klicks": 120, "reg": 22 },
+  "reihe": [ { "tag": "2026-12-12", "besucher": 100, "reg": 5 } ],
+  "trichter": { "besucher": 700, "jetzt_spielen": 160, "reg_fenster": 120, "registriert": 41, "mission_start": 30, "mission_sieg": 14 },
+  "herkunft": [ { "name": "tiktok", "besucher": 300, "reg": 20 } ],
+  "kampagnen": [ { "kampagne": "alpha-start", "quelle": "tiktok", "besucher": 150, "reg": 9 } ],
+  "geraete": [ { "name": "iPhone", "n": 400 } ], "laender": [ { "name": "Österreich", "n": 450 } ], "seiten": [ { "name": "/", "n": 900 } ] }
+```
+- `besucher` = Summe der je Tag eindeutigen Besucher des gewählten Bereichs (`beides` = je Tag über Website und Spiel eindeutig). `aufrufe` = Seitenaufrufe, `klicks` = „Jetzt spielen“-Klicks (nur Website), `reg` = erfolgreiche Registrierungen (immer alle, unabhängig vom Bereich).
+- `tage=1`: `reihe` hat je Stunde `{ stunde, besucher, reg }` (0 bis aktuelle Stunde); `vor` = gestern **bis zur gleichen Uhrzeit**. Sonst je Tag `{ tag, besucher, reg }` (fehlende Tage = 0); `vor` = die gleich langen Tage davor.
+- `trichter`: Besucher je Tag einmal je Schritt, immer Basis Website (`besucher` = Website-Besucher). Nur die erste Mission (`m1_ankunft`) zählt bei `mission_start`/`mission_sieg`. Schritt `registriert` zählt der Server selbst bei erfolgreichem `POST /api/registrieren`.
+- `herkunft.name` ist ein kleingeschriebener Name (`tiktok`, `google`, `direkt`, `andere` oder ein Host); Reihenfolge der Ermittlung: `utm_source` bzw. `von` (von der Landingpage) → fremder Referrer → In-App-Browser (Instagram, Facebook, TikTok, WhatsApp) → `direkt`. `reg` je Quelle kommt aus dem Tab der Registrierung (`quelle`/`kampagne` im Registrierungsaufruf, nicht im Konto gespeichert).
+- `laender`: aus der Region der Browser-Sprache (de-AT → Österreich), sonst `andere` – keine IP-Ortung. `seiten.name`: `/`, `/agb.html`, `/datenschutz.html`, `/impressum.html`, `/spiel`, `/sonstige`.
+- `leer: true`, wenn weder im Zeitraum noch im Vorzeitraum Daten vorliegen („Noch keine Daten für diesen Zeitraum“).
+- Die Oberfläche (`admin/statistik.js`) aktualisiert alle 30 s.
+
+Routen für Website und Spiel (kein Admin):
+- `POST /api/zaehler` – Körper höchstens 2 KB (sonst 413), je IP höchstens 120 Ereignisse/Minute (sonst 429), Antwort 204. Als `text/plain` mit JSON gesendet (einfache Anfrage ohne CORS-Vorabprüfung): `{ e: seite|jetzt_spielen|reg_fenster|mission_start|mission_sieg|online, o: web|spiel, s: Pfad, q: Quelle, k: Kampagne, ref: Referrer-Host, l: Sprache, b: klein|mittel|gross, tp: Touchpunkte, m: Missions-Id }`. Bots (User-Agent) werden still nicht gezählt.
+- CORS: nur `https://skaldenfeld.com`, `https://www.skaldenfeld.com` und lokal (`http://localhost|127.0.0.1[:Port]`) bekommen `Access-Control-Allow-Origin` (ohne Credentials); gleiche Origin geht ohne; jeder andere Origin → 403.
+- `POST /api/registrieren` darf zusätzlich `quelle` und `kampagne` (Text, höchstens 60 Zeichen) mitbekommen; sie werden nur gezählt.

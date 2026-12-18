@@ -19,7 +19,7 @@
 
   <h2>Aufruf der Website und Server-Protokolle</h2>
   <p>Beim Aufruf dieser Website verarbeitet unser Server technisch notwendige Daten (z. B. IP-Adresse, Zeitpunkt, aufgerufene Seite, Browser-Kennung), um die Seite auszuliefern und vor Missbrauch zu schützen (Art. 6 Abs. 1 lit. f DSGVO). Diese Daten stehen in den Protokollen des Servers (Systemprotokoll); der Webserver Caddy schreibt keine eigenen Zugriffsprotokolle. Die Protokolle werden nach 7 Tagen automatisch gelöscht, sofern sie nicht zur Aufklärung eines konkreten Missbrauchsfalls länger benötigt werden. Sie werden nicht mit anderen Daten zusammengeführt.</p>
-  <p>Schriften werden von unserem eigenen Server geladen. Es werden keine Inhalte von Google, sozialen Netzwerken oder Werbe- und Analysediensten eingebunden. Es gibt kein Tracking.</p>
+  <p>Schriften werden von unserem eigenen Server geladen. Es werden keine Inhalte von Google, sozialen Netzwerken oder Werbe- und Analysediensten eingebunden. Es gibt kein Tracking durch Dritte und keine Profilbildung; unsere eigene, anonyme Besucher-Zählung ist unter „Besucher-Statistik“ beschrieben.</p>
 
   <h2>Spielkonto und Alpha-Registrierung</h2>
   <p>Zum Spielen legst du dich als Alpha-Tester selbst ein kostenloses Spielkonto an. Dafür fragen wir ab: Spielername, E-Mail-Adresse und Passwort. Außerdem speichern wir den Zeitpunkt der Registrierung und deiner Zustimmung zu AGB und Datenschutzerklärung (samt Stand der AGB). Dazu kommen deine Spielstände sowie die Geräteart (z. B. iPhone, Windows) und wie oft und an welchen Tagen du spielst (Nutzungsstatistik).</p>
@@ -29,14 +29,26 @@
   <p><strong>Löschung und Weitergabe:</strong> Auf Anfrage löschen wir dein Konto samt E-Mail-Adresse und Spielständen. Eine Weitergabe an Dritte erfolgt nicht, mit Ausnahme des unter „Hosting“ genannten Auftragsverarbeiters.</p>
 
   <h2>Cookies und lokale Speicherung</h2>
-  <p>Das Spiel speichert nur das, was für den Betrieb nötig ist (§ 165 Abs. 3 TKG 2021, Art. 6 Abs. 1 lit. f DSGVO). Es gibt keine Cookies und keine Speicherung zu Werbe- oder Analysezwecken, und es werden keine Daten an Werbe- oder Analysedienste übermittelt.</p>
+  <p>Das Spiel speichert nur das, was für den Betrieb nötig ist (§ 165 Abs. 3 TKG 2021, Art. 6 Abs. 1 lit. f DSGVO). Es gibt keine Cookies und keine Speicherung zu Werbezwecken, und es werden keine Daten an Werbe- oder Analysedienste übermittelt. Die Speicherung für unsere eigene Besucher-Statistik ist im folgenden Abschnitt beschrieben.</p>
   <ul>
     <li><strong>Cookie „skaldenfeld_sitzung“:</strong> hält deine Anmeldung aufrecht (nur ein zufälliger Code; HttpOnly, SameSite=Strict, über HTTPS nur verschlüsselt; gültig bis zu 60 Tage oder bis zum Abmelden).</li>
     <li><strong>Lokaler Speicher (Local Storage) im Browser:</strong> Spielstände und Kampagnenfortschritt (auch ohne Konto), Zeitmarken für den Abgleich zwischen deinen Geräten, eine zufällige Gerätekennung, die Ton-Einstellung, welche Neuigkeiten und Hinweise du schon gesehen hast, ob die App-Einladung schon gezeigt wurde und dass dieses Gerät schon ein Konto hatte.</li>
-    <li><strong>Sitzungsspeicher (Session Storage):</strong> kurzlebige Merker, die beim Schließen des Tabs verschwinden (z. B. „Update später“, Adresse der laufenden Mission, beim Mitschauen eine zufällige Kennung).</li>
+    <li><strong>Sitzungsspeicher (Session Storage):</strong> kurzlebige Merker, die beim Schließen des Tabs verschwinden (z. B. „Update später“, Adresse der laufenden Mission, beim Mitschauen eine zufällige Kennung, und – für die Besucher-Statistik – die Herkunft deines Besuchs innerhalb dieses Tabs).</li>
     <li><strong>App-Installation:</strong> Das Spiel kann als App auf den Home-Bildschirm gelegt werden. Der dafür nötige Service Worker speichert absichtlich nichts zwischen.</li>
   </ul>
   <p>Du kannst alles jederzeit über die Browser-Einstellungen löschen; danach musst du dich erneut anmelden, und Spielstände, die nur lokal liegen, gehen verloren.</p>
+
+  <h2>Besucher-Statistik (Reichweitenmessung)</h2>
+  <p>Um zu verstehen, wie viele Menschen unsere Website und das Spiel besuchen und woher sie kommen (z. B. über welchen Link), zählen wir Besuche mit einem eigenen, kleinen Zählprogramm auf unserem eigenen Server. Wir nutzen dafür keinen Analysedienst eines Dritten, und es werden keine Daten an Dritte weitergegeben.</p>
+  <ul>
+    <li><strong>Was gezählt wird:</strong> aufgerufene Seite, Herkunft (Adresse der verweisenden Seite oder Kampagnen-Angabe im Link, z. B. <em>utm_source</em>), grobe Geräteart (z. B. iPhone, Windows), das Land, soweit es sich aus der Spracheinstellung deines Browsers ergibt (keine Ortung über die IP-Adresse), die Bildschirmgröße in drei Stufen sowie einzelne Schritte (z. B. „Jetzt spielen“ angeklickt, Registrierungsfenster gesehen, Registrierung abgeschlossen, erste Mission gestartet bzw. gewonnen). Außerdem melden geöffnete Seiten alle 45 Sekunden, dass sie noch offen sind (Anzeige „gerade online“).</li>
+    <li><strong>Keine Cookies, keine dauerhafte Speicherung auf deinem Gerät:</strong> Es wird nur ein kurzlebiger Eintrag im Sitzungsspeicher (sessionStorage) deines Browsers angelegt, der die Herkunft innerhalb desselben Tabs festhält und beim Schließen des Tabs verschwindet.</li>
+    <li><strong>Täglich wechselnde Kennung:</strong> Um denselben Besuch am selben Tag nur einmal zu zählen, bilden wir aus deiner IP-Adresse und der Kennung deines Browsers (User-Agent) mit einem zufälligen Tagesschlüssel einen nicht umkehrbaren Prüfwert (Hash). Der Tagesschlüssel und die Prüfwerte liegen nur im Arbeitsspeicher des Servers, werden nicht gespeichert und um Mitternacht verworfen. Danach ist keine Zuordnung zu dir mehr möglich.</li>
+    <li><strong>Was gespeichert wird:</strong> ausschließlich Tages-Zusammenfassungen (Anzahlen je Seite, Herkunft, Kampagne, Gerät, Land und Schritt) ohne Personenbezug. IP-Adresse und Browser-Kennung werden dafür nicht gespeichert. Bei einer Registrierung wird nur gezählt, über welche Herkunft sie kam; diese Angabe wird nicht in deinem Konto gespeichert.</li>
+    <li><strong>Nicht gezählt</strong> werden automatisierte Zugriffe (Bots), das Mitschauen bei Testläufen und der Admin-Bereich.</li>
+    <li><strong>Rechtsgrundlage:</strong> unser berechtigtes Interesse an der Reichweitenmessung und Verbesserung unseres Angebots (Art. 6 Abs. 1 lit. f DSGVO). Dem kannst du jederzeit widersprechen (siehe „Deine Rechte“); schreib uns dafür an die oben genannte E-Mail-Adresse.</li>
+    <li><strong>Speicherdauer:</strong> Die Tages-Zusammenfassungen werden 25 Monate aufbewahrt und danach automatisch gelöscht.</li>
+  </ul>
 
   <h2>Fehler- und Ideenmeldungen</h2>
   <p>Damit wir Fehler beheben können, meldet das Spiel Programmfehler automatisch. Du kannst außerdem selbst Ideen oder Fehler melden (💡). Mitgeschickt werden: Spielversion, Mission, Gerätetyp und Browser, bei Programmfehlern technische Angaben zum Fehler, sowie – damit wir nachvollziehen können, wie es dazu kam – ein Ablauf deiner Spielaktionen der letzten etwa drei Minuten (z. B. welche Knöpfe du gedrückt und welche Befehle du gegeben hast, ohne getippte Texte) und ein Abbild des Spielstands der laufenden Mission. Bist du angemeldet, ordnen wir die Meldung deinem Spielernamen zu. Der Ablauf und das Abbild werden nur für die neuesten Meldungen aufbewahrt und danach gelöscht.</p>
@@ -57,6 +69,7 @@
     <li>Kontodaten und Spielstände: solange das Konto besteht; auf Wunsch löschen wir sie.</li>
     <li>Server-Protokolle (IP-Adresse, Zeitpunkt, aufgerufene Seite): 7 Tage.</li>
     <li>Fehler- und Ideenmeldungen: 12 Monate nach „erledigt“ bzw. „verworfen“.</li>
+    <li>Besucher-Statistik (Tages-Zusammenfassungen ohne Personenbezug): 25 Monate. Tagesschlüssel und Prüfwerte: nur bis Mitternacht im Arbeitsspeicher.</li>
     <li>Einwilligung zum Erhalt von Neuigkeiten: bis zum Widerruf.</li>
     <li>Sicherungskopien: Der Server sichert Konten und Spielstände nachts. Sicherungskopien werden nach 14 Tagen überschrieben; gelöschte Daten verschwinden damit spätestens nach 14 Tagen auch aus den Sicherungen.</li>
   </ul>
@@ -71,5 +84,6 @@
   <p class="dim">Es gelten außerdem unsere <a href="/web/agb.html">AGB</a>.</p>
 </main>
 <footer class="fuss"><a href="/">Startseite</a> · <a href="/web/impressum.html">Impressum</a> · <a href="/web/agb.html">AGB</a></footer>
+<script src="/web/zaehler.js" defer></script>
 </body>
 </html>

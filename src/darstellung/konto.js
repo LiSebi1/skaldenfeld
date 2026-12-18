@@ -195,12 +195,15 @@ export function kontoPflicht(host, search) {
 }
 const HAT_KONTO = "skaldenfeld-hat-konto";   // dieses Gerät hatte schon einmal ein Konto → Reiter „Anmelden“ zuerst
 
+// Herkunft aus dem Tab (web/zaehler.js, sessionStorage) für die Besucher-Statistik: der Server zählt sie nur, er speichert sie nicht im Konto
+const herkunftFuerStatistik = () => { try { const h = window.skaldenHerkunft?.() || {}; return h.quelle || h.kampagne ? { quelle: h.quelle || "", kampagne: h.kampagne || "" } : {}; } catch (_) { return {}; } };
 export async function registrieren(d) {
   const p = registrierungPruefen(d);
   if (p) return { ok: false, grund: p.text, feld: p.feld };
   try {
     const r = await fetch("/api/registrieren", { method: "POST", headers: KOPF, credentials: "same-origin",
-      body: JSON.stringify({ name: d.name, passwort: d.passwort, email: d.email, agb: true, datenschutz: true, neuigkeiten: d.neuigkeiten === true, website: d.website || "" }) });
+      body: JSON.stringify({ name: d.name, passwort: d.passwort, email: d.email, agb: true, datenschutz: true, neuigkeiten: d.neuigkeiten === true, website: d.website || "",
+        ...herkunftFuerStatistik() }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) return { ok: false, grund: j.fehler || "Die Registrierung hat nicht geklappt.", feld: j.feld || null };
     // Ein Spiel ohne Konto (localStorage) wandert hier ins neue Konto: der Abgleich lädt Lokales hoch, das der Server noch nicht hat
@@ -274,6 +277,7 @@ export function zeigeAnmeldung({ onFertig, pflicht = false, start } = {}) {
     agb: fr.agb.checked, datenschutz: fr.agb.checked, neuigkeiten: fr.neuigkeiten.checked }));
   zeige(erst);
   document.body.appendChild(box);
+  try { window.skaldenZaehler?.("reg_fenster"); } catch (_) { /* Statistik darf das Fenster nie stören */ }
   if (!matchMedia("(pointer:coarse)").matches) setTimeout(() => formen.find((f) => !f.hidden).name.focus(), 50);   // am Handy nicht: die Tastatur würde sofort das Fenster verdecken
   return box;
 }

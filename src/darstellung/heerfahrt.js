@@ -213,6 +213,7 @@ async function start() {
   A.armeeAnlegen(karte, zustand, E, themen);   // auch für alte Spielstände ohne Armee
   KI.kiAnlegen(karte, zustand, D, E, themen, def);   // Gegner-KI (Etappe 4), ebenfalls für alte Spielstände
   if (mission) MI.missionAnlegen(karte, zustand, K, mission.id, kamp);   // Ziele, Ruhm (Etappe 5)
+  if (mission && !zuschauLauf) try { window.skaldenZaehler?.("mission_start", { m: mission.id }); } catch (_) { /* Besucher-Statistik (web/zaehler.js): zählt nur die erste Mission im Trichter */ }
   // Sichtbare Bewohner: Darstellung; ihr Stand (wo wer steht, Arbeit, Last, Tiere, Bäume) wird mit dem Spielstand
   // gespeichert (zustand.anzeige) – nach dem Neuladen oder auf einem anderen Gerät machen alle dort weiter
   let bew = neueBewohner(karte, themen, karte.saat);
@@ -1381,6 +1382,7 @@ async function start() {
     if (ende.art !== "sieg") speichereKampagne(kamp);
     let neuFrei = [], neueFaehig = [], vor = kamp.clanRuhm, nach = kamp.clanRuhm;
     if (ende.art === "sieg") {
+      try { window.skaldenZaehler?.("mission_sieg", { m: mission.id }); } catch (_) { /* Besucher-Statistik */ }
       const fVor = new Set(MI.faehigkeitenFrei(K, kamp));
       MI.missionAbschliessen(K, kamp, mission.id, ende.ruhm);
       speichereKampagne(kamp);

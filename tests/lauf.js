@@ -49,5 +49,6 @@ await import("./mitschauen.test.js");
 await import("./weg-eigenes-land.test.js");
 await import("./bot-sterne.test.js");
 await import("./faehigkeit-grafik.test.js");
+await import("./statistik.test.js");
 
 bericht();

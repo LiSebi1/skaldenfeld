@@ -10,6 +10,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="../web/schrift/schrift.css">
 <link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="statistik.css">
 </head>
 <body>
 
@@ -55,9 +56,10 @@
     <div class="marke">Skaldenfeld<small>Verwaltung</small></div>
     <nav class="nav">
       <a href="#dashboard" class="an"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Dashboard</a>
+      <a href="#statistik"><span class="emo">📈</span>Statistik-Website</a>
       <a href="#spieler"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5c2.3 0 4 1.4 4.6 4"/></svg>Spieler</a>
       <a href="#rechnungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Rechnungen</a>
-      <a href="#meldungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>Features/Bugs<span class="zahl" id="nav-zahl">0</span></a>
+      <a href="#meldungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>Features/<wbr>Bugs<span class="zahl" id="nav-zahl">0</span></a>
       <a href="#testlaeufe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4.5"/><circle cx="12" cy="3.6" r="1.2"/><circle cx="9" cy="13" r="1.3"/><circle cx="15" cy="13" r="1.3"/><path d="M9.5 16.5h5"/></svg>Testläufe<span class="zahl" id="nav-laeufe" hidden>0</span></a>
     </nav>
     <div class="wer">Angemeldet als <b id="wer-name"></b><br><a href="#" data-a="abmelden">Abmelden</a></div>
@@ -93,6 +95,80 @@
           <dl class="werte" id="d-server"></dl>
         </div>
       </div>
+    </section>
+
+    <section id="ansicht-statistik" hidden>
+      <div class="kopf">
+        <h1>Statistik-Website</h1><span class="datum" id="st-datum"></span>
+        <span class="chip"><span class="punkt st-puls"></span><span id="st-live">gerade online: – auf der Website, – im Spiel</span></span>
+      </div>
+      <p class="st-hinweis st-warn" id="st-fehler" hidden>Die Statistik konnte nicht geladen werden. Es wird alle 30 Sekunden erneut versucht.</p>
+      <p class="st-hinweis" id="st-leer" hidden>Noch keine Daten für diesen Zeitraum. Sobald Besucher die Website oder das Spiel öffnen, erscheinen hier die Zahlen (Aktualisierung alle 30 Sekunden).</p>
+
+      <div class="werkzeug">
+        <div class="reiter" id="st-r-zeit" role="group" aria-label="Zeitraum">
+          <button data-v="1">Heute</button><button data-v="7" class="an">7 Tage</button><button data-v="30">30 Tage</button><button data-v="90">90 Tage</button>
+        </div>
+        <div class="reiter" id="st-r-bereich" role="group" aria-label="Bereich">
+          <button data-v="web">Website</button><button data-v="spiel">Spiel</button><button data-v="beides" class="an">beides</button>
+        </div>
+      </div>
+
+      <div class="st-kacheln" id="st-kacheln"></div>
+
+      <div class="st-raster">
+        <div class="kasten breit">
+          <h2>Verlauf <span class="dim" id="st-verlauf-sub"></span></h2>
+          <div class="st-legende"><span><i style="background:var(--frost)"></i>Besucher</span></div>
+          <div class="st-diagramm" id="st-d-besucher"></div>
+          <div class="st-legende" style="margin-top:12px"><span><i style="background:var(--gold)"></i>Registrierungen <span class="dim">(eigene Skala, deutlich kleiner)</span></span></div>
+          <div class="st-diagramm" id="st-d-reg"></div>
+        </div>
+
+        <div class="kasten breit">
+          <h2>Trichter <span class="dim">vom Besuch bis zur ersten gewonnenen Mission</span></h2>
+          <div class="st-hbalken st-trichter" id="st-trichter"></div>
+          <p class="st-hinweis-klein">Jeder Schritt zählt einen Besucher je Tag einmal. Wer direkt ins Spiel kommt, taucht erst ab „Registrierungsfenster gesehen“ auf, daher können spätere Schritte größer sein als frühere.</p>
+        </div>
+
+        <div class="kasten tabelle-kasten">
+          <h2>Herkunft <span class="dim">Referrer und Kampagnen-Parameter</span></h2>
+          <table class="st-tabelle"><thead><tr><th>Quelle</th><th class="r">Besucher</th><th class="r">Registr.</th><th class="r">Quote</th></tr></thead><tbody id="st-t-herkunft"></tbody></table>
+        </div>
+
+        <div class="kasten tabelle-kasten">
+          <h2>Kampagnen <span class="dim">Links mit ?utm_source / ?utm_campaign</span></h2>
+          <table class="st-tabelle"><thead><tr><th>Kampagne</th><th>Quelle</th><th class="r">Besucher</th><th class="r">Registr.</th></tr></thead><tbody id="st-t-kampagne"></tbody></table>
+        </div>
+
+        <div class="kasten breit">
+          <h2>Kampagnen-Link bauen</h2>
+          <div class="st-bauer">
+            <label>Quelle<input id="st-b-quelle" value="tiktok" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="z. B. tiktok"></label>
+            <label>Kampagne<input id="st-b-kamp" value="alpha-start" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="z. B. alpha-start"></label>
+          </div>
+          <div class="st-linkzeile"><div class="st-linkfeld" id="st-b-link"></div><button class="knopf haupt" id="st-b-kopie">Kopieren</button></div>
+          <p class="st-hinweis-klein">Der Link führt auf die Startseite. Kleinbuchstaben, ohne Leerzeichen.</p>
+        </div>
+
+        <div class="kasten">
+          <h2>Geräte</h2>
+          <div class="st-hbalken" id="st-geraete"></div>
+        </div>
+
+        <div class="kasten">
+          <h2>Länder</h2>
+          <div class="st-hbalken" id="st-laender"></div>
+          <p class="st-hinweis-klein">Ermittelt aus der Sprach-/Regions-Einstellung des Browsers, ohne IP-Ortung. Das ist eine Schätzung: ein Österreicher mit englischem Browser zählt unter „andere“.</p>
+        </div>
+
+        <div class="kasten breit">
+          <h2>Seiten <span class="dim">Aufrufe im Zeitraum</span></h2>
+          <div class="st-hbalken" id="st-seiten"></div>
+        </div>
+      </div>
+
+      <div class="st-fuss">Ohne Cookies. IP-Adressen werden nicht gespeichert; Besucher werden mit einer täglich wechselnden, nicht umkehrbaren Kennung gezählt. Keine Daten an Dritte.</div>
     </section>
 
     <section id="ansicht-spieler" hidden>
@@ -203,7 +279,9 @@
 </div>
 <div class="hinweis" id="hinweis" role="status"></div>
 <div class="tipp" id="tipp"></div>
+<div class="st-tipp" id="st-tipp"></div>
 <script src="qrcode.js"></script>
+<script src="statistik.js"></script>
 <script src="admin.js"></script>
 </body>
 </html>

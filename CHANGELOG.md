@@ -4,6 +4,37 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.131 — 18.12.2026
+Eigene Besucher-Statistik „📈 Statistik-Website“ im Admin – ohne Cookies, ohne Banner, keine Daten an Dritte (statt Google Analytics).
+
+### Hinzugefügt
+- **Zähl-Skript** `web/zaehler.js` auf Landingpage, AGB, Datenschutz, Impressum und im Spiel.
+  - Ereignisse: Seite, „Jetzt spielen“, Registrierungsfenster, Start und Sieg der ersten Mission, „online“ alle 45 s.
+  - Herkunft aus UTM, Referrer oder In-App-Browser (Instagram, TikTok, Facebook, WhatsApp). Beim Wechsel ins Spiel wird sie über `?von=` mitgegeben.
+  - Nicht gezählt werden Bots, automatisierte Browser, Zuschauer und Admin-Seiten.
+- **Server** `server/statistik.js`, `POST /api/zaehler`:
+  - Besucher-Kennung `sha256(Tagessalz|IP|UA)` nur im Arbeitsspeicher, Salz wechselt um Mitternacht (Wien).
+  - Gespeichert werden nur Tageszusammenfassungen, 25 Monate lang.
+  - CORS nur für skaldenfeld.com; Körper ≤ 2 KB; höchstens 120 Ereignisse/min je IP.
+  - Registrierung zählt mit Quelle/Kampagne; die Quelle wird nicht im Konto gespeichert.
+- **Admin „📈 Statistik-Website“:**
+  - Kacheln mit Vorzeitraum, Verlauf, Trichter, Herkunft, Kampagnen, Kampagnen-Link-Bauer, Geräte, Länder (aus der Browsersprache), Seiten, „gerade online“.
+  - Zeitraum Heute/7/30/90, Bereich Website/Spiel/beides. Aktualisierung alle 30 s.
+- **Datenschutz:** Abschnitt „Besucher-Statistik (Reichweitenmessung)“ (rechtlich zu prüfen: kurzlebiger sessionStorage-Eintrag für die Herkunft).
+
+### Bugs
+- Admin-Handy-Reiter: „Features/Bugs“ brach unschön um.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Neu 33 Statistik-Tests (echter HTTP-Weg, eingespeiste Uhr): Tageszählung, Mitternacht, keine IP/UA in den Dateien, Quellen, Trichter, Bots, 413/429, CORS, Admin-Route, Aufräumen, Zähl-Skript.
+  - Gegenproben: IP mitspeichern, keine Deduplizierung, CORS offen, Salz fest → jeweils rot.
+- Browser (Wegwerf-Instanz): Landingpage mit UTM → Jetzt spielen → Registrierung → Mission; Admin-Statistik auf PC, iPhone, iPad in allen Zeiträumen – 88/88 Prüfungen, keine Fehler.
+- **Nicht gesehen:** ein echter Sieg in M1 im Browser (nur per Test).
+
+### Danke
+- Sebastian (Statistik statt Google Analytics)
+
 ## 0.7.130 — 18.12.2026
 Handelsposten kompakt: eine Zeile je Ware.
 

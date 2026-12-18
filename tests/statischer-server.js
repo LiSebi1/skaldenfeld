@@ -6,6 +6,7 @@ import { kontoAblage, apiHandler } from "../server/konto.js";
 import { adminAblage, adminHandler, meldeHandler, nutzungMerken, meldungenAufraeumenPlanen } from "../server/admin.js";
 import { externHandler } from "../server/extern.js";
 import { laufVerwaltung, laufHandler } from "../server/lauf.js";
+import { statistikAblage, zaehlerHandler, statistikAufraeumenPlanen } from "../server/statistik.js";
 import { readFile, stat, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join, extname, normalize } from "node:path";
@@ -46,13 +47,18 @@ const DATEN = process.env.SKALDENFELD_DATEN || join(wurzel, "kontodaten");
 const SICHER = process.env.SKALDENFELD_COOKIE_SECURE === "1";
 const kontoAbl = kontoAblage(DATEN), adminAbl = adminAblage(DATEN);
 const stumm = (f) => (...a) => { try { f(...a); } catch { /* Statistik darf das Spiel nie stören */ } };
+const statistik = statistikAblage(DATEN);   // eigene Besucher-Statistik (server/statistik.js): nur Tageszahlen, keine IP/Browser-Kennung auf der Platte
+statistikAufraeumenPlanen(statistik);   // Tagesdateien nach 25 Monaten löschen: beim Start und täglich
+for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { try { statistik.flush(); } catch { /* ignorieren */ } process.exit(0); });
+const zaehler = zaehlerHandler(statistik);
 const api = apiHandler(kontoAbl, { sicher: SICHER,
+  beiRegistriert: stumm((e) => statistik.registriert(e)),
   beiAktiv: stumm((name, art) => nutzungMerken(adminAbl, name, art)),
   beiSpeichern: stumm((name) => nutzungMerken(adminAbl, name, undefined)) });
 // Admin-Bereich /admin/ (server/admin.js): auf dem Server nur mit Caddy-Kopf (SKALDENFELD_ADMIN_SCHLUESSEL), am PC nur von localhost
 const laeufe = laufVerwaltung();   // Mitschauen: Läufe nur im Arbeitsspeicher (server/lauf.js)
 const laufApi = laufHandler(kontoAbl, laeufe, { sicher: SICHER });
-const admin = adminHandler(kontoAbl, adminAbl, { wurzel, laeufe, sicher: SICHER, schluessel: process.env.SKALDENFELD_ADMIN_SCHLUESSEL || "",
+const admin = adminHandler(kontoAbl, adminAbl, { wurzel, laeufe, statistik, sicher: SICHER, schluessel: process.env.SKALDENFELD_ADMIN_SCHLUESSEL || "",
   statusOrdner: process.env.SKALDENFELD_STATUS || null });
 const melde = meldeHandler(kontoAbl, adminAbl);
 meldungenAufraeumenPlanen(adminAbl);   // Meldungen 12 Monate nach „erledigt/verworfen“ löschen: beim Start und täglich
@@ -74,6 +80,7 @@ createServer(async (req, res) => {
     if (await admin(req, res)) return;
     if (await melde(req, res)) return;
     if (await extern(req, res)) return;
+    if (await zaehler(req, res)) return;
     if (await laufApi(req, res)) return;
     if (await api(req, res)) return;
     let pfad = decodeURIComponent(req.url.split("?")[0]).replace(/\\/g, "/");
