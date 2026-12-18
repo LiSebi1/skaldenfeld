@@ -159,7 +159,7 @@
   .story-grid .more{color:var(--muted); margin-top:16px}
   .story-fig{position:relative; margin:0}
   .story-fig picture{display:block}
-  .story-fig img{border-radius:var(--radius); border:1px solid var(--line); aspect-ratio:16/10; object-fit:cover; width:100%}
+  .story-fig img{border-radius:var(--radius); border:1px solid var(--line); aspect-ratio:16/10; object-fit:cover; width:100%; height:auto; display:block}
   .story-fig figcaption{position:absolute; left:16px; bottom:16px; right:16px; background:rgba(5,10,18,.74); backdrop-filter:blur(8px); border:1px solid rgba(143,211,244,.22); border-radius:12px; padding:12px 16px; font-family:var(--titel); font-weight:700; color:var(--frost2); font-size:1.2rem; line-height:1.25}
 
   /* ---------- Akte ---------- */
@@ -232,7 +232,7 @@
   .galerie img{width:100%; height:100%; object-fit:cover}
   .galerie figcaption{padding:10px 4px 0; font-size:.92rem; color:var(--muted); line-height:1.4}
   .galerie figcaption b{display:block; color:var(--ink); font-size:1rem}
-  .galerie .bewegt button::after{content:"▶ bewegt"; position:absolute; right:8px; top:8px; font-size:.72rem; font-weight:800; letter-spacing:.06em; padding:3px 9px; border-radius:999px; background:rgba(5,10,18,.75); color:var(--frost2); border:1px solid rgba(143,211,244,.3)}
+  .galerie .bewegt button::after{content:"▶ abspielen"; position:absolute; right:8px; top:8px; font-size:.72rem; font-weight:800; letter-spacing:.06em; padding:3px 9px; border-radius:999px; background:rgba(5,10,18,.75); color:var(--frost2); border:1px solid rgba(143,211,244,.3)}
   dialog.gross{border:1px solid var(--line); border-radius:14px; background:var(--panel); color:var(--ink); padding:0; max-width:min(1100px,96vw); width:100%}
   dialog.gross::backdrop{background:rgba(2,5,10,.88)}
   dialog.gross img{width:100%; height:auto; max-height:80vh; object-fit:contain; background:#000}
@@ -422,10 +422,8 @@
       <div class="reveal">
         <div class="rahmen-szene live-bild">
           <picture>
-            <source media="(prefers-reduced-motion:reduce) and (max-width:700px)" srcset="/web/bilder/szene-start-klein-poster.webp">
-            <source media="(prefers-reduced-motion:reduce)" srcset="/web/bilder/szene-start-poster.webp">
-            <source media="(max-width:700px)" srcset="/web/bilder/szene-start-klein.webp">
-            <img src="/web/bilder/szene-start.webp" width="1920" height="1080" alt="Echte Spielszene: Siedler arbeiten im grünen Espenhain-Tal, rechts liegt Schnee mit Frostwesen" loading="lazy">
+            <source media="(max-width:700px)" srcset="/web/bilder/szene-start-klein-poster.webp">
+            <img src="/web/bilder/szene-start-poster.webp" width="1920" height="1080" alt="Echte Spielszene: Siedler arbeiten im grünen Espenhain-Tal, rechts liegt Schnee mit Frostwesen" loading="lazy">
           </picture>
           <span class="live-tag"><i aria-hidden="true"></i>Echtes Spiel</span>
         </div>
@@ -449,10 +447,8 @@
       </div>
       <figure class="story-fig reveal" style="--d:.12s">
         <picture>
-          <source media="(prefers-reduced-motion:reduce) and (max-width:700px)" srcset="/web/bilder/szene-frost-film-klein-poster.webp">
-          <source media="(prefers-reduced-motion:reduce)" srcset="/web/bilder/szene-frost-film-poster.webp">
-          <source media="(max-width:700px), (max-resolution:1.4dppx)" srcset="/web/bilder/szene-frost-film-klein.webp">
-          <img src="/web/bilder/szene-frost-film.webp" width="1600" height="706" alt="Filmszene aus dem Spiel: Frostzacken ragen aus der Dunkelheit, in den Bergen leuchten Augenpaare" loading="lazy">
+          <source media="(max-width:700px)" srcset="/web/bilder/szene-frost-klein-poster.webp">
+          <img src="/web/bilder/szene-frost-poster.webp" width="1600" height="900" alt="Echte Spielszene: Dorf am Rand des Schnees, Frostkriecher und ein Wicht ziehen heran" loading="lazy">
         </picture>
         <figcaption>„Die Urglut muss wieder brennen.“</figcaption>
       </figure>
@@ -523,10 +519,8 @@
 
       <div class="forge reveal">
         <picture>
-          <source media="(prefers-reduced-motion:reduce) and (max-width:700px)" srcset="/web/bilder/szene-werkstatt-klein-poster.webp">
-          <source media="(prefers-reduced-motion:reduce)" srcset="/web/bilder/szene-werkstatt-poster.webp">
-          <source media="(max-width:700px), (max-resolution:1.4dppx)" srcset="/web/bilder/szene-werkstatt-klein.webp">
-          <img src="/web/bilder/szene-werkstatt.webp" width="1600" height="900" alt="Echte Spielszene: Schmiede, Schmelzofen mit Rauch und Glut und ein Kohlenmeiler am Hafenmarkt, daneben Schiffe am Anleger" loading="lazy">
+          <source media="(max-width:700px)" srcset="/web/bilder/szene-werkstatt-klein-poster.webp">
+          <img src="/web/bilder/szene-werkstatt-poster.webp" width="1600" height="900" alt="Echte Spielszene: Schmiede, Schmelzofen mit Rauch und Glut und ein Kohlenmeiler am Hafenmarkt, daneben Schiffe am Anleger" loading="lazy">
         </picture>
         <div class="forge-body">
           <h3>Vom Erz zur Klinge</h3>
@@ -564,12 +558,12 @@
       <div class="section-head reveal">
         <span class="eyebrow">Bilder aus dem Spiel</span>
         <h2>Echte Aufnahmen</h2>
-        <p>Alles aus der laufenden Testversion. Am Handy wischst du durch die Bilder, antippen vergrößert.</p>
+        <p>Alles aus der laufenden Testversion. Am Handy wischst du durch die Bilder, antippen vergrößert. Szenen mit ▶ bewegen sich in der Großansicht.</p>
       </div>
       <div class="galerie reveal" id="galerie">
-        <figure class="bewegt"><button type="button" data-gross="/web/bilder/szene-frost.webp" data-gross-klein="/web/bilder/szene-frost-klein.webp" data-text="Frost-Überfall: Frostkriecher rücken auf dein Dorf vor"><picture><source media="(prefers-reduced-motion:reduce)" srcset="/web/bilder/szene-frost-poster.webp"><img src="/web/bilder/szene-frost-klein.webp" width="900" height="506" alt="Bewegte Spielszene: Dorf am Rand des Schnees, Frostkriecher und ein Wicht ziehen heran" loading="lazy"></picture></button><figcaption><b>Der Frost rückt vor</b>Wenn das Eis wächst, wird es eng.</figcaption></figure>
-        <figure class="bewegt"><button type="button" data-gross="/web/bilder/szene-hafen.webp" data-gross-klein="/web/bilder/szene-hafen-klein.webp" data-text="Am Hafen: Schiffe, Markt und Schmelzhütte"><picture><source media="(prefers-reduced-motion:reduce)" srcset="/web/bilder/szene-hafen-poster.webp"><img src="/web/bilder/szene-hafen-klein.webp" width="900" height="506" alt="Bewegte Spielszene: Hafen mit Langschiffen, Marktständen und Bauarbeitern, im Hintergrund Rabenkrieger" loading="lazy"></picture></button><figcaption><b>Hafen und Handel</b>Schiffe laufen ein, am Ufer wird gebaut.</figcaption></figure>
-        <figure class="bewegt"><button type="button" data-gross="/web/bilder/szene-film.webp" data-gross-klein="/web/bilder/szene-film-klein.webp" data-text="Filmszene: das Herdfeuer der Ahnen"><picture><source media="(prefers-reduced-motion:reduce)" srcset="/web/bilder/szene-film-poster.webp"><img src="/web/bilder/szene-film-klein.webp" width="900" height="506" alt="Bewegte Filmszene: ein einzelnes Feuer in der Dunkelheit, Funken steigen auf, darunter der Erzählertext" loading="lazy"></picture></button><figcaption><b>Wie eine alte Saga</b>Jede Mission beginnt mit Erzähler und Film.</figcaption></figure>
+        <figure class="bewegt"><button type="button" data-gross="/web/bilder/szene-frost.webp" data-gross-klein="/web/bilder/szene-frost-klein.webp" data-text="Frost-Überfall: Frostkriecher rücken auf dein Dorf vor"><img src="/web/bilder/szene-frost-klein-poster.webp" width="900" height="506" alt="Bewegte Spielszene: Dorf am Rand des Schnees, Frostkriecher und ein Wicht ziehen heran" loading="lazy"></button><figcaption><b>Der Frost rückt vor</b>Wenn das Eis wächst, wird es eng.</figcaption></figure>
+        <figure class="bewegt"><button type="button" data-gross="/web/bilder/szene-hafen.webp" data-gross-klein="/web/bilder/szene-hafen-klein.webp" data-text="Am Hafen: Schiffe, Markt und Schmelzhütte"><img src="/web/bilder/szene-hafen-klein-poster.webp" width="900" height="506" alt="Bewegte Spielszene: Hafen mit Langschiffen, Marktständen und Bauarbeitern, im Hintergrund Rabenkrieger" loading="lazy"></button><figcaption><b>Hafen und Handel</b>Schiffe laufen ein, am Ufer wird gebaut.</figcaption></figure>
+        <figure class="bewegt"><button type="button" data-gross="/web/bilder/szene-film.webp" data-gross-klein="/web/bilder/szene-film-klein.webp" data-text="Filmszene: das Herdfeuer der Ahnen"><img src="/web/bilder/szene-film-klein-poster.webp" width="900" height="506" alt="Bewegte Filmszene: ein einzelnes Feuer in der Dunkelheit, Funken steigen auf, darunter der Erzählertext" loading="lazy"></button><figcaption><b>Wie eine alte Saga</b>Jede Mission beginnt mit Erzähler und Film.</figcaption></figure>
         <figure><button type="button" data-gross="/web/bilder/siedlung.webp" data-text="Siedlung im Espenhain-Tal"><img src="/web/bilder/siedlung.webp" width="1200" height="750" alt="Siedlung mit Häusern, Schmiede und Wachturm im grünen Espenhain-Tal, rechts beginnt der Schnee" loading="lazy"></button><figcaption><b>Die Siedlung wächst</b>Häuser, Schmiede und Kriegerhalle im Espenhain-Tal.</figcaption></figure>
         <figure><button type="button" data-gross="/web/bilder/ueberfall.webp" data-text="Ein Rabenlager am Rand deines Landes"><img src="/web/bilder/ueberfall.webp" width="1200" height="750" alt="Dorf am Hang, daneben ein brennendes Lager des Rabenclans mit Feuer und Fahnen" loading="lazy"></button><figcaption><b>Der Rabenclan rückt vor</b>Feuer und Fahnen am Rand deines Landes.</figcaption></figure>
         <figure><button type="button" data-gross="/web/bilder/hafen.webp" data-text="Der Hafenmarkt am Nebelfjord"><img src="/web/bilder/hafen.webp" width="1200" height="750" alt="Hafenmarkt am Nebelfjord mit Langschiffen, Marktständen und Anleger" loading="lazy"></button><figcaption><b>Hafenmarkt</b>Handel und Söldner am Nebelfjord.</figcaption></figure>
@@ -678,10 +672,8 @@
   <!-- Schluss -->
   <section class="finale">
     <picture>
-      <source media="(prefers-reduced-motion:reduce) and (max-width:700px)" srcset="/web/bilder/szene-fjord-klein-poster.webp">
-      <source media="(prefers-reduced-motion:reduce)" srcset="/web/bilder/szene-fjord-poster.webp">
-      <source media="(max-width:700px)" srcset="/web/bilder/szene-fjord-klein.webp">
-      <img src="/web/bilder/szene-fjord.webp" width="1920" height="848" alt="" loading="lazy">
+      <source media="(max-width:700px)" srcset="/web/bilder/szene-fjord-klein-poster.webp">
+      <img src="/web/bilder/szene-fjord-poster.webp" width="1920" height="848" alt="" loading="lazy">
     </picture>
     <div class="wrap reveal">
       <h2>Die Glut glimmt noch.</h2>
