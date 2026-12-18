@@ -56,6 +56,7 @@ Group=skaldenfeld
 WorkingDirectory=/opt/skaldenfeld
 Environment=SKALDENFELD_PORT=8137
 Environment=SKALDENFELD_DATEN=/var/lib/skaldenfeld/kontodaten
+Environment=SKALDENFELD_COOKIE_SECURE=1
 ExecStart=/usr/bin/node tests/statischer-server.js
 Restart=always
 RestartSec=3
@@ -137,10 +138,9 @@ spiel.skaldenfeld.com {
 	reverse_proxy 127.0.0.1:8137
 }
 
-# Übergang: direkt über die IP (nur HTTP) – das Spiel, bis die DNS-Einträge stehen
+# Direkt über die IP: weiter zum Spiel mit HTTPS (das Anmelde-Cookie gilt nur über HTTPS)
 http://$IP {
-	encode gzip
-	reverse_proxy 127.0.0.1:8137
+	redir https://spiel.skaldenfeld.com{uri}
 }
 
 # nur zum Prüfen auf dem Server selbst (von außen nicht erreichbar)

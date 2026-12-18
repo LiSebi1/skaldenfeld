@@ -142,7 +142,10 @@ function koerper(req) {
   });
 }
 const COOKIE = "skaldenfeld_sitzung";
-const cookieSetzen = (token) => COOKIE + "=" + token + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" + SITZUNG_TAGE * 86400;
+// Anmelde-Cookie: immer HttpOnly + SameSite=Strict; „Secure“ (nur über HTTPS) auf dem Server – am PC (http://localhost) ohne
+export function sitzungsCookie(token, { sicher = false, loeschen = false } = {}) {
+  return COOKIE + "=" + (loeschen ? "" : token) + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" + (loeschen ? 0 : SITZUNG_TAGE * 86400) + (sicher ? "; Secure" : "");
+}
 
 // Fehlversuche: je Adresse 6 in 15 min, insgesamt 40 in 15 min → kurz gesperrt
 export function bremse(jetzt = () => Date.now()) {
@@ -172,11 +175,11 @@ export function apiHandler(ablage, opts = {}) {
         if (!passwortPruefen(ablage, b.name, b.passwort)) { br.fehlversuch(ip); return sende(res, 401, { fehler: "Name oder Passwort falsch." }), true; }
         br.erfolg(ip);
         const name = nameNormal(b.name);
-        return sende(res, 200, { name }, { "Set-Cookie": cookieSetzen(sitzungStarten(ablage, name)) }), true;
+        return sende(res, 200, { name }, { "Set-Cookie": sitzungsCookie(sitzungStarten(ablage, name), { sicher: opts.sicher }) }), true;
       }
       if (url === "/api/abmelden" && req.method === "POST") {
         sitzungBeenden(ablage, token);
-        return sende(res, 200, { ok: true }, { "Set-Cookie": COOKIE + "=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0" }), true;
+        return sende(res, 200, { ok: true }, { "Set-Cookie": sitzungsCookie("", { sicher: opts.sicher, loeschen: true }) }), true;
       }
       const name = sitzungPruefen(ablage, token);
       if (url === "/api/ich" && req.method === "GET") return sende(res, name ? 200 : 401, name ? { name } : { fehler: "Nicht angemeldet" }), true;

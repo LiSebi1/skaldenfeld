@@ -38,7 +38,8 @@ async function versioniere(text) {
 
 const wurzel = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.SKALDENFELD_PORT) || 8137;
-const api = apiHandler(kontoAblage(process.env.SKALDENFELD_DATEN || join(wurzel, "kontodaten")));
+// SKALDENFELD_COOKIE_SECURE=1 auf dem Server (HTTPS): Anmelde-Cookie nur über HTTPS
+const api = apiHandler(kontoAblage(process.env.SKALDENFELD_DATEN || join(wurzel, "kontodaten")), { sicher: process.env.SKALDENFELD_COOKIE_SECURE === "1" });
 // Nie ausliefern: Kontodaten, Git, Archive, Server-Code, Sicherungs-Skripte, Referenz – alles, was mit . oder _ beginnt
 const GESPERRT = /^\/(kontodaten|server|backup|referenz|logs|node_modules|werkzeuge)(\/|$)|\/[._][^/]*|\.(bat|zip|ps1|md|log)$/i;
 const typen = {

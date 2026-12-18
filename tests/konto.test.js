@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, gleich, wahr } from "./pruef.js";
-import { kontoAblage, kontoAnlegen, passwortPruefen, sitzungStarten, sitzungPruefen, sitzungBeenden, standSetzen as setzen, aktivSetzen, bremse, SCHLUESSEL_MUSTER } from "../server/konto.js";
+import { kontoAblage, kontoAnlegen, passwortPruefen, sitzungStarten, sitzungPruefen, sitzungBeenden, standSetzen as setzen, aktivSetzen, bremse, SCHLUESSEL_MUSTER, sitzungsCookie } from "../server/konto.js";
 const G = "geraet-ipad-01";
 const standSetzen = (a, n, k, w, z, g = G) => setzen(a, n, k, w, z, g);
 
@@ -70,3 +70,14 @@ test("Ein aktives Gerät: nach dem Öffnen auf dem Handy darf das alte Gerät ni
 });
 
 process.on("exit", () => { try { rmSync(ordner, { recursive: true, force: true }); } catch (_) { /* egal */ } });
+
+// Seit dem Server mit HTTPS (18.12.2026): auf dem Server bekommt das Anmelde-Cookie „Secure“ (nur über HTTPS gesendet);
+// am PC (http://localhost) bleibt es ohne, sonst ginge die Anmeldung dort nicht.
+test("Anmelde-Cookie: HttpOnly + SameSite=Strict immer; „Secure“ nur, wenn eingeschaltet (Server mit HTTPS)", () => {
+  const ohne = sitzungsCookie("abc"), mit = sitzungsCookie("abc", { sicher: true });
+  for (const c of [ohne, mit]) wahr(/^skaldenfeld_sitzung=abc; Path=\/; HttpOnly; SameSite=Strict; Max-Age=\d+/.test(c), c);
+  wahr(!/Secure/.test(ohne), "ohne: kein Secure");
+  wahr(/; Secure$/.test(mit), "mit: Secure");
+  const weg = sitzungsCookie("", { sicher: true, loeschen: true });
+  wahr(/Max-Age=0/.test(weg) && /; Secure$/.test(weg), "Abmelden löscht das Cookie (auch mit Secure)");
+});
