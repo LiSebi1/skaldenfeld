@@ -141,9 +141,9 @@ code { font-size: 13px; color: var(--gold); }
 .missionen span.ja b { color: var(--gold); }
 
 /* Dialog */
-.dialog { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 30; display: grid; place-items: center; padding: 16px; }
+.dialog { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; }
 .dialog[hidden] { display: none; }
-.dialog form { width: 400px; max-width: 100%; }
+.dialog form { width: min(400px, 100%); justify-self: center; max-height: calc(100dvh - 32px); overflow-y: auto; }
 .dialog label { display: block; font-size: 13px; font-weight: 700; color: var(--dim); margin-bottom: 12px; }
 .dialog input { display: block; width: 100%; font: inherit; color: var(--text); background: var(--grund); border: 1px solid var(--linie); border-radius: 8px; padding: 8px 10px; margin-top: 4px; }
 .dialog .zeile { display: flex; gap: 6px; align-items: end; }

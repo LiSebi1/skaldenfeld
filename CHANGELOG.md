@@ -4,6 +4,28 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.112 — 18.12.2026
+Die Einladung „Skaldenfeld als App“ zeigt am iPad in Brave die richtige Stelle, und Dialoge im Admin-Bereich passen aufs iPhone.
+
+### Hinzugefügt
+Keine.
+
+### Bugs
+- **App-Einladung am iPad in Brave falsch:**
+  - Brave gibt sich auf iPhone/iPad als Safari aus. Deshalb stand dort „oben rechts auf Teilen“ samt Pfeil, in Brave liegt Teilen aber oben links. Jetzt wird Brave erkannt, wenn es sich zu erkennen gibt, und die Anleitung nennt die Stelle je Browser (Safari am iPad oben rechts, Brave am iPad oben links, am iPhone meist unten).
+  - Der Pfeil erscheint nur noch am iPhone in Safari.
+- **„Teilen-Menü öffnen“ führte nicht zu „Zum Home-Bildschirm“:** Der Knopf öffnete das Teilen-Fenster der Seite, und dort bietet Apple „Zum Home-Bildschirm“ gar nicht an, nur über den Teilen-Knopf des Browsers. Auf iPhone/iPad fällt der Knopf deshalb weg.
+- **Admin: Dialoge am iPhone rechts abgeschnitten:** Dialoge mit breiterem Inhalt ragten über den Bildschirmrand. Jetzt passen sie sich der Breite an und scrollen bei Bedarf.
+
+### Getestet
+- Alle 427 Tests grün (`node tests/lauf.js`), davon 1 neu: Stelle des Teilen-Knopfs je Browser (Safari, Brave, Chrome, iPhone).
+- Im Browser (iPad nachgestellt): als Safari „oben rechts (Safari)“, als Brave (`navigator.brave`) „oben links“. Beide ohne „Teilen-Menü öffnen“ und ohne Pfeil, keine Fehler.
+- Admin am iPhone: alle Dialoge innerhalb des Bildschirms. Admin-Oberflächentest 218 Prüfungen, 0 Fehler.
+- Ob echtes Brave am iPad `navigator.brave` mitbringt, ist nicht geprüft. Falls nicht, steht dort trotzdem die Übersicht mit „Brave am iPad: oben links“.
+
+### Danke
+- Danke an Sebastian für den Hinweis vom iPad mit Brave.
+
 ## 0.7.111 — 18.12.2026
 Die Vorratsleiste zeigt jetzt die ganze Stahl-Kette und knappe Zutaten, der Admin-Bereich meldet neue Bugs und Ideen nach wenigen Sekunden. Dazu 💡 auf der Kampagnenkarte, ein sichtbarer Vollbild-Knopf und das M8-Intro neu eingesprochen.
 
