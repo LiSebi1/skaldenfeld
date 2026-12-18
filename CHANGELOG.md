@@ -4,6 +4,43 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.104 — 18.12.2026
+Das Spiel läuft jetzt mit HTTPS unter spiel.skaldenfeld.com und lädt nichts mehr von Google.
+
+### Hinzugefügt
+- **Eigener Server mit HTTPS:**
+  - **spiel.skaldenfeld.com**: das Spiel.
+  - **skaldenfeld.com**: vorerst die Seite „Website in Arbeit“ mit Impressum und Datenschutz.
+  - **www**: leitet auf skaldenfeld.com um, die nackte IP leitet auf das Spiel um.
+  - Die Zertifikate kommen von Let's Encrypt und werden automatisch verlängert.
+  - Jede neue Version landet bis zum offiziellen Start automatisch innerhalb von 2 Minuten auf dem Server.
+- **Anmelde-Cookie nur über HTTPS** (`Secure`) auf dem Server. Am PC (localhost) bleibt es wie bisher.
+- **Tägliche Sicherung** von Konten und Spielständen:
+  - auf dem Server um 01:30, 14 Tage aufbewahrt,
+  - der PC holt sie jede Nacht ab, ebenfalls 14 Tage,
+  - Notfall-Umzug auf einen neuen Server mit `server/NEUER-SERVER.md`, `einrichten.sh` und `wiederherstellen.sh`.
+
+### Bugs
+- **Schriften von Google:** Das Spiel lud „Grenze Gotisch“ und „Nunito“ von fonts.googleapis.com. Dabei ging deine IP-Adresse an Google, was nicht zur Datenschutzerklärung passte. Jetzt kommen die Schriften vom eigenen Server.
+
+### Getestet
+- Alle 393 Tests grün (`node tests/lauf.js`), davon 1 neu:
+  - Anmelde-Cookie immer mit HttpOnly und SameSite=Strict, „Secure“ nur auf dem Server.
+  - Gegenprobe: Ohne die Änderung fehlt die Funktion, der Test schlägt an.
+- Server:
+  - Das Secure-Cookie wurde mit einer Wegwerf-Instanz und einem Wegwerf-Konto geprüft.
+  - Alle Weiterleitungen sind von außen geprüft, ebenso dass auf skaldenfeld.com keine Spieldateien erreichbar sind.
+  - Der Service Worker läuft über HTTPS, das Spiel ist also als App installierbar.
+- Sicherung:
+  - Die Probe-Wiederherstellung hat identische Prüfsummen.
+  - Das Abholen auf den PC ist getestet, auch der Fall „Server nicht erreichbar“.
+  - `einrichten.sh` ist auf dem laufenden Server zweimal komplett durchgelaufen.
+- Browser (Playwright), Desktop und iPhone: Schriften geladen, keine Anfrage an fremde Server, keine Seitenfehler.
+- Nicht geprüft: echtes Safari; `einrichten.sh` auf einem wirklich frischen Server.
+
+### Danke
+- Danke an Sebastian für die Idee.
+
 ## 0.7.103 — 17.12.2026
 Die Eiszacke im Frost-Lager passt jetzt in die Schneelandschaft.
 

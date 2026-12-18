@@ -23,9 +23,8 @@
   // Doppelklick/Doppeltipp außerhalb der Karte darf nie die Seite zoomen
   document.addEventListener("dblclick", function (e) { if (!(e.target && e.target.id === "karte")) e.preventDefault(); }, { passive: false });
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@700;800&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<!-- Schriften lokal (keine Verbindung zu Google, Datenschutz): Grenze Gotisch + Nunito, SIL OFL 1.1 -->
+<link href="web/schrift/schrift.css" rel="stylesheet">
 <style>
   :root{
     --wood-dark:#161311;--wood:#221b17;--wood-light:#31261f;--panel-edge:#0b0908;
