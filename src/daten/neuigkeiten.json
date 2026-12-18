@@ -2,6 +2,14 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen.",
   "versionen": [
     {
+      "version": "0.7.114",
+      "datum": "2026-12-18",
+      "titel": "Versionsnummer im Blick",
+      "verbessert": [
+        "Auf der Weltkarte steht die aktuelle Versionsnummer jetzt klein unten rechts – ein Tipp darauf zeigt die Neuigkeiten."
+      ]
+    },
+    {
       "version": "0.7.113",
       "datum": "2026-12-18",
       "titel": "Neuigkeiten im Spiel",

@@ -4,6 +4,23 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.114 — 18.12.2026
+Die aktuelle Versionsnummer steht auf der Weltkarte klein unten rechts.
+
+### Hinzugefügt
+- **Versionsnummer unten rechts** auf der Kampagnen-/Weltkarte, dezent („v0.7.114“). Ein Tipp darauf öffnet die Neuigkeiten.
+  - Sie liegt hinter dem Missionsfenster, weil dort unten die Version ohnehin steht. So verdeckt sie am Handy nicht „Mission starten“.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle 429 Tests grün (`node tests/lauf.js`).
+- Im Browser (Desktop, iPad, iPhone): In der Weltansicht ist die Nummer sichtbar und öffnet die Neuigkeiten. Bei offenem Missionsfenster liegt sie dahinter, der Knopf „Mission starten“ bleibt frei. Keine Fehler.
+
+### Danke
+- Danke an Sebastian für den Wunsch, die Version immer sehen zu können.
+
 ## 0.7.113 — 18.12.2026
 Update-Verlauf für Spieler: Unter „📜 Neuigkeiten“ steht verständlich, was sich geändert hat, und nach einem Update erscheint einmal „Was ist neu“.
 

@@ -222,7 +222,11 @@ export function zeigeKampagne(opts) {
     el("button", { type: "button", class: "k-version k-link", title: "Was sich geändert hat", onclick: () => zeigeNeuigkeiten() }, (opts.version ? "v" + opts.version + " · " : "") + "📜 Neuigkeiten"));
   zeichneDetails();
   const oben = el("div", { class: "k-oben" }, kopf, clan);
-  const box = el("div", { id: "kampagne", class: "kampagne welt" }, leinwand, oben, weltKnoepfe, details);
+  // Versionsnummer klein unten rechts, auch in der Weltansicht (Wunsch 18.12.2026) – Tipp: Neuigkeiten
+  const versionsEcke = opts.version ? el("button", { type: "button", class: "k-versionsecke", title: "Version " + opts.version + " – Neuigkeiten", "aria-label": "Version " + opts.version + ", Neuigkeiten",
+    style: "position:absolute;right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));padding:3px 8px;border-radius:8px;border:0;cursor:pointer;font:700 11px 'Nunito',sans-serif;color:rgba(240,231,214,.75);background:rgba(10,14,20,.45);pointer-events:auto",
+    onclick: () => zeigeNeuigkeiten() }, "v" + opts.version) : null;
+  const box = el("div", { id: "kampagne", class: "kampagne welt" }, leinwand, versionsEcke, oben, weltKnoepfe, details);   // hinter dem Missionsfenster (dort steht die Version ohnehin)
   document.body.appendChild(box);
   setTimeout(() => nachUpdateZeigen(), 1500);   // nach einem Update einmal „Was ist neu“
   import("./weltkarte.js").then(({ Weltkarte }) => {
