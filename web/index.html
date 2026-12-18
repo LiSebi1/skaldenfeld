@@ -143,6 +143,8 @@
   /* ---------- Live-Szene ---------- */
   .live{padding-bottom:40px}
   .rahmen-szene{position:relative; border-radius:var(--radius); overflow:hidden; border:1px solid var(--line); background:#0b1626 center/cover no-repeat; box-shadow:0 30px 90px rgba(0,0,0,.55), 0 0 0 1px rgba(255,138,42,.08); aspect-ratio:16/9}
+  .live-bild{background-image:url(/web/bilder/szene-start-poster.webp)}
+  @media (max-width:700px){.live-bild{background-image:url(/web/bilder/szene-start-klein-poster.webp)}}
   .rahmen-szene img{width:100%; height:100%; object-fit:cover}
   .live-tag{position:absolute; left:14px; top:14px; display:inline-flex; align-items:center; gap:8px; padding:6px 12px; border-radius:999px; background:rgba(5,10,18,.72); backdrop-filter:blur(6px); border:1px solid rgba(143,211,244,.3); font-size:.8rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--frost2)}
   .live-tag i{width:8px; height:8px; border-radius:50%; background:#ff5a3c; box-shadow:0 0 10px #ff5a3c; animation:pulse 1.6s infinite}
@@ -351,7 +353,7 @@
       <a href="#frueh">Früh dabei</a>
       <a href="#faq">Fragen</a>
     </nav>
-    <a class="btn btn-primary btn-nav" href="https://spiel.skaldenfeld.com">Jetzt spielen</a>
+    <a class="btn btn-primary btn-nav" href="https://spiel.skaldenfeld.com" target="_blank" rel="noopener">Jetzt spielen</a>
   </div>
 </header>
 
@@ -363,7 +365,7 @@
       <source media="(prefers-reduced-motion:reduce) and (max-width:700px)" srcset="/web/bilder/szene-fjord-klein-poster.webp">
       <source media="(prefers-reduced-motion:reduce)" srcset="/web/bilder/szene-fjord-poster.webp">
       <source media="(max-width:700px)" srcset="/web/bilder/szene-fjord-klein.webp">
-      <img class="hero-img" src="/web/bilder/szene-fjord.webp" width="1280" height="565" alt="Filmszene aus dem Spiel: Das Heer des Clans zieht mit Fackeln am Ufer des Nebelfjords entlang, im Nebel liegt ein Langschiff" fetchpriority="high">
+      <img class="hero-img" src="/web/bilder/szene-fjord.webp" width="1920" height="848" alt="Filmszene aus dem Spiel: Das Heer des Clans zieht mit Fackeln am Ufer des Nebelfjords entlang, im Nebel liegt ein Langschiff" fetchpriority="high">
     </picture>
     <canvas id="embers" aria-hidden="true"></canvas>
     <div class="hero-in">
@@ -371,7 +373,7 @@
       <h1><span class="z">Dein Clan.</span><span class="z">Deine Festung.</span><span class="z ember">Deine Saga.</span></h1>
       <p class="hero-sub"><strong>Skaldenfeld</strong> ist ein Aufbau- und Eroberungsspiel im Norden der Wikingerzeit – direkt im Browser, auf PC, Tablet und Handy. Führe deinen Clan durch die Kampagne „Glut unter dem Frost“, baue Siedlungen, schmiede Bronze und Stahl und stelle dich dem Rabenclan.</p>
       <div class="hero-ctas">
-        <a class="btn btn-primary puls" id="spielen" href="https://spiel.skaldenfeld.com">Jetzt spielen
+        <a class="btn btn-primary puls" id="spielen" href="https://spiel.skaldenfeld.com" target="_blank" rel="noopener">Jetzt spielen
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </a>
         <a class="btn btn-ghost" href="#live">Erst mal zuschauen</a>
@@ -418,17 +420,18 @@
         <p>Keine Gemälde, sondern echte Aufnahmen: Siedler fällen Holz, Rauch steigt auf, und am Rand des Landes lauert der Frost.</p>
       </div>
       <div class="reveal">
-        <div class="rahmen-szene" style="background-image:url(/web/bilder/szene-start-poster.webp)">
+        <div class="rahmen-szene live-bild">
           <picture>
+            <source media="(prefers-reduced-motion:reduce) and (max-width:700px)" srcset="/web/bilder/szene-start-klein-poster.webp">
             <source media="(prefers-reduced-motion:reduce)" srcset="/web/bilder/szene-start-poster.webp">
             <source media="(max-width:700px)" srcset="/web/bilder/szene-start-klein.webp">
-            <img src="/web/bilder/szene-start.webp" width="1000" height="562" alt="Echte Spielszene: Siedler arbeiten im grünen Espenhain-Tal, rechts liegt Schnee mit Frostwesen" loading="lazy">
+            <img src="/web/bilder/szene-start.webp" width="1920" height="1080" alt="Echte Spielszene: Siedler arbeiten im grünen Espenhain-Tal, rechts liegt Schnee mit Frostwesen" loading="lazy">
           </picture>
           <span class="live-tag"><i aria-hidden="true"></i>Echtes Spiel</span>
         </div>
         <div class="live-unter">
           <p>Dein Volk arbeitet von selbst. Du entscheidest, wo gebaut, wer ausgebildet und welches Land erobert wird.</p>
-          <a class="btn btn-primary" href="https://spiel.skaldenfeld.com">Jetzt selbst spielen</a>
+          <a class="btn btn-primary" href="https://spiel.skaldenfeld.com" target="_blank" rel="noopener">Jetzt selbst spielen</a>
         </div>
       </div>
     </div>
@@ -446,8 +449,10 @@
       </div>
       <figure class="story-fig reveal" style="--d:.12s">
         <picture>
+          <source media="(prefers-reduced-motion:reduce) and (max-width:700px)" srcset="/web/bilder/szene-frost-film-klein-poster.webp">
           <source media="(prefers-reduced-motion:reduce)" srcset="/web/bilder/szene-frost-film-poster.webp">
-          <img src="/web/bilder/szene-frost-film.webp" width="1000" height="441" alt="Filmszene aus dem Spiel: Frostzacken ragen aus der Dunkelheit, in den Bergen leuchten Augenpaare" loading="lazy">
+          <source media="(max-width:700px), (max-resolution:1.4dppx)" srcset="/web/bilder/szene-frost-film-klein.webp">
+          <img src="/web/bilder/szene-frost-film.webp" width="1600" height="706" alt="Filmszene aus dem Spiel: Frostzacken ragen aus der Dunkelheit, in den Bergen leuchten Augenpaare" loading="lazy">
         </picture>
         <figcaption>„Die Urglut muss wieder brennen.“</figcaption>
       </figure>
@@ -518,8 +523,10 @@
 
       <div class="forge reveal">
         <picture>
+          <source media="(prefers-reduced-motion:reduce) and (max-width:700px)" srcset="/web/bilder/szene-werkstatt-klein-poster.webp">
           <source media="(prefers-reduced-motion:reduce)" srcset="/web/bilder/szene-werkstatt-poster.webp">
-          <img src="/web/bilder/szene-werkstatt.webp" width="800" height="450" alt="Echte Spielszene: Schmiede, Schmelzofen mit Rauch und Glut und ein Kohlenmeiler am Hafenmarkt, daneben Schiffe am Anleger" loading="lazy">
+          <source media="(max-width:700px), (max-resolution:1.4dppx)" srcset="/web/bilder/szene-werkstatt-klein.webp">
+          <img src="/web/bilder/szene-werkstatt.webp" width="1600" height="900" alt="Echte Spielszene: Schmiede, Schmelzofen mit Rauch und Glut und ein Kohlenmeiler am Hafenmarkt, daneben Schiffe am Anleger" loading="lazy">
         </picture>
         <div class="forge-body">
           <h3>Vom Erz zur Klinge</h3>
@@ -560,9 +567,9 @@
         <p>Alles aus der laufenden Testversion. Am Handy wischst du durch die Bilder, antippen vergrößert.</p>
       </div>
       <div class="galerie reveal" id="galerie">
-        <figure class="bewegt"><button type="button" data-gross="/web/bilder/szene-frost.webp" data-text="Frost-Überfall: Frostkriecher rücken auf dein Dorf vor"><img src="/web/bilder/szene-frost.webp" width="800" height="450" alt="Bewegte Spielszene: Dorf am Rand des Schnees, Frostkriecher und ein Wicht ziehen heran" loading="lazy"></button><figcaption><b>Der Frost rückt vor</b>Wenn das Eis wächst, wird es eng.</figcaption></figure>
-        <figure class="bewegt"><button type="button" data-gross="/web/bilder/szene-hafen.webp" data-text="Am Hafen: Schiffe, Markt und Schmelzhütte"><img src="/web/bilder/szene-hafen.webp" width="800" height="450" alt="Bewegte Spielszene: Hafen mit Langschiffen, Marktständen und Bauarbeitern, im Hintergrund Rabenkrieger" loading="lazy"></button><figcaption><b>Hafen und Handel</b>Schiffe laufen ein, am Ufer wird gebaut.</figcaption></figure>
-        <figure class="bewegt"><button type="button" data-gross="/web/bilder/szene-film.webp" data-text="Filmszene: das Herdfeuer der Ahnen"><img src="/web/bilder/szene-film.webp" width="800" height="450" alt="Bewegte Filmszene: ein einzelnes Feuer in der Dunkelheit, Funken steigen auf, darunter der Erzählertext" loading="lazy"></button><figcaption><b>Wie eine alte Saga</b>Jede Mission beginnt mit Erzähler und Film.</figcaption></figure>
+        <figure class="bewegt"><button type="button" data-gross="/web/bilder/szene-frost.webp" data-gross-klein="/web/bilder/szene-frost-klein.webp" data-text="Frost-Überfall: Frostkriecher rücken auf dein Dorf vor"><picture><source media="(prefers-reduced-motion:reduce)" srcset="/web/bilder/szene-frost-poster.webp"><img src="/web/bilder/szene-frost-klein.webp" width="900" height="506" alt="Bewegte Spielszene: Dorf am Rand des Schnees, Frostkriecher und ein Wicht ziehen heran" loading="lazy"></picture></button><figcaption><b>Der Frost rückt vor</b>Wenn das Eis wächst, wird es eng.</figcaption></figure>
+        <figure class="bewegt"><button type="button" data-gross="/web/bilder/szene-hafen.webp" data-gross-klein="/web/bilder/szene-hafen-klein.webp" data-text="Am Hafen: Schiffe, Markt und Schmelzhütte"><picture><source media="(prefers-reduced-motion:reduce)" srcset="/web/bilder/szene-hafen-poster.webp"><img src="/web/bilder/szene-hafen-klein.webp" width="900" height="506" alt="Bewegte Spielszene: Hafen mit Langschiffen, Marktständen und Bauarbeitern, im Hintergrund Rabenkrieger" loading="lazy"></picture></button><figcaption><b>Hafen und Handel</b>Schiffe laufen ein, am Ufer wird gebaut.</figcaption></figure>
+        <figure class="bewegt"><button type="button" data-gross="/web/bilder/szene-film.webp" data-gross-klein="/web/bilder/szene-film-klein.webp" data-text="Filmszene: das Herdfeuer der Ahnen"><picture><source media="(prefers-reduced-motion:reduce)" srcset="/web/bilder/szene-film-poster.webp"><img src="/web/bilder/szene-film-klein.webp" width="900" height="506" alt="Bewegte Filmszene: ein einzelnes Feuer in der Dunkelheit, Funken steigen auf, darunter der Erzählertext" loading="lazy"></picture></button><figcaption><b>Wie eine alte Saga</b>Jede Mission beginnt mit Erzähler und Film.</figcaption></figure>
         <figure><button type="button" data-gross="/web/bilder/siedlung.webp" data-text="Siedlung im Espenhain-Tal"><img src="/web/bilder/siedlung.webp" width="1200" height="750" alt="Siedlung mit Häusern, Schmiede und Wachturm im grünen Espenhain-Tal, rechts beginnt der Schnee" loading="lazy"></button><figcaption><b>Die Siedlung wächst</b>Häuser, Schmiede und Kriegerhalle im Espenhain-Tal.</figcaption></figure>
         <figure><button type="button" data-gross="/web/bilder/ueberfall.webp" data-text="Ein Rabenlager am Rand deines Landes"><img src="/web/bilder/ueberfall.webp" width="1200" height="750" alt="Dorf am Hang, daneben ein brennendes Lager des Rabenclans mit Feuer und Fahnen" loading="lazy"></button><figcaption><b>Der Rabenclan rückt vor</b>Feuer und Fahnen am Rand deines Landes.</figcaption></figure>
         <figure><button type="button" data-gross="/web/bilder/hafen.webp" data-text="Der Hafenmarkt am Nebelfjord"><img src="/web/bilder/hafen.webp" width="1200" height="750" alt="Hafenmarkt am Nebelfjord mit Langschiffen, Marktständen und Anleger" loading="lazy"></button><figcaption><b>Hafenmarkt</b>Handel und Söldner am Nebelfjord.</figcaption></figure>
@@ -593,7 +600,7 @@
           <div class="gross-icon" aria-hidden="true">💡</div>
           <h3>Deine Idee zählt.</h3>
           <p>Spiel los, und sag uns, was dir fehlt. Kostenlos in der Testphase.</p>
-          <a class="btn btn-primary puls" href="https://spiel.skaldenfeld.com">Jetzt spielen</a>
+          <a class="btn btn-primary puls" href="https://spiel.skaldenfeld.com" target="_blank" rel="noopener">Jetzt spielen</a>
           <a class="discord-link" href="https://discord.gg/DJ2pAPMkG8" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.6 5.3A17 17 0 0 0 15.4 4l-.5 1a15.7 15.7 0 0 0-5.8 0L8.6 4a17 17 0 0 0-4.2 1.3C1.7 9.3 1 13.2 1.3 17a17 17 0 0 0 5.2 2.6l1.1-1.8a11 11 0 0 1-1.7-.8l.4-.3a12.2 12.2 0 0 0 11.4 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.8a17 17 0 0 0 5.2-2.6c.4-4.4-.7-8.3-3.1-11.7ZM8.7 14.7c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Zm6.6 0c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Z"/></svg>Zur Discord-Community</a>
         </div>
       </div>
@@ -671,14 +678,15 @@
   <!-- Schluss -->
   <section class="finale">
     <picture>
+      <source media="(prefers-reduced-motion:reduce) and (max-width:700px)" srcset="/web/bilder/szene-fjord-klein-poster.webp">
       <source media="(prefers-reduced-motion:reduce)" srcset="/web/bilder/szene-fjord-poster.webp">
       <source media="(max-width:700px)" srcset="/web/bilder/szene-fjord-klein.webp">
-      <img src="/web/bilder/szene-fjord.webp" width="1280" height="565" alt="" loading="lazy">
+      <img src="/web/bilder/szene-fjord.webp" width="1920" height="848" alt="" loading="lazy">
     </picture>
     <div class="wrap reveal">
       <h2>Die Glut glimmt noch.</h2>
       <p>Entfache das Herdfeuer der Ahnen neu, führe deinen Clan durch den Frost und schreibe deine eigene Saga. Die Skalden werden von dir singen.</p>
-      <a class="btn btn-primary puls" id="spielen2" href="https://spiel.skaldenfeld.com" style="font-size:1.1rem; padding:17px 38px">Jetzt spielen
+      <a class="btn btn-primary puls" id="spielen2" href="https://spiel.skaldenfeld.com" style="font-size:1.1rem; padding:17px 38px" target="_blank" rel="noopener">Jetzt spielen
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </a>
       <p class="slogan">Baue · Schmiede · Erober</p>
@@ -698,7 +706,7 @@
       <a href="#geschichte">Geschichte</a>
       <a href="#kampagne">Kampagne</a>
       <a href="#faq">Fragen</a>
-      <a href="https://spiel.skaldenfeld.com">Jetzt spielen</a>
+      <a href="https://spiel.skaldenfeld.com" target="_blank" rel="noopener">Jetzt spielen</a>
       <a href="https://discord.gg/DJ2pAPMkG8" target="_blank" rel="noopener">Discord</a>
       <a href="/web/impressum.html">Impressum</a>
       <a href="/web/agb.html">AGB</a>
@@ -739,7 +747,7 @@
   if (d && d.showModal) {
     document.getElementById("galerie").addEventListener("click", function(e){
       var b = e.target.closest("[data-gross]"); if (!b) return;
-      var im = d.querySelector("img"); im.src = b.getAttribute("data-gross"); im.alt = b.querySelector("img").alt;
+      var im = d.querySelector("img"); var gk = b.getAttribute("data-gross-klein"); im.src = (gk && window.innerWidth <= 700) ? gk : b.getAttribute("data-gross"); im.alt = b.querySelector("img").alt;
       d.querySelector("p").textContent = b.getAttribute("data-text"); d.showModal();
     });
     document.getElementById("zu").addEventListener("click", function(){ d.close(); });
