@@ -4,6 +4,38 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.124 — 18.12.2026
+Melden von außen: Muse (oder andere Helfer) legen Fehler und Ideen aus Discord direkt im Admin an.
+
+### Hinzugefügt
+- **Admin → Features/Bugs → „Melden von außen (z. B. Muse/Discord)“:**
+  - Schlüssel erzeugen, erneuern (der alte ist sofort ungültig) und ausschalten.
+  - Formular-Link, API-Adresse und eine fertige Anleitung „zum Weitergeben an Muse“ zum Kopieren.
+- **Formular** `https://spiel.skaldenfeld.com/melden?k=…` (ohne JavaScript):
+  - Felder: Art (Fehler/Idee), Titel, Beschreibung, Gemeldet von, Quelle, Discord-Link, Gerät, Version.
+  - Nach dem Senden „Danke, angelegt“ und ein leeres Formular.
+  - Ungültiger oder abgeschalteter Link: neutrale Hinweisseite.
+- **API** `POST /api/extern/meldung` mit `Authorization: Bearer …` und JSON. Antwort `{ok, id}`, bei Dubletten zusätzlich `doppelt:true`.
+- **Grenzen:**
+  - Text ≤ 4000, Titel ≤ 120 Zeichen, Körper ≤ 16 KB.
+  - 60 Meldungen je Stunde, 30 Fehlversuche je Stunde und Adresse.
+  - Nur `https`-Links. Dubletten werden 24 h lang erkannt.
+- **In der Liste:** externe Meldungen mit Quelle-Abzeichen und Melder-Namen, Filter Quelle Spiel/extern, Discord-Link im neuen Tab.
+- `server/MELDEN-FUER-MUSE.md`: Anleitung, wird nicht ausgeliefert.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Neu 16 Tests über echten HTTP-Weg: Erfolg, 401/403/413/429, Erneuern, Aus, Dubletten, Formular GET/POST, `javascript:`-Link abgelehnt, HTML-Einschleusung.
+  - Gegenprobe: Schlüsselvergleich entfernt → 5 Tests rot.
+- Browser (Wegwerf-Instanz): Formular auf iPhone 13 und PC gesendet; Admin-Bereich, Quelle-Abzeichen, Filter und Discord-Link geprüft; Skript im Text wird nicht ausgeführt; keine Seitenfehler.
+- **Nicht geprüft:** auf dem Live-Server mit echtem Schlüssel; den muss Sebastian im Admin einmal erzeugen.
+
+### Danke
+- Sebastian (Muse soll Fehler aus Discord melden)
+
 ## 0.7.123 — 18.12.2026
 Der Bot spielt auf 3 Sterne (Zuschau-Bot und Balance-Werkzeug).
 

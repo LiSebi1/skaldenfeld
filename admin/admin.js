@@ -14,7 +14,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
 
   // ---------- Zustand ----------
   var D = { ich: null, uebersicht: null, spieler: [], missionen: null, meldungen: [], rechnungen: [], rechnungenGeladen: false, laeufe: [] };
-  var spielerFilter = "alle", rFilter = "alle", mStatus = "offen", mArt = "alle";
+  var spielerFilter = "alle", rFilter = "alle", mStatus = "offen", mArt = "alle", mQuelle = "alle";
   var anmeldung = { name: "", passwort: "" };
   var timer = null;
 
@@ -205,7 +205,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
 
   // ---------- Daten laden ----------
   function ladeAlles() {
-    return Promise.all([ladeUebersicht(), ladeSpieler(), ladeRechnungen(), ladeMeldungen(), ladeLaeufe()]).then(function () { if (meldSig === null) meldSig = meldungsSig(); alleZeigen(); titelZaehler(); });
+    return Promise.all([ladeUebersicht(), ladeSpieler(), ladeRechnungen(), ladeMeldungen(), ladeLaeufe(), ladeExtern()]).then(function () { if (meldSig === null) meldSig = meldungsSig(); alleZeigen(); titelZaehler(); });
   }
   function ladeUebersicht() { return api("uebersicht").then(function (r) { if (r.ok) D.uebersicht = r.daten; }); }
   function ladeSpieler() {
@@ -249,8 +249,8 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     return werte.reduce(function (x, y) { return x + y; }, 0);
   }
   function meldungsZeile(m) {
-    return '<li><span class="art ' + (m.art === "fehler" ? "fehler" : "idee") + '">' + (m.art === "fehler" ? "Fehler" : "💡 Idee") + '</span><span class="t">' + esc(m.text) + '</span><span class="z">' + esc(wann(zeitMs(m.zuletzt || m.zeit))) + '</span>' +
-      '<span class="m">' + esc(missLabel(m.mission)) + " · " + esc(m.geraet || "–") + (num(m.anzahl) > 1 ? ' · <span class="x">' + num(m.anzahl) + "×</span>" : "") + " · " + esc(m.name || "ohne Konto") + "</span></li>";
+    return '<li><span class="art ' + (m.art === "fehler" ? "fehler" : "idee") + '">' + (m.art === "fehler" ? "Fehler" : "💡 Idee") + '</span><span class="t">' + quelleAbzeichen(m) + esc(kopfText(m)) + '</span><span class="z">' + esc(wann(zeitMs(m.zuletzt || m.zeit))) + '</span>' +
+      '<span class="m">' + esc(missLabel(m.mission)) + " · " + esc(m.geraet || "–") + (num(m.anzahl) > 1 ? ' · <span class="x">' + num(m.anzahl) + "×</span>" : "") + " · " + esc(meldungsWer(m)) + "</span></li>";
   }
   function dashboardZeigen() {
     var u = D.uebersicht; if (!u) return;
@@ -576,6 +576,11 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   }
 
   // ---------- Meldungen ----------
+  // Meldungen von außen (Muse/Discord) tragen m.extern = { weg, quelle, melder, link }; alles wird nur als Text eingefügt (esc)
+  function kopfText(m) { return m.titel ? m.titel : m.text; }
+  function quelleAbzeichen(m) { return m.extern ? '<span class="quelle">' + esc(m.extern.quelle || "extern") + "</span>" : ""; }
+  function sicherLink(u) { return /^https:\/\//i.test(String(u || "")) ? String(u) : ""; }
+  function meldungsWer(m) { return m.extern ? (m.extern.melder ? "von " + m.extern.melder : "extern") : (m.name || "ohne Konto"); }
   function passtStatus(m, f) { return f === "offen" ? m.status === "neu" : m.status === f; }
   function meldungenZeigen() {
     document.querySelectorAll("#m-status button").forEach(function (b) {
@@ -584,24 +589,26 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     });
     var offen = D.meldungen.filter(function (m) { return m.status === "neu"; }).length;
     $("nav-zahl").textContent = offen; $("nav-zahl").hidden = false;
-    var liste = D.meldungen.filter(function (m) { return passtStatus(m, mStatus) && (mArt === "alle" || m.art === mArt); })
+    var liste = D.meldungen.filter(function (m) { return passtStatus(m, mStatus) && (mArt === "alle" || m.art === mArt) && (mQuelle === "alle" || (mQuelle === "extern") === !!m.extern); })
       .sort(function (a, b) { return (zeitMs(b.zuletzt || b.zeit) || 0) - (zeitMs(a.zuletzt || a.zeit) || 0); });
     $("meldungen-liste").innerHTML = liste.length ? liste.map(function (m) {
-      return '<li data-a="meldung-detail" data-id="' + esc(m.id) + '"><span class="art ' + (m.art === "fehler" ? "fehler" : "idee") + '">' + (m.art === "fehler" ? "Fehler" : "💡 Idee") + '</span><span class="t">' + esc(m.text) + '</span><span class="z">' + esc(wann(zeitMs(m.zuletzt || m.zeit))) + "</span>" +
-        '<span class="m">' + esc(missLabel(m.mission)) + " · " + esc(m.geraet || "–") + (num(m.anzahl) > 1 ? ' · <span class="x">' + num(m.anzahl) + "×</span>" : "") + " · " + esc(m.name || "ohne Konto") + " · v" + esc(m.version || "–") + (mStatus === "offen" ? "" : ' · <span class="st">' + esc(STATUS[m.status] || m.status) + "</span>") + "</span></li>";
+      return '<li data-a="meldung-detail" data-id="' + esc(m.id) + '"><span class="art ' + (m.art === "fehler" ? "fehler" : "idee") + '">' + (m.art === "fehler" ? "Fehler" : "💡 Idee") + '</span><span class="t">' + quelleAbzeichen(m) + esc(kopfText(m)) + '</span><span class="z">' + esc(wann(zeitMs(m.zuletzt || m.zeit))) + "</span>" +
+        '<span class="m">' + esc(missLabel(m.mission)) + " · " + esc(m.geraet || "–") + (num(m.anzahl) > 1 ? ' · <span class="x">' + num(m.anzahl) + "×</span>" : "") + " · " + esc(meldungsWer(m)) + " · v" + esc(m.version || "–") + (mStatus === "offen" ? "" : ' · <span class="st">' + esc(STATUS[m.status] || m.status) + "</span>") + "</span></li>";
     }).join("") : '<li class="leer-klein" style="display:block;cursor:default">Nichts in dieser Liste. 🎉</li>';
   }
   function ticketUrl(m) {
-    var titel = (m.art === "fehler" ? "[Fehler] " : "[Idee] ") + String(m.text || "").slice(0, 80);
-    var text = String(m.text || "") + "\n\n- Mission: " + (missLabel(m.mission)) + "\n- Version: " + (m.version || "–") + "\n- Gerät: " + (m.geraet || "–") + "\n- Anzahl: " + num(m.anzahl || 1) + "\n- Gemeldet: " + datum(zeitMs(m.zeit)) + (m.stapel ? "\n\n```\n" + m.stapel + "\n```" : "");
+    var titel = (m.art === "fehler" ? "[Fehler] " : "[Idee] ") + String(kopfText(m) || "").slice(0, 80);
+    var text = String(m.text || "") + (m.extern ? "\n\n- Quelle: " + (m.extern.quelle || "extern") + (m.extern.melder ? " (" + m.extern.melder + ")" : "") + (sicherLink(m.extern.link) ? "\n- Link: " + m.extern.link : "") : "") + "\n\n- Mission: " + (missLabel(m.mission)) + "\n- Version: " + (m.version || "–") + "\n- Gerät: " + (m.geraet || "–") + "\n- Anzahl: " + num(m.anzahl || 1) + "\n- Gemeldet: " + datum(zeitMs(m.zeit)) + (m.stapel ? "\n\n```\n" + m.stapel + "\n```" : "");
     return "https://github.com/LiSebi1/skaldenfeld/issues/new?title=" + encodeURIComponent(titel) + "&body=" + encodeURIComponent(text) + "&labels=" + (m.art === "fehler" ? "bug" : "enhancement");
   }
   function meldungDetail(id) {
     var m = D.meldungen.filter(function (x) { return String(x.id) === String(id); })[0]; if (!m) return;
     detailAuf("meldung:" + m.id, '<span class="art ' + (m.art === "fehler" ? "fehler" : "idee") + '">' + (m.art === "fehler" ? "Fehler" : "💡 Idee") + "</span>" +
-      '<p class="meldetext">' + esc(m.text) + "</p>" +
+      (m.extern ? " " + quelleAbzeichen(m) : "") +
+      '<p class="meldetext">' + (m.titel ? '<b class="titel">' + esc(m.titel) + "</b>" : "") + esc(m.text) + "</p>" +
       '<h3>Status</h3><div class="statuswahl">' + Object.keys(STATUS).map(function (k) { return '<button class="knopf' + (m.status === k ? " an" : "") + '" data-a="status" data-id="' + esc(m.id) + '" data-st="' + k + '">' + STATUS[k] + "</button>"; }).join("") + "</div>" +
-      '<h3>Angaben</h3><dl class="werte"><dt>Spieler</dt><dd>' + esc(m.name || "ohne Konto") + "</dd><dt>Mission</dt><dd>" + esc(missLabel(m.mission)) + "</dd><dt>Gerät</dt><dd>" + esc(m.geraet || "–") + "</dd><dt>Version</dt><dd>v" + esc(m.version || "–") + "</dd>" +
+      '<h3>Angaben</h3><dl class="werte">' + (m.extern ? "<dt>Quelle</dt><dd>" + esc(m.extern.quelle || "extern") + (m.extern.weg === "formular" ? " (Formular)" : " (API)") + "</dd><dt>Gemeldet von</dt><dd>" + esc(m.extern.melder || "–") + "</dd>" +
+        (sicherLink(m.extern.link) ? '<dt>Link</dt><dd><a href="' + esc(sicherLink(m.extern.link)) + '" target="_blank" rel="noopener noreferrer" class="extern-link">' + esc(sicherLink(m.extern.link)) + "</a></dd>" : "") : "<dt>Spieler</dt><dd>" + esc(m.name || "ohne Konto") + "</dd>") + "<dt>Mission</dt><dd>" + esc(missLabel(m.mission)) + "</dd><dt>Gerät</dt><dd>" + esc(m.geraet || "–") + "</dd><dt>Version</dt><dd>v" + esc(m.version || "–") + "</dd>" +
       "<dt>Gemeldet</dt><dd>" + esc(datum(zeitMs(m.zeit))) + (num(m.anzahl) > 1 ? '<br><span class="klein">' + num(m.anzahl) + "× gemeldet, zuletzt " + esc(datum(zeitMs(m.zuletzt))) + "</span>" : "") + "</dd>" + (m.seite ? "<dt>Seite</dt><dd><code>" + esc(m.seite) + "</code></dd>" : "") + "</dl>" +
       (m.anhang ? '<h3>Was ist davor passiert?</h3><div id="m-anhang" class="anhang"><p class="klein">Wird geladen …</p></div>' : m.anhangEntfernt ? '<h3>Was ist davor passiert?</h3><p class="klein">Der Ablauf dieser älteren Meldung wurde aus Platzgründen gelöscht.</p>' : "") +
       (m.stapel ? "<h3>Technische Details</h3><pre>" + esc(m.stapel) + "</pre>" : "") +
@@ -643,6 +650,40 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       meldungenZeigen(); meldungDetail(id);
       ladeUebersicht().then(dashboardZeigen);
     });
+  }
+
+  // ---------- Melden von außen (Schlüssel, Formular-Link, API-Adresse) ----------
+  var EX = null;
+  function spielBasis() { return location.hostname.indexOf("admin.") === 0 ? location.protocol + "//spiel." + location.hostname.slice(6) : location.origin; }
+  function ladeExtern() { return api("extern").then(function (r) { if (r.ok) { EX = r.daten; externZeigen(); } }); }
+  function externZeigen() {
+    var box = $("extern-inhalt"); if (!box || !EX) return;
+    var basis = spielBasis(), an = !!(EX.an && EX.schluessel);
+    var link = an ? basis + "/melden?k=" + encodeURIComponent(EX.schluessel) : "", apiAdr = basis + "/api/extern/meldung";
+    var anleitung = an ? "Hallo Muse, bitte melde Fehler und Ideen aus dem Discord von Skaldenfeld so:\n" +
+      "1) Formular (Browser): " + link + "\n" +
+      "   Felder: Art (Fehler/Idee), Titel, Beschreibung, Gemeldet von, Link zur Discord-Nachricht.\n" +
+      "2) Oder per API: POST " + apiAdr + "\n   Kopf: Authorization: Bearer " + EX.schluessel + "\n   JSON: {\"art\":\"bug\" oder \"idee\",\"titel\":\"…\",\"text\":\"…\",\"melder\":\"Discord-Name\",\"quelle\":\"Discord\",\"link\":\"https://discord.com/channels/…\"}\n" +
+      "Eine Meldung je Problem, Beschreibung höchstens 4000 Zeichen. Den Link bitte nicht weitergeben." : "";
+    function zeile(name, wert, okText) {
+      return '<span class="ex-name">' + esc(name) + '</span><div class="ex-reihe"><input type="text" readonly value="' + esc(wert) + '" aria-label="' + esc(name) + '"><button type="button" class="knopf" data-a="kopieren-extern" data-wert="' + esc(wert) + '" data-ok="' + esc(okText) + '">Kopieren</button></div>';
+    }
+    box.innerHTML =
+      '<p class="ex-status ' + (an ? "an" : "aus") + '">' + (an ? "Eingeschaltet" : EX.schluessel ? "Ausgeschaltet" : "Noch kein Schlüssel erzeugt") + "</p>" +
+      '<div class="ex-knoepfe"><button type="button" class="knopf haupt" data-a="extern-erzeugen">' + (EX.schluessel ? "Schlüssel erneuern" : "Schlüssel erzeugen") + "</button>" +
+      (an ? '<button type="button" class="knopf" data-a="extern-aus">Ausschalten</button>' : "") + "</div>" +
+      (an ? zeile("Formular-Link (für Muse zum Ausfüllen)", link, "Formular-Link kopiert") + zeile("API-Adresse (POST, JSON)", apiAdr, "API-Adresse kopiert") + zeile("Schlüssel (für „Authorization: Bearer …“)", EX.schluessel, "Schlüssel kopiert") +
+        '<span class="ex-name">Zum Weitergeben an Muse</span><textarea readonly rows="7" class="ex-text" aria-label="Anleitung für Muse">' + esc(anleitung) + '</textarea><div class="ex-knoepfe"><button type="button" class="knopf" data-a="kopieren-extern" data-wert="' + esc(anleitung) + '" data-ok="Anleitung kopiert">Anleitung kopieren</button></div>' : "") +
+      '<ol><li>Schlüssel erzeugen, dann „Anleitung kopieren“ und Muse schicken.</li><li>Muse füllt das Formular aus oder ruft die API auf – die Meldung erscheint hier oben mit der Quelle (z. B. „Discord“).</li><li>Wurde der Link weitergegeben, den man nicht mehr will: „Schlüssel erneuern“ – der alte ist sofort ungültig.</li></ol>' +
+      '<p class="klein">Der Link und der Schlüssel sind wie ein Passwort – nur an Muse geben.</p>';
+  }
+  function externErzeugen() {
+    if (EX && EX.schluessel && !window.confirm("Neuen Schlüssel erzeugen? Der alte Link/Schlüssel wird sofort ungültig.")) return;
+    aktion("extern/erzeugen", {}, "Neuer Schlüssel erzeugt").then(function (r) { if (r) { EX = r.daten; externZeigen(); } });
+  }
+  function externAus() {
+    if (!window.confirm("Melden von außen ausschalten? Link und API antworten dann nicht mehr.")) return;
+    aktion("extern/aus", {}, "Melden von außen ausgeschaltet").then(function (r) { if (r) { EX = r.daten; externZeigen(); } });
   }
 
   // ---------- Dialoge, Hilfen ----------
@@ -698,6 +739,9 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       case "schenken-auf": schenkenAuf(d.name); break;
       case "geschenk-ende": geschenkBeenden(d.name); break;
       case "plus-monate": plusMonate(+d.n); break;
+      case "extern-erzeugen": externErzeugen(); break;
+      case "extern-aus": externAus(); break;
+      case "kopieren-extern": kopieren(d.wert || "", d.ok || "Kopiert"); break;
       case "status": statusSetzen(d.id, d.st); break;
       case "csv": csvExport(); break;
       case "abmelden": abmelden(); break;
@@ -731,6 +775,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   document.querySelectorAll("#spieler-filter button").forEach(function (b) { b.addEventListener("click", function () { spielerFilter = b.dataset.f; reiterAn("spieler-filter", spielerFilter); spielerZeigen(); }); });
   document.querySelectorAll("#r-filter button").forEach(function (b) { b.addEventListener("click", function () { rFilter = b.dataset.f; reiterAn("r-filter", rFilter); rechnungenZeigen(); }); });
   document.querySelectorAll("#m-status button").forEach(function (b) { b.addEventListener("click", function () { mStatus = b.dataset.f; reiterAn("m-status", mStatus); meldungenZeigen(); }); });
+  document.querySelectorAll("#m-quelle button").forEach(function (b) { b.addEventListener("click", function () { mQuelle = b.dataset.f; reiterAn("m-quelle", mQuelle); meldungenZeigen(); }); });
   document.querySelectorAll("#m-art button").forEach(function (b) { b.addEventListener("click", function () { mArt = b.dataset.f; reiterAn("m-art", mArt); meldungenZeigen(); }); });
 
   pruefeSitzung();

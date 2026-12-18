@@ -50,6 +50,33 @@ Zusätzliche, freiwillige Felder in `POST /api/meldung` (ganzer Körper höchste
 - Begrenzung: höchstens 5 erfolgreiche Registrierungen je Adresse (`X-Forwarded-For`, erster Eintrag – wie bei der Anmeldung) und Stunde, 100 insgesamt; Fehleingaben höchstens 40 je Adresse und Stunde.
 - `GET /api/ich` → `{ name, anzeige, test, alpha }`. Gesperrte Konten können sich nicht anmelden (`401`), bestehende Sitzungen werden ungültig.
 
+## C) Melden von außen (Muse/Discord) – Formular und API mit demselben Schlüssel
+
+Ein geheimer Schlüssel (43 Zeichen, zufällig) steht serverseitig in `extern.json` im Datenordner (nie im Web, nie im Log). Verwaltung im Admin unter
+„Features/Bugs → Melden von außen“. Der Vergleich läuft zeitkonstant (SHA-256 + `timingSafeEqual`). Beide Wege sind auf `spiel.skaldenfeld.com` erreichbar
+(Caddy leitet alles durch), nicht über den Admin-Host.
+
+Admin (angemeldet; POST mit Kopf `X-Skaldenfeld: 1`):
+- `GET /admin/api/extern` → `{ "an": true|false, "schluessel": "…"|null, "erstellt": "ISO"|null }`
+- `POST /admin/api/extern/erzeugen` → neuer Schlüssel (der alte ist sofort ungültig), schaltet ein → gleiche Antwort wie oben
+- `POST /admin/api/extern/aus` → ausschalten (Schlüssel bleibt gespeichert, geht aber nicht mehr)
+
+**Formular** `GET https://spiel.skaldenfeld.com/melden?k=SCHLUESSEL` – HTML-Seite mit Feldern art (`bug`|`idee`), titel, text (Pflicht), melder, quelle (Standard „Discord“),
+link (nur `https://`), geraet, version. Absenden = `POST /melden` (Formular, `application/x-www-form-urlencoded`, Schlüssel als verstecktes Feld `k`), Antwort ist
+dieselbe Seite mit „Danke, angelegt (#id)“ und leerem Formular. Ungültiger, fehlender oder abgeschalteter Schlüssel → freundliche Seite „Dieser Link ist nicht (mehr) gültig“ (403), ohne Grund.
+Die Seite braucht kein JavaScript, setzt `Content-Security-Policy`, `Referrer-Policy: no-referrer` (der Schlüssel steht in der Adresse), `X-Robots-Tag: noindex`.
+
+**API** `POST https://spiel.skaldenfeld.com/api/extern/meldung` mit Kopf `Authorization: Bearer SCHLUESSEL`, `Content-Type: application/json`:
+```json
+{ "art": "bug" | "idee", "titel": "kurz (optional, ≤ 120)", "text": "Beschreibung (Pflicht, ≤ 4000)", "melder": "Discord-Name", "quelle": "Discord",
+  "link": "https://discord.com/channels/…", "geraet": "iPhone · Safari", "version": "0.7.104" }
+```
+- Antwort `200 { "ok": true, "id": "…" }`; gleiche Meldung innerhalb von 24 h (gleicher Link oder gleicher Text) → `200 { "ok": true, "id": "<bestehende>", "doppelt": true }`, keine zweite Meldung.
+- `400` ungültig (Art, Text fehlt/zu lang, Titel zu lang, Link nicht `https://`, kein JSON), `401` Schlüssel fehlt/falsch, `403` Melden von außen ausgeschaltet (nur bei richtigem Schlüssel),
+  `405` nicht POST, `413` Körper über 16 KB, `429` mehr als 60 Meldungen je Stunde (für den Schlüssel) oder mehr als 30 falsche Schlüssel je Stunde und Adresse.
+- Eine externe Meldung steht in `GET /admin/api/meldungen` wie die anderen, zusätzlich mit `"titel": "…"|null` und `"extern": { "weg": "api"|"formular", "quelle": "Discord", "melder": "…"|null, "link": "https://…"|null }`;
+  `name` ist `null`, `anhang` `null`. Die Oberfläche zeigt ein Abzeichen der Quelle, den Melder, den Link (neuer Tab) und den Filter „Quelle: alle | Spiel | extern“. Text wird überall nur als Text angezeigt.
+
 ## B) Admin-Bereich (nur über admin.skaldenfeld.com; Oberfläche unter `/admin/`)
 
 Anmeldung mit Passwort **und** 6-stelligem Code aus Google Authenticator. Sitzung über das Cookie `skaldenfeld_admin` (12 h).

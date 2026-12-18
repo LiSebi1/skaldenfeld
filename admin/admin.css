@@ -297,3 +297,19 @@ button { font-family: inherit; }
   .liste.laeufe li { grid-template-columns: 1fr auto; }
   .laeufe .l-knoepfe { grid-column: 1 / -1; }
 }
+
+/* Quelle von außen (Discord/Muse) + Bereich „Melden von außen“ */
+.quelle { display: inline-block; font-size: 12px; font-weight: 700; color: #1a1408; background: #8aa4e0; border-radius: 6px; padding: 1px 7px; margin-right: 6px; white-space: nowrap; }
+.liste .t b.titel, .detail .meldetext b.titel { color: var(--gold); }
+.detail .meldetext b.titel { display: block; font-size: 18px; margin-bottom: 4px; }
+.extern { margin-top: 14px; }
+.extern summary { cursor: pointer; font-weight: 800; font-size: 15px; }
+.extern .ex-reihe { display: flex; gap: 8px; align-items: center; margin: 4px 0 12px; }
+.extern .ex-reihe input { flex: 1; min-width: 0; font: inherit; font-size: 13px; color: var(--text); background: var(--grund); border: 1px solid var(--linie); border-radius: 8px; padding: 8px 10px; }
+.extern .ex-name { display: block; font-size: 13px; font-weight: 700; color: var(--dim); margin-top: 12px; }
+.extern .ex-knoepfe { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+.extern .ex-status { font-weight: 700; margin: 10px 0 0; }
+.extern .ex-status.an { color: var(--gut); }
+.extern .ex-status.aus { color: var(--schlecht); }
+.extern ol { color: var(--dim); font-size: 14px; padding-left: 20px; margin: 6px 0; }
+.extern .ex-text { display: block; width: 100%; font: inherit; font-size: 13px; color: var(--text); background: var(--grund); border: 1px solid var(--linie); border-radius: 8px; padding: 8px 10px; margin-top: 4px; resize: vertical; }

@@ -12,11 +12,13 @@
 //   admins.json          { name: { salz, hash, totp, totpNeu, letzterSchritt, erstellt } }
 //   admin-sitzungen.json { sha256(token): { name, bis } }      12 h, keine Verlängerung
 //   meldungen.json       [ { id, zeit, zuletzt, anzahl, art, status, text, stapel, name, version, seite, mission, geraet } ]
+//   extern.json          { schluessel, an, erstellt }   Schlüssel für „Melden von außen“ (Muse/Discord), siehe server/extern.js
 //   nutzung.json         { name: { geraete: { art: n }, tage: { JJJJ-MM-TT: n }, zuletzt, letzteArt, zuletztJe: { art: ms } } }
 
 import { createHmac, createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { readFileSync, writeFileSync, renameSync, statSync, readdirSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { externStatus, externErzeugen, externAusschalten } from "./extern.js";
 import { nameNormal, NAME_MUSTER, PASSWORT_MIN, kontoAnlegen, alleAbmelden, kontoSperren, geschenkSetzen, testKontoSetzen,
   sitzungPruefen, cookieWert, sende, koerper, bremse } from "./konto.js";
 
@@ -43,6 +45,7 @@ export function adminAblage(verzeichnis) {
     admins: () => lies("admins.json", {}), adminsSchreiben: (a) => schreib("admins.json", a),
     sitzungen: () => lies("admin-sitzungen.json", {}), sitzungenSchreiben: (s) => schreib("admin-sitzungen.json", s),
     meldungen: () => lies("meldungen.json", []), meldungenSchreiben: (m) => schreib("meldungen.json", m),
+    extern: () => lies("extern.json", {}), externSchreiben: (e) => schreib("extern.json", e),   // Schlüssel „Melden von außen“ (server/extern.js)
     nutzung: () => lies("nutzung.json", {}), nutzungSchreiben: (n) => schreib("nutzung.json", n),
     // Anhänge der Meldungen („Was ist davor passiert?“): je Meldung eine Datei, getrennt von der Liste
     anhang: (id) => (ANHANG_ID.test(id) ? lies(join("meldungen-anhang", id + ".json"), null) : null),
@@ -363,6 +366,7 @@ export function adminHandler(kontoAbl, A, opts = {}) {
           if (!a.abbild) return antw(res, 404, { fehler: "Kein Spielstand-Abbild" }), true;
           return antw(res, 200, a.abbild, { "Content-Disposition": 'attachment; filename="skaldenfeld-abbild-' + id + '.json"' }), true;
         }
+        if (weg === "extern") return antw(res, 200, externStatus(A)), true;   // Schlüssel nur für angemeldete Admins
         if (weg === "server") return antw(res, 200, serverStatus(wurzel, opts)), true;
         if (weg === "laeufe") return antw(res, 200, { laeufe: opts.laeufe ? opts.laeufe.liste() : [] }), true;   // Testläufe zum Mitschauen (server/lauf.js)
         if (weg === "rechnungen") return antw(res, 200, { rechnungen: [] }), true;
@@ -391,6 +395,8 @@ export function adminHandler(kontoAbl, A, opts = {}) {
       }
       if (weg === "spieler/test") return ergebnis(testKontoSetzen(kontoAbl, b.name, !!b.test)), true;
       if (weg === "spieler/schenken") return ergebnis(geschenkSetzen(kontoAbl, b.name, b.bis === null ? null : b.bis, b.grund, admin)), true;
+      if (weg === "extern/erzeugen") return antw(res, 200, externErzeugen(A)), true;   // neuer Schlüssel, der alte ist sofort ungültig
+      if (weg === "extern/aus") return antw(res, 200, externAusschalten(A)), true;
       if (weg === "meldungen/status") {
         if (!MELDUNG_STATUS.includes(b.status)) return antw(res, 400, { fehler: "Status unbekannt" }), true;
         const l = A.meldungen(), m = l.find((x) => x.id === b.id);
