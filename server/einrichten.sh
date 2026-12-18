@@ -6,6 +6,9 @@
 #   apt-get update && apt-get install -y git && git clone https://github.com/LiSebi1/skaldenfeld.git /opt/skaldenfeld
 #   bash /opt/skaldenfeld/server/einrichten.sh
 set -euo pipefail
+# Alles in einem Block: Bash liest ihn vollständig ein, bevor er läuft. Schritt 4 holt per git pull eine neue Fassung
+# dieses Skripts – ohne Block würde Bash mitten im Lauf in der neuen Datei weiterlesen (am 18.12.2026 passiert).
+{
 REPO=https://github.com/LiSebi1/skaldenfeld.git
 IP=$(hostname -I | awk '{print $1}')
 export DEBIAN_FRONTEND=noninteractive
@@ -159,3 +162,5 @@ echo "== Fertig. Spiel: $(systemctl is-active skaldenfeld) · Caddy: $(systemctl
 echo "   WICHTIG: Öffne jetzt eine NEUE SSH-Verbindung. Klappt sie, beende den Firewall-Rückfall mit:"
 echo "            systemctl stop fw-rueckfall.timer"
 echo "   Sonst schaltet sich die Firewall in 10 Minuten von selbst wieder ab."
+exit 0
+}
