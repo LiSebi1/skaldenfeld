@@ -5,7 +5,7 @@ import { erzeugeKarte } from "../src/logik/gebietskarte.js";
 import {
   neueWirtschaft, takt, schmelzeStatus, kannSchmieden, schmieden, ausruestungsStufe, abreissen,
   bilanzProMinute, bauOptionen, speichern, laden, gebaeudeInfo, lagerKapazitaet, setzeErze, setzeArbeiter, erzVerteilung, verschiebeErz, erzeAutomatisch, schmelzVerteilung, verschiebeWare, warenAutomatisch,
-  leistenReihen, wartezeit, leistenRohstoffe, anteilText, wechselText,
+  leistenReihen, wartezeit, leistenRohstoffe, anteilText, wechselText, aktiveZutaten,
 } from "../src/logik/wirtschaft.js";
 import * as MIS from "../src/logik/mission.js";
 import { armeeAnlegen, armeeTakt, wirksameWerte, einheitErzeugen, ausbilden } from "../src/logik/armee.js";
@@ -322,7 +322,7 @@ test("Anzeige der Erz-Anteile: ½, ⅓, ⅔ statt immer ½; Erklärung passt zur
     ["½", "⅓", "⅔", "1½", "2", "¼", "0,4"]);
   gleich(wechselText(1, 1 / 2), "der Arbeiter wechselt zwischen den Erzen ab – je die Hälfte.");
   gleich(wechselText(1, 1 / 3), "der Arbeiter wechselt zwischen den Erzen ab – je ein Drittel.");
-  gleich(wechselText(2, 2 / 3), "2 Arbeiter wechseln zwischen den Erzen ab – je zwei Drittel.");
+  gleich(wechselText(2, 2 / 3), "2 Arbeiter teilen sich auf 3 Erze auf – je ⅔ Arbeiter pro Erz (zusammen 2).");
   // Sebastians Fall: 1 Arbeiter, Kupfer + Zinn + Eisen → je ⅓ (nicht ½)
   const z = mit("haus", 1, 0, { kupfererz: 0, zinnerz: 0, eisenerz: 0 });
   z.besitz.kupferhang = "spieler";
@@ -403,9 +403,25 @@ test("Rohstoffleiste: Kupfererz + Zinnerz → Bronze und Eisenerz → Eisen steh
   // nur Erze, noch kein Barren: Kupfer + Zinn trotzdem zusammen (ohne Ergebnis); ein einzelnes Mitglied bleibt einzeln
   gleich(reihe(["holz", "kupfererz", "zinnerz", "eisenerz"]), ["holz", "kupfererz+zinnerz", "eisenerz"]);
   gleich(reihe(["holz", "nahrung"]), ["holz", "nahrung"]);
+  // Stahl braucht Eisen UND Kohle (Wunsch 18.12.2026): als Kette in einer Gruppe – Eisenerz → Eisen + Kohle → Stahl
+  gleich(leistenReihen(D, ["holz", "eisenerz", "eisen", "kohle", "stahl"]).map((r) => r.ids.join("+") + " | Ergebnisse " + r.ziele.join(",")),
+    ["holz | Ergebnisse ", "eisenerz+eisen+kohle+stahl | Ergebnisse eisen,stahl"]);
   // nichts geht verloren, nichts doppelt
-  const alle = ["holz", "stein", "kupfererz", "gluterz", "zinnerz", "bronze", "eisenerz", "eisen", "silber"];
+  const alle = ["holz", "stein", "kupfererz", "gluterz", "zinnerz", "bronze", "eisenerz", "eisen", "kohle", "stahl", "silber"];
   gleich(leistenReihen(D, alle).flatMap((r) => r.ids).sort(), [...alle].sort());
+});
+
+test("Leiste: Zutaten einer arbeitenden Schmelze bleiben sichtbar, auch bei leerem Lager, und gelten als knapp (Meldung 18.12.2026)", () => {
+  // 4 Arbeiter schmelzen Bronze, Kupfer- und Zinnerz werden sofort verbraucht (Lager 0) – vorher verschwanden beide aus der Leiste
+  const z = mit("schmelze", 1, 4, { kupfererz: 0, zinnerz: 0, bronze: 20 });
+  z.freigeschaltet = { ...(z.freigeschaltet || {}), mine: 1, schmelze: 1 };
+  const ids = leistenRohstoffe(z, D, { bronze: 1.5 });
+  wahr(ids.includes("kupfererz") && ids.includes("zinnerz"), "Erze sichtbar: " + ids.join(","));
+  gleich([...aktiveZutaten(z, D).knapp].sort(), ["kupfererz", "zinnerz"]);
+  z.lager.kupfererz = 5; z.lager.zinnerz = 5;
+  gleich([...aktiveZutaten(z, D).knapp], [], "genug im Lager → nicht knapp");
+  g1(z).arbeiter = 0;
+  gleich([...aktiveZutaten(z, D).alle], [], "ohne Arbeiter: keine aktiven Zutaten");
 });
 
 test("Wartezeit bis fehlende Rohstoffe da sind: fehlende Menge ÷ Zuwachs, längste zählt; nichts nach → Hinweis", () => {

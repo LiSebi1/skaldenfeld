@@ -33,7 +33,10 @@ const knoepfe = new Set();
 function auffrischen() {
   const an = imVollbild();
   for (const k of knoepfe) {
-    if (!k.isConnected) { knoepfe.delete(k); continue; }
+    // Noch nicht eingefügte Knöpfe NICHT entfernen: der Knopf wird erzeugt, bevor er auf der Seite steht – früher fiel er
+    // dabei aus der Liste und blieb ohne Symbol (leeres Feld neben dem Konto bzw. zwischen 💡 und 🔊, Meldung 18.12.2026)
+    if (!k.isConnected && k.dataset.warDrin) { knoepfe.delete(k); continue; }
+    if (k.isConnected) k.dataset.warDrin = "1";
     const t = an ? "Vollbild beenden" : "Vollbild";
     k.replaceChildren(symbol(an), Object.assign(document.createElement("span"), { className: "lang", textContent: " " + t }));
     k.title = t + (an ? " (Esc)" : ""); k.setAttribute("aria-label", t); k.classList.toggle("an", an);

@@ -70,9 +70,10 @@ test("Schmiede Stufe 3: Stahl-Ausrüstung (20 Stahl + 30 Holz, 80 s) → Stufe 3
   gleich([nachher.angriff - vorher.angriff, nachher.ruestung - vorher.ruestung], [6, 3]);
 });
 
-test("Leiste: Holz bleibt einzeln (Grundrohstoff), Kohle → Stahl steht beieinander, Eisenerz → Eisen auch", () => {
+test("Leiste: Holz bleibt einzeln (Grundrohstoff), Eisenerz → Eisen + Kohle → Stahl steht als Kette beieinander", () => {
   const reihe = (ids) => leistenReihen(D, ids).map((r) => r.ids.join("+") + (r.ziel ? "→" + r.ziel : ""));
-  gleich(reihe(["holz", "stein", "nahrung", "eisenerz", "eisen", "kohle", "stahl"]), ["holz", "stein", "nahrung", "eisenerz+eisen→eisen", "kohle+stahl→stahl"]);
+  // seit 18.12.2026 als Kette (Wunsch Sebastian: „Stahl braucht Eisen und Kohle – sichtbar machen“)
+  gleich(reihe(["holz", "stein", "nahrung", "eisenerz", "eisen", "kohle", "stahl"]), ["holz", "stein", "nahrung", "eisenerz+eisen+kohle+stahl→stahl"]);
   gleich(reihe(["holz", "kohle"]), ["holz", "kohle"], "Holz → Kohle wird nicht zusammengefasst");
   const alle = ["holz", "kohle", "stahl", "eisen", "eisenerz", "stein", "kupfererz", "zinnerz", "bronze"];
   gleich(leistenReihen(D, alle).flatMap((r) => r.ids).sort(), [...alle].sort(), "nichts geht verloren");

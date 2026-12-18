@@ -4,6 +4,44 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.111 — 18.12.2026
+Die Vorratsleiste zeigt jetzt die ganze Stahl-Kette und knappe Zutaten, der Admin-Bereich meldet neue Bugs und Ideen nach wenigen Sekunden. Dazu 💡 auf der Kampagnenkarte, ein sichtbarer Vollbild-Knopf und das M8-Intro neu eingesprochen.
+
+### Hinzugefügt
+- **Stahl-Kette in der Vorratsleiste:** Statt „Eisenerz → Eisen“ und getrennt „Kohle → Stahl“ steht jetzt in einem Rahmen **Eisenerz → Eisen + Kohle → Stahl**. So sieht man, dass Stahl Eisen und Kohle braucht.
+- **Knappe Zutaten sichtbar:**
+  - Kupfer-, Zinn- und Eisenerz sowie Kohle bleiben oben stehen, solange eine Schmelze oder Köhlerei sie braucht, auch bei leerem Lager. Vorher verschwanden sie, sobald die Schmelze jedes Stück sofort verbrauchte.
+  - Fehlt einer arbeitenden Schmelze eine Zutat, bekommt sie einen orangen Rand.
+  - Im Schmelzen-Fenster steht dann „⚠ Nachschub knapp: … – es geht nur so schnell, wie es nachkommt“ und beim Ertrag „bis +6/min“ statt „+6/min“.
+- **Admin-Bereich aktualisiert sich selbst:**
+  - Meldungen werden alle 5 s abgefragt, der Rest alle 30 s, und sofort beim Zurückkehren zum Tab.
+  - Eine neue Meldung zeigt einen Hinweis („🐞 Neuer Fehler: …“ / „💡 Neue Idee: …“).
+  - Der Tab-Titel zeigt die Zahl der offenen Meldungen, z. B. „(3) Skaldenfeld Admin“.
+- **💡 auf der Kampagnenkarte:** Ideen und Fehler kann man jetzt auch auf der Weltkarte melden.
+- **Kopfleiste der Kampagnenkarte auf dem Handy:** Auf schmalen Bildschirmen zeigt der Konto-Knopf nur 👤 und der Titel wird gekürzt. Bis 370 px steht nur das Logo da, damit alle Knöpfe Platz haben.
+- **Mine, klarerer Text:** Bei mehreren Arbeitern steht jetzt z. B. „2 Arbeiter teilen sich auf 3 Erze auf – je ⅔ Arbeiter pro Erz (zusammen 2)“ statt „je zwei Drittel“.
+- **Bot-Grundlage für den Zuschau-Bot:** Das „Gehirn“ des Test-Bots liegt jetzt in `src/logik/bot.js` und kann später auch im Browser laufen. Es liefert, was der Bot vorhat, z. B. „Schmiede bauen – Eisen fehlt“, und führt es aus. `werkzeuge/durchspielen.mjs` spielt damit genau wie vorher.
+
+### Bugs
+- **Vollbild-Knopf ohne Symbol:** Neben dem Konto bzw. zwischen 💡 und 🔊 war nur ein leeres Feld. Das Symbol wurde gesetzt, bevor der Knopf auf der Seite stand, und danach nie wieder. Jetzt ist es sofort da.
+- **Meldungsfenster und Versionshinweis auf der Kampagnenkarte unsichtbar:** Die Kampagnenkarte blendete beide aus. Jetzt erscheinen sie.
+- **M8-Intro mit Sprechfehlern:** Die Stimme sagte u. a. „Die Bauer“ statt „Baue“, „Kläger“ statt „Krieger“ und „Sperre“ statt „Späher“. Alle Szenen von M8 (Film, Ziele, Abschluss) sind neu eingesprochen. Das Sprechwerkzeug prüft jetzt zusätzlich, ob Whisper „Clan“, „Köhler“, „Späher“ und „Axtkrieger“ hört.
+
+### Getestet
+- Alle 426 Tests grün (`node tests/lauf.js`), davon 6 neu:
+  - Bot-Kern: baut, gleiche Ergebnisse bei zwei Läufen, Schritt für Schritt wie am Stück, unbekannte Mission/Stil.
+  - Leiste: Stahl-Kette in einer Gruppe; Zutaten einer arbeitenden Schmelze sichtbar und knapp.
+  - Gegenprobe: Ohne das Anhängen der Kette wird der Test rot.
+- Bot vor und nach dem Umbau: alle 10 Missionen × 3 Stile mit identischen Berichten. M2 vorsichtig, M7 normal und M9 schnell zusätzlich selbst nachgerechnet.
+- Im Browser:
+  - M8 auf Desktop, iPad und iPhone: Leiste zeigt „Eisenerz → Eisen + Kohle → Stahl“, kein seitliches Scrollen, keine Fehler.
+  - Kampagnenkarte auf Desktop, iPad, iPhone 13, iPhone SE und Android mit 360 px: Vollbild-Symbol da, 💡-Dialog sichtbar und schließbar, alle Knöpfe im Bildschirm.
+  - Admin gegen eine Test-Instanz: Eine von außen geschickte Idee erscheint nach 3,7 s als Hinweis, der Tab-Titel zählt hoch. Oberflächentest 218 Prüfungen, 0 Fehler.
+- M8-Stimme per Whisper gegengehört. Die meisten Fehler sind weg. „Clan“, „Köhler“/„Köhlerei“ und „Späher“ erkennt das Whisper-Modell weiterhin teils falsch. Ob sie wirklich falsch klingen, ist nicht geprüft und muss Sebastian anhören.
+
+### Danke
+- Danke an Sebastian für die Hinweise zu 💡 auf der Kampagnenkarte, zum unsichtbaren Vollbild-Symbol, zur Stahl-Anzeige, zur leeren Bronze-Anzeige, zum ⅔-Text, zum M8-Intro und zur Aktualisierung des Admin-Bereichs.
+
 ## 0.7.110 — 18.12.2026
 Meldungen zeigen jetzt, was in den letzten Minuten davor passiert ist, mit Spielstand zum Nachladen. Neue Versionen kündigen sich im Spiel an.
 

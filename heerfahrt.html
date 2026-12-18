@@ -124,6 +124,7 @@
   .res .rc .pos{color:#9bd88a}
   .res .rc.ruhm{border-color:rgba(230,188,82,.55)} .res .rc.ruhm .w{color:#ffe08a} .res .rc.ruhm .ic{color:#ffe08a}
   /* Gruppen zusammengehöriger Rohstoffe (Erz → Barren): ein Stück mit goldenem Rand, „+“ bzw. „→“ als Plakette dazwischen */
+  .res .rc.knapp,.res .rgruppe > .rc.knapp{box-shadow:0 0 0 2px rgba(240,135,44,.95)}   /* Schmelze wartet auf diese Zutat */
   .res .rgruppe{display:flex;gap:10px;border-radius:12px;background:rgba(26,21,18,.85);box-shadow:0 0 0 2px rgba(240,201,96,.55),0 4px 12px rgba(0,0,0,.45)}
   .res .rgruppe > .rc{position:relative;box-shadow:none}
   .res .rgruppe > .rc + .rc::before,.res .rgruppe > .rc.ziel::before{position:absolute;z-index:1;left:-14px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;
@@ -231,10 +232,12 @@
   @keyframes schneefall{from{background-position:0 0,0 0,0 0,0 0,0 0}to{background-position:30px 200px,-20px 200px,15px 200px,-10px 200px,25px 200px}}
 
   /* ---------- Kampagnenkarte, Einsatzbesprechung, Abschluss ---------- */
-  body.auf-kampagne > *:not(.kampagne):not(.app-einladung):not(.app-pfeil):not(.film):not(#fehler):not(#anmeldung):not(#ueberholt):not(#ton-feld){display:none !important}
+  body.auf-kampagne > *:not(.kampagne):not(.app-einladung):not(.app-pfeil):not(.film):not(#fehler):not(#anmeldung):not(#ueberholt):not(#ton-feld):not(#melder-dialog):not(#versionshinweis){display:none !important}
   /* Ton: Knopf (🔊/🔇) und Einstellungsfeld */
   .k-kopf .k-ton{margin-left:8px;min-width:44px;padding:0 10px;font-size:18px}
   .k-kopf > .k-ton:nth-child(3){margin-left:auto}
+  @media (max-width:430px){.k-kopf .k-konto .lang{display:none} .k-kopf .k-konto{padding:0 11px} .k-kopf .k-ton{margin-left:4px;min-width:40px;padding:0 6px} .k-kopf{gap:8px} .k-kopf .k-titel{min-width:0;flex:1 1 auto} .k-kopf .k-titel{overflow:hidden} .k-kopf .k-titel h1{font-size:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .k-kopf .k-unter{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+  @media (max-width:370px){.k-kopf .k-titel{display:none} .k-kopf > .k-konto{margin-left:auto}}   /* sehr schmal: nur Logo + Knöpfe */   /* Handy: Konto nur 👤, damit 💡/Vollbild/Ton daneben passen */
   .titel .ton-knopf,#b-melder{font-size:17px}
   .vollbild-knopf{display:inline-flex;align-items:center;justify-content:center;gap:2px} .vollbild-knopf svg{flex:none}
   .vollbild-knopf .lang{display:none}   /* nur das Symbol, Erklärung im Tooltip */

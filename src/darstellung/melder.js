@@ -119,7 +119,7 @@ export function fehlerMelderAn() {
 // 💡-Knopf (in die Kopfleiste) + kleiner Dialog. opts.onOffen/onZu: Spiel anhalten / fortsetzen.
 export function melderKnopfAn(ziel, opts = {}) {
   const k = document.createElement("button");
-  k.id = "b-melder"; k.className = "neu"; k.type = "button";
+  k.id = opts.id || "b-melder"; k.className = opts.klasse || "neu"; k.type = "button";
   k.title = "Idee oder Fehler melden"; k.setAttribute("aria-label", "Idee oder Fehler melden");
   k.textContent = "💡";
   k.onclick = () => oeffneDialog(opts);

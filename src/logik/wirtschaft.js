@@ -35,7 +35,26 @@ export function leistenRohstoffe(z, D, bilanz) {
   const ids = ["holz", "stein", "nahrung", "silber"].filter((id) => nutzbar.has(id));
   for (const id of Object.keys(z.lager)) if (!ids.includes(id) && (z.lager[id] || 0) >= 1) ids.push(id);
   for (const id of Object.keys(bilanz || {})) if (!ids.includes(id) && bilanz[id] > 1e-6) ids.push(id);
+  // Zutaten arbeitender Schmelzen/Köhlereien bleiben sichtbar, auch bei leerem Lager – sonst verschwand z. B. Kupfererz,
+  // sobald die Schmelze jedes Stück sofort verbrauchte, und man sah nicht, worauf sie wartet (Meldung 18.12.2026)
+  for (const id of aktiveZutaten(z, D).alle) if (!ids.includes(id) && nutzbar.has(id)) ids.push(id);
   return ids;
+}
+// Zutaten, die eine arbeitende Schmelze/Köhlerei gerade braucht (alle) und von denen weniger als ein Rezept im Lager
+// liegt (knapp: sie wartet auf Nachschub bzw. verbraucht jedes Stück sofort)
+export function aktiveZutaten(z, D) {
+  const alle = new Set(), knapp = new Set();
+  for (const { g } of alleGebaeude(z)) {
+    const d = gebaeudeDef(D, g.typ);
+    if (!d?.rezepte || !(g.stufe >= 1) || g.bau || g.abriss || !(g.arbeiter > 0)) continue;
+    const rz = schmelzRezepte(D, g.typ, g.stufe);
+    const aktiv = mehrereRezepte(D, g) ? schmelzLinien(z, D, g).filter((l) => l.arbeiter > 0).map((l) => l.ware) : rz.map((r) => r.ware);
+    for (const r of rz) if (aktiv.includes(r.ware)) for (const [id, n] of Object.entries(r.zutaten)) {
+      alle.add(id);
+      if ((z.lager[id] || 0) + 1e-9 < n) knapp.add(id);
+    }
+  }
+  return { alle, knapp };
 }
 export function nutzbareRohstoffe(z, D) {
   const s = new Set(["holz", "nahrung", "silber"]);
@@ -394,8 +413,14 @@ export function leistenReihen(D, ids) {
     if (!r) { vergeben.add(id); aus.push({ ids: [id], ziel: null }); continue; }
     const glieder = r.glieder.filter((g) => da.has(g) && !vergeben.has(g));
     for (const g of glieder) vergeben.add(g);
-    aus.push({ ids: glieder, ziel: glieder.includes(r.ziel) ? r.ziel : null });
+    const neu = { ids: glieder, ziel: glieder.includes(r.ziel) ? r.ziel : null };
+    // Kette (Wunsch 18.12.2026: „Stahl braucht Eisen und Kohle – sichtbar machen“): Ist eine Zutat dieses Rezepts schon
+    // das Ergebnis einer Gruppe (Eisenerz → Eisen), wird angehängt: Eisenerz → Eisen + Kohle → Stahl
+    const vor = aus.find((q) => q.ids.length > 1 && q.ziel && q.ziel !== r.ziel && r.glieder.includes(q.ziel));
+    if (vor) { vor.ids.push(...glieder); vor.ziele = [...vor.ziele, ...(neu.ziel ? [neu.ziel] : [])]; if (neu.ziel) vor.ziel = neu.ziel; }
+    else aus.push({ ...neu, ziele: neu.ziel ? [neu.ziel] : [] });
   }
+  for (const q of aus) q.ziele ||= q.ziel ? [q.ziel] : [];
   return aus;
 }
 export function schmelzRezepte(D, typ, stufe) {
@@ -674,7 +699,10 @@ export function anteilText(n) {
 // Erklärung beim Abwechseln: „der Arbeiter wechselt zwischen den Erzen ab – je ein Drittel.“
 export function wechselText(arbeiter, anteil) {
   const b = BRUECHE.find(([w]) => Math.abs(w - anteil) < 0.005);
-  return (arbeiter === 1 ? "der Arbeiter wechselt" : arbeiter + " Arbeiter wechseln") + " zwischen den Erzen ab – je " + (b ? b[2] : anteilText(anteil) + " Arbeiter") + ".";
+  if (arbeiter === 1) return "der Arbeiter wechselt zwischen den Erzen ab – je " + (b ? b[2] : anteilText(anteil) + " Arbeiter") + ".";
+  // mehrere: „je zwei Drittel“ war unklar (wovon?) – Meldung 18.12.2026; jetzt mit Einheit und Summe
+  const erze = Math.round(arbeiter / anteil);
+  return arbeiter + " Arbeiter teilen sich auf " + erze + " Erze auf – je " + anteilText(anteil) + " Arbeiter pro Erz (zusammen " + arbeiter + ").";
 }
 
 // Mine mit mehreren Erzen: Wie viele Arbeiter sind auf welchem Erz? (Wunsch 13.12.2026)

@@ -154,6 +154,7 @@ async function start() {
     // und er läuft in der Mission einfach weiter – bei einem Seitenwechsel wäre dort erneut ein Antippen nötig.
     const wahl = await new Promise((weiter) => {
       zeigeKampagne({ K, D, kamp, version: VERSION, ruhmFuer, tonKnopf: tonKnopf("k-konto k-ton"), vollbildKnopf: vollbildKnopf("k-konto k-ton"),
+        melderKnopf: melderKnopfAn(null, { klasse: "k-konto k-ton", id: "k-melder" }),   // 💡 auch auf der Kampagnenkarte
         gespeichert: (id) => !!speicher.lies(missionSpeicher(id)),
         onStart: (id, neu) => { if (neu) speicher.loesche(missionSpeicher(id)); allesHochladen(); weiter({ mission: id }); },
         onFrei: () => { allesHochladen(); weiter({ karte: "espenhain_tal" }); },
@@ -303,7 +304,7 @@ async function start() {
     // kleinere Kästchen im Raster, ohne „/Lagergröße“ und „/min“ (volles Lager bleibt rot, Details im Tooltip)
     const kompakt = ids.length + 1 + (mission ? 1 : 0) >= LEISTE_KOMPAKT_AB && kleinesGeraet.matches;   // + Bürger (+ Ruhm)
     const ruhmJetzt = mission && z.mission ? [Math.floor(z.mission.ruhm), MI.ruhmProMinute(karte, z)] : null;
-    const sig = JSON.stringify([kompakt, ids.map((id) => [Math.floor(z.lager[id] || 0), bil[id] || 0, W.lagerVoll(z, D, id)]), kap, belegt, z.siedler, wohn, !!z.hunger, kaempfer, ruhmJetzt]);
+    const sig = JSON.stringify([kompakt, ids.map((id) => [Math.floor(z.lager[id] || 0), bil[id] || 0, W.lagerVoll(z, D, id)]), kap, belegt, z.siedler, wohn, !!z.hunger, kaempfer, ruhmJetzt, [...W.aktiveZutaten(z, D).knapp]]);
     if (sig === resSig) return;
     resSig = sig;
     resBox.classList.toggle("kompakt", kompakt);
@@ -311,14 +312,15 @@ async function start() {
     // Die Kästchen bleiben bestehen – nur geänderte Zahlen/Texte werden ersetzt. (Vorher wurde die ganze Leiste
     // jedes Mal neu gebaut; die Erz-Bildchen luden dabei neu und die Leiste flackerte, v. a. auf iPhone/iPad.)
     // Zusammengehöriges als Gruppe (Kupfererz + Zinnerz → Bronze, Eisenerz → Eisen): gemeinsamer Rahmen, „+“/„→“ dazwischen
-    const reihen = W.leistenReihen(D, ids), rolle = new Map();
-    for (const rh of reihen) if (rh.ids.length > 1) for (const id of rh.ids) rolle.set(id, id === rh.ziel ? " ziel" : " zutat");
+    const reihen = W.leistenReihen(D, ids), rolle = new Map(), knapp = W.aktiveZutaten(z, D).knapp;
+    for (const rh of reihen) if (rh.ids.length > 1) for (const id of rh.ids) rolle.set(id, rh.ziele.includes(id) ? " ziel" : " zutat");   // Kette: Eisen ist Ergebnis UND Zutat (… → Eisen + Kohle → Stahl)
     const chipRoots = ids.map((id) => {
       const n = Math.floor(z.lager[id] || 0), begrenzt = W.istBegrenzt(D, id);
       const istVoll = begrenzt && W.lagerVoll(z, D, id);
       const hunger = id === "nahrung" && z.hunger;
       const c = leistenChip(id, res(id).icon);
-      setzeChip(c, "rc" + (rolle.get(id) || "") + (istVoll ? " voll" : "") + (hunger ? " hunger" : ""), res(id).name + " " + zahl(n) + (begrenzt && kap ? "/" + zahl(kap) : "") + (istVoll ? " – Lager voll" : ""),
+      const istKnapp = knapp.has(id) && !istVoll;   // Schmelze wartet auf diese Zutat
+      setzeChip(c, "rc" + (rolle.get(id) || "") + (istVoll ? " voll" : "") + (istKnapp ? " knapp" : "") + (hunger ? " hunger" : ""), res(id).name + " " + zahl(n) + (begrenzt && kap ? "/" + zahl(kap) : "") + (istVoll ? " – Lager voll" : "") + (istKnapp ? " – wird sofort verbraucht, die Schmelze wartet auf Nachschub" : ""),
         zahl(n) + (begrenzt && kap && !kompakt ? "/" + zahl(kap) : ""),
         hunger ? "hunger" : id === "silber" ? "" : "b:" + (bil[id] || 0),
         () => (hunger ? [el("span", { class: "neg" }, "Hunger!")] : id === "silber" ? [] : [bilanzText(bil[id] || 0)]));
@@ -798,6 +800,8 @@ async function start() {
     : id === "eisen" ? "Die Schmelze macht Eisen aus Eisenerz." : "";
   function schmelzeAbschnitte(i, g, p) {
     const sm = i.schmelze, out = [], meiler = i.typ === "koehlerei", ofen = meiler ? "Meiler" : "Ofen";
+    // Zutaten dieser Ware, von denen weniger als ein Rezept im Lager liegt (der Ofen läuft nur, solange Nachschub kommt)
+    const knappFuer = (ware) => Object.entries((sm.alleRezepte || []).find((r) => r.ware === ware)?.zutaten || {}).filter(([id, n]) => (zustand.lager[id] || 0) + 1e-9 < n).map(([id]) => id);
     const zeilen = [];
     if (sm.linien && g && p) {   // ab Stufe 2: je Ware ein Ofen mit eigenen Arbeitern (−/+ verschiebt, wie bei der Mine)
       for (const l of sm.linien) {
@@ -807,8 +811,9 @@ async function start() {
             el("button", { type: "button", "aria-label": "Ein Arbeiter weniger auf " + res(l.ware).name, disabled: l.arbeiter <= 0, onclick: () => { W.verschiebeWare(zustand, D, g.id, p.nr, l.ware, -1); nachAktion(); } }, "−"),
             el("span", { class: "zahl" }, String(l.arbeiter)),
             el("button", { type: "button", "aria-label": "Ein Arbeiter mehr auf " + res(l.ware).name, disabled: l.arbeiter >= i.arbeiter, onclick: () => { W.verschiebeWare(zustand, D, g.id, p.nr, l.ware, +1); nachAktion(); } }, "+")),
-          l.arbeiter && l.proMin > 0 && (l.art === "laeuft" || l.art === "bereit") ? dyn("b", { class: "kl" }, "+" + eine(l.proMin) + "/min") : el("span", {})));
+          l.arbeiter && l.proMin > 0 && (l.art === "laeuft" || l.art === "bereit") ? dyn("b", { class: "kl" }, (knappFuer(l.ware).length ? "bis +" : "+") + eine(l.proMin) + "/min") : el("span", {})));
         if (l.art === "laeuft") zeilen.push(el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round(l.fort * 100) + "%;background:#e0803a" })));
+        if (l.arbeiter > 0 && l.art === "laeuft" && knappFuer(l.ware).length) zeilen.push(el("div", { class: "warn kl" }, "⚠ Nachschub knapp: " + knappFuer(l.ware).map((id) => res(id).icon + " " + res(id).name).join(" und ") + " fehlt im Lager – es geht nur so schnell, wie es nachkommt."));
         else if (l.arbeiter > 0 && l.art === "zutaten") zeilen.push(el("div", { class: "dim kl" }, ofen + " kalt – es fehlt " + (l.fehlt || []).map((id) => res(id).icon + " " + res(id).name).join(" und ") + "."));
         else if (l.arbeiter > 0 && l.art === "voll") zeilen.push(el("div", { class: "dim kl" }, "Ruht – kein Platz im Lager."));
       }

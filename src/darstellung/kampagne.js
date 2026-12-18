@@ -75,11 +75,11 @@ export function zeigeKampagne(opts) {
   // Konto: angemeldet → Stand auf allen Geräten gleich; sonst nur auf diesem Gerät
   const ko = opts.konto;
   const kontoKnopf = ko ? (ko.name
-    ? el("button", { type: "button", class: "k-konto an", title: "Dein Stand ist auf allen Geräten gleich. Tippen zum Abmelden.", onclick: () => { if (confirm("Auf diesem Gerät abmelden?")) ko.abmelden(); } }, "👤 " + ko.name + " ☁︎")
-    : el("button", { type: "button", class: "k-konto", title: "Anmelden: auf jedem Gerät weiterspielen", onclick: () => ko.anmelden() }, "👤 Anmelden")) : null;
+    ? el("button", { type: "button", class: "k-konto an", title: "Dein Stand ist auf allen Geräten gleich. Tippen zum Abmelden.", onclick: () => { if (confirm("Auf diesem Gerät abmelden?")) ko.abmelden(); } }, "👤", el("span", { class: "lang" }, " " + ko.name + " ☁︎"))
+    : el("button", { type: "button", class: "k-konto", title: "Anmelden: auf jedem Gerät weiterspielen", onclick: () => ko.anmelden(), "aria-label": "Anmelden" }, "👤", el("span", { class: "lang" }, " Anmelden"))) : null;
   const kopf = el("div", { class: "k-kopf" },
     el("img", { src: "icons/icon-192.png", alt: "", width: 56, height: 56 }),
-    el("div", { class: "k-titel" }, el("h1", {}, "Skaldenfeld"), el("div", { class: "k-unter" }, h.untertitel)), kontoKnopf, opts.vollbildKnopf || null, opts.tonKnopf || null);
+    el("div", { class: "k-titel" }, el("h1", {}, "Skaldenfeld"), el("div", { class: "k-unter" }, h.untertitel)), kontoKnopf, opts.melderKnopf || null, opts.vollbildKnopf || null, opts.tonKnopf || null);
   const clan = el("div", { class: "k-clan" },
     el("span", { class: "k-ruhm", title: "Clan-Ruhm: wächst mit dem Ruhm deiner Missionen und schaltet Fähigkeiten des Jarls frei" }, "⭐ Clan-Ruhm " + Math.round(kamp.clanRuhm || 0)),
     ...(K.faehigkeiten || []).map((f) => el("span", { class: "k-faehig" + (freiF.has(f.id) ? " frei" : ""), title: f.text },

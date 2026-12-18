@@ -36,5 +36,6 @@ await import("./melder.test.js");
 await import("./spur.test.js");
 await import("./version.test.js");
 await import("./gebietsangriff.test.js");
+await import("./bot.test.js");
 
 bericht();

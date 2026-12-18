@@ -170,7 +170,32 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     ansicht("app");
     zeige();
     ladeAlles();
-    clearInterval(timer); timer = setInterval(function () { if (!document.hidden) ladeAlles(); }, 60000);
+    // Meldungen alle 5 s (Wunsch 18.12.2026: „alle paar Sekunden aktualisieren, damit ich die Bugs und Features bekomme“),
+    // alles andere alle 30 s; beim Zurückkehren zum Tab sofort
+    clearInterval(timer); timer = setInterval(function () { if (!document.hidden) meldungenPruefen(); }, 5000);
+    clearInterval(timer2); timer2 = setInterval(function () { if (!document.hidden) ladeAlles(); }, 30000);
+  }
+  var timer2 = 0, meldSig = null, titelBasis = document.title;
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && D.ich) meldungenPruefen(); });
+  function meldungsSig() { return JSON.stringify((D.meldungen || []).map(function (m) { return [m.id, m.status, m.anzahl, m.zuletzt]; })); }
+  function titelZaehler() {
+    var offen = (D.meldungen || []).filter(function (m) { return m.status === "neu"; }).length;
+    document.title = (offen ? "(" + offen + ") " : "") + titelBasis;
+  }
+  function meldungenPruefen() {
+    var vorher = meldSig;
+    return ladeMeldungen().then(function () {
+      var sig = meldungsSig();
+      if (sig === vorher) return;
+      meldSig = sig;
+      if (vorher) {   // neue Meldungen seit der letzten Abfrage → Hinweis
+        var alt = {}; JSON.parse(vorher).forEach(function (x) { alt[x[0]] = 1; });
+        var neu = (D.meldungen || []).filter(function (m) { return !alt[m.id]; });
+        if (neu.length) hinweis((neu[0].art === "fehler" ? "🐞 Neuer Fehler: " : "💡 Neue Idee: ") + String(neu[0].text || "").slice(0, 70) + (neu.length > 1 ? " (+" + (neu.length - 1) + " weitere)" : ""));
+      }
+      meldungenZeigen(); titelZaehler();
+      ladeUebersicht().then(dashboardZeigen);
+    });
   }
   function pruefeSitzung() {
     api("ich", undefined, { ohne401: true }).then(function (r) {
@@ -180,7 +205,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
 
   // ---------- Daten laden ----------
   function ladeAlles() {
-    return Promise.all([ladeUebersicht(), ladeSpieler(), ladeRechnungen(), ladeMeldungen()]).then(function () { alleZeigen(); });
+    return Promise.all([ladeUebersicht(), ladeSpieler(), ladeRechnungen(), ladeMeldungen()]).then(function () { if (meldSig === null) meldSig = meldungsSig(); alleZeigen(); titelZaehler(); });
   }
   function ladeUebersicht() { return api("uebersicht").then(function (r) { if (r.ok) D.uebersicht = r.daten; }); }
   function ladeSpieler() {
