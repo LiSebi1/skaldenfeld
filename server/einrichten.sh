@@ -129,12 +129,12 @@ schritt "6/6 Caddy (HTTPS automatisch, sobald die Domains auf $IP zeigen)"
 cat > /etc/caddy/Caddyfile <<EOF
 # Skaldenfeld – HTTPS automatisch, sobald die Domains auf diesen Server zeigen
 
-# Website: nur Dateien aus /web/ (vorerst die In-Arbeit-Seite auf /)
+# Website: nur Dateien aus /web/ (Landingpage auf /, online seit 18.12.2026)
 (webseite) {
 	encode gzip
 	root * /opt/skaldenfeld
 	@start path /
-	rewrite @start /web/bald/index.html
+	rewrite @start /web/index.html
 	@sonst not path /web/*
 	respond @sonst "Nicht gefunden" 404
 	file_server
