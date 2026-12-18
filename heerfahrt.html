@@ -7,7 +7,8 @@
 <!-- iPad/iPhone als App: deckende schwarze Statusleiste. Bei durchsichtiger Leiste legt iPadOS einen ~110 px hohen
      Weichzeichner über den oberen Rand – Titel und Rohstoffleiste wirkten verschwommen (gemeldet 16.12.2026). -->
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<title>Skaldenfeld – Heerfahrt</title>
+<title>Skaldenfeld</title>
+<script>/* Nicht auf skaldenfeld.com (PC/Tailscale) = Testserver – im Tab sichtbar */ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – Testserver";</script>
 <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="icons/favicon-16.png" sizes="16x16" type="image/png">

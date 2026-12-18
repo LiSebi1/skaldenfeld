@@ -26,18 +26,21 @@
     <form id="form-einrichten" hidden>
       <p class="fehler" id="ein-fehler" role="alert" hidden></p>
       <p style="margin:0 0 10px;font-weight:800">Zwei-Faktor einrichten</p>
+      <p class="klein" style="margin:0 0 8px"><b>Am PC:</b> In Google Authenticator auf <b>+</b> → <b>QR-Code scannen</b> und diesen Code scannen.</p>
+      <div class="qr" id="ein-qr" hidden></div>
+      <p class="klein" style="margin:10px 0 6px"><b>Am Handy selbst:</b></p>
       <ol>
-        <li><b>Google Authenticator</b> öffnen</li>
-        <li>Auf <b>+</b> tippen, dann <b>Einrichtungsschlüssel eingeben</b></li>
-        <li>Kontoname: <b>Skaldenfeld Admin</b></li>
-        <li>Schlüssel: der Schlüssel unten, Art <b>zeitbasiert</b></li>
+        <li>Unten auf <b>Kopieren</b> tippen</li>
+        <li><b>Google Authenticator</b> öffnen, auf <b>+</b> tippen, dann <b>Einrichtungsschlüssel eingeben</b></li>
+        <li>Kontoname: <b>Skaldenfeld Admin</b>, Schlüssel einfügen, Art <b>zeitbasiert</b></li>
       </ol>
       <div class="schluessel" id="ein-schluessel"></div>
       <div class="knopf-reihe">
         <button type="button" class="knopf" data-a="kopieren-schluessel">Kopieren</button>
-        <a class="knopf" id="ein-link" href="#" hidden>In Google Authenticator öffnen</a>
+        <a class="knopf" id="ein-link" href="#" hidden>In Code-App öffnen</a>
       </div>
-      <label>Erster 6-stelliger Code<input name="code" id="ein-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="123456" required></label>
+      <p class="klein" style="margin:6px 0 12px">„In Code-App öffnen“: Am iPhone öffnet sich dabei meist die <b>Passwörter</b>-App (geht auch). Für Google Authenticator lieber kopieren.</p>
+      <label>Danach: den 6-stelligen Code aus der App<input name="code" id="ein-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="123456" required></label>
       <button class="knopf haupt">Einrichtung abschließen</button>
       <button type="button" class="zurueck" data-a="zurueck-anmelden">← zurück zur Anmeldung</button>
     </form>
@@ -183,6 +186,7 @@
 </div>
 <div class="hinweis" id="hinweis" role="status"></div>
 <div class="tipp" id="tipp"></div>
+<script src="qrcode.js"></script>
 <script src="admin.js"></script>
 </body>
 </html>

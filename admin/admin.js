@@ -1,3 +1,5 @@
+// Nicht auf skaldenfeld.com (PC/Tailscale) = Testserver – im Tab sichtbar
+if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – Testserver";
 /* Skaldenfeld Verwaltung – Oberfläche (arbeitet gegen /admin/api/*, siehe server/ADMIN-API.md)
    Keine Fremdbibliotheken. Alle Server-Texte werden vor dem Einfügen escaped. */
 (function () {
@@ -135,6 +137,16 @@
     $("ein-schluessel").dataset.roh = String(d.geheimnis || "").replace(/\s+/g, "");
     var l = $("ein-link"), ok = typeof d.otpauth === "string" && /^otpauth:\/\//i.test(d.otpauth);
     l.hidden = !ok; if (ok) l.setAttribute("href", d.otpauth); else l.removeAttribute("href");
+    // QR-Code zum Scannen mit Google Authenticator (Bibliothek admin/qrcode.js, MIT, ohne Verbindung nach außen)
+    var qrBox = $("ein-qr");
+    qrBox.hidden = true; qrBox.textContent = "";
+    if (ok && typeof window.qrcode === "function") {
+      try {
+        var qr = window.qrcode(0, "M"); qr.addData(d.otpauth); qr.make();
+        qrBox.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
+        qrBox.setAttribute("aria-label", "QR-Code für die Code-App"); qrBox.hidden = false;
+      } catch (e) { qrBox.hidden = true; }
+    }
     $("ein-code").value = ""; fehlerZeile("ein-fehler", "");
     $("ein-code").focus();
   }

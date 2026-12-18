@@ -4,6 +4,27 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.108 — 18.12.2026
+Admin-Bereich: QR-Code für Google Authenticator und klarere Anleitung am iPhone. Der Tab zeigt am PC „Skaldenfeld – Testserver“.
+
+### Hinzugefügt
+- **QR-Code beim Einrichten der Code-App:** Am PC öffnet man den Admin-Bereich und scannt den Code mit Google Authenticator (+ → QR-Code scannen). Erzeugt wird er von der freien Bibliothek „qrcode-generator“ (MIT-Lizenz, `admin/qrcode.js`). Sie läuft im Browser, ohne Verbindung nach außen.
+- **Tab-Titel:** Am PC und über Tailscale steht „Skaldenfeld – Testserver“ bzw. „Skaldenfeld Admin – Testserver“. Live auf skaldenfeld.com nur „Skaldenfeld“ bzw. „Skaldenfeld Admin“. Das „– Heerfahrt“ im Titel fällt weg.
+
+### Bugs
+- **„In Google Authenticator öffnen“ öffnete am iPhone die Passwörter-App:** iOS öffnet solche Einrichtungslinks mit der eingebauten Passwörter-App, eine Webseite kann das nicht ändern. Der Knopf heißt jetzt „In Code-App öffnen“, mit Hinweis darauf. Die Anleitung führt am Handy für Google Authenticator über „Kopieren“ → „Einrichtungsschlüssel eingeben“.
+- **Anmeldefenster am iPhone zu breit:** Die Anmeldekarte war fest 420 px breit, die Seite ließ sich am iPhone seitlich verschieben. Jetzt passt sie sich der Bildschirmbreite an.
+
+### Getestet
+- Alle 409 Tests grün (`node tests/lauf.js`).
+- QR-Bibliothek: ihre eigenen 5 Prüfungen mit festen Referenzbildern grün, die Datei im Projekt ist identisch mit dem Original.
+- Admin-Oberfläche auf Desktop, iPad und iPhone: 218 Prüfungen, 0 Fehler. Neu geprüft: QR-Code sichtbar. Einrichtungsfenster am iPhone ohne seitliches Scrollen, angesehen.
+- Tab-Titel im Browser: am PC mit „Testserver“, auf (nachgestellten) skaldenfeld.com-Adressen ohne.
+- Den QR-Code mit einer echten Kamera zu scannen, konnte ich nicht prüfen.
+
+### Danke
+- Danke an Sebastian für die Hinweise vom iPhone, den Wunsch nach QR-Code und den Testserver-Titel.
+
 ## 0.7.107 — 18.12.2026
 Schickst du deine Armee in ein eigenes Gebiet, in dem Gegner stehen (z. B. bei einem Frost-Überfall), greift sie an, sobald sie das Gebiet betritt.
 
