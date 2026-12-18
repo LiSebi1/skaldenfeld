@@ -19,7 +19,7 @@ import { createHmac, createHash, randomBytes, scryptSync, timingSafeEqual } from
 import { readFileSync, writeFileSync, renameSync, statSync, readdirSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { externStatus, externErzeugen, externAusschalten } from "./extern.js";
-import { nameNormal, NAME_MUSTER, PASSWORT_MIN, kontoAnlegen, alleAbmelden, kontoSperren, geschenkSetzen, testKontoSetzen,
+import { nameNormal, NAME_MUSTER, PASSWORT_MIN, kontoAnlegen, alleAbmelden, kontoSperren, geschenkSetzen, testKontoSetzen, alphaSetzen,
   sitzungPruefen, cookieWert, sende, koerper, bremse } from "./konto.js";
 
 const SCRYPT = { N: 16384, r: 8, p: 1 };
@@ -278,7 +278,7 @@ export function spielerListe(K, A, wurzel, jetzt = Date.now()) {
     const zuletzt = Math.max(n.zuletzt || 0, st.aktiv?.seit || 0) || null;
     return {
       name, erstellt: k.erstellt || null, gesperrt: !!k.gesperrt, test: !!k.test,
-      anzeige: k.anzeige || name, alpha: !!k.alpha, registriert: k.registriert || null, email: k.email || null, neuigkeiten: !!k.neuigkeiten, herkunft: k.herkunft || null,
+      anzeige: k.anzeige || name, alpha: !!k.alpha, registriert: k.registriert || null, alphaSeit: k.alphaSeit || null, email: k.email || null, neuigkeiten: !!k.neuigkeiten, herkunft: k.herkunft || null,
       zuletztAktiv: zuletzt, geraet: n.letzteArt || null, angemeldeteGeraete: geraeteJe[name] || 0,
       fortschritt: { geschafft, sterne: Object.values(ms).reduce((a, e) => a + e.sterne, 0), clanRuhm: Math.round(kamp?.clanRuhm || 0),
         letzteMission: [...ids].reverse().find((id) => ms[id]) || null, missionen: ms },
@@ -420,6 +420,7 @@ export function adminHandler(kontoAbl, A, opts = {}) {
         return ergebnis({ ok: true, abgemeldet: alleAbmelden(kontoAbl, b.name) }), true;
       }
       if (weg === "spieler/test") return ergebnis(testKontoSetzen(kontoAbl, b.name, !!b.test)), true;
+      if (weg === "spieler/alpha") return ergebnis(alphaSetzen(kontoAbl, b.name, !!b.alpha)), true;
       if (weg === "spieler/schenken") return ergebnis(geschenkSetzen(kontoAbl, b.name, b.bis === null ? null : b.bis, b.grund, admin)), true;
       if (weg === "extern/erzeugen") return antw(res, 200, externErzeugen(A)), true;   // neuer Schlüssel, der alte ist sofort ungültig
       if (weg === "extern/aus") return antw(res, 200, externAusschalten(A)), true;

@@ -314,7 +314,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     $("spieler-liste").innerHTML = liste.length ? liste.map(function (s) {
       var f = fort(s), a = zeitMs(s.zuletztAktiv), online = a != null && jetzt() - a < 10 * MIN, u = num(s.umsatz);
       return '<tr data-a="spieler-detail" data-name="' + esc(s.name) + '"><td class="t-name"><span class="name">' + esc(s.name) + "</span>" +
-        (s.gesperrt ? ' <span class="marke-s gesperrt">gesperrt</span>' : "") + (s.test ? ' <span class="marke-s test">🧪 Test</span>' : "") + (s.alpha ? ' <span class="marke-s alpha" title="Registriert am ' + esc(datumKurz(zeitMs(s.registriert))) + '">Alpha · ' + esc(datumKurz(zeitMs(s.registriert))) + "</span>" : "") + (online ? ' <span class="marke-s online">online</span>' : "") + "</td>" +
+        (s.gesperrt ? ' <span class="marke-s gesperrt">gesperrt</span>' : "") + (s.test ? ' <span class="marke-s test">🧪 Test</span>' : "") + (s.alpha ? ' <span class="marke-s alpha" title="Alpha-Tester seit ' + esc(datumKurz(zeitMs(s.registriert || s.alphaSeit))) + '">⚔️ Alpha-Tester</span>' : "") + (online ? ' <span class="marke-s online">online</span>' : "") + "</td>" +
         '<td class="t-fort"><div class="fort"><div class="leiste-m"><i style="width:' + (MI ? Math.min(100, f.g / MI * 100) : 0) + '%"></i></div><span>' + f.g + (MI ? "/" + MI : "") + " · " + f.st + " ★</span></div></td>" +
         '<td class="t-zeit">' + esc(wann(a)) + '</td><td class="t-geraet">' + esc(s.geraet || "–") + '</td><td class="t-mobil">' + esc(wann(a)) + " · " + esc(s.geraet || "–") + (u ? " · " + esc(euro(u)) : "") + "</td>" +
         '<td class="t-abo">' + aboMarke(s) + '</td><td class="t-weg zahl-r">' + (u ? esc(euro(u)) : '<span class="klein">–</span>') + '</td><td class="pfeil">›</td></tr>';
@@ -372,7 +372,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     }
     var kopfZeile = f.g + (MI ? "/" + MI : "") + " Missionen · " + f.st + " ★ · Clan-Ruhm " + f.ruhm;
     var html = "<h2>" + n + "</h2>" +
-      "<div>" + (s.gesperrt ? '<span class="marke-s gesperrt">gesperrt</span> ' : "") + (s.test ? '<span class="marke-s test">🧪 Testkonto</span> ' : "") + (s.alpha ? '<span class="marke-s alpha">Alpha-Tester</span> ' : "") + aboMarke(s) + "</div>" +
+      "<div>" + (s.gesperrt ? '<span class="marke-s gesperrt">gesperrt</span> ' : "") + (s.test ? '<span class="marke-s test">🧪 Testkonto</span> ' : "") + (s.alpha ? '<span class="marke-s alpha">⚔️ Alpha-Tester</span> ' : "") + aboMarke(s) + "</div>" +
       '<h3>Umsatz</h3><div class="mini"><div><span>Gesamt</span><b>' + esc(euro(u)) + "</b></div><div><span>Zahlungen</span><b>" + zahl + "</b></div><div><span>Ø pro Monat</span><b>" + esc(euro(u / monate)) + "</b></div></div>" +
       (u ? monatsBalken(eigene, 70) : '<p class="hinweis-klein">noch kein Zahlungsanbieter</p>') +
       "<h3>Abo</h3>" + abo +
@@ -390,6 +390,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       '<button class="knopf" data-a="pw-auf" data-name="' + n + '">🔑 Passwort zurücksetzen</button>' +
       '<button class="knopf" data-a="geraete-abmelden" data-name="' + n + '">🚪 Auf allen Geräten abmelden</button>' +
       '<button class="knopf" data-a="testkonto" data-name="' + n + '">' + (s.test ? "🧪 Testkonto aufheben" : "🧪 Als Testkonto markieren") + "</button>" +
+      '<button class="knopf" data-a="alpha" data-name="' + n + '">' + (s.alpha ? "⚔️ Alpha-Tester aufheben" : "⚔️ Als Alpha-Tester markieren") + "</button>" +
       '<p class="hinweis-klein">Testkonten zählen im Dashboard nicht mit und bekommen später Test-Werkzeuge im Spiel (z. B. „🤖 Bot macht weiter“).</p>' +
       '<button class="knopf gefahr" data-a="sperren" data-name="' + n + '">' + (s.gesperrt ? "✓ Entsperren" : "⛔ Sperren") + "</button></div>";
     detailAuf("spieler:" + s.name, html);
@@ -417,6 +418,11 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     var s = spielerFinden(name); if (!s) return;
     var neu = !s.test;
     aktion("spieler/test", { name: name, test: neu }, name + (neu ? " ist jetzt ein Testkonto" : " ist kein Testkonto mehr")).then(function (r) { if (r) nachAktion(name); });
+  }
+  function alphaTester(name) {
+    var s = spielerFinden(name); if (!s) return;
+    var neu = !s.alpha;
+    aktion("spieler/alpha", { name: name, alpha: neu }, name + (neu ? " ist jetzt Alpha-Tester" : " ist kein Alpha-Tester mehr")).then(function (r) { if (r) nachAktion(name); });
   }
   function schenkenAuf(name) {
     var s = spielerFinden(name), f = $("form-schenken"); if (!s) return;
@@ -736,6 +742,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       case "geraete-abmelden": aktion("spieler/abmelden", { name: d.name }, d.name + " auf allen Geräten abgemeldet").then(function (r) { if (r) nachAktion(d.name); }); break;
       case "sperren": sperren(d.name); break;
       case "testkonto": testkonto(d.name); break;
+      case "alpha": alphaTester(d.name); break;
       case "schenken-auf": schenkenAuf(d.name); break;
       case "geschenk-ende": geschenkBeenden(d.name); break;
       case "plus-monate": plusMonate(+d.n); break;

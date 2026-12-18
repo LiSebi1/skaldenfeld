@@ -4,6 +4,23 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.129 — 18.12.2026
+Admin: Alpha-Tester wie Testkonten kennzeichnen.
+
+### Hinzugefügt
+- **Spieler-Liste:** Abzeichen „⚔️ Alpha-Tester“ (wie „🧪 Test“), Tooltip mit dem Datum. Vorher stand dort „Alpha · Datum“.
+- **Spieler-Fenster:** Knopf „⚔️ Als Alpha-Tester markieren“ bzw. „… aufheben“. Damit lassen sich auch ältere, lokal angelegte Konten zu Alpha-Testern machen. Route `POST /admin/api/spieler/alpha`; `alphaSeit` merkt das Datum.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release). Neu: setzen, erneut setzen (Datum bleibt), aufheben, unbekannt 404. Gegenprobe: Aufheben ohne Löschen des Datums → rot.
+- **Nicht geprüft:** die Admin-Oberfläche im Browser (nur Syntax und Server-Logik).
+
+### Danke
+- Sebastian
+
 ## 0.7.128 — 18.12.2026
 Zuschauen: Fenster werden gespiegelt, der Zeiger bleibt sichtbar und steht auf demselben Knopf, Updates hängen nicht mehr.
 

@@ -174,6 +174,17 @@ export function testKontoSetzen(ablage, name, test) {
   ablage.kontenSchreiben(k);
   return { ok: true, test: !!test };
 }
+// Alpha-Tester von Hand setzen/aufheben (Sebastian, 18.12.2026: „wie Test, nur halt Alpha-Tester“) – auch für ältere,
+// lokal angelegte Konten. „alphaSeit“ merkt, wann; das Registrierdatum selbst registrierter Konten bleibt unberührt.
+export function alphaSetzen(ablage, name, alpha, jetzt = Date.now()) {
+  name = nameNormal(name);
+  const k = ablage.konten();
+  if (!k[name]) return { ok: false, code: 404, grund: "Spieler nicht gefunden" };
+  if (alpha) { k[name].alpha = true; if (!k[name].alphaSeit) k[name].alphaSeit = new Date(jetzt).toISOString(); }
+  else { delete k[name].alpha; delete k[name].alphaSeit; }
+  ablage.kontenSchreiben(k);
+  return { ok: true, alpha: !!alpha };
+}
 // Abo geschenkt bis einschließlich „bis“ (JJJJ-MM-TT); bis = null beendet das Geschenk
 export function geschenkSetzen(ablage, name, bis, grund = "", von = "") {
   name = nameNormal(name);
