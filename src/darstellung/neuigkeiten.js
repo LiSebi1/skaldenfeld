@@ -18,6 +18,12 @@ export function seit(versionen, gesehen, jetzt = VERSION) {
   return (versionen || []).filter((v) => neuer(v.version, gesehen) && !neuer(v.version, jetzt));
 }
 const datumText = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || "")); return m ? Number(m[3]) + "." + Number(m[2]) + "." + m[1] : ""; };
+// „Version 0.7.112 · 18.12.2026, 17:57 Uhr“ (Uhrzeit = Veröffentlichung, Wunsch 18.12.2026)
+export function kopfText(v) {
+  const d = v && v.datum ? datumText(v.datum) : "";
+  const u = v && /^\d{2}:\d{2}$/.test(String(v.uhrzeit || "")) ? v.uhrzeit + " Uhr" : "";
+  return "Version " + (v && v.version) + (d ? " · " + d + (u ? ", " + u : "") : "");
+}
 
 let daten = null;
 async function laden() {
@@ -60,7 +66,7 @@ export async function zeigeNeuigkeiten({ nur = null, titel = "📜 Neuigkeiten" 
     const abschnitt = document.createElement("section"); abschnitt.className = "nk-version";
     const kopf = document.createElement("div"); kopf.className = "nk-kopf";
     const t = document.createElement("b"); t.textContent = v.titel || "Version " + v.version;
-    const s = document.createElement("span"); s.textContent = "Version " + v.version + (v.datum ? " · " + datumText(v.datum) : "");
+    const s = document.createElement("span"); s.textContent = kopfText(v);
     kopf.append(t, s);
     if (v.version === VERSION) { const j = document.createElement("span"); j.className = "nk-jetzt"; j.textContent = "aktuell"; kopf.append(j); }
     abschnitt.append(kopf);

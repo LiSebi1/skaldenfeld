@@ -1,7 +1,7 @@
 // Update-Verlauf für Spieler (src/daten/neuigkeiten.json, im Spiel „📜 Neuigkeiten“)
 import { readFileSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
-import { neuer, seit } from "../src/darstellung/neuigkeiten.js";
+import { neuer, seit, kopfText } from "../src/darstellung/neuigkeiten.js";
 import { VERSION } from "../src/version.js";
 
 console.log("Neuigkeiten:");
@@ -14,11 +14,19 @@ test("Versionsvergleich und „seit dem letzten Besuch“", () => {
   gleich(seit(v, "0.7.110", "0.7.111").map((x) => x.version), ["0.7.111"], "nichts aus der Zukunft");
 });
 
+test("Kopfzeile mit Datum und Uhrzeit", () => {
+  gleich(kopfText({ version: "0.7.112", datum: "2026-12-18", uhrzeit: "17:57" }), "Version 0.7.112 · 18.12.2026, 17:57 Uhr");
+  gleich(kopfText({ version: "0.7.112", datum: "2026-12-18" }), "Version 0.7.112 · 18.12.2026", "ohne Uhrzeit");
+  gleich(kopfText({ version: "0.7.112", datum: "2026-12-18", uhrzeit: "17 Uhr" }), "Version 0.7.112 · 18.12.2026", "kaputte Uhrzeit weglassen");
+  gleich(kopfText({ version: "0.7.112" }), "Version 0.7.112", "ohne Datum");
+});
+
 test("Neuigkeiten-Datei: gültig, neueste zuerst, nicht neuer als das Spiel, nur Spielersprache", () => {
   const l = N.versionen;
   wahr(Array.isArray(l) && l.length > 0);
   for (const v of l) {
     wahr(/^\d+\.\d+\.\d+$/.test(v.version) && /^\d{4}-\d{2}-\d{2}$/.test(v.datum) && v.titel, "Kopf " + v.version);
+    wahr(v.uhrzeit === undefined || /^([01]\d|2[0-3]):[0-5]\d$/.test(v.uhrzeit), "Uhrzeit " + v.version);
     wahr(["neu", "verbessert", "behoben"].some((k) => Array.isArray(v[k]) && v[k].length), "Inhalt " + v.version);
     const text = JSON.stringify(v);
     wahr(!/\b(server\/|admin|Test|\.js\b|API|Commit)/.test(text), "nichts Technisches in " + v.version);

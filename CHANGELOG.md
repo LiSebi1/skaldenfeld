@@ -4,6 +4,25 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.116 — 18.12.2026
+Neuigkeiten zeigen zu jeder Version auch die Uhrzeit der Veröffentlichung.
+
+### Hinzugefügt
+- „📜 Neuigkeiten“ / „✨ Was ist neu“: Die Kopfzeile jeder Version lautet jetzt z. B. „Version 0.7.112 · 18.12.2026, 17:57 Uhr“.
+  - Neues Feld `uhrzeit` (HH:MM) in `src/daten/neuigkeiten.json`. Ältere Einträge haben die Zeit ihres Release-Tags.
+  - Fehlt die Uhrzeit oder ist sie ungültig, steht wie bisher nur das Datum da.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle 438 Tests grün (`node tests/lauf.js`), davon 1 neu: Kopfzeile mit/ohne/kaputter Uhrzeit und ohne Datum; die Datei-Prüfung kontrolliert jetzt auch das Uhrzeit-Format.
+  - Gegenprobe: Mit der Uhrzeit „25:99“ in der Datei wird der Test rot.
+- Im Browser (Desktop, iPad, iPhone): Fenster geöffnet, alle Versionen zeigen „· Datum, HH:MM Uhr“, kein Überlauf, am iPhone passt die Zeile neben „aktuell“.
+
+### Danke
+- Sebastian (Wunsch: Uhrzeit dazu)
+
 ## 0.7.115 — 18.12.2026
 Zuschau-Bot, Etappe 1: Testkonten können im Spiel sagen „🤖 Bot macht weiter“ und zusehen, wie der Bot die Mission mit sichtbarem Mauszeiger weiterspielt.
 
