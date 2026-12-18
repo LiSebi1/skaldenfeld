@@ -53,5 +53,9 @@ await import("./weg-eigenes-land.test.js");
 await import("./bot-sterne.test.js");
 await import("./faehigkeit-grafik.test.js");
 await import("./statistik.test.js");
+await import("./mail-smtp.test.js");
+await import("./mail-imap.test.js");
+await import("./mail-mime.test.js");
+await import("./postfach-einstellungen.test.js");
 
 bericht();

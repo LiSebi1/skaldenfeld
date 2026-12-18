@@ -183,6 +183,14 @@ Routen für das Spiel (kein Admin; Anlegen nur Testkonto bzw. Testserver, Änder
 - `POST /api/lauf/<code>/diagnose` `{ geraet, art, dSpielzeit, dEinheiten, dGebaeude }`
 
 
+### Postfach (kontakt@skaldenfeld.com, Etappe 2: Einstellungen + Verbindungstest)
+Kern ohne Bibliotheken: `server/mail/smtp.js` (Versand über TLS 465), `server/mail/imap.js` (Abruf/Ordner/Verschieben über TLS 993), `server/mail/mime.js` (eingehende Mails lesen, Unzustellbar/Spam erkennen). Tests: `tests/mail-*.test.js`, `tests/postfach-einstellungen.test.js`.
+Ablage im Datenordner: `mail.json` (Einstellungen, nie das Passwort) und `mail-passwort.json` (nur das Passwort, Rechte 600, liest nur der Server selbst).
+- `GET /admin/api/postfach/einstellungen` → `{ benutzer, imapHost, imapPort, smtpHost, smtpPort, von, schalter, geaendert, geaendertVon, passwortGesetzt }` – das Passwort kommt nie zurück.
+- `POST /admin/api/postfach/einstellungen` `{ … }` → nur bekannte Felder, geprüft (Hostname-Zeichen, Port 1–65535, E-Mail-Form); Fehler → 400, nichts gespeichert.
+- `POST /admin/api/postfach/passwort` `{ passwort }` → `{ ok, passwortGesetzt }` (1–200 Zeichen; leer = löschen).
+- `POST /admin/api/postfach/test` → IMAP (LOGIN, CAPABILITY, LIST, INBOX) und SMTP (Anmeldung, **keine** Mail) → `{ imap: { ok, faehigkeiten, move, uidplus, ordner: [{ name, trenner, flags }], inbox: { anzahl, uidNext, uidValidity }, fehler? }, smtp: { ok, verfahren, fehler? }, dauerMs }`. Je Teil 15 s, höchstens 1 Test gleichzeitig und 10 je 10 min (sonst 429); ohne Passwort 400. Das Passwort wird aus Fehlertexten entfernt.
+
 ### Statistik-Website (eigene Besucher-Statistik, `server/statistik.js`)
 Ohne Cookies, ohne Daten an Dritte. Der Server speichert nur **Tages-Zusammenfassungen** in `<Datenordner>/statistik/JJJJ-MM-TT.json` (Zähler je Seite, Quelle, Kampagne, Gerät, Land, Stunde, Trichterschritt); keine IP, kein User-Agent, keine Besucher-Kennungen. Besucher werden mit `sha256(Tagessalz + IP + User-Agent)` (gekürzt) je Tag einmal gezählt; Salz und Kennungen liegen nur im Arbeitsspeicher und wechseln um Mitternacht (Europe/Vienna). Tagesdateien werden nach 25 Monaten gelöscht (beim Start und täglich).
 

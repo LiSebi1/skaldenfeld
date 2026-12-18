@@ -796,10 +796,94 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   }
   function reiterAn(id, f) { document.querySelectorAll("#" + id + " button").forEach(function (b) { b.classList.toggle("an", b.dataset.f === f); }); }
 
+  // ---------- Postfach (Einstellungen + Verbindungstest; das Passwort kommt nie vom Server zurück) ----------
+  var PF = { e: null, testLaeuft: false };
+  function ladePostfach() {
+    return api("postfach/einstellungen").then(function (r) {
+      var f = $("pf-laden-fehler");
+      if (r.ok) { PF.e = r.daten; f.hidden = true; } else if (r.status !== 401) { f.textContent = fehlerText(r); f.hidden = false; }
+      postfachZeigen();
+    });
+  }
+  function postfachZeigen() {
+    var e = PF.e;
+    $("pf-benutzer").textContent = e ? e.benutzer : "–";
+    $("pf-imap").textContent = e ? e.imapHost + " · Port " + e.imapPort : "–";
+    $("pf-smtp").textContent = e ? e.smtpHost + " · Port " + e.smtpPort : "–";
+    $("pf-konto").textContent = e ? e.benutzer : "";
+    var st = $("pf-pw-status"), knopf = $("pf-pw-auf");
+    knopf.hidden = !e;
+    $("pf-test").disabled = !e || !e.passwortGesetzt || PF.testLaeuft;
+    if (!e) { st.textContent = "Wird geladen …"; st.className = "pf-pw"; return; }
+    st.textContent = e.passwortGesetzt ? "Passwort ist hinterlegt ✓" : "Kein Passwort hinterlegt – eingeben";
+    st.className = "pf-pw " + (e.passwortGesetzt ? "ja" : "nein");
+    knopf.textContent = e.passwortGesetzt ? "ändern" : "eingeben";
+    $("pf-pw-weg").hidden = !e.passwortGesetzt;
+  }
+  function pfPwFeld(offen) {
+    var f = $("pf-pw-form"); f.hidden = !offen; $("pf-pw-feld").value = "";
+    $("pf-pw-auf").setAttribute("aria-expanded", offen ? "true" : "false");
+    if (offen) $("pf-pw-feld").focus();
+  }
+  function pfPwSenden(ev) {
+    ev.preventDefault();
+    var feld = $("pf-pw-feld"), pw = feld.value;
+    if (!pw) { hinweis("Bitte ein Passwort eingeben.", true); return; }
+    feld.value = "";   // sofort leeren – das Passwort bleibt nicht in der Seite stehen
+    $("pf-pw-ok").disabled = true;
+    api("postfach/passwort", { passwort: pw }).then(function (r) {
+      pw = ""; $("pf-pw-ok").disabled = false;
+      if (r.ok) { PF.e = Object.assign({}, PF.e, { passwortGesetzt: !!r.daten.passwortGesetzt }); pfPwFeld(false); postfachZeigen(); pfErgebnisWeg(); hinweis("Passwort gespeichert"); }
+      else if (r.status !== 401) hinweis(fehlerText(r), true);
+    });
+  }
+  function pfPwEntfernen() {
+    if (!window.confirm("Das Postfach-Passwort wirklich entfernen? Danach funktioniert das Postfach nicht mehr, bis ein neues eingegeben wird.")) return;
+    api("postfach/passwort", { passwort: "" }).then(function (r) {
+      if (r.ok) { PF.e = Object.assign({}, PF.e, { passwortGesetzt: false }); pfPwFeld(false); postfachZeigen(); pfErgebnisWeg(); hinweis("Passwort entfernt"); }
+      else if (r.status !== 401) hinweis(fehlerText(r), true);
+    });
+  }
+  function pfErgebnisWeg() { var x = $("pf-ergebnis"); x.hidden = true; x.innerHTML = ""; }
+  function pfZeile(ok, titel, text) {
+    return '<div class="pf-zeile-erg"><span class="pf-sym ' + (ok ? "ok" : "schlecht") + '" aria-hidden="true">' + (ok ? "✓" : "✗") + "</span><div><b>" + esc(titel) + "</b> " +
+      '<span class="pf-erg-text ' + (ok ? "" : "pf-fehler") + '">' + esc(text) + "</span></div></div>";
+  }
+  function pfJaNein(w) { return '<span class="pf-jn ' + (w ? "ja" : "nein") + '">' + (w ? "ja" : "nein") + "</span>"; }
+  function pfErgebnis(d) {
+    var i = d.imap || {}, s = d.smtp || {}, h = "";
+    h += pfZeile(!!i.ok, "IMAP (Empfang)", i.ok ? "Anmeldung klappt" : (i.fehler || "fehlgeschlagen"));
+    if (i.ok) {
+      var f = i.faehigkeiten || [];
+      h += '<div class="pf-einzug"><p class="pf-fakt">MOVE ' + pfJaNein(i.move) + ' · UIDPLUS ' + pfJaNein(i.uidplus) + (i.inbox ? " · Posteingang: " + esc(i.inbox.anzahl) + " Mails" : "") + "</p>" +
+        '<details class="pf-det"><summary>Fähigkeiten (' + f.length + ")</summary><p class=\"pf-chips\">" + f.map(function (x) { return "<span>" + esc(x) + "</span>"; }).join("") + "</p></details>" +
+        "<p class=\"pf-fakt\">Ordner (" + (i.ordner || []).length + ")" + (i.ordner && i.ordner[0] && i.ordner[0].trenner ? " · Trennzeichen „" + esc(i.ordner[0].trenner) + "“" : "") + "</p>" +
+        '<ul class="pf-ordner">' + (i.ordner || []).map(function (o) {
+          var fl = (o.flags || []).filter(function (x) { return !/^\\Has(No)?Children$/i.test(x); });
+          return "<li><span class=\"pf-on\">" + esc(o.name) + "</span>" + (fl.length ? '<span class="pf-fl">' + esc(fl.join(" ")) + "</span>" : "") + "</li>";
+        }).join("") + "</ul></div>";
+    }
+    h += pfZeile(!!s.ok, "SMTP (Versand)", s.ok ? "Anmeldung klappt" + (s.verfahren && s.verfahren.length ? " (" + s.verfahren.join(", ") + ")" : "") : (s.fehler || "fehlgeschlagen"));
+    h += '<p class="klein pf-dauer">Dauer: ' + esc((Math.round(num(d.dauerMs) / 100) / 10).toLocaleString("de-AT")) + " s · es wurde keine Mail gesendet</p>";
+    var x = $("pf-ergebnis"); x.innerHTML = h; x.hidden = false;
+  }
+  function pfTesten() {
+    if (PF.testLaeuft) return;
+    PF.testLaeuft = true; postfachZeigen();
+    $("pf-test").textContent = "Teste … (bis zu 15 s)";
+    var x = $("pf-ergebnis"); x.hidden = true; x.innerHTML = "";
+    api("postfach/test", {}).then(function (r) {
+      PF.testLaeuft = false; $("pf-test").textContent = "Verbindung testen"; postfachZeigen();
+      if (r.ok && r.daten.imap) pfErgebnis(r.daten);
+      else if (r.status !== 401) { x.innerHTML = pfZeile(false, "Test nicht möglich", fehlerText(r)); x.hidden = false; }
+    });
+  }
+
   // ---------- Navigation ----------
   function zeige() {
     var ziel = (location.hash || "#dashboard").slice(1);
-    if (["dashboard", "statistik", "spieler", "rechnungen", "meldungen", "testlaeufe"].indexOf(ziel) < 0) ziel = "dashboard";
+    if (["dashboard", "statistik", "spieler", "rechnungen", "meldungen", "postfach", "testlaeufe"].indexOf(ziel) < 0) ziel = "dashboard";
+    if (ziel === "postfach" && D.ich) ladePostfach();
     detailZu();
     document.querySelectorAll("main > section").forEach(function (s) { s.hidden = s.id !== "ansicht-" + ziel; });
     document.querySelectorAll(".nav a").forEach(function (n) { n.classList.toggle("an", n.getAttribute("href") === "#" + ziel); });
@@ -839,6 +923,10 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       case "kopieren-extern": kopieren(d.wert || "", d.ok || "Kopiert"); break;
       case "status": statusSetzen(d.id, d.st); break;
       case "kommentar": kommentarSenden(d.id); break;
+      case "pf-pw-auf": pfPwFeld($("pf-pw-form").hidden); break;
+      case "pf-pw-zu": pfPwFeld(false); break;
+      case "pf-pw-weg": pfPwEntfernen(); break;
+      case "pf-test": pfTesten(); break;
       case "csv": csvExport(); break;
       case "abmelden": abmelden(); break;
       case "kopieren-schluessel": kopieren($("ein-schluessel").dataset.roh || "", "Schlüssel kopiert"); break;
@@ -865,6 +953,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   $("form-anlegen").addEventListener("submit", anlegen);
   $("form-passwort").addEventListener("submit", pwSetzen);
   $("form-schenken").addEventListener("submit", schenken);
+  $("pf-pw-form").addEventListener("submit", pfPwSenden);
   $("form-neupw").addEventListener("submit", function (e) { e.preventDefault(); });
   $("spieler-suche").addEventListener("input", spielerZeigen);
   $("r-suche").addEventListener("input", rechnungenZeigen);

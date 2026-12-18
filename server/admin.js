@@ -17,10 +17,14 @@
 //   nutzung.json         { name: { geraete: { art: n }, tage: { JJJJ-MM-TT: n }, zuletzt, letzteArt, zuletztJe: { art: ms },
 //                          sitz: [ { b: Beginn, e: letztes Lebenszeichen, a: Geräteart, s: [[von, bis], …] } ] } }
 //                        sitz = Spielsitzungen (90 Tage): s = Abschnitte echter Aktivität (Lücke > 3 min = nicht gespielt), Sitzung endet nach 30 min Pause
+//   mail.json            { benutzer, imapHost, imapPort, smtpHost, smtpPort, von, schalter: { … }, geaendert, geaendertVon }   Postfach-Einstellungen
+//   mail-passwort.json   { passwort, geaendert }   Postfach-Passwort GETRENNT, Dateirechte 0600; wird nie über die Schnittstelle ausgegeben
 
 import { createHmac, createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { readFileSync, writeFileSync, renameSync, statSync, readdirSync, mkdirSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync, statSync, readdirSync, mkdirSync, rmSync, chmodSync } from "node:fs";
 import { join } from "node:path";
+import { imapVerbinden } from "./mail/imap.js";
+import { pruefeAnmeldung, zerlegeAdresse } from "./mail/smtp.js";
 import { externStatus, externErzeugen, externAusschalten } from "./extern.js";
 import { nameNormal, NAME_MUSTER, PASSWORT_MIN, kontoAnlegen, alleAbmelden, kontoSperren, geschenkSetzen, testKontoSetzen, alphaSetzen,
   sitzungPruefen, cookieWert, sende, koerper, bremse } from "./konto.js";
@@ -42,6 +46,9 @@ const MAX_ANHAENGE = 300;              // nur die neuesten 300 Meldungen behalte
 const MAX_ABBILD = 1.6e6;              // Zeichen (Base64 von ~1,2 MB gzip bzw. 1,6 MB Text)   // nach 30 min ohne Lebenszeichen zählt das nächste Öffnen als neue Spielsitzung
 
 // ---------- Ablage ----------
+const MAIL_STANDARD = { benutzer: "kontakt@skaldenfeld.com", imapHost: "mx9849.netcup.net", imapPort: 993, smtpHost: "mx9849.netcup.net", smtpPort: 465,
+  von: "Skaldenfeld <kontakt@skaldenfeld.com>", geaendert: null, geaendertVon: null };
+const MAIL_SCHALTER = { eingangsbestaetigung: false, passwortVergessen: false, spamAussortieren: false };   // alles aus, bis es ausdrücklich eingeschaltet wird
 export function adminAblage(verzeichnis) {
   mkdirSync(verzeichnis, { recursive: true });
   const pfad = (n) => join(verzeichnis, n);
@@ -53,6 +60,18 @@ export function adminAblage(verzeichnis) {
     meldungen: () => lies("meldungen.json", []), meldungenSchreiben: (m) => schreib("meldungen.json", m),
     extern: () => lies("extern.json", {}), externSchreiben: (e) => schreib("extern.json", e),   // Schlüssel „Melden von außen“ (server/extern.js)
     nutzung: () => lies("nutzung.json", {}), nutzungSchreiben: (n) => schreib("nutzung.json", n),
+    // Postfach: Einstellungen (ohne Passwort) und Passwort getrennt; das Passwort liest nur der Server selbst (mailPasswortLesen)
+    mail: () => { const m = lies("mail.json", {}); return { ...MAIL_STANDARD, ...m, schalter: { ...MAIL_SCHALTER, ...(m && typeof m.schalter === "object" ? m.schalter : {}) } }; },
+    mailSchreiben: (m) => schreib("mail.json", m),
+    mailPasswortGesetzt: () => { const p = lies("mail-passwort.json", null)?.passwort; return typeof p === "string" && p.length > 0; },
+    mailPasswortLesen: () => { const p = lies("mail-passwort.json", null)?.passwort; return typeof p === "string" && p.length > 0 ? p : null; },
+    mailPasswortSetzen: (pw) => {
+      if (!pw) { rmSync(pfad("mail-passwort.json"), { force: true }); return; }
+      const tmp = pfad("mail-passwort.json") + ".tmp";
+      writeFileSync(tmp, JSON.stringify({ passwort: String(pw), geaendert: new Date().toISOString() }), { mode: 0o600 });
+      renameSync(tmp, pfad("mail-passwort.json"));
+      try { chmodSync(pfad("mail-passwort.json"), 0o600); } catch { /* Windows: wirkungslos */ }
+    },
     // Anhänge der Meldungen („Was ist davor passiert?“): je Meldung eine Datei, getrennt von der Liste
     anhang: (id) => (ANHANG_ID.test(id) ? lies(join("meldungen-anhang", id + ".json"), null) : null),
     anhangSchreiben: (id, obj) => { mkdirSync(pfad("meldungen-anhang"), { recursive: true }); schreib(join("meldungen-anhang", id + ".json"), obj); },
@@ -465,10 +484,124 @@ export function uebersicht(K, A, wurzel, opts = {}, jetzt = Date.now()) {
   };
 }
 
+// ---------- Postfach: Einstellungen und Verbindungstest ----------
+const HOST_MUSTER = /^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/;
+const MAILADRESSE = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
+export const MAIL_PASSWORT_MAX = 200;
+export const MAIL_TEST_ZEITLIMIT = 15000;
+// Ansicht für die Oberfläche: nur bekannte Felder, NIE das Passwort (nur ob eines hinterlegt ist)
+export function mailEinstellungenAnsicht(A) {
+  const m = A.mail();
+  return { benutzer: m.benutzer, imapHost: m.imapHost, imapPort: m.imapPort, smtpHost: m.smtpHost, smtpPort: m.smtpPort, von: m.von,
+    schalter: Object.fromEntries(Object.keys(MAIL_SCHALTER).map((k) => [k, m.schalter[k] === true])),
+    geaendert: m.geaendert || null, geaendertVon: m.geaendertVon || null, passwortGesetzt: A.mailPasswortGesetzt() };
+}
+// Übernimmt nur bekannte Felder (fehlende bleiben, wie sie sind) und prüft sie. Bei einem Fehler wird nichts gespeichert.
+export function mailEinstellungenSetzen(A, b, admin, jetzt = Date.now()) {
+  if (!b || typeof b !== "object" || Array.isArray(b)) return { ok: false, code: 400, grund: "Fehlerhafte Anfrage" };
+  const neu = {};
+  for (const f of ["imapHost", "smtpHost"]) if (b[f] !== undefined) {
+    const h = typeof b[f] === "string" ? b[f].trim() : "";
+    if (!HOST_MUSTER.test(h)) return { ok: false, code: 400, grund: (f === "imapHost" ? "IMAP-Server" : "SMTP-Server") + ": nur ein Rechnername (Buchstaben, Ziffern, Punkt, Bindestrich)" };
+    neu[f] = h.toLowerCase();
+  }
+  for (const f of ["imapPort", "smtpPort"]) if (b[f] !== undefined) {
+    const p = typeof b[f] === "number" ? b[f] : typeof b[f] === "string" && /^\d{1,5}$/.test(b[f].trim()) ? Number(b[f]) : NaN;
+    if (!Number.isInteger(p) || p < 1 || p > 65535) return { ok: false, code: 400, grund: (f === "imapPort" ? "IMAP-Port" : "SMTP-Port") + ": Zahl von 1 bis 65535" };
+    neu[f] = p;
+  }
+  if (b.benutzer !== undefined) {
+    const u = typeof b.benutzer === "string" ? b.benutzer.trim() : "";
+    if (!MAILADRESSE.test(u)) return { ok: false, code: 400, grund: "Benutzer: bitte eine E-Mail-Adresse" };
+    neu.benutzer = u;
+  }
+  if (b.von !== undefined) {
+    try {
+      if (typeof b.von !== "string" || b.von.length > 200) throw new Error();
+      zerlegeAdresse(b.von.trim());   // prüft Adresse und Zeilenumbrüche
+    } catch { return { ok: false, code: 400, grund: "Absender: z. B. Skaldenfeld <kontakt@skaldenfeld.com>" }; }
+    neu.von = b.von.trim();
+  }
+  if (b.schalter !== undefined) {
+    if (!b.schalter || typeof b.schalter !== "object" || Array.isArray(b.schalter)) return { ok: false, code: 400, grund: "Schalter: Fehlerhafte Anfrage" };
+    const alt = A.mail().schalter;
+    neu.schalter = { ...MAIL_SCHALTER, ...alt };
+    for (const [k, w] of Object.entries(b.schalter)) {
+      if (!Object.hasOwn(MAIL_SCHALTER, k)) continue;   // unbekannte Schalter ignorieren
+      if (typeof w !== "boolean") return { ok: false, code: 400, grund: "Schalter " + k + ": ein oder aus" };
+      neu.schalter[k] = w;
+    }
+  }
+  const m = { ...A.mail(), ...neu, geaendert: new Date(jetzt).toISOString(), geaendertVon: String(admin || "").slice(0, 40) };
+  delete m.passwort;   // falls jemand eines in mail.json geschrieben hat: nie weiterreichen
+  A.mailSchreiben(m);
+  return { ok: true, einstellungen: mailEinstellungenAnsicht(A) };
+}
+// Leeres Passwort (Text "") = löschen. Gibt nie das Passwort zurück.
+export function mailPasswortAendern(A, pw) {
+  if (typeof pw !== "string") return { ok: false, code: 400, grund: "Passwort fehlt" };
+  if (pw.length > MAIL_PASSWORT_MAX) return { ok: false, code: 400, grund: "Passwort: höchstens " + MAIL_PASSWORT_MAX + " Zeichen" };
+  if (/[\r\n\u0000]/.test(pw)) return { ok: false, code: 400, grund: "Passwort: keine Zeilenumbrüche" };
+  A.mailPasswortSetzen(pw);
+  return { ok: true, passwortGesetzt: A.mailPasswortGesetzt() };
+}
+// Fehlertext kurz halten und das Passwort daraus entfernen (der Server könnte es zurückspiegeln)
+function mailFehlerText(e, pw, teil) {
+  let t = String((e && e.message) || e || "Unbekannter Fehler");
+  if (pw) t = t.split(pw).join("***");
+  if (teil === "imap" && e && e.code === "NO" && /AUTH|LOGIN|credential|password|passwort/i.test(t)) t = "Anmeldung abgelehnt (Benutzer oder Passwort falsch?) – " + t;
+  if (teil === "smtp" && e && e.code === 535) t = "Anmeldung abgelehnt (Benutzer oder Passwort falsch?) – " + t;
+  return t.replace(/[\r\n\u0000]+/g, " ").slice(0, 240);
+}
+// Prüft IMAP (LOGIN, CAPABILITY, LIST, SELECT INBOX) und SMTP (Verbindung, EHLO, AUTH, QUIT – ohne Mail zu senden). Jeder Teil höchstens ~15 s.
+// `verb` = Verbindungsoptionen für beide Clients (nur Tests: { unverschluesselt: true }).
+export async function postfachTesten(A, verb = {}) {
+  const t0 = Date.now(), m = A.mail(), pw = A.mailPasswortLesen();
+  if (!pw) return { ok: false, code: 400, grund: "Kein Passwort hinterlegt" };
+  const zl = MAIL_TEST_ZEITLIMIT;
+  const imap = { ok: false }, smtp = { ok: false };
+  let c = null, abgelaufen = false, uhr;
+  try {
+    await Promise.race([
+      (async () => {
+        c = await imapVerbinden({ host: m.imapHost, port: m.imapPort, benutzer: m.benutzer, passwort: pw, zeitlimit: zl }, { ...verb, zeitlimit: zl });
+        if (abgelaufen) { c.schliesse(); return; }
+        imap.faehigkeiten = [...c.faehigkeiten];
+        imap.move = c.kann("MOVE"); imap.uidplus = c.kann("UIDPLUS");
+        imap.ordner = (await c.liste("*")).slice(0, 300).map((o) => ({ name: o.name, trenner: o.trenner, flags: o.flags }));
+        const w = await c.waehle("INBOX");
+        imap.inbox = { anzahl: w.existiert, uidNext: w.uidNext, uidValidity: w.uidValidity };
+        imap.ok = true;
+      })(),
+      new Promise((_, n) => { uhr = setTimeout(() => { abgelaufen = true; n(new Error("Zeitlimit (" + zl / 1000 + " s)")); }, zl + 500); }),
+    ]);
+  } catch (e) { imap.ok = false; imap.fehler = mailFehlerText(e, pw, "imap"); }
+  finally { clearTimeout(uhr); if (c) { try { await Promise.race([c.abmelden(), new Promise((r) => setTimeout(r, 1500))]); } catch { /* egal */ } c.schliesse(); } }
+  try {
+    const r = await pruefeAnmeldung({ host: m.smtpHost, port: m.smtpPort, benutzer: m.benutzer, passwort: pw, zeitlimit: zl }, { ...verb, zeitlimit: zl });
+    smtp.ok = true; smtp.verfahren = r.verfahren;
+  } catch (e) { smtp.ok = false; smtp.fehler = mailFehlerText(e, pw, "smtp"); }
+  return { ok: true, imap, smtp, dauerMs: Date.now() - t0 };
+}
+// Bremse für den Verbindungstest: höchstens 1 gleichzeitig, höchstens 10 je 10 Minuten
+export function mailTestBremse(jetzt = () => Date.now()) {
+  let laeuft = false, zeiten = [];
+  return {
+    beginn() {
+      zeiten = zeiten.filter((t) => jetzt() - t < 600e3);
+      if (laeuft) return { ok: false, grund: "Es läuft schon ein Test – bitte kurz warten." };
+      if (zeiten.length >= 10) return { ok: false, grund: "Zu viele Tests – bitte ein paar Minuten warten (höchstens 10 je 10 Minuten)." };
+      laeuft = true; zeiten.push(jetzt()); return { ok: true };
+    },
+    ende() { laeuft = false; },
+  };
+}
+
 // ---------- HTTP: /admin/… ----------
 export function adminHandler(kontoAbl, A, opts = {}) {
   const br = opts.bremse || bremse();
   const wurzel = opts.wurzel;
+  const mailBremse = opts.mailBremse || mailTestBremse();
   const sicher = !!opts.sicher, schluessel = opts.schluessel || "";
   const KOPF = { "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow" };
   const antw = (res, code, obj, kopf = {}) => sende(res, code, obj, { ...KOPF, ...kopf });
@@ -536,6 +669,7 @@ export function adminHandler(kontoAbl, A, opts = {}) {
           return antw(res, 200, spielzeiten(A, n, Date.now())), true;
         }
         if (weg === "rechnungen") return antw(res, 200, { rechnungen: [] }), true;
+        if (weg === "postfach/einstellungen") return antw(res, 200, mailEinstellungenAnsicht(A)), true;   // nie das Passwort, nur passwortGesetzt
         return antw(res, 404, { fehler: "Unbekannt" }), true;
       }
       // --- Ändern ---
@@ -565,6 +699,23 @@ export function adminHandler(kontoAbl, A, opts = {}) {
       if (weg === "spieler/schenken") return ergebnis(geschenkSetzen(kontoAbl, b.name, b.bis === null ? null : b.bis, b.grund, admin)), true;
       if (weg === "extern/erzeugen") return antw(res, 200, externErzeugen(A)), true;   // neuer Schlüssel, der alte ist sofort ungültig
       if (weg === "extern/aus") return antw(res, 200, externAusschalten(A)), true;
+      if (weg === "postfach/einstellungen") {
+        const r = mailEinstellungenSetzen(A, b, admin);
+        return r.ok ? antw(res, 200, r.einstellungen) : antw(res, r.code, { fehler: r.grund }), true;
+      }
+      if (weg === "postfach/passwort") {
+        const r = mailPasswortAendern(A, b.passwort);
+        return r.ok ? antw(res, 200, { ok: true, passwortGesetzt: r.passwortGesetzt }) : antw(res, r.code, { fehler: r.grund }), true;
+      }
+      if (weg === "postfach/test") {
+        if (!A.mailPasswortGesetzt()) return antw(res, 400, { fehler: "Kein Passwort hinterlegt" }), true;
+        const bm = mailBremse.beginn();
+        if (!bm.ok) return antw(res, 429, { fehler: bm.grund }), true;
+        try {
+          const r = await postfachTesten(A, opts.mailVerbindung || {});
+          return r.ok ? antw(res, 200, { imap: r.imap, smtp: r.smtp, dauerMs: r.dauerMs }) : antw(res, r.code, { fehler: r.grund }), true;
+        } finally { mailBremse.ende(); }
+      }
       if (weg === "meldungen/status") {
         const r = meldungStatusSetzen(A, b.id, b.status);
         return r.ok ? antw(res, 200, { ok: true }) : antw(res, r.code, { fehler: r.grund }), true;

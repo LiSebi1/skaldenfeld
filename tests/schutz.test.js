@@ -68,7 +68,11 @@ const rMuell = await S.reg(S.gut(), "10.20.0.6", { token: "quatsch", loesung: [1
 const rKeinText = await S.reg(S.gut(), "10.20.0.7", { token: 12, loesung: "x" });
 const rNegativ = await S.reg(S.gut(), "10.20.0.8", { token: a1.token, loesung: [-1, 1.5] });
 // Lösung eines anderen Rätsels passt nicht (Gegenprobe zur Bindung an den Zufallswert)
-const aAnderes = await S.holen("10.20.0.9"), lAnderes = S.loesen(aAnderes);
+// Im Test ist das Rätsel leicht (4 Bits × 2 Teile): eine fremde Lösung passt mit 1/256 zufällig auch zu a1 – dann ein anderes nehmen
+const passtZu = (a, loesung) => loesung.every((z, k) => { const h = createHash("sha256").update(a.zufall + ":" + k + ":" + z).digest(); let nul = 0; for (const by of h) { if (by === 0) { nul += 8; continue; } nul += Math.clz32(by) - 24; break; } return nul >= a.bits; });
+let aAnderes = await S.holen("10.20.0.9"), lAnderes = S.loesen(aAnderes);
+const passtEigene = passtZu(a1, S.loesen(a1).loesung);   // Gegenprobe zur Hilfsfunktion: die eigene Lösung passt immer
+while (passtZu(a1, lAnderes.loesung)) { aAnderes = await S.holen("10.20.0.9"); lAnderes = S.loesen(aAnderes); }
 const rFremd = await S.reg(S.gut(), "10.20.0.9", { token: a1.token, loesung: lAnderes.loesung });
 // zu schnell: sofort senden (ohne Vorspulen)
 const aSchnell = await S.holen("10.20.0.10"), lSchnell = S.loesen(aSchnell);
@@ -87,6 +91,7 @@ const aKnapp = await S.holen("10.20.0.14"), lKnapp = S.loesen(aKnapp); S.z.versa
 const rKnapp = await S.reg(S.gut({ name: "Knapp Gueltig" }), "10.20.0.14", lKnapp);
 
 test("Registrieren ohne, mit leerer, falscher, gefälschter oder fremder Rätsel-Lösung → 400, Feld „raetsel“, nichts angelegt", () => {
+  wahr(passtEigene, "Hilfsfunktion passtZu erkennt die eigene Lösung");
   for (const [n, r] of [["ohne", aOhne], ["leer", aLeer], ["falsch", rFalsch], ["gefälscht (Bits 0)", rGefaelscht], ["Müll-Token", rMuell], ["kein Text", rKeinText], ["negativ/Komma", rNegativ], ["Lösung eines anderen Rätsels", rFremd]]) {
     gleich(r.status, 400, n); gleich(r.json.feld, "raetsel", n); wahr(/Sicherheitsprüfung/.test(r.json.fehler), n + ": " + r.json.fehler);
   }

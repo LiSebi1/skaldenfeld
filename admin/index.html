@@ -60,6 +60,7 @@
       <a href="#spieler"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5c2.3 0 4 1.4 4.6 4"/></svg>Spieler</a>
       <a href="#rechnungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Rechnungen</a>
       <a href="#meldungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>Features/<wbr>Bugs<span class="zahl" id="nav-zahl">0</span></a>
+      <a href="#postfach"><span class="emo">✉️</span>Postfach</a>
       <a href="#testlaeufe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4.5"/><circle cx="12" cy="3.6" r="1.2"/><circle cx="9" cy="13" r="1.3"/><circle cx="15" cy="13" r="1.3"/><path d="M9.5 16.5h5"/></svg>Testläufe<span class="zahl" id="nav-laeufe" hidden>0</span></a>
     </nav>
     <div class="wer">Angemeldet als <b id="wer-name"></b><br><a href="#" data-a="abmelden">Abmelden</a></div>
@@ -224,6 +225,38 @@
         <summary>Melden von außen (z. B. Muse/Discord)</summary>
         <div id="extern-inhalt"><p class="klein">Wird geladen …</p></div>
       </details>
+    </section>
+
+    <section id="ansicht-postfach" hidden>
+      <div class="kopf"><h1>Postfach</h1><span class="datum" id="pf-konto"></span></div>
+      <div class="pf-raster">
+        <div class="kasten" id="pf-verbindung">
+          <h2>Verbindung</h2>
+          <p class="pf-fehler" id="pf-laden-fehler" role="alert" hidden></p>
+          <dl class="werte pf-werte">
+            <dt>Benutzer</dt><dd id="pf-benutzer">–</dd>
+            <dt>Empfang (IMAP)</dt><dd id="pf-imap">–</dd>
+            <dt>Versand (SMTP)</dt><dd id="pf-smtp">–</dd>
+          </dl>
+          <div class="pf-zeile"><span id="pf-pw-status" class="pf-pw">Wird geladen …</span> <button type="button" class="knopf pf-knopf" id="pf-pw-auf" data-a="pf-pw-auf" hidden>ändern</button></div>
+          <form id="pf-pw-form" class="pf-pw-form" autocomplete="off" hidden>
+            <label class="pf-feld">Neues Passwort (wird nur gespeichert, nie angezeigt)
+              <input type="password" name="postfach-passwort" id="pf-pw-feld" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200" placeholder="••••••••">
+            </label>
+            <div class="pf-zeile">
+              <button class="knopf haupt pf-knopf" id="pf-pw-ok">Speichern</button>
+              <button type="button" class="knopf pf-knopf" data-a="pf-pw-zu">Abbrechen</button>
+              <button type="button" class="knopf gefahr pf-knopf" id="pf-pw-weg" data-a="pf-pw-weg" hidden>Passwort entfernen</button>
+            </div>
+          </form>
+          <div class="pf-zeile pf-test-zeile"><button type="button" class="knopf haupt pf-knopf" id="pf-test" data-a="pf-test" disabled>Verbindung testen</button><span class="klein" id="pf-test-info">Meldet sich bei IMAP und SMTP an, sendet aber keine Mail.</span></div>
+          <div class="pf-ergebnis" id="pf-ergebnis" aria-live="polite" hidden></div>
+        </div>
+        <div class="kasten pf-bald">
+          <h2>Als Nächstes</h2>
+          <p class="klein" style="margin:0">Posteingang, Sortieren und automatische Antworten folgen in der nächsten Etappe.</p>
+        </div>
+      </div>
     </section>
 
     <section id="ansicht-testlaeufe" hidden>

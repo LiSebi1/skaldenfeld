@@ -4,6 +4,36 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.136 — 18.12.2026
+Postfach kontakt@skaldenfeld.com, Etappe 1 und 2: E-Mail-Kern und Einstellungen im Admin.
+
+### Hinzugefügt
+- **E-Mail-Kern ohne fremde Bibliotheken** (`server/mail/`):
+  - Versand über SMTP (TLS 465) mit Umlauten im Betreff, Text- und HTML-Teil und Abmelde-Kopfzeile. Schutz gegen eingeschleuste Kopfzeilen.
+  - Abruf über IMAP (TLS 993): Ordner anlegen (auch mit Umlauten), ungelesene Mails suchen und holen, als gelesen markieren, verschieben (MOVE oder COPY + Löschen), in „Gesendet“ ablegen.
+  - Eingehende Mails lesen: Zeichensätze, quoted-printable/base64, verschachtelte Teile, HTML → Text. Unzustellbar-Meldungen, Abwesenheitsnotizen und Spam-Markierungen werden erkannt.
+- **Admin „✉️ Postfach“** (vorerst nur Einstellungen):
+  - Passwort eingeben, ändern oder entfernen. Es wird getrennt mit Rechten 600 abgelegt und nie wieder angezeigt.
+  - „Verbindung testen“ meldet sich bei IMAP und SMTP an, zeigt Ordner und Fähigkeiten und sendet **keine** Mail.
+  - Posteingang, Sortieren und automatische Antworten folgen in der nächsten Etappe.
+- Admin am Handy: Die Reiterleiste unten hat jetzt 7 Reiter, ohne Silbentrennung („Rechnungen“ statt „Rechnun-gen“).
+
+### Bugs
+- Test „fremde Rätsel-Lösung“ war wackelig: Im Test ist das Rätsel absichtlich leicht, eine fremde Lösung passte mit 1/256 zufällig doch. Jetzt wird nur eine fremde Lösung genommen, die sicher nicht passt. Am Spiel selbst ändert das nichts.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Neu 48 Mail-Tests gegen nachgestellte Server, u. a.:
+    - Dot-Stuffing, Umlaute, Kopfzeilen-Einschleusung, Anmeldefehler 535, Empfänger 550.
+    - IMAP-Literale, MOVE und COPY-Rückfall, Ordnernamen mit Umlauten.
+    - Latin1, Bounce, Spam.
+  - Neu 18 Postfach-Tests:
+    - Das Passwort steht in keiner Antwort und nicht in `mail.json`. Ein Server, der das Passwort zurückspiegelt, wird bereinigt.
+    - Ohne Anmeldung 401, falsche Eingaben 400, Bremse 429, beim Test wird keine Mail gesendet.
+  - Gegenproben: Code absichtlich kaputt gemacht → Tests rot.
+- Admin im Browser (Wegwerf-Instanz) auf PC, iPad, iPhone und einem 360-px-Handy: keine Fehler, kein seitliches Scrollen, Passwort nicht im Seitenquelltext.
+- **Nicht geprüft:** Verbindung zum echten netcup-Postfach (braucht das Passwort, das Sebastian selbst eingibt), TLS-Zertifikat von netcup, Dateirechte 600 auf dem Linux-Server.
+
 ## 0.7.135 — 18.12.2026
 Kommentare an Tickets (Features/Bugs); ruhigere, schnellere Landingpage.
 
