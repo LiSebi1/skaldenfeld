@@ -4,6 +4,25 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.107 — 18.12.2026
+Schickst du deine Armee in ein eigenes Gebiet, in dem Gegner stehen (z. B. bei einem Frost-Überfall), greift sie an, sobald sie das Gebiet betritt.
+
+### Hinzugefügt
+Keine.
+
+### Bugs
+- **Truppen liefen an Angreifern vorbei:** Tippt man im Armee-Modus auf ein eigenes Gebiet, ist das ein Hinlauf-Befehl. Dabei kämpften die Truppen erst am angetippten Punkt, meist in der Mitte. Bei einem Überfall liefen sie so an den Angreifern vorbei (M7, Überfall auf die Kupferkuppe, Armee kam von der Grauklippe). Jetzt greifen sie die Gegner in diesem Gebiet an, sobald sie es betreten, und laufen danach weiter zum Zielpunkt. Durch andere Gebiete ziehen sie wie bisher ohne anzuhalten.
+
+### Getestet
+- Alle 409 Tests grün (`node tests/lauf.js`), davon 2 neu:
+  - Hinlaufen ins eigene Gebiet mit Überfall-Gegnern: erster Treffer schon vor der Ankunft am Zielpunkt.
+  - Hinlaufen durch ein fremdes Gebiet: unterwegs kein Angriff.
+  - Gegenprobe: Mit der alten Logik wird der erste Test rot.
+- Bot: alle 10 Missionen (normal) und M6, M7, M9, M10 zusätzlich vorsichtig und schnell. Vorher und nachher gleiche Ergebnisse, alle gewonnen.
+
+### Danke
+- Danke an Sebastian für den Hinweis aus M7.
+
 ## 0.7.106 — 18.12.2026
 Neu: Admin-Bereich (noch nicht freigeschaltet) und der 💡-Melder im Spiel. Steine und Erz sitzen jetzt im Boden, Frostkriecher laufen über den Schnee der Frost-Lager, und die Mine zeigt ⅓ statt ½.
 

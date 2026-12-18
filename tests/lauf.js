@@ -34,5 +34,6 @@ await import("./grenze.test.js");
 await import("./frostraben.test.js");
 await import("./melder.test.js");
 await import("./version.test.js");
+await import("./gebietsangriff.test.js");
 
 bericht();

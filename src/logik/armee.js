@@ -684,7 +684,12 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
       }
     }
     // selbstständig angreifen: ohne Befehl, beim Gebiets-Angriff, und Wächter (an der Leine)
-    if (!feind && (!u.ziel || u.ziel.art === "gebiet")) {
+    // Befehl „gehen“ (nur deine Truppen): Steht die Einheit schon im Gebiet des Zielpunkts, greift sie die Gegner dort an
+    // (z. B. Überfall im eigenen Gebiet) und läuft danach weiter zum Zielpunkt; unterwegs durch andere Gebiete kämpft sie nicht.
+    const gehenZielGid = u.ziel?.art === "gehen" && u.seite === "spieler" && !d.stationaer && !istLandwehr(u)
+      ? (u.ziel.gid || gebietIdVon(karte, u.ziel)) : null;
+    const gehenImZiel = !!gehenZielGid && gebietIdVon(karte, u) === gehenZielGid;
+    if (!feind && (!u.ziel || u.ziel.art === "gebiet" || gehenImZiel)) {
       let best = null, bd = Infinity;
       // Grenz-Regel: Gegner jagen niemanden in dritte Gebiete hinein – dort nur, wer ohnehin in Reichweite steht
       const erlaubt = grenzRegelGilt(u) ? erlaubteGebiete(karte, z, u, u.ziel?.gid ? (gebietNachId(karte, u.ziel.gid)?.index ?? -1) : -1) : null;
@@ -723,7 +728,7 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
             const selbesGebiet = gi === karte.gebietVon[Math.floor(u.y) * karte.breite + Math.floor(u.x)];
             if (u.seite === "spieler" ? !(dd <= 7 || selbesGebiet) : dd > d.sicht) continue;
           }
-        } else if (dd > d.sicht && !(gi >= 0 && karte.gebiete[gi].id === u.ziel.gid)) continue;   // Gebiets-Angriff (dein Befehl): alles in Sichtweite und JEDER Gegner im Zielgebiet – sofort hin, nicht erst zur Mitte
+        } else if (gehenImZiel ? !(gi >= 0 && karte.gebiete[gi].id === gehenZielGid) : dd > d.sicht && !(gi >= 0 && karte.gebiete[gi].id === u.ziel.gid)) continue;   // Gebiets-Angriff (dein Befehl): alles in Sichtweite und JEDER Gegner im Zielgebiet – sofort hin, nicht erst zur Mitte
         const r = rang(v, dd);
         if (r < bd) { bd = r; best = v; }
       }
