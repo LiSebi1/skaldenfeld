@@ -339,7 +339,9 @@ function kontoMenue(knopf, ko) {
   const menue = el("div", { id: "k-konto-menue", role: "menu", style: "position:fixed;z-index:46;top:" + Math.round(r.bottom + 6) + "px;right:" + Math.max(8, Math.round(innerWidth - r.right)) + "px;display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:12px;background:rgba(20,15,11,.96);border:2px solid var(--panel-edge,#5a4a3a);box-shadow:0 8px 24px rgba(0,0,0,.5)" },
     el("div", { style: "padding:4px 10px 2px;font:800 13px 'Nunito',sans-serif;color:var(--text-dim,#a99a82)" }, "👤 " + ko.name),
     el("button", { type: "button", class: "k-knopf sek", role: "menuitem", onclick: () => { menue.remove(); zeigeNeuigkeiten(); } }, "📜 Neuigkeiten"),
-    el("button", { type: "button", class: "k-knopf sek", role: "menuitem", onclick: () => { menue.remove(); if (confirm("Auf diesem Gerät abmelden?")) ko.abmelden(); } }, "🚪 Abmelden"));
+    el("button", { type: "button", class: "k-knopf sek", role: "menuitem", onclick: () => { menue.remove(); if (confirm("Auf diesem Gerät abmelden?")) ko.abmelden(); } }, "🚪 Abmelden"),
+    el("div", { style: "display:flex;gap:10px;justify-content:center;padding:6px 8px 2px;font:700 12px 'Nunito',sans-serif" },
+      ...[["Impressum", "/web/impressum.html"], ["AGB", "/web/agb.html"], ["Datenschutz", "/web/datenschutz.html"]].map(([t, h]) => el("a", { href: h, target: "_blank", rel: "noopener", style: "color:var(--text-dim,#a99a82)" }, t))));
   (document.getElementById("kampagne") || document.body).appendChild(menue);
   setTimeout(() => document.addEventListener("click", function weg(e) { if (!menue.contains(e.target)) { menue.remove(); document.removeEventListener("click", weg); } }), 0);
 }

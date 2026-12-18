@@ -189,6 +189,32 @@ export function meldungAufnehmen(A, b, name, jetzt = Date.now()) {
   A.meldungenSchreiben(liste);
   return { ok: true, id: neu.id };
 }
+// Automatisches Löschen: Meldungen, die seit mehr als 365 Tagen „erledigt“ oder „verworfen“ sind, verschwinden samt Anhang.
+// Die Zeit steht in `statusZeit` (wird beim Setzen des Status im Admin gemerkt). Ältere fertige Meldungen ohne `statusZeit`
+// bekommen sie beim ersten Aufräumen auf „jetzt“ – gelöscht wird nie sofort. Offene Meldungen (neu, in_arbeit) bleiben immer.
+const FERTIG = ["erledigt", "verworfen"];
+export const MELDUNG_AUFBEWAHREN_TAGE = 365;
+export function meldungenAufraeumen(A, jetzt = Date.now()) {
+  const liste = A.meldungen(), behalten = [];
+  let geloescht = 0, gesetzt = 0, geaendert = false;
+  for (const m of liste) {
+    if (!FERTIG.includes(m.status)) { if (m.statusZeit) { delete m.statusZeit; geaendert = true; } behalten.push(m); continue; }
+    const t = Date.parse(m.statusZeit);
+    if (!(t > 0)) { m.statusZeit = new Date(jetzt).toISOString(); gesetzt++; geaendert = true; behalten.push(m); continue; }
+    if (jetzt - t > MELDUNG_AUFBEWAHREN_TAGE * 864e5) { A.anhangLoeschen(m.id); geloescht++; geaendert = true; continue; }
+    behalten.push(m);
+  }
+  if (geaendert) A.meldungenSchreiben(behalten);
+  return { geloescht, gesetzt };
+}
+// Beim Start und danach einmal täglich; der Zeitgeber hält den Prozess nicht am Leben. `jetzt` ist für Tests einspeisbar.
+export function meldungenAufraeumenPlanen(A, { jetzt = () => Date.now(), intervallMs = 864e5 } = {}) {
+  const lauf = () => { try { return meldungenAufraeumen(A, jetzt()); } catch (e) { console.error("Meldungen aufräumen:", e.message); return null; } };
+  lauf();
+  const t = setInterval(lauf, intervallMs); t.unref?.();
+  return t;
+}
+
 // Meldungen je Adresse: 20 pro Stunde, insgesamt 300 pro Stunde
 export function meldeBremse(jetzt = () => Date.now()) {
   const je = new Map(); let alle = [];
@@ -401,6 +427,9 @@ export function adminHandler(kontoAbl, A, opts = {}) {
         if (!MELDUNG_STATUS.includes(b.status)) return antw(res, 400, { fehler: "Status unbekannt" }), true;
         const l = A.meldungen(), m = l.find((x) => x.id === b.id);
         if (!m) return antw(res, 404, { fehler: "Meldung nicht gefunden" }), true;
+        if (m.status !== b.status || (FERTIG.includes(b.status) && !m.statusZeit)) {   // Zeitpunkt für die automatische Löschung (meldungenAufraeumen)
+          if (FERTIG.includes(b.status)) m.statusZeit = new Date().toISOString(); else delete m.statusZeit;
+        }
         m.status = b.status; A.meldungenSchreiben(l);
         return antw(res, 200, { ok: true }), true;
       }

@@ -34,7 +34,7 @@ function http(methode, pfad, { kopf = {}, body, roh } = {}) {
 const X = { "X-Skaldenfeld": "1" };
 let ipNr = 0;
 const neueIp = () => "10.1.0." + (++ipNr);
-const gut = (extra = {}) => ({ name: "Jörg Eisen", passwort: "geheim-1234", email: "Joerg@Beispiel.test", datenschutz: true, neuigkeiten: false, website: "", ...extra });
+const gut = (extra = {}) => ({ name: "Jörg Eisen", passwort: "geheim-1234", email: "Joerg@Beispiel.test", agb: true, datenschutz: true, neuigkeiten: false, website: "", ...extra });
 const reg = (body, ip = neueIp(), kopf = {}) => http("POST", "/api/registrieren", { kopf: { ...X, "X-Forwarded-For": ip, ...kopf }, body });
 
 // Browser-Ersatz für src/darstellung/konto.js (localStorage, fetch mit Cookie-Topf), siehe unten „Lokaler Spielstand“
@@ -60,6 +60,9 @@ const doppeltMail = await reg(gut({ name: "Anderer Name", email: "JOERG@beispiel
 const kurzPw = await reg(gut({ name: "Kurzpass", email: "k1@beispiel.test", passwort: "kurz123" }));
 const ohneDs = await reg(gut({ name: "Ohneds", email: "k2@beispiel.test", datenschutz: false }));
 const dsText = await reg(gut({ name: "Dstext", email: "k3@beispiel.test", datenschutz: "true" }));
+const ohneAgb = await reg(gut({ name: "Ohneagb", email: "a1@beispiel.test", agb: false }));
+const agbText = await reg(gut({ name: "Agbtext", email: "a2@beispiel.test", agb: "true" }));
+const agbFehlt = await reg((({ agb, ...rest }) => rest)(gut({ name: "Agbfehlt", email: "a3@beispiel.test" })));   // Feld ganz weggelassen (alter Client)
 const ohneKopf = await http("POST", "/api/registrieren", { kopf: { "X-Forwarded-For": neueIp() }, body: gut({ name: "Ohnekopf", email: "k4@beispiel.test" }) });
 const schlechteNamen = [];
 for (const [i, n] of ["ab", "x".repeat(21), "a/b/c", "../etc", "Ein  Leerzeichen", "Ein_ -Mix", "Ende-", "-Anfang", "Emoji😀", "Admin", "Sys tem", "CON", "constructor", "Кирилл"].entries())
@@ -100,7 +103,12 @@ test("Konto gespeichert wie die anderen (scrypt-Hash, kein Klartext) plus E-Mail
   wahr(!readFileSync(join(ordner, "konten.json"), "utf8").includes("geheim-1234"), "Klartext-Passwort nicht in der Datei");
   gleich(k.email, "joerg@beispiel.test", "E-Mail klein gespeichert"); gleich(k.neuigkeiten, false, "ohne Häkchen = nein"); gleich(k.alpha, true);
   gleich(k.herkunft, "registrierung"); wahr(!isNaN(Date.parse(k.registriert)) && !isNaN(Date.parse(k.datenschutz)), "Datum der Registrierung und Zustimmung");
+  wahr(!isNaN(Date.parse(k.agb)), "Zeitpunkt der AGB-Zustimmung gespeichert"); gleich(k.agbStand, "2026-12", "Stand der AGB gespeichert");
   wahr(passwortPruefen(K, "Jörg Eisen", "geheim-1234"));
+});
+test("AGB-Häkchen fehlt, ist „false“, ist nur Text oder fehlt ganz → 400, Feld „agb“, freundlicher Text, nichts angelegt", () => {
+  for (const r of [ohneAgb, agbText, agbFehlt]) { gleich(r.status, 400); gleich(r.json.feld, "agb"); wahr(/AGB/.test(r.json.fehler) && /Datenschutzerklärung/.test(r.json.fehler), "Text nennt AGB und Datenschutz"); }
+  wahr(!K.konten()["ohneagb"] && !K.konten()["agbtext"] && !K.konten()["agbfehlt"], "nichts angelegt");
 });
 test("Doppelter Name (auch mit anderer Groß-/Kleinschreibung, auch ein altes Konto) → 409, freundlicher Text", () => {
   for (const r of [doppelt, doppeltGross, doppeltAlt]) { gleich(r.status, 409); gleich(r.json.fehler, "Der Name ist schon vergeben."); gleich(r.json.feld, "name"); }
@@ -110,7 +118,7 @@ test("Doppelte E-Mail (auch andere Schreibweise) → 409", () => {
 });
 test("Zu kurzes Passwort → 400; Datenschutz fehlt (oder nicht echtes true) → 400; ohne Kopf X-Skaldenfeld → 403", () => {
   gleich(kurzPw.status, 400); gleich(kurzPw.json.feld, "passwort"); wahr(/mindestens 8/.test(kurzPw.json.fehler));
-  gleich(ohneDs.status, 400); gleich(ohneDs.json.feld, "datenschutz"); gleich(dsText.status, 400, "„true“ als Text zählt nicht");
+  gleich(ohneDs.status, 400); gleich(ohneDs.json.feld, "agb"); gleich(dsText.status, 400, "„true“ als Text zählt nicht");
   gleich(ohneKopf.status, 403);
   wahr(!K.konten()["kurzpass"] && !K.konten()["ohneds"] && !K.konten()["dstext"] && !K.konten()["ohnekopf"], "nichts angelegt");
 });
@@ -144,11 +152,12 @@ test("Passwort zurücksetzen (Admin-Weg kontoAnlegen) funktioniert auch bei Name
   gleich(K.konten()["jörg eisen"].email, "joerg@beispiel.test"); gleich(K.konten()["jörg eisen"].alpha, true);
 });
 test("Registrierung: Name, Passwort und E-Mail werden vor dem Absenden im Browser geprüft (gleiche Regeln wie der Server)", () => {
-  const g = { name: "Jörg", email: "a@b.de", passwort: "12345678", datenschutz: true };
+  const g = { name: "Jörg", email: "a@b.de", passwort: "12345678", agb: true, datenschutz: true };
   gleich(registrierungPruefen(g), null);
   gleich(registrierungPruefen({ ...g, name: "ab" }).feld, "name"); gleich(registrierungPruefen({ ...g, name: "a--b" }).feld, "name");
   gleich(registrierungPruefen({ ...g, email: "a@b" }).feld, "email"); gleich(registrierungPruefen({ ...g, passwort: "1234567" }).feld, "passwort");
-  gleich(registrierungPruefen({ ...g, datenschutz: false }).feld, "datenschutz");
+  gleich(registrierungPruefen({ ...g, datenschutz: false }).feld, "agb"); gleich(registrierungPruefen({ ...g, agb: false }).feld, "agb");
+  wahr(/AGB/.test(registrierungPruefen({ ...g, agb: false }).text) && /Datenschutz/.test(registrierungPruefen({ ...g, agb: false }).text), "freundlicher Text nennt beides");
 });
 test("Konto-Pflicht: live (skaldenfeld.com, spiel.skaldenfeld.com) immer; Testserver nur mit ?konto=pflicht", () => {
   wahr(kontoPflicht("skaldenfeld.com", "")); wahr(kontoPflicht("spiel.skaldenfeld.com", "?mission=m1_ankunft")); wahr(kontoPflicht("SPIEL.skaldenfeld.com.", ""));
@@ -160,10 +169,10 @@ test("Konto-Pflicht: live (skaldenfeld.com, spiel.skaldenfeld.com) immer; Testse
 // ---------- Lokaler Spielstand wandert ins neue Konto (echter Client-Code gegen den echten Server) ----------
 speicher.setze("skaldenfeld-kampagne", JSON.stringify({ clanRuhm: 42 }));           // gespielt ohne Konto (nur localStorage)
 speicher.setze("skaldenfeld-mission-m1_ankunft", JSON.stringify({ zeit: 99 }));
-const clientFalsch = await registrieren({ name: "Lokal Held", email: "lokal@beispiel.test", passwort: "kurz", datenschutz: true });
-const clientOk = await registrieren({ name: "Lokal Held", email: "lokal@beispiel.test", passwort: "lokal-passwort-1", datenschutz: true, neuigkeiten: true });
+const clientFalsch = await registrieren({ name: "Lokal Held", email: "lokal@beispiel.test", passwort: "kurz", agb: true, datenschutz: true });
+const clientOk = await registrieren({ name: "Lokal Held", email: "lokal@beispiel.test", passwort: "lokal-passwort-1", agb: true, datenschutz: true, neuigkeiten: true });
 const serverStand = K.stand("lokal held");
-const clientDoppelt = await registrieren({ name: "lokal held", email: "x@beispiel.test", passwort: "lokal-passwort-1", datenschutz: true });
+const clientDoppelt = await registrieren({ name: "lokal held", email: "x@beispiel.test", passwort: "lokal-passwort-1", agb: true, datenschutz: true });
 await abmelden();
 const nachAbmelden = angemeldet();
 test("Spielstand ohne Konto (localStorage) wird beim Registrieren ins neue Konto übernommen; Neuigkeiten-Häkchen gespeichert", () => {

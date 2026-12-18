@@ -28,6 +28,7 @@ await import("./konto.test.js");
 await import("./registrierung.test.js");
 await import("./extern.test.js");
 await import("./admin.test.js");
+await import("./meldungen-loeschen.test.js");
 await import("./ton.test.js");
 await import("./erzaehler.test.js");
 await import("./treffer.test.js");

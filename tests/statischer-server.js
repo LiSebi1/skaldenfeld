@@ -3,7 +3,7 @@
 // Start: npm start   ->   http://localhost:8137   (Port/Datenordner für Tests: SKALDENFELD_PORT, SKALDENFELD_DATEN)
 import { createServer } from "node:http";
 import { kontoAblage, apiHandler } from "../server/konto.js";
-import { adminAblage, adminHandler, meldeHandler, nutzungMerken } from "../server/admin.js";
+import { adminAblage, adminHandler, meldeHandler, nutzungMerken, meldungenAufraeumenPlanen } from "../server/admin.js";
 import { externHandler } from "../server/extern.js";
 import { laufVerwaltung, laufHandler } from "../server/lauf.js";
 import { readFile, stat, readdir } from "node:fs/promises";
@@ -55,6 +55,7 @@ const laufApi = laufHandler(kontoAbl, laeufe, { sicher: SICHER });
 const admin = adminHandler(kontoAbl, adminAbl, { wurzel, laeufe, sicher: SICHER, schluessel: process.env.SKALDENFELD_ADMIN_SCHLUESSEL || "",
   statusOrdner: process.env.SKALDENFELD_STATUS || null });
 const melde = meldeHandler(kontoAbl, adminAbl);
+meldungenAufraeumenPlanen(adminAbl);   // Meldungen 12 Monate nach „erledigt/verworfen“ löschen: beim Start und täglich
 const extern = externHandler(adminAbl);   // Melden von außen: /melden?k=… und /api/extern/meldung (Schlüssel im Admin)
 // Nie ausliefern: Kontodaten, Git, Archive, Server-Code, Sicherungs-Skripte, Referenz – alles, was mit . oder _ beginnt
 const GESPERRT = /^\/(kontodaten|server|backup|referenz|logs|node_modules|werkzeuge)(\/|$)|\/[._][^/]*|\.(bat|zip|ps1|md|log)$/i;

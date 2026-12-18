@@ -37,16 +37,16 @@ Zusätzliche, freiwillige Felder in `POST /api/meldung` (ganzer Körper höchste
 
 `POST /api/registrieren` (Kopf `X-Skaldenfeld: 1`, Körper höchstens 8 KB)
 ```json
-{ "name": "Jörg Eisen", "passwort": "mindestens 8 Zeichen", "email": "joerg@example.org", "datenschutz": true, "neuigkeiten": false, "website": "" }
+{ "name": "Jörg Eisen", "passwort": "mindestens 8 Zeichen", "email": "joerg@example.org", "agb": true, "datenschutz": true, "neuigkeiten": false, "website": "" }
 ```
 - `name` 3–20 Zeichen: Buchstaben (auch Umlaute), Ziffern, Leer-, Binde-, Unterstrich; nicht am Anfang/Ende, nicht doppelt hintereinander; reservierte Namen (admin, skaldenfeld, system …) verboten.
   Eindeutig ohne Rücksicht auf Groß-/Kleinschreibung; als Kontoschlüssel dient die kleingeschriebene Form, die Schreibweise bleibt als `anzeige` erhalten.
-- `passwort` 8–200 Zeichen. `email` einfaches Format, höchstens 254 Zeichen, eindeutig (klein gespeichert). `datenschutz` muss `true` sein (Boolean).
+- `passwort` 8–200 Zeichen. `email` einfaches Format, höchstens 254 Zeichen, eindeutig (klein gespeichert). `agb` und `datenschutz` müssen beide `true` sein (Boolean; im Spiel ein gemeinsames Häkchen).
   `neuigkeiten` nur bei `true` = Einwilligung zu Alpha-Neuigkeiten per E-Mail (nie vorangekreuzt).
 - `website` ist ein Honeypot: gefüllt → `200` wie bei Erfolg (ohne Cookie), es wird aber **kein** Konto angelegt.
 - Erfolg: `200 { name, anzeige, alpha: true }` + Sitzungs-Cookie wie bei `/api/anmelden` (sofort angemeldet).
-  Gespeichert wird wie bei jedem Konto (scrypt-Hash) plus `email`, `neuigkeiten`, `alpha: true`, `registriert`, `datenschutz` (Zeitpunkt der Zustimmung), `herkunft: "registrierung"`.
-- Fehler: `{ fehler: "Text für Menschen", feld: "name"|"email"|"passwort"|"datenschutz" }` – `400` ungültig, `409` Name oder E-Mail schon vergeben, `413` zu groß, `429` zu viele.
+  Gespeichert wird wie bei jedem Konto (scrypt-Hash) plus `email`, `neuigkeiten`, `alpha: true`, `registriert`, `datenschutz` und `agb` (Zeitpunkte der Zustimmung), `agbStand` (z. B. "2026-12"), `herkunft: "registrierung"`.
+- Fehler: `{ fehler: "Text für Menschen", feld: "name"|"email"|"passwort"|"agb" }` – `400` ungültig, `409` Name oder E-Mail schon vergeben, `413` zu groß, `429` zu viele.
 - Begrenzung: höchstens 5 erfolgreiche Registrierungen je Adresse (`X-Forwarded-For`, erster Eintrag – wie bei der Anmeldung) und Stunde, 100 insgesamt; Fehleingaben höchstens 40 je Adresse und Stunde.
 - `GET /api/ich` → `{ name, anzeige, test, alpha }`. Gesperrte Konten können sich nicht anmelden (`401`), bestehende Sitzungen werden ungültig.
 
@@ -138,6 +138,7 @@ Regeln für vom Admin angelegte Konten: Name 2–32 Zeichen `a–z 0–9 _ . -`,
     "text", "stapel", "name"|null, "version", "seite", "mission", "geraet" } ] }
 ```
 (neueste zuerst). `POST /admin/api/meldungen/status` `{ "id", "status" }` → `200 { ok }`.
+**Automatisches Löschen (Datenschutz, 12 Monate):** Setzt man den Status auf `erledigt` oder `verworfen`, merkt der Server die Zeit in `"statusZeit"` (ISO); jeder andere Status entfernt sie. `meldungenAufraeumen()` (server/admin.js) löscht Meldungen samt Anhang (`meldungen-anhang/<id>.json`), deren `statusZeit` mehr als 365 Tage zurückliegt. Es läuft beim Start des Servers und danach einmal täglich (`meldungenAufraeumenPlanen`, Zeitgeber mit `unref`). Fertige Meldungen ohne `statusZeit` (aus der Zeit davor) bekommen sie beim ersten Lauf auf „jetzt“ – es wird nie sofort gelöscht. Offene Meldungen (`neu`, `in_arbeit`) bleiben immer. Tests: `tests/meldungen-loeschen.test.js`.
 „Als GitHub-Ticket“: die Oberfläche öffnet `https://github.com/LiSebi1/skaldenfeld/issues/new?title=…&body=…` (vorausgefüllt, kein Token nötig).
 
 ### Server

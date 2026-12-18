@@ -4,6 +4,38 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.125 — 18.12.2026
+AGB, überarbeitete Datenschutzerklärung, AGB-Zustimmung bei der Registrierung, automatisches Löschen erledigter Meldungen nach 12 Monaten.
+
+### Hinzugefügt
+- **AGB** (`web/agb.html`, Entwurf für die Alpha-Phase, nach Sebastians Vorlage). Verlinkt in Landingpage, Impressum, Registrierung und im Konto-Menü der Kampagnenkarte.
+- **Datenschutzerklärung überarbeitet:**
+  - zusammengelegte Konto-Abschnitte
+  - Cookies und lokale Speicherung (gegen den Code geprüft)
+  - Speicherdauer: Protokolle 7 Tage, Meldungen 12 Monate nach Erledigung, Sicherungen 14 Tage
+  - Rechtsgrundlagen, Hashwert-Formulierung
+  - Hosting mit Auftragsverarbeitungs-Vertrag (netcup, abgeschlossen 18.12.2026)
+  - Widerruf, Aufsichtsbehörde, Mindestalter 14
+  - Mitschauen und Melden von außen
+- **Impressum:** Stand Dezember 2026, AGB-Link.
+- **Registrierung:** Pflicht-Häkchen „Ich akzeptiere die AGB und habe die Datenschutzerklärung gelesen“. Der Server verlangt `agb` und `datenschutz` und speichert den Zeitpunkt (`agb`, `agbStand`).
+- **Meldungen:** `statusZeit` bei „erledigt“ bzw. „verworfen“. Ein Aufräumen beim Start und täglich löscht sie samt Anhang nach 365 Tagen; offene Meldungen bleiben.
+- **Live-Server:** Protokolle mit IP-Adressen werden nach 7 Tagen gelöscht (journald und Syslog; Einstellung vom 18.12.2026).
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Neu 6 Löschtests: 366/364 Tage, offen, ohne Zeitpunkt, Admin-HTTP, Planer.
+  - AGB-Tests bei der Registrierung.
+  - Gegenproben: Aufbewahrung 500 Tage bzw. AGB-Prüfung entfernt → rot.
+- Browser: AGB, Datenschutz und Impressum auf iPhone 13 und PC ohne Überlauf und ohne Fehler, keine toten Links. Registrierung mit neuem Häkchen in einer Wegwerf-Instanz.
+- **Hinweis:** Entwurf, keine Rechtsberatung. Vor kostenpflichtigen Angeboten rechtlich prüfen lassen und Widerrufsbelehrung, Umsatzsteuer und Abo-Details ergänzen.
+
+### Danke
+- Sebastian (AGB- und Datenschutz-Vorlage)
+
 ## 0.7.124 — 18.12.2026
 Melden von außen: Muse (oder andere Helfer) legen Fehler und Ideen aus Discord direkt im Admin an.
 

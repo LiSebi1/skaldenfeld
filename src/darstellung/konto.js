@@ -183,7 +183,7 @@ export function registrierungPruefen(d) {
   const m = String(d.email || "").trim();
   if (m.length > 254 || !MAIL_OK.test(m)) return { feld: "email", text: "Bitte gib eine gültige E-Mail-Adresse ein." };
   if (String(d.passwort || "").length < PW_MIN) return { feld: "passwort", text: "Das Passwort braucht mindestens " + PW_MIN + " Zeichen." };
-  if (d.datenschutz !== true) return { feld: "datenschutz", text: "Bitte bestätige, dass du die Datenschutzerklärung gelesen hast." };
+  if (d.agb !== true || d.datenschutz !== true) return { feld: "agb", text: "Bitte bestätige, dass du die AGB akzeptierst und die Datenschutzerklärung gelesen hast." };
   return null;
 }
 // Muss man ein Konto haben? Auf der echten Spielseite (skaldenfeld.com und Unteradressen) immer; am Testserver (localhost,
@@ -200,7 +200,7 @@ export async function registrieren(d) {
   if (p) return { ok: false, grund: p.text, feld: p.feld };
   try {
     const r = await fetch("/api/registrieren", { method: "POST", headers: KOPF, credentials: "same-origin",
-      body: JSON.stringify({ name: d.name, passwort: d.passwort, email: d.email, datenschutz: true, neuigkeiten: d.neuigkeiten === true, website: d.website || "" }) });
+      body: JSON.stringify({ name: d.name, passwort: d.passwort, email: d.email, agb: true, datenschutz: true, neuigkeiten: d.neuigkeiten === true, website: d.website || "" }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) return { ok: false, grund: j.fehler || "Die Registrierung hat nicht geklappt.", feld: j.feld || null };
     // Ein Spiel ohne Konto (localStorage) wandert hier ins neue Konto: der Abgleich lädt Lokales hoch, das der Server noch nicht hat
@@ -238,8 +238,9 @@ export function zeigeAnmeldung({ onFertig, pflicht = false, start } = {}) {
         <label>E-Mail<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required><span class="k-hilfe">nur für „Passwort vergessen“ – wir zeigen sie niemandem</span></label>
         <label>Passwort<input name="passwort" type="password" autocomplete="new-password" minlength="${PW_MIN}" required><span class="k-hilfe">mindestens ${PW_MIN} Zeichen</span></label>
         <div class="k-falle" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
-        <label class="k-haken"><input type="checkbox" name="datenschutz" required><span>Ich habe die <a href="/web/datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen.</span></label>
+        <label class="k-haken"><input type="checkbox" name="agb" required><span>Ich akzeptiere die <a href="/web/agb.html" target="_blank" rel="noopener">AGB</a> und habe die <a href="/web/datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen.</span></label>
         <label class="k-haken"><input type="checkbox" name="neuigkeiten"><span>Ich möchte Neuigkeiten zur Alpha per E-Mail bekommen (freiwillig, jederzeit widerrufbar).</span></label>
+        <p class="k-klein"><a href="/web/impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="/web/agb.html" target="_blank" rel="noopener">AGB</a> · <a href="/web/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></p>
         <div class="k-fehler" role="alert" hidden></div>
         <div class="k-knoepfe"><button class="k-knopf" type="submit">Alpha-Tester werden</button>${pflicht ? "" : '<button class="k-knopf sek" type="button" data-zu>Abbrechen</button>'}</div>
       </form>
@@ -270,7 +271,7 @@ export function zeigeAnmeldung({ onFertig, pflicht = false, start } = {}) {
   const [fa, fr] = [formen.find((f) => f.dataset.f === "anmelden"), formen.find((f) => f.dataset.f === "alpha")];
   fa.onsubmit = absenden(fa, () => anmelden(fa.name.value, fa.passwort.value));
   fr.onsubmit = absenden(fr, () => registrieren({ name: fr.name.value, email: fr.email.value, passwort: fr.passwort.value, website: fr.website.value,
-    datenschutz: fr.datenschutz.checked, neuigkeiten: fr.neuigkeiten.checked }));
+    agb: fr.agb.checked, datenschutz: fr.agb.checked, neuigkeiten: fr.neuigkeiten.checked }));
   zeige(erst);
   document.body.appendChild(box);
   if (!matchMedia("(pointer:coarse)").matches) setTimeout(() => formen.find((f) => !f.hidden).name.focus(), 50);   // am Handy nicht: die Tastatur würde sofort das Fenster verdecken

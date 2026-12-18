@@ -2,6 +2,19 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen.",
   "versionen": [
     {
+      "version": "0.7.125",
+      "datum": "2026-12-18",
+      "uhrzeit": "20:41",
+      "titel": "AGB und Datenschutz",
+      "neu": [
+        "Skaldenfeld hat jetzt AGB. Sie stehen zusammen mit Datenschutz und Impressum in deinem Konto-Menü auf der Weltkarte."
+      ],
+      "verbessert": [
+        "Die Datenschutzerklärung ist überarbeitet: klare Fristen, welche Daten wofür gespeichert werden und welche Rechte du hast.",
+        "Bei der Anmeldung als Alpha-Tester bestätigst du jetzt die AGB und die Datenschutzerklärung mit einem Häkchen."
+      ]
+    },
+    {
       "version": "0.7.122",
       "datum": "2026-12-18",
       "uhrzeit": "20:18",

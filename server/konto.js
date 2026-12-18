@@ -12,7 +12,7 @@
 //
 // Sicherheit (der Server ist über Tailscale Funnel öffentlich erreichbar):
 //   - Konten anlegen: lokal per Skript (server/konto-anlegen.js) oder selbst als Alpha-Tester (POST /api/registrieren:
-//     Name, Passwort, E-Mail, Datenschutz-Häkchen; Honeypot, höchstens 5 je Adresse und Stunde, kleine Anfragen)
+//     Name, Passwort, E-Mail, AGB-/Datenschutz-Häkchen; Honeypot, höchstens 5 je Adresse und Stunde, kleine Anfragen)
 //   - Sitzungs-Cookie httpOnly + SameSite=Strict; ändernde Anfragen brauchen den Kopf „X-Skaldenfeld: 1“
 //   - Fehlversuche begrenzt (je Adresse und insgesamt), Größenlimits für Anfragen und Spielstände
 
@@ -32,6 +32,7 @@ export const SCHLUESSEL_MUSTER = /^skaldenfeld-(kampagne|mission-[a-z0-9_]{1,40}
 export const PASSWORT_MIN = 8;
 export const GERAET_MUSTER = /^[A-Za-z0-9_-]{8,64}$/;
 const SITZUNG_TAGE = 60;
+const AGB_STAND = "2026-12";   // Fassung der AGB (web/agb.html), der bei der Registrierung zugestimmt wurde
 const MAX_KOERPER = 4 * 1024 * 1024;       // eine Anfrage
 const MAX_WERT = 3 * 1024 * 1024;          // ein Spielstand
 const MAX_GESAMT = 40 * 1024 * 1024;       // alle Spielstände eines Kontos
@@ -102,14 +103,14 @@ export function registrieren(ablage, eingabe, jetzt = Date.now()) {
   if (passwort.length < PASSWORT_MIN) return fehler(400, "passwort", "Das Passwort braucht mindestens " + PASSWORT_MIN + " Zeichen.");
   if (passwort.length > PASSWORT_MAX) return fehler(400, "passwort", "Das Passwort ist zu lang (höchstens " + PASSWORT_MAX + " Zeichen).");
   if (email.length > 254 || !EMAIL_MUSTER.test(email)) return fehler(400, "email", "Bitte gib eine gültige E-Mail-Adresse ein.");
-  if (b.datenschutz !== true) return fehler(400, "datenschutz", "Bitte bestätige, dass du die Datenschutzerklärung gelesen hast.");
+  if (b.agb !== true || b.datenschutz !== true) return fehler(400, "agb", "Bitte bestätige, dass du die AGB akzeptierst und die Datenschutzerklärung gelesen hast.");
   const k = ablage.konten();
   if (Object.hasOwn(k, name)) return fehler(409, "name", "Der Name ist schon vergeben.");
   if (Object.values(k).some((x) => x && x.email === email)) return fehler(409, "email", "Mit dieser E-Mail gibt es schon ein Konto – melde dich an.");
   const salz = randomBytes(16).toString("hex");
   const hash = scryptSync(passwort, salz, 64, SCRYPT).toString("hex");
   const iso = new Date(jetzt).toISOString();
-  k[name] = { salz, hash, erstellt: iso, anzeige, email, neuigkeiten: b.neuigkeiten === true, alpha: true, registriert: iso, datenschutz: iso, herkunft: "registrierung" };
+  k[name] = { salz, hash, erstellt: iso, anzeige, email, neuigkeiten: b.neuigkeiten === true, alpha: true, registriert: iso, datenschutz: iso, agb: iso, agbStand: AGB_STAND, herkunft: "registrierung" };
   ablage.kontenSchreiben(k);
   return { ok: true, name, anzeige };
 }
