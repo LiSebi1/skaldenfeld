@@ -134,9 +134,9 @@ export function zuletztSetzen(kamp, ziel) {
 export function weiterleitung(K, kamp, aktuell) {
   const z = kamp?.zuletzt;
   if (!z || !(aktuell.mission || aktuell.karte) || gleichesZiel(z, { mission: aktuell.mission || "", karte: aktuell.karte || "" })) return null;
-  if (z.kampagne) return "heerfahrt.html";
-  if (z.mission) return missionNach(K, z.mission) && missionOffen(K, kamp, z.mission) ? "heerfahrt.html?mission=" + z.mission : null;
-  if (z.karte) return /^[a-z0-9_]+$/.test(z.karte) ? "heerfahrt.html?karte=" + z.karte : null;
+  if (z.kampagne) return "./";
+  if (z.mission) return missionNach(K, z.mission) && missionOffen(K, kamp, z.mission) ? "./?mission=" + z.mission : null;
+  if (z.karte) return /^[a-z0-9_]+$/.test(z.karte) ? "./?karte=" + z.karte : null;
   return null;
 }
 // Beim Seitenstart (Wunsch 15.12.2026): Ein angeklickter Link (?karte=… / ?mission=…) gilt – nur wenn dieser Tab dieselbe

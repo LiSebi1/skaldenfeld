@@ -21,13 +21,13 @@ npm start        # startet einen lokalen Server auf http://localhost:8137
 Am einfachsten: **`start.bat` doppelklicken** – startet den Server und stellt den externen
 Zugriff sicher. Fenster offen lassen = Spiel läuft.
 
-- lokal: `http://localhost:8137` (leitet auf `heerfahrt.html` weiter)
-- extern: `https://desktop-rabg6j8.taila43477.ts.net:10000/heerfahrt.html`
+- lokal: `http://localhost:8137` (Startseite = Spiel; die Seite heißt `heerfahrt.html`, in der Adresse steht sie nicht)
+- extern: `https://desktop-rabg6j8.taila43477.ts.net:10000/`
 
 Seiten-Adressen:
-- `heerfahrt.html` – **Kampagnenkarte** (Startseite: Missionen, Sterne, Clan-Ruhm)
-- `heerfahrt.html?mission=m1_ankunft` – eine Mission (Film → Einsatzbesprechung → Spiel)
-- `heerfahrt.html?karte=espenhain_tal` – **freies Spiel** auf einer Karte (auch `frostpass`, `gluttal`)
+- `/` (Datei `heerfahrt.html`) – **Kampagnenkarte** (Startseite: Missionen, Sterne, Clan-Ruhm)
+- `/?mission=m1_ankunft` – eine Mission (Film → Einsatzbesprechung → Spiel)
+- `/?karte=espenhain_tal` – **freies Spiel** auf einer Karte (auch `frostpass`, `gluttal`)
 
 Direkt per Doppelklick geöffnet funktioniert es **nicht** (der Browser lädt die JSON-Daten
 dann nicht) – daher der Mini-Server.

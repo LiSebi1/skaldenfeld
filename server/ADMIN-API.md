@@ -62,6 +62,7 @@ Gerätearten in `nutzung`: `iPhone`, `iPad`, `Android-Handy`, `Android-Tablet`, 
 `POST /admin/api/spieler/passwort` `{ "name", "passwort" }` → neues Passwort, meldet alle Geräte ab → `200 { ok }`.
 `POST /admin/api/spieler/sperren` `{ "name", "gesperrt": true|false }` → gesperrt: keine Anmeldung, alle Geräte abgemeldet → `200 { ok }`.
 `POST /admin/api/spieler/abmelden` `{ "name" }` → alle Geräte des Spielers abmelden → `200 { ok }`.
+`POST /admin/api/spieler/test` `{ "name", "test": true|false }` → als Testkonto markieren/aufheben → `200 { ok, test }`. Testkonten haben in `GET spieler` das Feld `"test": true`, zählen in `uebersicht` nicht mit (dort `testKonten`: Anzahl) und dürfen später Test-Werkzeuge im Spiel nutzen (`GET /api/ich` → `{ name, test }`).
 `POST /admin/api/spieler/schenken` `{ "name", "bis": "2027-03-31", "grund": "Tester" }` → Abo gratis bis einschließlich diesem Tag; `"bis": null` beendet das Geschenk → `200 { ok, geschenkt }`.
 Regeln: Name 2–32 Zeichen `a–z 0–9 _ . -`, Passwort mindestens 8 Zeichen.
 

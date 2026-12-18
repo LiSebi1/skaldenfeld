@@ -114,6 +114,16 @@ export function kontoSperren(ablage, name, gesperrt) {
   if (gesperrt) alleAbmelden(ablage, name);
   return { ok: true };
 }
+// Testkonto (Sebastian, 18.12.2026): zählt nicht in der Statistik des Admin-Bereichs, darf später Test-Werkzeuge
+// im Spiel nutzen (z. B. „🤖 Bot macht weiter“)
+export function testKontoSetzen(ablage, name, test) {
+  name = nameNormal(name);
+  const k = ablage.konten();
+  if (!k[name]) return { ok: false, code: 404, grund: "Spieler nicht gefunden" };
+  if (test) k[name].test = true; else delete k[name].test;
+  ablage.kontenSchreiben(k);
+  return { ok: true, test: !!test };
+}
 // Abo geschenkt bis einschließlich „bis“ (JJJJ-MM-TT); bis = null beendet das Geschenk
 export function geschenkSetzen(ablage, name, bis, grund = "", von = "") {
   name = nameNormal(name);
@@ -213,7 +223,7 @@ export function apiHandler(ablage, opts = {}) {
         return sende(res, 200, { ok: true }, { "Set-Cookie": sitzungsCookie("", { sicher: opts.sicher, loeschen: true }) }), true;
       }
       const name = sitzungPruefen(ablage, token);
-      if (url === "/api/ich" && req.method === "GET") return sende(res, name ? 200 : 401, name ? { name } : { fehler: "Nicht angemeldet" }), true;
+      if (url === "/api/ich" && req.method === "GET") return sende(res, name ? 200 : 401, name ? { name, test: !!ablage.konten()[name]?.test } : { fehler: "Nicht angemeldet" }), true;
       if (!name) return sende(res, 401, { fehler: "Nicht angemeldet" }), true;
       if (url === "/api/stand" && req.method === "GET") return sende(res, 200, ablage.stand(name)), true;
       if (url === "/api/aktiv" && req.method === "POST") {

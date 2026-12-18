@@ -109,6 +109,7 @@ code { font-size: 13px; color: var(--gold); }
 .marke-s { font-size: 12px; font-weight: 800; border-radius: 6px; padding: 1px 7px; white-space: nowrap; }
 .marke-s.abo { background: rgba(230,188,82,.15); color: var(--gold); }
 .marke-s.gesperrt { background: rgba(224,96,74,.16); color: #f08a76; }
+.marke-s.test { background: rgba(160,130,220,.18); color: #c5b3f0; }
 .marke-s.online { background: rgba(111,191,115,.15); color: var(--gut); }
 .pfeil { color: var(--dim); text-align: right; }
 .tabelle td.t-mobil { display: none; }

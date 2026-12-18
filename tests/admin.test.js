@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test, gleich, wahr } from "./pruef.js";
-import { kontoAblage, kontoAnlegen, passwortPruefen, sitzungStarten, sitzungPruefen, kontoSperren, geschenkSetzen, alleAbmelden } from "../server/konto.js";
+import { kontoAblage, kontoAnlegen, passwortPruefen, sitzungStarten, sitzungPruefen, kontoSperren, geschenkSetzen, alleAbmelden, testKontoSetzen } from "../server/konto.js";
 import { adminAblage, adminAnlegen, base32, base32Bytes, totpCode, totpPruefen, adminZugang, adminCookie, meldungAufnehmen,
   meldeBremse, nutzungMerken, spielerListe, geschenkAktiv, uebersicht } from "../server/admin.js";
 
@@ -148,6 +148,22 @@ test("Spielerliste: Fortschritt aus dem Kampagnen-Spielstand, Geräte, Geschenk;
   wahr(u.heuteAktiv >= 1 && u.tage[13].aktiv >= 1, "heute aktiv");
   gleich(u.abosGeschenkt, 1, "bert (anna hat keins mehr)");
   wahr(u.server.version && /^\d+\.\d+\.\d+$/.test(u.server.version), "Version gelesen");
+});
+
+test("Testkonto: Kennzeichen am Konto, zählt im Dashboard nicht mit, aufhebbar; Passwortwechsel behält es", () => {
+  kontoAnlegen(K, "tester1", "tester-geheim");
+  nutzungMerken(A, "tester1", "iPad", Date.now());
+  const vorher = uebersicht(K, A, wurzel);
+  wahr(testKontoSetzen(K, "tester1", true).ok);
+  gleich(spielerListe(K, A, wurzel).spieler.find((s) => s.name === "tester1").test, true);
+  const nachher = uebersicht(K, A, wurzel);
+  gleich([nachher.spieler, nachher.heuteAktiv, nachher.testKonten], [vorher.spieler - 1, vorher.heuteAktiv - 1, 1], "nicht mitgezählt");
+  gleich(nachher.tage[13].aktiv, vorher.tage[13].aktiv - 1, "auch nicht im Balken");
+  kontoAnlegen(K, "tester1", "neues-geheim-1");
+  gleich(K.konten().tester1.test, true, "Passwortwechsel behält das Kennzeichen");
+  wahr(testKontoSetzen(K, "tester1", false).ok);
+  gleich(K.konten().tester1.test, undefined);
+  gleich(testKontoSetzen(K, "niemand", true).code, 404);
 });
 
 rmSync(ordner, { recursive: true, force: true });

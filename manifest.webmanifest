@@ -3,7 +3,7 @@
   "short_name": "Skaldenfeld",
   "description": "Nordisches Aufbau- und Eroberungsspiel: Siedlung bauen, Gebiete erobern, den Frost aufhalten.",
   "lang": "de",
-  "start_url": "heerfahrt.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",

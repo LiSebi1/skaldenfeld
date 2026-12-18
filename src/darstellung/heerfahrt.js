@@ -148,7 +148,7 @@ async function start() {
       ladeEvtlEin();   // Einladung „Skaldenfeld als App“ (Handy/Tablet, nicht als App, nicht kürzlich weggeklickt)
     });
     missionId = wahl.mission || ""; kartenParam = wahl.karte || "";
-    history.pushState(null, "", wahl.mission ? "heerfahrt.html?mission=" + wahl.mission : "heerfahrt.html?karte=" + wahl.karte);
+    history.pushState(null, "", wahl.mission ? "./?mission=" + wahl.mission : "./?karte=" + wahl.karte);
     merkeAdresse();   // selbst geöffnet: beim Neuladen darf „zuletzt“ von einem anderen Gerät wieder weiterleiten
     window.addEventListener("popstate", () => location.reload());   // „Zurück“ (Browser/Wischgeste) → Kampagnenkarte neu laden
     for (const e of document.querySelectorAll("#kampagne, #anmeldung, .app-einladung, .app-pfeil, #ton-feld")) e.remove();
@@ -159,7 +159,7 @@ async function start() {
   { let vorTempo = 0; melderKnopfAn(document.getElementById("b-neu"), { onOffen: () => { vorTempo = tempoFaktor; setzeTempo(0); }, onZu: () => { if (vorTempo > 0 && tempoFaktor === 0) setzeTempo(vorTempo); } }); }   // 💡 Idee/Fehler melden (Spiel pausiert solange)
   document.getElementById("b-neu")?.before(tonKnopf("neu"));   // 🔊 Ton: stumm, Lautstärken
   { const vb = vollbildKnopf("neu"); if (vb) document.querySelector(".titel .ton-knopf")?.before(vb); }   // Vollbild (PC/Mac/Linux/iPad)
-  if (missionId && (!mission || !MI.missionOffen(K, kamp, missionId))) { location.replace("heerfahrt.html"); return; }
+  if (missionId && (!mission || !MI.missionOffen(K, kamp, missionId))) { location.replace("./"); return; }
   if (MI.zuletztSetzen(kamp, { mission: missionId, karte: kartenParam })) speichereKampagne(kamp);   // für die anderen Geräte
   const kartenId = mission ? mission.karte : kartenParam;
   const roh = await lade("src/daten/karten/" + kartenId + ".json");
@@ -190,7 +190,7 @@ async function start() {
   const info = document.getElementById("info");
   document.getElementById("missionsname").textContent = mission ? mission.nr + ". " + mission.titel : karte.name;
   if (mission) {   // in der Kampagne: „Zum Spiel“ wird „Kampagne“, Untertitel = Heerfahrt
-    const zur = document.querySelector(".titel a"); if (zur) { zur.replaceChildren("🗺", el("span", { class: "lang" }, " Kampagne")); zur.href = "heerfahrt.html"; }
+    const zur = document.querySelector(".titel a"); if (zur) { zur.replaceChildren("🗺", el("span", { class: "lang" }, " Kampagne")); zur.href = "./"; }
     const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = (K.heerfahrten.find((h) => h.id === mission.heerfahrt) || K.heerfahrten[0]).name + " · ";   // Heerfahrt der Mission
   } else { const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = "Freies Spiel · "; }
   if (zustand.winter) document.body.classList.add("winter");
@@ -1281,8 +1281,8 @@ async function start() {
     const stimmeStopp = () => { abgeschlossen = true; try { stimme?.stop(); } catch (_) { /* egal */ } stimme = null; };
     if (ende.art === "sieg") erzaehlerKatalog().then((kat) => { if (!abgeschlossen) stimme = erzaehlerNachher(kat, mission.id, mission.story.nachher); }).catch(() => {});
     zeigeAbschluss({ m: mission, ende, ruhmLog: mz.ruhmLog, neuFrei, clanRuhmVorher: vor, clanRuhm: nach, neueFaehig,
-      onKampagne: () => { stimmeStopp(); location.href = "heerfahrt.html"; },
-      onNochmal: () => { stimmeStopp(); speicher.loesche(SPEICHER); MI.zuletztSetzen(kamp, { mission: mission.id }); speichereKampagne(kamp); allesHochladen(); location.href = "heerfahrt.html?mission=" + mission.id; } });
+      onKampagne: () => { stimmeStopp(); location.href = "./"; },
+      onNochmal: () => { stimmeStopp(); speicher.loesche(SPEICHER); MI.zuletztSetzen(kamp, { mission: mission.id }); speichereKampagne(kamp); allesHochladen(); location.href = "./?mission=" + mission.id; } });
   }
 
   function aktualisiere(hart) {

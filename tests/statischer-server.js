@@ -69,7 +69,7 @@ createServer(async (req, res) => {
     if (await melde(req, res)) return;
     if (await api(req, res)) return;
     let pfad = decodeURIComponent(req.url.split("?")[0]).replace(/\\/g, "/");
-    if (pfad === "/") pfad = "/index.html";
+    if (pfad === "/") pfad = "/heerfahrt.html";   // Startseite = Spiel (Adresse ohne Dateinamen: /?mission=…)
     if (pfad === "/admin/") pfad = "/admin/index.html";
     if (GESPERRT.test(pfad)) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Nicht gefunden"); return; }
     // Ausbruch aus dem Projektordner verhindern.

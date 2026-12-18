@@ -203,15 +203,15 @@ test("Geräte-Wechsel: Handy war in Mission 3, iPad spielt Mission 4 → das Han
   // iPad startet Mission 4 (Kampagne wird abgeglichen, als JSON übertragen)
   MI.zuletztSetzen(kamp, { mission: m4 });
   const amHandy = MI.kampagneLaden(JSON.stringify(kamp));
-  gleich(MI.weiterleitung(K, amHandy, { mission: m3 }), "heerfahrt.html?mission=" + m4, "Handy springt zu Mission 4");
+  gleich(MI.weiterleitung(K, amHandy, { mission: m3 }), "./?mission=" + m4, "Handy springt zu Mission 4");
   gleich(MI.weiterleitung(K, amHandy, { mission: m4 }), null, "in Mission 4 angekommen: keine Schleife");
   gleich(MI.weiterleitung(K, amHandy, {}), null, "Kampagnenkarte bleibt Kampagnenkarte");
   // Mission beendet → andere Geräte öffnen die Kampagnenkarte
   MI.zuletztSetzen(amHandy, { kampagne: true });
-  gleich(MI.weiterleitung(K, amHandy, { mission: m3 }), "heerfahrt.html", "nach Missionsende → Kampagne");
+  gleich(MI.weiterleitung(K, amHandy, { mission: m3 }), "./", "nach Missionsende → Kampagne");
   // freies Spiel
   MI.zuletztSetzen(amHandy, { karte: "espenhain_tal" });
-  gleich(MI.weiterleitung(K, amHandy, { mission: m4 }), "heerfahrt.html?karte=espenhain_tal", "freies Spiel");
+  gleich(MI.weiterleitung(K, amHandy, { mission: m4 }), "./?karte=espenhain_tal", "freies Spiel");
   gleich(MI.weiterleitung(K, amHandy, { karte: "espenhain_tal" }), null, "freies Spiel: bleibt");
   // nie in eine gesperrte Mission, alter Stand ohne „zuletzt“ → nichts
   const neu = MI.neueKampagne(); neu.zuletzt = { mission: m4 };
@@ -226,7 +226,7 @@ test("Angeklickter Link gilt (Wunsch 15.12.2026): ?karte=nebelfjord wird nicht z
   MI.zuletztSetzen(kamp, { mission: m3 });   // zuletzt: Rabenfels
   gleich(MI.weiterleitungBeimStart(K, kamp, { karte: "nebelfjord" }, null, "?karte=nebelfjord"), null, "frischer Tab mit Link: bleibt");
   gleich(MI.weiterleitungBeimStart(K, kamp, { karte: "nebelfjord" }, "?mission=" + m3, "?karte=nebelfjord"), null, "Link im selben Tab: bleibt");
-  gleich(MI.weiterleitungBeimStart(K, kamp, { karte: "nebelfjord" }, "?karte=nebelfjord", "?karte=nebelfjord"), "heerfahrt.html?mission=" + m3, "Neuladen derselben Adresse: folgt „zuletzt“ (anderes Gerät)");
+  gleich(MI.weiterleitungBeimStart(K, kamp, { karte: "nebelfjord" }, "?karte=nebelfjord", "?karte=nebelfjord"), "./?mission=" + m3, "Neuladen derselben Adresse: folgt „zuletzt“ (anderes Gerät)");
   gleich(MI.weiterleitungBeimStart(K, kamp, {}, null, ""), null, "Kampagnenkarte: bleibt");
 });
 

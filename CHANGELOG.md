@@ -4,6 +4,32 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.109 — 18.12.2026
+Kürzere Adresse ohne „heerfahrt.html“, Skaldenfeld-Logo im Admin-Tab und Testkonten im Admin-Bereich.
+
+### Hinzugefügt
+- **Kurze Adresse:**
+  - Die Kampagnenkarte liegt jetzt direkt unter **spiel.skaldenfeld.com/**, eine Mission unter **spiel.skaldenfeld.com/?mission=m7_eis**.
+  - Alte Links und Lesezeichen mit `heerfahrt.html` funktionieren weiter, die Adressleiste zeigt dann die kurze Form.
+  - Die installierte App startet ebenfalls unter der kurzen Adresse.
+- **Testkonto im Admin-Bereich:**
+  - Im Spieler-Fenster gibt es „🧪 Als Testkonto markieren“ bzw. „aufheben“, dazu ein „Test“-Abzeichen und den Filter „🧪 Test“.
+  - Testkonten zählen im Dashboard nicht mit (Spieler, aktive Spieler, Balken).
+  - Später bekommen sie im Spiel Test-Werkzeuge wie „🤖 Bot macht weiter“. Das Spiel kann das schon abfragen (`/api/ich` meldet `test`).
+- **Logo im Admin-Tab:** Der Admin-Bereich zeigt im Browser-Tab und auf dem Home-Bildschirm das Skaldenfeld-Logo.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle 410 Tests grün (`node tests/lauf.js`), davon 1 neu: Testkonto (Kennzeichen, zählt nicht mit, Passwortwechsel behält es, aufhebbar).
+- HTTP-Ablauf gegen eine Test-Instanz, mit und ohne Admin-Schlüssel: je 42 Prüfungen, 0 Fehler. Neu dabei: Testkonto setzen, Übersicht ohne Testkonto, `/api/ich`.
+- Im Browser (Desktop, iPhone), mit neuem Server-Code und mit dem alten PC-Server: `/` zeigt die Kampagne, ein alter `heerfahrt.html`-Link wird zu `/?mission=…`, Neuladen lädt die Mission, „Mission starten“, der Kampagne-Knopf und die Zurück-Taste funktionieren, keine Fehler.
+- Admin-Oberfläche: 218 Prüfungen, 0 Fehler. Testkonto-Knopf gegen die Test-Instanz in beide Richtungen durchgeklickt (Desktop und iPhone).
+
+### Danke
+- Danke an Sebastian für die Wünsche: Adresse ohne heerfahrt.html, Logo im Admin-Tab und Testkonten.
+
 ## 0.7.108 — 18.12.2026
 Admin-Bereich: QR-Code für Google Authenticator und klarere Anleitung am iPhone. Der Tab zeigt am PC „Skaldenfeld – Testserver“.
 

@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Skaldenfeld</title>
 <script>/* Nicht auf skaldenfeld.com (PC/Tailscale) = Testserver – im Tab sichtbar */ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – Testserver";</script>
+<script>/* Kurze Adresse: …/heerfahrt.html?mission=x → …/?mission=x (alte Links gehen weiter) */ if (/\/heerfahrt\.html$/.test(location.pathname)) history.replaceState(null, "", location.pathname.replace(/heerfahrt\.html$/, "") + location.search + location.hash);</script>
 <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="icons/favicon-16.png" sizes="16x16" type="image/png">
@@ -575,7 +576,7 @@
       <h1 id="missionsname">Espenhain-Tal</h1>
       <div class="sub">Heerfahrt · <span id="version"></span></div>
     </div>
-    <a href="heerfahrt.html" aria-label="Kampagne" title="Kampagne">🗺<span class="lang"> Kampagne</span></a>
+    <a href="./" aria-label="Kampagne" title="Kampagne">🗺<span class="lang"> Kampagne</span></a>
     <button id="b-app" class="neu" type="button" hidden aria-label="Als App installieren" title="Skaldenfeld als App auf dem Startbildschirm">📲<span class="lang"> App</span></button>
     <button id="b-neu" class="neu" type="button" aria-label="Mission neu starten" title="Mission neu starten">↻<span class="lang"> Neu</span></button>
   </div>

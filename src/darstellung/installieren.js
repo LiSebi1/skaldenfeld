@@ -79,7 +79,7 @@ export function zeigeEinladung({ auto }) {
       angebot = null; schliesse();
       if (wahl?.outcome !== "accepted") merke({ bis: Date.now() + 7 * 864e5 });
     } else if (tun === "teilen") {
-      try { await navigator.share({ title: "Skaldenfeld", text: "Skaldenfeld – Glut unter dem Frost", url: new URL("heerfahrt.html", location.href).href }); } catch (_) { /* abgebrochen */ }
+      try { await navigator.share({ title: "Skaldenfeld", text: "Skaldenfeld – Glut unter dem Frost", url: new URL("./", location.href).href }); } catch (_) { /* abgebrochen */ }
     } else if (tun === "spaeter") { merke({ bis: Date.now() + 7 * 864e5 }); schliesse(); }
     else if (tun === "nie") { merke({ nie: true }); schliesse(); meldungFn?.("Du findest „Als App“ jederzeit oben über 📲."); }
   });

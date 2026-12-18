@@ -17,7 +17,7 @@
 import { createHmac, createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { readFileSync, writeFileSync, renameSync, statSync, readdirSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { nameNormal, NAME_MUSTER, PASSWORT_MIN, kontoAnlegen, alleAbmelden, kontoSperren, geschenkSetzen,
+import { nameNormal, NAME_MUSTER, PASSWORT_MIN, kontoAnlegen, alleAbmelden, kontoSperren, geschenkSetzen, testKontoSetzen,
   sitzungPruefen, cookieWert, sende, koerper, bremse } from "./konto.js";
 
 const SCRYPT = { N: 16384, r: 8, p: 1 };
@@ -218,7 +218,7 @@ export function spielerListe(K, A, wurzel, jetzt = Date.now()) {
     const n = nutz[name] || {};
     const zuletzt = Math.max(n.zuletzt || 0, st.aktiv?.seit || 0) || null;
     return {
-      name, erstellt: k.erstellt || null, gesperrt: !!k.gesperrt,
+      name, erstellt: k.erstellt || null, gesperrt: !!k.gesperrt, test: !!k.test,
       zuletztAktiv: zuletzt, geraet: n.letzteArt || null, angemeldeteGeraete: geraeteJe[name] || 0,
       fortschritt: { geschafft, sterne: Object.values(ms).reduce((a, e) => a + e.sterne, 0), clanRuhm: Math.round(kamp?.clanRuhm || 0),
         letzteMission: [...ids].reverse().find((id) => ms[id]) || null, missionen: ms },
@@ -249,8 +249,10 @@ export function serverStatus(wurzel, opts = {}) {
   };
 }
 export function uebersicht(K, A, wurzel, opts = {}, jetzt = Date.now()) {
-  const { spieler } = spielerListe(K, A, wurzel, jetzt);
-  const nutz = A.nutzung(), meld = A.meldungen();
+  // Testkonten zählen in der Statistik nicht mit (Spieler, aktive Spieler, Abos)
+  const alle = spielerListe(K, A, wurzel, jetzt).spieler, spieler = alle.filter((s) => !s.test);
+  const test = new Set(alle.filter((s) => s.test).map((s) => s.name));
+  const nutz = Object.fromEntries(Object.entries(A.nutzung()).filter(([n]) => !test.has(n))), meld = A.meldungen();
   const tage = [];
   for (let i = 13; i >= 0; i--) {
     const tag = tagWien(jetzt - i * 864e5);
@@ -259,7 +261,7 @@ export function uebersicht(K, A, wurzel, opts = {}, jetzt = Date.now()) {
   const heute = tagWien(jetzt), vor7 = tagWien(jetzt - 6 * 864e5);
   const offen = meld.filter((m) => m.status === "neu");
   return {
-    spieler: spieler.length,
+    spieler: spieler.length, testKonten: test.size,
     neuDieseWoche: spieler.filter((s) => s.erstellt && jetzt - Date.parse(s.erstellt) < 7 * 864e5).length,
     heuteAktiv: Object.values(nutz).filter((n) => n.tage?.[heute]).length,
     aktiv7Tage: Object.values(nutz).filter((n) => Object.keys(n.tage || {}).some((t) => t >= vor7)).length,
@@ -346,6 +348,7 @@ export function adminHandler(kontoAbl, A, opts = {}) {
         if (!gibt()) return antw(res, 404, { fehler: "Spieler nicht gefunden" }), true;
         return ergebnis({ ok: true, abgemeldet: alleAbmelden(kontoAbl, b.name) }), true;
       }
+      if (weg === "spieler/test") return ergebnis(testKontoSetzen(kontoAbl, b.name, !!b.test)), true;
       if (weg === "spieler/schenken") return ergebnis(geschenkSetzen(kontoAbl, b.name, b.bis === null ? null : b.bis, b.grund, admin)), true;
       if (weg === "meldungen/status") {
         if (!MELDUNG_STATUS.includes(b.status)) return antw(res, 400, { fehler: "Status unbekannt" }), true;
