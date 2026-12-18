@@ -474,6 +474,9 @@ export async function zuschauBotAn(ctx) {
     try { ctx.zustand().botGespielt = true; ctx.speichere?.(); } catch (_) { /* egal */ }
     anzeige();
     schleife(n).catch((e) => { spurEintrag("fehler", "🤖 Schleife: " + (e?.message || e)); stoppe("Fehler"); });
+    // Jeder Bot-Lauf meldet sich gleich als Lauf an – so steht er sofort im Admin unter „Testläufe“ (gemeldet 18.12.2026:
+    // „Bot läuft, bei Testläufe sehe ich nichts“); 📡 zeigt dann nur noch Code/QR. Klappt es nicht (kein Testkonto o. ä.): still weiter.
+    mitschauenAn().then(() => anzeige()).catch(() => { /* Bot läuft trotzdem */ });
   }
   function stoppe(grund) {
     if (!S.an) return;

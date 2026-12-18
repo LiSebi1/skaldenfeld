@@ -4,6 +4,23 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.121 — 18.12.2026
+Jeder Bot-Lauf steht sofort im Admin unter „Testläufe“.
+
+### Hinzugefügt
+- Keine neuen Funktionen.
+
+### Bugs
+- **Testläufe leer, obwohl der Bot lief** (gemeldet von Sebastian): Ein Lauf wurde erst angelegt, wenn man am Bot-Gerät „📡 Mitschauen“ antippte. Jetzt meldet sich jeder Bot-Start gleich selbst an (für Testkonten bzw. am Testserver). 📡 zeigt danach nur Code und QR-Code. Klappt das Anmelden nicht, läuft der Bot trotzdem.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+- Browser (PC, Testserver): `?mission=m1_ankunft&bot=normal` → nach dem Start `POST /api/lauf`, danach Stand- und Ereignis-Pakete. Der Code steht im Spiel bereit, keine Seitenfehler.
+- **Nicht geprüft:** auf spiel.skaldenfeld.com mit Testkonto im Browser.
+
+### Danke
+- Sebastian (Testläufe leer)
+
 ## 0.7.120 — 18.12.2026
 Zuschau-Bot Etappe 2 „Mitschauen“ auf mehreren Geräten; Armee nimmt den Weg über eigenes Land, Rückfrage auf allen Befehlswegen.
 
