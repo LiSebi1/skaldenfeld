@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.133 — 18.12.2026
+Neue Kontakt-Adresse kontakt@skaldenfeld.com.
+
+### Hinzugefügt
+- `kontakt@skaldenfeld.com` steht im Impressum (dazu Discord), in der Datenschutzerklärung beim Verantwortlichen, in den AGB (§ 1, § 6) und im Spiel bei „Passwort vergessen?“. Damit hat das Impressum wieder die nach § 5 ECG nötige E-Mail-Adresse.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release); live per Abruf geprüft, dass die Adresse auf den Seiten steht.
+
+### Danke
+- Sebastian
+
 ## 0.7.132 — 18.12.2026
 Musik läuft beim Wechsel von der Mission zur Kampagnenkarte weiter.
 
