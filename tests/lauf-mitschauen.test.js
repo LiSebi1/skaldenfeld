@@ -175,6 +175,14 @@ test("Lesen: Schnappschuss nur wenn neuer als der eigene, Ereignisse seit Nr, be
   gleich(v.schreibeEreignisse(c, s, Array.from({ length: 100 }, () => ({ art: "tempo", tempo: 1 }))).angenommen, 40, "höchstens 40 je Anfrage");
   wahr(v.schreibeEreignisse(c, s, [{ art: "kamera", x: 1, y: 2, rel: 3 }, { art: "bot", an: true, stil: "schnell" }, { art: "klick", fx: 2, fy: 0 }, { art: "tempo", tempo: 99 }, { art: "absicht", text: "a\nb".repeat(400) }]).angenommen === 3, "Wertebereiche werden geprüft");
   gleich(v.lesen(c, { seit: v.lesen(c).ereignisNr - 3 }).ereignisse.pop().text.length, 200, "Absicht-Text gekürzt");
+  // Fenster spiegeln + Knopf-Anker (18.12.2026): „platz“ (nicht „nr“ – das ist die Ereignisnummer)
+  const vor = v.lesen(c).ereignisNr;
+  gleich(v.schreibeEreignisse(c, s, [{ art: "auswahl", typ: "bauplatz", id: "espenwald", platz: 2 }, { art: "auswahl", typ: null },
+    { art: "auswahl", typ: "boese", id: "x" }, { art: "klick", fx: 0.5, fy: 0.5, knopf: "bauen:haus", ort: "b-neu" }]).angenommen, 4);
+  const neu = v.lesen(c, { seit: vor }).ereignisse;
+  gleich([neu[0].typ, neu[0].id, neu[0].platz, neu[0].nr], ["bauplatz", "espenwald", 2, vor + 1], "Auswahl mit Platz, eigene Ereignisnummer bleibt");
+  gleich([neu[1].typ, neu[2].typ], [null, null], "Schließen bzw. unbekannte Art → kein Fenster");
+  gleich([neu[3].knopf, neu[3].ort], ["bauen:haus", "b-neu"], "Knopf-Anker beim Klick");
 });
 test("Zuschauer: je Gerät gezählt (zuletzt gesehen), Gerätearten, Prüfwert-Diagnose; Admin-Liste", () => {
   let t = 5000000; const v = laufVerwaltung({ jetzt: () => t });

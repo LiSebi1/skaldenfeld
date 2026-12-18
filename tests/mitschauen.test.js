@@ -1,6 +1,6 @@
 // Mitschauen im Spiel (src/darstellung/mitschauen.js): Code-Parameter, Kamera, Zeiger, Ereignis-Puffer, Prüfwert, Bandtext
 import { test, gleich, wahr } from "./pruef.js";
-import { zuschauParam, zuschauLink, kameraDaten, kameraGeaendert, kameraFuer, zeigerDaten, zeigerZiel, ereignisPuffer, standDiagnose, bandText } from "../src/darstellung/mitschauen.js";
+import { zuschauParam, zuschauLink, kameraDaten, kameraGeaendert, kameraFuer, zeigerDaten, zeigerZiel, ereignisPuffer, standDiagnose, bandText, elementAnker, ankerSelektor, auswahlDaten, auswahlAusEreignis } from "../src/darstellung/mitschauen.js";
 
 console.log("Mitschauen (src/darstellung/mitschauen.js):");
 
@@ -52,4 +52,41 @@ test("Bandtext: „👀 Du schaust zu · Lauf CODE · Bot spielt (normal)“, Pa
   gleich(bandText({ code: "ABC234", bot: { an: false }, tempo: 0 }), "👀 Du schaust zu · Lauf ABC234 · Mensch spielt · Pause");
   gleich(bandText({ code: "ABC234", ende: { grund: "Mission beendet (Sieg)" } }), "👀 Du schaust zu · Lauf ABC234 · beendet: Mission beendet (Sieg)");
   gleich(bandText({ code: "ABC234" }), "👀 Du schaust zu · Lauf ABC234");
+});
+
+// Fälschung eines Elements: closest(sel) liefert das passende Stück aus einer Kette
+const falschEl = (kette) => ({ closest: (sel) => kette[sel] || null });
+const attr = (o) => ({ getAttribute: (k) => o[k] ?? null });
+test("Element-Anker: data-bot im Info-Fenster, sonst id, Karte nie; Selektor findet dasselbe Element", () => {
+  gleich(elementAnker(falschEl({ "#info [data-bot]": attr({ "data-bot": "bauen:kriegerhalle" }) })), { knopf: "bauen:kriegerhalle" });
+  gleich(elementAnker(falschEl({ "[id]": attr({ id: "b-ziele" }) })), { ort: "#b-ziele" });
+  gleich(elementAnker(falschEl({ "[id]": attr({ id: "karte" }) })), null, "die Karte hat Kachel-Umrechnung statt Anker");
+  gleich(elementAnker(falschEl({ "[id]": attr({ id: "böse id\"" }) })), null, "unsichere id wird nicht geschickt");
+  gleich(elementAnker(null), null); gleich(elementAnker({}), null);
+  gleich(ankerSelektor({ knopf: "bauen:kriegerhalle" }), '#info [data-bot="bauen:kriegerhalle"]');
+  gleich(ankerSelektor({ knopf: 'a"]x' }), '#info [data-bot="a]x"]', "Anführungszeichen können den Selektor nicht aufbrechen");
+  gleich(ankerSelektor({ ort: "#b-ziele" }), "#b-ziele"); gleich(ankerSelektor({ ort: "div > a" }), null); gleich(ankerSelektor({}), null);
+});
+test("Zeiger mit Anker: Ereignis trägt knopf/ort; Zuschauer nimmt die Mitte des Elements, sonst Kachel, sonst Anteil", () => {
+  gleich(zeigerDaten("klick", { x: 700, y: 450 }, 1400, 900, null, { knopf: "bauen:x" }), { art: "klick", fx: 0.5, fy: 0.5, knopf: "bauen:x" });
+  gleich(zeigerDaten("zeiger", { x: 700, y: 450 }, 1400, 900, null, { ort: "kaputt" }), { art: "zeiger", fx: 0.5, fy: 0.5 }, "ungültiger Ort wird verworfen");
+  const mitte = () => ({ x: 55, y: 66 });
+  gleich(zeigerZiel({ fx: 0.1, fy: 0.1, kx: 2, ky: 3, knopf: "a" }, 400, 800, { left: 0, top: 0 }, () => ({ x: 1, y: 1 }), mitte), { x: 55, y: 66 }, "Anker schlägt Kachel und Anteil");
+  gleich(zeigerZiel({ fx: 0.5, fy: 0.5, knopf: "a" }, 400, 800, null, null, () => null), { x: 200, y: 400 }, "Element fehlt: Rückfall Anteil");
+  gleich(zeigerZiel({ fx: 0.5, fy: 0.5 }, 400, 800, null, null, mitte), { x: 200, y: 400 }, "ohne Anker bleibt alles wie bisher");
+});
+test("Auswahl-Ereignis: Gebiet, Bauplatz, zu; Zuschauer prüft gegen seine Karte", () => {
+  gleich(auswahlDaten({ typ: "bauplatz", id: "g1", nr: 2 }), { art: "auswahl", typ: "bauplatz", id: "g1", platz: 2 });
+  gleich(auswahlDaten({ typ: "gebiet", id: "g1" }), { art: "auswahl", typ: "gebiet", id: "g1" });
+  gleich(auswahlDaten(null), { art: "auswahl", typ: null }); gleich(auswahlDaten({ typ: "quatsch", id: "x" }), { art: "auswahl", typ: null });
+  const karte = { gebiete: [{ id: "g1", bauplaetze: [{}, {}, {}] }] };
+  gleich(auswahlAusEreignis({ typ: "bauplatz", id: "g1", platz: 2 }, karte), { typ: "bauplatz", id: "g1", nr: 2 });
+  gleich(auswahlAusEreignis({ typ: "gebiet", id: "g1" }, karte), { typ: "gebiet", id: "g1" });
+  gleich(auswahlAusEreignis({ typ: null }, karte), null, "typ null = Fenster zu");
+  gleich(auswahlAusEreignis({ typ: "bauplatz", id: "g1", platz: 9 }, karte), null, "Gegenprobe: Bauplatz gibt es nicht");
+  gleich(auswahlAusEreignis({ typ: "gebiet", id: "gX" }, karte), null, "Gegenprobe: Gebiet gibt es nicht");
+  gleich(auswahlAusEreignis({ typ: "bauplatz", id: "g1" }, karte), null, "Gegenprobe: Nummer fehlt");
+  gleich(auswahlAusEreignis({ typ: "bauplatz", id: "g1", nr: 2 }, karte), null, "Gegenprobe: „nr“ ist die Ereignisnummer des Servers, nicht der Bauplatz");
+  const p = ereignisPuffer(); p.schiebe({ art: "auswahl", typ: "bauplatz", id: "g1", platz: 0 }); p.schiebe({ art: "klick", fx: 0, fy: 0 }); p.schiebe({ art: "auswahl", typ: null });
+  gleich(p.nimm().map((e) => e.art + ":" + e.typ), ["auswahl:bauplatz", "klick:undefined", "auswahl:null"], "Auswahl-Ereignisse bleiben alle in Reihenfolge");
 });

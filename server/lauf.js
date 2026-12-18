@@ -31,7 +31,7 @@ const MAX_BEENDET = 50;
 export const STAND_BEHALTEN_MS = 10 * 60e3;     // so lange liegt der Endstand eines beendeten Laufs noch bereit
 const ZUSCHAUER_MS = 15e3;                   // so kurz her = zählt als „schaut gerade zu“
 const MISSION_MUSTER = /^[a-z0-9_]{1,40}$/;
-const EREIGNIS_ARTEN = ["zeiger", "klick", "absicht", "tempo", "kamera", "bot"];
+const EREIGNIS_ARTEN = ["zeiger", "klick", "absicht", "tempo", "kamera", "bot", "auswahl"];
 export const GERAETE_ARTEN_LAUF = ["iPhone", "iPad", "Android-Handy", "Android-Tablet", "Windows", "Mac", "Linux", "Sonstiges"];
 
 const zahl = (v, min, max) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : null; };
@@ -135,12 +135,17 @@ export function laufVerwaltung({ jetzt = () => Date.now(), ablaufMs = ABLAUF_MS 
           s.fx = runde(fx); s.fy = runde(fy);
           const kx = zahl(e.kx, -1e4, 1e4), ky = zahl(e.ky, -1e4, 1e4);
           if (kx !== null && ky !== null) { s.kx = runde(kx); s.ky = runde(ky); }
+          if (typeof e.knopf === "string" && e.knopf) s.knopf = text(e.knopf, 80);   // Knopf (data-bot) unter dem Zeiger: Zuschauer setzt den Zeiger auf denselben Knopf
+          if (typeof e.ort === "string" && e.ort) s.ort = text(e.ort, 120);
         } else if (e.art === "absicht") s.text = text(e.text, 200);
         else if (e.art === "tempo") { const v = zahl(e.tempo, 0, 8); if (v === null) continue; s.tempo = v; }
         else if (e.art === "kamera") {
           const x = zahl(e.x, -1e6, 1e6), y = zahl(e.y, -1e6, 1e6), rel = zahl(e.rel, 0, 100);
           if (x === null || y === null || rel === null) continue;
           s.x = runde(x); s.y = runde(y); s.rel = runde(rel);
+        } else if (e.art === "auswahl") {   // offenes Fenster beim Leiter (Gebiet/Bauplatz); „platz“, weil „nr“ die Ereignisnummer ist
+          s.typ = e.typ === "gebiet" || e.typ === "bauplatz" ? e.typ : null;
+          if (s.typ) { s.id = text(e.id, 40); const pl = zahl(e.platz, 0, 99); if (pl !== null) s.platz = pl; }
         } else if (e.art === "bot") { s.an = e.an === true; s.stil = text(e.stil, 12); }
         l.ereignisNr++; l.ereignisse.push({ nr: l.ereignisNr, zeit: t, ...s }); n++;
       }

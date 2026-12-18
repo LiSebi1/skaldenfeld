@@ -42,15 +42,57 @@ export function kameraFuer(k, d, begrenze, vw, vh, rahmen) {
 
 // ---------- Zeiger ----------
 // Zeiger des Leiters → Ereignis für die Zuschauer: Anteil am Fenster (fx, fy) und – liegt er über der Karte – die Kachel darunter (kx, ky)
-export function zeigerDaten(art, p, vw, vh, kachel) {
+// anker (optional): { knopf } | { ort } – das Element unter dem Zeiger, wenn er über einem Fenster/Knopf statt über der Karte steht
+export function zeigerDaten(art, p, vw, vh, kachel, anker) {
   if (!p || !endlich(p.x) || !endlich(p.y) || !(vw > 0) || !(vh > 0)) return null;
   const e = { art, fx: r3(p.x / vw), fy: r3(p.y / vh) };
   if (kachel && endlich(kachel.x) && endlich(kachel.y)) { e.kx = r3(kachel.x); e.ky = r3(kachel.y); }
+  if (anker && typeof anker.knopf === "string" && anker.knopf) e.knopf = anker.knopf.slice(0, 80);
+  else if (anker && typeof anker.ort === "string" && /^#[\w-]{1,60}$/.test(anker.ort)) e.ort = anker.ort;
   return e;
 }
-// … und auf dem Gerät des Zuschauers wieder zu einem Bildschirmpunkt (clientX/Y). pixelVonKachel(x,y) → Punkt relativ zur Karte
-export function zeigerZiel(e, vw, vh, kartenRect, pixelVonKachel) {
+// Element unter dem Zeiger → stabile Angabe, die auf jedem Gerät dasselbe Element findet: data-bot-Wert im Info-Fenster (#info),
+// sonst die id des nächsten Elements mit id (nie die Karte selbst). el braucht nur .closest(selektor) → Element | null.
+export function elementAnker(el) {
+  if (!el || typeof el.closest !== "function") return null;
+  const k = el.closest("#info [data-bot]");
+  if (k && k.getAttribute) { const w = k.getAttribute("data-bot"); if (w) return { knopf: w }; }
+  const i = el.closest("[id]");
+  const id = i && i.getAttribute ? i.getAttribute("id") : "";
+  if (id && id !== "karte" && /^[\w-]{1,60}$/.test(id)) return { ort: "#" + id };
+  return null;
+}
+// CSS-Selektor, mit dem der Zuschauer das Element des Ankers in seinem eigenen Layout findet (null = kein Anker)
+export function ankerSelektor(e) {
   if (!e) return null;
+  if (typeof e.knopf === "string" && e.knopf) return '#info [data-bot="' + e.knopf.replace(/["\\]/g, "") + '"]';
+  if (typeof e.ort === "string" && /^#[\w-]{1,60}$/.test(e.ort)) return e.ort;
+  return null;
+}
+// ---------- Auswahl (geöffnetes Info-Fenster) ----------
+// ansicht.auswahl des Leiters → Ereignis (typ null = Fenster zu); der Zuschauer öffnet damit dasselbe Fenster
+export function auswahlDaten(a) {
+  if (a && (a.typ === "gebiet" || a.typ === "bauplatz") && typeof a.id === "string" && a.id) {
+    const e = { art: "auswahl", typ: a.typ, id: a.id };
+    if (a.typ === "bauplatz" && endlich(a.nr)) e.platz = a.nr;   // „platz“ statt „nr“: nr ist die laufende Nummer des Ereignisses beim Server
+    return e;
+  }
+  return { art: "auswahl", typ: null };
+}
+// Ereignis → Auswahl für ansicht.waehle(…) (null = schließen); prüft gegen die Karte, damit nichts Ungültiges aufgeht
+export function auswahlAusEreignis(e, karte) {
+  if (!e || !e.typ) return null;
+  const g = karte && karte.gebiete && karte.gebiete.find((q) => q.id === e.id);
+  if (!g) return null;
+  if (e.typ === "gebiet") return { typ: "gebiet", id: g.id };
+  if (e.typ === "bauplatz" && endlich(e.platz) && g.bauplaetze && g.bauplaetze[e.platz]) return { typ: "bauplatz", id: g.id, nr: e.platz };
+  return null;
+}
+// … und auf dem Gerät des Zuschauers wieder zu einem Bildschirmpunkt (clientX/Y). pixelVonKachel(x,y) → Punkt relativ zur Karte
+// ankerMitte(e) (optional) → Mitte des Elements aus e.knopf/e.ort im Layout des Zuschauers, oder null
+export function zeigerZiel(e, vw, vh, kartenRect, pixelVonKachel, ankerMitte) {
+  if (!e) return null;
+  if ((e.knopf || e.ort) && typeof ankerMitte === "function") { const m = ankerMitte(e); if (m && endlich(m.x) && endlich(m.y)) return { x: m.x, y: m.y }; }
   if (endlich(e.kx) && endlich(e.ky) && typeof pixelVonKachel === "function" && kartenRect) {
     const q = pixelVonKachel(e.kx, e.ky);
     if (q && endlich(q.x) && endlich(q.y)) return { x: kartenRect.left + q.x, y: kartenRect.top + q.y };

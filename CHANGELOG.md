@@ -4,6 +4,34 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.128 — 18.12.2026
+Zuschauen: Fenster werden gespiegelt, der Zeiger bleibt sichtbar und steht auf demselben Knopf, Updates hängen nicht mehr.
+
+### Hinzugefügt
+- **Fenster spiegeln:** Öffnet beim Leiter der Bot (oder ein Mensch) ein Fenster (Gebiet, Bauplatz/Baumenü, Gebäude), öffnet es sich beim Zuschauer auch.
+  - Neues Ereignis `auswahl` mit `typ`, `id`, `platz`; alle 4 s wiederholt für Nachzügler.
+  - Knöpfe darin sind gedimmt und ohne Wirkung; im Fenster darf man wischen.
+- **Zeiger auf dem richtigen Knopf:** Steht der Zeiger beim Leiter über einem Knopf, schickt er dessen `data-bot`-Wert bzw. die `id` mit. Der Zuschauer setzt den Zeiger auf die Mitte desselben Knopfs in seinem Layout und scrollt dorthin, etwa im Baumenü auf „Bauen“.
+- **Abspielen der Ereignisse** im Abstand wie beim Leiter (höchstens 1,5 s), damit Fenster nicht im selben Moment auf- und zugehen.
+
+### Bugs
+- **Zeiger verschwand beim Zuschauen** (gemeldet von Sebastian): Er wurde nach 6 s ohne neue Zeigerdaten ausgeblendet. Jetzt bleibt er immer stehen und gleitet sanft zur nächsten Stelle.
+- **Baumenü nicht zu sehen** (gemeldet von Sebastian): Fenster wurden beim Zuschauer nie geöffnet.
+- **Update-Hinweis hing beim Zuschauen** (gemeldet von Sebastian): Klicks sind dort gesperrt, darum gingen „Jetzt aktualisieren“ und „Später“ nicht. Jetzt erscheint kurz „Neue Version – lade neu …“, und die Seite lädt einmal je Version selbst neu und bleibt beim Lauf.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Neu: Element-Anker, Zeiger mit Anker, Auswahl-Ereignis (Client).
+  - Server nimmt `auswahl`, `platz`, `knopf` und `ort` an. Gegenprobe: alter Server-Code → rot.
+- Browser:
+  - Leiter PC mit Bot, Zuschauer iPhone 13 und iPad: Fenster mit denselben Titeln offen. Der Klickring liegt genau in der Mitte von „Bauen“ (0 px Abstand). Der Zeiger war über 50 s nie unsichtbar. Zuschauer-Klicks bewirken nichts.
+  - Vorgetäuschtes Update: lädt einmal neu, bleibt beim Lauf, kein hängender Hinweis.
+  - Selbst nachgeprüft am Testserver: Fenster gespiegelt, Zeiger in 60/60 Proben sichtbar, keine Fehler.
+- **Nicht gespiegelt:** Rückfragen (z. B. „Weg durch fremdes Land“), Armee-Auswahl, das groß gezogene Handy-Fenster, freies Scrollen ohne Bot-Zeiger.
+
+### Danke
+- Sebastian (Zeiger, Fenster, Update beim Zuschauen)
+
 ## 0.7.127 — 18.12.2026
 Sebastians E-Mail-Adresse von der ganzen Website entfernt; Kontakt über Discord oder Postanschrift.
 

@@ -12,7 +12,7 @@ import * as A from "../logik/armee.js";
 import { begrenze } from "../logik/zoomkamera.js";
 import { geraeteArt } from "./melder.js";
 import { ZEIGER_SVG, ZEIGER_CSS, HOTSPOT } from "./zuschaubot.js";
-import { zuschauParam, kameraFuer, zeigerZiel, standDiagnose, bandText } from "./mitschauen.js";
+import { zuschauParam, kameraFuer, zeigerZiel, standDiagnose, bandText, ankerSelektor, auswahlAusEreignis } from "./mitschauen.js";
 
 export { zuschauParam };
 
@@ -69,17 +69,19 @@ const CSS = ZEIGER_CSS + `
 body.zuschauer .kopfzeile{top:calc(var(--zs-h,48px) + var(--sat,0px) + 6px)}
 body.zuschauer #tempo,body.zuschauer #b-neu,body.zuschauer #b-melder,body.zuschauer #b-app{opacity:.35}
 body.zuschauer #karte{cursor:grab}
-#zb-zeiger{transition:transform .22s linear,opacity .2s}
+#zb-zeiger{transition:transform .35s cubic-bezier(.3,.1,.3,1),opacity .2s}
+body.zuschauer .info .knopf,body.zuschauer .info .zurueck,body.zuschauer .info .p-link{opacity:.82;filter:saturate(.85)}   /* Bedienen geht nicht: leicht gedimmt */
+body.zuschauer .info .inhalt{overscroll-behavior:contain}
 `;
 // Was darf ein Zuschauer bedienen? Alles andere wird geschluckt.
-const ERLAUBT = "#zs-band, .zoom, #b-mehr, .me-menue, .vollbild-knopf, #ziele, #b-ziele, .titel a[href='./']";
-const ZEIGER_NACH_MS = 6000;   // so lange ohne Zeiger-Ereignis, dann verschwindet er
+const ERLAUBT = "#zs-band, .zoom, #b-mehr, .me-menue, .vollbild-knopf, #ziele, #b-ziele, .titel a[href='./'], #versionshinweis, #zs-fehler";   // Hinweise (Version, Fehlerseite) nie sperren: die Sperre gilt nur für Karte und Spielknöpfe
+const WISCHEN = /^(touchstart|touchend|pointerdown|pointerup|mousedown|mouseup)$/;   // im Info-Fenster darf man scrollen (Klicks bleiben tot)
 
 // Zuschauer-Betrieb. ctx: { karte, ansicht, E, zustand(), setzeZustand(z), tempo(), setzeTempo(n) }; lauf: Ergebnis von zuschauerLaden
 export function zuschauerStart(ctx, lauf) {
   const { ansicht } = ctx;
   const S = { code: lauf.code, standNr: lauf.stand.nr, seit: lauf.ereignisNr, folgen: true, bot: lauf.stand.bot || null, absicht: lauf.stand.absicht || "", ende: lauf.ende || null,
-    fehler: "", fehlschlaege: 0, aus: false, holt: false, zeigerZeit: 0, uebernommen: 0, diag: null, zustandEnde: false };
+    fehler: "", fehlschlaege: 0, aus: false, holt: false, zeigerZeit: 0, zeigerE: null, auswahlSig: "", uebernommen: 0, diag: null, zustandEnde: false };
 
   document.body.classList.add("zuschauer");
   document.head.append(el("style", {}, CSS));
@@ -107,6 +109,7 @@ export function zuschauerStart(ctx, lauf) {
   const schlucken = (e) => {
     const t = e.target;
     if (t && t.closest && t.closest(ERLAUBT)) { if (e.type === "click" && t.closest(".zoom")) folgenAus(); return; }
+    if (t && t.closest && t.closest("#info .inhalt") && WISCHEN.test(e.type)) return;
     if (t && t.id === "karte" && /^(pointer|mouse|touch|wheel|contextmenu)/.test(e.type)) { if (e.type === "pointerdown" || e.type === "wheel") folgenAus(); return; }   // Verschieben und Zoomen
     if ((e.type === "keydown" || e.type === "keyup") && !/^(Space|Enter)$/.test(e.code)) return;   // Tasten außer Leertaste/Enter stören nicht (Tab …)
     e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
@@ -115,22 +118,49 @@ export function zuschauerStart(ctx, lauf) {
     document.addEventListener(ev, schlucken, true);
   // Tippen auf die Karte wählt nichts aus (sonst ginge das Info-Fenster mit Bau-Knöpfen auf); Befehlsmodus gibt es nicht
   ansicht._tippe = () => {};
+  const waehleEcht = ansicht.waehle.bind(ansicht);   // nur Ereignisse des Leiters öffnen Fenster; eigene Aufrufe tun nichts
   ansicht.waehle = () => {};
 
   // ---------- Zeiger ----------
+  // Bleibt immer an seiner letzten Stelle stehen (kein Ausblenden nach Zeit, auch nicht bei Bot aus / Schnappschuss) und gleitet zur nächsten.
+  // Über Fenstern/Knöpfen gilt der Anker (data-bot bzw. id): Mitte desselben Elements im eigenen Layout; über der Karte die Kachel.
   const zeigerEl = el("div", { id: "zb-zeiger" }); zeigerEl.innerHTML = ZEIGER_SVG; zeigerEl.hidden = true; document.body.append(zeigerEl);
   const kartenRect = () => ansicht.cv.getBoundingClientRect();
-  function zeigerSetzen(e, ring) {
-    const p = zeigerZiel(e, window.innerWidth, window.innerHeight, kartenRect(), (x, y) => ansicht.pixelVonKachel(x, y));
+  const ankerEl = (e) => { const sel = ankerSelektor(e); if (!sel) return null; try { return document.querySelector(sel); } catch (_) { return null; } };
+  function ankerMitte(e) {
+    const t = ankerEl(e); if (!t) return null;
+    const r = t.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  }
+  function zeigerPunkt(e) { return zeigerZiel(e, window.innerWidth, window.innerHeight, kartenRect(), (x, y) => ansicht.pixelVonKachel(x, y), ankerMitte); }
+  function zeigerLege(p) {
     if (!p) return;
-    zeigerEl.hidden = false; S.zeigerZeit = performance.now();
-    zeigerEl.style.transform = "translate(" + Math.round(p.x - HOTSPOT.x) + "px," + Math.round(p.y - HOTSPOT.y) + "px)";
+    zeigerEl.hidden = false;
+    const t = "translate(" + Math.round(p.x - HOTSPOT.x) + "px," + Math.round(p.y - HOTSPOT.y) + "px)";
+    if (zeigerEl.style.transform !== t) zeigerEl.style.transform = t;
+  }
+  function zeigerSetzen(e, ring) {
+    S.zeigerE = e;
+    // Knopf weiter unten im Fenster: dorthin scrollen, damit man genau den Knopf sieht, den der Bot drückt
+    if (e.knopf) { const t = ankerEl(e); if (t) { try { t.scrollIntoView({ block: "nearest" }); } catch (_) { /* egal */ } } }
+    const p = zeigerPunkt(e);
+    if (!p) return;
+    zeigerLege(p); S.zeigerZeit = performance.now();
     if (ring) {
       const r = el("div", { class: "zb-ring" }); r.style.left = p.x + "px"; r.style.top = p.y + "px"; document.body.append(r); setTimeout(() => r.remove(), 600);
       zeigerEl.classList.add("druck"); setTimeout(() => zeigerEl.classList.remove("druck"), 160);
     }
   }
-  setInterval(() => { if (!zeigerEl.hidden && performance.now() - S.zeigerZeit > ZEIGER_NACH_MS) zeigerEl.hidden = true; }, 500);
+  // Kamera, Fenster oder Bildschirmdrehung ändern, wo die Stelle liegt: letzte Zeigerangabe regelmäßig neu auf den Bildschirm rechnen
+  setInterval(() => { if (S.zeigerE) zeigerLege(zeigerPunkt(S.zeigerE)); }, 250);
+
+  // ---------- Fenster (Gebiet, Bauplatz/Baumenü, Gebäude …) spiegeln ----------
+  function auswahlSetzen(e) {
+    const a = auswahlAusEreignis(e, ctx.karte), sig = a ? a.typ + ":" + a.id + ":" + (a.nr ?? "") : "";
+    if (sig === S.auswahlSig) return;   // der Leiter meldet die Auswahl alle 4 s erneut; unverändert = nichts tun (sonst springt das Fenster nach oben)
+    S.auswahlSig = sig;
+    try { waehleEcht(a); } catch (_) { /* Fenster ist nur Beigabe */ }
+  }
 
   // ---------- Kamera ----------
   function kameraSetzen(d, sofort) {
@@ -177,7 +207,8 @@ export function zuschauerStart(ctx, lauf) {
       case "absicht": S.absicht = e.text || ""; break;
       case "tempo": if (e.tempo !== ctx.tempo()) ctx.setzeTempo(e.tempo); break;
       case "kamera": kameraSetzen(e, false); break;
-      case "bot": S.bot = { an: !!e.an, stil: e.stil || "" }; if (!e.an) zeigerEl.hidden = true; break;
+      case "auswahl": auswahlSetzen(e); break;
+      case "bot": S.bot = { an: !!e.an, stil: e.stil || "" }; break;   // Zeiger bleibt stehen
     }
   }
 
@@ -195,7 +226,13 @@ export function zuschauerStart(ctx, lauf) {
       const j = await r.json();
       S.fehlschlaege = 0; if (S.fehler === "Verbindung unterbrochen") S.fehler = "";
       if (j.stand && j.stand.nr > S.standNr) uebernehmen(j.stand, false, typeof j.serverZeit === "number" && typeof j.stand.zeit === "number" ? Math.min(3, (j.serverZeit - j.stand.zeit) / 1000) : 0);
-      for (const e of j.ereignisse || []) if (e.nr > S.seit) { anwenden(e); S.seit = e.nr; }
+      // Ereignisse mit dem Abstand abspielen, den sie beim Leiter hatten (höchstens 1,5 s): sonst sähe man Fenster auf und zu im selben Augenblick
+      const neue = (j.ereignisse || []).filter((e) => e.nr > S.seit);
+      for (const e of neue) {
+        S.seit = e.nr;
+        const d = typeof e.zeit === "number" && typeof neue[0].zeit === "number" ? Math.min(1500, Math.max(0, e.zeit - neue[0].zeit)) : 0;
+        if (d > 30) setTimeout(() => { try { anwenden(e); } catch (_) { /* nie stören */ } }, d); else anwenden(e);
+      }
       if (typeof j.ereignisNr === "number" && j.ereignisNr < S.seit) S.seit = j.ereignisNr;   // Lauf wurde neu angelegt/gekürzt
       if (j.ende) { S.ende = j.ende; S.aus = true; if (ctx.tempo() !== 0) ctx.setzeTempo(0); }
     } catch (_) { if (++S.fehlschlaege >= 3) S.fehler = "Verbindung unterbrochen"; }

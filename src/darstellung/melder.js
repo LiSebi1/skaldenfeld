@@ -185,6 +185,16 @@ export function versionsHinweisAn(opts = {}) {
   const zeigen = () => {
     if (!neu || neu === weg || box) return;
     if (opts.beschaeftigt && opts.beschaeftigt()) return;   // später (nächster Takt)
+    if (/(^|[?&])zuschauen=/.test(location.search)) {   // Zuschauer (?zuschauen=CODE): nichts zu speichern, keine Frage – kurzer Hinweis, dann von selbst neu laden (gleiche Adresse, gleicher Lauf)
+      let schon = null; try { schon = sessionStorage.getItem("skaldenfeld-zuschau-neu"); } catch (_) {}
+      if (schon === neu) return;   // je Version nur einmal (sonst Endlosschleife, falls die Version nach dem Neuladen noch dieselbe ist)
+      try { sessionStorage.setItem("skaldenfeld-zuschau-neu", neu); } catch (_) {}
+      box = document.createElement("div"); box.className = "versionshinweis"; box.id = "versionshinweis"; box.setAttribute("role", "status");
+      box.style.cssText = "position:fixed;z-index:44;left:12px;right:12px;margin:0 auto;width:max-content;max-width:calc(100vw - 24px);bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:8px 12px;border-radius:12px;font:800 13px/1.25 'Nunito',sans-serif;color:#f3e9d8;background:rgba(20,15,11,.95);border:2px solid #e0b15a;pointer-events:none";
+      box.textContent = "Neue Version – lade neu …"; document.body.appendChild(box);
+      setTimeout(() => location.reload(), 2000);
+      return;
+    }
     if (!document.getElementById("versionshinweis-css")) {
       const st = document.createElement("style"); st.id = "versionshinweis-css";
       st.textContent = `.versionshinweis{position:fixed;z-index:44;left:12px;right:12px;margin:0 auto;width:max-content;top:calc(8px + var(--sat,env(safe-area-inset-top,0px)));display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;

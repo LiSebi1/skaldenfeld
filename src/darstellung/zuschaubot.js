@@ -10,7 +10,7 @@
 import { spurEintrag } from "./spur.js";
 import { detailStufe } from "../logik/zoomkamera.js";
 import { erzeugeBot } from "../logik/bot.js";
-import { kameraDaten, kameraGeaendert, zeigerDaten, ereignisPuffer, zuschauLink, CODE_MUSTER } from "./mitschauen.js";
+import { kameraDaten, kameraGeaendert, zeigerDaten, ereignisPuffer, zuschauLink, CODE_MUSTER, elementAnker, auswahlDaten } from "./mitschauen.js";
 import qrcode from "./qrcode.js";
 
 export const BOT_STILE = ["vorsichtig", "normal", "schnell"];
@@ -498,7 +498,7 @@ export async function zuschauBotAn(ctx) {
   const LAUF_KOPF = { "Content-Type": "application/json", "X-Skaldenfeld": "1" };
   const LAUF_SESSION = "skaldenfeld-lauf";   // sessionStorage: nach dem Neuladen derselben Mission läuft derselbe Lauf weiter
   const M = { lauf: null, puffer: ereignisPuffer(), standSendet: false, ereignisSendet: false, fehler: "", zuschauer: 0, standUhr: 0, tickUhr: 0, tickN: 0,
-    letzteKamera: null, letztesTempo: null, letzterText: null, letzterZeiger: null, letzteBot: null, endet: false };
+    letzteKamera: null, letztesTempo: null, letzterText: null, letzterZeiger: null, letzteBot: null, letzteAuswahl: undefined, endet: false };
   const laufAnfrage = (methode, pfad, body) => fetch("/api/lauf" + pfad, { method: methode, credentials: "same-origin", headers: { ...LAUF_KOPF, "X-Lauf-Schluessel": M.lauf?.schluessel || "" }, body: body === undefined ? undefined : JSON.stringify(body) });
   const leiterText = () => (S.an ? S.text : "Mensch spielt");
   // Kachel unter dem Zeiger (nur wenn er über der Karte liegt, nicht über einem Fenster/Knopf)
@@ -509,9 +509,14 @@ export async function zuschauBotAn(ctx) {
       return k && Number.isFinite(k.x) ? { x: k.x, y: k.y } : null;
     } catch (_) { return null; }
   }
+  // Liegt der Zeiger über einem Fenster/Knopf (nicht über der Karte)? Dann das Element unter ihm (data-bot bzw. id) mitschicken –
+  // Bildschirmanteile taugen wegen anderer Gerätegrößen nicht, der Zuschauer setzt den Zeiger auf dasselbe Element in seinem Layout.
+  function zeigerAnker(p) {
+    try { const t = document.elementFromPoint(p.x, p.y); return !t || t === ansicht.cv ? null : elementAnker(t); } catch (_) { return null; }
+  }
   function mitKlick() {
     if (!M.lauf || !S.zeiger) return;
-    const e = zeigerDaten("klick", S.zeiger, window.innerWidth, window.innerHeight, zeigerKachel(S.zeiger));
+    const e = zeigerDaten("klick", S.zeiger, window.innerWidth, window.innerHeight, zeigerKachel(S.zeiger), zeigerAnker(S.zeiger));
     if (e) M.puffer.schiebe(e);
   }
   async function sendeStand() {
@@ -519,6 +524,7 @@ export async function zuschauBotAn(ctx) {
     M.standSendet = true;
     try {
       const z = ctx.zustand();
+      M.puffer.schiebe(auswahlDaten(ansicht.auswahl));   // alle 4 s erneut: wer später dazukommt, sieht das offene Fenster
       const r = await laufAnfrage("PUT", "/" + M.lauf.code + "/stand", { spielzeit: z.zeit || 0, stand: ctx.abbild ? ctx.abbild() : "", kamera: kameraDaten(ansicht.kamera),
         tempo: ctx.tempo(), absicht: leiterText(), bot: { an: S.an, stil: S.stil } });
       if (r.ok) { const j = await r.json().catch(() => ({})); M.fehler = ""; M.zuschauer = j.zuschauer | 0; }
@@ -544,8 +550,12 @@ export async function zuschauBotAn(ctx) {
     M.tickN++;
     if (S.an && S.zeiger && (!M.letzterZeiger || M.letzterZeiger.x !== S.zeiger.x || M.letzterZeiger.y !== S.zeiger.y)) {
       M.letzterZeiger = { x: S.zeiger.x, y: S.zeiger.y };
-      const e = zeigerDaten("zeiger", S.zeiger, window.innerWidth, window.innerHeight, zeigerKachel(S.zeiger));
+      const e = zeigerDaten("zeiger", S.zeiger, window.innerWidth, window.innerHeight, zeigerKachel(S.zeiger), zeigerAnker(S.zeiger));
       if (e) M.puffer.schiebe(e);
+    }
+    { // geöffnetes Info-Fenster (Gebiet, Bauplatz/Baumenü, Gebäude …): bei jeder Änderung melden; Mensch und Bot
+      const aw = auswahlDaten(ansicht.auswahl), sig = JSON.stringify(aw);
+      if (sig !== M.letzteAuswahl) { M.letzteAuswahl = sig; M.puffer.schiebe(aw); }
     }
     const t = ctx.tempo(); if (t !== M.letztesTempo) { M.letztesTempo = t; M.puffer.schiebe({ art: "tempo", tempo: t }); }
     const tx = leiterText(); if (tx !== M.letzterText) { M.letzterText = tx; M.puffer.schiebe({ art: "absicht", text: tx }); }
@@ -564,7 +574,7 @@ export async function zuschauBotAn(ctx) {
   function mitschauenAus(hinweis) {
     clearInterval(M.standUhr); clearInterval(M.tickUhr);
     try { sessionStorage.removeItem(LAUF_SESSION); } catch (_) { /* egal */ }
-    M.lauf = null; M.zuschauer = 0; M.endet = false; M.letzterZeiger = M.letzteKamera = M.letztesTempo = M.letzterText = M.letzteBot = null;
+    M.lauf = null; M.zuschauer = 0; M.endet = false; M.letzterZeiger = M.letzteKamera = M.letztesTempo = M.letzterText = M.letzteBot = null; M.letzteAuswahl = undefined;
     M.fehler = hinweis || "";
     mitFenster.hidden = true; anzeige();
     if (hinweis) spurEintrag("aktion", "📡 Mitschauen beendet: " + hinweis);
@@ -596,7 +606,7 @@ export async function zuschauBotAn(ctx) {
     if (!r.ok) throw new Error(r.status === 401 ? "Zum Mitschauen bitte mit einem Testkonto anmelden" : r.status === 403 ? "Mitschauen gibt es nur für Testkonten" : j.fehler || "Fehler " + r.status);
     M.lauf = { code: j.code, schluessel: j.schreibschluessel, mission: mission.id };
     try { sessionStorage.setItem(LAUF_SESSION, JSON.stringify(M.lauf)); } catch (_) { /* egal */ }
-    M.endet = false; M.fehler = ""; M.letzterZeiger = M.letzteKamera = M.letztesTempo = M.letzterText = M.letzteBot = null;
+    M.endet = false; M.fehler = ""; M.letzterZeiger = M.letzteKamera = M.letztesTempo = M.letzterText = M.letzteBot = null; M.letzteAuswahl = undefined;
     mitTakteStarten();
     spurEintrag("aktion", "📡 Mitschauen gestartet (Code " + j.code + ")");
     return M.lauf;
