@@ -56,7 +56,7 @@ function aufbauen() {
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   stimmen = erzeugeStimmen(ctx, rauschen);
   pegelSetzen(true);
-  ctx.onstatechange = erzaehlerWartende;   // Freigabe kommt (resume) → wartende Stimmen starten
+  ctx.onstatechange = () => { erzaehlerWartende(); if (ctx?.state === "running") try { sessionStorage.setItem(TON_WAR_AN, "1"); } catch (_) { /* egal */ } };   // Freigabe kommt (resume) → wartende Stimmen starten; merken für den nächsten Seitenwechsel
   musikStart();
   umgebungStart();
   return true;
@@ -411,9 +411,15 @@ export function tonKnopf(klasse = "neu") {
 
 // ---------- Einrichten: Entsperren, Klick-Geräusch, Hintergrund ----------
 let eingerichtet = false;
+// Lief der Ton in diesem Tab schon (z. B. in der Mission), versucht die nächste Seite (Kampagnenkarte) ihn sofort wieder zu starten –
+// gemeldet 18.12.2026: „wenn ich auf Kampagnenübersicht gehe, bleibt die Musik weg“. Erlaubt der Browser es nicht (iPhone/iPad: erst nach
+// einem Tipp), bleibt es wie bisher beim ersten Antippen.
+const TON_WAR_AN = "skaldenfeld-ton-war-an";
 export function tonEinrichten() {
   if (eingerichtet) return;
   eingerichtet = true;
+  let warAn = false; try { warAn = sessionStorage.getItem(TON_WAR_AN) === "1"; } catch (_) { /* egal */ }
+  if (warAn) { try { if (ctx || aufbauen()) ctx.resume().catch(() => {}); } catch (_) { /* dann beim ersten Tipp */ } }
   // Safari (iPad mit Trackpad/Maus, Mac) gibt Ton erst bei einem echten Klick/Loslassen frei – nicht schon beim Drücken.
   // Darum auf alle Gesten hören; ist der Ton einmal an, kehrt entsperren() sofort zurück.
   for (const ev of ["pointerdown", "pointerup", "mouseup", "touchend", "click", "keydown"]) document.addEventListener(ev, entsperren, { capture: true, passive: true });

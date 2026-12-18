@@ -4,6 +4,26 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.132 — 18.12.2026
+Musik läuft beim Wechsel von der Mission zur Kampagnenkarte weiter.
+
+### Hinzugefügt
+- Keine neuen Funktionen.
+
+### Bugs
+- **„Wenn ich auf die Kampagnenübersicht gehe, bleibt die Musik weg“** (Meldung `9b2e39b44203`, Sebastian):
+  - Der Wechsel lädt die Seite neu, und der Ton wurde dort erst beim nächsten Antippen eingerichtet.
+  - Lief der Ton in diesem Tab schon, startet die nächste Seite ihn jetzt sofort wieder (`sessionStorage`-Merker `skaldenfeld-ton-war-an`).
+  - Erlaubt der Browser das nicht (iPhone/iPad), bleibt es beim ersten Tipp. Ein neuer Tab startet weiterhin keinen Ton von selbst.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+- Browser (Chromium, auch mit `--autoplay-policy=user-gesture-required`): Mission → Tipp → Kampagnenkarte ohne Tipp: Tonausgabe läuft, Musik-Oszillatoren laufen. Vorher: keine Tonausgabe ohne Tipp. Frischer Tab: kein Ton.
+- **Nicht geprüft:** echtes Safari am iPhone/iPad (dort ist ein Tipp nötig).
+
+### Danke
+- Sebastian (Meldung über 💡)
+
 ## 0.7.131 — 18.12.2026
 Eigene Besucher-Statistik „📈 Statistik-Website“ im Admin – ohne Cookies, ohne Banner, keine Daten an Dritte (statt Google Analytics).
 

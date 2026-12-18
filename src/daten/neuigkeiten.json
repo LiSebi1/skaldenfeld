@@ -2,6 +2,15 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen.",
   "versionen": [
     {
+      "version": "0.7.132",
+      "datum": "2026-12-18",
+      "uhrzeit": "21:27",
+      "titel": "Musik bleibt an",
+      "behoben": [
+        "Wechselst du aus einer Mission zur Kampagnenkarte, spielt die Musik gleich weiter (am iPhone und iPad startet sie nach dem ersten Tipp)."
+      ]
+    },
+    {
       "version": "0.7.130",
       "datum": "2026-12-18",
       "uhrzeit": "21:15",
