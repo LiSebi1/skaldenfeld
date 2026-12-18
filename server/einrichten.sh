@@ -148,7 +148,7 @@ http://127.0.0.1:8081 {
 	import webseite
 }
 EOF
-caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
+caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 || { echo "Caddyfile ungültig"; exit 1; }
 systemctl daemon-reload
 systemctl enable --now skaldenfeld skaldenfeld-aktualisieren.timer skaldenfeld-sichern.timer >/dev/null 2>&1
 systemctl restart skaldenfeld

@@ -45,19 +45,12 @@ try {
     try {
       $serverZiel = Join-Path $zielOrdner "Server"
       if (-not (Test-Path $serverZiel)) { New-Item -ItemType Directory -Path $serverZiel -Force | Out-Null }
-      $schluessel = Join-Path $env:USERPROFILE ".sshskaldenfeld_server"
-      $ssh  = Join-Path $env:WINDIR "System32OpenSSHssh.exe"
-      $scp  = Join-Path $env:WINDIR "System32OpenSSHscp.exe"
+      $schluessel = Join-Path $env:USERPROFILE ".ssh\skaldenfeld_server"
+      $ssh  = Join-Path $env:WINDIR "System32\OpenSSH\ssh.exe"
+      $scp  = Join-Path $env:WINDIR "System32\OpenSSH\scp.exe"
       $opts = @("-i", $schluessel, "-o", "BatchMode=yes", "-o", "ConnectTimeout=20")
       $wer  = "root@" + [string]$cfg.server
-      $liste = & $ssh @opts $wer "ls /var/backups/skaldenfeld/ | grep '^konten-.*tar.gz
-  exit 0
-}
-catch {
-  Write-Log ("FEHLER: {0}" -f $_.Exception.Message)
-  exit 1
-}
-"
+      $liste = & $ssh @opts $wer "ls /var/backups/skaldenfeld/ | grep -E '^konten-.*[.]tar[.]gz' "
       if ($LASTEXITCODE -ne 0) { throw ("Server nicht erreichbar (ssh-Code {0})" -f $LASTEXITCODE) }
       $neu = 0
       foreach ($d in @($liste)) {
