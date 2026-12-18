@@ -135,9 +135,12 @@ Regeln für vom Admin angelegte Konten: Name 2–32 Zeichen `a–z 0–9 _ . -`,
 `GET /admin/api/meldungen` →
 ```json
 { "meldungen": [ { "id", "zeit", "zuletzt", "anzahl", "art": "fehler"|"idee", "status": "neu"|"in_arbeit"|"erledigt"|"verworfen",
-    "text", "stapel", "name"|null, "version", "seite", "mission", "geraet" } ] }
+    "text", "stapel", "name"|null, "version", "seite", "mission", "geraet",
+    "kommentare": [ { "zeit", "von", "text" } ] } ] }
 ```
 (neueste zuerst). `POST /admin/api/meldungen/status` `{ "id", "status" }` → `200 { ok }`.
+`POST /admin/api/meldungen/kommentar` `{ "id", "text" }` → `200 { ok, kommentar: { zeit, von, text } }` (von = angemeldeter Admin; Text getrimmt, max. 2000 Zeichen, höchstens 50 Kommentare je Meldung, älteste fallen weg; leer → 400, unbekannte id → 404).
+**Ohne Admin-Anmeldung, nur auf dem Server** (tägliche Ticket-Prüfung): `sudo -u skaldenfeld SKALDENFELD_DATEN=/var/lib/skaldenfeld/kontodaten node /opt/skaldenfeld/server/meldung-werkzeug.js kommentar|status|zeigen …` – siehe Kopf von `server/meldung-werkzeug.js`. Immer als Benutzer `skaldenfeld`, sonst gehört `meldungen.json` danach root. Tests: `tests/meldungen-kommentar.test.js`.
 **Automatisches Löschen (Datenschutz, 12 Monate):** Setzt man den Status auf `erledigt` oder `verworfen`, merkt der Server die Zeit in `"statusZeit"` (ISO); jeder andere Status entfernt sie. `meldungenAufraeumen()` (server/admin.js) löscht Meldungen samt Anhang (`meldungen-anhang/<id>.json`), deren `statusZeit` mehr als 365 Tage zurückliegt. Es läuft beim Start des Servers und danach einmal täglich (`meldungenAufraeumenPlanen`, Zeitgeber mit `unref`). Fertige Meldungen ohne `statusZeit` (aus der Zeit davor) bekommen sie beim ersten Lauf auf „jetzt“ – es wird nie sofort gelöscht. Offene Meldungen (`neu`, `in_arbeit`) bleiben immer. Tests: `tests/meldungen-loeschen.test.js`.
 „Als GitHub-Ticket“: die Oberfläche öffnet `https://github.com/LiSebi1/skaldenfeld/issues/new?title=…&body=…` (vorausgefüllt, kein Token nötig).
 

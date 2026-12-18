@@ -177,7 +177,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   }
   var timer2 = 0, meldSig = null, titelBasis = document.title;
   document.addEventListener("visibilitychange", function () { if (!document.hidden && D.ich) meldungenPruefen(); });
-  function meldungsSig() { return JSON.stringify((D.meldungen || []).map(function (m) { return [m.id, m.status, m.anzahl, m.zuletzt]; })); }
+  function meldungsSig() { return JSON.stringify((D.meldungen || []).map(function (m) { return [m.id, m.status, m.anzahl, m.zuletzt, (m.kommentare || []).length]; })); }
   function titelZaehler() {
     var offen = (D.meldungen || []).filter(function (m) { return m.status === "neu"; }).length;
     document.title = (offen ? "(" + offen + ") " : "") + titelBasis;
@@ -250,7 +250,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   }
   function meldungsZeile(m) {
     return '<li><span class="art ' + (m.art === "fehler" ? "fehler" : "idee") + '">' + (m.art === "fehler" ? "Fehler" : "💡 Idee") + '</span><span class="t">' + quelleAbzeichen(m) + esc(kopfText(m)) + '</span><span class="z">' + esc(wann(zeitMs(m.zuletzt || m.zeit))) + '</span>' +
-      '<span class="m">' + esc(missLabel(m.mission)) + " · " + esc(m.geraet || "–") + (num(m.anzahl) > 1 ? ' · <span class="x">' + num(m.anzahl) + "×</span>" : "") + " · " + esc(meldungsWer(m)) + "</span></li>";
+      '<span class="m">' + esc(missLabel(m.mission)) + " · " + esc(m.geraet || "–") + (num(m.anzahl) > 1 ? ' · <span class="x">' + num(m.anzahl) + "×</span>" : "") + " · " + esc(meldungsWer(m)) + ((m.kommentare || []).length ? " · 💬 " + (m.kommentare || []).length : "") + "</span></li>";
   }
   function dashboardZeigen() {
     var u = D.uebersicht; if (!u) return;
@@ -663,7 +663,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       .sort(function (a, b) { return (zeitMs(b.zuletzt || b.zeit) || 0) - (zeitMs(a.zuletzt || a.zeit) || 0); });
     $("meldungen-liste").innerHTML = liste.length ? liste.map(function (m) {
       return '<li data-a="meldung-detail" data-id="' + esc(m.id) + '"><span class="art ' + (m.art === "fehler" ? "fehler" : "idee") + '">' + (m.art === "fehler" ? "Fehler" : "💡 Idee") + '</span><span class="t">' + quelleAbzeichen(m) + esc(kopfText(m)) + '</span><span class="z">' + esc(wann(zeitMs(m.zuletzt || m.zeit))) + "</span>" +
-        '<span class="m">' + esc(missLabel(m.mission)) + " · " + esc(m.geraet || "–") + (num(m.anzahl) > 1 ? ' · <span class="x">' + num(m.anzahl) + "×</span>" : "") + " · " + esc(meldungsWer(m)) + " · v" + esc(m.version || "–") + (mStatus === "offen" ? "" : ' · <span class="st">' + esc(STATUS[m.status] || m.status) + "</span>") + "</span></li>";
+        '<span class="m">' + esc(missLabel(m.mission)) + " · " + esc(m.geraet || "–") + (num(m.anzahl) > 1 ? ' · <span class="x">' + num(m.anzahl) + "×</span>" : "") + " · " + esc(meldungsWer(m)) + " · v" + esc(m.version || "–") + ((m.kommentare || []).length ? " · 💬 " + (m.kommentare || []).length : "") + (mStatus === "offen" ? "" : ' · <span class="st">' + esc(STATUS[m.status] || m.status) + "</span>") + "</span></li>";
     }).join("") : '<li class="leer-klein" style="display:block;cursor:default">Nichts in dieser Liste. 🎉</li>';
   }
   function ticketUrl(m) {
@@ -677,6 +677,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       (m.extern ? " " + quelleAbzeichen(m) : "") +
       '<p class="meldetext">' + (m.titel ? '<b class="titel">' + esc(m.titel) + "</b>" : "") + esc(m.text) + "</p>" +
       '<h3>Status</h3><div class="statuswahl">' + Object.keys(STATUS).map(function (k) { return '<button class="knopf' + (m.status === k ? " an" : "") + '" data-a="status" data-id="' + esc(m.id) + '" data-st="' + k + '">' + STATUS[k] + "</button>"; }).join("") + "</div>" +
+      kommentareHtml(m) +
       '<h3>Angaben</h3><dl class="werte">' + (m.extern ? "<dt>Quelle</dt><dd>" + esc(m.extern.quelle || "extern") + (m.extern.weg === "formular" ? " (Formular)" : " (API)") + "</dd><dt>Gemeldet von</dt><dd>" + esc(m.extern.melder || "–") + "</dd>" +
         (sicherLink(m.extern.link) ? '<dt>Link</dt><dd><a href="' + esc(sicherLink(m.extern.link)) + '" target="_blank" rel="noopener noreferrer" class="extern-link">' + esc(sicherLink(m.extern.link)) + "</a></dd>" : "") : "<dt>Spieler</dt><dd>" + esc(m.name || "ohne Konto") + "</dd>") + "<dt>Mission</dt><dd>" + esc(missLabel(m.mission)) + "</dd><dt>Gerät</dt><dd>" + esc(m.geraet || "–") + "</dd><dt>Version</dt><dd>v" + esc(m.version || "–") + "</dd>" +
       "<dt>Gemeldet</dt><dd>" + esc(datum(zeitMs(m.zeit))) + (num(m.anzahl) > 1 ? '<br><span class="klein">' + num(m.anzahl) + "× gemeldet, zuletzt " + esc(datum(zeitMs(m.zuletzt))) + "</span>" : "") + "</dd>" + (m.seite ? "<dt>Seite</dt><dd><code>" + esc(m.seite) + "</code></dd>" : "") + "</dl>" +
@@ -711,6 +712,26 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       if (a.abbild) html += '<div class="knoepfe" style="margin-top:10px"><a class="knopf meldung-link" href="' + esc(BASE + "meldungen/abbild?id=" + encodeURIComponent(id)) + '" download>⬇ Spielstand bei der Meldung (' + num(a.abbild.kb) + " KB)</a></div>" +
         '<p class="klein">Damit lässt sich die Situation genau so laden, wie sie beim Spieler war.</p>';
       box.innerHTML = html;
+    });
+  }
+  // Kommentare: Verlauf der Bearbeitung („Behoben in v0.7.135“), von Admins oder der täglichen Ticket-Prüfung (server/meldung-werkzeug.js)
+  function kommentareHtml(m) {
+    var k = Array.isArray(m.kommentare) ? m.kommentare : [];
+    return '<h3>Kommentare' + (k.length ? " (" + k.length + ")" : "") + '</h3>' +
+      (k.length ? '<ol class="kommentare">' + k.map(function (x) {
+        return '<li><div class="kk"><b>' + esc(x.von || "–") + '</b><span class="klein">' + esc(datum(zeitMs(x.zeit))) + '</span></div><p>' + esc(x.text) + "</p></li>";
+      }).join("") + "</ol>" : '<p class="klein">Noch keine Kommentare.</p>') +
+      '<div class="kommentar-neu"><textarea id="m-kommentar" rows="3" maxlength="2000" placeholder="Kommentar schreiben …" aria-label="Neuer Kommentar"></textarea>' +
+      '<button type="button" class="knopf" data-a="kommentar" data-id="' + esc(m.id) + '">Kommentar speichern</button></div>';
+  }
+  function kommentarSenden(id) {
+    var feld = $("m-kommentar"), text = feld ? feld.value.trim() : "";
+    if (!text) { hinweis("Bitte zuerst einen Kommentar schreiben", true); return; }
+    aktion("meldungen/kommentar", { id: id, text: text }, "Kommentar gespeichert").then(function (r) {
+      if (!r) return;
+      var k = r.daten && r.daten.kommentar;
+      D.meldungen.forEach(function (m) { if (String(m.id) === String(id) && k) m.kommentare = (m.kommentare || []).concat([k]); });
+      meldSig = meldungsSig(); meldungenZeigen(); meldungDetail(id);
     });
   }
   function statusSetzen(id, st) {
@@ -817,6 +838,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       case "extern-aus": externAus(); break;
       case "kopieren-extern": kopieren(d.wert || "", d.ok || "Kopiert"); break;
       case "status": statusSetzen(d.id, d.st); break;
+      case "kommentar": kommentarSenden(d.id); break;
       case "csv": csvExport(); break;
       case "abmelden": abmelden(); break;
       case "kopieren-schluessel": kopieren($("ein-schluessel").dataset.roh || "", "Schlüssel kopiert"); break;

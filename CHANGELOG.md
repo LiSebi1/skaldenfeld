@@ -4,6 +4,33 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.135 — 18.12.2026
+Kommentare an Tickets (Features/Bugs); ruhigere, schnellere Landingpage.
+
+### Hinzugefügt
+- **Kommentare an Meldungen** im Admin (Features/Bugs → Meldung öffnen):
+  - Verlauf mit Name und Uhrzeit, neuer Kommentar über ein Textfeld.
+  - In den Listen zeigt 💬 die Anzahl.
+- **Werkzeug für die tägliche Ticket-Prüfung** (`server/meldung-werkzeug.js`): Kommentar schreiben und Status setzen direkt auf dem Server, ohne Admin-Schlüssel, z. B. „Behoben in v0.7.135“ → erledigt.
+- **Landingpage:**
+  - Nur noch das Titelbild ist bewegt. Die anderen Szenen sind scharfe Standbilder.
+  - Die Galerie-Szenen bewegen sich erst in der Großansicht („▶ abspielen“).
+  - Datenmenge beim kompletten Durchscrollen: Desktop ca. 2,5 statt 7,6 MB, Handy ca. 1,6 statt 4 MB.
+- **Live-Server:** Der Spiel-Server lauscht jetzt nur intern (`SKALDENFELD_HOST=127.0.0.1`), Zugriff nur über Caddy.
+
+### Bugs
+- Landingpage: Das Story-Bild war am Desktop viel zu hoch, weil das `height`-Attribut das Seitenverhältnis überstimmte.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Neu 7 Kommentar-Tests: Admin über HTTP (gespeichert, leer 400, unbekannt 404, ohne Anmeldung 401); Werkzeug (Status + Kommentar, Umlaute über die Standardeingabe, Fehlerfälle ändern nichts); Höchstgrenzen.
+- Werkzeug als echter Aufruf gegen Wegwerf-Daten: Erfolg mit Exit-Code 0, falscher Status mit Exit-Code 1.
+- Admin im Browser (Wegwerf-Instanz) auf PC, iPad und iPhone:
+  - Kommentar gespeichert und angezeigt.
+  - HTML erscheint als Text.
+  - Keine Fehler, kein seitliches Scrollen.
+- Landingpage auf PC und iPhone: Datenmenge gemessen, Großansicht spielt die bewegte Szene, keine JS-Fehler.
+
 ## 0.7.134 — 18.12.2026
 Schutz gegen Bots bei Registrierung und Anmeldung; Spielzeiten je Spieler im Admin.
 

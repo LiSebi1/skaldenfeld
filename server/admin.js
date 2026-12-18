@@ -11,7 +11,8 @@
 // Ablage (im Datenordner, nicht im Web, nicht in Git):
 //   admins.json          { name: { salz, hash, totp, totpNeu, letzterSchritt, erstellt } }
 //   admin-sitzungen.json { sha256(token): { name, bis } }      12 h, keine Verlängerung
-//   meldungen.json       [ { id, zeit, zuletzt, anzahl, art, status, text, stapel, name, version, seite, mission, geraet } ]
+//   meldungen.json       [ { id, zeit, zuletzt, anzahl, art, status, statusZeit, text, stapel, name, version, seite, mission, geraet,
+//                          kommentare: [ { zeit, von, text } ] } ]   Kommentare aus dem Admin oder per server/meldung-werkzeug.js
 //   extern.json          { schluessel, an, erstellt }   Schlüssel für „Melden von außen“ (Muse/Discord), siehe server/extern.js
 //   nutzung.json         { name: { geraete: { art: n }, tage: { JJJJ-MM-TT: n }, zuletzt, letzteArt, zuletztJe: { art: ms },
 //                          sitz: [ { b: Beginn, e: letztes Lebenszeichen, a: Geräteart, s: [[von, bis], …] } ] } }
@@ -282,6 +283,30 @@ export function meldungAufnehmen(A, b, name, jetzt = Date.now()) {
 // bekommen sie beim ersten Aufräumen auf „jetzt“ – gelöscht wird nie sofort. Offene Meldungen (neu, in_arbeit) bleiben immer.
 const FERTIG = ["erledigt", "verworfen"];
 export const MELDUNG_AUFBEWAHREN_TAGE = 365;
+export const MAX_KOMMENTARE = 50;
+export const KOMMENTAR_MAX = 2000;
+// Status setzen (Admin-Knopf und server/meldung-werkzeug.js). statusZeit merkt, seit wann eine Meldung fertig ist (Aufräumen nach 365 Tagen).
+export function meldungStatusSetzen(A, id, status, jetzt = Date.now()) {
+  if (!MELDUNG_STATUS.includes(status)) return { ok: false, code: 400, grund: "Status unbekannt" };
+  const l = A.meldungen(), m = l.find((x) => x.id === id);
+  if (!m) return { ok: false, code: 404, grund: "Meldung nicht gefunden" };
+  if (m.status !== status || (FERTIG.includes(status) && !m.statusZeit)) {
+    if (FERTIG.includes(status)) m.statusZeit = new Date(jetzt).toISOString(); else delete m.statusZeit;
+  }
+  m.status = status; A.meldungenSchreiben(l);
+  return { ok: true };
+}
+// Kommentar anhängen (z. B. „Behoben in v0.7.135“). von = Admin-Name oder „Claude“. Nur Text, wird im Admin escaped angezeigt.
+export function meldungKommentieren(A, id, text, von, jetzt = Date.now()) {
+  const t = String(text || "").trim().slice(0, KOMMENTAR_MAX);
+  if (!t) return { ok: false, code: 400, grund: "Kommentar fehlt" };
+  const l = A.meldungen(), m = l.find((x) => x.id === id);
+  if (!m) return { ok: false, code: 404, grund: "Meldung nicht gefunden" };
+  const k = { zeit: new Date(jetzt).toISOString(), von: String(von || "Admin").slice(0, 40), text: t };
+  m.kommentare = [...(Array.isArray(m.kommentare) ? m.kommentare : []), k].slice(-MAX_KOMMENTARE);
+  A.meldungenSchreiben(l);
+  return { ok: true, kommentar: k };
+}
 export function meldungenAufraeumen(A, jetzt = Date.now()) {
   const liste = A.meldungen(), behalten = [];
   let geloescht = 0, gesetzt = 0, geaendert = false;
@@ -541,14 +566,12 @@ export function adminHandler(kontoAbl, A, opts = {}) {
       if (weg === "extern/erzeugen") return antw(res, 200, externErzeugen(A)), true;   // neuer Schlüssel, der alte ist sofort ungültig
       if (weg === "extern/aus") return antw(res, 200, externAusschalten(A)), true;
       if (weg === "meldungen/status") {
-        if (!MELDUNG_STATUS.includes(b.status)) return antw(res, 400, { fehler: "Status unbekannt" }), true;
-        const l = A.meldungen(), m = l.find((x) => x.id === b.id);
-        if (!m) return antw(res, 404, { fehler: "Meldung nicht gefunden" }), true;
-        if (m.status !== b.status || (FERTIG.includes(b.status) && !m.statusZeit)) {   // Zeitpunkt für die automatische Löschung (meldungenAufraeumen)
-          if (FERTIG.includes(b.status)) m.statusZeit = new Date().toISOString(); else delete m.statusZeit;
-        }
-        m.status = b.status; A.meldungenSchreiben(l);
-        return antw(res, 200, { ok: true }), true;
+        const r = meldungStatusSetzen(A, b.id, b.status);
+        return r.ok ? antw(res, 200, { ok: true }) : antw(res, r.code, { fehler: r.grund }), true;
+      }
+      if (weg === "meldungen/kommentar") {
+        const r = meldungKommentieren(A, b.id, b.text, admin);
+        return r.ok ? antw(res, 200, { ok: true, kommentar: r.kommentar }) : antw(res, r.code, { fehler: r.grund }), true;
       }
       return antw(res, 404, { fehler: "Unbekannt" }), true;
     } catch (e) {
