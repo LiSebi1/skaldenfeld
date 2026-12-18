@@ -4,6 +4,31 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.117 — 18.12.2026
+iPad als App: Leiste oben unter dem Weichzeichner des Systems hervorgeholt; Versionsnummer auf der Weltkarte verschwindet nicht mehr hinter dem Missionsfenster.
+
+### Hinzugefügt
+- Keine neuen Funktionen.
+
+### Bugs
+- **iPad (als App): oben weiterhin verschwommen** (trotz v0.7.84).
+  - Gemessen im neuen Bildschirmfoto: Die Statusleiste ist nicht schwarz, die Karte reicht bis ganz oben. Das Meer wird von etwa 67 Punkten unter dem oberen Rand nach oben hin dunkler und weicher; die Kopfleiste begann bei etwa 44 Punkten, das Ziele-Feld darunter war scharf.
+  - Neueres iPadOS übergeht `apple-mobile-web-app-status-bar-style: black`. Daher jetzt: Am iPad als App (Erkennung im Kopf von heerfahrt.html, Klasse `ipad-app`) ist `--sat` um 36 px größer. Kopfleiste, Kampagnenkopf und alle Elemente am oberen Rand beginnen tiefer, der dunkle Streifen `.statusband` füllt den Bereich darüber.
+  - Im Browser, am iPhone und am PC ändert sich nichts.
+- **Versionsnummer weg nach einer Mission:** Nach der Rückkehr ist das Missionsfenster offen und verdeckte die Ecke unten rechts (am iPad auch beim ersten Öffnen).
+  - Die Ecke weicht dem Fenster jetzt aus: breit links neben das Fenster, am Handy über die Leiste unten. Sie folgt beim Auf-/Zuklappen und bei anderer Fenstergröße.
+- Hinweis „Neue Version verfügbar“ nutzt denselben oberen Abstand.
+
+### Getestet
+- Alle 438 Tests grün (`node tests/lauf.js`), Skripte syntaktisch geprüft.
+- Browser (Playwright), Kampagne → Mission → zurück auf Desktop, iPad quer/hoch und iPhone 13: Versionsecke jedes Mal frei sichtbar und im Bild, keine Seitenfehler.
+  - Gegenprobe: Mit dem alten Stand war die Ecke am iPad vom Missionsfenster verdeckt.
+- iPad als App im Test-Browser nachgestellt: Kopfleiste beginnt bei 46 statt 10 px, dunkler Streifen 36 px. Am iPad im Browser, als App am iPhone und am PC unverändert (10 px, kein Streifen).
+- **Nicht geprüft:** am echten iPad. Den Weichzeichner gibt es nur dort.
+
+### Danke
+- Sebastian (Meldung mit Bildschirmfoto)
+
 ## 0.7.116 — 18.12.2026
 Neuigkeiten zeigen zu jeder Version auch die Uhrzeit der Veröffentlichung.
 

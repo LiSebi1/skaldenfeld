@@ -187,7 +187,7 @@ export function versionsHinweisAn(opts = {}) {
     if (opts.beschaeftigt && opts.beschaeftigt()) return;   // später (nächster Takt)
     if (!document.getElementById("versionshinweis-css")) {
       const st = document.createElement("style"); st.id = "versionshinweis-css";
-      st.textContent = `.versionshinweis{position:fixed;z-index:44;left:12px;right:12px;margin:0 auto;width:max-content;top:calc(8px + env(safe-area-inset-top,0px));display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;
+      st.textContent = `.versionshinweis{position:fixed;z-index:44;left:12px;right:12px;margin:0 auto;width:max-content;top:calc(8px + var(--sat,env(safe-area-inset-top,0px)));display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;
         max-width:calc(100vw - 24px);box-sizing:border-box;padding:8px 12px;border-radius:12px;font:800 13px/1.25 'Nunito',sans-serif;color:var(--text,#f3e9d8);background:rgba(20,15,11,.95);border:2px solid var(--gold,#e0b15a);box-shadow:0 4px 14px rgba(0,0,0,.55)}
         .versionshinweis button{min-height:36px;padding:0 12px;border-radius:9px;font:800 13px 'Nunito',sans-serif;cursor:pointer;color:#1b130b;background:var(--gold,#e0b15a);border:0}
         .versionshinweis button.sek{color:var(--text,#f3e9d8);background:transparent;border:2px solid #5a4a3a}`;

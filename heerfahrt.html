@@ -7,6 +7,10 @@
 <!-- iPad/iPhone als App: deckende schwarze Statusleiste. Bei durchsichtiger Leiste legt iPadOS einen ~110 px hohen
      Weichzeichner über den oberen Rand – Titel und Rohstoffleiste wirkten verschwommen (gemeldet 16.12.2026). -->
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+<!-- Neueres iPadOS übergeht diese Angabe: Als App reicht der Weichzeichner oben ~68 px tief (gemessen im Bildschirmfoto
+     vom 18.12.2026). Darum beginnt am iPad als App alles 36 px tiefer, darüber liegt ein ruhiger dunkler Streifen (.statusband). -->
+<script>try { var n = navigator, ipad = /iPad/.test(n.userAgent) || (n.platform === "MacIntel" && n.maxTouchPoints > 1);
+  if (ipad && (n.standalone === true || matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("ipad-app"); } catch (e) {}</script>
 <title>Skaldenfeld</title>
 <script>/* Nicht auf skaldenfeld.com (PC/Tailscale) = Testserver – im Tab sichtbar */ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – Testserver";</script>
 <script>/* Kurze Adresse: …/heerfahrt.html?mission=x → …/?mission=x (alte Links gehen weiter) */ if (/\/heerfahrt\.html$/.test(location.pathname)) history.replaceState(null, "", location.pathname.replace(/heerfahrt\.html$/, "") + location.search + location.hash);</script>
@@ -36,6 +40,7 @@
     --sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);
     --panel-b:320px;
   }
+  html.ipad-app{--sat:calc(env(safe-area-inset-top,0px) + 36px)}
   *{box-sizing:border-box;margin:0;padding:0}
   /* Safari (iOS) ignoriert user-scalable=no: Doppeltipp-Zoom der ganzen Seite hier abschalten.
      „manipulation" erlaubt Tippen + Scrollen, verbietet aber Doppeltipp-Zoom. Die Karte selbst

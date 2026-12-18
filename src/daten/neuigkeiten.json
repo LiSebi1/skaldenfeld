@@ -2,6 +2,16 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen.",
   "versionen": [
     {
+      "version": "0.7.117",
+      "datum": "2026-12-18",
+      "uhrzeit": "18:38",
+      "titel": "Klarer Blick am iPad",
+      "behoben": [
+        "Am iPad als App beginnt die Leiste oben jetzt etwas tiefer – so liegt sie nicht mehr im verschwommenen Rand unter der Uhrzeit.",
+        "Die Versionsnummer auf der Weltkarte verschwand nach einer Mission hinter dem Missionsfenster. Sie bleibt jetzt immer sichtbar."
+      ]
+    },
+    {
       "version": "0.7.116",
       "datum": "2026-12-18",
       "uhrzeit": "18:27",

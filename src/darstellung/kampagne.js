@@ -223,10 +223,11 @@ export function zeigeKampagne(opts) {
   zeichneDetails();
   const oben = el("div", { class: "k-oben" }, kopf, clan);
   // Versionsnummer klein unten rechts, auch in der Weltansicht (Wunsch 18.12.2026) – Tipp: Neuigkeiten
+  const ECKE_RECHTS = "calc(10px + env(safe-area-inset-right,0px))", ECKE_UNTEN = "calc(8px + env(safe-area-inset-bottom,0px))";
   const versionsEcke = opts.version ? el("button", { type: "button", class: "k-versionsecke", title: "Version " + opts.version + " – Neuigkeiten", "aria-label": "Version " + opts.version + ", Neuigkeiten",
-    style: "position:absolute;right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));padding:3px 8px;border-radius:8px;border:0;cursor:pointer;font:700 11px 'Nunito',sans-serif;color:rgba(240,231,214,.75);background:rgba(10,14,20,.45);pointer-events:auto",
+    style: "position:absolute;z-index:3;right:" + ECKE_RECHTS + ";bottom:" + ECKE_UNTEN + ";padding:3px 8px;border-radius:8px;border:0;cursor:pointer;font:700 11px 'Nunito',sans-serif;color:rgba(240,231,214,.75);background:rgba(10,14,20,.45);pointer-events:auto",
     onclick: () => zeigeNeuigkeiten() }, "v" + opts.version) : null;
-  const box = el("div", { id: "kampagne", class: "kampagne welt" }, leinwand, versionsEcke, oben, weltKnoepfe, details);   // hinter dem Missionsfenster (dort steht die Version ohnehin)
+  const box = el("div", { id: "kampagne", class: "kampagne welt" }, leinwand, versionsEcke, oben, weltKnoepfe, details);   // Ecke weicht dem Missionsfenster aus (randNeu)
   document.body.appendChild(box);
   setTimeout(() => nachUpdateZeigen(), 1500);   // nach einem Update einmal „Was ist neu“
   import("./weltkarte.js").then(({ Weltkarte }) => {
@@ -240,6 +241,12 @@ export function zeigeKampagne(opts) {
       if (!box.isConnected) { removeEventListener("resize", randNeu); return; }
       const B = box.getBoundingClientRect(), o = (clan.isConnected ? clan : oben).getBoundingClientRect(), k = weltKnoepfe.getBoundingClientRect();
       const weg = details.classList.contains("weg");
+      // Versionsecke nie unter dem Missionsfenster (nach einer Mission ist es offen – gemeldet 18.12.2026):
+      // breit → links neben das Fenster, schmal → über das Fenster (Bodenleiste)
+      if (versionsEcke) {
+        versionsEcke.style.right = !schmal() && !weg ? (B.width - details.offsetLeft + 10) + "px" : ECKE_RECHTS;
+        versionsEcke.style.bottom = schmal() ? (B.height - details.offsetTop + 8) + "px" : ECKE_UNTEN;
+      }
       welt.setzeRand(schmal()
         ? { oben: o.bottom - B.top + 6, rechts: B.right - k.left + 4, unten: B.height - details.offsetTop + 6 }
         : { oben: o.bottom - B.top + 6, rechts: weg ? 8 : B.width - details.offsetLeft + 8, links: k.right - B.left + 6 });
@@ -247,6 +254,7 @@ export function zeigeKampagne(opts) {
     randNeu();
     addEventListener("resize", randNeu);
     new MutationObserver(randNeu).observe(details, { attributes: true, attributeFilter: ["class"] });
+    if (typeof ResizeObserver === "function") new ResizeObserver(() => randNeu()).observe(details);   // Fenster wächst/schrumpft (andere Mission, Handy-Leiste)
     // Start: der Akt der gewählten Mission ganz im Bild (die Welt dahinter lässt sich herauszoomen)
     const akt = stand.stationen.find((s) => s.id === gewaehlt)?.akt;
     welt.zeigeStationen(stand.stationen.filter((s) => s.akt === akt).map((s) => s.id), false);
