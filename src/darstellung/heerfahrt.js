@@ -21,6 +21,8 @@ import { vollbildKnopf } from "./vollbild.js";
 import { melderKnopfAn, fehlerMelderAn, melderKontext, versionsHinweisAn } from "./melder.js";
 import { spurEintrag, knopfText } from "./spur.js";
 import { zuschauBotAn } from "./zuschaubot.js";
+import { zuschauerAn } from "./konto.js";
+import { zuschauParam, zuschauerLaden, zuschauerStart } from "./zuschauer.js";
 import { tonEinrichten, tonKnopf, spiele, ui, meldungsTon, ereignisTon, karteHoeren, tonStatistik, erzaehlerKatalog, erzaehlerNachher } from "./ton.js";
 
 function fehler(text) {
@@ -125,8 +127,13 @@ async function start() {
   versionsHinweisAn({ vorher: () => { rueck.vorher?.(); allesHochladen(); }, beschaeftigt: () => !!document.getElementById("film") });   // „Neue Version verfügbar“ (Kampagnenkarte + Mission)
   // Seiten-Adresse: ohne Angabe → Kampagnenkarte; ?mission=<id> → diese Mission; ?karte=<id> → freies Spiel auf der Karte
   const q = new URLSearchParams(location.search);
-  let missionId = (q.get("mission") || "").replace(/[^a-z0-9_]/g, "");
-  let kartenParam = (q.get("karte") || "").replace(/[^a-z0-9_]/g, "");
+  // Mitschauen: ?zuschauen=CODE – dieses Gerät sieht einem Lauf zu (kein Speichern, keine Bedienung, kein Konto nötig; src/darstellung/zuschauer.js)
+  const zuschauParamWert = zuschauParam(location.search);
+  if (zuschauParamWert) zuschauerAn();
+  const zuschauLauf = zuschauParamWert ? await zuschauerLaden(zuschauParamWert) : null;
+  if (zuschauParamWert && !zuschauLauf) return;
+  let missionId = zuschauLauf ? String(zuschauLauf.mission).replace(/[^a-z0-9_]/g, "") : (q.get("mission") || "").replace(/[^a-z0-9_]/g, "");
+  let kartenParam = zuschauLauf ? "" : (q.get("karte") || "").replace(/[^a-z0-9_]/g, "");
   const [, themen, D, E, K] = await Promise.all([
     kontoStart().then(() => null),   // angemeldet? dann zuerst den neuesten Stand vom Server holen
     lade("src/daten/gebietsthemen.json"),
@@ -140,7 +147,7 @@ async function start() {
   const EIGENE = "skaldenfeld-eigene-adresse";
   const merkeAdresse = () => { try { sessionStorage.setItem(EIGENE, location.search); } catch (_) {} };
   let eigene = null; try { eigene = sessionStorage.getItem(EIGENE); } catch (_) {}
-  const umleiten = MI.weiterleitungBeimStart(K, kamp, { mission: missionId, karte: kartenParam }, eigene, location.search);
+  const umleiten = zuschauLauf ? null : MI.weiterleitungBeimStart(K, kamp, { mission: missionId, karte: kartenParam }, eigene, location.search);
   if (umleiten) { location.replace(umleiten); return; }
   merkeAdresse();
   tonEinrichten();   // Ton entsteht beim ersten Antippen (Browser-Regel)
@@ -178,17 +185,17 @@ async function start() {
   { let vorTempo = 0; melderKnopfAn(document.getElementById("b-neu"), { onOffen: () => { vorTempo = tempoFaktor; setzeTempo(0); }, onZu: () => { if (vorTempo > 0 && tempoFaktor === 0) setzeTempo(vorTempo); } }); }   // 💡 Idee/Fehler melden (Spiel pausiert solange)
   document.getElementById("b-neu")?.before(tonKnopf("neu"));   // 🔊 Ton: stumm, Lautstärken
   { const vb = vollbildKnopf("neu"); if (vb) document.querySelector(".titel .ton-knopf")?.before(vb); }   // Vollbild (PC/Mac/Linux/iPad)
-  if (missionId && (!mission || !MI.missionOffen(K, kamp, missionId))) { location.replace("./"); return; }
-  if (MI.zuletztSetzen(kamp, { mission: missionId, karte: kartenParam })) speichereKampagne(kamp);   // für die anderen Geräte
+  if (missionId && (!mission || (!zuschauLauf && !MI.missionOffen(K, kamp, missionId)))) { location.replace("./"); return; }
+  if (!zuschauLauf && MI.zuletztSetzen(kamp, { mission: missionId, karte: kartenParam })) speichereKampagne(kamp);   // für die anderen Geräte
   const kartenId = mission ? mission.karte : kartenParam;
   const roh = await lade("src/daten/karten/" + kartenId + ".json");
   const def = mission ? MI.missionsKarte(K, mission.id, roh) : roh;
   const karte = erzeugeKarte(def, themen);
   const SPEICHER = mission ? missionSpeicher(mission.id) : "skaldenfeld-heerfahrt-" + karte.id;
   const neuerStand = () => W.neueWirtschaft(karte, def, D);
-  const ladeStand = () => { try { const t = speicher.lies(SPEICHER); return t ? W.laden(t, karte) : null; } catch (_) { return null; } };
+  const ladeStand = () => { try { const t = zuschauLauf ? zuschauLauf.stand.stand : speicher.lies(SPEICHER); return t ? W.laden(t, karte) : null; } catch (_) { return null; } };
   const speichere = () => {
-    if (zustand?.mission?.ende) return;
+    if (zuschauLauf || zustand?.mission?.ende) return;   // Zuschauer speichern nie
     try { if (bew) zustand.anzeige = { bew: bewohnerSichern(bew), raben: bewRaben ? bewohnerSichern(bewRaben) : null }; } catch (_) { /* nur Anzeige */ }
     try { speicher.setze(SPEICHER, W.speichern(zustand)); } catch (_) { /* privater Modus o. ä. */ }
   };
@@ -936,15 +943,15 @@ async function start() {
   function schickeArmee(g) {
     const ids = A.spielerEinheiten(zustand).map((u) => u.id);
     if (!ids.length) { toast("Keine Einheiten verfügbar", true); return; }
-    A.befehl(karte, zustand, E, themen, ids, { art: "gebiet", gid: g.id });
-    spurEintrag("aktion", "Armee (" + ids.length + ") → " + g.name + " (angreifen)");
-    ansicht.befehlsmarker?.(g.mitte.x + 0.5, g.mitte.y + 0.5, "angriff");
-    toast("⚔️ Armee marschiert nach " + g.name);
-    if (window.matchMedia("(max-width: 899px)").matches && document.body.classList.contains("info-offen")) {
-      ansicht.waehle(null);
-      ansicht.hinzoomen(g.id);
-    }
-    nachAktion();
+    // über dieselbe Rückfrage wie beim Antippen der Karte (Meldung 18.12.2026: hier fehlte sie)
+    marschMitFrage(ids, { art: "gebiet", gid: g.id }, "angriff", g.mitte.x + 0.5, g.mitte.y + 0.5, g, null, () => {
+      toast("⚔️ Armee marschiert nach " + g.name);
+      if (window.matchMedia("(max-width: 899px)").matches && document.body.classList.contains("info-offen")) {
+        ansicht.waehle(null);
+        ansicht.hinzoomen(g.id);
+      }
+      nachAktion();
+    });
   }
 
   // Langhaus/Wohnhaus: wann kommt der nächste Bürger – oder warum gerade keiner?
@@ -1356,6 +1363,7 @@ async function start() {
     }
   }
   function missionEnde() {
+    if (zuschauLauf) return;   // Zuschauer: kein Abschluss, kein Kampagnenfortschritt (das Band oben zeigt „Mission beendet“)
     const mz = zustand.mission, ende = mz.ende;
     setzeTempo(0);
     spiele(ende.art === "sieg" ? "sieg" : "niederlage", { bus: "ui", hoehe: 1 });
@@ -1617,17 +1625,23 @@ async function start() {
     else if (g && zustand.besitz[g.id] !== "spieler" && A.verteidiger(zustand, g.id).length) {
       ziel = { art: "gebiet", gid: g.id }; marker = "angriff"; mx = g.mitte.x + 0.5; my = g.mitte.y + 0.5;
     } else ziel = { art: "gehen", x: t.x, y: t.y };
+    marschMitFrage(ids, ziel, marker, mx, my, g, t.einheit);
+  }
+  // Marschbefehl mit Rückfrage – der EINE Weg, über den jeder Befehl des Spielers läuft (Karte antippen, Gegner antippen,
+  // „Armee hinschicken“ im Info-Fenster): Kein Weg über dein Land? Erst fragen (Wunsch 14.12.2026): durchziehen, zuerst das
+  // Gebiet angreifen oder abbrechen. Mehrere Wege (Wunsch 16.12.2026): je Weg ein Knopf „Über …“ – die Truppen bleiben dann auf
+  // diesem Weg (Korridor). fertig(): wird nur aufgerufen, wenn der Befehl wirklich erteilt wurde.
+  function marschMitFrage(ids, ziel, marker, mx, my, g, gegner, fertig) {
     const los = (zz, mk, x, y) => {
       if (!A.befehl(karte, zustand, E, themen, ids, zz)) return;
       try {
         const ortName = karte.gebiete[karte.gebietVon[Math.floor(y) * karte.breite + Math.floor(x)]]?.name;
-        spurEintrag("aktion", "Armee (" + ids.length + ") → " + (zz.art === "angriff" ? "Gegner " + (E.einheiten[t.einheit?.typ]?.name || "") + (ortName ? " in " + ortName : "") + " (angreifen)"
+        spurEintrag("aktion", "Armee (" + ids.length + ") → " + (zz.art === "angriff" ? "Gegner " + (E.einheiten[gegner?.typ]?.name || "") + (ortName ? " in " + ortName : "") + " (angreifen)"
           : zz.art === "gebiet" ? (g?.name || ortName || "Gebiet") + " (angreifen)" : (ortName || "Karte") + " (hinlaufen)") + (zz.ueber ? ", Weg über " + zz.ueber : ""));
       } catch (_) { /* nie stören */ }
       ansicht.befehlsmarker?.(x, y, mk);
+      fertig?.();
     };
-    // Kein Weg über dein Land? Erst fragen (Wunsch 14.12.2026): durchziehen, zuerst das Gebiet angreifen oder abbrechen.
-    // Mehrere Wege (Wunsch 16.12.2026): je Weg ein Knopf „Über …“ – die Truppen bleiben dann auf diesem Weg (Korridor)
     const wege = A.wegeDurchFremdes(karte, themen, zustand, ids, ziel);
     if (!wege.length) { los(ziel, marker, mx, my); return; }
     const zielName = (g || karte.gebiete[karte.gebietVon[Math.floor(my) * karte.breite + Math.floor(mx)]])?.name || "zum Ziel";
@@ -1875,8 +1889,11 @@ async function start() {
     speichere,
   };
 
+  // Mitschauen als Zuschauer (?zuschauen=CODE): rechnet mit dem Tempo des Leiters weiter und übernimmt jeden neuen Schnappschuss
+  if (zuschauLauf) window.heerfahrt.zuschauer = zuschauerStart({ karte, ansicht, E, zustand: () => zustand, setzeZustand: (z) => window.heerfahrt.setzeZustand(z), tempo: () => tempoFaktor, setzeTempo, vorspulen: (sek) => window.heerfahrt.vorspulen(sek) }, zuschauLauf);
+
   // Zuschau-Bot (nur Testkonten bzw. Testserver, nur in einer Mission): Knopf 🤖 in der Kopfleiste, Bot-Leiste, sichtbarer Zeiger
-  if (mission) zuschauBotAn({ mission, karte, ansicht, D, E, T: themen, K, zustand: () => zustand, nachAktion, speichere, tempo: () => tempoFaktor,
+  if (mission && !zuschauLauf) zuschauBotAn({ mission, karte, ansicht, D, E, T: themen, K, zustand: () => zustand, nachAktion, speichere, abbild: abbildText, tempo: () => tempoFaktor,
     letztesTempo: () => letztesTempo, setzeTempo, sichtfeld })
     .then((h) => { if (h) window.heerfahrt.zuschaubot = h; }).catch((e) => spurEintrag("fehler", "Zuschau-Bot: " + (e?.message || e)));
 
@@ -1889,7 +1906,7 @@ async function start() {
 
   aktualisiere(true);
   // Gesicherter Stand mit mehr Fortschritt (vom Abgleich ersetzt oder beim Laden nicht lesbar)? Wiederherstellen anbieten
-  pruefeVorherigen();
+  if (!zuschauLauf) pruefeVorherigen();
   function pruefeVorherigen() {
     const alt = vorherigerStand(SPEICHER);
     if (!alt) return;
@@ -1911,7 +1928,7 @@ async function start() {
           el("button", { type: "button", class: "k-knopf sek", onclick: () => { vorherigenVerwerfen(SPEICHER); zu(); } }, "Neuen Stand behalten"))));
     document.body.appendChild(symboleErsetzen(box));
   }
-  if (mission && !zustand.mission?.gesehen) einsatzZeigen();
+  if (mission && !zuschauLauf && !zustand.mission?.gesehen) einsatzZeigen();
   else if (mission) zieleKurzAuf();   // Spielstand geladen: Ziele kurz zeigen
   if (mission && zustand.mission?.ende) missionEnde();   // (sollte nicht vorkommen – Spielstand wird beim Ende gelöscht)
   document.body.dataset.gebiete = String(karte.gebiete.length);

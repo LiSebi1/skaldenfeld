@@ -22,7 +22,7 @@
 //   { art: "besetzen",  gid, kosten, grund, text }                   neutrales Gebiet besetzen
 //   { art: "ausbilden", gid, nr, typ, kosten, grund, text }          Einheit in der Kriegerhalle
 //   { art: "schmieden", gid, nr, typ, stufe, kosten, grund, text }   Ausrüstung in der Schmiede
-//   { art: "armee",     ziel: { art: "gebiet", gid }, ids, grund, text }   alle Kämpfer ins Gebiet schicken (Angriff/Rückzug/Verteidigung)
+//   { art: "armee",     ziel: { art: "gebiet", gid, ueber?, ankunft? }, ids, grund, text }   alle Kämpfer ins Gebiet schicken (Angriff/Rückzug/Verteidigung); ueber = Gebiete des Weges durch fremdes Land, wenn es keinen über dein Land gibt
 //   { art: "faehigkeit", id, name, grund, text }                     Jarl-Fähigkeit
 //   { art: "siegel",    gid, zielNr, grund, text }                   Siegel öffnen
 //   { art: "anheuern",  gid, nr, typ, grund, text }                  Söldner am Handelsposten
@@ -807,7 +807,12 @@ const langhausMitte = () => gebietNachId(karte, lhGid);
 function* befehlGebiet(gid, grund) {
   const ids = A.spielerEinheiten(z).map((u) => u.id);
   if (!ids.length) return false;
-  return yield { art: "armee", ziel: { art: "gebiet", gid }, ids, grund: grund || "Armee bewegen", text: `Armee → ${gname(gid)}${grund ? " (" + grund + ")" : ""}` };
+  // Wie ein Mensch: Gibt es einen Weg nur über dein Land, nimmt die Armee ihn (A.befehl). Sonst nimmt der Bot den Weg, den die
+  // Rückfrage als besten vorschlägt (erster Knopf), und merkt sich ihn als Korridor (ueber) – ohne Fenster.
+  const ziel = { art: "gebiet", gid }, w = A.wegeDurchFremdes(karte, T, z, ids, ziel)[0];
+  if (w?.ueber?.length) { ziel.ueber = w.ueber; if (w.ankunft) ziel.ankunft = w.ankunft; }
+  const ueber = ziel.ueber?.length ? " über " + ziel.ueber.map(gname).join(" → ") : "";
+  return yield { art: "armee", ziel, ids, grund: grund || "Armee bewegen", text: `Armee → ${gname(gid)}${ueber}${grund ? " (" + grund + ")" : ""}` };
 }
 const armeeIn = (gid) => A.einheitenIm(karte, z, gid, (u) => u.seite === "spieler" && !A.istTurm(u) && !A.istLandwehr(u)).length;
 

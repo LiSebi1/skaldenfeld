@@ -2,6 +2,16 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen.",
   "versionen": [
     {
+      "version": "0.7.120",
+      "datum": "2026-12-18",
+      "uhrzeit": "20:03",
+      "titel": "Kein Umweg durch fremdes Land",
+      "behoben": [
+        "Deine Truppen laufen nicht mehr quer durch fremdes Land, um Gegner im Nachbargebiet zu verfolgen – gibt es einen Weg über dein eigenes Land, nehmen sie ihn.",
+        "Führt der Weg doch durch fremdes Land, fragt das Spiel jetzt immer nach: auch beim Knopf „Armee hinschicken“ und wenn du einen Gegner antippst."
+      ]
+    },
+    {
       "version": "0.7.119",
       "datum": "2026-12-18",
       "uhrzeit": "19:36",

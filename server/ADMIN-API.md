@@ -106,3 +106,27 @@ Felder, die es lokal (am PC) nicht gibt, sind leere Listen bzw. `null`.
 ### Rechnungen
 `GET /admin/api/rechnungen` → `{ "rechnungen": [] }` (bis ein Zahlungsanbieter angebunden ist, immer leer; Felder später: nr, zeit, spieler, produkt, betrag, status, zahlart).
 Die Oberfläche zeigt dann „Noch keine Rechnungen“, die Kacheln mit 0 und geschenkte Abos aus der Spielerliste.
+
+
+### Testläufe (Mitschauen, Zuschau-Bot Etappe 2)
+Läufe leben nur im Arbeitsspeicher des Servers (`server/lauf.js`) und enden 30 Minuten nach dem letzten Lebenszeichen des Spielenden; beendete Läufe bleiben 2 Stunden in der Liste (ihr Spielstand-Text nur 10 Minuten).
+
+`GET /admin/api/laeufe` (nur angemeldet) →
+```json
+{ "laeufe": [ { "code": "QF62NV", "mission": "m1_ankunft", "konto": "tester" | null, "beginn": 1797619900000,
+    "letzterStand": 1797619930000 | null, "kontakt": 1797619930000, "spielzeit": 106.5 | null, "tempo": 4 | null, "absicht": "Getreidefarm bauen",
+    "stand": 7, "standKB": 120, "zuschauer": 2, "geraete": { "iPhone": 1, "iPad": 1 }, "zuschauerGesamt": 3,
+    "abweichung": { "n": 12, "maxSpielzeit": 9.6, "maxEinheiten": 0, "maxGebaeude": 1, "mittelSpielzeit": 2.4 } | null,
+    "ende": null | { "zeit": 1797620000000, "grund": "Mission beendet (Sieg)" } } ] }
+```
+(neueste zuerst). `zuschauer` = Geräte, die in den letzten 15 s abgefragt haben. `abweichung` = Prüfwert der Zuschauer: Spielzeit in Sekunden
+(Betrag), Zahl der Einheiten und Gebäude, um die das eigene Spiel eines Zuschauers vor dem Übernehmen eines Schnappschusses vom Leiter abwich.
+Es gibt keine ändernden Admin-Routen (reine Übersicht). „👀 Zuschauen“ öffnet `<Spielseite>/?zuschauen=<code>`.
+
+Routen für das Spiel (kein Admin; Anlegen nur Testkonto bzw. Testserver, Ändern mit Kopf `X-Skaldenfeld: 1`, Schreiben mit `X-Lauf-Schluessel`):
+- `POST /api/lauf` `{ mission }` → `{ code, schreibschluessel }` (Code: 6 Zeichen ohne 0/O/1/I)
+- `PUT /api/lauf/<code>/stand` `{ spielzeit, stand, kamera:{x,y,zoom,rel}, tempo, absicht, bot:{an,stil} }` → `{ nr, zuschauer }` (Stand höchstens 3 MB, sonst 413)
+- `POST /api/lauf/<code>/ereignis` `{ ereignisse: [ { art: zeiger|klick|absicht|tempo|kamera|bot, … } ] }` (letzte 200 bleiben)
+- `POST /api/lauf/<code>/ende` `{ grund? }` oder `DELETE /api/lauf/<code>`
+- `GET /api/lauf/<code>?seit=<ereignisNr>&stand=<standNr>&geraet=<Kennung>&art=<Geräteart>` (nur Code nötig) → Schnappschuss nur wenn neuer, Ereignisse seit `seit`
+- `POST /api/lauf/<code>/diagnose` `{ geraet, art, dSpielzeit, dEinheiten, dGebaeude }`

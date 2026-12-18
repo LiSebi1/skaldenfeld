@@ -13,7 +13,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   var RSTATUS = ["bezahlt", "fehlgeschlagen", "erstattet"];
 
   // ---------- Zustand ----------
-  var D = { ich: null, uebersicht: null, spieler: [], missionen: null, meldungen: [], rechnungen: [], rechnungenGeladen: false };
+  var D = { ich: null, uebersicht: null, spieler: [], missionen: null, meldungen: [], rechnungen: [], rechnungenGeladen: false, laeufe: [] };
   var spielerFilter = "alle", rFilter = "alle", mStatus = "offen", mArt = "alle";
   var anmeldung = { name: "", passwort: "" };
   var timer = null;
@@ -172,7 +172,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     ladeAlles();
     // Meldungen alle 5 s (Wunsch 18.12.2026: „alle paar Sekunden aktualisieren, damit ich die Bugs und Features bekomme“),
     // alles andere alle 30 s; beim Zurückkehren zum Tab sofort
-    clearInterval(timer); timer = setInterval(function () { if (!document.hidden) meldungenPruefen(); }, 5000);
+    clearInterval(timer); timer = setInterval(function () { if (!document.hidden) { meldungenPruefen(); laeufePruefen(); } }, 5000);
     clearInterval(timer2); timer2 = setInterval(function () { if (!document.hidden) ladeAlles(); }, 30000);
   }
   var timer2 = 0, meldSig = null, titelBasis = document.title;
@@ -205,7 +205,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
 
   // ---------- Daten laden ----------
   function ladeAlles() {
-    return Promise.all([ladeUebersicht(), ladeSpieler(), ladeRechnungen(), ladeMeldungen()]).then(function () { if (meldSig === null) meldSig = meldungsSig(); alleZeigen(); titelZaehler(); });
+    return Promise.all([ladeUebersicht(), ladeSpieler(), ladeRechnungen(), ladeMeldungen(), ladeLaeufe()]).then(function () { if (meldSig === null) meldSig = meldungsSig(); alleZeigen(); titelZaehler(); });
   }
   function ladeUebersicht() { return api("uebersicht").then(function (r) { if (r.ok) D.uebersicht = r.daten; }); }
   function ladeSpieler() {
@@ -224,7 +224,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     });
   }
   function ladeMeldungen() { return api("meldungen").then(function (r) { if (r.ok) D.meldungen = Array.isArray(r.daten.meldungen) ? r.daten.meldungen : []; }); }
-  function alleZeigen() { dashboardZeigen(); spielerZeigen(); rechnungenZeigen(); meldungenZeigen(); }
+  function alleZeigen() { dashboardZeigen(); spielerZeigen(); rechnungenZeigen(); meldungenZeigen(); laeufeZeigen(); }
 
   // ---------- Dashboard ----------
   var tipp = $("tipp");
@@ -506,6 +506,73 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
 
+  // ---------- Testläufe (Mitschauen) ----------
+  // Reine Übersicht: laufende und kürzlich beendete Läufe aus dem Spiel (🤖 → 📡 Mitschauen). Alle 5 s neu geholt.
+  function ladeLaeufe() { return api("laeufe").then(function (r) { if (r.ok) D.laeufe = Array.isArray(r.daten.laeufe) ? r.daten.laeufe : []; }); }
+  function laeufePruefen() {
+    return ladeLaeufe().then(function () { laeufeZeigen(); if ($("detail").dataset.art && $("detail").dataset.art.indexOf("lauf:") === 0) laufDetailNeu(); });
+  }
+  // Das Spiel (Zuschauen): auf skaldenfeld.com die Spielseite, am PC/Testserver der eigene Ursprung
+  function spielOrigin() { return /(^|\.)skaldenfeld\.com$/.test(location.hostname) ? "https://spiel.skaldenfeld.com" : location.origin; }
+  function zuschauLink(code) { return spielOrigin() + "/?zuschauen=" + encodeURIComponent(code); }
+  function vorSek(t) {
+    if (t == null) return "–";
+    var d = Math.max(0, Math.round((jetzt() - t) / 1000));
+    return d < 60 ? "vor " + d + " s" : wann(t);
+  }
+  function spielzeitText(s) { if (s == null) return "–"; s = Math.round(s); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") + " min"; }
+  function komma(n) { return String(Math.round(num(n) * 10) / 10).replace(".", ","); }
+  function abwText(a) {
+    if (!a || !num(a.n)) return "noch keine";
+    return "Ø " + komma(a.mittelSpielzeit) + " s, höchstens " + komma(a.maxSpielzeit) + " s · Einheiten ±" + num(a.maxEinheiten) + " · Gebäude ±" + num(a.maxGebaeude);
+  }
+  function geraeteKurz(g) {
+    var k = Object.keys(g || {}).filter(function (x) { return num(g[x]) > 0; });
+    return k.length ? k.map(function (x) { return (GERAET_ICON[x] || "❔") + (num(g[x]) > 1 ? " " + num(g[x]) + "×" : "") + " " + esc(x); }).join(", ") : "";
+  }
+  function laeufeZeigen() {
+    var l = D.laeufe || [], lauf = l.filter(function (x) { return !x.ende; });
+    var nz = $("nav-laeufe"); nz.textContent = lauf.length; nz.hidden = !lauf.length;
+    $("l-zahl").textContent = lauf.length + " " + (lauf.length === 1 ? "läuft" : "laufen") + (l.length > lauf.length ? " · " + (l.length - lauf.length) + " beendet" : "");
+    $("laeufe-liste").innerHTML = l.length ? l.map(function (x) {
+      var ende = !!x.ende, a = x.abweichung;
+      return '<li data-a="lauf-detail" data-code="' + esc(x.code) + '"><span class="l-code">' + esc(x.code) + '</span>' +
+        '<span class="l-kopf"><b>' + esc(missLabel(x.mission)) + '</b> · ' + esc(x.konto || "ohne Konto") + ' · ' +
+        (ende ? '<span class="marke-s beendet">beendet</span>' : '<span class="marke-s laeuft">läuft</span>') +
+        (a && num(a.n) ? ' <span class="marke-s abweichung">Ø ' + esc(komma(a.mittelSpielzeit)) + ' s</span>' : "") + '</span>' +
+        '<span class="l-knoepfe"><a class="knopf" target="_blank" rel="noopener" href="' + esc(zuschauLink(x.code)) + '">👀 Zuschauen</a></span>' +
+        '<span class="m">seit ' + esc(wann(zeitMs(x.beginn))) + ' · letzter Stand ' + esc(vorSek(zeitMs(x.letzterStand))) + ' · Spielzeit ' + esc(spielzeitText(x.spielzeit)) +
+        ' · ' + (ende ? esc(x.ende.grund || "beendet") : num(x.zuschauer) + (num(x.zuschauer) === 1 ? " Zuschauer" : " Zuschauer") + (num(x.zuschauer) ? " (" + geraeteKurz(x.geraete) + ")" : "")) +
+        ' · Abweichung: ' + esc(abwText(a)) + '</span></li>';
+    }).join("") : '<li class="leer-klein" style="display:block;cursor:default">Noch keine Testläufe. Im Spiel: 🤖 → „📡 Mitschauen“.</li>';
+  }
+  function laufDetail(code) {
+    var x = (D.laeufe || []).filter(function (y) { return y.code === code; })[0]; if (!x) return;
+    var link = zuschauLink(x.code), ende = !!x.ende;
+    detailAuf("lauf:" + x.code, '<span class="marke-s ' + (ende ? "beendet" : "laeuft") + '">' + (ende ? "beendet" : "läuft") + '</span>' +
+      '<h2 style="margin-top:8px;font-family:ui-monospace,Consolas,monospace;letter-spacing:.12em">' + esc(x.code) + '</h2>' +
+      '<p class="klein">' + esc(missLabel(x.mission)) + ' · ' + esc(x.konto || "ohne Konto") + '</p>' +
+      '<div class="l-qr" id="l-qr" aria-label="QR-Code zum Zuschauen"></div><p class="l-link">' + esc(link) + '</p>' +
+      '<div class="knoepfe"><a class="knopf link haupt" target="_blank" rel="noopener" href="' + esc(link) + '">👀 Zuschauen</a>' +
+      '<button class="knopf" data-a="kopieren-lauflink" data-link="' + esc(link) + '">Link kopieren</button></div>' +
+      '<h3>Angaben</h3><dl class="werte">' +
+      '<dt>Beginn</dt><dd>' + esc(datum(zeitMs(x.beginn))) + '</dd>' +
+      '<dt>Letzter Stand</dt><dd>' + esc(vorSek(zeitMs(x.letzterStand))) + (x.standKB ? ' <span class="klein">· ' + num(x.standKB) + ' KB, Nr. ' + num(x.stand) + '</span>' : '') + '</dd>' +
+      '<dt>Spielzeit</dt><dd>' + esc(spielzeitText(x.spielzeit)) + (x.tempo != null ? ' <span class="klein">· Tempo ' + (num(x.tempo) === 0 ? "Pause" : num(x.tempo) + "×") + '</span>' : '') + '</dd>' +
+      '<dt>Gerade</dt><dd>' + esc(x.absicht || "–") + '</dd>' +
+      '<dt>Zuschauer</dt><dd>' + (ende ? "–" : num(x.zuschauer) + (num(x.zuschauer) ? " · " + geraeteKurz(x.geraete) : "")) + ' <span class="klein">(insgesamt ' + num(x.zuschauerGesamt) + ' Geräte)</span></dd>' +
+      '<dt>Abweichung</dt><dd>' + esc(abwText(x.abweichung)) + (x.abweichung ? ' <span class="klein">· ' + num(x.abweichung.n) + ' Messungen</span>' : '') + '</dd>' +
+      (ende ? '<dt>Ende</dt><dd>' + esc(datum(zeitMs(x.ende.zeit))) + '<br><span class="klein">' + esc(x.ende.grund || "") + '</span></dd>' : '') + '</dl>' +
+      '<p class="hinweis-klein">Abweichung = wie weit das Spiel auf den Zuschauer-Geräten zwischen zwei Schnappschüssen vom Stand des Spielenden abweicht (Spielzeit in Sekunden, Zahl der Einheiten und Gebäude).</p>');
+    try {
+      var qr = window.qrcode(0, "M"); qr.addData(link); qr.make(); $("l-qr").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    } catch (e) { $("l-qr").hidden = true; }
+  }
+  function laufDetailNeu() {   // alle 5 s: Werte im offenen Seitenfenster auffrischen (QR bleibt)
+    var art = $("detail").dataset.art; if (!art || art.indexOf("lauf:") !== 0) return;
+    var y = $("detail").scrollTop; laufDetail(art.slice(5)); $("detail").scrollTop = y;
+  }
+
   // ---------- Meldungen ----------
   function passtStatus(m, f) { return f === "offen" ? m.status === "neu" : m.status === f; }
   function meldungenZeigen() {
@@ -598,7 +665,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   // ---------- Navigation ----------
   function zeige() {
     var ziel = (location.hash || "#dashboard").slice(1);
-    if (["dashboard", "spieler", "rechnungen", "meldungen"].indexOf(ziel) < 0) ziel = "dashboard";
+    if (["dashboard", "spieler", "rechnungen", "meldungen", "testlaeufe"].indexOf(ziel) < 0) ziel = "dashboard";
     detailZu();
     document.querySelectorAll("main > section").forEach(function (s) { s.hidden = s.id !== "ansicht-" + ziel; });
     document.querySelectorAll(".nav a").forEach(function (n) { n.classList.toggle("an", n.getAttribute("href") === "#" + ziel); });
@@ -616,6 +683,8 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       case "spieler-detail": spielerDetail(d.name); break;
       case "rechnung-detail": rechnungDetail(d.nr); break;
       case "meldung-detail": meldungDetail(d.id); break;
+      case "lauf-detail": if (!t.closest("a")) laufDetail(d.code); break;   // der Link „Zuschauen“ in der Zeile öffnet nur den Link
+      case "kopieren-lauflink": kopieren(d.link, "Link kopiert"); break;
       case "detail-zu": detailZu(); break;
       case "dlg-auf": dialogAuf(d.dlg); break;
       case "dlg-zu": dialogZu(); break;

@@ -25,15 +25,19 @@ const KOPF = { "Content-Type": "application/json", "X-Skaldenfeld": "1" };
 let name = null;                 // angemeldeter Kontoname (null = nur dieses Gerät)
 let passiv = false;              // ein anderes Gerät ist gerade aktiv → hier nichts hochladen
 const ueberholt = [];            // Rückrufe, wenn ein anderes Gerät übernommen hat
+let zuschauer = false;           // Zuschauer-Modus (?zuschauen=CODE): nichts speichern, nichts hochladen, kein „aktives Gerät“ (kein 409 für das spielende Gerät)
 let verwerfen = false;           // Seite lädt gleich mit dem Server-Stand neu → der alte Stand hier wird nicht mehr gespeichert
 const offen = new Map();         // Schlüssel → Zeitgeber fürs verzögerte Hochladen
 
 const lsLies = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
-const lsSetze = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (_) { /* privater Modus o. ä. */ } };
+const lsSetze = (k, v) => { if (zuschauer) return; try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (_) { /* privater Modus o. ä. */ } };
 function meta() { try { return JSON.parse(lsLies(META) || "{}") || {}; } catch (_) { return {}; } }
 function metaSetze(k, zeit) { const m = meta(); m[k] = zeit; lsSetze(META, JSON.stringify(m)); }
 
 export const angemeldet = () => name;
+// Zuschauer-Modus: ab jetzt schreibt dieses Gerät keinen Spielstand (weder lokal noch zum Server) und meldet sich nie als aktives Gerät
+export function zuschauerAn() { zuschauer = true; name = null; for (const [k, t] of offen) { clearTimeout(t); offen.delete(k); } }
+export const istZuschauer = () => zuschauer;
 export const istPassiv = () => passiv;
 // Neu laden, um den (eben geholten) Server-Stand zu spielen – ohne dass „pagehide“ den alten Stand noch speichert
 export function neuLaden() { verwerfen = true; for (const [k, t] of offen) { clearTimeout(t); offen.delete(k); } location.reload(); }
@@ -67,8 +71,8 @@ export async function beanspruchen() {
 export const speicher = {
   lies: (k) => lsLies(k),
   // Ist ein anderes Gerät aktiv, bleibt die Änderung nur hier (ohne neue Zeit) – der Stand vom anderen Gerät gilt
-  setze(k, wert) { if (verwerfen) return; lsSetze(k, wert); if (ABGLEICH.test(k) && !passiv) { metaSetze(k, Date.now()); hochladenBald(k); } },
-  loesche(k) { if (verwerfen) return; if (lsLies(k) == null && !(k in meta())) return; lsSetze(k, null); if (ABGLEICH.test(k) && !passiv) { metaSetze(k, Date.now()); hochladenBald(k); } },
+  setze(k, wert) { if (verwerfen || zuschauer) return; lsSetze(k, wert); if (ABGLEICH.test(k) && !passiv) { metaSetze(k, Date.now()); hochladenBald(k); } },
+  loesche(k) { if (verwerfen || zuschauer) return; if (lsLies(k) == null && !(k in meta())) return; lsSetze(k, null); if (ABGLEICH.test(k) && !passiv) { metaSetze(k, Date.now()); hochladenBald(k); } },
 };
 
 // ---------- Hochladen ----------
@@ -125,6 +129,7 @@ export async function abgleich() {
 
 // ---------- Start: angemeldet? dann abgleichen ----------
 export async function kontoStart() {
+  if (zuschauer) return null;   // Zuschauer brauchen kein Konto und holen/ändern nichts
   try {
     const r = await fetch("/api/ich", { credentials: "same-origin" });
     name = r.ok ? (await r.json()).name : null;

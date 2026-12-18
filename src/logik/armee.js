@@ -249,7 +249,7 @@ export function befehlFuer(karte, z, E, themen, auswahl, ziel) {
     const opfer = a.einheiten.find((u) => u.id === ziel.id && fraktion(u) !== fraktion(auswahl[0]));
     if (!opfer) return 0;
     // Wer einen Lager-Verteidiger angreift, greift das Lager an: gid merken → danach die übrigen Verteidiger
-    for (const u of auswahl) { u.ziel = { art: "angriff", id: ziel.id, gid: opfer.heim }; u.pfad = []; u.pfadAlter = 99; u.posten = null; u.korridor = null; }
+    for (const u of auswahl) { u.ziel = { art: "angriff", id: ziel.id, gid: opfer.heim }; u.pfad = []; u.pfadAlter = 99; u.posten = null; u.korridor = ziel.ueber?.length ? [...ziel.ueber] : null; }   // Weg durch fremdes Land (Rückfrage) gilt auch beim Angriff auf einen Gegner
     return auswahl.length;
   }
   let mx = ziel.x, my = ziel.y;
@@ -399,6 +399,8 @@ function zielPunkt(karte, ok, ziel) {
 // anderen Weges) weglassen, sortiert nach Verteidigern, Zahl fremder Gebiete, Länge.
 // Ergebnis: [{ ueber: [gid, …] (Wegreihenfolge), durch: [{ gid, name, besitz, verteidiger, raben }], verteidiger, laenge }]
 export function wegeDurchFremdes(karte, themen, z, ids, ziel, max = 3) {
+  // Angriff auf einen Gegner (antippen): gefragt wird wie beim Hinlaufen zu seinem Standort
+  if (ziel?.art === "angriff" && z.armee) { const o = z.armee.einheiten.find((u) => u.id === ziel.id && u.lp > 0); if (!o) return []; ziel = { art: "gehen", x: o.x, y: o.y }; }
   if (!z.armee || !ziel || (ziel.art !== "gehen" && ziel.art !== "gebiet")) return [];
   const ok = begehbarFn(karte, themen, z), B = karte.breite, gi = (p) => karte.gebietVon[Math.floor(p.y) * B + Math.floor(p.x)];
   const einh = spielerEinheiten(z).filter((q) => ids.includes(q.id)).slice(0, 8);
@@ -497,7 +499,8 @@ function wegDurchFremdesEinzeln(karte, themen, z, ids, ziel) {
   return [...durch.values()];
 }
 
-function laufeZu(karte, themen, z, u, ziel, s, tempo, marsch = false) {
+// jagd: Verfolgen im Gebietsbefehl deiner Truppen – gleiche Wegwahl wie beim Marsch (zuerst nur über dein Land, nie quer durch fremdes)
+function laufeZu(karte, themen, z, u, ziel, s, tempo, marsch = false, jagd = false) {
   u.pfadAlter += s;
   const regel = grenzRegelGilt(u);
   if ((regel || (u.wache && u.heim && !u.ziel)) && u.keinWegBis > z.armee.zeit) { u.pose = "stehen"; return false; }   // kein erlaubter Weg: kurz warten, dann neu suchen
@@ -521,7 +524,7 @@ function laufeZu(karte, themen, z, u, ziel, s, tempo, marsch = false) {
     }
     const p = regel ? regelPfad(karte, z, ok, u, ziel, 1500)
       : imKorridor ? (korridorPfad(karte, z, ok, u, ziel, 1500) || korridorPfad(karte, z, ok, u, u.ziel, 1500) || findePfadGitter(karte.breite, karte.hoehe, ok, u, ziel, 1500))
-      : marsch ? marschPfad(karte, z, ok, u, ziel, 1500) : findePfadGitter(karte.breite, karte.hoehe, ok, u, ziel, 1500);
+      : marsch || jagd ? marschPfad(karte, z, ok, u, ziel, 1500) : findePfadGitter(karte.breite, karte.hoehe, ok, u, ziel, 1500);
     u.pfad = p || []; u.pfadAlter = 0;
     // Gegner ohne erlaubten Weg bleiben stehen (statt quer über fremdes Land direkt aufs Ziel zuzulaufen)
     if (regel && !p) { u.keinWegBis = z.armee.zeit + 1; u.endpunkt = null; u.pose = "stehen"; return false; }
@@ -728,7 +731,14 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
             const selbesGebiet = gi === karte.gebietVon[Math.floor(u.y) * karte.breite + Math.floor(u.x)];
             if (u.seite === "spieler" ? !(dd <= 7 || selbesGebiet) : dd > d.sicht) continue;
           }
-        } else if (gehenImZiel ? !(gi >= 0 && karte.gebiete[gi].id === gehenZielGid) : dd > d.sicht && !(gi >= 0 && karte.gebiete[gi].id === u.ziel.gid)) continue;   // Gebiets-Angriff (dein Befehl): alles in Sichtweite und JEDER Gegner im Zielgebiet – sofort hin, nicht erst zur Mitte
+        } else if (gehenImZiel ? !(gi >= 0 && karte.gebiete[gi].id === gehenZielGid) : dd > d.sicht && !(gi >= 0 && karte.gebiete[gi].id === u.ziel.gid)) continue;
+        // Gebietsbefehl (nur deine Truppen, Meldung 18.12.2026): Wer unterwegs ist, lässt sich nicht von einem Gegner in einem
+        // FREMDEN Gebiet vom Weg locken (der Rabenclan steht nebenan, die Truppen laufen quer durch sein Land). Gejagt wird nur,
+        // wer im Zielgebiet, in deinem Land, im Gebiet der Einheit selbst oder auf dem gewählten Weg steht – oder in Reichweite ist.
+        if (u.ziel?.art === "gebiet" && u.seite === "spieler" && !gehenImZiel && gi >= 0 && dd > d.reichweite + 0.35 && !notwehr) {
+          const gid = karte.gebiete[gi].id;
+          if (gid !== u.ziel.gid && z.besitz[gid] !== "spieler" && gi !== karte.gebietVon[Math.floor(u.y) * karte.breite + Math.floor(u.x)] && !(u.korridor || []).includes(gid)) continue;
+        }   // Gebiets-Angriff (dein Befehl): alles in Sichtweite und JEDER Gegner im Zielgebiet – sofort hin, nicht erst zur Mitte
         const r = rang(v, dd);
         if (r < bd) { bd = r; best = v; }
       }
@@ -777,7 +787,7 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
           if (p && dist(u, p) > 0.3) laufeZu(karte, themen, z, u, p, s, d.tempo);
           else { u.pose = "stehen"; u.pfad = []; u.endpunkt = null; }
         }
-        else { u.cd = Math.max(u.cd, 0.3); laufeZu(karte, themen, z, u, feind, s, d.tempo); }
+        else { u.cd = Math.max(u.cd, 0.3); laufeZu(karte, themen, z, u, feind, s, d.tempo, false, u.seite === "spieler" && (u.ziel?.art === "gebiet" || u.ziel?.art === "angriff")); }
       }
     }
     if (!feind) {

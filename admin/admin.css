@@ -199,7 +199,7 @@ code { font-size: 13px; color: var(--gold); }
   .app { grid-template-columns: minmax(0, 1fr); }
   .leiste { position: fixed; top: auto; bottom: 0; left: 0; right: 0; height: auto; flex-direction: row; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid var(--linie); z-index: 5; }
   .marke, .wer { display: none; }
-  .nav { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; }
+  .nav { display: grid; grid-template-columns: repeat(5, 1fr); width: 100%; }
   .nav a { flex-direction: column; gap: 2px; font-size: 11px; padding: 6px 2px; text-align: center; margin: 0; position: relative; }
   .nav a.an { box-shadow: inset 0 3px 0 var(--gold); }
   .nav .zahl { position: absolute; top: 2px; left: 55%; margin: 0; font-size: 10px; padding: 0 5px; }
@@ -276,3 +276,23 @@ button { font-family: inherit; }
 .spur .spur-lage .t { color: var(--dim); }
 .spur .spur-fehler .t { color: #f08a76; font-weight: 700; }
 .spur .spur-jetzt .t { font-weight: 800; color: var(--gold); }
+
+/* Testläufe (Mitschauen) */
+.l-info { margin: -8px 0 14px; }
+.liste.laeufe li { grid-template-columns: auto 1fr auto; align-items: center; }
+.laeufe .l-code { font: 800 18px/1.1 ui-monospace, Consolas, monospace; letter-spacing: .12em; color: var(--gold); }
+.laeufe .l-kopf { min-width: 0; }
+.laeufe .l-kopf b { font-weight: 800; }
+.laeufe .m { grid-column: 1 / -1; }
+.laeufe .l-knoepfe { display: flex; gap: 6px; flex-wrap: wrap; }
+.laeufe .knopf, .detail .knopf.link { text-decoration: none; display: inline-block; font-size: 13px; padding: 5px 10px; }
+.marke-s.laeuft { background: rgba(111,191,115,.15); color: var(--gut); }
+.marke-s.beendet { background: rgba(169,154,130,.16); color: var(--dim); }
+.marke-s.abweichung { background: rgba(230,188,82,.15); color: var(--gold); }
+.l-qr { background: #fff; border-radius: 10px; padding: 10px; width: 220px; max-width: 100%; margin: 4px auto 10px; }
+.l-qr svg { display: block; width: 100%; height: auto; }
+.l-link { word-break: break-all; font-size: 12px; color: var(--dim); text-align: center; margin: 0 0 10px; }
+@media (max-width: 700px) {
+  .liste.laeufe li { grid-template-columns: 1fr auto; }
+  .laeufe .l-knoepfe { grid-column: 1 / -1; }
+}

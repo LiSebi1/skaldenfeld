@@ -361,6 +361,7 @@ export function adminHandler(kontoAbl, A, opts = {}) {
           return antw(res, 200, a.abbild, { "Content-Disposition": 'attachment; filename="skaldenfeld-abbild-' + id + '.json"' }), true;
         }
         if (weg === "server") return antw(res, 200, serverStatus(wurzel, opts)), true;
+        if (weg === "laeufe") return antw(res, 200, { laeufe: opts.laeufe ? opts.laeufe.liste() : [] }), true;   // Testläufe zum Mitschauen (server/lauf.js)
         if (weg === "rechnungen") return antw(res, 200, { rechnungen: [] }), true;
         return antw(res, 404, { fehler: "Unbekannt" }), true;
       }

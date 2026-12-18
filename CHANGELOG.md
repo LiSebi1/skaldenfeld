@@ -4,6 +4,46 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.120 — 18.12.2026
+Zuschau-Bot Etappe 2 „Mitschauen“ auf mehreren Geräten; Armee nimmt den Weg über eigenes Land, Rückfrage auf allen Befehlswegen.
+
+### Hinzugefügt
+- **Mitschauen** (nur Testkonten bzw. Testserver):
+  - In der Bot-Leiste „📡 Mitschauen“ zeigt Code, QR-Code und Link `/?zuschauen=CODE`.
+  - Andere Geräte (iPhone, iPad, PC) sehen den Lauf live, ohne Anmeldung.
+  - Aufbau Leiter–Zuschauer: Schnappschuss alle 4 s, Ereignisse sofort (Zeiger, Klick, Absicht, Tempo/Pause, Kamera). Dazwischen rechnet der Zuschauer selbst weiter, ohne Lockstep.
+  - Der Zuschauer speichert nichts, nimmt keine Eingaben an und hat ein Band „👀 Du schaust zu“ mit „Kamera folgen“.
+  - Abweichungen (Spielzeit, Einheiten, Gebäude) gehen als Prüfwert an den Server.
+  - „Ich übernehme“ beendet den Lauf nicht; die Zuschauer sehen dann dem Menschen zu. Ende über „Lauf beenden“, am Missionsende oder 30 min ohne Lebenszeichen.
+- **Server** `server/lauf.js`: `POST /api/lauf`, `PUT …/stand` (≤ 3 MB), `POST …/ereignis`, `GET /api/lauf/<code>`, `…/diagnose`, `…/ende`. Schreiben nur mit `X-Lauf-Schluessel`, Läufe nur im Arbeitsspeicher.
+- **Admin „🤖 Testläufe“:** reine Übersicht der laufenden und kürzlich beendeten Läufe (Code, Mission, Konto, Zuschauer-Geräte, Abweichung) mit „👀 Zuschauen“ und QR-Code. Route `GET /admin/api/laeufe`.
+
+### Bugs
+- **Armee lief durch fremdes Land** (gemeldet von Sebastian, M8):
+  - Mit einem Gebietsbefehl jagten Truppen jeden Gegner in Sichtweite, auch im Nachbarland, auf dem kürzesten Weg quer durch Rabenland.
+  - Jetzt jagen sie nur Gegner im Zielgebiet, im eigenen Land oder auf dem gewählten Weg. Gegner in Reichweite und Notwehr gelten weiter.
+  - Die Verfolgung nimmt dieselbe Wegwahl wie der Marsch (erst eigenes Land).
+- **Rückfrage fehlte:** „Armee hinschicken“ im Info-Fenster und der Angriff auf einen angetippten Gegner fragten nicht nach dem Weg durch fremdes Land. Jetzt laufen alle Befehlswege über dieselbe Rückfrage.
+- **Bot:** Gibt es keinen Weg über eigenes Land, nimmt er den besten Weg der Rückfrage (Korridor) und nennt ihn in Bot-Leiste und Spur („über …“).
+
+### Getestet
+- Alle 470 Tests grün (`node tests/lauf.js`), neu:
+  - 11 Server-Tests Mitschauen: Code-Format, 403 ohne Schlüssel, 401 auf dem echten Server ohne Testkonto, Ablauf nach 30 min, 413, Zuschauer-Zählung, Admin-Route.
+  - 6 Client-Tests.
+  - 7 Tests Weg über eigenes Land: Spieler, Gegner-Angriff, Bot mit Korridor, Quelltext-Prüfung aller Befehlswege.
+- **Gegenproben:** Schlüsselprüfung aus → 2 Tests rot; alter Armee-Code → 6 von 7 Weg-Tests rot.
+- **Bot M6/M7/M8 (normal, 3 Entscheidungstakte):** alle 18 Läufe gewonnen.
+- **Browser:**
+  - PC als Leiter (Bot schnell, 4×), iPhone 13 und iPad als Zuschauer: gleicher Stand (Spielzeit, Gebäude, Siedler).
+  - Zeiger sichtbar, Pause wird übernommen.
+  - Zuschauer speichern nichts und Klicks wirken nicht.
+  - Keine Seitenfehler.
+  - Rückfrage „Kein Weg über dein Land“ über Info-Fenster, Karte und Gegner am PC.
+- **Nicht geprüft:** echte iPhones/iPads; Mitschauen auf skaldenfeld.com mit Testkonto im Browser (nur per HTTP-Test); Handy-Ansicht der Rückfrage.
+
+### Danke
+- Sebastian (Weg durch fremdes Land, Mitschauen auf mehreren Geräten)
+
 ## 0.7.119 — 18.12.2026
 Schlachtruf und Heilung an den Einheiten sichtbar; Schmieden Stufe für Stufe; Reif statt Eisnadeln im Rabenland.
 

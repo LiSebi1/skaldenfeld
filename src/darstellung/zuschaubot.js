@@ -10,6 +10,8 @@
 import { spurEintrag } from "./spur.js";
 import { detailStufe } from "../logik/zoomkamera.js";
 import { erzeugeBot } from "../logik/bot.js";
+import { kameraDaten, kameraGeaendert, zeigerDaten, ereignisPuffer, zuschauLink, CODE_MUSTER } from "./mitschauen.js";
+import qrcode from "./qrcode.js";
 
 export const BOT_STILE = ["vorsichtig", "normal", "schnell"];
 
@@ -86,22 +88,26 @@ export function absichtText(a) {
 }
 
 // ---------------------------------------------------------------- Oberfläche (nur Browser)
-const ZEIGER_SVG = '<svg viewBox="0 0 44 46" width="44" height="46" aria-hidden="true" focusable="false">'
+export const ZEIGER_SVG = '<svg viewBox="0 0 44 46" width="44" height="46" aria-hidden="true" focusable="false">'
   + '<path d="M3 2 L3 31 L11 24 L17 37 L23 34.5 L17 22 L28 22 Z" fill="#fff" stroke="#10131a" stroke-width="2.2" stroke-linejoin="round"/>'
   + '<g transform="translate(22 25)"><line x1="9" y1="0" x2="9" y2="-4" stroke="#10131a" stroke-width="1.6"/><circle cx="9" cy="-5" r="2" fill="#ffd54a" stroke="#10131a" stroke-width="1.2"/>'
   + '<rect x="0" y="0" width="18" height="16" rx="4.5" fill="#4fc3f7" stroke="#10131a" stroke-width="1.6"/><circle cx="6" cy="7" r="2.1" fill="#10131a"/><circle cx="12" cy="7" r="2.1" fill="#10131a"/>'
   + '<rect x="5" y="11" width="8" height="2" rx="1" fill="#10131a"/></g></svg>';
-const HOTSPOT = { x: 3, y: 2 };   // Spitze des Pfeils im SVG
+export const HOTSPOT = { x: 3, y: 2 };   // Spitze des Pfeils im SVG
 
-const CSS = `
-@media (max-width:430px){body.zb-da .titel{gap:4px} body.zb-da .titel .neu{min-width:29px;padding:0 1px} body.zb-da .titel a{padding-left:5px;padding-right:3px} body.zb-da .titel h1{font-size:17px}}   /* iPhone: Kopfleiste soll durch den 🤖-Knopf nicht höher werden */
-#b-bot.an{color:#1a1208;background:linear-gradient(180deg,#f0c960,#c9962f);border-radius:8px}
-#b-bot[hidden]{display:none}
+// Zeiger und Klickring (auch der Zuschauer beim Mitschauen zeigt sie: zuschauer.js)
+export const ZEIGER_CSS = `
 #zb-zeiger{position:fixed;left:0;top:0;z-index:100;width:44px;height:46px;pointer-events:none;will-change:transform;filter:drop-shadow(0 3px 3px rgba(0,0,0,.55));transition:opacity .2s}
 #zb-zeiger.druck svg{transform:scale(.88);transform-origin:3px 2px}
 #zb-zeiger svg{display:block;transition:transform .08s}
 .zb-ring{position:fixed;z-index:99;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;border:3px solid #ffd54a;pointer-events:none;animation:zb-ring .5s ease-out forwards}
 @keyframes zb-ring{from{transform:scale(.4);opacity:1}to{transform:scale(3.4);opacity:0}}
+`;
+
+const CSS = ZEIGER_CSS + `
+@media (max-width:430px){body.zb-da .titel{gap:4px} body.zb-da .titel .neu{min-width:29px;padding:0 1px} body.zb-da .titel a{padding-left:5px;padding-right:3px} body.zb-da .titel h1{font-size:17px}}   /* iPhone: Kopfleiste soll durch den 🤖-Knopf nicht höher werden */
+#b-bot.an{color:#1a1208;background:linear-gradient(180deg,#f0c960,#c9962f);border-radius:8px}
+#b-bot[hidden]{display:none}
 #zb-leiste{position:fixed;z-index:14;left:50%;transform:translateX(-50%);bottom:calc(126px + var(--sab,0px));width:max-content;max-width:min(580px,calc(100vw - 100px));
   display:flex;flex-direction:column;gap:4px;padding:6px 8px;border-radius:12px;background:rgba(26,21,16,.93);border:1px solid #6d5a3a;color:var(--text,#f1e7d3);font:700 13px/1.2 'Nunito',sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.5)}
 #zb-leiste[hidden]{display:none}
@@ -124,6 +130,23 @@ const CSS = `
 #zb-menue button{flex:1;min-height:40px;padding:0 8px;font:800 13px/1 'Nunito',sans-serif;color:var(--text,#f1e7d3);background:#2a2219;border:1px solid #6d5a3a;border-radius:8px;cursor:pointer}
 #zb-menue button.an{color:#1a1208;background:linear-gradient(180deg,#f0c960,#c9962f)}
 #zb-menue .zb-los{background:#2d5a36;border-color:#5aa56a;color:#fff;min-height:44px}
+#zb-menue .zb-mit-kn{min-height:44px}
+#zb-leiste .zb-mitk{min-width:36px}
+#zb-leiste .zb-mitk.an{background:#1f4a63;border-color:#7fb4d4;color:#fff}
+#zb-mit{position:fixed;z-index:120;inset:0;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(5,8,12,.62)}
+#zb-mit[hidden]{display:none}
+#zb-mit .zb-mit-box{width:min(380px,100%);max-height:calc(100dvh - 24px);overflow-y:auto;display:flex;flex-direction:column;gap:9px;padding:14px 16px;border-radius:14px;background:#1f1913;border:2px solid #6d5a3a;color:var(--text,#f1e7d3);font:700 14px/1.35 'Nunito',sans-serif;box-shadow:0 12px 36px rgba(0,0,0,.7)}
+#zb-mit h3{margin:0;font-size:17px}
+#zb-mit .zb-mit-text{font-weight:600;font-size:13px;color:#cdbf9f}
+#zb-mit .zb-mit-code{font:800 34px/1 ui-monospace,Consolas,monospace;letter-spacing:.18em;text-align:center;color:#ffd88a;padding:6px 0 2px}
+#zb-mit .zb-mit-qr{align-self:center;width:min(210px,60vw);padding:8px;background:#fff;border-radius:10px}
+#zb-mit .zb-mit-qr svg{display:block;width:100%;height:auto}
+#zb-mit input{width:100%;min-height:40px;padding:0 10px;font:600 13px 'Nunito',sans-serif;color:var(--text,#f1e7d3);background:#14100c;border:1px solid #6d5a3a;border-radius:8px}
+#zb-mit .zb-mit-kn{display:flex;gap:8px;flex-wrap:wrap}
+#zb-mit button{flex:1;min-height:42px;padding:0 10px;font:800 13px/1 'Nunito',sans-serif;color:var(--text,#f1e7d3);background:#2a2219;border:1px solid #6d5a3a;border-radius:8px;cursor:pointer}
+#zb-mit button.gefahr{background:#7a2a1e;border-color:#b2564a;color:#fff}
+#zb-mit .zb-mit-status{font-weight:700;font-size:12px;color:#9fd3a8}
+#zb-mit .zb-mit-status.fehler{color:#f08a76}
 `;
 
 const warte = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -157,8 +180,10 @@ export async function zuschauBotAn(ctx) {
   menue.hidden = true;
   const stilKnoepfe = BOT_STILE.map((s) => mk("button", { type: "button", "data-stil": s, onclick: () => { S.stil = s; menueZeigen(); } }, s));
   const losKnopf = mk("button", { type: "button", class: "zb-los", onclick: () => { menue.hidden = true; starte(S.stil); } }, "🤖 Bot macht weiter");
+  const mitKnopf = mk("button", { type: "button", class: "zb-mit-kn", onclick: () => { menue.hidden = true; mitschauen(); } }, "📡 Mitschauen");
   menue.append(mk("h3", {}, "🤖 Zuschau-Bot"), mk("small", {}, "Der Bot spielt diese Mission in deinem Spielstand – du siehst ihm zu. Jederzeit „🙋 Ich übernehme“."),
-    mk("div", { class: "zb-stile" }, ...stilKnoepfe), losKnopf);
+    mk("div", { class: "zb-stile" }, ...stilKnoepfe), losKnopf, mitKnopf,
+    mk("small", {}, "📡 Mitschauen: andere Geräte (iPhone, iPad, PC) sehen den Lauf live mit – ohne Anmeldung, nur per Code oder Link."));
   document.body.append(menue);
   function menueZeigen() {
     for (const b of stilKnoepfe) b.classList.toggle("an", b.dataset.stil === S.stil);
@@ -172,7 +197,9 @@ export async function zuschauBotAn(ctx) {
   const tempoKn = [1, 2, 4].map((n) => mk("button", { type: "button", "data-t": String(n), "aria-label": "Tempo " + n + "×" }, n + "×"));
   const uebernKn = mk("button", { type: "button", class: "zb-uebern", "aria-label": "Ich übernehme", title: "Ich übernehme: der Bot hört sofort auf" }, "🙋", mk("span", { class: "lang" }, " Ich übernehme"));
   const textEl = mk("div", { class: "zb-text", "aria-live": "polite" });
-  const leiste = mk("div", { id: "zb-leiste", role: "region", "aria-label": "Zuschau-Bot" }, mk("div", { class: "zb-z1" }, nameEl, pauseKn, mk("span", { class: "zb-tempo" }, ...tempoKn), uebernKn), textEl);
+  const mitLeisteKn = mk("button", { type: "button", class: "zb-mitk", "aria-label": "Mitschauen", title: "Mitschauen: Code und QR-Code für andere Geräte" }, "📡");
+  mitLeisteKn.onclick = () => mitschauen();
+  const leiste = mk("div", { id: "zb-leiste", role: "region", "aria-label": "Zuschau-Bot" }, mk("div", { class: "zb-z1" }, nameEl, pauseKn, mk("span", { class: "zb-tempo" }, ...tempoKn), mitLeisteKn, uebernKn), textEl);
   leiste.hidden = true; document.body.append(leiste);
   pauseKn.onclick = () => ctx.setzeTempo(ctx.tempo() > 0 ? 0 : ctx.letztesTempo());
   for (const b of tempoKn) b.onclick = () => ctx.setzeTempo(Number(b.dataset.t));
@@ -202,6 +229,8 @@ export async function zuschauBotAn(ctx) {
     if (leiste.style.bottom !== bottom) leiste.style.bottom = bottom;
   }
   function anzeige() {
+    mitKnopf.textContent = M.lauf ? "📡 Mitschauen läuft · " + M.lauf.code : "📡 Mitschauen";
+    mitLeisteKn.classList.toggle("an", !!M.lauf);
     knopf.classList.toggle("an", S.an);
     knopf.textContent = S.an ? "🙋" : "🤖";
     knopf.title = S.an ? "Ich übernehme: der Bot hört sofort auf" : "Zuschau-Bot: dem Bot beim Spielen zusehen";
@@ -250,6 +279,7 @@ export async function zuschauBotAn(ctx) {
     r.style.left = S.zeiger.x + "px"; r.style.top = S.zeiger.y + "px";
     document.body.append(r); setTimeout(() => r.remove(), 600);
     zeigerEl.classList.add("druck");
+    mitKlick();
     await warte(Math.round(160 / faktor()));
     zeigerEl.classList.remove("druck");
   }
@@ -455,10 +485,153 @@ export async function zuschauBotAn(ctx) {
     try { ctx.speichere?.(); } catch (_) { /* egal */ }
   }
 
+  // ---------- Mitschauen (Etappe 2): dieses Gerät ist der LEITER ----------
+  // Das Spiel ist nicht deterministisch (Wanduhr-dt, Bewohner-Simulation) – darum kein Gleichschritt: Der Leiter schickt alle ~4 s einen
+  // Schnappschuss seines Spielstands und sofort kleine Ereignisse (Zeiger, Klick, Absicht, Tempo, Kamera; gebündelt höchstens 5 Pakete
+  // pro Sekunde). Zuschauer (?zuschauen=CODE, zuschauer.js) rechnen dazwischen selbst weiter und übernehmen jeden neuen Schnappschuss.
+  // „Ich übernehme“ beendet den Lauf NICHT: Spielt der Mensch weiter, schauen die anderen ihm zu (so kann man mitten im Bot-Lauf eingreifen,
+  // etwas vorführen oder einen Fehler nachstellen, ohne dass die Zuschauer-Geräte neu verbunden werden müssen). Der Lauf endet erst mit
+  // „Lauf beenden“, am Missionsende oder 30 min nach dem letzten Lebenszeichen (Server).
+  const LAUF_KOPF = { "Content-Type": "application/json", "X-Skaldenfeld": "1" };
+  const LAUF_SESSION = "skaldenfeld-lauf";   // sessionStorage: nach dem Neuladen derselben Mission läuft derselbe Lauf weiter
+  const M = { lauf: null, puffer: ereignisPuffer(), standSendet: false, ereignisSendet: false, fehler: "", zuschauer: 0, standUhr: 0, tickUhr: 0, tickN: 0,
+    letzteKamera: null, letztesTempo: null, letzterText: null, letzterZeiger: null, letzteBot: null, endet: false };
+  const laufAnfrage = (methode, pfad, body) => fetch("/api/lauf" + pfad, { method: methode, credentials: "same-origin", headers: { ...LAUF_KOPF, "X-Lauf-Schluessel": M.lauf?.schluessel || "" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const leiterText = () => (S.an ? S.text : "Mensch spielt");
+  // Kachel unter dem Zeiger (nur wenn er über der Karte liegt, nicht über einem Fenster/Knopf)
+  function zeigerKachel(p) {
+    try {
+      if (document.elementFromPoint(p.x, p.y) !== ansicht.cv) return null;
+      const r = kartenRect(), k = ansicht._kachelVon(p.x - r.left, p.y - r.top);
+      return k && Number.isFinite(k.x) ? { x: k.x, y: k.y } : null;
+    } catch (_) { return null; }
+  }
+  function mitKlick() {
+    if (!M.lauf || !S.zeiger) return;
+    const e = zeigerDaten("klick", S.zeiger, window.innerWidth, window.innerHeight, zeigerKachel(S.zeiger));
+    if (e) M.puffer.schiebe(e);
+  }
+  async function sendeStand() {
+    if (!M.lauf || M.standSendet) return;
+    M.standSendet = true;
+    try {
+      const z = ctx.zustand();
+      const r = await laufAnfrage("PUT", "/" + M.lauf.code + "/stand", { spielzeit: z.zeit || 0, stand: ctx.abbild ? ctx.abbild() : "", kamera: kameraDaten(ansicht.kamera),
+        tempo: ctx.tempo(), absicht: leiterText(), bot: { an: S.an, stil: S.stil } });
+      if (r.ok) { const j = await r.json().catch(() => ({})); M.fehler = ""; M.zuschauer = j.zuschauer | 0; }
+      else if (r.status === 404 || r.status === 410 || r.status === 403) mitschauenAus("Der Lauf ist nicht mehr gültig");
+      else if (r.status === 413) M.fehler = "Spielstand zu groß für den Lauf (über 3 MB)";
+      else M.fehler = "Server meldet " + r.status;
+    } catch (_) { M.fehler = "Keine Verbindung zum Server"; }
+    finally { M.standSendet = false; }
+  }
+  async function sendeEreignisse() {
+    if (!M.lauf || M.ereignisSendet || !M.puffer.laenge()) return;
+    const paket = M.puffer.nimm();
+    M.ereignisSendet = true;
+    try {
+      const r = await laufAnfrage("POST", "/" + M.lauf.code + "/ereignis", { ereignisse: paket });
+      if (!r.ok) { if (r.status === 404 || r.status === 410 || r.status === 403) mitschauenAus("Der Lauf ist nicht mehr gültig"); else M.puffer.zurueck(paket); }
+    } catch (_) { M.puffer.zurueck(paket); }
+    finally { M.ereignisSendet = false; }
+  }
+  // Alle 200 ms: Änderungen (Zeiger, Tempo, Absicht, Bot an/aus, Kamera) einsammeln und das Paket senden
+  function mitTakt() {
+    if (!M.lauf) return;
+    M.tickN++;
+    if (S.an && S.zeiger && (!M.letzterZeiger || M.letzterZeiger.x !== S.zeiger.x || M.letzterZeiger.y !== S.zeiger.y)) {
+      M.letzterZeiger = { x: S.zeiger.x, y: S.zeiger.y };
+      const e = zeigerDaten("zeiger", S.zeiger, window.innerWidth, window.innerHeight, zeigerKachel(S.zeiger));
+      if (e) M.puffer.schiebe(e);
+    }
+    const t = ctx.tempo(); if (t !== M.letztesTempo) { M.letztesTempo = t; M.puffer.schiebe({ art: "tempo", tempo: t }); }
+    const tx = leiterText(); if (tx !== M.letzterText) { M.letzterText = tx; M.puffer.schiebe({ art: "absicht", text: tx }); }
+    const bot = S.an ? "an:" + S.stil : "aus"; if (bot !== M.letzteBot) { M.letzteBot = bot; M.puffer.schiebe({ art: "bot", an: S.an, stil: S.stil }); }
+    if (M.tickN % 2 === 0) {   // Kamera nur alle 400 ms prüfen
+      const k = kameraDaten(ansicht.kamera);
+      if (k && kameraGeaendert(M.letzteKamera, k)) { M.letzteKamera = k; M.puffer.schiebe({ art: "kamera", x: k.x, y: k.y, rel: k.rel }); }
+    }
+    sendeEreignisse();
+    if (ctx.zustand().mission?.ende && !M.endet) {   // Missionsende beendet den Lauf (vorher noch der Endstand, damit Zuschauer den Ausgang sehen)
+      M.endet = true;
+      const art = ctx.zustand().mission.ende.art;
+      sendeStand().then(() => mitschauenBeenden("Mission beendet (" + (art === "sieg" ? "Sieg" : "Niederlage") + ")"));
+    }
+  }
+  function mitschauenAus(hinweis) {
+    clearInterval(M.standUhr); clearInterval(M.tickUhr);
+    try { sessionStorage.removeItem(LAUF_SESSION); } catch (_) { /* egal */ }
+    M.lauf = null; M.zuschauer = 0; M.endet = false; M.letzterZeiger = M.letzteKamera = M.letztesTempo = M.letzterText = M.letzteBot = null;
+    M.fehler = hinweis || "";
+    mitFenster.hidden = true; anzeige();
+    if (hinweis) spurEintrag("aktion", "📡 Mitschauen beendet: " + hinweis);
+  }
+  async function mitschauenBeenden(grund) {
+    if (!M.lauf) return;
+    try { await laufAnfrage("POST", "/" + M.lauf.code + "/ende", { grund }); } catch (_) { /* der Server beendet nach 30 min ohnehin */ }
+    mitschauenAus("");
+  }
+  function mitTakteStarten() {
+    clearInterval(M.standUhr); clearInterval(M.tickUhr);
+    M.standUhr = setInterval(sendeStand, 4000); M.tickUhr = setInterval(mitTakt, 200);
+    sendeStand();
+  }
+  // Lauf anlegen (oder nach dem Neuladen fortsetzen). Gibt { code } zurück oder wirft mit einem Text für den Menschen.
+  async function mitschauenAn() {
+    if (M.lauf) return M.lauf;
+    try {   // fortsetzen: derselbe Lauf dieser Mission aus dieser Sitzung, wenn er noch lebt
+      const alt = JSON.parse(sessionStorage.getItem(LAUF_SESSION) || "null");
+      if (alt && alt.mission === mission.id && CODE_MUSTER.test(alt.code || "") && alt.schluessel) {
+        const r = await fetch("/api/lauf/" + alt.code, { cache: "no-store" });
+        if (r.ok && !(await r.json()).ende) { M.lauf = alt; mitTakteStarten(); return M.lauf; }
+      }
+    } catch (_) { /* neu anlegen */ }
+    let r;
+    try { r = await fetch("/api/lauf", { method: "POST", credentials: "same-origin", headers: LAUF_KOPF, body: JSON.stringify({ mission: mission.id }) }); }
+    catch (_) { throw new Error("Keine Verbindung zum Server"); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(r.status === 401 ? "Zum Mitschauen bitte mit einem Testkonto anmelden" : r.status === 403 ? "Mitschauen gibt es nur für Testkonten" : j.fehler || "Fehler " + r.status);
+    M.lauf = { code: j.code, schluessel: j.schreibschluessel, mission: mission.id };
+    try { sessionStorage.setItem(LAUF_SESSION, JSON.stringify(M.lauf)); } catch (_) { /* egal */ }
+    M.endet = false; M.fehler = ""; M.letzterZeiger = M.letzteKamera = M.letztesTempo = M.letzterText = M.letzteBot = null;
+    mitTakteStarten();
+    spurEintrag("aktion", "📡 Mitschauen gestartet (Code " + j.code + ")");
+    return M.lauf;
+  }
+
+  // Fenster: Code, QR-Code, Link
+  const codeEl = mk("div", { class: "zb-mit-code" }), qrEl = mk("div", { class: "zb-mit-qr" }), linkEl = mk("input", { readonly: "", "aria-label": "Link zum Mitschauen" });
+  const statusEl = mk("div", { class: "zb-mit-status", "aria-live": "polite" });
+  const kopierKn = mk("button", { type: "button", onclick: async () => { try { await navigator.clipboard.writeText(linkEl.value); statusEl.textContent = "Link kopiert"; } catch (_) { linkEl.select(); statusEl.textContent = "Bitte den markierten Link kopieren"; } } }, "Link kopieren");
+  const beendenKn = mk("button", { type: "button", class: "gefahr", onclick: () => mitschauenBeenden("Vom Leiter beendet") }, "Lauf beenden");
+  const zuKn = mk("button", { type: "button", onclick: () => { mitFenster.hidden = true; } }, "Schließen");
+  const mitFenster = mk("div", { id: "zb-mit", role: "dialog", "aria-label": "Mitschauen" },
+    mk("div", { class: "zb-mit-box" }, mk("h3", {}, "📡 Mitschauen"),
+      mk("div", { class: "zb-mit-text" }, "Auf iPhone, iPad oder PC den Link öffnen oder den QR-Code scannen – ohne Anmeldung. Die Geräte sehen diesen Lauf live mit (nur zuschauen)."),
+      codeEl, qrEl, linkEl, mk("div", { class: "zb-mit-kn" }, kopierKn, beendenKn, zuKn), statusEl));
+  mitFenster.hidden = true; document.body.append(mitFenster);
+  mitFenster.addEventListener("pointerdown", (e) => { if (e.target === mitFenster) mitFenster.hidden = true; });
+  function mitFensterFuellen() {
+    if (!M.lauf) return;
+    const link = zuschauLink(location.origin, M.lauf.code);
+    codeEl.textContent = M.lauf.code; linkEl.value = link;
+    try { const q = qrcode(0, "M"); q.addData(link); q.make(); qrEl.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); qrEl.hidden = false; } catch (_) { qrEl.replaceChildren(); qrEl.hidden = true; }
+    statusEl.classList.toggle("fehler", !!M.fehler);
+    statusEl.textContent = M.fehler || (M.zuschauer ? "📡 " + M.zuschauer + (M.zuschauer === 1 ? " Gerät schaut" : " Geräte schauen") + " zu" : "Noch niemand verbunden – der Lauf wird alle 4 s übertragen");
+  }
+  async function mitschauen() {   // Knopf „📡 Mitschauen“: Lauf anlegen (falls nötig) und das Fenster zeigen
+    statusEl.classList.remove("fehler");
+    try { await mitschauenAn(); mitFensterFuellen(); mitFenster.hidden = false; }
+    catch (e) { codeEl.textContent = ""; qrEl.replaceChildren(); linkEl.value = ""; statusEl.classList.add("fehler"); statusEl.textContent = e.message || "Mitschauen ging nicht"; mitFenster.hidden = false; }
+    anzeige();
+  }
+  setInterval(() => { if (!mitFenster.hidden) mitFensterFuellen(); }, 1000);
+
   anzeige();
   const handle = {
     start: starte, stopp: stoppe, laeuft: () => S.an, stil: () => S.stil, text: () => S.text,
     zeiger: () => S.zeiger, bot: () => S.bot, stat: () => S.stat,
+    mitschauen, mitschauenBeenden, lauf: () => (M.lauf ? { code: M.lauf.code, zuschauer: M.zuschauer, fehler: M.fehler } : null),
   };
   if (botParam(location.search)) starte(botParam(location.search));
   return handle;
