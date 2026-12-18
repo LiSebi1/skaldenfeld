@@ -582,9 +582,12 @@ export function kannSchmieden(z, D, gid, nr, stufe, namen, typ = "krieger") {
   const a = d.auftraege[stufe];
   if (!a) return { ok: false, grund: "Unbekannte Ausrüstung" };
   const basis = { stufe: Number(stufe), typ, name: a.name, kosten: a.kosten, dauer: a.dauer };
-  if (ausruestungsStufe(z, typ) >= stufe) return { ...basis, ok: false, erledigt: true, grund: "Haben sie schon" };
+  const hat = ausruestungsStufe(z, typ);
+  if (hat >= stufe) return { ...basis, ok: false, erledigt: true, grund: "Haben sie schon" };
   if (g.stufe < 1 || g.bau || g.abriss) return { ...basis, ok: false, grund: "Die Schmiede ist nicht bereit" };
   if (!(stufeDef(D, g.typ, g.stufe)?.schmiedet || []).includes(Number(stufe))) return { ...basis, ok: false, gesperrt: true, grund: "Braucht Schmiede Stufe " + stufe };
+  // Stufe für Stufe: Bronze → Eisen → Stahl (Wunsch 18.12.2026 – vorher konnte der Bot Bronze und Eisen überspringen)
+  if (Number(stufe) > hat + 1) return { ...basis, ok: false, vorher: true, grund: "Erst " + (d.auftraege[hat + 1]?.name || "die Stufe davor") + " schmieden" };
   const lauf = schmiedeLaeuft(z);
   if (lauf) return { ...basis, ok: false, grund: lauf.g === g ? "Es wird schon geschmiedet" : "Es wird schon in einer anderen Schmiede geschmiedet" };
   const fehlt = fehlendeKosten(z, a.kosten);

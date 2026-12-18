@@ -60,14 +60,18 @@ test("Schmiede Stufe 3: Stahl-Ausrüstung (20 Stahl + 30 Holz, 80 s) → Stufe 3
   wahr(kannSchmieden(mit("schmiede", 2, 1, { holz: 100, stahl: 25 }), D, "espenwald", 1, 3, T).gesperrt, "Stufe 2 kann keinen Stahl schmieden");
   const u = einheitErzeugen(z, E, "krieger", { x: 5, y: 5 });
   const vorher = wirksameWerte(z, E, u);
-  wahr(schmieden(z, D, "espenwald", 1, 3, T).ok, "Stahl direkt geht");
+  wahr(kannSchmieden(z, D, "espenwald", 1, 3, T).vorher, "Stahl erst nach Eisen (Stufe für Stufe)");
+  z.armee.ausruestung = { ...z.armee.ausruestung, krieger: 2 };
+  const vorher2 = wirksameWerte(z, E, u);
+  wahr(schmieden(z, D, "espenwald", 1, 3, T).ok, "nach Eisen geht Stahl");
   gleich([z.lager.stahl, z.lager.holz], [5, 70]);
   takt(K, z, D, 79);
-  gleich(ausruestungsStufe(z, "krieger"), 0, "nach 79 s noch nicht");
+  gleich(ausruestungsStufe(z, "krieger"), 2, "nach 79 s noch nicht");
   takt(K, z, D, 1);
   gleich(ausruestungsStufe(z, "krieger"), 3);
   const nachher = wirksameWerte(z, E, u);
   gleich([nachher.angriff - vorher.angriff, nachher.ruestung - vorher.ruestung], [6, 3]);
+  wahr(nachher.angriff > vorher2.angriff, "Stahl stärker als Eisen");
 });
 
 test("Leiste: Holz bleibt einzeln (Grundrohstoff), Eisenerz → Eisen + Kohle → Stahl steht als Kette beieinander", () => {

@@ -205,10 +205,13 @@ test("Schmiede: Bronze-Ausrüstung (für die Axtkrieger) kostet 20 Bronze + 30 H
 test("Schmiede: ohne Schmied ruht der Auftrag; Eisen-Ausrüstung (St. 2) 20 Eisen + 30 Holz, 60 s → Stufe 2", () => {
   const z = mit("schmiede", 2, 0, { holz: 100, eisen: 20 });
   armeeAnlegen(K, z, E, T);
-  wahr(schmieden(z, D, "espenwald", 1, 2, T).ok, "Eisen direkt (ohne Bronze vorher) geht");
+  const ohne = kannSchmieden(z, D, "espenwald", 1, 2, T);   // seit 18.12.2026: Stufe für Stufe (Bronze → Eisen → Stahl)
+  wahr(!ohne.ok && ohne.vorher && ohne.grund === "Erst Bronze-Ausrüstung schmieden", "Eisen erst nach Bronze: " + ohne.grund);
+  z.armee.ausruestung = { ...z.armee.ausruestung, krieger: 1 };
+  wahr(schmieden(z, D, "espenwald", 1, 2, T).ok, "mit Bronze geht Eisen");
   gleich([z.lager.eisen, z.lager.holz], [0, 70]);
   takt(K, z, D, 120);
-  gleich(ausruestungsStufe(z, "krieger"), 0, "kein Schmied – nichts passiert");
+  gleich(ausruestungsStufe(z, "krieger"), 1, "kein Schmied – nichts passiert (bleibt Bronze)");
   g1(z).arbeiter = 1;
   takt(K, z, D, 60);
   gleich(ausruestungsStufe(z, "krieger"), 2);

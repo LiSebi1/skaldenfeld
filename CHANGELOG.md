@@ -4,6 +4,33 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.119 — 18.12.2026
+Schlachtruf und Heilung an den Einheiten sichtbar; Schmieden Stufe für Stufe; Reif statt Eisnadeln im Rabenland.
+
+### Hinzugefügt
+- **Fähigkeiten sichtbar** (rein grafisch, `einheitengrafik.js`/`gebietskarte.js`):
+  - Beim Auslösen läuft vom Jarl eine Welle bis zum Wirkradius (4 Felder), 1,2 Spielsekunden. Beim Schlachtruf ist sie glutrot mit Schall-Bögen, bei der Heilung grün. Jede erreichte Einheit blitzt kurz auf.
+  - Solange die Fähigkeit wirkt:
+    - Schlachtruf: orange-roter Bodenschimmer, aufsteigende Glut, kleines Schwertkreuz am Kopf.
+    - Heilung: grüner Schimmer, aufsteigende „+“, grün leuchtender Lebensbalken.
+  - Die letzten 2 s blenden aus. Nur eigene Einheiten.
+- **Rabenland:** flache Reif-Flecken (Variante C) statt stehender Eisnadeln.
+
+### Bugs
+- **Stahl-Ausrüstung ohne Bronze/Eisen:** Die Regel ließ Stufen überspringen. Der Bot schmiedete deshalb direkt Stahl, während die Schmiede dir nur Bronze anbot. Jetzt gilt für alle „Stufe für Stufe“ (Bronze → Eisen → Stahl), mit der Meldung „Erst … schmieden“. Der Bot plant Erze, Schmelze und Schmiede für den ganzen Weg.
+
+### Getestet
+- Alle 446 Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Neu: Grafik-Hilfen der Fähigkeiten (Ein-/Ausblenden, Welle, Blitz, Zeichnen).
+  - Schmiede Stufe für Stufe (Eisen erst nach Bronze, Stahl erst nach Eisen).
+  - Gegenprobe: mit der alten Regel werden 2 Tests rot.
+- Bot (normal), alle Siege: M1 2★, M2–M5 3★, M6 2★, M7 2★, M8 2★ in 36 min (vorher 28, jetzt mit Bronze und Eisen vorher), M9/M10 3★. M8 vorsichtig 39 min, schnell 38 min (3★).
+- Browser: Fähigkeiten auf Desktop (normal/nah) und iPhone 13 ausgelöst, keine Fehler, Bildrate −3 bis −6 % (nah gezoomt −17 %, einmal gemessen). Reif im Rabenland von M8 am Desktop angesehen, keine Fehler.
+- **Nicht geprüft:** echte Geräte; die Schmiede-Ansicht im Browser (sie ist unverändert und zeigt weiter die nächste Stufe).
+
+### Danke
+- Sebastian (Fähigkeiten sichtbar machen, Eisnadeln, Stahl ohne Bronze)
+
 ## 0.7.118 — 18.12.2026
 Rabenclan in M7/M8 gefährlich, Handy-Oberfläche platzsparend.
 

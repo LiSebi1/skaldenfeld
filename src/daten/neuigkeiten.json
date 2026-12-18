@@ -2,6 +2,19 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen.",
   "versionen": [
     {
+      "version": "0.7.119",
+      "datum": "2026-12-18",
+      "uhrzeit": "19:36",
+      "titel": "Schlachtruf und Heilung sichtbar",
+      "neu": [
+        "Schlachtruf und Heilung sieht man jetzt an deinen Kriegern: Eine Welle läuft vom Jarl aus, danach glühen die Gestärkten orange, die Geheilten schimmern grün."
+      ],
+      "verbessert": [
+        "Ausrüstung wird Stufe für Stufe geschmiedet: erst Bronze, dann Eisen, dann Stahl.",
+        "Das Land des Rabenclans zeigt flache Reif-Flecken statt einzelner Eisnadeln."
+      ]
+    },
+    {
       "version": "0.7.118",
       "datum": "2026-12-18",
       "uhrzeit": "19:26",

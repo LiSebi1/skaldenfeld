@@ -285,13 +285,12 @@ function bedarfKette() {
   if (wollen && frei("schmiede")) {
     for (const t of typen) {
       const ziel = Math.max(zielAusr, kampfMission && STIL !== STILE.schnell ? b.ausrZiel : 0);
-      if (t === "krieger" && zielAusr >= 3 && zielAusr > (ausr[t] || 0)) b.wunsch.push({ typ: t, stufe: zielAusr });   // Stahl-Ziel (Heerfahrt 2): direkt Stahl, ohne Bronze/Eisen dazwischen
-      else if (t === "krieger" && ziel > (ausr[t] || 0)) b.wunsch.push({ typ: t, stufe: Math.min(ziel, (ausr[t] || 0) + (ziel === 2 && b.ausrZiel === 2 ? 2 - (ausr[t] || 0) : 1)) });
-      else if (t !== "krieger" && b.ausrZiel > (ausr[t] || 0) && t !== "jarl") b.wunsch.push({ typ: t, stufe: Math.min(b.ausrZiel, (ausr[t] || 0) + 1) });
-      else if (t === "jarl" && b.ausrZiel > (ausr[t] || 0)) b.wunsch.push({ typ: t, stufe: Math.min(b.ausrZiel, (ausr[t] || 0) + 1) });
+      // immer die nächste Stufe (Regel seit 18.12.2026: Bronze → Eisen → Stahl); „bis“ = Ziel, damit Erze/Schmelze/Schmiede für den ganzen Weg geplant werden
+      const bis = t === "krieger" ? Math.max(ziel, zielAusr) : b.ausrZiel, hat = ausr[t] || 0;
+      if (bis > hat) b.wunsch.push({ typ: t, stufe: hat + 1, bis });
     }
-    // bei Eisen-Ziel ohne Bronze-Zwischenschritt: Stufe direkt auf ausrZiel für Krieger
-    for (const w of b.wunsch) { const k = D.gebaeude.schmiede.auftraege[w.stufe]?.kosten || {}; for (const [id, n] of Object.entries(k)) if (id === "bronze" || id === "eisen" || id === "stahl") b[id] += n; }
+    // Bedarf für den ganzen Weg bis zum Ziel (z. B. Bronze + Eisen + Stahl), nicht nur für die nächste Stufe
+    for (const w of b.wunsch) for (let st = w.stufe; st <= (w.bis || w.stufe); st++) { const k = D.gebaeude.schmiede.auftraege[st]?.kosten || {}; for (const [id, n] of Object.entries(k)) if (id === "bronze" || id === "eisen" || id === "stahl") b[id] += n; }
   }
   // Der Vorrat im Lager zählt schon
   // Stahl = 1 Eisen + 1 Kohle (Schmelze Stufe 3); was davon fehlt, kommt zum Eisen- bzw. Kohlebedarf dazu
@@ -510,7 +509,7 @@ function wuensche(L) {
           || (nahrungsTyp(typ) && L.arbeitskraft >= L.stellen + 1 && L.prod.nahrung < L.nahrungSoll * 1.4)
           || (typ === "kriegerhalle" && g.stufe < 2 && wuenscheBogen())
           || (typ === "schmelze" && g.stufe < 2 && L.kette.eisen > 0)
-          || (typ === "schmiede" && g.stufe < 2 && L.kette.wunsch.some((w) => w.stufe === 2))
+          || (typ === "schmiede" && g.stufe < 2 && L.kette.wunsch.some((w) => (w.bis || w.stufe) >= 2))
           || (typ === "mine" && L.kette.erze.length && L.arbeitskraft >= L.stellen + 1)
           || (typ === "wachturm" && g.stufe < 2 && z.ki?.raben?.aktiv && STIL.turm > 0);
         if (gut) { const a = ausbauWunsch(gid, nr, "Nutzen"); if (a && !ws.some((x) => x.id === a.id)) { add(a); break; } }
@@ -549,13 +548,13 @@ function kettenWuensche(L, ws, add, stellenOk) {
   const sc = gebaeudeListe("schmelze").find(fertig);
   if (k.eisen > 0 && sc && sc.g.stufe < 2) add(ausbauWunsch(sc.gid, sc.nr, "Eisen", true));
   const sd2 = gebaeudeListe("schmiede").find(fertig);
-  if (k.wunsch.some((w) => w.stufe === 2) && sd2 && sd2.g.stufe < 2) add(ausbauWunsch(sd2.gid, sd2.nr, "Eisen-Ausrüstung", true));
+  if (k.wunsch.some((w) => (w.bis || w.stufe) >= 2) && sd2 && sd2.g.stufe < 2) add(ausbauWunsch(sd2.gid, sd2.nr, "Eisen-Ausrüstung", true));
   // Stahl (Heerfahrt 2): Köhlerei für Kohle, Schmelze und Schmiede bis Stufe 3
   if (k.stahl > 0 && frei("koehlerei") && hat("koehlerei") === 0) add(bauWunsch("koehlerei", "Kohle", { kern: true }));
   // Die Stahl-Ausbauten sind teuer: dafür wird angespart (ziel), sonst schnappen Truppen und Häuser das Holz immer weg
   const spar = (w) => { if (w) w.ziel = true; return w; };
   if (k.stahl > 0 && sc && sc.g.stufe < 3) add(spar(ausbauWunsch(sc.gid, sc.nr, "Stahl", true)));
-  if (k.wunsch.some((w) => w.stufe === 3) && sd2 && sd2.g.stufe < 3) add(spar(ausbauWunsch(sd2.gid, sd2.nr, "Stahl-Ausrüstung", true)));
+  if (k.wunsch.some((w) => (w.bis || w.stufe) >= 3) && sd2 && sd2.g.stufe < 3) add(spar(ausbauWunsch(sd2.gid, sd2.nr, "Stahl-Ausrüstung", true)));
   // Ausrüstung schmieden (ein Auftrag zur Zeit)
   const sm = gebaeudeListe("schmiede").find(fertig);
   if (sm && !sm.g.schmieden && !W.alleGebaeude(z).some(({ g }) => g.schmieden)) {

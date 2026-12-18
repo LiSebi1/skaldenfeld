@@ -13,7 +13,7 @@ import {
 } from "../logik/zoomkamera.js";
 import { kannBesetzen, nutzbareRohstoffe, ausruestungsStufe } from "../logik/wirtschaft.js";
 import { dynamischeBaumSchluessel } from "../logik/bewohner.js";
-import { zeichneEinheit, zeichneLebensbalken, einheitHoehe, zeichneAuswahlring, zeichneBefehlsmarker, zeichneTreffer, zeichneSchaden, zeichneFahne, zeichneWarnpfeil, zeichnePluendern, zeichneAusruestungsZeichen, zeichneFrostschlag, zeichneEispanzerBlitz, zeichneEisausbruch } from "./einheitengrafik.js";
+import { zeichneEinheit, zeichneLebensbalken, einheitHoehe, zeichneAuswahlring, zeichneBefehlsmarker, zeichneTreffer, zeichneSchaden, zeichneFahne, zeichneWarnpfeil, zeichnePluendern, zeichneAusruestungsZeichen, zeichneFrostschlag, zeichneEispanzerBlitz, zeichneEisausbruch, zeichneFaehigkeitBoden, zeichneFaehigkeitOben, zeichneFaehigkeitWelle, faehigStaerke, faehigBlitz, FAEHIG_DAUER, WELLE_S } from "./einheitengrafik.js";
 import { istTurm } from "../logik/armee.js";
 import { zeichneErzBrocken, bodenSchatten, bodenFuss, schneeSchatten, schneeStein, schneeKappe, schneeFuss, KALT_STEIN } from "./erzgrafik.js";
 import { zeichneFelsKachel, FELS_RGB } from "./felsgrafik.js";
@@ -557,11 +557,16 @@ export class GebietskarteAnsicht {
       if (pr === "rabenfrost") {   // Frost im Bund: Schneeflecken, Reifkristalle, Eisglitzer
         const h4 = hash2(saat + 34, x, y), h5 = hash2(saat + 35, x, y);
         if (h4 > 0.62) { g.fillStyle = "rgba(246,250,253,0.78)"; g.beginPath(); g.ellipse(mx + (h5 - 0.5) * 12, my + (h4 - 0.8) * 5, 3.8 + h5 * 1.8, 1.3 + h4 * 0.5, 0, 0, 7); g.fill(); g.fillStyle = "rgba(120,150,190,0.3)"; g.beginPath(); g.ellipse(mx + (h5 - 0.5) * 12 + 0.8, my + (h4 - 0.8) * 5 + 0.9, 3.2, 0.8, 0, 0, 7); g.fill(); }
-        if (h4 < 0.14) {   // kleiner Eiskristall
-          const kx = mx + (h5 - 0.5) * 14, ky = my + (h4 - 0.05) * 18 - 1;
-          g.fillStyle = "#dff5ff"; g.strokeStyle = "rgba(60,110,160,0.6)"; g.lineWidth = 0.4;
-          g.beginPath(); g.moveTo(kx - 1.2, ky); g.lineTo(kx + 0.4, ky - 4.2 - h5 * 2); g.lineTo(kx + 1.4, ky); g.closePath(); g.fill(); g.stroke();
-          g.fillStyle = "rgba(255,255,255,0.9)"; g.beginPath(); g.arc(kx + 3, ky - 2, 0.7, 0, 7); g.fill();
+        if (h4 < 0.14) {   // Reif-Fleck flach am Boden (Variante C, gewählt 18.12.2026 – die stehenden Eisnadeln passten nicht zum Stil)
+          const kx = mx + (h5 - 0.5) * 14, ky = my + (h4 - 0.05) * 18 - 1, s = 0.75 + h5 * 0.5;
+          g.fillStyle = "rgba(120,150,190,0.28)"; g.beginPath(); g.ellipse(kx + 0.6, ky + 0.7, 5.2 * s, 1.9 * s, 0, 0, 7); g.fill();
+          g.fillStyle = "rgba(236,244,250,0.82)"; g.beginPath();
+          for (let k = 0; k < 10; k++) {   // leicht gezackter Rand
+            const w = (k / 10) * Math.PI * 2, r = 1 + (hash2(saat + 36 + k, x, y) - 0.5) * 0.35;
+            g.lineTo(kx + Math.cos(w) * 5 * s * r, ky + Math.sin(w) * 1.8 * s * r);
+          }
+          g.closePath(); g.fill();
+          g.fillStyle = "rgba(255,255,255,0.7)"; g.beginPath(); g.ellipse(kx - 1.2 * s, ky - 0.4 * s, 2 * s, 0.6 * s, 0, 0, 7); g.fill();
         }
       }
       return;
@@ -1151,13 +1156,16 @@ export class GebietskarteAnsicht {
       case 6: {   // Einheit
         const u = it.o, sel = this._auswahlIds.has(u.id), E = this.E, max = E?.einheiten?.[u.typ]?.lp;
         if (sel) zeichneAuswahlring(ctx, it.mx, it.my, this._echtT);
+        const fk = u.seite === "spieler" && (u.schlachtruf || u.heilen) ? this._faehigFx(u) : null;   // Jarl-Fähigkeiten (nur eigene Einheiten)
+        if (fk) zeichneFaehigkeitBoden(ctx, it.mx, it.my, { typ: u.typ, id: u.id, t, ruf: fk.ruf, heil: fk.heil });
         const gt = Math.max(0, 1 - (this.armee.zeit - u.getroffen) / 0.25);
         const ta = (u.schlendern ? t * 0.55 : t) + u.id * 173;   // Schlendern: langsamere Schritte, kein „Rutschen“
         if (u.rolle === "landwehr") this._landwehr(ctx, it.mx, it.my, u, ta, gt);
         else zeichneEinheit(ctx, it.mx, it.my, { typ: u.typ, pose: u.pose, blick: u.blick, t: ta, getroffen: gt, seite: u.seite, ausruestung: ausruestungsStufe({ armee: this.armee }, u.typ),
           wut: !!(max && u.lp / max < 0.5), eispanzer: !!(u.eispanzer && u.eispanzer.bis > this.armee.zeit) });   // wut/eispanzer: nur Boss Hrafnkel (Akt 2) wertet es aus
         this._dekoVorFigur(ctx, u.x, u.y, it.mx, it.my);
-        if (!u.flucht) zeichneLebensbalken(ctx, it.mx, it.my, max ? u.lp / max : 1, { typ: u.typ, seite: u.seite, immer: sel, heilt: this._heilt(u), t: this._echtT });
+        if (fk) zeichneFaehigkeitOben(ctx, it.mx, it.my, { typ: u.typ, id: u.id, t, ruf: fk.ruf, heil: fk.heil, blitzRuf: fk.blitzRuf, blitzHeil: fk.blitzHeil });
+        if (!u.flucht) zeichneLebensbalken(ctx, it.mx, it.my, max ? u.lp / max : 1, { typ: u.typ, seite: u.seite, immer: sel, heilt: this._heilt(u), t: this._echtT, faehigHeil: fk ? fk.heil : 0 });
         if (u.seite === "spieler" && u.rolle !== "landwehr") { const st = ausruestungsStufe({ armee: this.armee }, u.typ); if (st > 0) zeichneAusruestungsZeichen(ctx, it.mx, it.my - einheitHoehe(u.typ) - 9.5, st); }
         break;
       }
@@ -1167,6 +1175,8 @@ export class GebietskarteAnsicht {
         break;
       }
       case 7: zeichneFahne(ctx, it.mx, it.my, { seite: it.fs, t }); break;
+      case 16: zeichneFaehigkeitWelle(ctx, it.mx, it.my, { art: it.art, alter: it.alter, teil: "boden" }); break;   // Welle am Boden (unter allen Figuren)
+      case 17: zeichneFaehigkeitWelle(ctx, it.mx, it.my, { art: "ruf", alter: it.alter, teil: "horn", hoehe: einheitHoehe("jarl") }); break;   // Schall-Bögen über dem Jarl
       case 10: zeichneStegKachel(ctx, it.mx, it.my, it.ax, it.rolle, it.stil, t); break;
       case 11: zeichneStand(ctx, it.mx, it.my, it.v, it.stil, t, it.einfach); break;
       case 12: zeichneKran(ctx, it.mx, it.my, it.dx, it.dy, it.stil, t); break;
@@ -1324,6 +1334,15 @@ export class GebietskarteAnsicht {
     ctx.restore();
   }
 
+  // Jarl-Fähigkeiten an einer Einheit: Stärke 0..1 (ruf/heil) und Aufblitzen (blitzRuf/blitzHeil); Zeit = Armee-Sekunden
+  _faehigFx(u) {
+    const z = this.armee.zeit, r = { ruf: 0, heil: 0, blitzRuf: 0, blitzHeil: 0 }, j = this._jarlPos;
+    const d = j ? Math.hypot(u.x - j.x, u.y - j.y) : 0;
+    if (u.schlachtruf && u.schlachtruf.bis > z) { const rest = u.schlachtruf.bis - z, al = FAEHIG_DAUER.schlachtruf - rest; r.ruf = faehigStaerke(al, rest); r.blitzRuf = faehigBlitz(al, d); }
+    if (u.heilen && u.heilen.bis > z) { const rest = u.heilen.bis - z, al = FAEHIG_DAUER.heilung - rest; r.heil = faehigStaerke(al, rest); r.blitzHeil = faehigBlitz(al, d); }
+    return r;
+  }
+
   _heilt(u) { return !!(u.heiltBis && this.armee && u.heiltBis > this.armee.zeit); }   // Logik setzt heiltBis, solange wirklich Lebenspunkte dazukommen
 
   _sammleArmee(items, wx0, wx1, wy0, wy1, zoom, t) {
@@ -1334,8 +1353,10 @@ export class GebietskarteAnsicht {
     const innen = (mx, my) => mx > wx0 - 40 && mx < wx1 + 40 && my > wy0 - 30 && my < wy1 + 70;
     const detail = zoom >= ZOOM_FIGUREN, a = this.armee, E = this.E, K = this.karte;
     this._turmMap = new Map();
+    this._jarlPos = null;
     if (a) {
       const lager = new Map();
+      let jarl = null, ruf0 = -1, heil0 = -1;   // Jarl + jüngster Einsatz (Alter in Armee-Sekunden) für die Welle
       for (const u of a.einheiten) {
         if (u.seite === "gegner" && u.heim) {   // Verteidiger-Lager: Fahne im Mittel der Wachpunkte
           let l = lager.get(u.heim);
@@ -1350,6 +1371,11 @@ export class GebietskarteAnsicht {
           if (tmax && u.lp < tmax) { res.verletzt = true; if (detail && innen(mx, my)) items.push({ y: my + 0.4, x: mx, a: 9, o: u, mx, my }); }
           continue;
         }
+        if (u.seite === "spieler") {
+          if (u.typ === "jarl" && u.lp > 0) jarl = u;
+          if (u.schlachtruf && u.schlachtruf.bis > a.zeit) { const al = FAEHIG_DAUER.schlachtruf - (u.schlachtruf.bis - a.zeit); if (ruf0 < 0 || al < ruf0) ruf0 = al; }
+          if (u.heilen && u.heilen.bis > a.zeit) { const al = FAEHIG_DAUER.heilung - (u.heilen.bis - a.zeit); if (heil0 < 0 || al < heil0) heil0 = al; }
+        }
         if (!innen(mx, my)) continue;
         const max = E?.einheiten?.[u.typ]?.lp, sel = this._auswahlIds.has(u.id);
         if (!detail) { this._punkte.push({ u, mx, my, sel }); if (u.pose !== "stehen") res.leben = true; continue; }
@@ -1360,6 +1386,17 @@ export class GebietskarteAnsicht {
         if (sel) res.ring = true;
         if (max && u.lp < max) res.verletzt = true;
         if (max && u.lp < max && this._heilt(u)) res.heilt = true;
+      }
+      if (jarl) {
+        this._jarlPos = { x: jarl.x, y: jarl.y };
+        if (ruf0 >= 0 || heil0 >= 0) res.ring = true;   // Effekte laufen (Pausen: nur Puls) – Bild bleibt im Takt
+        if (detail) {
+          const [jx, jy] = iso(jarl.x, jarl.y), wa = WELLE_S + 0.5;
+          if (innen(jx, jy)) {
+            if (ruf0 >= 0 && ruf0 < wa) { items.push({ y: -1e9, x: 0, a: 16, art: "ruf", alter: ruf0, mx: jx, my: jy }); items.push({ y: jy + 0.2, x: jx, a: 17, alter: ruf0, mx: jx, my: jy }); }
+            if (heil0 >= 0 && heil0 < wa) items.push({ y: -1e9 + 1, x: 0, a: 16, art: "heil", alter: heil0, mx: jx, my: jy });
+          }
+        }
       }
       if (detail) for (const [gid, l] of lager) {
         const gi = K.index.get(gid);

@@ -862,6 +862,117 @@ export function zeichneEinheit(ctx, sx, sy, o = {}) {
   c.restore();
 }
 
+// ------------------------------------------------------------------ Jarl-Fähigkeiten: Schlachtruf (📯) und Heilung (💚) sichtbar machen
+// Rein grafisch. Die Logik setzt u.schlachtruf / u.heilen = { bis, … }; Alter eines Effekts = Dauer − Restzeit (Armee-Sekunden).
+// Boden (vor der Figur), Oben (nach der Figur) und die Welle vom Jarl nutzen nur einfache Formen – keine Farbverläufe, keine neuen Canvas.
+export const FAEHIG_DAUER = { schlachtruf: 15, heilung: 8 };   // wie kampagne.json (Rückfall, wenn die Daten nichts liefern)
+export const FAEHIG_RADIUS = 4;                                 // Felder um den Jarl
+export const WELLE_S = 1.2;                                     // so lange läuft die Welle bis zum Wirkradius
+const AUSBLEND_S = 2;                                           // die letzten Sekunden blenden die Effekte aus
+const EINBLEND_S = 0.45;                                        // nach der Welle sanft einblenden
+
+// Stärke 0..1 eines laufenden Effekts nach Alter und Restzeit (Einblenden nach der Welle, Ausblenden zum Schluss)
+export function faehigStaerke(alter, rest) {
+  if (!(rest > 0) || alter < 0) return 0;
+  const ein = Math.max(0, Math.min(1, (alter - WELLE_S * 0.5) / EINBLEND_S));
+  const aus = Math.max(0, Math.min(1, rest / AUSBLEND_S));
+  return ein * aus;
+}
+// Fortschritt 0..1 der Welle (leicht abgebremst) nach Alter
+export function welleFortschritt(alter) { const p = Math.max(0, Math.min(1, alter / WELLE_S)); return 1 - (1 - p) * (1 - p); }
+// Aufblitzen 0..1 an einer Einheit: beginnt, wenn die Welle sie erreicht (Abstand d in Feldern), dauert ~0,45 s
+export function faehigBlitz(alter, abstand) {
+  const q = (alter - WELLE_S * Math.min(1, abstand / FAEHIG_RADIUS)) / 0.45;
+  return q <= 0 || q >= 1 ? 0 : 1 - q;
+}
+const RING = (typ) => (MENSCH[typ] || MONSTER[typ] || MENSCH.krieger).ring;
+
+// Am Boden unter der Figur (vor dem Zeichnen der Figur aufrufen). o: { typ, id, t, ruf, heil } mit ruf/heil = Stärke 0..1
+export function zeichneFaehigkeitBoden(ctx, sx, sy, o = {}) {
+  const c = ctx, t = o.t || 0, R = RING(o.typ), ph = (o.id || 0) * 1.7;
+  c.save(); c.translate(sx, sy + 0.6);
+  if (o.ruf > 0.01) {   // glutroter, pulsierender Schimmer
+    const p = 0.5 + 0.5 * Math.sin(t / 340 + ph), k = o.ruf, rx = R[0] + 2.6 + p * 1.6, ry = R[1] + 1.2 + p * 0.6;
+    c.fillStyle = "rgba(255,92,28," + (k * (0.20 + p * 0.10)) + ")"; c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, 7); c.fill();
+    c.fillStyle = "rgba(255,176,70," + (k * (0.20 + p * 0.10)) + ")"; c.beginPath(); c.ellipse(0, 0, rx * 0.62, ry * 0.62, 0, 0, 7); c.fill();
+    c.strokeStyle = "rgba(255,130,50," + (k * (0.55 + p * 0.3)) + ")"; c.lineWidth = 0.7; c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, 7); c.stroke();
+  }
+  if (o.heil > 0.01) {   // sanftes Grün, langsamer
+    const p = 0.5 + 0.5 * Math.sin(t / 620 + ph * 0.7), k = o.heil, rx = R[0] + 3.4 + p * 1.8, ry = R[1] + 1.5 + p * 0.7;
+    c.fillStyle = "rgba(90,225,120," + (k * (0.17 + p * 0.08)) + ")"; c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, 7); c.fill();
+    c.fillStyle = "rgba(190,255,200," + (k * (0.14 + p * 0.07)) + ")"; c.beginPath(); c.ellipse(0, 0, rx * 0.6, ry * 0.6, 0, 0, 7); c.fill();
+    c.strokeStyle = "rgba(150,255,170," + (k * (0.5 + p * 0.3)) + ")"; c.lineWidth = 0.6; c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, 7); c.stroke();
+  }
+  c.restore();
+}
+
+// Über der Figur (nach dem Zeichnen der Figur): Funken/Plus-Zeichen, kleines Zeichen am Kopf, Aufblitzen.
+// o: { typ, id, t, ruf, heil, blitzRuf, blitzHeil }
+export function zeichneFaehigkeitOben(ctx, sx, sy, o = {}) {
+  const c = ctx, t = o.t || 0, h = einheitHoehe(o.typ), R = RING(o.typ), id = o.id || 0, ph = id * 0.37;
+  c.save(); c.translate(sx, sy);
+  for (const [art, bl, farbe] of [["ruf", o.blitzRuf, "255,150,60"], ["heil", o.blitzHeil, "140,255,160"]]) {   // Aufblitzen am ganzen Körper
+    if (!(bl > 0.01)) continue;
+    c.fillStyle = "rgba(" + farbe + "," + (bl * 0.45) + ")"; c.beginPath(); c.ellipse(0, -h * 0.5, R[0] * (1.1 + (1 - bl) * 0.9), h * 0.62 * (1 + (1 - bl) * 0.3), 0, 0, 7); c.fill();
+    c.strokeStyle = "rgba(255,250,225," + (bl * 0.8) + ")"; c.lineWidth = 0.6; c.beginPath(); c.ellipse(0, -h * 0.5, R[0] * (1.1 + (1 - bl) * 0.9), h * 0.62 * (1 + (1 - bl) * 0.3), 0, 0, 7); c.stroke();
+  }
+  if (o.ruf > 0.01) {   // aufsteigende Glut + Schwertkreuz
+    const k = o.ruf;
+    for (let i = 0; i < 4; i++) {
+      const q = ((t / 1500 + i / 4 + ph) % 1), x = Math.sin(q * 7 + i * 2.1 + id) * R[0] * 0.7, y = -1.5 - q * h * 0.95;
+      c.fillStyle = (i % 2 ? "rgba(255,210,90," : "rgba(255,110,40,") + (k * (1 - q) * 0.9) + ")";
+      c.fillRect(x - 0.45, y - 0.45, 0.9, 0.9);
+    }
+    const zx = 7.2, zy = -h - 1.5 + Math.sin(t / 480 + ph) * 0.4;   // ⚔ klein, rechts neben dem Kopf
+    c.strokeStyle = "rgba(20,10,6," + (k * 0.8) + ")"; c.lineWidth = 1.5; c.lineCap = "round";
+    c.beginPath(); c.moveTo(zx - 1.8, zy - 1.8); c.lineTo(zx + 1.8, zy + 1.8); c.moveTo(zx + 1.8, zy - 1.8); c.lineTo(zx - 1.8, zy + 1.8); c.stroke();
+    c.strokeStyle = "rgba(255,150,60," + (k * 0.95) + ")"; c.lineWidth = 0.7;
+    c.beginPath(); c.moveTo(zx - 1.8, zy - 1.8); c.lineTo(zx + 1.8, zy + 1.8); c.moveTo(zx + 1.8, zy - 1.8); c.lineTo(zx - 1.8, zy + 1.8); c.stroke();
+  }
+  if (o.heil > 0.01) {   // aufsteigende „+“ und Lichtpunkte
+    const k = o.heil;
+    for (let i = 0; i < 3; i++) {
+      const q = ((t / 1900 + i / 3 + ph * 1.3) % 1), x = Math.sin(q * 5 + i * 2.7 + id * 0.9) * R[0] * 0.8, y = -2 - q * h * 0.9, g = 0.55 + (i % 2) * 0.2;
+      c.fillStyle = "rgba(140,255,160," + (k * (1 - q) * 0.95) + ")";
+      c.fillRect(x - g * 1.5, y - g * 0.5, g * 3, g); c.fillRect(x - g * 0.5, y - g * 1.5, g, g * 3);
+    }
+    for (let i = 0; i < 2; i++) {
+      const q = ((t / 1300 + i / 2 + ph * 0.6) % 1), x = Math.cos(q * 6 + i * 3 + id) * R[0] * 0.9, y = -1 - q * h;
+      c.fillStyle = "rgba(220,255,225," + (k * (1 - q) * 0.8) + ")"; c.fillRect(x - 0.4, y - 0.4, 0.8, 0.8);
+    }
+  }
+  c.restore();
+}
+
+// Welle vom Jarl über den Boden bis zum Wirkradius. o: { art: "ruf"|"heil", alter (Armee-Sekunden seit Einsatz), teil: "boden"|"horn", hoehe }
+// „boden“ = Ringe am Boden (unter allen Figuren), „horn“ = Schall-Bögen über dem Jarl (nur Schlachtruf)
+export function zeichneFaehigkeitWelle(ctx, sx, sy, o = {}) {
+  const alter = o.alter || 0, ruf = o.art === "ruf";
+  if (alter < 0 || alter > WELLE_S + 0.5) return;
+  const c = ctx, p = welleFortschritt(alter), nach = Math.max(0, Math.min(1, (alter - WELLE_S) / 0.5)), al = 1 - nach;
+  c.save(); c.translate(sx, sy); c.lineCap = "round";
+  if (o.teil === "horn") {
+    if (!ruf) { c.restore(); return; }
+    const hy = -(o.hoehe || 20) * 0.75;
+    for (let i = 0; i < 3; i++) {
+      const r = 5 + i * 4.5 + p * 10, a = al * (1 - i * 0.22) * (alter < 0.15 ? alter / 0.15 : 1);
+      for (const rich of [0.25, Math.PI - 0.25]) {
+        c.strokeStyle = "rgba(255,170,70," + (a * 0.9) + ")"; c.lineWidth = 1.3 - i * 0.25;
+        c.beginPath(); c.arc(0, hy, r, rich - 0.62, rich + 0.62); c.stroke();
+      }
+    }
+    c.restore(); return;
+  }
+  // Bodenwelle: Rand läuft nach außen, dahinter ein verblassender Schweif
+  const RX = FAEHIG_RADIUS * 22.63, RY = FAEHIG_RADIUS * 11.31, rx = RX * p, ry = RY * p;
+  if (rx < 0.5) { c.restore(); return; }
+  const f = ruf ? "255,110,40" : "110,235,140", f2 = ruf ? "255,200,110" : "200,255,210";
+  c.fillStyle = "rgba(" + f + "," + (al * (ruf ? 0.10 : 0.08)) + ")"; c.beginPath(); c.ellipse(0, 0.6, rx, ry, 0, 0, 7); c.fill();
+  c.strokeStyle = "rgba(" + f + "," + (al * (ruf ? 0.35 : 0.28)) + ")"; c.lineWidth = ruf ? 4.2 : 6; c.beginPath(); c.ellipse(0, 0.6, rx * 0.95, ry * 0.95, 0, 0, 7); c.stroke();   // Schweif (weicher bei Heilung)
+  c.strokeStyle = "rgba(" + f2 + "," + (al * (ruf ? 0.95 : 0.75)) + ")"; c.lineWidth = ruf ? 1.6 : 1.1; c.beginPath(); c.ellipse(0, 0.6, rx, ry, 0, 0, 7); c.stroke();            // Wellenrand
+  c.restore();
+}
+
 // ------------------------------------------------------------------ Lebensbalken
 export function zeichneLebensbalken(ctx, sx, sy, anteil, o = {}) {
   const q = Math.max(0, Math.min(1, anteil == null ? 1 : anteil));
@@ -877,6 +988,11 @@ export function zeichneLebensbalken(ctx, sx, sy, anteil, o = {}) {
   c.fillStyle = q > 0.6 ? "#6fc24a" : q > 0.3 ? "#e8c23c" : "#e04030";
   c.fillRect(x, y, w * q, hh);
   c.fillStyle = "rgba(255,255,255,0.28)"; c.fillRect(x, y, w * q, hh * 0.38);
+  if (o.faehigHeil > 0.01) {   // Jarl-Heilung: Balken leuchtet sanft grün
+    const p = 0.5 + 0.5 * Math.sin((o.t || 0) / 520);
+    c.strokeStyle = "rgba(140,255,165," + (o.faehigHeil * (0.45 + p * 0.4)) + ")"; c.lineWidth = 1.1;
+    c.strokeRect(x - 1.5, y - 1.5, w + 3, hh + 3);
+  }
   if (o.heilt) {   // heilt gerade: grünes Plus über dem Balken, pulsiert (~1 s)
     const p = 0.5 + 0.5 * Math.sin((o.t || 0) / 1000 * 2 * Math.PI), r = 2.3 + p * 0.9, k = r * 0.38;
     c.translate(sx, y - 4.2 - r * 0.4);

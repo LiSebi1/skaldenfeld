@@ -40,5 +40,6 @@ await import("./version.test.js");
 await import("./gebietsangriff.test.js");
 await import("./bot.test.js");
 await import("./zuschaubot.test.js");
+await import("./faehigkeit-grafik.test.js");
 
 bericht();
