@@ -70,7 +70,7 @@ export function missionAufsetzen({ T, D, E, K }, missionId, ladeKarte, clanruhm 
 }
 
 // Der Bot. (Der Rumpf ist aus dem früheren Skript übernommen und bewusst nicht eingerückt, damit Vergleiche leicht bleiben.)
-export function erzeugeBot({ karte, z, D, E, T, K, mission, stil = "normal", entscheidAlle = 2, dt = 0.25, debug = null }) {
+export function erzeugeBot({ karte, z, D, E, T, K, mission, stil = "normal", entscheidAlle = 2, dt = 0.25, debug = null, dreiSterne = true }) {   // dreiSterne: false schaltet den 3-Sterne-Plan ab (nur für Gegenproben/Tests)
 const STIL = STILE[stil];
 if (!STIL) throw new Error("Unbekannter Stil: " + stil);
 const dbgAb = debug?.ab ?? null, dbgPlatz = debug?.platz ?? null, dbgSchreibe = debug?.schreibe || (() => {});
@@ -244,13 +244,14 @@ function pfadZu(zielGid) {
 }
 // Zielgebiete laut offenen Missionszielen
 function zielGebiete() {
-  const out = new Set();
+  const out = new Set(), sp = sternPlan().sperre;
   mission.ziele.forEach((zl, i) => {
     if (z.mission.erfuellt[i]) return;
     if (zl.art === "besitzen" || zl.art === "siegel") out.add(zl.gebiet);
     if (zl.art === "besiegen") for (const g of karte.gebiete) if (z.besitz[g.id] !== "spieler" && (g.eroberung?.gegner || []).includes(zl.typ)) out.add(g.id);
     if (zl.art === "auftauen" || zl.art === "halten") for (const gid of z.ki?.frost?.land || []) if (z.besitz[gid] !== "spieler") out.add(gid);   // Frostland zurückholen (Heerfahrt 2)
   });
+  if (sp) for (const gid of sp.gebiete) out.delete(gid);   // 3-Sterne-Plan: das zurückgehaltene Ziel lockt nicht
   return out;
 }
 
@@ -631,12 +632,13 @@ function militaerWuensche(L, ws, add) {
 
 // ----- Besetzen
 function besetzKandidaten() {
-  const out = [], ziele = zielGebiete(), pfadKnoten = new Set();
+  const out = [], ziele = zielGebiete(), pfadKnoten = new Set(), sp = sternPlan().sperre;
   for (const gid of ziele) { const p = pfadZu(gid); if (p) p.forEach((x) => pfadKnoten.add(x)); }
   const k = bedarfKette();
   for (const g of karte.gebiete) {
     const e = g.eroberung;
     if (z.besitz[g.id] !== "neutral" || e?.art !== "besetzen") continue;
+    if (sp?.gebiete.has(g.id)) continue;   // 3-Sterne-Plan: das letzte Ziel wartet
     const w = W.kannBesetzen(karte, z, g.id, T);
     if (!(w.ok || w.fehlt)) continue;
     let wert = 1 + g.bauplaetze.length * 0.3;
@@ -644,8 +646,8 @@ function besetzKandidaten() {
     if (k.erze.some((id) => (g.ressourcen[id] || 0) > 0)) wert += k.zielMetall ? 6 : 4;   // Erz für ein Zielgebäude (Handelsposten: Bronze) zählt wie ein Ziel
     if (g.ressourcen.stein > 100 && frei("steinmetz")) wert += 3;
     if (g.thema === "weide" || g.thema === "kueste") wert += 2.5;
-    if (g.bonus?.ruhm) wert += 2;
-    if (STIL.nurZiele && wert < 6 && eig().reduce((n, gg) => n + z.bebaut[gg.id].filter((x) => !x).length, 0) >= 3) continue;   // auch „schnell“ braucht Bauplätze
+    if (g.bonus?.ruhm) wert += sp ? 8 : 2;   // Ruhm-Gebiet: bringt Ruhm je Minute – beim Ruhm-Sammeln besonders gefragt
+    if (!sp && STIL.nurZiele && wert < 6 && eig().reduce((n, gg) => n + z.bebaut[gg.id].filter((x) => !x).length, 0) >= 3) continue;   // auch „schnell“ braucht Bauplätze
     out.push({ g, w: { ...w, wert } });
   }
   out.sort((a, b) => b.w.wert - a.w.wert);
@@ -713,6 +715,7 @@ function ausfuehren(a) {
       if (r.ok) log("handel", `Handel: ${a.handelArt === "verkauf" ? "verkauft" : "gekauft"} ${a.ware} (Geschäft ${z.handel.geschaefte})`);
       return !!r.ok;
     }
+    case "ruhm": return true;   // reine Anzeige-Absicht des 3-Sterne-Plans
     case "arbeiter": W.setzeArbeiter(z, D, a.gid, a.nr, a.anzahl); return true;
     case "erze": W.setzeErze(z, D, a.gid, a.nr, a.id, a.anzahl); return true;
     case "schmelzwaren": z.bebaut[a.gid][a.nr].waren = { ...a.waren }; return true;
@@ -827,7 +830,7 @@ function bedrohung() {
   for (const [gid, e] of Object.entries(z.eroberung || {})) if (e.von !== "spieler" && z.besitz[gid] === "spieler") return { gid, art: e.von === "raben" ? "raben" : "frost" };
   return null;
 }
-const angriffsKandidaten = () => karte.gebiete.filter((g) => z.besitz[g.id] !== "spieler" && z.besitz[g.id] !== "gesperrt"
+const angriffsKandidaten = () => karte.gebiete.filter((g) => z.besitz[g.id] !== "spieler" && z.besitz[g.id] !== "gesperrt" && !sternPlan().sperre?.gebiete.has(g.id) && !ruhmQuelleSchonen(g)
   && (g.eroberung?.art === "waechter" || g.eroberung?.art === "angriff" || z.besitz[g.id] === "gegner") && grenztAnEigenes(karte, z, g.id));
 
 function* armeeFuehren(L) {
@@ -869,13 +872,14 @@ function* armeeFuehren(L) {
     let wert = 1;
     if (ziele.has(g.id)) wert += 10; else if (pfadK.has(g.id)) wert += 6;
     if (k.erze.some((id) => (g.ressourcen[id] || 0) > 0)) wert += k.zielMetall ? 6 : 4;   // Erz für ein Zielgebäude (Handelsposten: Bronze) zählt wie ein Ziel
-    if (g.ressourcen.stein > 100 && frei("steinmetz")) wert += gebaeudeListe("steinmetz").some(({ gid }) => (z.vorrat[gid]?.stein || 0) > 60) ? 2 : 4;   // ohne Steinquelle ist Stein dringend
+    if (g.ressourcen.stein > 100 && frei("steinmetz")) wert += gebaeudeListe("steinmetz").some(({ gid }) => (z.vorrat[gid]?.stein || 0) > 60) ? 2 : 5;   // ohne Steinquelle ist Stein dringend (5: reicht auch im Stil „schnell“ über die Ziele-Schwelle – sonst kein Stein, kein Schmelzofen: M4 schnell hing 90 min)
     if (z.besitz[g.id] === "gegner") wert += 1;   // Raben schwächen
+    if (sternPlan().sperre) wert += 6;   // Ruhm für ★★★ sammeln: jedes erobernde Gebiet zählt (+Ruhm für Eroberung und besiegte Wächter)
     if (mission.ziele.some((zl) => zl.art === "siegel") && (z.mission.ruhm < (mission.ziele.find((zl) => zl.art === "siegel").ruhm || 0))) wert += 3;   // Ruhm sammeln
     if (g.thema === "frost" && (z.ki?.bebaut?.[g.id] || []).some((b) => b?.typ === "eishoehle")) wert += 3;   // Eishöhle zerstören beendet die Überfälle
     const feinde = feindeIn(g.id), r = verhaeltnis(meine, feinde);
     return { g, wert, r, feinde: feinde.length, noetig: STIL.verhaeltnis + (z.besitz[g.id] === "gegner" ? 0.4 : 0) };
-  }).filter((c) => !(STIL.nurZiele && c.wert < 6));
+  }).filter((c) => !(STIL.nurZiele && c.wert < 6 && !sternPlan().sperre));
   bewertet.sort((a, b) => b.wert - a.wert || b.r - a.r);
   if (!bewertet.length) return;
   const frac = heilBruchteil(meine);
@@ -914,7 +918,105 @@ function* jarlFaehigkeiten() {
   }
 }
 
-// ================================================================ Bot-Entscheidung
+
+// ================================================================ 3-Sterne-Plan
+// Wunsch Sebastian (18.12.2026): „Der Bot schaut immer, dass er 3 Sterne bekommt.“
+// Die Mission endet von selbst, sobald ALLE Ziele erfüllt sind (MI.missionTakt) – der Ruhm zählt nur bis dahin. Darum hält der Bot das
+// LETZTE offene, steuerbare Ziel zurück (sperrt die Handlungen, die es erfüllen würden), sammelt in der Zwischenzeit Ruhm
+// (weitere Gebiete erobern, Wächter besiegen, Ruhm-Gebiete besetzen, Überfälle abwehren) und gibt das Ziel frei, sobald die
+// 3-Sterne-Schwelle (mission.sterne_ruhm[1]) erreicht ist – oder wenn es nicht mehr klappt (Zeitgrenze, Stillstand).
+// Ziele, die sich nicht zurückhalten lassen (Bürger, Lagerbestand, Auftauen/Halten), zählen nicht: sie erfüllen sich von selbst.
+const STERNE_GRENZE_S = 4500;       // nach 75 min Spielzeit wird das Ziel freigegeben, auch ohne 3 Sterne (Obergrenze der Mission ~90 min)
+const STERNE_QUELLE_BIS_S = 2700;   // bis 45 min lässt der Ruhm-Sammler die „Ruhm-Quellen“ (letzter Rabenclan-Stützpunkt, einzige Eishöhle) stehen
+// Wer den letzten Rabenclan-Stützpunkt nimmt oder die einzige Eishöhle zerstört, beendet die Überfälle – und damit den Ruhm aus
+// abgewehrten Angriffen und besiegten Gegnern. Solange der Ruhm für ★★★ fehlt, schont der Bot diese Gebiete zunächst.
+function ruhmQuelleSchonen(g) {
+  if (!sternPlan().sperre || jetzt >= STERNE_QUELLE_BIS_S) return false;
+  const hoehle = (x) => (z.ki?.bebaut?.[x.id] || []).some((b) => b?.typ === "eishoehle");
+  if (z.besitz[g.id] === "gegner" && z.ki?.raben?.aktiv && karte.gebiete.filter((x) => z.besitz[x.id] === "gegner").length <= 1) return true;
+  if (hoehle(g) && karte.gebiete.filter((x) => z.besitz[x.id] !== "spieler" && hoehle(x)).length <= 1) return true;
+  return false;
+}
+const STERNE_STILLSTAND_S = 1200;   // 20 min ohne neuen Ruhm und ohne neues Ziel: aufgeben
+bot.sterne = { aufgegeben: null, start: null, fortschritt: 0, ruhmMax: 0, zieleMax: 0, meldung: -1e9, angekuendigt: false };
+let sternCache = { t: -1, v: null };
+// Was würde ein Ziel erfüllen? { gebiete: [gid], art: "siegel"|"handel"|"anheuern"|"schmieden"|"bau", … } oder null (nicht zurückhaltbar)
+function sperrVon(zl) {
+  switch (zl.art) {
+    case "besitzen": return { gebiete: [zl.gebiet] };
+    case "siegel": return { gebiete: [zl.gebiet], siegel: true };
+    case "besiegen": return { gebiete: karte.gebiete.filter((g) => z.besitz[g.id] !== "spieler" && ((g.eroberung?.gegner || []).includes(zl.typ) || (/^gegner/.test(zl.typ) && z.besitz[g.id] === "gegner"))).map((g) => g.id) };
+    case "ausruestung": return { gebiete: [], schmieden: { typ: zl.typ || "krieger", stufe: zl.stufe } };
+    case "gebaeude": return { gebiete: [], bau: { typ: zl.typ, stufe: zl.stufe || 1 } };
+    case "handel": return { gebiete: [], handel: true };
+    case "soeldner": return { gebiete: [], anheuern: true };
+    default: return null;
+  }
+}
+function sternPlan() {
+  if (sternCache.t === jetzt && sternCache.n === z.mission.erfuellt.filter(Boolean).length) return sternCache.v;
+  const st = bot.sterne, s3 = mission.sterne_ruhm?.[1], ruhm = z.mission.ruhm || 0;
+  const v = { schwelle: s3 || 0, fehlt: s3 ? Math.max(0, Math.ceil(s3 - ruhm - 1e-9)) : 0, sperre: null };
+  sternCache = { t: jetzt, n: z.mission.erfuellt.filter(Boolean).length, v };
+  if (!dreiSterne || !s3 || v.fehlt === 0 || st.aufgegeben || z.mission.ende) return v;
+  // offene, zurückhaltbare Ziele; Ziele, die dasselbe Gebiet betreffen (z. B. Jarl besiegen + Rabenfels erobern), gelten als EIN Ziel
+  const offen = mission.ziele.map((zl, i) => ({ zl, i })).filter(({ zl, i }) => !z.mission.erfuellt[i]).map(({ zl, i }) => ({ zl, i, s: sperrVon(zl) })).filter((x) => x.s);
+  if (!offen.length) return v;
+  const gruppe = new Array(offen.length).fill(0).map((_, k) => k);
+  const wurzel = (k) => (gruppe[k] === k ? k : (gruppe[k] = wurzel(gruppe[k])));
+  for (let a = 0; a < offen.length; a++) for (let b = a + 1; b < offen.length; b++) if (offen[a].s.gebiete.some((g) => offen[b].s.gebiete.includes(g))) gruppe[wurzel(b)] = wurzel(a);
+  if (new Set(offen.map((_, k) => wurzel(k))).size !== 1) return v;   // noch mehrere unabhängige Ziele offen: erst sie erledigen
+  // Zeitgrenze / Stillstand
+  if (st.start == null) { st.start = jetzt; st.fortschritt = jetzt; st.ruhmMax = ruhm; st.zieleMax = z.mission.erfuellt.filter(Boolean).length; }
+  const zn = z.mission.erfuellt.filter(Boolean).length;
+  if (ruhm > st.ruhmMax + 1e-9 || zn > st.zieleMax) { st.fortschritt = jetzt; st.ruhmMax = Math.max(st.ruhmMax, ruhm); st.zieleMax = Math.max(st.zieleMax, zn); }
+  if (jetzt >= STERNE_GRENZE_S) st.aufgegeben = `Zeitgrenze (${zeitText(STERNE_GRENZE_S)}) erreicht, Ruhm ${Math.floor(ruhm)}/${s3} für ★★★`;
+  else if (jetzt - st.fortschritt >= STERNE_STILLSTAND_S) st.aufgegeben = `kein Ruhm-Zuwachs seit ${Math.round(STERNE_STILLSTAND_S / 60)} min (Ruhm ${Math.floor(ruhm)}/${s3} für ★★★)`;
+  if (st.aufgegeben) { log("ruhm", "★★★ aufgegeben: " + st.aufgegeben + " – das letzte Ziel wird freigegeben", true); return v; }
+  v.sperre = { gebiete: new Set(offen.flatMap((x) => x.s.gebiete)), ziele: offen.map((x) => x.zl), siegel: offen.some((x) => x.s.siegel), handel: offen.some((x) => x.s.handel), anheuern: offen.some((x) => x.s.anheuern),
+    schmieden: offen.map((x) => x.s.schmieden).filter(Boolean), bau: offen.map((x) => x.s.bau).filter(Boolean) };
+  return v;
+}
+const sternText = (v) => `Ruhm sammeln für ★★★ (noch ${v.fehlt})`;
+// Würde diese Absicht das zurückgehaltene Ziel erfüllen?
+function gesperrtDurchSterne(a, sp) {
+  switch (a.art) {
+    case "armee": return a.ziel?.gid && sp.gebiete.has(a.ziel.gid) && z.besitz[a.ziel.gid] !== "spieler";
+    case "besetzen": return sp.gebiete.has(a.gid);
+    case "siegel": return sp.siegel || sp.gebiete.has(a.gid);
+    case "handel": return sp.handel;
+    case "anheuern": return sp.anheuern;
+    case "schmieden": return sp.schmieden.some((s) => s.typ === a.typ && a.stufe >= s.stufe);
+    case "bauen": return sp.bau.some((s) => s.typ === a.typ && s.stufe <= 1);
+    case "ausbauen": return sp.bau.some((s) => s.typ === a.typ && (z.bebaut[a.gid]?.[a.nr]?.stufe || 0) + 1 >= s.stufe);
+    default: return false;
+  }
+}
+function* entscheidung() {
+  const v = sternPlan(), sp = v.sperre;
+  if (!sp) { yield* entscheidungRoh(); return; }
+  const st = bot.sterne;
+  if (!st.angekuendigt) { st.angekuendigt = true; log("ruhm", `★★★-Plan: letztes Ziel „${sp.ziele.map((zl) => zl.text).join(" / ")}“ wird zurückgehalten, bis ${v.schwelle} Ruhm erreicht sind (jetzt ${Math.floor(z.mission.ruhm)})`, true); }
+  // läuft schon ein Angriff auf das zurückgehaltene Gebiet? Dann Rückzug (sonst endet die Mission mit zu wenig Ruhm)
+  if (bot.angriff && sp.gebiete.has(bot.angriff.gid) && z.besitz[bot.angriff.gid] !== "spieler" && lhGid) {
+    log("armee", `Angriff auf ${gname(bot.angriff.gid)} zurückgestellt: erst Ruhm sammeln (★★★)`, true);
+    bot.angriff = null; bot.kuehlt = jetzt + 30; bot.wartetAuf = null;
+    yield* befehlGebiet(lhGid, sternText(v));
+  }
+  // Anzeige für den Zuschau-Bot: alle 30 s eine Absicht „Ruhm sammeln …“ (tut nichts, zeigt nur die Absicht)
+  if (jetzt - st.meldung >= 30) { st.meldung = jetzt; yield { art: "ruhm", text: sternText(v), grund: `Ziel „${sp.ziele[0].text}“ wartet bis ${v.schwelle} Ruhm`, leise: true }; }
+  const it = entscheidungRoh();
+  let r = it.next();
+  while (!r.done) {
+    let a = r.value;
+    if (gesperrtDurchSterne(a, sp)) { r = it.next(false); continue; }   // würde das letzte Ziel erfüllen → nicht jetzt
+    if (a.art === "armee" || a.art === "besetzen") a = { ...a, grund: sternText(v) + " – " + a.grund, text: a.text };
+    const ok = yield a;
+    r = it.next(ok);
+  }
+}
+
+// ================================================================ Bot-Entscheidung (Rumpf: entscheidungRoh)
 function stauAllgemein(L) {
   if (z.hunger) stauMelde("hunger", "Hunger: Nahrung 0 (Produktion halbiert, kein Wachstum)");
   for (const id of ["holz", "stein"]) if (W.lagerVoll(z, D, id) && L.kap) stauMelde("lagerVoll:" + id, `Lager für ${T.ressourcen[id].name} voll (${Math.floor(z.lager[id])}/${L.kap})`);
@@ -938,7 +1040,7 @@ function* siegelOeffnen() {
     if (MI.kannSiegelOeffnen(karte, z, zl).ok) yield { art: "siegel", gid: zl.gebiet, zielNr: i, grund: "Siegel-Ziel: alle Bedingungen erfüllt", text: `Siegel in ${gname(zl.gebiet)} öffnen` };
   }
 }
-function* entscheidung() {
+function* entscheidungRoh() {
   const L = lage();
   yield* armeeFuehren(L);
   yield* jarlFaehigkeiten();
@@ -969,8 +1071,8 @@ function* handelsZug() {
   // Stein nur zukaufen, solange das Lager nicht voll ist; wartet ein Söldner-Ziel, bleiben 30 Silber für einen Söldner übrig
   // (sonst kam der Bot in M9 nie auf 30 Silber). Reichlich Stein lieber verkaufen.
   const soeldnerOffen = mission.ziele.some((zl, i) => zl.art === "soeldner" && !z.mission.erfuellt[i]);
-  const versuche = [["holz", "verkauf", (z.lager.holz || 0) >= 90], ["nahrung", "verkauf", (z.lager.nahrung || 0) > 80],
-    ["stein", "verkauf", (z.lager.stein || 0) > 150], ["stein", "kauf", (z.lager.silber || 0) >= (soeldnerOffen ? 50 : 20) && (z.lager.stein || 0) < 100]];
+  const versuche = [["holz", "verkauf", (z.lager.holz || 0) >= 90], ["nahrung", "verkauf", (z.lager.nahrung || 0) > (soeldnerOffen ? 55 : 80)],   // wartet nur noch das Söldner-Silber, wird früher verkauft (M9 schnell: 45 min ohne Silber)
+    ["stein", "verkauf", (z.lager.stein || 0) > (soeldnerOffen ? 100 : 150)], ["stein", "kauf", (z.lager.silber || 0) >= (soeldnerOffen ? 50 : 20) && (z.lager.stein || 0) < 100]];
   for (const [ware, art, sinnvoll] of versuche) {
     if (!sinnvoll) continue;
     if (yield { art: "handel", gid: posten.gid, nr: posten.nr, ware, handelArt: art, grund: "Handels-Ziel", text: `${ware} ${art === "verkauf" ? "verkaufen" : "kaufen"}` }) return;
@@ -1063,7 +1165,7 @@ function setzeJetzt(t) { jetzt = t; if (naechsteEntscheidung < t - entscheidAlle
 return {
   stil, STIL, karte, z, D, E, T, K, mission, dt: DT, entscheidAlle,
   get jetzt() { return jetzt; },
-  zeitleiste, verlauf, frostRaids, botProbleme, zaehler, zielZeit, stauListe, zustand: bot,
+  zeitleiste, verlauf, frostRaids, botProbleme, zaehler, zielZeit, stauListe, zustand: bot, sternPlan, sterneInfo: bot.sterne,
   entscheidung, entscheide, absichten, ausfuehren, start, weltSchritt, entscheidungFaellig, entscheidungFertig, minutenpruefung, spieleBis, abschluss,
   setzeJetzt,
 };

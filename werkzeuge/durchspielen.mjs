@@ -82,7 +82,7 @@ const ergebnisArt = ende ? (ende.art === "sieg" ? "Sieg" : "Niederlage") : "Zeit
 const sternAnz = MI.sterne(mission, z.mission.ruhm);
 const bericht = {
   mission: mission.id, titel: mission.titel, stil: opt.stil, version: paket.version, einstellungen: { max_s: opt.max, dt: DT, entscheid_s: opt.entscheid, clanruhm: kamp.clanRuhm, stil: STIL, jarlFaehigkeiten: z.mission.faehigkeiten },
-  ergebnis: { art: ergebnisArt, grund: ende?.grund || (ende ? "" : `nach ${zeitText(opt.max)} nicht beendet`), spielzeit_s: Math.round(jetzt), spielzeit: zeitText(jetzt), ruhm: Math.floor(z.mission.ruhm), sterne: ende?.art === "sieg" ? ende.sterne : (ende ? 0 : sternAnz), sterne_hinweis: ende?.art === "sieg" ? "" : "bei Sieg gäbe es jetzt " + sternAnz,
+  ergebnis: { art: ergebnisArt, grund: ende?.grund || (ende ? "" : `nach ${zeitText(opt.max)} nicht beendet`), spielzeit_s: Math.round(jetzt), spielzeit: zeitText(jetzt), ruhm: Math.floor(z.mission.ruhm), sterne: ende?.art === "sieg" ? ende.sterne : (ende ? 0 : sternAnz), sterne_hinweis: ende?.art === "sieg" ? "" : "bei Sieg gäbe es jetzt " + sternAnz, sterne_plan: bot.sterneInfo.aufgegeben ? "★★★ aufgegeben: " + bot.sterneInfo.aufgegeben : (ende?.art === "sieg" && ende.sterne < 3 ? "★★★ nicht erreicht (Plan war nie aktiv)" : ""),
     ziele: mission.ziele.map((zl, i) => ({ text: zl.text, erfuellt: !!z.mission.erfuellt[i], zeit_s: zielZeit[i], zeit: zielZeit[i] != null ? zeitText(zielZeit[i]) : null })) },
   laufzeit_ms: laufzeitMs,
   zeitleiste, verlauf, frostUeberfaelle: frostRaids,
@@ -94,7 +94,7 @@ const bericht = {
 if (opt.json) writeFileSync(resolve(process.cwd(), opt.json), JSON.stringify(bericht, null, 1), "utf8");
 
 const wichtige = zeitleiste.filter((e) => e.wichtig);
-const kurz = `${mission.id} [${opt.stil}]: ${ergebnisArt}${ende?.art === "sieg" ? ` (${ende.sterne} Sterne)` : ""} nach ${zeitText(jetzt)}, Ruhm ${Math.floor(z.mission.ruhm)}, Ziele ${z.mission.erfuellt.filter(Boolean).length}/${mission.ziele.length}, Laufzeit ${(laufzeitMs / 1000).toFixed(1)} s`;
+const kurz = `${mission.id} [${opt.stil}]: ${ergebnisArt}${ende?.art === "sieg" ? ` (${ende.sterne} Sterne)` : ""} nach ${zeitText(jetzt)}, Ruhm ${Math.floor(z.mission.ruhm)}, Ziele ${z.mission.erfuellt.filter(Boolean).length}/${mission.ziele.length}${bericht.ergebnis.sterne_plan ? " [" + bericht.ergebnis.sterne_plan + "]" : ""}, Laufzeit ${(laufzeitMs / 1000).toFixed(1)} s`;
 if (opt.leise) { console.log(kurz); process.exit(0); }
 console.log("=".repeat(78));
 console.log(`Skaldenfeld-Durchspiel-Bot v${paket.version} – ${mission.nr}. ${mission.titel} (${mission.id}), Stil: ${opt.stil}`);

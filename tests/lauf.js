@@ -44,6 +44,7 @@ await import("./zuschaubot.test.js");
 await import("./lauf-mitschauen.test.js");
 await import("./mitschauen.test.js");
 await import("./weg-eigenes-land.test.js");
+await import("./bot-sterne.test.js");
 await import("./faehigkeit-grafik.test.js");
 
 bericht();

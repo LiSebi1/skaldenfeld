@@ -4,6 +4,31 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.123 — 18.12.2026
+Der Bot spielt auf 3 Sterne (Zuschau-Bot und Balance-Werkzeug).
+
+### Hinzugefügt
+- **3-Sterne-Plan im Bot** (Wunsch Sebastian: „Der Bot schaut immer, dass er 3 Sterne bekommt“):
+  - Eine Mission endet, sobald alle Ziele erfüllt sind. Deshalb hält der Bot das letzte zurückhaltbare Ziel zurück, bis die Ruhm-Schwelle für ★★★ erreicht ist.
+  - Bis dahin sammelt er gezielt Ruhm: Wächter- und Angriffsgebiete erobern, Ruhm-Gebiete besetzen, Überfälle abwehren. Den letzten Rabenclan-Stützpunkt bzw. die letzte Eishöhle schont er dabei bis 45 min.
+  - Die Bot-Leiste zeigt z. B. „Ruhm sammeln für ★★★ (noch 24) – Ziel „…“ wartet bis 60 Ruhm“.
+  - Obergrenze: Nach 75 min oder 20 min ohne Ruhm-Zuwachs gibt er das Ziel frei und vermerkt es.
+- `werkzeuge/durchspielen.mjs`: `sterne_plan` im JSON-Bericht.
+
+### Bugs
+- Bot im Stil „schnell“: eroberte das einzige Stein-Gebiet nie (M2/M4 hingen im 90-min-Limit). Außerdem fehlte ihm in M9 lange Silber für Söldner; er verkauft dafür jetzt früher Nahrung und Stein.
+
+### Getestet
+- Bot (10 Missionen × 3 Stile): alle 30 Läufe Sieg mit **3 Sternen** (vorher 20 von 30 und 3 Zeitlimits). Längste Läufe 69 min (M6 normal, M9 schnell), sonst unter 55 min. Stichprobe selbst nachgerechnet: M1 normal, M6 normal, M8 vorsichtig, M10 schnell – alle 3★.
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Neu 5 Tests in `bot-sterne.test.js`: Ruhm-Absicht, kein vorzeitiges Ende, Siegel nicht zu früh, Zeitgrenze.
+  - Gegenprobe: Plan abgeschaltet → 3 von 5 rot.
+- Zuschau-Bot im Browser (M1, Anfang): Leiste zeigt die Ruhm-Absicht, keine Seitenfehler.
+- **Nicht geprüft:** Zuschau-Bot bis Missionsende im Browser; Handy-Größe.
+
+### Danke
+- Sebastian (Bot auf 3 Sterne)
+
 ## 0.7.122 — 18.12.2026
 Selbst-Registrierung als Alpha-Tester; auf skaldenfeld.com wird nur noch mit Konto gespielt.
 
