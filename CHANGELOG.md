@@ -4,6 +4,26 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.127 — 18.12.2026
+Sebastians E-Mail-Adresse von der ganzen Website entfernt; Kontakt über Discord oder Postanschrift.
+
+### Hinzugefügt
+- Keine neuen Funktionen.
+
+### Bugs
+- Auf Wunsch von Sebastian steht seine E-Mail-Adresse nirgends mehr:
+  - Impressum: Kontakt über die Discord-Community oder schriftlich.
+  - AGB § 1 ohne E-Mail; § 6 „per Nachricht an den Anbieter (Kontakt siehe Impressum)“.
+  - Spiel: „Passwort vergessen? Schreib uns in der Discord-Community“.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+- Suche über `web/` und `src/`: keine Fundstelle der Adresse mehr; live per Abruf geprüft (Impressum, AGB, Datenschutz).
+- **Rechtlicher Hinweis:** Das österreichische E-Commerce-Gesetz (§ 5 ECG) verlangt im Impressum eine E-Mail-Adresse. Bald eine eigene Adresse (z. B. für skaldenfeld.com) eintragen.
+
+### Danke
+- Sebastian
+
 ## 0.7.126 — 18.12.2026
 Datenschutzerklärung ohne E-Mail-Adresse (vorerst).
 

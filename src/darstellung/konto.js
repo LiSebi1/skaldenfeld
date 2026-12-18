@@ -230,7 +230,7 @@ export function zeigeAnmeldung({ onFertig, pflicht = false, start } = {}) {
         <label>Passwort<input name="passwort" type="password" autocomplete="current-password" required></label>
         <div class="k-fehler" role="alert" hidden></div>
         <div class="k-knoepfe"><button class="k-knopf" type="submit">Anmelden</button>${pflicht ? "" : '<button class="k-knopf sek" type="button" data-zu>Abbrechen</button>'}</div>
-        <p class="k-klein">Passwort vergessen? Schreib uns an die E-Mail-Adresse im <a href="/web/impressum.html" target="_blank" rel="noopener">Impressum</a> – wir setzen es zurück.</p>
+        <p class="k-klein">Passwort vergessen? Schreib uns in der <a href="https://discord.gg/DJ2pAPMkG8" target="_blank" rel="noopener">Discord-Community</a> – wir setzen es zurück.</p>
       </form>
       <form class="k-form" data-f="alpha" autocomplete="on" novalidate hidden>
         <p class="k-klein">Kostenlos als Alpha-Tester registrieren – danach kannst du sofort losspielen. Keine Bestätigungs-Mail nötig.</p>
