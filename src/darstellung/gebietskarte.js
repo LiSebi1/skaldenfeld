@@ -15,7 +15,7 @@ import { kannBesetzen, nutzbareRohstoffe, ausruestungsStufe } from "../logik/wir
 import { dynamischeBaumSchluessel } from "../logik/bewohner.js";
 import { zeichneEinheit, zeichneLebensbalken, einheitHoehe, zeichneAuswahlring, zeichneBefehlsmarker, zeichneTreffer, zeichneSchaden, zeichneFahne, zeichneWarnpfeil, zeichnePluendern, zeichneAusruestungsZeichen, zeichneFrostschlag, zeichneEispanzerBlitz, zeichneEisausbruch } from "./einheitengrafik.js";
 import { istTurm } from "../logik/armee.js";
-import { zeichneErzBrocken } from "./erzgrafik.js";
+import { zeichneErzBrocken, schneeSchatten, schneeStein, schneeKappe, schneeFuss, KALT_STEIN } from "./erzgrafik.js";
 import { zeichneFelsKachel, FELS_RGB } from "./felsgrafik.js";
 import { gebaeudeUnter } from "./treffer.js";
 import { hafenAnlage, schiffZustand, arbeiterZustand } from "../logik/hafen.js";
@@ -643,20 +643,27 @@ export class GebietskarteAnsicht {
         break;
       }
       case "felsen": {
-        schatten(9);
         const kalt = bn === "schnee";
+        if (kalt) {   // eingeschneit: bläulicher Fels, Schneekappe, Schneewehe am Fuß (statt hartem Schattenoval)
+          schneeSchatten(g, 9);
+          schneeStein(g, -2, 8, 10 + r * 4, KALT_STEIN.fels); schneeKappe(g, -2, 8, 10 + r * 4, r, r2);
+          schneeFuss(g, -2, 8, r2);
+          if (r2 > 0.4) { g.translate(0, 2); schneeStein(g, 7, 4.5, 6, KALT_STEIN.nebenfels); schneeKappe(g, 7, 4.5, 6, r2, r, 0.8); schneeFuss(g, 7, 4.5, r); }
+          break;
+        }
+        schatten(9);
         const st = (ox, oy, w, hh, f, hl) => {
           g.fillStyle = f; g.beginPath(); g.moveTo(ox - w, oy); g.lineTo(ox - w * 0.7, oy - hh * 0.7); g.lineTo(ox - w * 0.1, oy - hh); g.lineTo(ox + w * 0.7, oy - hh * 0.8); g.lineTo(ox + w, oy); g.closePath(); g.fill();
           g.fillStyle = hl; g.beginPath(); g.moveTo(ox - w * 0.7, oy - hh * 0.7); g.lineTo(ox - w * 0.1, oy - hh); g.lineTo(ox + w * 0.7, oy - hh * 0.8); g.lineTo(ox + w * 0.1, oy - hh * 0.4); g.closePath(); g.fill();
         };
-        st(-2, 0, 8, 10 + r * 4, kalt ? "#8d9aa6" : istRaben(pr) ? "#5f524c" : "#77716a", kalt ? "rgba(255,255,255,0.6)" : "rgba(255,255,255,0.22)");
-        if (pr === "rabenfrost" && r > 0.4) { g.fillStyle = "rgba(244,249,253,0.92)"; g.beginPath(); g.moveTo(-2 - 6.2, -7.2 - r * 2.8); g.lineTo(-2 - 0.8, -(10 + r * 4)); g.lineTo(-2 + 5.8, -(8 + r * 3.2)); g.lineTo(-2 + 1.2, -(5.2 + r * 2)); g.closePath(); g.fill(); }   // Schneekappe
-        if (r2 > 0.4) st(7, 2, 4.5, 6, kalt ? "#7f8c98" : istRaben(pr) ? "#54483f" : "#69645d", kalt ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.18)");
+        st(-2, 0, 8, 10 + r * 4, istRaben(pr) ? "#5f524c" : "#77716a", "rgba(255,255,255,0.22)");
+        if (pr === "rabenfrost" && r > 0.4) schneeKappe(g, -2, 8, 10 + r * 4, r, r2, 0.85);   // Schneekappe
+        if (r2 > 0.4) st(7, 2, 4.5, 6, istRaben(pr) ? "#54483f" : "#69645d", "rgba(255,255,255,0.18)");
         break;
       }
       case "erz": {   // Zeichnung in erzgrafik.js
-        schatten(8);
-        zeichneErzBrocken(g, { erz: d.erz, v: r, v2: r2, kalt: bn === "schnee", raben: istRaben(pr) });
+        if (bn !== "schnee") schatten(8);
+        zeichneErzBrocken(g, { erz: d.erz, v: r, v2: r2, kalt: bn === "schnee", raben: istRaben(pr), kappe: pr === "rabenfrost" && r > 0.4 });
         break;
       }
       case "schilf": {

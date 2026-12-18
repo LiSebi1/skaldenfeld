@@ -562,43 +562,56 @@ function eisPanzer(c, t) {
 function frostkriecher(c, pose, t) {
   c.lineCap = "round"; c.lineJoin = "round";
   const tot = pose === "tot", gehen = pose === "gehen", ang = pose === "angriff";
-  const w = t / 110;
-  let bob = gehen ? -Math.abs(Math.sin(w)) * 0.6 : Math.sin(t / 700) * 0.2, lunge = 0, biss = 0;
-  if (ang) { const ph = (t % 700) / 700; lunge = (ph < 0.5 ? ph : 1 - ph) * 5; biss = ph > 0.35 && ph < 0.65 ? 1 : 0; }
-  if (tot) { c.globalAlpha = 0.72; bob = 0; }
-  c.translate(lunge, 0);
-  const BEIN_H = "#4f88a8", BEIN_V = "#9bd6ee";
-  const bein = (side) => {
-    for (let i = 0; i < 4; i++) {
-      const ph = w + i * 1.6 + side * 3.14, sw = gehen ? Math.sin(ph) * 1.5 : 0, lift = gehen ? Math.max(0, Math.cos(ph)) * 1.3 : 0;
-      const bx = -1.6 + i * 1.5, dir = (i - 1.5);
-      let kx = bx + dir * 1.0 + (i === 3 ? 1.6 : 0), ky = -7.0 + (side ? 0.4 : -0.3), fx = bx + dir * 2.5 + sw + (i === 3 ? 1.4 : 0), fy = -lift;
-      if (tot) { kx = bx + dir * 1.4; ky = -6.4 - side * 0.8; fx = bx + dir * 0.6; fy = -3.4 - side; }
-      else if (ang && i === 3) { kx = bx + 2.6; ky = -8.4; fx = bx + 4.6 + biss; fy = -6.4 - biss * 0.8; }
-      strich(c, () => { c.moveTo(bx, -4.2 + bob); c.lineTo(kx, ky + bob); c.lineTo(fx, fy); }, side ? BEIN_V : BEIN_H, 0.75);
-    }
-  };
-  if (tot) { // auf dem Rücken: Beine angezogen, Bauch oben
-    bein(0);
-    oval(c, 0, -3.0, 4.6, 1.9, "#6aa8c8", 0, 0.7);
-    oval(c, 2.6, -3.2, 1.9, 1.3, "#8fcbe6", 0, 0.6);
-    bein(1);
-    c.strokeStyle = fc("#2a4a5e"); c.lineWidth = 0.5; c.beginPath(); c.moveTo(3.4, -3.6); c.lineTo(4.4, -2.6); c.moveTo(4.4, -3.6); c.lineTo(3.4, -2.6); c.stroke();
+  const n = 7, seg = [];
+  const w = t / (gehen ? 130 : 420);
+  let hoch = 1, schlag = 0, lunge = 0;
+  if (ang) {
+    const ph = (t % 900) / 900;
+    hoch = ph < 0.4 ? 1 + ph / 0.4 * 0.7 : ph < 0.55 ? 1.7 - (ph - 0.4) / 0.15 * 1.9 : -0.2 + (ph - 0.55) / 0.45 * 1.2;
+    schlag = ph > 0.4 && ph < 0.6 ? 1 : 0;
+    lunge = ph > 0.4 && ph < 0.6 ? 1.4 : 0;
+  }
+  if (tot) c.globalAlpha = 0.72;
+  c.translate(lunge - 1.2, 0);
+  for (let i = 0; i < n; i++) {
+    const r = 2.0 - i * 0.14;
+    if (tot) { seg.push({ x: 3.0 - i * 1.5, y: -r * 0.8 + (i % 2) * 0.15, r }); continue; }
+    const wellen = Math.sin(w - i * 0.95) * (gehen ? 0.9 : 0.3);
+    const bogen = Math.max(0, 1 - i / 4.0);
+    const x = 2.4 - i * 1.4 + (ang ? hoch * 0.5 * bogen : 0) + (gehen ? Math.cos(w - i * 0.95) * 0.35 : 0);
+    const y = -r + 0.1 - wellen * 0.55 - bogen * bogen * 3.8 * Math.max(0.15, hoch);
+    seg.push({ x, y, r });
+  }
+  for (let i = n - 1; i >= 0; i--) {   // Schwanzspitze zuerst
+    const s = seg[i];
+    if (i === n - 1) poly(c, [[s.x - s.r * 0.8, s.y - 0.5], [s.x - s.r - 2.0, s.y + 0.2 - (tot ? 0 : Math.sin(w - n) * 0.7)], [s.x - s.r * 0.8, s.y + 0.7]], "#8dcbe8", 0.5);
+    if (i > 0) poly(c, [[s.x - s.r * 0.5, s.y - s.r * 0.8], [s.x - 0.1, s.y - s.r * 1.75 - (i % 3) * 0.25], [s.x + s.r * 0.5, s.y - s.r * 0.8]], "#eefaff", 0.4);
+    oval(c, s.x, s.y, s.r * 1.1, s.r, i % 2 ? "#8dcbe8" : "#b4e0f4", 0, 0.6);
+    oval(c, s.x - 0.1, s.y + s.r * 0.4, s.r * 0.75, s.r * 0.35, "#e4f6ff", 0, 0);
+  }
+  const h = seg[0], kj = schlag * 1.1;
+  if (tot) {
+    oval(c, h.x + 0.4, h.y, 2.4, 1.9, "#a6dcf2", 0, 0.6);
+    c.strokeStyle = fc("#2a4a5e"); c.lineWidth = 0.5; c.beginPath();
+    c.moveTo(h.x + 0.6, h.y - 0.8); c.lineTo(h.x + 1.6, h.y + 0.2); c.moveTo(h.x + 1.6, h.y - 0.8); c.lineTo(h.x + 0.6, h.y + 0.2); c.stroke();
     return;
   }
-  bein(0);
-  const by = -4.6 + bob;
-  // Hinterleib mit Eiszacken
-  poly(c, [[-3.8, by - 1.2], [-3.0, by - 4.4], [-2.2, by - 1.9], [-1.0, by - 5.0], [-0.1, by - 2.0], [0.8, by - 4.0], [1.2, by - 1.2]], "#e4f6ff", 0.5);
-  oval(c, -2.2, by, 3.4, 2.5, "#b4e0f4", 0, 0.7);
-  c.fillStyle = fc("#5e9cc0"); c.beginPath(); c.moveTo(-4.4, by + 0.2); c.lineTo(-1.8, by - 0.6); c.lineTo(-3.2, by + 1.6); c.fill(); // Zeichnung
-  // Vorderkörper + Kopf
-  oval(c, 1.9, by + 0.1, 2.3, 1.9, "#8dcbe8", 0, 0.7);
-  // Kieferklauen
-  strich(c, () => { c.moveTo(3.8, by + 0.9); c.lineTo(5.0 + biss * 0.4, by + 2.0 + biss * 0.6); c.moveTo(3.2, by + 1.3); c.lineTo(4.0, by + 2.8 + biss * 0.6); }, "#f2fbff", 0.7);
-  // Augen (rot glühend)
-  punkt(c, 3.3, by - 0.6, 0.55, "#ff5a48"); punkt(c, 2.2, by - 1.2, 0.5, "#ff5a48"); punkt(c, 3.8, by + 0.1, 0.35, "#ffb0a0");
-  bein(1);
+  poly(c, [[h.x - 1.1, h.y - 1.6], [h.x - 2.2, h.y - 3.7], [h.x - 0.2, h.y - 2.0]], "#eefaff", 0.4);
+  poly(c, [[h.x + 0.4, h.y - 1.8], [h.x + 0.6, h.y - 3.9], [h.x + 1.5, h.y - 1.6]], "#eefaff", 0.4);
+  oval(c, h.x + 0.4, h.y, 2.5, 2.1, "#a6dcf2", 0, 0.6);
+  poly(c, [[h.x + 1.5, h.y + 0.6 + kj], [h.x + 3.9, h.y + 1.1 + kj], [h.x + 1.7, h.y + 1.9 + kj]], "#8dcbe8", 0.4);   // Unterkiefer
+  c.fillStyle = fc("#243648"); c.beginPath(); c.moveTo(h.x + 1.6, h.y + 0.6); c.lineTo(h.x + 3.7, h.y + 0.7); c.lineTo(h.x + 2.6, h.y + 0.9 + kj); c.fill();   // Maul
+  c.fillStyle = fc("#ffffff");   // Eiszähnchen
+  c.beginPath(); c.moveTo(h.x + 1.9, h.y + 0.6); c.lineTo(h.x + 2.2, h.y + 1.7 + kj); c.lineTo(h.x + 2.5, h.y + 0.6); c.fill();
+  c.beginPath(); c.moveTo(h.x + 2.9, h.y + 0.65); c.lineTo(h.x + 3.15, h.y + 1.5 + kj); c.lineTo(h.x + 3.4, h.y + 0.65); c.fill();
+  // eisblau leuchtende Augen: schwacher Schein + heller Kern (kein Blur)
+  const gl = 0.3 + 0.12 * Math.sin(t / 300);
+  for (const [ex, ey, er] of [[h.x + 1.5, h.y - 0.7, 0.8], [h.x - 0.3, h.y - 0.8, 0.6]]) {
+    punkt(c, ex, ey, er * 2.1, "rgba(90,200,255," + gl + ")");
+    punkt(c, ex, ey, er * 1.25, "#1d4a6e");   // dunkle Augenhöhle, damit der Schein auf dem hellen Kopf auffällt
+    punkt(c, ex, ey, er * 0.9, "#4fd8ff"); punkt(c, ex + 0.1, ey - 0.1, er * 0.45, "#f4fdff");
+  }
+  glitzer(c, h.x - 2.6, h.y - 3.6, t, 0.3, 0.8); glitzer(c, seg[4].x, seg[4].y - 3.0, t, 2.4, 0.7);
 }
 
 // ------------------------------------------------------------------ Höhlenwicht

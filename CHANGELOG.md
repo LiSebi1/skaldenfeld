@@ -4,6 +4,30 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.105 — 18.12.2026
+Der Frostkriecher ist jetzt ein Frostwurm, und Felsen und Erz liegen im Schnee wirklich eingeschneit.
+
+### Hinzugefügt
+- **Frostkriecher als Frostwurm:**
+  - Statt der Eis-Spinne ist er jetzt ein Eis-Wurm mit Zacken auf dem Rücken und eisblau leuchtenden Augen.
+  - Beim Gehen windet er sich wie eine Raupe, beim Angriff richtet er sich auf und schnappt mit seinem Eiskiefer zu.
+  - Passt zum Namen und zur Frost-Seite (gleiches Blau wie die Augen in den Frost-Lagern).
+- **Eingeschneite Felsen und Erz:**
+  - Im Schnee und in vom Frost eroberten Gebieten haben Felsen und Erzbrocken jetzt Schneekappen und eine weiche Schneewehe am Fuß statt eines harten dunklen Schattens.
+  - Die Felsen sind kühler und bläulicher.
+  - Die Erzadern liegen dezenter im Gestein, die Erzsorten bleiben unterscheidbar.
+  - Auf grünem Boden sieht alles aus wie bisher.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle 393 Tests grün (`node tests/lauf.js`).
+- Im Browser (Desktop, iPad, iPhone): Frostwurm in allen Posen (stehen, gehen, angriff, tot, nach links und rechts) und eingeschneite Felsen und Erz im Frost-, Rabenfrost- und Grüngebiet, ohne Fehler auf der Seite.
+
+### Danke
+- Danke an Sebastian für den Hinweis, dass Frostkriecher, Steine und Erz nicht recht in die Schneelandschaft passten.
+
 ## 0.7.104 — 18.12.2026
 Das Spiel läuft jetzt mit HTTPS unter spiel.skaldenfeld.com und lädt nichts mehr von Google.
 

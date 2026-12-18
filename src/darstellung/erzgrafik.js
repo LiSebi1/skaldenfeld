@@ -30,39 +30,85 @@ const ADER = {
   eisen: { ader: "#b5502e", glanz: "#2a2d33" },   // rostrote Adern, dunkle metallische Einsprengsel
   glut: { ader: "#ff7a30", glanz: "#ffb347" },    // glühende Adern (mit hellem Kern), Glutpunkte
 };
+
+// ---------- Eingeschneite Brocken (Frost/Schnee): gemeinsame Bausteine für Felsen (gebietskarte.js) und Erz ----------
+// Nur flache Füllungen (kein Verlauf): Stein mit Licht-/Schattenfläche, unregelmäßige Schneekappe, Schneewehe am Fuß.
+export const KALT_STEIN = { fels: ["#7d8b9a", "#acb9c6", "#66747f"], nebenfels: ["#74828f", "#a3b0bd", "#5f6d79"] };   // [Fläche, Licht, Schatten]
+export function schneeSchatten(g, w) {   // weicher, bläulicher Schlagschatten statt hartem dunklem Oval
+  g.fillStyle = "rgba(95,125,160,0.20)"; g.beginPath(); g.ellipse(1.5, 1.6, w * 1.25, w * 0.5, 0, 0, 7); g.fill();
+  g.fillStyle = "rgba(95,125,160,0.16)"; g.beginPath(); g.ellipse(1, 1.2, w * 0.9, w * 0.34, 0, 0, 7); g.fill();
+}
+export function schneeStein(g, ox, w, hh, farben) {   // farben = [Fläche, Licht, Schatten]
+  g.fillStyle = farben[0]; g.beginPath(); g.moveTo(ox - w, 0); g.lineTo(ox - w * 0.7, -hh * 0.7); g.lineTo(ox - w * 0.1, -hh); g.lineTo(ox + w * 0.7, -hh * 0.8); g.lineTo(ox + w, 0); g.closePath(); g.fill();
+  g.fillStyle = farben[2]; g.beginPath(); g.moveTo(ox + w * 0.1, -hh * 0.4); g.lineTo(ox + w * 0.7, -hh * 0.8); g.lineTo(ox + w, 0); g.lineTo(ox + w * 0.15, 0); g.closePath(); g.fill();
+  g.fillStyle = farben[1]; g.beginPath(); g.moveTo(ox - w * 0.7, -hh * 0.7); g.lineTo(ox - w * 0.1, -hh); g.lineTo(ox + w * 0.7, -hh * 0.8); g.lineTo(ox + w * 0.1, -hh * 0.4); g.closePath(); g.fill();
+}
+// Schneekappe: sitzt auf der Oberkante, unten wellig (je Brocken über r/r2 anders), mit bläulicher Unterkante
+export function schneeKappe(g, ox, w, hh, r, r2, dick = 1) {
+  const oben = (x) => (x < -0.1 ? -hh * (0.7 + (x + 0.7) / 0.6 * 0.3) : -hh * (1 - (x + 0.1) / 0.8 * 0.2));   // Oberkante (x relativ zu w)
+  const d = hh * (0.26 + 0.2 * r2) * dick;
+  const xs = [0.74, 0.48, 0.2, -0.1, -0.4, -0.78];
+  const ys = xs.map((x, i) => oben(x) + d * (0.45 + 0.7 * Math.abs(Math.sin(r * 7.1 + i * 2.3 + r2 * 5))));
+  const pfad = (dy) => {
+    g.beginPath();
+    g.moveTo(ox - w * 0.8, oben(-0.7) + 0.8 + dy);
+    g.lineTo(ox - w * 0.1, -hh - 1.1 + dy); g.lineTo(ox + w * 0.76, oben(0.7) - 0.4 + dy);
+    for (let i = 0; i < xs.length - 1; i++) {
+      const x1 = ox + xs[i] * w, y1 = ys[i] + dy, x2 = ox + xs[i + 1] * w, y2 = ys[i + 1] + dy;
+      g.quadraticCurveTo(x1, y1 + 1.4, (x1 + x2) / 2, (y1 + y2) / 2 + 0.4);
+    }
+    g.closePath(); g.fill();
+  };
+  g.fillStyle = "rgba(140,170,200,0.75)"; pfad(1);
+  g.fillStyle = "#f3f8fb"; pfad(0);
+}
+// Schneewehe am Fuß: macht den Übergang zum Boden weich
+export function schneeFuss(g, ox, w, r) {
+  g.fillStyle = "rgba(150,180,208,0.55)";
+  g.beginPath(); g.ellipse(ox - w * 0.45, 1.5, w * 0.6, 2.3, 0, 0, 7); g.ellipse(ox + w * 0.5, 1.8, w * 0.65 + r * 2, 2.5, 0, 0, 7); g.fill();
+  g.fillStyle = "#f3f8fb";
+  g.beginPath(); g.ellipse(ox - w * 0.45, 0.6, w * 0.6, 2.1, 0, 0, 7); g.ellipse(ox + w * 0.5, 0.9, w * 0.65 + r * 2, 2.3, 0, 0, 7); g.ellipse(ox + (r - 0.5) * w, 1.1, w * 0.4, 1.7, 0, 0, 7); g.fill();
+}
 function adernRumpf(g, ox, w, hh, f, hl) {
   g.fillStyle = f; g.beginPath(); g.moveTo(ox - w, 0); g.lineTo(ox - w * 0.7, -hh * 0.7); g.lineTo(ox - w * 0.1, -hh); g.lineTo(ox + w * 0.7, -hh * 0.8); g.lineTo(ox + w, 0); g.closePath(); g.fill();
   g.fillStyle = hl; g.beginPath(); g.moveTo(ox - w * 0.7, -hh * 0.7); g.lineTo(ox - w * 0.1, -hh); g.lineTo(ox + w * 0.7, -hh * 0.8); g.lineTo(ox + w * 0.1, -hh * 0.4); g.closePath(); g.fill();
 }
 function felsMitAdern(g, o) {
   const F = ADER[o.erz], v = o.v || 0, v2 = o.v2 || 0, m = v2 < 0.5 ? 1 : -1;
-  // Zinn: etwas dunklerer, kühler Stein, damit die silbrigen Adern sichtbar bleiben (vor allem im Schnee)
   const zinn = o.erz === "zinn", eisen = o.erz === "eisen", glut = o.erz === "glut";
-  // Eisen: leicht rostbraun getönter Stein (im Schnee etwas wärmer als die Felsen, damit er sich abhebt)
-  // Glut: dunkler, fast schwarzer Stein – darauf leuchten die Adern
-  const stein = glut ? (o.kalt ? "#5a5250" : "#4a3f3b") : o.kalt ? (zinn ? "#66717d" : eisen ? "#857a78" : "#8d9aa6") : o.raben ? "#52453f" : zinn ? "#65676d" : eisen ? "#7a6458" : "#77716a";
-  const licht = o.kalt ? (zinn ? "rgba(255,255,255,0.32)" : "rgba(255,255,255,0.6)") : "rgba(255,255,255,0.22)";
   const w = 8, h = 10 + v * 4;
+  const kappe = o.kalt || o.kappe;   // eingeschneit (Frost) bzw. nur Schneekappe (Rabenfrost)
+  // Stein: [Fläche, Licht, Schatten]; im Schnee kühle, entsättigte Töne, die Erzsorte schimmert leicht durch
+  const kaltStein = glut ? ["#5a5254", "#7b7173", "#463f42"] : zinn ? ["#6c7885", "#9fadba", "#58636f"] : eisen ? ["#87797a", "#b3a6a6", "#6f6264"] : ["#7f8c96", "#aebbc4", "#697680"];
+  const stein = glut ? (o.kalt ? "#5a5250" : "#4a3f3b") : o.kalt ? "#7d8b9a" : o.raben ? "#52453f" : zinn ? "#65676d" : eisen ? "#7a6458" : "#77716a";
+  const licht = o.kalt ? "" : "rgba(255,255,255,0.22)";
+  const rFuss = (o.v2 * 13.7) % 1;
+  if (o.kalt) schneeSchatten(g, w);
   // kleiner Nebenstein (hinten rechts bzw. links), schlicht
-  if (v2 > 0.25 && v2 < 0.75) adernRumpf(g, 7 * m, 4.5, 6, o.kalt ? "#7f8c98" : o.raben ? "#4a3e38" : "#69645d", o.kalt ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.18)");
+  if (v2 > 0.25 && v2 < 0.75) {
+    if (o.kalt) { schneeStein(g, 7 * m, 4.5, 6, KALT_STEIN.nebenfels); schneeKappe(g, 7 * m, 4.5, 6, v, v2, 0.8); }
+    else adernRumpf(g, 7 * m, 4.5, 6, o.raben ? "#4a3e38" : "#69645d", "rgba(255,255,255,0.18)");
+  }
   g.save(); g.translate(-2 * m, 0);
   if (glut) { g.fillStyle = "rgba(255,120,40,0.16)"; g.beginPath(); g.ellipse(0, -h * 0.45, w * 1.25, h * 0.8, 0, 0, 7); g.fill(); }   // leichter Schein
-  adernRumpf(g, 0, w, h, stein, glut ? "rgba(255,170,110,0.12)" : licht);
+  if (o.kalt) schneeStein(g, 0, w, h, kaltStein); else adernRumpf(g, 0, w, h, stein, glut ? "rgba(255,170,110,0.12)" : licht);
   g.lineCap = "round"; g.lineJoin = "round";
-  // zwei feine Adern
-  g.strokeStyle = F.ader; g.lineWidth = 1.1; g.beginPath();
-  g.moveTo(-w * 0.55 * m, -h * 0.55); g.lineTo(-w * 0.15 * m, -h * 0.4); g.lineTo(w * 0.1 * m, -h * 0.12);
-  g.moveTo(w * 0.15 * m, -h * 0.72); g.lineTo(w * 0.5 * m, -h * 0.5); g.lineTo(w * 0.62 * m, -h * 0.28);
+  // Im Schnee: Adern dezenter und tiefer im Gestein (oben deckt der Schnee sie zu)
+  const sy = o.kalt ? 0.7 : 1, ya = o.kalt ? 0.08 : 0;
+  g.globalAlpha = o.kalt ? 0.95 : 1;
+  g.strokeStyle = F.ader; g.lineWidth = o.kalt ? 0.95 : 1.1; g.beginPath();
+  g.moveTo(-w * 0.55 * m, -h * (0.55 * sy + ya)); g.lineTo(-w * 0.15 * m, -h * (0.4 * sy + ya)); g.lineTo(w * 0.1 * m, -h * 0.12);
+  g.moveTo(w * 0.15 * m, -h * (0.72 * sy + ya)); g.lineTo(w * 0.5 * m, -h * (0.5 * sy + ya)); g.lineTo(w * 0.62 * m, -h * 0.28);
   g.stroke();
   if (glut) {   // heller, gelber Kern in den glühenden Adern
     g.strokeStyle = "#ffe08a"; g.lineWidth = 0.45; g.beginPath();
-    g.moveTo(-w * 0.55 * m, -h * 0.55); g.lineTo(-w * 0.15 * m, -h * 0.4); g.lineTo(w * 0.1 * m, -h * 0.12);
-    g.moveTo(w * 0.15 * m, -h * 0.72); g.lineTo(w * 0.5 * m, -h * 0.5); g.lineTo(w * 0.62 * m, -h * 0.28);
+    g.moveTo(-w * 0.55 * m, -h * (0.55 * sy + ya)); g.lineTo(-w * 0.15 * m, -h * (0.4 * sy + ya)); g.lineTo(w * 0.1 * m, -h * 0.12);
+    g.moveTo(w * 0.15 * m, -h * (0.72 * sy + ya)); g.lineTo(w * 0.5 * m, -h * (0.5 * sy + ya)); g.lineTo(w * 0.62 * m, -h * 0.28);
     g.stroke();
   }
-  // Einsprengsel
+  // Einsprengsel (im Schnee weniger und kleiner)
   g.fillStyle = F.glanz; g.beginPath();
-  const punkte = [[-w * 0.2, -h * 0.25, 1.1], [w * 0.4, -h * 0.4, 1.0], [-w * 0.5, -h * 0.3, 0.8], [w * 0.05, -h * 0.62, 0.9]];
+  const punkte = o.kalt ? [[-w * 0.2, -h * 0.25, 0.9], [w * 0.4, -h * 0.34, 0.8]] : [[-w * 0.2, -h * 0.25, 1.1], [w * 0.4, -h * 0.4, 1.0], [-w * 0.5, -h * 0.3, 0.8], [w * 0.05, -h * 0.62, 0.9]];
   for (const [x, y, r] of punkte) { g.moveTo(x * m + r, y); g.arc(x * m, y, r, 0, 7); }
   g.fill();
   if (o.erz === "eisen") {   // Metallglanz auf den dunklen Einsprengseln
@@ -70,12 +116,11 @@ function felsMitAdern(g, o) {
     for (const [x, y, r] of punkte) { const gx = x * m - r * 0.35, gy = y - r * 0.35; g.moveTo(gx + r * 0.38, gy); g.arc(gx, gy, r * 0.38, 0, 7); }
     g.fill();
   }
-  if (o.kalt) {   // etwas Schnee auf dem Gipfel
-    g.fillStyle = "#f4f8fb"; g.beginPath();
-    g.moveTo(-w * 0.7, -h * 0.7); g.lineTo(-w * 0.1, -h); g.lineTo(w * 0.7, -h * 0.8);
-    g.lineTo(w * 0.4, -h * 0.62); g.lineTo(w * 0.1, -h * 0.72); g.lineTo(-w * 0.25, -h * 0.64); g.closePath(); g.fill();
-  }
+  g.globalAlpha = 1;
+  if (kappe) schneeKappe(g, 0, w, h, v, v2, o.kalt ? 0.78 : 0.8);
+  if (o.kalt) schneeFuss(g, 0, w, rFuss);
   g.restore();
+  if (o.kalt && v2 > 0.25 && v2 < 0.75) schneeFuss(g, 7 * m, 4.5, v);
 }
 
 export function zeichneErzBrocken(g, o = {}) {
