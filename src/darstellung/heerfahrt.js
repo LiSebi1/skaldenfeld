@@ -288,6 +288,17 @@ async function start() {
   const LEISTE_KOMPAKT_AB = 7;   // so viele Kästchen (Rohstoffe + Bürger), dann am Handy kompakt
   const kleinesGeraet = matchMedia("(max-width:599px), (max-height:500px)");
   let resSig = "";
+  // Handy (kleinesGeraet): die Leiste ist standardmäßig eine schmale Zeile (nur Symbol + Zahl, Ketten nur mit Endprodukt);
+  // Antippen klappt die ausführliche Ansicht auf (Klasse „p-offen“), erneut Antippen klappt zu. Der Zustand hängt nur an der
+  // Klasse auf #res, nicht am Inhalt – die laufende Aktualisierung (resSig) ändert ihn nie.
+  const resAufEl = el("span", { class: "p-auf", "aria-hidden": "true" }, "▾");
+  resBox.addEventListener("click", () => {
+    if (!kleinesGeraet.matches) return;
+    const offen = resBox.classList.toggle("p-offen");
+    resAufEl.textContent = offen ? "▴" : "▾";
+    resBox.setAttribute("aria-expanded", offen ? "true" : "false");
+  });
+  resBox.setAttribute("aria-expanded", "false");
   function bilanzText(v) {
     // „/min“ in eigenem Teil: in der kompakten Leiste (Handy) ausgeblendet
     const pm = () => el("span", { class: "pm" }, "/min");
@@ -324,27 +335,29 @@ async function start() {
       setzeChip(c, "rc" + (rolle.get(id) || "") + (istVoll ? " voll" : "") + (istKnapp ? " knapp" : "") + (hunger ? " hunger" : ""), res(id).name + " " + zahl(n) + (begrenzt && kap ? "/" + zahl(kap) : "") + (istVoll ? " – Lager voll" : "") + (istKnapp ? " – wird sofort verbraucht, die Schmelze wartet auf Nachschub" : ""),
         zahl(n) + (begrenzt && kap && !kompakt ? "/" + zahl(kap) : ""),
         hunger ? "hunger" : id === "silber" ? "" : "b:" + (bil[id] || 0),
-        () => (hunger ? [el("span", { class: "neg" }, "Hunger!")] : id === "silber" ? [] : [bilanzText(bil[id] || 0)]));
+        () => (hunger ? [el("span", { class: "neg" }, "Hunger!")] : id === "silber" ? [] : [bilanzText(bil[id] || 0)]), zahl(n));
       return c.root;
     });
     const wurzel = new Map(ids.map((id, i) => [id, chipRoots[i]]));
     const roots = reihen.map((rh) => (rh.ids.length === 1 ? wurzel.get(rh.ids[0]) : leistenGruppe(rh.ids.map((id) => wurzel.get(id)), rh.ids.join("+"))));
     // Bürger zuerst, dann + Krieger, dann die Summe (zählt gegen die Wohnplätze)
     const bc = leistenChip("_bev", "👥");
-    setzeChip(bc, "rc bev", "Bürger " + z.siedler + " (davon " + belegt + " bei der Arbeit, " + frei + " frei)" + (kaempfer ? " + Krieger " + kaempfer + " = " + (z.siedler + kaempfer) : "") + " · Wohnplätze " + wohn,
+    const wohnVoll = z.siedler + kaempfer >= wohn;   // Handy-Zeile: Zahl rot, wenn alle Wohnplätze belegt sind (nur Klasse, am PC/iPad ohne Wirkung)
+    setzeChip(bc, "rc bev" + (wohnVoll ? " wohnvoll" : ""), "Bürger " + z.siedler + " (davon " + belegt + " bei der Arbeit, " + frei + " frei)" + (kaempfer ? " + Krieger " + kaempfer + " = " + (z.siedler + kaempfer) : "") + " · Wohnplätze " + wohn,
       kompakt ? String(z.siedler) : z.siedler + (kaempfer ? " + ⚔️ " + kaempfer + " = " + (z.siedler + kaempfer) : ""),
       kompakt + "|" + frei + "|" + wohn + "|" + kaempfer, () => kompakt ? [frei > 0 ? el("span", { class: "frei" }, frei + " frei")
           // belegte/alle Wohnplätze – Krieger wohnen mit (Meldung 16.12.2026: „12 · 🏠14“ sah nach 2 freien Plätzen aus, war aber voll)
           : el("span", { class: z.siedler + kaempfer >= wohn ? "neg" : "" }, "🏠" + (z.siedler + kaempfer) + "/" + wohn)]   // kompakt: Krieger stehen auf „Armee (n)“
-        : [frei > 0 ? el("span", { class: "frei" }, frei + " frei · ") : "", "Plätze " + wohn]);
+        : [frei > 0 ? el("span", { class: "frei" }, frei + " frei · ") : "", "Plätze " + wohn], String(z.siedler));
     roots.push(bc.root);
     // Ruhm der Mission (Wunsch 14.12.2026): Stand und laufender Zuwachs aus eigenen Ruhm-Gebieten (z. B. Ahnenfeuer +1/min)
     if (mission && z.mission) {
       const rp = MI.ruhmProMinute(karte, z), rc = leistenChip("_ruhm", "⭐");
       setzeChip(rc, "rc ruhm", "Ruhm dieser Mission: " + Math.floor(z.mission.ruhm) + (rp ? " – +" + rp + " je Minute aus deinen Ruhm-Gebieten" : " – Ruhm gibt es für Siege, Eroberungen und Ruhm-Gebiete"),
-        String(Math.floor(z.mission.ruhm)), kompakt + "|" + rp, () => [rp ? el("span", { class: "pos" }, "+" + rp, el("span", { class: "pm" }, "/min")) : el("span", {}, "±0", el("span", { class: "pm" }, "/min"))]);
+        String(Math.floor(z.mission.ruhm)), kompakt + "|" + rp, () => [rp ? el("span", { class: "pos" }, "+" + rp, el("span", { class: "pm" }, "/min")) : el("span", {}, "±0", el("span", { class: "pm" }, "/min"))], String(Math.floor(z.mission.ruhm)));
       roots.push(rc.root);
     }
+    roots.push(resAufEl);   // ▾/▴ am Ende (nur in der schmalen Handy-Zeile sichtbar)
     if (roots.length !== resBox.children.length || roots.some((r, i) => resBox.children[i] !== r)) resBox.replaceChildren(...roots);
   }
   // Ein Kästchen der Ressourcenleiste (einmal gebaut, danach nur aktualisiert)
@@ -352,8 +365,9 @@ async function start() {
   function leistenChip(key, icon) {
     let c = leistenChips.get(key);
     if (!c) {
-      const ic = symboleErsetzen(el("span", { class: "ic" }, icon)), zahlEl = el("span", {}), sub = el("div", { class: "s" });
-      c = { root: el("div", { class: "rc" }, el("div", { class: "w" }, ic, " ", zahlEl), sub), zahlEl, sub, subSig: null };
+      // kurzEl: nur die Zahl (ohne „/Lager“ usw.) – zeigt nur die schmale Handy-Zeile (CSS .p-mini), sonst unsichtbar
+      const ic = symboleErsetzen(el("span", { class: "ic" }, icon)), zahlEl = el("span", { class: "zn" }), kurzEl = el("span", { class: "kz" }), sub = el("div", { class: "s" });
+      c = { root: el("div", { class: "rc" }, el("div", { class: "w" }, ic, " ", zahlEl, kurzEl), sub), zahlEl, kurzEl, sub, subSig: null };
       leistenChips.set(key, c);
     }
     return c;
@@ -364,12 +378,15 @@ async function start() {
     let g = leistenGruppen.get(key);
     if (!g) { g = el("div", { class: "rgruppe" }); g.style.setProperty("--n", kinder.length); leistenGruppen.set(key, g); }
     if (kinder.length !== g.children.length || kinder.some((k, i) => g.children[i] !== k)) g.replaceChildren(...kinder);
+    g.classList.toggle("hat-knapp", kinder.some((k) => k.classList.contains("knapp")));   // Handy-Zeile: orange Rahmen, wenn eine Zutat knapp ist
     return g;
   }
-  function setzeChip(c, klasse, titel, zahlText, subSig, subInhalt) {
+  function setzeChip(c, klasse, titel, zahlText, subSig, subInhalt, kurz) {
     if (c.root.className !== klasse) c.root.className = klasse;
     if (c.root.title !== titel) c.root.title = titel;
     if (c.zahlEl.textContent !== zahlText) c.zahlEl.textContent = zahlText;
+    const kz = kurz == null ? zahlText : kurz;
+    if (c.kurzEl.textContent !== kz) c.kurzEl.textContent = kz;
     if (c.subSig !== subSig) { c.subSig = subSig; c.sub.replaceChildren(...subInhalt()); }
   }
 
@@ -382,9 +399,14 @@ async function start() {
   const bestaetigt = (key) => bestaetigung && bestaetigung.key === key && performance.now() - bestaetigung.t < BEST_MS;
 
   const abschnitt = (titel, ...inhalt) => el("div", { class: "abs" }, el("div", { class: "t" }, titel), ...inhalt);
-  const kopf = (icon, titel, unter) => el("div", { class: "kopf" },
+  // Zusatzklasse für Handy-Anpassungen (CSS in heerfahrt.html: „nh“ = nur am Handy sichtbar, „kh“ = am Handy ausgeblendet)
+  const mitKlasse = (klasse, e) => { if (e) e.classList.add(...klasse.split(" ")); return e; };
+  // zurueckZu: Handy – der Untertitel („in Espenwald ›“) wird zum Link zurück ins Gebiet; am PC/iPad ohne Wirkung (dort gibt es „‹ Zum Gebiet“)
+  const kopf = (icon, titel, unter, zurueckZu) => el("div", { class: "kopf" },
     el("div", { class: "ic" }, icon),
-    el("div", { class: "tx" }, el("h2", {}, titel), el("div", { class: "thema" }, unter)),
+    el("div", { class: "tx" }, el("h2", {}, titel),
+      el("div", { class: "thema" + (zurueckZu ? " p-link" : ""), onclick: zurueckZu ? () => { if (kleinesGeraet.matches) ansicht.waehle({ typ: "gebiet", id: zurueckZu.id }); } : null },
+        unter, zurueckZu ? el("span", { class: "nh" }, " ›") : null)),
     el("button", { class: "zu", type: "button", "aria-label": "Schließen", onclick: () => ansicht.waehle(null) }, "✕"));
   const chipsVon = (kosten, fehlt) => el("div", { class: "chips" },
     Object.entries(kosten || {}).map(([id, n]) => el("span", { class: "chip" + (fehlt && fehlt[id] ? " fehlt" : "") }, res(id).icon + " " + zahl(n))),
@@ -405,6 +427,7 @@ async function start() {
   // ----- a) Gebiet -----
   // Standort-Hinweise auf den Kacheln: welche Kachel-Hinweiszeile gerade offen ist ("gid:nr" oder null)
   let offenerHinweis = null;
+  const offeneBeschr = new Set();   // Handy-Baumenü: Gebäudearten, deren Beschreibung gerade aufgeklappt ist
   const prozent = (b) => Math.round(b * 100) + " %";
   const SYMBOL_STIL = {
     "⭐": { farbe: "var(--gold)", titel: (k) => "Standort-Bonus +" + prozent(k.bonus) },
@@ -468,8 +491,8 @@ async function start() {
     const frei = bauplaetzeFrei(zustand, g.id) - (eigen ? 0 : (zustand.ki?.bebaut?.[g.id] || []).filter(Boolean).length), gesamt = g.bauplaetze.length;
     const teile = [];
     const ga = gebietsArt(g, zustand.besitz[g.id], A.istFrostland(zustand, g.id));
-    teile.push(abschnitt("Besitz", el("span", { class: "badge " + bk }, (ga ? ga.icon + " " : "") + (ga && ga.art !== "eigen" ? ga.text + " – " : "") + bt),
-      grenztAnEigenes(karte, zustand, g.id) ? el("div", { class: "nachbar" }, "➜ grenzt an dein Gebiet") : null));
+    teile.push(mitKlasse("p-besitz", abschnitt("Besitz", el("span", { class: "badge " + bk }, (ga ? ga.icon + " " : "") + (ga && ga.art !== "eigen" ? ga.text + " – " : "") + bt),
+      grenztAnEigenes(karte, zustand, g.id) ? el("div", { class: "nachbar" }, "➜ grenzt an dein Gebiet") : null)));   // Handy: beides in einer Reihe
     const ero = zustand.eroberung?.[g.id];
     if (ero) {   // Eroberung läuft (du oder der Rabenclan): Zähler, Zustand, und dass hier niemand arbeitet
       const lim = E.regeln.erobern_s || 30, du = ero.von === "spieler";
@@ -485,9 +508,11 @@ async function start() {
     else if (!eigen && e) {
       if (e.art === "besetzen") {
         const p = W.kannBesetzen(karte, zustand, g.id, themen);
-        teile.push(abschnitt("Besetzen", chipsVon(e.kosten, p.fehlt),
-          el("button", { class: "knopf", type: "button", "data-bot": "besetzen", disabled: !p.ok, onclick: () => besetze(g) }, "Besetzen"),
-          p.ok ? null : dyn("div", { class: "warn kl" }, p.grund)));
+        // Handy: Kosten stehen im Knopf („Besetzen · 🌾 40“), die Kostenkästchen entfallen dort
+        const kostenText = Object.entries(e.kosten || {}).map(([id, n]) => res(id).icon + " " + zahl(n)).join(" ");
+        teile.push(mitKlasse("p-besetzen", abschnitt("Besetzen", chipsVon(e.kosten, p.fehlt),
+          el("button", { class: "knopf", type: "button", "data-bot": "besetzen", disabled: !p.ok, onclick: () => besetze(g) }, "Besetzen", kostenText ? el("span", { class: "nh" }, " · " + kostenText) : null),
+          p.ok ? null : dyn("div", { class: "warn kl" }, p.grund))));
       } else if (e.art === "waechter" || e.art === "angriff") {
         const vt = A.verteidiger(zustand, g.id), meine = A.spielerEinheiten(zustand);
         const titel = e.art === "angriff" ? "Angriff auf die Festung" : "Wächter besiegen";
@@ -523,12 +548,17 @@ async function start() {
     const bonusRoh = Object.keys(g.bonus || {}).filter((k) => !["text", "ruhm", "handel", "hafen"].includes(k));   // Hafen-Bonus gilt immer
     const bonusZeigen = !!g.bonus?.text && (bonusRoh.length ? bonusRoh.some((k) => nutzbar.has(k))
       : !/erz|stein|eisen|kupfer|zinn|bronze/i.test(g.bonus.text) || Object.keys(g.ressourcen).some((id) => nutzbar.has(id) && /erz|stein/.test(id)));
-    teile.push(abschnitt(eigen ? "Vorrat im Gebiet" : "Ressourcen", rs.length
+    teile.push(mitKlasse("kh", abschnitt(eigen ? "Vorrat im Gebiet" : "Ressourcen", rs.length
       ? rs.map(([id, n]) => el("div", { class: "zeile" }, el("span", {}, res(id).icon + " " + res(id).name),
         eigen ? dyn("b", {}, zahl(Math.floor(zustand.vorrat[g.id]?.[id] ?? n))) : el("b", {}, zahl(n))))
-      : el("span", { class: "dim" }, "keine")));
-    if (bonusZeigen) teile.push(abschnitt("Bonus", el("span", {}, g.bonus.text)));
-    if (!eigen) teile.push(abschnitt("Bauplätze", el("div", { class: "zeile" }, el("span", {}, "frei / gesamt"), el("b", {}, frei + " / " + gesamt))));
+      : el("span", { class: "dim" }, "keine"))));
+    if (bonusZeigen) teile.push(mitKlasse("kh", abschnitt("Bonus", el("span", {}, g.bonus.text))));
+    if (!eigen) teile.push(mitKlasse("kh", abschnitt("Bauplätze", el("div", { class: "zeile" }, el("span", {}, "frei / gesamt"), el("b", {}, frei + " / " + gesamt)))));
+    // Handy: Vorräte, Bonus und freie Bauplätze als kleine Felder in einer Zeile (die Abschnitte oben sind dort ausgeblendet)
+    teile.push(mitKlasse("nh p-chips", el("div", { class: "abs" },
+      ...rs.map(([id, n]) => el("span", { class: "pc", title: res(id).name }, res(id).icon + " ", eigen ? dyn("b", {}, zahl(Math.floor(zustand.vorrat[g.id]?.[id] ?? n))) : el("b", {}, zahl(n)))),
+      bonusZeigen ? el("span", { class: "pc bonus" }, g.bonus.text) : null,
+      !eigen ? el("span", { class: "pc", title: "freie Bauplätze" }, "🧱 " + frei + " / " + gesamt + " frei") : null)));
     teile.push(el("button", { class: "knopf sek", type: "button", onclick: () => ansicht.hinzoomen(g.id) }, "🔍 Hinzoomen"));
     return [kopf(g.themaDef.icon, g.name, g.themaDef.name + (rabe ? " · 🏴 Rabenclan" : "")), el("div", { class: "inhalt" }, teile)];
   }
@@ -638,16 +668,26 @@ async function start() {
         el("div", { class: "ot" }, el("b", {}, o.name), bestandAbzeichen(o.typ, o.name, bestand), el("div", { class: "dim kl" }, o.text)));
       // Tipp nur für sofort baubare Gebäude oder solche, die nur an Kosten scheitern
       const tipp = o.ok || (o.fehlt && Object.keys(o.fehlt).length) ? standortTipp(karte, zustand, g.id, p.nr, o.typ) : null;
-      return el("div", { class: "opt" + (o.ok ? "" : " aus") }, kopfZ,
-        el("div", { class: "unten" }, chipsVon(o.kosten, o.fehlt), el("span", { class: "dim kl" }, "⏱ " + dauer(o.bauzeit))),
-        tipp ? tippZeile(tipp, g) : null,
-        el("div", { class: "unten" },
+      // Handy: eine kompakte Zeile je Gebäude (Bild | Name, Kosten, Standort | Bauen); die Beschreibung erscheint erst nach dem
+      // Antippen der Zeile (offeneBeschr, bleibt beim laufenden Aktualisieren erhalten). Am PC/iPad ohne Wirkung.
+      const auf = offeneBeschr.has(o.typ);
+      const tippEl = tipp ? mitKlasse("tipp", tippZeile(tipp, g)) : null;
+      return el("div", { class: "opt" + (o.ok ? "" : " aus") + (auf ? " auf" : ""), "aria-expanded": auf ? "true" : "false",
+        onclick: (ev) => {
+          if (!kleinesGeraet.matches || ev.target.closest("button, .anz")) return;
+          if (offeneBeschr.has(o.typ)) offeneBeschr.delete(o.typ); else offeneBeschr.add(o.typ);
+          zeigePanel(true);
+        } }, kopfZ,
+        el("div", { class: "unten kosten" }, chipsVon(o.kosten, o.fehlt), el("span", { class: "dim kl" }, "⏱ " + dauer(o.bauzeit))),
+        tippEl,
+        el("div", { class: "unten bauen" },
           el("button", { class: "knopf", type: "button", "data-bot": "bauen:" + o.typ, disabled: !o.ok, onclick: () => baueHier(g, p, o.typ) }, "Bauen"),
-          o.ok ? null : dyn("span", { class: "warn kl" }, o.grund)));
+          o.ok ? null : dyn("span", { class: "warn kl" }, o.grund)),
+        o.ok ? null : mitKlasse("nh grund", dyn("div", { class: "warn kl" }, o.grund)));
     });
     const kai = p.kai ? el("div", { class: "kl hafen-bonus" }, "⚓ Kai am Wasser – nur für den Handelsposten. Nur hier gilt der Hafen-Bonus (50 % mehr Silber beim Verkauf, 25 % billiger beim Kauf).") : null;
-    return [kopf(p.kai ? "⚓" : "🧱", p.kai ? "Kai (Bauplatz " + (p.nr + 1) + ")" : "Bauplatz Nr. " + (p.nr + 1), "in " + g.name),
-      el("div", { class: "inhalt" }, zurueck(g), kai, abschnitt("Was soll hier entstehen?"), ...karten,
+    return [kopf(p.kai ? "⚓" : "🧱", p.kai ? "Kai (Bauplatz " + (p.nr + 1) + ")" : "Bauplatz Nr. " + (p.nr + 1), "in " + g.name, g),
+      el("div", { class: "inhalt" }, mitKlasse("kh", zurueck(g)), kai, mitKlasse("kh", abschnitt("Was soll hier entstehen?")), ...karten,
         karten.length ? null : el("div", { class: "dim kl" }, "Hier passt gerade nichts – alles Einmalige steht schon, und für den Rest fehlt im Gebiet das Nötige."))];
   }
 
@@ -1121,6 +1161,22 @@ async function start() {
   }
   function auswahlSchluessel() { return aktuell ? aktuell.typ + ":" + aktuell.gebiet.id + ":" + (aktuell.platz ? aktuell.platz.nr : "") : ""; }
 
+  // Handy: Griff oben am Fenster. Antippen oder Hochziehen vergrößert es (Klasse „gross“ auf #info und „info-gross“ auf <body>,
+  // damit Tempo-/Armee-Knöpfe mitwandern), Antippen oder Runterziehen verkleinert es wieder. Der Griff ist ein eigenes, einmal
+  // gebautes Element außerhalb des neu geschriebenen Inhalts; die Größe hängt nur an der Klasse – das laufende Aktualisieren
+  // (zeigePanel) ändert sie nie. Am PC/iPad ist der Griff per CSS unsichtbar.
+  const setzeGross = (an) => { info.classList.toggle("gross", an); document.body.classList.toggle("info-gross", an); griff.setAttribute("aria-label", an ? "Fenster verkleinern" : "Fenster vergrößern"); };
+  const griff = el("div", { class: "p-griff", role: "button", tabindex: "0", "aria-label": "Fenster vergrößern" }, el("i", {}));
+  { let y0 = null;
+    griff.addEventListener("pointerdown", (ev) => { y0 = ev.clientY; try { griff.setPointerCapture(ev.pointerId); } catch (_) { /* egal */ } });
+    griff.addEventListener("pointerup", (ev) => {
+      if (y0 == null) return;
+      const dy = ev.clientY - y0; y0 = null;
+      if (dy < -24) setzeGross(true); else if (dy > 24) setzeGross(false); else setzeGross(!info.classList.contains("gross"));
+    });
+    griff.addEventListener("pointercancel", () => { y0 = null; });
+    griff.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); setzeGross(!info.classList.contains("gross")); } });
+  }
   function zeigePanel(erzwingen) {
     if (!aktuell) return;
     if (gedrueckt && !erzwingen && performance.now() - gedruecktSeit < 1500) return;
@@ -1143,7 +1199,7 @@ async function start() {
       }
     }
     const altInhalt = info.querySelector(".inhalt"), scroll = key === panelSchluessel && altInhalt ? altInhalt.scrollTop : 0;
-    info.replaceChildren(...tmp.childNodes);
+    info.replaceChildren(griff, ...tmp.childNodes);
     const neuInhalt = info.querySelector(".inhalt");
     if (neuInhalt && scroll) neuInhalt.scrollTop = scroll;
     panelSchluessel = key; panelSig = sig;
@@ -1157,7 +1213,7 @@ async function start() {
       else spurEintrag("aktion", "Gebiet „" + a.gebiet.name + "“ gewählt");
     } catch (_) { /* nie stören */ }
     document.body.classList.toggle("info-offen", !!a);
-    if (!a) { info.classList.remove("offen"); panelSchluessel = ""; panelSig = ""; return; }
+    if (!a) { info.classList.remove("offen"); panelSchluessel = ""; panelSig = ""; setzeGross(false); offeneBeschr.clear(); return; }
     zeigePanel(true);
     info.classList.add("offen");
     const inh = info.querySelector(".inhalt"); if (inh) inh.scrollTop = 0;
@@ -1225,10 +1281,15 @@ async function start() {
     zieleUhr = setTimeout(() => { if (!zieleHand) { zieleZu = true; zieleSig = ""; zieleAnzeige(); } }, ZIELE_OFFEN_MS);
     zieleAnzeige();
   }
-  if (zieleBox) zieleBox.onclick = () => { clearTimeout(zieleUhr); zieleZu = !zieleZu; zieleHand = !zieleZu; zieleSig = ""; zieleAnzeige(); };
+  // Handy: kleiner Knopf „🎯 0/3 · ⭐ 0“ in der Titelzeile (#b-ziele); der Tipp öffnet/schließt dieselbe Zielliste wie #ziele
+  // (CSS blendet #ziele am Handy nur im zugeklappten Zustand aus; aufgeklappt steht die Liste unter der Kopfzeile).
+  const zieleChip = document.getElementById("b-ziele");
+  const zieleUmschalten = () => { clearTimeout(zieleUhr); zieleZu = !zieleZu; zieleHand = !zieleZu; zieleSig = ""; zieleAnzeige(); };
+  if (zieleBox) zieleBox.onclick = zieleUmschalten;
+  if (zieleChip) zieleChip.onclick = zieleUmschalten;
   function zieleAnzeige() {
     if (!zieleBox) return;
-    if (!mission || !zustand.mission) { zieleBox.hidden = true; return; }
+    if (!mission || !zustand.mission) { zieleBox.hidden = true; if (zieleChip) zieleChip.hidden = true; return; }
     const mz = zustand.mission, n = mz.erfuellt.filter(Boolean).length;
     const neuErreicht = zieleN >= 0 && (n > zieleN || mz.ruhm - zieleRuhm >= 0.5);
     zieleN = n; zieleRuhm = mz.ruhm;
@@ -1240,6 +1301,12 @@ async function start() {
     zieleSig = sig;
     zieleBox.hidden = false;
     zieleBox.classList.toggle("zu", zieleZu);
+    if (zieleChip) {
+      zieleChip.hidden = false;
+      zieleChip.textContent = "🎯 " + n + "/" + zeilen.length + " · ⭐ " + Math.floor(mz.ruhm);
+      zieleChip.classList.toggle("auf", !zieleZu);
+      zieleChip.setAttribute("aria-expanded", zieleZu ? "false" : "true");
+    }
     // Sterne: wie viele es gerade wären und wie viel Ruhm zum nächsten fehlt; dazu, wofür es Ruhm gibt
     const st = MI.sternStand(mission, mz.ruhm), [s2, s3] = st.schwellen;
     const sterne = el("div", { class: "zs" },
@@ -1704,6 +1771,59 @@ async function start() {
     if (performance.now() - neuT < BEST_MS) { neuT = 0; neuKnopf.classList.remove("sicher"); neuKnopf.replaceChildren("↻", el("span", { class: "lang" }, " Neu")); neustart(); return; }
     neuT = performance.now(); neuKnopf.classList.add("sicher"); neuKnopf.textContent = "Sicher?";
   };
+
+  // ---------- Handy: ⋯-Menü in der Titelzeile ----------
+  // Am Handy (kleinesGeraet) sind Vollbild, Ton, Bot (🤖), App (📲) und Neu (↻) aus der Titelzeile ins ⋯-Menü gewandert (CSS
+  // blendet die echten Knöpfe dort aus, sie bleiben aber im Dokument). Jeder Eintrag drückt den echten Knopf – so tut er
+  // genau dasselbe wie heute (Ton öffnet die Toneinstellungen, Neu fragt erst „Sicher?“, der Bot-Knopf öffnet das Bot-Menü).
+  {
+    const mehr = document.getElementById("b-mehr");
+    let menue = null, uhr = 0;
+    const knoepfe = () => [
+      { k: document.querySelector(".titel .vollbild-knopf"), name: "vollbild" },
+      { k: document.querySelector(".titel .ton-knopf"), name: "ton" },
+      { k: document.getElementById("b-bot"), name: "bot" },
+      { k: document.getElementById("b-app"), name: "app" },
+      { k: neuKnopf, name: "neu" },
+    ].filter((x) => x.k && !x.k.hidden);
+    const beschriftung = (x) => {
+      const sym = { ton: x.k.textContent.trim() || "🔊", bot: "🤖", app: "📲", neu: "↻" };
+      const text = { vollbild: x.k.title || "Vollbild", ton: "Ton", bot: "Zuschau-Bot", app: "App installieren", neu: neuKnopf.classList.contains("sicher") ? "Sicher? Nochmal tippen" : "Mission neu starten" }[x.name];
+      const ic = x.name === "vollbild" ? (x.k.querySelector("svg")?.cloneNode(true) || "⛶") : sym[x.name];
+      return [el("span", { class: "me-ic" }, ic), el("span", { class: "me-tx" }, text)];
+    };
+    const zu = () => {
+      if (!menue) return;
+      menue.remove(); menue = null; clearInterval(uhr);
+      mehr.setAttribute("aria-expanded", "false");
+      document.removeEventListener("pointerdown", ausserhalb, true); document.removeEventListener("keydown", taste, true);
+    };
+    const ausserhalb = (ev) => { if (menue && !menue.contains(ev.target) && ev.target !== mehr) zu(); };
+    const taste = (ev) => { if (ev.key === "Escape") zu(); };
+    const fuelle = () => {
+      if (!menue) return;
+      const liste = knoepfe();
+      menue.replaceChildren(...liste.map((x) => el("button", { type: "button", class: "me-eintrag" + (x.name === "neu" && neuKnopf.classList.contains("sicher") ? " sicher" : ""), "data-menue": x.name,
+        onclick: () => {
+          x.k.click();
+          if (x.name === "neu" && neuKnopf.classList.contains("sicher")) { fuelle(); return; }   // erster Tipp: Menü bleibt, Eintrag fragt „Sicher?“
+          zu();
+        } }, ...beschriftung(x))));
+    };
+    if (mehr) mehr.onclick = (ev) => {
+      ev.stopPropagation();
+      if (menue) { zu(); return; }
+      menue = el("div", { class: "me-menue", role: "menu", "aria-label": "Weitere Funktionen" });
+      document.body.append(menue); fuelle();
+      const r = mehr.getBoundingClientRect();
+      menue.style.top = Math.round(r.bottom + 6) + "px";
+      menue.style.right = Math.max(8, Math.round(window.innerWidth - r.right)) + "px";
+      mehr.setAttribute("aria-expanded", "true");
+      uhr = setInterval(fuelle, 400);   // „Sicher?“ springt nach 3 s von selbst zurück
+      document.addEventListener("pointerdown", ausserhalb, true); document.addEventListener("keydown", taste, true);
+    };
+    kleinesGeraet.addEventListener?.("change", () => { if (!kleinesGeraet.matches) zu(); });
+  }
 
   // ---------- Spielschleife + Speichern ----------
   merkeAlles();

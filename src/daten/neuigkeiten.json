@@ -2,6 +2,18 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen.",
   "versionen": [
     {
+      "version": "0.7.118",
+      "datum": "2026-12-18",
+      "uhrzeit": "19:26",
+      "titel": "Der Rabenclan greift an – und mehr Platz am Handy",
+      "verbessert": [
+        "Am Handy ist die Leiste oben schmal: Alle Vorräte stehen in einer Zeile, ein Tipp darauf zeigt die Details. Ziele und weitere Knöpfe (⋯) sitzen in der Titelzeile.",
+        "Am Handy ist das Fenster unten niedriger und lässt sich am Griff größer ziehen. Im Baumenü steht jedes Gebäude in einer Zeile – die Beschreibung erscheint beim Antippen.",
+        "„Das Eis wächst“: Der Rabenclan startet mit eigenen Kriegern und greift früher und öfter an.",
+        "„Kohle und Stahl“: Hrafnkels Krieger halten die Kupferkuppe, die Nebelsenke und die Eisenrinne. Neue Ziele: die Kupferkuppe zurückholen und 8 Rabenkrieger besiegen. Das Intro ist neu eingesprochen."
+      ]
+    },
+    {
       "version": "0.7.117",
       "datum": "2026-12-18",
       "uhrzeit": "18:38",

@@ -150,7 +150,12 @@ export function faehigkeitenFrei(K, kamp) { return (K.faehigkeiten || []).filter
 
 // ---------- Mission im Spiel ----------
 export function missionAnlegen(karte, z, K, id, kamp) {
-  if (z.mission && z.mission.id === id) return z.mission;
+  if (z.mission && z.mission.id === id) {
+    // geladener Spielstand: Ziele, die nach dem Speichern dazukamen (immer hinten angehängt), bekommen ihren Eintrag
+    const n = (missionNach(K, id)?.ziele || []).length;
+    while (z.mission.erfuellt.length < n) z.mission.erfuellt.push(false);
+    return z.mission;
+  }
   const m = missionNach(K, id);
   const lh = karte.gebiete.find((g) => (z.bebaut[g.id] || []).some((b) => b?.typ === "langhaus"))?.id || null;
   z.mission = { id, lh, erfuellt: (m?.ziele || []).map(() => false), ruhm: 0, ruhmLog: [], besiegt: {}, ende: null,

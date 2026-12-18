@@ -267,3 +267,26 @@ test("Frost-Warnung: wird die Höhle während der Warnung erobert, plant der Fro
   for (let t = 0; t < 90; t += 0.5) ev.push(...kiTakt(K, z, D, E, T, 0.5));
   wahr(!ev.some((e) => e.art === "frostAngriff" || e.art === "frostWarnung"), "kein Überfall, keine neue Warnung");
 });
+
+// Startheer (start_heer, M7/M8): neuer Spielstand hat sofort N Rabenkrieger (Rolle heer), Standard 0, geladener Stand bekommt keine dazu
+test("start_heer: Rabenkrieger am Stammsitz nur bei neuem Spielstand", () => {
+  const heerAnz = (z) => lebend(z).filter((u) => u.clan === "raben" && u.rolle === "heer" && u.lp > 0).length;
+  const neu = (def) => { const k = erzeugeKarte(def, T), z = neueWirtschaft(k, def, D); armeeAnlegen(k, z, E, T); kiAnlegen(k, z, D, E, T, def); return { k, z, def }; };
+  const basis = neu(M);
+  wahr(basis.z.ki.raben.aktiv, "Rabenclan ist auf der Testkarte aktiv");
+  gleich(heerAnz(basis.z), 0, "Standard: kein Startheer");
+  const mit = neu({ ...M, ki: { ...(M.ki || {}), raben: { ...(M.ki?.raben || {}), start_heer: 4 } } });
+  gleich(heerAnz(mit.z), 4, "start_heer 4: vier Heer-Krieger");
+  const heimId = mit.z.ki.raben.heim, g = gebietNachId(mit.k, heimId);
+  for (const u of lebend(mit.z).filter((x) => x.clan === "raben" && x.rolle === "heer")) {
+    wahr(mit.k.gebietVon[Math.floor(u.y) * mit.k.breite + Math.floor(u.x)] === g.index, "Startheer steht im Stammsitz-Gebiet");
+    wahr(u.sammel && u.typ === "gegner_krieger", "Typ gegner_krieger mit Sammelpunkt");
+  }
+  // geladener Stand (z.ki vorhanden): kiAnlegen legt keine weiteren Krieger an, auch nicht bei start_heer > 0
+  const vorher = lebend(mit.z).length;
+  kiAnlegen(mit.k, mit.z, D, E, T, mit.def);
+  gleich(lebend(mit.z).length, vorher, "geladener Spielstand: keine zusätzlichen Krieger");
+  const alt = neu(M);   // alter Stand (ohne Startheer), danach mit start_heer 4 geladen
+  kiAnlegen(alt.k, alt.z, D, E, T, mit.def);
+  gleich(heerAnz(alt.z), 0, "alter Stand bekommt kein Startheer nachträglich");
+});

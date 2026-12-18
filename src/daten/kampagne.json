@@ -496,8 +496,11 @@
             },
             "ki": {
               "raben": {
-                "erster_angriff_s": 720,
-                "erweitern_ab_s": 1200
+                "erster_angriff_s": 420,
+                "erweitern_ab_s": 240,
+                "angriff_pause_s": 180,
+                "start_heer": 4,
+                "min_heer_angriff": 3
               },
               "frost": {
                 "erste_s": 900,
@@ -550,7 +553,7 @@
           ],
           "sterne_ruhm": [
             100,
-            180
+            220
           ],
           "belohnung": {},
           "story": {
@@ -589,12 +592,18 @@
             "besitz": {
               "hafenmarkt": "spieler",
               "grauklippe": "spieler",
-              "kupferkuppe": "spieler",
-              "nebelsenke": "spieler"
+              "kupferkuppe": "gegner",
+              "nebelsenke": "gegner",
+              "eisenrinne": "gegner"
+            },
+            "eroberung": {
+              "eisenrinne": { "art": "angriff", "gegner": ["gegner_krieger", "gegner_krieger", "gegner_krieger"] },
+              "kupferkuppe": { "art": "angriff", "gegner": ["gegner_krieger", "gegner_krieger", "gegner_krieger"] },
+              "nebelsenke": { "art": "angriff", "gegner": ["gegner_krieger", "gegner_krieger", "gegner_krieger"] }
             },
             "start": {
               "lager": {
-                "holz": 100,
+                "holz": 140,
                 "stein": 120,
                 "nahrung": 120,
                 "silber": 60
@@ -630,13 +639,6 @@
                   "arbeiter": 0
                 },
                 {
-                  "gebiet": "kupferkuppe",
-                  "platz": 0,
-                  "typ": "mine",
-                  "stufe": 1,
-                  "arbeiter": 2
-                },
-                {
                   "gebiet": "hafenmarkt",
                   "platz": 0,
                   "typ": "schmelze",
@@ -658,13 +660,6 @@
                   "arbeiter": 2
                 },
                 {
-                  "gebiet": "nebelsenke",
-                  "platz": 0,
-                  "typ": "fischer",
-                  "stufe": 1,
-                  "arbeiter": 2
-                },
-                {
                   "gebiet": "grauklippe",
                   "platz": 0,
                   "typ": "steinmetz",
@@ -682,9 +677,12 @@
             },
             "ki": {
               "raben": {
-                "erster_angriff_s": 1200,
-                "erweitern_ab_s": 600,
-                "angriff_pause_s": 480
+                "erster_angriff_s": 360,
+                "erweitern_ab_s": 120,
+                "angriff_pause_s": 200,
+                "start_heer": 5,
+                "min_heer_angriff": 3,
+                "max_krieger": 30
               },
               "frost": {
                 "erste_s": 900,
@@ -723,11 +721,22 @@
               "stufe": 3,
               "typ": "krieger",
               "text": "Schmiede Stahl-Ausrüstung für deine Axtkrieger"
+            },
+            {
+              "art": "besitzen",
+              "gebiet": "kupferkuppe",
+              "text": "Hol dir die Kupferkuppe vom Rabenclan zurück"
+            },
+            {
+              "art": "besiegen",
+              "typ": "gegner_krieger",
+              "anzahl": 8,
+              "text": "Besiege 8 Rabenkrieger"
             }
           ],
           "sterne_ruhm": [
-            50,
-            110
+            140,
+            300
           ],
           "belohnung": {
             "koehlerei": 3,
@@ -738,7 +747,7 @@
             "vorher": [
               "Die Händler am Hafen wissen mehr: Hrafnkel lässt in der Rabenschanze Stahl schmieden – härter als alles, was dein Clan kennt.",
               "Stahl braucht Glut, die heißer brennt als Holz. Die Köhler des Fjords verkohlen Holz im Meiler – Eisen und Kohle ergeben Stahl.",
-              "Deine Siedlung aus den letzten Kämpfen steht. Baue eine Köhlerei, bring die Schmelze zur höchsten Glut und rüste deine Krieger mit Stahl. Doch Hrafnkel schaut nicht länger nur zu."
+              "Hrafnkels Krieger haben die Kupferkuppe, die Nebelsenke und die Eisenrinne besetzt. Baue eine Köhlerei, bring die Schmelze zur höchsten Glut und rüste deine Krieger mit Stahl. Doch Hrafnkel schaut nicht länger nur zu."
             ],
             "nachher": [
               "Blau glänzt der Stahl an den Äxten deiner Krieger. Zum ersten Mal sind sie Hrafnkels Leuten ebenbürtig.",
@@ -756,7 +765,7 @@
             },
             {
               "motiv": "raben",
-              "text": "Deine Siedlung aus den letzten Kämpfen steht. Baue eine Köhlerei, bring die Schmelze zur höchsten Glut und rüste deine Krieger mit Stahl. Doch Hrafnkel schaut nicht länger nur zu."
+              "text": "Hrafnkels Krieger haben die Kupferkuppe, die Nebelsenke und die Eisenrinne besetzt. Baue eine Köhlerei, bring die Schmelze zur höchsten Glut und rüste deine Krieger mit Stahl. Doch Hrafnkel schaut nicht länger nur zu."
             }
           ]
         },

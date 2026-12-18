@@ -22,7 +22,7 @@ AUSSPRACHE = {"Hrafnkel": "Rafnkel",             # nur für die Stimme (Whisper 
               "Clan": "Klan"}                    # M8-Intro (18.12.2026): „Clan“ klang wie „Klang“
 PFLICHT = {"espenhain", "clan", "köhler", "späher", "axtkrieger"}   # muss Whisper genau so hören, sonst gilt die Fassung als falsch
 # (M8-Intro 18.12.2026: „Köder“ statt Köhler, „Speer“ statt Späher, „Klang“ statt Clan, „Axtkläger“ statt Axtkrieger)
-ZUSAMMEN = [(r"\bEspen[- ]?[Hh]ain\b", "Espenhain"), (r"\b[KC]lan\b", "Clan"), (r"\b[Aa]xt[- ]?[Kk]rieger", "Axtkrieger")]   # Whisper schreibt „Espen Hain“ / „Klan“ – für den Vergleich vereinheitlichen
+ZUSAMMEN = [(r"\bEspen[- ]?[Hh]ain\b", "Espenhain"), (r"\b[KC]lan\b", "Clan"), (r"\b[Aa]xt[- ]?[Kk]rieger", "Axtkrieger"), (r"\b[Rr]aben[- ]?[Kk]rieger", "Rabenkrieger")]   # Whisper schreibt „Espen Hain“ / „Klan“ – für den Vergleich vereinheitlichen
 PAUSE_SATZ, PAUSE_ABSATZ = 0.35, 0.7
 VERSUCHE, GUT_GENUG = 8, 0.9
 # --saat=N: andere Würfe als beim letzten Lauf (gleiche Saat → gleiche Fassungen)
@@ -47,7 +47,8 @@ def saetze(text):
 
 # ganze Wörter (Meldung 17.12.2026: „Weg“ klang wie „weg“ = fort – kurzes e; als „Weeg“ geschrieben spricht sie es lang)
 AUSSPRACHE_WORT = [(r"\bWeg\b", "Weeg"),
-                   (r"\bAxtkrieger", "Axt Krieger"), (r"\bStahl-Ausrüstung", "Stahl Ausrüstung")]   # M8 (18.12.2026): „Axtkläger“, „Miete Stalausrüstung“
+                   (r"\bAxtkrieger", "Axt Krieger"), (r"\bStahl-Ausrüstung", "Stahl Ausrüstung"),
+                   (r"\bRabenkrieger", "Raben Krieger")]   # M8 (18.12.2026): „Axtkläger“, „Miete Stalausrüstung“, „Grabenkläger“
 
 
 def sprechbar(t):

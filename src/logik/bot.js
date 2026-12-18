@@ -165,7 +165,7 @@ function heilBruchteil(liste) {
 function feindeIn(gid) {
   const s = new Map();
   for (const u of A.verteidiger(z, gid)) if (u.lp > 0) s.set(u.id, u);
-  if (z.besitz[gid] === "gegner") for (const u of A.lebend(z)) if (u.clan === "raben" && u.lp > 0) s.set(u.id, u);
+  if (z.besitz[gid] === "gegner") for (const u of A.lebend(z)) if (u.clan === "raben" && u.lp > 0 && u.rolle === "heer") s.set(u.id, u);   // Besatzungen anderer Gebiete rücken nicht aus – nur das Heer
   return [...s.values()];
 }
 

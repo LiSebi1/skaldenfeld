@@ -340,12 +340,25 @@ test("Mission 7 „Das Eis wächst“: startet mit Frostland; zurückholen zähl
 test("Mission 8 „Kohle und Stahl“: Startsiedlung aus den Vormissionen, Köhlerei/Schmelze 3/Schmiede 3 frei, Rabenclan greift an", () => {
   const { m, z } = missionStart("m8_stahl");
   gleich([z.freigeschaltet.koehlerei, z.freigeschaltet.schmelze, z.freigeschaltet.schmiede], [3, 3, 3]);
-  for (const gid of ["hafenmarkt", "grauklippe", "kupferkuppe", "nebelsenke"]) gleich(z.besitz[gid], "spieler", gid);
+  for (const gid of ["nebelwald", "hafenmarkt", "grauklippe"]) gleich(z.besitz[gid], "spieler", gid);
+  for (const gid of ["kupferkuppe", "nebelsenke", "eisenrinne"]) gleich(z.besitz[gid], "gegner", gid + " gehört dem Rabenclan");
+  for (const gid of ["kupferkuppe", "nebelsenke", "eisenrinne"]) gleich(verteidiger(z, gid).filter((u) => u.typ === "gegner_krieger").length, 3, gid + ": Raben-Besatzung");
   const typen = Object.values(z.bebaut).flat().filter(Boolean).map((b) => b.typ + b.stufe).sort().join(",");
-  for (const t of ["langhaus2", "schmelze2", "schmiede2", "mine1", "fischer1", "steinmetz1"]) wahr(typen.includes(t), "Startgebäude " + t + ": " + typen);
-  wahr(z.ki.raben.aktiv && z.ki.raben.naechsterAngriff <= 1200, "Rabenclan wird aktiv");
+  for (const t of ["langhaus2", "schmelze2", "schmiede2", "steinmetz1"]) wahr(typen.includes(t), "Startgebäude " + t + ": " + typen);
+  wahr(z.ki.raben.aktiv && z.ki.raben.naechsterAngriff <= 400, "Rabenclan wird aktiv");
+  gleich(lebend(z).filter((u) => u.clan === "raben" && u.rolle === "heer").length, z.ki.raben.cfg.start_heer, "Startheer steht");
+  wahr(z.ki.raben.cfg.start_heer > 0, "M8: Rabenclan hat ein Startheer");
   wahr(z.ki.frost.cfg.besetzen, "Frost-Vormarsch weiter an");
-  gleich(m.ziele.map((x) => x.art).join(","), "gebaeude,besitzen,lager,ausruestung");
+  // neue Ziele (18.12.2026) hinten angehängt – die ersten vier bleiben an ihrer Stelle (alte Spielstände speichern erfuellt[] je Index)
+  gleich(m.ziele.map((x) => x.art).join(","), "gebaeude,besitzen,lager,ausruestung,besitzen,besiegen");
+});
+
+test("Alter Spielstand mit weniger Zielen: neue Ziele bekommen einen Eintrag, nichts gilt fälschlich als erfüllt", () => {
+  const { karte, z, m } = missionStart("m8_stahl");
+  z.mission.erfuellt = [true, true, false, false];   // Stand von vor dem Update (4 Ziele)
+  MI.missionAnlegen(karte, z, K, "m8_stahl", null);
+  gleich(z.mission.erfuellt, [true, true, false, false, false, false], "aufgefüllt");
+  gleich(z.mission.erfuellt.length, m.ziele.length);
 });
 
 test("Mission 9 „Silber für Speere“ und 10 „Der Eisriese“: Söldner-Ziel zählt, Eisriese wacht im Riesengrab, Speerträger frei", () => {

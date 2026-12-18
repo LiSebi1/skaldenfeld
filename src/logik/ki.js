@@ -32,6 +32,7 @@ export const KI_STANDARD = {
     angriff_pause_s: 240,
     pause_nach_eroberung_s: 90,   // nach jedem neuen Gebiet sammelt sich der Rabenclan erst, bevor er das nächste angreift
     min_heer_angriff: 4,
+    start_heer: 0,               // so viele Rabenkrieger (Rolle „heer“) stehen bei einem NEUEN Spielstand schon am Stammsitz (geladene Spielstände bekommen keine dazu)
     // Einnahmen je Sekunde
     grund_je_gebiet: { holz: 0.07, nahrung: 0.06 },
     bauten_je_entscheidung: 2,   // so viele Bauten höchstens je Entscheidung (wenn das Geld reicht)
@@ -85,6 +86,15 @@ export function kiAnlegen(karte, z, D, E, themen, mission) {
     frost: { naechste: cfg.frost.erste_s, welle: 0, gewarnt: false, zug: null, cfg: cfg.frost, land: (cfg.frost.land_start || []).filter((id) => gebietNachId(karte, id)) },
   });
   if (ki.raben.aktiv) bebaut[ki.raben.heim][0] = { typ: "langhaus", stufe: 1, bau: null, clan: "raben" };
+  // Startheer: gleich am Stammsitz aufgestellt (nur hier, bei neuem Spielstand – der Zweig für geladene Stände liegt oben)
+  if (ki.raben.aktiv && cfg.raben.start_heer > 0) {
+    const m = gebietMitte(karte, ki.raben.heim), sammel = { x: m.x, y: m.y }, ok = begehbarFn(karte, themen);
+    for (let i = 0; i < cfg.raben.start_heer; i++) {
+      const w = (i / cfg.raben.start_heer) * Math.PI * 2 + 0.3;
+      const pos = naechsteBegehbare(karte.breite, karte.hoehe, ok, m.x + Math.cos(w) * 2, m.y + Math.sin(w) * 2, 5) || sammel;
+      einheitErzeugen(z, E, "gegner_krieger", pos, { clan: "raben", rolle: "heer", sammel });
+    }
+  }
   lagerBautenAnlegen(karte, z);
   wachenFreistellen(karte, z, themen);
   return ki;

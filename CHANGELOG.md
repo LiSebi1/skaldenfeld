@@ -4,6 +4,36 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.118 — 18.12.2026
+Rabenclan in M7/M8 gefährlich, Handy-Oberfläche platzsparend.
+
+### Hinzugefügt
+- **Handy-Oberfläche** (nur schmale Bildschirme, Bedingung wie die kompakte Leiste; iPad/PC unverändert):
+  - Rohstoffe in einer schmalen Zeile (Symbol + Zahl), Ketten nur mit Endprodukt im Goldrahmen (orange, wenn eine Zutat fehlt), volles Lager/Hunger rot, Bürger rot bei vollen Wohnplätzen. Antippen klappt die ausführliche Ansicht auf (▾/▴).
+  - Titelzeile: Ziele als Knopf „🎯 0/3 · ⭐ 0“ (öffnet die Ziel-Liste); Vollbild, Ton, Zuschau-Bot, App und Neu im ⋯-Menü.
+  - Fenster unten 36 % hoch, Kopf in einer Zeile, Griff zum Größerziehen (75 %). Baumenü: eine Zeile je Gebäude, Beschreibung beim Antippen, „in Gebiet ›“ im Kopf. Gebiet: „Besetzen · Kosten“ in einem Knopf, Vorräte/Bonus/Bauplätze als kleine Felder.
+- **Rabenclan-Startheer:** neue KI-Einstellung `start_heer` (Standard 0) – bei neuem Spielstand stehen so viele Rabenkrieger am Stammsitz.
+- **M7 „Das Eis wächst“:** Rabenclan mit 4 Kriegern, erster Angriff ab 7 min (statt 12), Ausbreiten ab 4 min (statt 20), Pause 3 min, schon ab 3 Kriegern. Sterne-Schwellen 100/220.
+- **M8 „Kohle und Stahl“:** Kupferkuppe, Nebelsenke und Eisenrinne gehören dem Rabenclan (je 3 Rabenkrieger Besatzung), Startheer 5, erster Angriff ab 6 min. Neue Ziele (hinten angehängt): Kupferkuppe zurückholen, 8 Rabenkrieger besiegen. Sterne-Schwellen 140/300. Intro-Satz 3 und Zielansage neu eingesprochen.
+
+### Bugs
+- Geladene Spielstände bekommen Ziele, die nach dem Speichern dazugekommen sind, nachgetragen (`missionAnlegen`). Vorher hätte ein alter Stand weniger Ziel-Einträge gehabt.
+- Bot (Balance-Werkzeug/Zuschau-Bot): zählt bei Raben-Gebieten nur das Raben-Heer als Gegner, nicht Besatzungen ferner Gebiete – sonst griff er Raben-Gebiete nie an.
+- Erzählerstimme: Aussprachehilfe für „Rabenkrieger“ (Whisper hörte „Grabenkläger“).
+
+### Getestet
+- Alle 440 Tests grün (`node tests/lauf.js`, in einem sauberen Arbeitsbaum nur mit den Dateien dieses Release), neu: `start_heer` (Standard 0, Startheer bei neuem Stand, keins beim Laden), M8-Startlage, alter Spielstand bekommt neue Ziele nachgetragen.
+  - Gegenproben: `start_heer`-Bedingung verfälscht → rot; Nachtragen der Ziele entfernt → rot.
+- Bot (`werkzeuge/durchspielen.mjs`): M7 vorsichtig/normal/schnell Sieg in 19/19/20 min (2/2/0 Raben-Angriffe), M8 Sieg in 30/28/24 min (2/2/1 Angriffe), alle 2 Sterne. Übrige Missionen gewinnen weiter mit 3 Sternen.
+- Alter M8-Spielstand (alte Daten gespielt, gespeichert, mit neuen Daten geladen und weitergespielt): keine Fehler.
+- Handy (Playwright Chromium + WebKit): iPhone 13, iPhone SE, iPhone quer – kein Überlauf, keine Fehler, nichts verdeckt in Leiste zu/auf, Ziele, ⋯-Menü, Baumenü, Gebiet, großem Fenster und Gebäudefenstern. iPad hoch/quer und PC pixelgleich zu vorher.
+- Zuschau-Bot am iPhone mit neuer Oberfläche: in 75 s 5 Gebäude gebaut, 2 Gebiete besetzt, keine Fehler.
+- Sprachaufnahmen M8 Szene 3 und 4 mit Whisper gegengehört (alle Sätze ≥ 80 %).
+- **Nicht geprüft:** echte iPhones/iPads; die Sterne-Schwellen sind nur am Bot eingestellt.
+
+### Danke
+- Sebastian (Rabenclan in M7/M8 zu harmlos, Handy zu wenig Platz)
+
 ## 0.7.117 — 18.12.2026
 iPad als App: Leiste oben unter dem Weichzeichner des Systems hervorgeholt; Versionsnummer auf der Weltkarte verschwindet nicht mehr hinter dem Missionsfenster.
 

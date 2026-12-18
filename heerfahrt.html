@@ -550,6 +550,112 @@
     body.info-offen .zoom,body.info-offen .armee,body.info-offen .truppen{opacity:0;visibility:hidden;pointer-events:none}
   }
 
+  /* ===== Handy platzsparend (Wunsch 18.12.2026) =====
+     „Handy“ = dieselbe Bedingung wie kleinesGeraet im Skript: (max-width:599px), (max-height:500px). Das Fenster unten gibt es nur unter
+     900 px Breite (Bottom-Sheet) – dafür steht bei den Fenster-Regeln zusätzlich (max-width:899px). iPad und PC bleiben unverändert:
+     alles Neue ist dort per CSS ausgeblendet (.nh = nur am Handy sichtbar, .kh = am Handy ausgeblendet). */
+  .nh{display:none !important}
+  .p-ziele,.p-mehr,.res .p-auf,.res .kz,.p-griff{display:none}
+  .me-menue{position:fixed;z-index:70;min-width:210px;max-width:calc(100vw - 16px);display:flex;flex-direction:column;padding:5px;gap:2px;
+    background:rgba(26,21,18,.98);border:2px solid var(--panel-edge);border-radius:13px;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+  .me-eintrag{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;text-align:left;cursor:pointer;color:var(--text);
+    font:800 14px 'Nunito',sans-serif;background:transparent;border:0;border-radius:9px}
+  .me-eintrag:active{background:#352a20}
+  .me-eintrag.sicher{color:#fff;background:#7a2a1e}
+  .me-eintrag .me-ic{flex:none;width:24px;display:flex;align-items:center;justify-content:center;font-size:17px}
+  @media (max-width:599px),(max-height:500px){
+    .nh{display:inline !important} .kh{display:none !important}
+    /* Titelzeile: Ziele als kleiner Knopf, selten Genutztes im ⋯-Menü (die echten Knöpfe bleiben im Dokument, unsichtbar) */
+    .titel{gap:4px;padding:5px 5px 5px 9px;flex-wrap:nowrap}
+    .titel .ic{display:none}
+    .titel h1{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .titel .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .titel .vollbild-knopf,.titel .ton-knopf,#b-bot,#b-neu,#b-app{position:absolute !important;right:6px;bottom:0;width:1px !important;height:1px !important;min-width:0 !important;
+      margin:0 !important;padding:0 !important;border:0 !important;opacity:0;overflow:hidden;pointer-events:none !important}
+    .p-ziele:not([hidden]){display:block;flex:none;min-height:34px;padding:0 8px;border-radius:9px;border:1.5px solid rgba(230,188,82,.55);background:rgba(0,0,0,.25);
+      color:var(--gold);font:800 12.5px 'Nunito',sans-serif;white-space:nowrap;cursor:pointer}
+    .p-ziele.auf{background:rgba(230,188,82,.18)}
+    .p-mehr{display:block;flex:none;min-width:34px;min-height:34px;padding:0;border-radius:9px;border:0;background:transparent;color:var(--text);font:900 18px 'Nunito',sans-serif;cursor:pointer}
+    .p-mehr[aria-expanded="true"]{background:rgba(255,255,255,.1)}
+    #ziele.zu{display:none}   /* zugeklappt steht der Stand im Knopf oben; aufgeklappt erscheint die Liste unter der Kopfzeile */
+    #ziele:not(.zu){width:100%;max-width:none}
+    /* Rohstoffe: eine schmale Zeile (Symbol + Zahl), Ketten nur mit Endprodukt; Antippen klappt die ausführliche Ansicht auf */
+    .res{pointer-events:auto !important;cursor:pointer}
+    .res:not(.p-offen){display:flex !important;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 1px;width:100%;overflow:hidden;
+      padding:3px 4px;border-radius:11px;background:rgba(16,13,11,.86);box-shadow:0 2px 8px rgba(0,0,0,.45)}
+    .res:not(.p-offen) .rc{flex:none;min-width:0;padding:3px 1px;border:0;border-radius:8px;background:transparent;box-shadow:none !important;line-height:1}
+    .res:not(.p-offen) .rc .s,.res:not(.p-offen) .rc .zn{display:none}
+    .res:not(.p-offen) .rc .kz{display:inline}
+    .res:not(.p-offen) .rc .w{font-size:12px;white-space:nowrap}
+    .res:not(.p-offen) .rc .ic{font-size:12px}
+    .res:not(.p-offen) .rc.hunger{box-shadow:0 0 0 1.5px var(--rot) !important}
+    .res:not(.p-offen) .rc.wohnvoll .w{color:#ff8a76}
+    .res:not(.p-offen) .rgruppe{display:flex !important;flex:none;gap:0;padding:1px 3px;border-radius:8px;background:rgba(0,0,0,.2);
+      box-shadow:inset 0 0 0 1.5px rgba(240,201,96,.6) !important}   /* Goldrahmen mit Innenabstand, damit die Zahl nicht am Rahmen klebt */
+    .res:not(.p-offen) .rgruppe.hat-knapp{box-shadow:inset 0 0 0 1.5px rgba(240,135,44,.95) !important}   /* orange: eine Zutat ist knapp */
+    .res:not(.p-offen) .rgruppe > .rc:not(:last-child){display:none}
+    .res:not(.p-offen) .rgruppe > .rc::before{display:none}
+    .res:not(.p-offen) .p-auf{display:flex;flex:none;width:12px;align-items:center;justify-content:center;color:var(--text-dim);font-size:12px}
+    .res.p-offen .p-auf{display:flex;grid-column:1 / -1;flex:1 1 100%;align-items:center;justify-content:center;height:14px;color:var(--text-dim);font-size:12px}
+  }
+  @media (max-width:360px){
+    .res:not(.p-offen) .rc .w{font-size:11px} .res:not(.p-offen) .rc .ic{font-size:11px}
+    .res:not(.p-offen) .rgruppe{padding:1px 2px} .res:not(.p-offen) .p-auf{width:10px}
+  }
+  /* Fenster unten (Gebiet/Bauplatz/Gebäude): niedriger (36 %), Kopf in einer Zeile, Griff zum Vergrößern (75 %) */
+  @media (max-width:599px),(max-height:500px) and (max-width:899px){
+    body{--info-h:max(36vh,140px)} body.info-gross{--info-h:75vh}
+    @supports (height:1dvh){body{--info-h:max(36dvh,140px)} body.info-gross{--info-h:75dvh}}
+    .info{max-height:var(--info-h)}
+    body.info-offen .zoom,body.info-offen .tempo{bottom:calc(var(--info-h) + 12px)}
+    body.info-offen .armee{bottom:calc(var(--info-h) + 66px)}
+    body.info-gross .zoom,body.info-gross .truppen{opacity:0;visibility:hidden;pointer-events:none}   /* groß gezogen: kein Platz für Zoom, Tippen auf die Karte reicht */
+    .info .p-griff{display:block;position:absolute;left:50%;top:0;z-index:2;width:140px;height:20px;margin-left:-70px;touch-action:none;cursor:grab}
+    .info .p-griff i{position:absolute;left:50%;top:6px;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:rgba(255,255,255,.3)}
+    .info .kopf{padding:14px 8px 6px 12px;gap:8px}
+    .info .kopf .ic{width:28px;height:28px;font-size:18px;border-radius:8px}
+    .info .kopf .tx{display:flex;align-items:baseline;gap:8px}
+    .info .kopf h2{flex:0 1 auto;min-width:0;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .info .kopf .thema{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .info .kopf .thema.p-link .nh{margin-left:4px}
+    .info .kopf .thema.p-link{align-self:stretch;display:flex;align-items:center;color:var(--frost);font-weight:800;cursor:pointer}
+    .info .zu{width:36px;height:36px;font-size:16px}
+    .info .inhalt{padding-top:8px;gap:6px}
+    .info .abs{gap:2px}
+    .info .zurueck{min-height:34px;padding:0 10px;font-size:12px}
+    /* Baumenü: eine Zeile je Gebäude – Bild | Name, Kosten, Bauzeit, Standort | Bauen; Beschreibung erst nach dem Antippen */
+    .info .opt{display:grid;grid-template-columns:30px minmax(0,1fr) auto;column-gap:8px;row-gap:1px;align-items:center;padding:5px 8px;cursor:pointer}
+    .info .opt .oben{display:contents}
+    .info .opt .oi{grid-column:1;grid-row:1 / span 3;width:auto;font-size:22px;align-self:center}
+    .info .opt .ot{grid-column:2;grid-row:1;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;min-width:0}
+    .info .opt .ot b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+    .info .opt .ot .anz{margin-left:0;font-size:10px;padding:0 5px}
+    .info .opt .ot .anz.neu{display:none}
+    .info .opt .ot > .dim.kl{display:none;flex:1 1 100%;margin-top:2px;line-height:1.3}
+    .info .opt.auf .ot > .dim.kl{display:block}
+    .info .opt > .unten.kosten{grid-column:2;grid-row:2;gap:2px 6px}
+    .info .opt > .unten.kosten .chip{padding:0 6px;font-size:12px;min-height:20px}
+    .info .opt > .tipp{grid-column:2;grid-row:3;min-width:0}
+    .info .opt > .tipp .kl{font-size:11px !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .info .opt > .tipp .knopf{display:none}
+    .info .opt.auf > .tipp .kl{white-space:normal}
+    .info .opt.auf > .tipp .knopf{display:block}
+    .info .opt > .unten.bauen{grid-column:3;grid-row:1 / span 3;margin:0}
+    .info .opt > .unten.bauen .knopf{min-height:36px;padding:0 12px;font-size:13px}
+    .info .opt > .unten.bauen .warn{display:none}
+    .info .opt > .grund{display:none !important;grid-column:2 / 4;grid-row:4}
+    .info .opt.auf > .grund{display:block !important}
+    /* Gebiet: Besitz + „grenzt an dein Gebiet“ in einer Reihe, Besetzen mit Kosten im Knopf, Vorräte/Bonus/Bauplätze als kleine Felder */
+    .info .p-besitz{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 10px}
+    .info .p-besitz .t,.info .p-besetzen .t{display:none}
+    .info .p-besetzen .chips{display:contents}
+    .info .p-besetzen .chip{display:none}
+    .info .p-chips{display:flex !important;flex-direction:row;flex-wrap:wrap;gap:6px}
+    .info .p-chips:empty{display:none !important}
+    .info .p-chips .pc{padding:2px 8px;border-radius:8px;background:rgba(0,0,0,.3);border:1px solid #4a3c2e;font-size:12.5px;font-weight:700}
+    .info .p-chips .pc b{color:var(--gold);font-weight:800}
+  }
+
   #fehler{position:fixed;z-index:50;left:12px;right:12px;top:calc(70px + var(--sat));display:none;padding:12px 14px;
     background:#3a1612;border:2px solid var(--rot);border-radius:12px;color:#ffd9d2;font-size:13px;word-break:break-word}
 </style>
@@ -587,6 +693,8 @@
     <a href="./" aria-label="Kampagne" title="Kampagne">🗺<span class="lang"> Kampagne</span></a>
     <button id="b-app" class="neu" type="button" hidden aria-label="Als App installieren" title="Skaldenfeld als App auf dem Startbildschirm">📲<span class="lang"> App</span></button>
     <button id="b-neu" class="neu" type="button" aria-label="Mission neu starten" title="Mission neu starten">↻<span class="lang"> Neu</span></button>
+    <button id="b-ziele" class="p-ziele" type="button" hidden aria-label="Missionsziele" aria-expanded="false"></button>
+    <button id="b-mehr" class="p-mehr" type="button" aria-label="Mehr: Vollbild, Ton, Neu starten" aria-haspopup="true" aria-expanded="false">⋯</button>
   </div>
   <div id="res" class="res" aria-label="Vorräte"></div>
   <button id="ziele" class="ziele" type="button" hidden aria-label="Missionsziele (antippen zum Auf-/Zuklappen)"></button>
