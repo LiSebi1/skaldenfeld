@@ -2,6 +2,7 @@
 // Nur Darstellung – die Regeln stehen in ../logik/mission.js.
 
 import { alleMissionen, missionOffen, freigeschaltetFuer, faehigkeitenFrei, weltStand } from "../logik/mission.js";
+import { zeigeNeuigkeiten, nachUpdateZeigen } from "./neuigkeiten.js";
 
 function el(tag, attr = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -75,7 +76,7 @@ export function zeigeKampagne(opts) {
   // Konto: angemeldet → Stand auf allen Geräten gleich; sonst nur auf diesem Gerät
   const ko = opts.konto;
   const kontoKnopf = ko ? (ko.name
-    ? el("button", { type: "button", class: "k-konto an", title: "Dein Stand ist auf allen Geräten gleich. Tippen zum Abmelden.", onclick: () => { if (confirm("Auf diesem Gerät abmelden?")) ko.abmelden(); } }, "👤", el("span", { class: "lang" }, " " + ko.name + " ☁︎"))
+    ? el("button", { type: "button", class: "k-konto an", title: ko.name + " – dein Stand ist auf allen Geräten gleich. Tippen: Neuigkeiten, Abmelden", onclick: (e) => kontoMenue(e.currentTarget, ko) }, "👤", el("span", { class: "lang" }, " " + ko.name + " ☁︎"))
     : el("button", { type: "button", class: "k-konto", title: "Anmelden: auf jedem Gerät weiterspielen", onclick: () => ko.anmelden(), "aria-label": "Anmelden" }, "👤", el("span", { class: "lang" }, " Anmelden"))) : null;
   const kopf = el("div", { class: "k-kopf" },
     el("img", { src: "icons/icon-192.png", alt: "", width: 56, height: 56 }),
@@ -218,11 +219,12 @@ export function zeigeKampagne(opts) {
     knopf("🌍", "Ganze Welt – alle Akte", () => { verbergeFenster(); requestAnimationFrame(() => welt?.ganzeWelt()); }), knopf("📍", "Zur gewählten Mission", () => { zeichneDetails(); zeigeFenster(); welt?.zoomZu(gewaehlt); }));
   fuss = el("div", { class: "k-fuss" },
     el("button", { type: "button", class: "k-link", onclick: () => opts.onFrei() }, "🗺 Freies Spiel (Espenhain-Tal, alles offen)"),
-    el("span", { class: "k-version" }, opts.version ? "v" + opts.version : ""));
+    el("button", { type: "button", class: "k-version k-link", title: "Was sich geändert hat", onclick: () => zeigeNeuigkeiten() }, (opts.version ? "v" + opts.version + " · " : "") + "📜 Neuigkeiten"));
   zeichneDetails();
   const oben = el("div", { class: "k-oben" }, kopf, clan);
   const box = el("div", { id: "kampagne", class: "kampagne welt" }, leinwand, oben, weltKnoepfe, details);
   document.body.appendChild(box);
+  setTimeout(() => nachUpdateZeigen(), 1500);   // nach einem Update einmal „Was ist neu“
   import("./weltkarte.js").then(({ Weltkarte }) => {
     if (!box.isConnected) return;
     welt = new Weltkarte(leinwand, K.welt, {
@@ -316,4 +318,16 @@ export function zeigeAbschluss({ m, ende, ruhmLog, neuFrei, clanRuhmVorher, clan
         el("button", { type: "button", class: "k-knopf sek", onclick: onNochmal }, sieg ? "↻ Nochmal (mehr Sterne)" : "↻ Neu versuchen"))));
   document.body.appendChild(box);
   return box;
+}
+
+// Konto-Menü (Wunsch 18.12.2026): Neuigkeiten und Abmelden – statt sofort „Abmelden?“ zu fragen
+function kontoMenue(knopf, ko) {
+  const alt = document.getElementById("k-konto-menue"); if (alt) { alt.remove(); return; }
+  const r = knopf.getBoundingClientRect();
+  const menue = el("div", { id: "k-konto-menue", role: "menu", style: "position:fixed;z-index:46;top:" + Math.round(r.bottom + 6) + "px;right:" + Math.max(8, Math.round(innerWidth - r.right)) + "px;display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:12px;background:rgba(20,15,11,.96);border:2px solid var(--panel-edge,#5a4a3a);box-shadow:0 8px 24px rgba(0,0,0,.5)" },
+    el("div", { style: "padding:4px 10px 2px;font:800 13px 'Nunito',sans-serif;color:var(--text-dim,#a99a82)" }, "👤 " + ko.name),
+    el("button", { type: "button", class: "k-knopf sek", role: "menuitem", onclick: () => { menue.remove(); zeigeNeuigkeiten(); } }, "📜 Neuigkeiten"),
+    el("button", { type: "button", class: "k-knopf sek", role: "menuitem", onclick: () => { menue.remove(); if (confirm("Auf diesem Gerät abmelden?")) ko.abmelden(); } }, "🚪 Abmelden"));
+  (document.getElementById("kampagne") || document.body).appendChild(menue);
+  setTimeout(() => document.addEventListener("click", function weg(e) { if (!menue.contains(e.target)) { menue.remove(); document.removeEventListener("click", weg); } }), 0);
 }

@@ -4,6 +4,32 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.113 — 18.12.2026
+Update-Verlauf für Spieler: Unter „📜 Neuigkeiten“ steht verständlich, was sich geändert hat, und nach einem Update erscheint einmal „Was ist neu“.
+
+### Hinzugefügt
+- **📜 Neuigkeiten:**
+  - Ein eigener Update-Verlauf für Spieler (`src/daten/neuigkeiten.json`), je Version mit Titel und den Rubriken Neu / Verbessert / Behoben.
+  - In Spielersprache, ohne Technisches. Er reicht zurück bis zu Akt 2 und zum eigenen Server.
+  - Erreichbar über das Konto oben rechts und unten im Missionsfenster („v0.7.x · 📜 Neuigkeiten“), auch ohne Anmeldung.
+- **„Was ist neu“ nach einem Update:** Einmal automatisch, nur die Versionen seit dem letzten Besuch. Beim allerersten Besuch nicht.
+- **Konto-Menü:** Ein Tipp auf das Konto öffnet ein kleines Menü (📜 Neuigkeiten, 🚪 Abmelden), statt gleich „Abmelden?“ zu fragen.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle 429 Tests grün (`node tests/lauf.js`), davon 2 neu:
+  - Versionsvergleich und „seit dem letzten Besuch“.
+  - Neuigkeiten-Datei gültig, neueste zuerst, nicht neuer als das Spiel, nichts Technisches.
+- Im Browser (Desktop, iPad, iPhone) gegen eine Test-Instanz mit angemeldetem Testkonto:
+  - „Was ist neu“ erscheint nach einem Update mit den richtigen Versionen und beim nächsten Laden nicht mehr.
+  - Konto-Menü öffnet sich, „Neuigkeiten“ zeigt alle Versionen.
+  - Das Fenster passt auf jeden Bildschirm, keine Fehler.
+
+### Danke
+- Danke an Sebastian für den Wunsch nach einem Update-Verlauf für Spieler.
+
 ## 0.7.112 — 18.12.2026
 Die Einladung „Skaldenfeld als App“ zeigt am iPad in Brave die richtige Stelle, und Dialoge im Admin-Bereich passen aufs iPhone.
 

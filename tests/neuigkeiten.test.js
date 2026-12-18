@@ -1,0 +1,28 @@
+// Update-Verlauf für Spieler (src/daten/neuigkeiten.json, im Spiel „📜 Neuigkeiten“)
+import { readFileSync } from "node:fs";
+import { test, gleich, wahr } from "./pruef.js";
+import { neuer, seit } from "../src/darstellung/neuigkeiten.js";
+import { VERSION } from "../src/version.js";
+
+console.log("Neuigkeiten:");
+const N = JSON.parse(readFileSync(new URL("../src/daten/neuigkeiten.json", import.meta.url), "utf8"));
+
+test("Versionsvergleich und „seit dem letzten Besuch“", () => {
+  wahr(neuer("0.7.110", "0.7.109") && neuer("0.8.0", "0.7.112") && !neuer("0.7.9", "0.7.10") && !neuer("0.7.1", "0.7.1"));
+  const v = [{ version: "0.7.112" }, { version: "0.7.111" }, { version: "0.7.109" }, { version: "0.7.105" }];
+  gleich(seit(v, "0.7.109", "0.7.112").map((x) => x.version), ["0.7.112", "0.7.111"]);
+  gleich(seit(v, "0.7.110", "0.7.111").map((x) => x.version), ["0.7.111"], "nichts aus der Zukunft");
+});
+
+test("Neuigkeiten-Datei: gültig, neueste zuerst, nicht neuer als das Spiel, nur Spielersprache", () => {
+  const l = N.versionen;
+  wahr(Array.isArray(l) && l.length > 0);
+  for (const v of l) {
+    wahr(/^\d+\.\d+\.\d+$/.test(v.version) && /^\d{4}-\d{2}-\d{2}$/.test(v.datum) && v.titel, "Kopf " + v.version);
+    wahr(["neu", "verbessert", "behoben"].some((k) => Array.isArray(v[k]) && v[k].length), "Inhalt " + v.version);
+    const text = JSON.stringify(v);
+    wahr(!/\b(server\/|admin|Test|\.js\b|API|Commit)/.test(text), "nichts Technisches in " + v.version);
+  }
+  for (let i = 1; i < l.length; i++) wahr(neuer(l[i - 1].version, l[i].version), "absteigend bei " + l[i].version);
+  wahr(!neuer(l[0].version, VERSION), "neueste Neuigkeit nicht neuer als das Spiel");
+});

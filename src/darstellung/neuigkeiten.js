@@ -1,0 +1,97 @@
+// Update-Verlauf für Spieler („📜 Neuigkeiten“, Wunsch 18.12.2026: „professionell, was sich geändert hat, dass es für
+// Spieler/Kunden passt“). Inhalt: src/daten/neuigkeiten.json (wird bei jedem Release mitgepflegt).
+// - zeigeNeuigkeiten(): Fenster mit allen Versionen (Neu / Verbessert / Behoben)
+// - nachUpdateZeigen(version): einmal nach einem Update automatisch „Was ist neu“ – nur die Versionen seit dem letzten Besuch
+import { VERSION } from "../version.js";
+
+const MERKER = "skaldenfeld-gesehene-version";
+const RUBRIKEN = [["neu", "✨ Neu"], ["verbessert", "🔧 Verbessert"], ["behoben", "🐞 Behoben"]];
+const teile = (v) => String(v || "0").split(".").map((x) => parseInt(x, 10) || 0);
+// a neuer als b?  (MAJOR.MINOR.PATCH)
+export function neuer(a, b) {
+  const x = teile(a), y = teile(b);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+}
+// Versionen, die seit „gesehen“ dazugekommen sind (höchstens bis „jetzt“), neueste zuerst
+export function seit(versionen, gesehen, jetzt = VERSION) {
+  return (versionen || []).filter((v) => neuer(v.version, gesehen) && !neuer(v.version, jetzt));
+}
+const datumText = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || "")); return m ? Number(m[3]) + "." + Number(m[2]) + "." + m[1] : ""; };
+
+let daten = null;
+async function laden() {
+  if (daten) return daten;
+  const r = await fetch("src/daten/neuigkeiten.json?_=" + Date.now(), { cache: "no-store" });
+  daten = await r.json();
+  return daten;
+}
+
+function stil() {
+  if (document.getElementById("neuigkeiten-css")) return;
+  const st = document.createElement("style"); st.id = "neuigkeiten-css";
+  st.textContent = `#neuigkeiten .k-fenster{max-width:560px}
+    #neuigkeiten h2{margin:0 0 4px} #neuigkeiten .nk-unter{color:var(--text-dim,#a99a82);font-size:13px;margin-bottom:10px}
+    #neuigkeiten .nk-version{border-top:1px solid rgba(255,255,255,.08);padding:12px 0 4px}
+    #neuigkeiten .nk-version:first-of-type{border-top:0}
+    #neuigkeiten .nk-kopf{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+    #neuigkeiten .nk-kopf b{font-size:16px;color:var(--gold,#e6bc52)} #neuigkeiten .nk-kopf span{color:var(--text-dim,#a99a82);font-size:12px}
+    #neuigkeiten .nk-jetzt{font-size:11px;font-weight:800;color:#1b130b;background:var(--gold,#e6bc52);border-radius:6px;padding:1px 6px}
+    #neuigkeiten h4{margin:8px 0 2px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dim,#a99a82)}
+    #neuigkeiten ul{margin:0;padding-left:20px} #neuigkeiten li{margin:3px 0;line-height:1.45}
+    #neuigkeiten .nk-knoepfe{display:flex;justify-content:flex-end;margin-top:12px}`;
+  document.head.appendChild(st);
+}
+
+// nur: Liste von Versionen (z. B. „seit dem letzten Besuch“); ohne = alle
+export async function zeigeNeuigkeiten({ nur = null, titel = "📜 Neuigkeiten" } = {}) {
+  if (document.getElementById("neuigkeiten")) return;
+  let liste;
+  try { liste = nur || (await laden()).versionen || []; } catch (_) { liste = []; }
+  stil();
+  const box = document.createElement("div");
+  box.id = "neuigkeiten"; box.className = "k-overlay"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Neuigkeiten");
+  const fenster = document.createElement("div"); fenster.className = "k-fenster";
+  const h = document.createElement("h2"); h.textContent = titel;
+  const unter = document.createElement("div"); unter.className = "nk-unter"; unter.textContent = "Was sich in Skaldenfeld geändert hat · deine Version " + VERSION;
+  fenster.append(h, unter);
+  if (!liste.length) { const p = document.createElement("p"); p.textContent = "Gerade keine Neuigkeiten."; fenster.append(p); }
+  for (const v of liste) {
+    const abschnitt = document.createElement("section"); abschnitt.className = "nk-version";
+    const kopf = document.createElement("div"); kopf.className = "nk-kopf";
+    const t = document.createElement("b"); t.textContent = v.titel || "Version " + v.version;
+    const s = document.createElement("span"); s.textContent = "Version " + v.version + (v.datum ? " · " + datumText(v.datum) : "");
+    kopf.append(t, s);
+    if (v.version === VERSION) { const j = document.createElement("span"); j.className = "nk-jetzt"; j.textContent = "aktuell"; kopf.append(j); }
+    abschnitt.append(kopf);
+    for (const [schluessel, name] of RUBRIKEN) {
+      const punkte = v[schluessel];
+      if (!Array.isArray(punkte) || !punkte.length) continue;
+      const h4 = document.createElement("h4"); h4.textContent = name;
+      const ul = document.createElement("ul");
+      for (const p of punkte) { const li = document.createElement("li"); li.textContent = p; ul.append(li); }
+      abschnitt.append(h4, ul);
+    }
+    fenster.append(abschnitt);
+  }
+  const knoepfe = document.createElement("div"); knoepfe.className = "nk-knoepfe";
+  const zu = document.createElement("button"); zu.type = "button"; zu.className = "k-knopf"; zu.textContent = "Schließen";
+  zu.onclick = () => box.remove();
+  knoepfe.append(zu); fenster.append(knoepfe);
+  box.append(fenster);
+  box.addEventListener("click", (e) => { if (e.target === box) box.remove(); });
+  document.addEventListener("keydown", function esc(e) { if (e.key === "Escape") { box.remove(); document.removeEventListener("keydown", esc); } });
+  // Auf der Kampagnenkarte blendet die Seite alles direkt im <body> aus – dort ins Kampagnen-Element hängen
+  (document.getElementById("kampagne") || document.body).appendChild(box);
+}
+
+// Einmal nach einem Update: „Was ist neu“ mit den Versionen seit dem letzten Besuch. Beim allerersten Besuch nichts zeigen.
+export async function nachUpdateZeigen() {
+  let gesehen = null;
+  try { gesehen = localStorage.getItem(MERKER); localStorage.setItem(MERKER, VERSION); } catch (_) { return; }
+  if (!gesehen || !neuer(VERSION, gesehen)) return;
+  try {
+    const neu = seit((await laden()).versionen, gesehen);
+    if (neu.length) zeigeNeuigkeiten({ nur: neu, titel: "✨ Was ist neu" });
+  } catch (_) { /* ohne Neuigkeiten-Datei: still */ }
+}

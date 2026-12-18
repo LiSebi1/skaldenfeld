@@ -1,0 +1,124 @@
+{
+  "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen.",
+  "versionen": [
+    {
+      "version": "0.7.113",
+      "datum": "2026-12-18",
+      "titel": "Neuigkeiten im Spiel",
+      "neu": [
+        "Unter „📜 Neuigkeiten“ siehst du jetzt, was sich in Skaldenfeld geändert hat – über dein Konto oben rechts oder unten im Missionsfenster.",
+        "Nach einem Update zeigt das Spiel einmal kurz, was neu ist."
+      ],
+      "verbessert": [
+        "Ein Tipp auf dein Konto öffnet jetzt ein kleines Menü (Neuigkeiten, Abmelden), statt sofort nach dem Abmelden zu fragen."
+      ]
+    },
+    {
+      "version": "0.7.112",
+      "datum": "2026-12-18",
+      "titel": "Als App auf dem iPad",
+      "verbessert": [
+        "Die Anleitung „Skaldenfeld als App“ zeigt jetzt je nach Browser, wo der Teilen-Knopf sitzt – auch in Brave am iPad."
+      ],
+      "behoben": [
+        "Der Knopf „Teilen-Menü öffnen“ führte auf iPhone und iPad nicht zu „Zum Home-Bildschirm“. Er ist dort entfallen."
+      ]
+    },
+    {
+      "version": "0.7.111",
+      "datum": "2026-12-18",
+      "titel": "Stahl, Schmelze und Übersicht",
+      "neu": [
+        "Die Vorratsleiste zeigt die ganze Stahl-Kette in einem Rahmen: Eisenerz → Eisen + Kohle → Stahl.",
+        "Fehlt einer Schmelze Erz oder Kohle, ist die Zutat oben orange umrandet, und das Schmelzen-Fenster sagt, worauf sie wartet.",
+        "Ideen und Fehler kannst du jetzt auch auf der Kampagnenkarte melden (💡)."
+      ],
+      "verbessert": [
+        "Erze und Kohle bleiben in der Leiste sichtbar, solange eine Schmelze sie braucht – auch bei leerem Lager.",
+        "Die Mine erklärt die Aufteilung verständlicher, z. B. „2 Arbeiter teilen sich auf 3 Erze auf – je ⅔ Arbeiter pro Erz“.",
+        "Die Kopfleiste der Kampagnenkarte passt jetzt auf jedes Handy.",
+        "Das Intro und der Abschluss von „Kohle und Stahl“ sind neu eingesprochen."
+      ],
+      "behoben": [
+        "Der Vollbild-Knopf war ein leeres Feld – das Symbol ist wieder da."
+      ]
+    },
+    {
+      "version": "0.7.110",
+      "datum": "2026-12-18",
+      "titel": "Neue Versionen auf einen Blick",
+      "neu": [
+        "Gibt es eine neue Version, erscheint im Spiel ein Hinweis – „Jetzt aktualisieren“ speichert und lädt neu.",
+        "Meldungen über 💡 helfen uns jetzt noch mehr: Mitgeschickt wird, was in den Minuten davor im Spiel passiert ist (ohne getippte Texte)."
+      ]
+    },
+    {
+      "version": "0.7.109",
+      "datum": "2026-12-18",
+      "titel": "Kürzere Adresse",
+      "verbessert": [
+        "Das Spiel erreichst du jetzt einfach unter spiel.skaldenfeld.com – alte Lesezeichen funktionieren weiter."
+      ]
+    },
+    {
+      "version": "0.7.107",
+      "datum": "2026-12-18",
+      "titel": "Überfälle schneller abwehren",
+      "verbessert": [
+        "Schickst du deine Armee in ein eigenes Gebiet, in dem Gegner stehen, greift sie an, sobald sie das Gebiet betritt – statt erst zur Mitte zu laufen."
+      ]
+    },
+    {
+      "version": "0.7.106",
+      "datum": "2026-12-18",
+      "titel": "Melden und schönere Landschaft",
+      "neu": [
+        "Mit dem 💡-Knopf in der Kopfleiste kannst du Ideen und Fehler direkt aus dem Spiel melden."
+      ],
+      "verbessert": [
+        "Felsen und Erze sitzen jetzt sichtbar im Boden, mit Gras, Sand oder Geröll am Fuß.",
+        "Frostkriecher laufen sichtbar über den Schnee der Frost-Lager."
+      ],
+      "behoben": [
+        "Eine Mine mit drei Erzen und einem Arbeiter zeigte „½“ statt „⅓“."
+      ]
+    },
+    {
+      "version": "0.7.105",
+      "datum": "2026-12-18",
+      "titel": "Der Frostwurm",
+      "neu": [
+        "Der Frostkriecher ist jetzt ein Frostwurm mit eisblau leuchtenden Augen – er windet sich und schnappt zu."
+      ],
+      "verbessert": [
+        "Im Schnee tragen Felsen und Erz Schneekappen und fügen sich besser in die Landschaft ein."
+      ]
+    },
+    {
+      "version": "0.7.104",
+      "datum": "2026-12-18",
+      "titel": "Eigener Server",
+      "neu": [
+        "Skaldenfeld läuft jetzt auf einem eigenen Server mit sicherer Verbindung. Dein Spielstand wird jede Nacht gesichert."
+      ],
+      "verbessert": [
+        "Das Spiel lädt nichts mehr von fremden Diensten – auch die Schriften kommen vom eigenen Server."
+      ]
+    },
+    {
+      "version": "0.7.103",
+      "datum": "2026-12-17",
+      "titel": "Akt 2: Frost und Raben",
+      "neu": [
+        "Hrafnkel, der Frostgebundene, wartet im Finale von Akt 2: viel stärker als bisher, mit Frostschlag, Eispanzer und beschworenen Frostkriechern."
+      ],
+      "verbessert": [
+        "„Das Eis wächst“: Fast das ganze Land liegt unter Eis, und der verbündete Rabenclan überfällt dich.",
+        "Das Rabenland zeigt sichtbar, dass der Rabenclan mit dem Frost verbündet ist.",
+        "Die Weltkarte zeigt echte Fjorde und den Gebirgspass zwischen Akt 1 und Akt 2.",
+        "Den Handelsposten baust du jetzt am Kai eines Hafens – wer handeln will, muss den Hafen erobern.",
+        "Im Intro von „Ankunft im Espenhain“ zieht der Clan gemächlich durch den Schnee."
+      ]
+    }
+  ]
+}
