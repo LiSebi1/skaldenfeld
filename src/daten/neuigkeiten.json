@@ -2,6 +2,15 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen.",
   "versionen": [
     {
+      "version": "0.7.130",
+      "datum": "2026-12-18",
+      "uhrzeit": "21:15",
+      "titel": "Handel auf einen Blick",
+      "verbessert": [
+        "Am Handelsposten steht jede Ware in einer Zeile mit den Knöpfen „Verkaufen“ und „Kaufen“ – die Söldner erreichst du ohne langes Scrollen."
+      ]
+    },
+    {
       "version": "0.7.125",
       "datum": "2026-12-18",
       "uhrzeit": "20:41",

@@ -4,6 +4,26 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.130 — 18.12.2026
+Handelsposten kompakt: eine Zeile je Ware.
+
+### Hinzugefügt
+- Keine neuen Funktionen.
+
+### Bugs
+- **Handel zu groß** (gemeldet von Sebastian):
+  - Jede Ware brauchte eine eigene Zeile plus zwei große Knöpfe; bis „Söldner“ musste man weit scrollen.
+  - Jetzt gibt es eine Zeile je Ware (Name, Lagerbestand) mit zwei schmalen Knöpfen unter den Spaltenköpfen „Verkaufen“ und „Kaufen“.
+  - Beide Knöpfe lesen sich „gibst → bekommst“ (z. B. „10 → 5 🪙“ bzw. „5 🪙 → 10“).
+  - Gemessen in M9 mit 6 Waren: ca. 300 statt ca. 660 Pixel. `data-bot`-Werte für den Zuschau-Bot sind unverändert.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+- Browser M9 (Handelsposten am Kai gesetzt), iPhone 13 und PC: kein Überlauf in den Knöpfen, Knöpfe 40 px hoch, keine Seitenfehler.
+
+### Danke
+- Sebastian
+
 ## 0.7.129 — 18.12.2026
 Admin: Alpha-Tester wie Testkonten kennzeichnen.
 

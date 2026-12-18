@@ -348,9 +348,11 @@
   .k-vk b{display:block;color:#ffe08a;font-size:14.5px} .k-vk span{display:block;font-size:12.5px;line-height:1.35;color:var(--text-dim)}
   .k-vorte{margin-top:10px;font-size:13px;font-weight:700;color:var(--text-dim)}
   .k-hinweis-akt{margin-top:12px;padding:8px 10px;border-radius:10px;font-weight:800;font-size:13.5px;color:#cfe6f7;background:rgba(143,196,232,.12);border:1px solid rgba(143,196,232,.4)}
-  .handel{display:grid;grid-template-columns:1fr 1fr;gap:5px 6px;align-items:center;margin:7px 0 9px}
-  .handel .erzname{grid-column:1/-1}
-  .handel .hk{width:100%;min-height:38px;padding:2px 6px;font-size:12.5px;line-height:1.2}
+  .handel{display:grid;grid-template-columns:minmax(0,1fr) 92px 92px;gap:6px;align-items:center;margin:0 0 6px}
+  .handel .erzname{grid-column:auto;min-width:0} .handel .erzname small{display:block}
+  .info .handel .hk{width:100%;min-height:40px;padding:2px 4px;font-size:12.5px;line-height:1.15;white-space:nowrap;box-shadow:0 3px 0 #11181c}
+  .handel.hkopf{margin:6px 0 2px} .handel.hkopf span{font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--text-dim);text-align:center}
+  .handel.hkopf span:first-child{text-align:left}
   .k-nr.k-schloss{background:linear-gradient(180deg,#a9bfd0,#5b7183);font-size:19px}
   .k-hinweis-akt.ok{color:#cdeec4;background:rgba(104,194,88,.12);border-color:rgba(104,194,88,.45)}
   .k-bed-titel{margin-bottom:4px} .k-bed{margin:0;padding:0;list-style:none;font-weight:700;font-size:13px} .k-bed li{margin:3px 0;color:#ffcfb4} .k-bed li.ok{color:#a9e69b}

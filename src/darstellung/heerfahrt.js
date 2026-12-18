@@ -806,10 +806,12 @@ async function start() {
       el("div", { class: "dim kl" }, "Ein Tipp tauscht ein Bündel – sofort, zu festen Preisen."),
       hafen ? el("div", { class: "kl hafen-bonus" }, "⚓ Hafen-Bonus: " + Math.round(((hafen.verkauf ?? 1) - 1) * 100) + " % mehr Silber beim Verkauf, " + Math.round((1 - (hafen.kauf ?? 1)) * 100) + " % billiger beim Kauf") : null,
       haendler.haendler ? el("div", { class: "warn kl" }, "💤 " + haendler.grund) : null,
+      // Kompakt (Wunsch 18.12.2026: „man muss weit runterscrollen bis Söldner“): eine Zeile je Ware, Spaltenköpfe statt Text in jedem Knopf
+      offen.length ? el("div", { class: "handel hkopf" }, el("span", {}, "Ware"), el("span", {}, "Verkaufen"), el("span", {}, "Kaufen")) : null,
       ...offen.map((id) => { const pr = preise[id];
-        return el("div", { class: "handel" }, erzName(id, "im Lager " + Math.floor(zustand.lager[id] || 0)),
-          knopfH(id, "verkauf", "Verkaufen " + pr.menge + " → " + pr.verkauf + " " + si.icon),
-          knopfH(id, "kauf", "Kaufen " + pr.menge + " für " + pr.kauf + " " + si.icon)); }),
+        return el("div", { class: "handel" }, erzName(id, String(Math.floor(zustand.lager[id] || 0))),
+          knopfH(id, "verkauf", pr.menge + " → " + pr.verkauf + " " + si.icon),
+          knopfH(id, "kauf", pr.kauf + " " + si.icon + " → " + pr.menge)); }),   // beide Knöpfe: „gibst → bekommst“
       spaeter.length ? el("div", { class: "dim kl" }, "🔒 Mit Ausbau: " + spaeter.map((id) => res(id).icon + " " + res(id).name + " (Stufe " + abStufe("handelt", id) + ")").join(", ")) : null));
     const st = W.soeldnerStand(zustand, D);
     const arten = Object.keys(d.soeldner || {}).filter((t) => abStufe("heuert", t) > 0 && abStufe("heuert", t) <= max && E.einheiten[t]);
