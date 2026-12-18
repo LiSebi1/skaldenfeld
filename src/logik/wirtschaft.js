@@ -661,6 +661,22 @@ function sollProMin(karte, z, D, gid, g) {
   return { quelle: q.id, ertrag, menge: n * s.rate * hunger * bonusFaktor(karte, gid, ertrag) * (1 + (g.lage || 0)), erschoepft: false };
 }
 
+// Anteil eines Arbeiters als Text: 0.5 → „½“, 1/3 → „⅓“, 1.5 → „1½“, 2 → „2“ (sonst eine Nachkommastelle)
+const BRUECHE = [[1 / 2, "½", "die Hälfte"], [1 / 3, "⅓", "ein Drittel"], [2 / 3, "⅔", "zwei Drittel"], [1 / 4, "¼", "ein Viertel"],
+  [3 / 4, "¾", "drei Viertel"], [1 / 5, "⅕", "ein Fünftel"], [2 / 5, "⅖", "zwei Fünftel"], [3 / 5, "⅗", "drei Fünftel"],
+  [4 / 5, "⅘", "vier Fünftel"], [1 / 6, "⅙", "ein Sechstel"], [5 / 6, "⅚", "fünf Sechstel"], [1 / 8, "⅛", "ein Achtel"]];
+export function anteilText(n) {
+  const ganz = Math.floor(n + 1e-9), rest = n - ganz;
+  if (rest < 1e-6) return String(ganz);
+  const b = BRUECHE.find(([w]) => Math.abs(w - rest) < 0.005);
+  return b ? (ganz || "") + b[1] : String(Math.round(n * 10) / 10).replace(".", ",");
+}
+// Erklärung beim Abwechseln: „der Arbeiter wechselt zwischen den Erzen ab – je ein Drittel.“
+export function wechselText(arbeiter, anteil) {
+  const b = BRUECHE.find(([w]) => Math.abs(w - anteil) < 0.005);
+  return (arbeiter === 1 ? "der Arbeiter wechselt" : arbeiter + " Arbeiter wechseln") + " zwischen den Erzen ab – je " + (b ? b[2] : anteilText(anteil) + " Arbeiter") + ".";
+}
+
 // Mine mit mehreren Erzen: Wie viele Arbeiter sind auf welchem Erz? (Wunsch 13.12.2026)
 // - Fest zugeteilt (g.erze = { kupfererz: 1, … }): so wie eingestellt.
 // - Der Rest verteilt sich AUTOMATISCH gleichmäßig auf die Erze, die gerade gehen (Vorrat da, Lager nicht voll):

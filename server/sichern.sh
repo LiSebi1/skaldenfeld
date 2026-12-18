@@ -15,3 +15,4 @@ mv "$DATEI.teil" "$DATEI"
 ln -sf "konten-$STEMPEL.tar.gz" "$ZIEL/neueste.tar.gz"
 find "$ZIEL" -name 'konten-*.tar.gz' -mtime +14 -delete
 logger -t skaldenfeld "Sicherung $(basename "$DATEI") ($(du -h "$DATEI" | cut -f1), $(tar -tzf "$DATEI" | grep -c 'spielstaende/.*\.json') Spielstände)"
+/usr/local/bin/skaldenfeld-status || true   # Admin-Bereich: Liste der Sicherungen

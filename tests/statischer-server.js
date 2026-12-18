@@ -3,6 +3,7 @@
 // Start: npm start   ->   http://localhost:8137   (Port/Datenordner für Tests: SKALDENFELD_PORT, SKALDENFELD_DATEN)
 import { createServer } from "node:http";
 import { kontoAblage, apiHandler } from "../server/konto.js";
+import { adminAblage, adminHandler, meldeHandler, nutzungMerken } from "../server/admin.js";
 import { readFile, stat, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join, extname, normalize } from "node:path";
@@ -39,7 +40,17 @@ async function versioniere(text) {
 const wurzel = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.SKALDENFELD_PORT) || 8137;
 // SKALDENFELD_COOKIE_SECURE=1 auf dem Server (HTTPS): Anmelde-Cookie nur über HTTPS
-const api = apiHandler(kontoAblage(process.env.SKALDENFELD_DATEN || join(wurzel, "kontodaten")), { sicher: process.env.SKALDENFELD_COOKIE_SECURE === "1" });
+const DATEN = process.env.SKALDENFELD_DATEN || join(wurzel, "kontodaten");
+const SICHER = process.env.SKALDENFELD_COOKIE_SECURE === "1";
+const kontoAbl = kontoAblage(DATEN), adminAbl = adminAblage(DATEN);
+const stumm = (f) => (...a) => { try { f(...a); } catch { /* Statistik darf das Spiel nie stören */ } };
+const api = apiHandler(kontoAbl, { sicher: SICHER,
+  beiAktiv: stumm((name, art) => nutzungMerken(adminAbl, name, art)),
+  beiSpeichern: stumm((name) => nutzungMerken(adminAbl, name, undefined)) });
+// Admin-Bereich /admin/ (server/admin.js): auf dem Server nur mit Caddy-Kopf (SKALDENFELD_ADMIN_SCHLUESSEL), am PC nur von localhost
+const admin = adminHandler(kontoAbl, adminAbl, { wurzel, sicher: SICHER, schluessel: process.env.SKALDENFELD_ADMIN_SCHLUESSEL || "",
+  statusOrdner: process.env.SKALDENFELD_STATUS || null });
+const melde = meldeHandler(kontoAbl, adminAbl);
 // Nie ausliefern: Kontodaten, Git, Archive, Server-Code, Sicherungs-Skripte, Referenz – alles, was mit . oder _ beginnt
 const GESPERRT = /^\/(kontodaten|server|backup|referenz|logs|node_modules|werkzeuge)(\/|$)|\/[._][^/]*|\.(bat|zip|ps1|md|log)$/i;
 const typen = {
@@ -54,9 +65,12 @@ const typen = {
 
 createServer(async (req, res) => {
   try {
+    if (await admin(req, res)) return;
+    if (await melde(req, res)) return;
     if (await api(req, res)) return;
     let pfad = decodeURIComponent(req.url.split("?")[0]).replace(/\\/g, "/");
     if (pfad === "/") pfad = "/index.html";
+    if (pfad === "/admin/") pfad = "/admin/index.html";
     if (GESPERRT.test(pfad)) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Nicht gefunden"); return; }
     // Ausbruch aus dem Projektordner verhindern.
     const datei = normalize(join(wurzel, pfad));
@@ -74,6 +88,7 @@ createServer(async (req, res) => {
       "Cache-Control": "no-cache, no-store, must-revalidate",
       "Pragma": "no-cache",
       "Expires": "0",
+      ...(pfad.startsWith("/admin/") ? { "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow" } : {}),
     });
     res.end(inhalt);
   } catch {

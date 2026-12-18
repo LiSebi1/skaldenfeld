@@ -10,6 +10,7 @@
 // einem anderen Gerät, lehnt der Server Speichern von hier ab (409) – das Spiel hier hält an und bietet
 // „Hier weiterspielen“ an (holt den neuesten Stand).
 
+import { geraeteArt } from "./melder.js";
 const ABGLEICH = /^skaldenfeld-(kampagne|mission-[a-z0-9_]+|heerfahrt-[a-z0-9_]+)$/;
 const META = "skaldenfeld-sync";
 // Sicherung eines Spielstands, bevor ein anderer ihn ersetzt (nur auf diesem Gerät, wird nicht abgeglichen).
@@ -57,7 +58,7 @@ function wirdPassiv(k) {
 export async function beanspruchen() {
   if (!name) return;
   try {
-    const r = await fetch("/api/aktiv", { method: "POST", headers: KOPF, credentials: "same-origin", body: JSON.stringify({ geraet: geraetId() }) });
+    const r = await fetch("/api/aktiv", { method: "POST", headers: KOPF, credentials: "same-origin", body: JSON.stringify({ geraet: geraetId(), art: geraeteArt() }) });
     if (r.ok) passiv = false;
   } catch (_) { /* offline */ }
 }

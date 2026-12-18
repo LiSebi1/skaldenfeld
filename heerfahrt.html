@@ -67,8 +67,8 @@
   .titel .neu{flex:none;min-width:44px;height:44px;margin:-6px 0;padding:0 8px;font:800 13px 'Nunito',sans-serif;color:var(--text-dim);
     background:transparent;border:0;border-left:1px solid #3a2f26;cursor:pointer;white-space:nowrap}
   .titel .neu[hidden]{display:none}
-  @media (max-width:599px){.titel .neu .lang,.titel a .lang{display:none} #b-app,.titel .ton-knopf,#b-neu{min-width:36px;padding:0 4px} .titel a{padding:10px 6px 10px 8px}}
-  @media (max-width:359px){.titel .ic{display:none}}
+  @media (max-width:599px){.titel .neu .lang,.titel a .lang{display:none} #b-app,.titel .ton-knopf,#b-neu,#b-melder{min-width:36px;padding:0 4px} .titel a{padding:10px 6px 10px 8px}}
+  @media (max-width:430px){.titel .ic{display:none} #b-app,.titel .ton-knopf,#b-neu,#b-melder,.titel .vollbild-knopf{min-width:32px;padding:0 2px}}   .titel h1{font-size:18px} .titel .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .titel > div:nth-child(2){min-width:0}   /* Handy: 💡 braucht Platz, Kopfleiste darf nicht umbrechen */
   /* Einladung „Skaldenfeld als App“ (erscheint von selbst auf der Startseite, sonst über 📲) */
   .app-einladung{position:fixed;z-index:60;left:0;right:0;bottom:calc(64px + var(--sab));display:flex;justify-content:center;padding:0 12px;pointer-events:none;animation:ae-rein .35s ease-out}
   .app-einladung.ipad{bottom:auto;top:calc(12px + var(--sat));justify-content:flex-end}
@@ -233,7 +233,7 @@
   /* Ton: Knopf (🔊/🔇) und Einstellungsfeld */
   .k-kopf .k-ton{margin-left:8px;min-width:44px;padding:0 10px;font-size:18px}
   .k-kopf > .k-ton:nth-child(3){margin-left:auto}
-  .titel .ton-knopf{font-size:17px}
+  .titel .ton-knopf,#b-melder{font-size:17px}
   .vollbild-knopf{display:inline-flex;align-items:center;justify-content:center;gap:2px} .vollbild-knopf svg{flex:none}
   .vollbild-knopf .lang{display:none}   /* nur das Symbol, Erklärung im Tooltip */
   .ton-feld{position:fixed;z-index:65;width:min(280px,calc(100vw - 16px));display:flex;flex-direction:column;gap:10px;padding:12px 14px;background:rgba(26,21,18,.97);border:2px solid var(--panel-edge);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.55);color:var(--text);font:700 14px 'Nunito',sans-serif}

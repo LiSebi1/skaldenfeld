@@ -69,6 +69,64 @@ export function schneeFuss(g, ox, w, r) {
   g.fillStyle = "#f3f8fb";
   g.beginPath(); g.ellipse(ox - w * 0.45, 0.6, w * 0.6, 2.1, 0, 0, 7); g.ellipse(ox + w * 0.5, 0.9, w * 0.65 + r * 2, 2.3, 0, 0, 7); g.ellipse(ox + (r - 0.5) * w, 1.1, w * 0.4, 1.7, 0, 0, 7); g.fill();
 }
+// ---------- Brocken im Boden (alle Böden außer Schnee): Kontaktschatten + Bodenband + Bodenmaterial am Fuß ----------
+// Nur flache Füllungen. f = { bn: Bodenart, rgb: [r,g,b] Bodenfarbe der Kachel, r, r2: Zufall je Brocken, stein: [Fläche, Licht, Schatten] des Brockens, big: Begleitsteine }
+const frac = (x) => x - Math.floor(x);
+export function bodenSchatten(g, ox, w) {   // eng und weich direkt unter der Basis, nicht seitlich versetzt
+  g.fillStyle = "rgba(25,18,10,0.15)"; g.beginPath(); g.ellipse(ox + 0.3, 1.3, w * 1.15, w * 0.34, 0, 0, 7); g.fill();
+  g.fillStyle = "rgba(25,18,10,0.26)"; g.beginPath(); g.ellipse(ox + 0.1, 0.8, w * 0.9, w * 0.21, 0, 0, 7); g.fill();
+}
+function kiesel(g, x, y, s, farben, q) {   // kleiner Stein, Form je q (0..1) leicht anders
+  g.fillStyle = farben[0]; g.beginPath(); g.moveTo(x - s, y); g.lineTo(x - s * (0.6 + q * 0.3), y - s * 0.85); g.lineTo(x + s * 0.2, y - s * (1 + q * 0.3)); g.lineTo(x + s, y - s * 0.4); g.lineTo(x + s * 0.9, y); g.closePath(); g.fill();
+  g.fillStyle = farben[1]; g.beginPath(); g.moveTo(x - s * 0.6, y - s * 0.85); g.lineTo(x + s * 0.2, y - s * (1 + q * 0.3)); g.lineTo(x + s, y - s * 0.4); g.lineTo(x - s * 0.1, y - s * 0.35); g.closePath(); g.fill();
+}
+export function bodenFuss(g, ox, w, f) {
+  const R = (i) => frac(Math.sin((f.r * 131.7 + f.r2 * 57.3 + i * 7.31 + ox * 1.7) * 12.9898) * 43758.5453);
+  const [r0, g0, b0] = f.rgb, bn = f.bn;
+  const mix = (k) => `rgb(${Math.min(255, Math.round(r0 * k))},${Math.min(255, Math.round(g0 * k))},${Math.min(255, Math.round(b0 * k))})`;
+  const dunkel = mix(bn === "sand" ? 0.9 : 0.78), mitte = mix(0.95), hell = mix(1.12);
+  const n = 5 + Math.floor(R(0) * 2);
+  // 1) Bodenband: überdeckt die Unterkante (eingesunken), unregelmäßig je Brocken
+  for (let i = 0; i < n; i++) {
+    const x = ox + (-1 + 2 * (i + 0.2 + R(i + 1) * 0.6) / n) * w * 1.02, rx = w * (0.26 + R(i + 9) * 0.2), ry = 1.5 + R(i + 17) * 1.3, y = 0.5 - R(i + 3) * 0.5;
+    g.fillStyle = dunkel; g.beginPath(); g.ellipse(x, y + 0.5, rx, ry, 0, 0, 7); g.fill();
+    g.fillStyle = mitte; g.beginPath(); g.ellipse(x - 0.4, y - 0.1, rx * 0.8, ry * 0.62, 0, 0, 7); g.fill();
+  }
+  // 2) Bodenmaterial je Boden
+  const stein = bn === "fels" ? [mix(1.13), mix(1.34), mix(0.84)] : f.stein;
+  if (bn === "gras" || bn === "wald") {   // Grasbüschel wachsen über die Unterkante
+    const cs = [mix(0.72), mix(1.0), mix(1.22)], m = 4 + Math.floor(R(30) * 3);
+    for (let i = 0; i < m; i++) {
+      const x = ox + (-1 + 2 * (i + R(31 + i) * 0.7) / m) * w * 0.95, h = 2.6 + R(40 + i) * 2.4, y = 1.1;
+      for (let k = -1; k <= 1; k++) { g.fillStyle = cs[(k + 1 + i) % 3]; g.beginPath(); g.moveTo(x + k * 1.1 - 0.7, y); g.lineTo(x + k * 1.9 + (R(50 + i) - 0.5) * 1.2, y - h * (k === 0 ? 1 : 0.7)); g.lineTo(x + k * 1.1 + 0.7, y); g.fill(); }
+    }
+  } else if (bn === "sand") {   // Sandwehe: heller Haufen an der Seite + Rippelstrich
+    const s = R(60) < 0.5 ? 1 : -1;
+    g.fillStyle = hell; g.beginPath(); g.ellipse(ox + s * w * 0.55, 0.9, w * 0.62, 1.9, 0, 0, 7); g.ellipse(ox - s * w * 0.3, 1.3, w * 0.45, 1.5, 0, 0, 7); g.fill();
+    g.strokeStyle = dunkel; g.lineWidth = 0.6; g.lineCap = "round"; g.beginPath(); g.moveTo(ox + s * w * 0.3, 2.6); g.lineTo(ox + s * w * 1.0, 2.2); g.stroke();
+  } else if (bn === "moor") {   // Schlamm + Moos
+    g.fillStyle = mix(0.62); g.beginPath(); g.ellipse(ox - w * 0.3, 1.1, w * 0.7, 1.8, 0, 0, 7); g.ellipse(ox + w * 0.55, 1.5, w * 0.55, 1.5, 0, 0, 7); g.fill();
+    g.fillStyle = "#5f7a38"; g.beginPath(); g.ellipse(ox - w * 0.45, -0.2, w * 0.4, 1.5, 0, 0, 7); g.ellipse(ox + w * 0.2, 0.1, w * 0.3, 1.2, 0, 0, 7); g.fill();
+    g.fillStyle = "#74924a"; g.beginPath(); g.ellipse(ox - w * 0.5, -0.6, w * 0.22, 0.8, 0, 0, 7); g.fill();
+  } else {   // Fels/Geröll, Erde, Glutboden: Erdkrümel
+    g.fillStyle = mix(0.6); g.beginPath();
+    const m = 5 + Math.floor(R(70) * 4);
+    for (let i = 0; i < m; i++) { const x = ox + (R(71 + i) * 2 - 1) * (w + 3), y = 0.8 + R(90 + i) * 2.6, rr = 0.55 + R(110 + i) * 0.55; g.moveTo(x + rr, y); g.arc(x, y, rr, 0, 7); }
+    g.fill();
+  }
+  // 3) Kiesel am Fuß (auf Fels/Geröll größer und mehr)
+  const nk = (bn === "fels" ? 2 : 1) + Math.floor(R(120) * 2);
+  for (let i = 0; i < nk; i++) kiesel(g, ox + (R(121 + i) * 2 - 1) * w * 0.95, 1.0 + R(140 + i) * 1.4, (bn === "fels" ? 1.4 : 1.0) + R(150 + i) * 0.9, stein, R(160 + i));
+  // 4) Begleitsteine und Splitter etwas abseits (nur große Brocken)
+  if (f.big) {
+    const m = 1 + Math.floor(R(170) * 2);
+    for (let i = 0; i < m; i++) {
+      const s = i % 2 ? 1 : -1, x = ox + s * (w + 1.5 + R(171 + i) * 5), y = 1.2 + R(180 + i) * 2.4, sz = 1.2 + R(190 + i) * 1.3;
+      g.fillStyle = "rgba(25,18,10,0.2)"; g.beginPath(); g.ellipse(x + 0.3, y + 0.5, sz * 1.1, sz * 0.4, 0, 0, 7); g.fill();
+      kiesel(g, x, y, sz, stein, R(200 + i));
+    }
+  }
+}
 function adernRumpf(g, ox, w, hh, f, hl) {
   g.fillStyle = f; g.beginPath(); g.moveTo(ox - w, 0); g.lineTo(ox - w * 0.7, -hh * 0.7); g.lineTo(ox - w * 0.1, -hh); g.lineTo(ox + w * 0.7, -hh * 0.8); g.lineTo(ox + w, 0); g.closePath(); g.fill();
   g.fillStyle = hl; g.beginPath(); g.moveTo(ox - w * 0.7, -hh * 0.7); g.lineTo(ox - w * 0.1, -hh); g.lineTo(ox + w * 0.7, -hh * 0.8); g.lineTo(ox + w * 0.1, -hh * 0.4); g.closePath(); g.fill();
@@ -83,11 +141,17 @@ function felsMitAdern(g, o) {
   const stein = glut ? (o.kalt ? "#5a5250" : "#4a3f3b") : o.kalt ? "#7d8b9a" : o.raben ? "#52453f" : zinn ? "#65676d" : eisen ? "#7a6458" : "#77716a";
   const licht = o.kalt ? "" : "rgba(255,255,255,0.22)";
   const rFuss = (o.v2 * 13.7) % 1;
+  const fu = !o.kalt && o.fuss;   // Bodenmaterial am Fuß (nicht im Schnee)
+  const neben = v2 > 0.25 && v2 < 0.75;
   if (o.kalt) schneeSchatten(g, w);
+  else if (fu) { bodenSchatten(g, -2 * m, w); if (neben) bodenSchatten(g, 7 * m, 4.5); }
   // kleiner Nebenstein (hinten rechts bzw. links), schlicht
-  if (v2 > 0.25 && v2 < 0.75) {
+  if (neben) {
     if (o.kalt) { schneeStein(g, 7 * m, 4.5, 6, KALT_STEIN.nebenfels); schneeKappe(g, 7 * m, 4.5, 6, v, v2, 0.8); }
-    else adernRumpf(g, 7 * m, 4.5, 6, o.raben ? "#4a3e38" : "#69645d", "rgba(255,255,255,0.18)");
+    else {
+      adernRumpf(g, 7 * m, 4.5, 6, o.raben ? "#4a3e38" : "#69645d", "rgba(255,255,255,0.18)");
+      if (fu) bodenFuss(g, 7 * m, 4.5, { ...fu, r: v2, r2: v, big: false });
+    }
   }
   g.save(); g.translate(-2 * m, 0);
   if (glut) { g.fillStyle = "rgba(255,120,40,0.16)"; g.beginPath(); g.ellipse(0, -h * 0.45, w * 1.25, h * 0.8, 0, 0, 7); g.fill(); }   // leichter Schein
@@ -119,6 +183,7 @@ function felsMitAdern(g, o) {
   g.globalAlpha = 1;
   if (kappe) schneeKappe(g, 0, w, h, v, v2, o.kalt ? 0.78 : 0.8);
   if (o.kalt) schneeFuss(g, 0, w, rFuss);
+  else if (fu) bodenFuss(g, 0, w, { ...fu, r: v, r2: v2, big: true });
   g.restore();
   if (o.kalt && v2 > 0.25 && v2 < 0.75) schneeFuss(g, 7 * m, 4.5, v);
 }

@@ -40,14 +40,21 @@ ssh -i ~/.ssh/skaldenfeld_server root@NEUE_IP sh /opt/skaldenfeld/server/wiederh
 
 ## 4. Domain umstellen
 
-Beim Domain-Anbieter (netcup) die A-Einträge `@`, `www` und `spiel` von skaldenfeld.com auf `NEUE_IP` ändern.
+Beim Domain-Anbieter (netcup) die A-Einträge `@`, `www`, `spiel` und `admin` von skaldenfeld.com auf `NEUE_IP` ändern.
 Nach einigen Minuten bis Stunden holt sich der Server die HTTPS-Zertifikate selbst.
 
 ## 5. PC auf die neue IP umstellen
 
 In `backup/backup-config.json` den Wert `"server"` auf die neue IP setzen, damit die Nachtsicherung wieder abholt.
 
+## 6. Admin-Bereich
+
+Die Admin-Konten (`admins.json`) stecken in der Sicherung und sind nach Schritt 3 wieder da, ebenso der Google-Authenticator-Schlüssel.
+Der geheime Caddy-Schlüssel (`/etc/skaldenfeld/admin.env`) wird von `einrichten.sh` neu erzeugt – das ist richtig so.
+In `Admin anlegen.bat` die IP auf `NEUE_IP` ändern. Neues Admin-Konto oder neues Handy: `Admin anlegen.bat` (bzw. mit `--2fa-neu`).
+
 ## Prüfen
 
 - `http://NEUE_IP/heerfahrt.html` lädt das Spiel, Anmelden klappt mit dem bisherigen Konto.
+- `https://admin.skaldenfeld.com` zeigt die Admin-Anmeldung, `https://spiel.skaldenfeld.com/admin/` dagegen „Nicht gefunden“.
 - Auf dem Server: `journalctl -t skaldenfeld -n 20` zeigt Sicherungen und Aktualisierungen.

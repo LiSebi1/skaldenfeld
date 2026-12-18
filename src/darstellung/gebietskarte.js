@@ -15,7 +15,7 @@ import { kannBesetzen, nutzbareRohstoffe, ausruestungsStufe } from "../logik/wir
 import { dynamischeBaumSchluessel } from "../logik/bewohner.js";
 import { zeichneEinheit, zeichneLebensbalken, einheitHoehe, zeichneAuswahlring, zeichneBefehlsmarker, zeichneTreffer, zeichneSchaden, zeichneFahne, zeichneWarnpfeil, zeichnePluendern, zeichneAusruestungsZeichen, zeichneFrostschlag, zeichneEispanzerBlitz, zeichneEisausbruch } from "./einheitengrafik.js";
 import { istTurm } from "../logik/armee.js";
-import { zeichneErzBrocken, schneeSchatten, schneeStein, schneeKappe, schneeFuss, KALT_STEIN } from "./erzgrafik.js";
+import { zeichneErzBrocken, bodenSchatten, bodenFuss, schneeSchatten, schneeStein, schneeKappe, schneeFuss, KALT_STEIN } from "./erzgrafik.js";
 import { zeichneFelsKachel, FELS_RGB } from "./felsgrafik.js";
 import { gebaeudeUnter } from "./treffer.js";
 import { hafenAnlage, schiffZustand, arbeiterZustand } from "../logik/hafen.js";
@@ -63,7 +63,7 @@ export function gebietsArt(g, besitz, frostland = false) {
 const klammer = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // Gebäudegrafik (eigene Datei) wird dynamisch geladen; fehlt sie, gibt es ein einfaches Häuschen.
-let grafikFn = null;
+let grafikFn = null, lagerBodenFn = null;
 // Abbaubare Brocken (Steinbruch/Mine): Logik in vorkommen.js; fehlt sie, bleiben es gewöhnliche Deko-Felsen.
 let vorkommen = null;
 const vorkommenGeladen = import("../logik/vorkommen.js").then((m) => { if (m.alleBrocken && m.brockenSchluessel) vorkommen = m; }).catch(() => {});
@@ -71,7 +71,7 @@ const ERZ_FARBE = { kupfer: "#d98a4e", zinn: "#d3dde2", eisen: "#9a5a44", glut: 
 // Getreidefeld (figurengrafik.js, wird von anderer Seite ergänzt): fehlt es, werden keine Felder gezeichnet
 let feldFn = null;
 const feldGeladen = import("./figurengrafik.js").then((m) => { if (typeof m.zeichneFeld === "function") feldFn = m.zeichneFeld; }).catch(() => {});
-const grafikGeladen = import("./gebaeudegrafik.js").then((m) => { grafikFn = m.zeichneGebaeude; }).catch(() => {});
+const grafikGeladen = import("./gebaeudegrafik.js").then((m) => { grafikFn = m.zeichneGebaeude; lagerBodenFn = m.zeichneLagerBoden; }).catch(() => {});
 function einfachesHaus(ctx, typ, stufe, cx, cy) {
   const h = 8 + stufe * 3;
   ctx.fillStyle = "#6b4a2a"; ctx.fillRect(cx - 8, cy - h, 16, h);
@@ -595,6 +595,15 @@ export class GebietskarteAnsicht {
     }
   }
 
+  // Bodenfarbe der Kachel (inkl. Rabenland-Färbung) + Zufall für Brocken-Fuß (Bodenband, Kiesel); siehe erzgrafik.js bodenFuss
+  _bodenFuss(bn, pr, r, r2, stein) {
+    let [cr, cg, cb] = BODEN_RGB[bn] || BODEN_RGB.gras;
+    const mischen = (t, a) => { cr += (t[0] - cr) * a; cg += (t[1] - cg) * a; cb += (t[2] - cb) * a; };
+    if (pr === "raben") mischen([128, 56, 42], 0.45);
+    else if (pr === "rabenfrost") { mischen([128, 56, 42], 0.4); mischen([92, 82, 96], 0.14); }
+    return { bn, rgb: [cr, cg, cb], r, r2, stein };
+  }
+
   // ---------- Zierobjekte (klein, im Code gezeichnet) ----------
   _deko(g, d, bn, saat, skala = 1) {
     const r = hash2(saat + 77, d.x, d.y), r2 = hash2(saat + 78, d.x, d.y);
@@ -651,19 +660,20 @@ export class GebietskarteAnsicht {
           if (r2 > 0.4) { g.translate(0, 2); schneeStein(g, 7, 4.5, 6, KALT_STEIN.nebenfels); schneeKappe(g, 7, 4.5, 6, r2, r, 0.8); schneeFuss(g, 7, 4.5, r); }
           break;
         }
-        schatten(9);
+        const fu = this._bodenFuss(bn, pr, r, r2, istRaben(pr) ? ["#5f524c", "#7d706a", "#4a3f3a"] : ["#77716a", "#9a948c", "#5f5a54"]);
+        bodenSchatten(g, -2, 8); if (r2 > 0.4) bodenSchatten(g, 7, 4.5);   // enger Kontaktschatten statt versetztem Oval
         const st = (ox, oy, w, hh, f, hl) => {
           g.fillStyle = f; g.beginPath(); g.moveTo(ox - w, oy); g.lineTo(ox - w * 0.7, oy - hh * 0.7); g.lineTo(ox - w * 0.1, oy - hh); g.lineTo(ox + w * 0.7, oy - hh * 0.8); g.lineTo(ox + w, oy); g.closePath(); g.fill();
           g.fillStyle = hl; g.beginPath(); g.moveTo(ox - w * 0.7, oy - hh * 0.7); g.lineTo(ox - w * 0.1, oy - hh); g.lineTo(ox + w * 0.7, oy - hh * 0.8); g.lineTo(ox + w * 0.1, oy - hh * 0.4); g.closePath(); g.fill();
         };
         st(-2, 0, 8, 10 + r * 4, istRaben(pr) ? "#5f524c" : "#77716a", "rgba(255,255,255,0.22)");
+        bodenFuss(g, -2, 8, { ...fu, big: true });   // Bodenband, Kiesel, Begleitsteine
         if (pr === "rabenfrost" && r > 0.4) schneeKappe(g, -2, 8, 10 + r * 4, r, r2, 0.85);   // Schneekappe
-        if (r2 > 0.4) st(7, 2, 4.5, 6, istRaben(pr) ? "#54483f" : "#69645d", "rgba(255,255,255,0.18)");
+        if (r2 > 0.4) { st(7, 2, 4.5, 6, istRaben(pr) ? "#54483f" : "#69645d", "rgba(255,255,255,0.18)"); g.save(); g.translate(0, 2); bodenFuss(g, 7, 4.5, { ...fu, r: r2, r2: r, big: false }); g.restore(); }
         break;
       }
       case "erz": {   // Zeichnung in erzgrafik.js
-        if (bn !== "schnee") schatten(8);
-        zeichneErzBrocken(g, { erz: d.erz, v: r, v2: r2, kalt: bn === "schnee", raben: istRaben(pr), kappe: pr === "rabenfrost" && r > 0.4 });
+        zeichneErzBrocken(g, { erz: d.erz, v: r, v2: r2, kalt: bn === "schnee", raben: istRaben(pr), kappe: pr === "rabenfrost" && r > 0.4, fuss: bn === "schnee" ? null : this._bodenFuss(bn, pr, r, r2, istRaben(pr) ? ["#5f524c", "#7d706a", "#4a3f3a"] : ["#77716a", "#9a948c", "#5f5a54"]) });
         break;
       }
       case "schilf": {
@@ -952,6 +962,8 @@ export class GebietskarteAnsicht {
     }
     this._hatBau = false; this._hatAnim = false;
     const gebs = sichtbar.filter((e) => e.geb);
+    // Schneefleck der Frost-Lager als Boden (unter allen Figuren): Gegner laufen darüber statt dahinter zu verschwinden
+    if (lagerBodenFn) for (const e of gebs) if (e.geb.clan === "frost" && !e.geb.bau && lagerBodenFn(ctx, e.geb.typ, e.cx, e.cy)) e.ohneBoden = true;
     const items = [];
     for (const e of gebs) items.push({ y: e.cy + 6, x: -e.cx, a: 0, e });
     this._plaketten = [];
@@ -1644,7 +1656,7 @@ export class GebietskarteAnsicht {
     if (g.bau || abr) this._hatBau = true;
     if (anim && (aktiv || g.bau || abr)) this._hatAnim = true;
     try {
-      if (grafikFn) grafikFn(ctx, g.typ, stufe, e.cx, e.cy, g.clan ? { bau, t, aktiv, anim, clan: g.clan, schuss, eingefroren: eis, rabenfrost: g.clan === "raben" && this.praegung?.[e.g.index] === "rabenfrost" } : { bau, t, aktiv, anim, schuss, eingefroren: eis });
+      if (grafikFn) grafikFn(ctx, g.typ, stufe, e.cx, e.cy, g.clan ? { bau, t, aktiv, anim, clan: g.clan, schuss, eingefroren: eis, rabenfrost: g.clan === "raben" && this.praegung?.[e.g.index] === "rabenfrost", ohneBoden: !!e.ohneBoden } : { bau, t, aktiv, anim, schuss, eingefroren: eis });
       else einfachesHaus(ctx, g.typ, stufe, e.cx, e.cy);
     } catch (_) { einfachesHaus(ctx, g.typ, stufe, e.cx, e.cy); }
     if (g.bau || abr) {   // Fortschrittsring über der Baustelle (beim Abriss rötlich)

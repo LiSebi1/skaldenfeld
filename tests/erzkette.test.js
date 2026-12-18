@@ -5,7 +5,7 @@ import { erzeugeKarte } from "../src/logik/gebietskarte.js";
 import {
   neueWirtschaft, takt, schmelzeStatus, kannSchmieden, schmieden, ausruestungsStufe, abreissen,
   bilanzProMinute, bauOptionen, speichern, laden, gebaeudeInfo, lagerKapazitaet, setzeErze, setzeArbeiter, erzVerteilung, verschiebeErz, erzeAutomatisch, schmelzVerteilung, verschiebeWare, warenAutomatisch,
-  leistenReihen, wartezeit, leistenRohstoffe,
+  leistenReihen, wartezeit, leistenRohstoffe, anteilText, wechselText,
 } from "../src/logik/wirtschaft.js";
 import * as MIS from "../src/logik/mission.js";
 import { armeeAnlegen, armeeTakt, wirksameWerte, einheitErzeugen, ausbilden } from "../src/logik/armee.js";
@@ -317,6 +317,24 @@ test("Mine: Arbeiter auf Erze verteilen – 2 Kupfer, 1 Kupfer + 1 Zinn, 2 Zinn;
   leeren(); const d = foerdern(); wahr(d[0] + d[1] > 0, "automatisch fördert weiter " + d);
 });
 
+test("Anzeige der Erz-Anteile: ½, ⅓, ⅔ statt immer ½; Erklärung passt zur Zahl der Erze (Sebastian, 18.12.)", () => {
+  gleich([anteilText(0.5), anteilText(1 / 3), anteilText(2 / 3), anteilText(1.5), anteilText(2), anteilText(0.25), anteilText(0.37)],
+    ["½", "⅓", "⅔", "1½", "2", "¼", "0,4"]);
+  gleich(wechselText(1, 1 / 2), "der Arbeiter wechselt zwischen den Erzen ab – je die Hälfte.");
+  gleich(wechselText(1, 1 / 3), "der Arbeiter wechselt zwischen den Erzen ab – je ein Drittel.");
+  gleich(wechselText(2, 2 / 3), "2 Arbeiter wechseln zwischen den Erzen ab – je zwei Drittel.");
+  // Sebastians Fall: 1 Arbeiter, Kupfer + Zinn + Eisen → je ⅓ (nicht ½)
+  const z = mit("haus", 1, 0, { kupfererz: 0, zinnerz: 0, eisenerz: 0 });
+  z.besitz.kupferhang = "spieler";
+  z.bebaut.kupferhang[0] = { typ: "mine", stufe: 1, arbeiter: 1, bezahlt: {}, bau: null, lage: 0 };
+  z.vorrat.kupferhang.eisenerz = 118;
+  const v = erzVerteilung(z, D, "kupferhang", z.bebaut.kupferhang[0]);
+  gleich([v.je.kupfererz, v.je.zinnerz, v.je.eisenerz].map(anteilText), ["⅓", "⅓", "⅓"], "3 Erze, 1 Arbeiter");
+  const info = gebaeudeInfo(K, z, D, "kupferhang", 0, T);
+  const wechselnd = info.erzWahl.teile.filter((t) => t.auto > 0 && t.auto < 1);
+  gleich(wechselnd.length, 3);
+  gleich(wechselText(Math.round(wechselnd.reduce((n, t) => n + t.auto, 0)), wechselnd[0].auto), "der Arbeiter wechselt zwischen den Erzen ab – je ein Drittel.");
+});
 test("Mine automatisch: 2 Arbeiter → 1 Kupfer + 1 Zinn (Regler zeigen 1/1), 1 Arbeiter → abwechselnd je ½, 3 → 2 + 1", () => {
   const mine = (arbeiter, lager = {}) => {
     const z = mit("haus", 1, 0, { kupfererz: 0, zinnerz: 0, ...lager });

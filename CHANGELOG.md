@@ -4,6 +4,43 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.106 — 18.12.2026
+Neu: Admin-Bereich (noch nicht freigeschaltet) und der 💡-Melder im Spiel. Steine und Erz sitzen jetzt im Boden, Frostkriecher laufen über den Schnee der Frost-Lager, und die Mine zeigt ⅓ statt ½.
+
+### Hinzugefügt
+- **💡-Melder im Spiel** (Kopfleiste, neben ↻):
+  - Idee oder Fehler melden. Mitgeschickt werden Spielversion, Mission und Gerätetyp. Der Kontoname kommt vom Server, nicht vom Spiel.
+  - Während das Fenster offen ist, pausiert das Spiel.
+  - Fehler im Spiel werden zusätzlich automatisch gemeldet: gleiche Fehler nur einmal pro Aufruf, höchstens 5.
+  - Auf dem iPhone ist die Kopfleiste dafür etwas schmaler (kleineres Symbol, kürzerer Untertitel).
+- **Admin-Bereich für admin.skaldenfeld.com:**
+  - Dashboard, Spieler (Fortschritt, Geräte-Nutzung, Konto anlegen, Passwort zurücksetzen, abmelden, sperren, Abo schenken bis Datum), Rechnungen (vorerst leer) und Features/Bugs (Status, GitHub-Ticket).
+  - Anmeldung mit Passwort und Code aus Google Authenticator. Admin-Konten legt man nur auf dem Server an (`Admin anlegen.bat`).
+  - Erreichbar nur über admin.skaldenfeld.com, über spiel.… oder die IP gibt es „Nicht gefunden“. Am PC nur unter http://localhost:8137/admin/.
+  - Freigeschaltet wird er erst mit der Server-Einrichtung (`einrichten.sh`).
+- **Gespielt auf:** Der Server zählt Spielsitzungen je Gerätetyp (iPhone, iPad, Android, Windows, Mac, Linux) und aktive Tage, für den Admin-Bereich.
+- **Gesperrte Konten** können sich nicht mehr anmelden. Ein Passwortwechsel behält jetzt Sperre und geschenktes Abo.
+
+### Bugs
+- **Steine und Erz schwebten:** Felsen und Erzbrocken standen wie aufgeklebt auf dem Boden, mit versetztem dunklen Schatten. Jetzt haben sie einen engen Kontaktschatten und Bodenmaterial am Fuß: Gras auf Gras, Sandwehe auf Sand, Geröll auf Fels, Schlamm und Moos auf Moor. Große Brocken bekommen Begleitsteine.
+- **Frostkriecher hinter dem Schnee:** Der Schneefleck der Frost-Lager (Eishöhle, Eishütte, Eiszacke, Felshöhle) wurde über Figuren gezeichnet, die etwas weiter hinten standen. Jetzt liegt er als Boden unter allen Figuren.
+- **Mine mit drei Erzen zeigte ½:** Bei 1 Arbeiter und 3 Erzen stand bei jedem Erz „½“ und „je die Hälfte“. Gerechnet wurde schon richtig mit je ⅓, nur die Anzeige war falsch. Jetzt steht dort ⅓ (bzw. ⅔, ¼ …) und „je ein Drittel“.
+
+### Getestet
+- Alle 407 Tests grün (`node tests/lauf.js`), davon 14 neu:
+  - Admin-Bereich: Google-Authenticator-Codes mit den offiziellen Prüfwerten (RFC 6238), Wiederholungsschutz, Zugang nur mit Schlüssel bzw. nur lokal, Sperren, Abo schenken, Meldungen (Zusammenfassen, Längen), Gerätezählung, Spielerliste.
+  - Melder: Gerätetyp-Erkennung (iPad meldet sich als Mac).
+  - Mine: ⅓ bei drei Erzen.
+  - Gegenprobe: Ohne Wiederholungsschutz, mit falscher iPad-Erkennung bzw. mit der alten ½-Anzeige wird der jeweilige Test rot.
+- HTTP-Ablauf gegen eine Test-Instanz, mit und ohne Admin-Schlüssel: je 38 Prüfungen, 0 Fehler.
+- Admin-Oberfläche im Browser (Desktop, iPad, iPhone):
+  - 218 Prüfungen mit nachgebildeten Daten, 54 gegen den echten Server-Teil.
+  - Schadcode in Meldungen erscheint nur als Text.
+- Spiel auf Desktop, iPad und iPhone ohne Fehler; Bilder von Steinen und Erz auf allen Böden, Frostkriecher auf dem Lager-Schnee und 💡-Dialog angesehen.
+
+### Danke
+- Danke an Sebastian für die Hinweise zu schwebenden Steinen, zum Frostkriecher hinter dem Schnee und zur ½-Anzeige der Mine.
+
 ## 0.7.105 — 18.12.2026
 Der Frostkriecher ist jetzt ein Frostwurm, und Felsen und Erz liegen im Schnee wirklich eingeschneit.
 

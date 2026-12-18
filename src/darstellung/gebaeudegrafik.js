@@ -26,6 +26,7 @@ const GOLD = "#e6bc52";
 
 // aktueller Zeichenzustand (ein Aufruf = ein Gebäude, kein Neueintritt)
 let C = null, T = 0, ANIM = false, FAHNE = false, AKTIV = false, CLAN = false, SCHUSS = 0;
+let BODEN = true;   // false: Schneefleck der Frost-Lager weglassen (die Karte zeichnet ihn vorab als Boden, unter den Figuren)
 
 // Rabenclan: eigener, düsterer Baustil. Alle Farben (Holz, Stein, Stroh, Gras ...) laufen im Rabenmodus durch
 // rabenFarbe() (verkohlt/dunkel; Blutrot, Knochenweiß und sehr Dunkles bleiben), Ergebnis je Farbe gemerkt.
@@ -1286,8 +1287,16 @@ function fleck(saat, rx, ry, innen, rand, tupfen) {
     C.fillStyle = tupfen[i]; C.beginPath(); C.ellipse(Math.cos(w) * rx * r, 1.5 + Math.sin(w) * ry * r, 1.6 + (i % 3) * 0.6, 0.8 + (i % 2) * 0.3, 0, 0, 7); C.fill();
   }
 }
-const schneeFleck = (saat, rx = 21, ry = 11) => fleck(saat, rx, ry, "rgba(232,241,247,0.94)", "rgba(222,236,245,0.42)",
+const schneeFleck = (saat, rx = 21, ry = 11) => BODEN && fleck(saat, rx, ry, "rgba(232,241,247,0.94)", "rgba(222,236,245,0.42)",
   ["rgba(255,255,255,0.9)", "rgba(190,214,230,0.7)", "rgba(255,255,255,0.8)", "rgba(176,204,224,0.6)", "rgba(255,255,255,0.85)"]);
+// Schneefleck eines Frost-Lagers allein (Boden-Ebene der Karte: vor allen Figuren gezeichnet, damit sie darüber laufen)
+const LAGER_FLECK = { eishoehle: [1.3, 22, 11.5], eishuette: [4.1, 21, 11], eiszacke: [7.7, 21, 11], felshoehle: [2.6, 31, 16.5] };
+export function zeichneLagerBoden(ctx, typ, cx, cy) {
+  const f = LAGER_FLECK[typ]; if (!f) return false;
+  ctx.save(); ctx.translate(cx, cy); C = ctx; BODEN = true;
+  try { schneeFleck(f[0], f[1], f[2]); } finally { ctx.restore(); C = null; }
+  return true;
+}
 
 function bodenSchatten(rx, ry) { C.fillStyle = "rgba(0,0,0,0.16)"; C.beginPath(); C.ellipse(0, 1.5, rx, ry, 0, 0, 7); C.fill(); }
 // Eiskristall: Prisma mit heller linker und dunkler rechter Fläche
@@ -1836,7 +1845,7 @@ export function zeichneGebaeude(ctx, typ, stufe, cx, cy, opts = {}) {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.globalAlpha = 1;
-  C = ctx; T = opts.t || 0; ANIM = opts.anim !== false; AKTIV = !!opts.aktiv; CLAN = opts.clan === "raben";
+  C = ctx; T = opts.t || 0; ANIM = opts.anim !== false; AKTIV = !!opts.aktiv; CLAN = opts.clan === "raben"; BODEN = !opts.ohneBoden;
   SCHUSS = typeof opts.schuss === "number" ? Math.max(0, Math.min(1, opts.schuss)) : 0;
   const bau = typeof opts.bau === "number" ? Math.max(0, Math.min(1, opts.bau)) : null;
   FAHNE = bau == null && (st >= 3 || (st === 2 && max === 2));
@@ -1855,7 +1864,7 @@ export function zeichneGebaeude(ctx, typ, stufe, cx, cy, opts = {}) {
     if (CLAN) { C = ctx; rabenBanner(); }
   } finally {
     ctx.restore();
-    C = null; FK = null;
+    C = null; FK = null; BODEN = true;
   }
 }
 

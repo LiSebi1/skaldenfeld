@@ -39,6 +39,7 @@ export function kontoAblage(verzeichnis) {
   const lies = (n, std) => { try { return JSON.parse(readFileSync(pfad(n), "utf8")); } catch { return std; } };
   const schreib = (n, obj) => { const tmp = pfad(n) + ".tmp"; writeFileSync(tmp, JSON.stringify(obj)); renameSync(tmp, pfad(n)); };   // atomar
   return {
+    verzeichnis,
     konten: () => lies("konten.json", {}),
     kontenSchreiben: (k) => schreib("konten.json", k),
     sitzungen: () => lies("sitzungen.json", {}),
@@ -57,7 +58,7 @@ export function kontoAnlegen(ablage, name, passwort) {
   const salz = randomBytes(16).toString("hex");
   const hash = scryptSync(String(passwort), salz, 64, SCRYPT).toString("hex");
   const neu = !k[name];
-  k[name] = { salz, hash, erstellt: k[name]?.erstellt || new Date().toISOString() };
+  k[name] = { ...k[name], salz, hash, erstellt: k[name]?.erstellt || new Date().toISOString() };
   ablage.kontenSchreiben(k);
   if (!neu) {   // Passwort geändert: alle angemeldeten Geräte abmelden
     const s = ablage.sitzungen();
@@ -71,7 +72,7 @@ export function passwortPruefen(ablage, name, passwort) {
   // Auch bei unbekanntem Namen einen Hash rechnen – gleiche Antwortzeit, man erfährt nicht, ob es den Namen gibt
   const salz = k?.salz || "0".repeat(32), soll = Buffer.from(k?.hash || "0".repeat(128), "hex");
   const ist = scryptSync(String(passwort || ""), salz, 64, SCRYPT);
-  return !!k && soll.length === ist.length && timingSafeEqual(soll, ist);
+  return !!k && !k.gesperrt && soll.length === ist.length && timingSafeEqual(soll, ist);
 }
 
 // ---------- Sitzungen ----------
@@ -86,13 +87,43 @@ export function sitzungStarten(ablage, name, jetzt = Date.now()) {
 export function sitzungPruefen(ablage, token, jetzt = Date.now()) {
   if (!token) return null;
   const s = ablage.sitzungen(), h = sha256(token), e = s[h];
-  if (!e || e.bis < jetzt || !ablage.konten()[e.name]) return null;
+  const konto = e && ablage.konten()[e.name];
+  if (!e || e.bis < jetzt || !konto || konto.gesperrt) return null;
   if (e.bis - jetzt < (SITZUNG_TAGE - 1) * 864e5) { e.bis = jetzt + SITZUNG_TAGE * 864e5; ablage.sitzungenSchreiben(s); }   // höchstens 1× am Tag schreiben
   return e.name;
 }
 export function sitzungBeenden(ablage, token) {
   const s = ablage.sitzungen(), h = sha256(token || "");
   if (s[h]) { delete s[h]; ablage.sitzungenSchreiben(s); }
+}
+
+// ---------- Verwaltung (Admin) ----------
+export function alleAbmelden(ablage, name) {
+  name = nameNormal(name);
+  const s = ablage.sitzungen(); let n = 0;
+  for (const [t, v] of Object.entries(s)) if (v.name === name) { delete s[t]; n++; }
+  ablage.sitzungenSchreiben(s);
+  return n;
+}
+export function kontoSperren(ablage, name, gesperrt) {
+  name = nameNormal(name);
+  const k = ablage.konten();
+  if (!k[name]) return { ok: false, code: 404, grund: "Spieler nicht gefunden" };
+  if (gesperrt) k[name].gesperrt = true; else delete k[name].gesperrt;
+  ablage.kontenSchreiben(k);
+  if (gesperrt) alleAbmelden(ablage, name);
+  return { ok: true };
+}
+// Abo geschenkt bis einschließlich „bis“ (JJJJ-MM-TT); bis = null beendet das Geschenk
+export function geschenkSetzen(ablage, name, bis, grund = "", von = "") {
+  name = nameNormal(name);
+  const k = ablage.konten();
+  if (!k[name]) return { ok: false, code: 404, grund: "Spieler nicht gefunden" };
+  if (bis === null) { delete k[name].geschenkt; ablage.kontenSchreiben(k); return { ok: true, geschenkt: null }; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(bis)) || isNaN(Date.parse(bis + "T00:00:00Z"))) return { ok: false, code: 400, grund: "Datum ungültig" };
+  k[name].geschenkt = { bis, grund: String(grund || "").slice(0, 80), von: String(von || "").slice(0, 32), seit: new Date().toISOString() };
+  ablage.kontenSchreiben(k);
+  return { ok: true, geschenkt: k[name].geschenkt };
 }
 
 // ---------- Spielstände ----------
@@ -122,21 +153,21 @@ export function standSetzen(ablage, name, schluessel, wert, zeit, geraet) {
 }
 
 // ---------- HTTP ----------
-function cookieWert(req, n) {
+export function cookieWert(req, n) {
   for (const teil of String(req.headers.cookie || "").split(";")) {
     const i = teil.indexOf("="); if (i < 0) continue;
     if (teil.slice(0, i).trim() === n) return decodeURIComponent(teil.slice(i + 1).trim());
   }
   return null;
 }
-function sende(res, code, obj, kopf = {}) {
+export function sende(res, code, obj, kopf = {}) {
   res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...kopf });
   res.end(JSON.stringify(obj));
 }
-function koerper(req) {
+export function koerper(req, max = MAX_KOERPER) {
   return new Promise((ok, fehler) => {
     let n = 0; const teile = [];
-    req.on("data", (c) => { n += c.length; if (n > MAX_KOERPER) { fehler(Object.assign(new Error("zu groß"), { code: 413 })); req.destroy(); } else teile.push(c); });
+    req.on("data", (c) => { n += c.length; if (n > max) { fehler(Object.assign(new Error("zu groß"), { code: 413 })); req.destroy(); } else teile.push(c); });
     req.on("end", () => { try { ok(n ? JSON.parse(Buffer.concat(teile).toString("utf8")) : {}); } catch { fehler(Object.assign(new Error("kein JSON"), { code: 400 })); } });
     req.on("error", fehler);
   });
@@ -186,13 +217,16 @@ export function apiHandler(ablage, opts = {}) {
       if (!name) return sende(res, 401, { fehler: "Nicht angemeldet" }), true;
       if (url === "/api/stand" && req.method === "GET") return sende(res, 200, ablage.stand(name)), true;
       if (url === "/api/aktiv" && req.method === "POST") {
-        const r = aktivSetzen(ablage, name, (await koerper(req)).geraet);
+        const b = await koerper(req);
+        const r = aktivSetzen(ablage, name, b.geraet);
+        if (r.ok) try { opts.beiAktiv?.(name, b.art); } catch { /* Statistik darf das Spiel nie stören */ }
         return sende(res, r.ok ? 200 : r.code, r.ok ? { ok: true } : { fehler: r.grund }), true;
       }
       const m = url.match(/^\/api\/stand\/([^/]+)$/);
       if (m && req.method === "PUT") {
         const b = await koerper(req);
         const r = standSetzen(ablage, name, decodeURIComponent(m[1]), b.wert ?? null, b.zeit, b.geraet);
+        if (r.ok) try { opts.beiSpeichern?.(name); } catch { /* Statistik darf das Spiel nie stören */ }
         return sende(res, r.ok ? 200 : r.code, r.ok ? { uebernommen: r.uebernommen, zeit: r.eintrag.zeit } : { fehler: r.grund }), true;
       }
       return sende(res, 404, { fehler: "Unbekannt" }), true;

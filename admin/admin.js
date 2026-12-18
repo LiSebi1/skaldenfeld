@@ -1,0 +1,591 @@
+/* Skaldenfeld Verwaltung – Oberfläche (arbeitet gegen /admin/api/*, siehe server/ADMIN-API.md)
+   Keine Fremdbibliotheken. Alle Server-Texte werden vor dem Einfügen escaped. */
+(function () {
+  "use strict";
+
+  var BASE = "/admin/api/";
+  var MIN = 60000, STD = 60 * MIN, TAG = 24 * STD;
+  var MONATE = ["Jänner", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+  var STATUS = { neu: "Neu", in_arbeit: "In Arbeit", erledigt: "Erledigt", verworfen: "Verworfen" };
+  var GERAET_ICON = { iPhone: "📱", "Android-Handy": "📱", iPad: "📲", "Android-Tablet": "📲", Windows: "🖥️", Mac: "💻", Linux: "🐧" };
+  var RSTATUS = ["bezahlt", "fehlgeschlagen", "erstattet"];
+
+  // ---------- Zustand ----------
+  var D = { ich: null, uebersicht: null, spieler: [], missionen: null, meldungen: [], rechnungen: [], rechnungenGeladen: false };
+  var spielerFilter = "alle", rFilter = "alle", mStatus = "offen", mArt = "alle";
+  var anmeldung = { name: "", passwort: "" };
+  var timer = null;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function jetzt() { return Date.now(); }
+  function euro(w) { return Number(w || 0).toLocaleString("de-AT", { style: "currency", currency: "EUR" }); }
+  function zeitMs(v) {
+    if (v == null || v === "") return null;
+    if (typeof v === "number") return v;
+    var s = String(v), m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s);
+    if (m) return new Date(+m[1], +m[2] - 1, +m[3], 12, 0).getTime();
+    var t = Date.parse(s);
+    return isNaN(t) ? null : t;
+  }
+  function wann(t) {
+    if (t == null) return "nie";
+    var d = jetzt() - t;
+    if (d < 5 * MIN) return "gerade eben";
+    if (d < STD) return "vor " + Math.round(d / MIN) + " min";
+    if (d < TAG) return "vor " + Math.round(d / STD) + " h";
+    if (d < 2 * TAG) return "gestern";
+    var x = new Date(t); return x.getDate() + "." + (x.getMonth() + 1) + ".";
+  }
+  function datum(t) {
+    if (t == null) return "–";
+    var x = new Date(t);
+    return x.getDate() + "." + (x.getMonth() + 1) + "." + x.getFullYear() + ", " + String(x.getHours()).padStart(2, "0") + ":" + String(x.getMinutes()).padStart(2, "0");
+  }
+  function datumKurz(t) { if (t == null) return "–"; var x = new Date(t); return x.getDate() + "." + (x.getMonth() + 1) + "." + x.getFullYear(); }
+  function isoTag(t) { var x = new Date(t); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); }
+  function dauer(ms) {
+    if (ms == null || ms < 0) return "–";
+    var m = Math.floor(ms / MIN), t = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
+    if (t > 0) return t + " d " + h + " h";
+    if (h > 0) return h + " h " + (m % 60) + " min";
+    return m + " min";
+  }
+  function num(x) { var n = Number(x); return isFinite(n) ? n : 0; }
+  function missLabel(m) {
+    if (!m) return "–";
+    var r = /^m(\d+)/i.exec(String(m));
+    return r ? "M" + r[1] : String(m);
+  }
+
+  function hinweis(t, fehler) {
+    var h = $("hinweis"); h.textContent = t; h.classList.toggle("fehler", !!fehler); h.classList.add("an");
+    clearTimeout(h._t); h._t = setTimeout(function () { h.classList.remove("an"); }, fehler ? 4200 : 2200);
+  }
+
+  // ---------- Schnittstelle ----------
+  // Ergebnis: { status, daten } – bei 401 (ausser ohne401) zurück zur Anmeldung.
+  function api(pfad, body, opt) {
+    opt = opt || {};
+    var o = { credentials: "same-origin", cache: "no-store" };
+    if (body !== undefined) {
+      o.method = "POST";
+      o.headers = { "X-Skaldenfeld": "1", "Content-Type": "application/json" };
+      o.body = JSON.stringify(body);
+    }
+    return fetch(BASE + pfad, o).then(function (r) {
+      return r.text().then(function (t) {
+        var d = null; try { d = t ? JSON.parse(t) : null; } catch (e) { d = null; }
+        if (r.status === 401 && !opt.ohne401) zeigeAnmeldung();
+        return { status: r.status, ok: r.ok, daten: d || {} };
+      });
+    }, function () { return { status: 0, ok: false, daten: { fehler: "Server nicht erreichbar." } }; });
+  }
+  function fehlerText(r) {
+    if (r.status === 429) return "Zu viele Versuche – bitte 15 Minuten warten.";
+    return (r.daten && r.daten.fehler) || "Fehler (" + r.status + ")";
+  }
+
+  // ---------- Anmeldung ----------
+  function ansicht(was) {   // "anmeldung" | "app"
+    $("anmeldung").hidden = was !== "anmeldung";
+    $("app").hidden = was !== "app";
+  }
+  function zeigeAnmeldung() {
+    clearInterval(timer); timer = null;
+    D.ich = null; detailZu(); dialogZu();
+    ansicht("anmeldung");
+    $("form-einrichten").hidden = true; $("form-anmelden").hidden = false;
+    $("anm-pw").value = ""; $("anm-code").value = ""; anmeldung.passwort = "";
+    fehlerZeile("anm-fehler", "");
+  }
+  function fehlerZeile(id, text) { var e = $(id); e.textContent = text || ""; e.hidden = !text; }
+
+  function anmelden(ev) {
+    ev.preventDefault();
+    var f = $("form-anmelden"), name = f.name.value.trim(), pw = f.passwort.value, code = f.code.value.trim();
+    var body = { name: name, passwort: pw };
+    if (!$("anm-code-feld").hidden && code) body.code = code;
+    $("anm-knopf").disabled = true;
+    api("anmelden", body, { ohne401: true }).then(function (r) {
+      $("anm-knopf").disabled = false;
+      var d = r.daten;
+      if (r.status === 200 && d.einrichten) {
+        anmeldung = { name: name, passwort: pw };
+        einrichtenZeigen(d);
+      } else if (r.status === 200) {
+        starten(d.name || name);
+      } else if (r.status === 401 && d.codeNoetig) {
+        $("anm-code-feld").hidden = false;
+        fehlerZeile("anm-fehler", d.fehler || "Bitte den 6-stelligen Code eingeben.");
+        $("anm-code").value = ""; $("anm-code").focus();
+      } else {
+        fehlerZeile("anm-fehler", fehlerText(r));
+      }
+    });
+  }
+  function gruppen(s) { return String(s || "").replace(/\s+/g, "").replace(/(.{4})/g, "$1 ").trim(); }
+  function einrichtenZeigen(d) {
+    $("form-anmelden").hidden = true; $("form-einrichten").hidden = false;
+    $("ein-schluessel").textContent = gruppen(d.geheimnis);
+    $("ein-schluessel").dataset.roh = String(d.geheimnis || "").replace(/\s+/g, "");
+    var l = $("ein-link"), ok = typeof d.otpauth === "string" && /^otpauth:\/\//i.test(d.otpauth);
+    l.hidden = !ok; if (ok) l.setAttribute("href", d.otpauth); else l.removeAttribute("href");
+    $("ein-code").value = ""; fehlerZeile("ein-fehler", "");
+    $("ein-code").focus();
+  }
+  function einrichten(ev) {
+    ev.preventDefault();
+    var code = $("ein-code").value.trim();
+    api("einrichten", { name: anmeldung.name, passwort: anmeldung.passwort, code: code }, { ohne401: true }).then(function (r) {
+      if (r.status === 200) starten(r.daten.name || anmeldung.name);
+      else fehlerZeile("ein-fehler", fehlerText(r));
+    });
+  }
+  function abmelden() {
+    api("abmelden", {}, { ohne401: true }).then(function () { zeigeAnmeldung(); $("anm-code-feld").hidden = true; });
+  }
+
+  // ---------- Start ----------
+  function starten(name) {
+    D.ich = name; anmeldung.passwort = "";
+    $("wer-name").textContent = name;
+    document.querySelectorAll(".wer-name2").forEach(function (e) { e.textContent = name; });
+    ansicht("app");
+    zeige();
+    ladeAlles();
+    clearInterval(timer); timer = setInterval(function () { if (!document.hidden) ladeAlles(); }, 60000);
+  }
+  function pruefeSitzung() {
+    api("ich", undefined, { ohne401: true }).then(function (r) {
+      if (r.status === 200 && r.daten.name) starten(r.daten.name); else zeigeAnmeldung();
+    });
+  }
+
+  // ---------- Daten laden ----------
+  function ladeAlles() {
+    return Promise.all([ladeUebersicht(), ladeSpieler(), ladeRechnungen(), ladeMeldungen()]).then(function () { alleZeigen(); });
+  }
+  function ladeUebersicht() { return api("uebersicht").then(function (r) { if (r.ok) D.uebersicht = r.daten; }); }
+  function ladeSpieler() {
+    return api("spieler").then(function (r) {
+      if (r.ok) { D.spieler = Array.isArray(r.daten.spieler) ? r.daten.spieler : []; D.missionen = r.daten.missionen != null ? num(r.daten.missionen) : null; }
+    });
+  }
+  function ladeRechnungen() {
+    return api("rechnungen").then(function (r) {
+      if (r.ok) {
+        D.rechnungen = (Array.isArray(r.daten.rechnungen) ? r.daten.rechnungen : []).map(function (x) {
+          return { nr: String(x.nr == null ? "" : x.nr), zeit: zeitMs(x.zeit), spieler: String(x.spieler == null ? "" : x.spieler), produkt: String(x.produkt == null ? "" : x.produkt), betrag: num(x.betrag), status: String(x.status || "bezahlt"), zahlart: String(x.zahlart || "–") };
+        });
+        D.rechnungenGeladen = true;
+      }
+    });
+  }
+  function ladeMeldungen() { return api("meldungen").then(function (r) { if (r.ok) D.meldungen = Array.isArray(r.daten.meldungen) ? r.daten.meldungen : []; }); }
+  function alleZeigen() { dashboardZeigen(); spielerZeigen(); rechnungenZeigen(); meldungenZeigen(); }
+
+  // ---------- Dashboard ----------
+  var tipp = $("tipp");
+  function tippZeigen(e, label, wert) {
+    tipp.innerHTML = esc(label) + " · <b>" + esc(wert) + "</b>";
+    tipp.style.display = "block";
+    tipp.style.left = Math.max(4, Math.min(e.clientX + 12, innerWidth - 180)) + "px";
+    tipp.style.top = Math.max(4, e.clientY - 34) + "px";
+  }
+  function tippWeg() { tipp.style.display = "none"; }
+  function tagKurz(iso) { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(iso)); return m ? (+m[3]) + "." + (+m[2]) + "." : String(iso || ""); }
+  function balken(id, tage, feld, text) {
+    var b = $("balken-" + id), a = $("achse-" + id), werte = tage.map(function (t) { return num(t[feld]); });
+    var max = Math.max.apply(null, werte.concat([0])) || 1, h = "", ax = "";
+    werte.forEach(function (w, i) {
+      var tag = tagKurz(tage[i].tag);
+      h += '<div style="height:' + (w / max * 100) + '%" data-tl="' + esc(tag) + '" data-tb="' + esc(text(w)) + '"></div>';
+      ax += "<span>" + ((i % 3 === 1 || i === werte.length - 1) ? esc(tag) : "") + "</span>";
+    });
+    b.innerHTML = h; a.innerHTML = ax;
+    b.style.gridTemplateColumns = a.style.gridTemplateColumns = "repeat(" + Math.max(werte.length, 1) + ",1fr)";
+    return werte.reduce(function (x, y) { return x + y; }, 0);
+  }
+  function meldungsZeile(m) {
+    return '<li><span class="art ' + (m.art === "fehler" ? "fehler" : "idee") + '">' + (m.art === "fehler" ? "Fehler" : "💡 Idee") + '</span><span class="t">' + esc(m.text) + '</span><span class="z">' + esc(wann(zeitMs(m.zuletzt || m.zeit))) + '</span>' +
+      '<span class="m">' + esc(missLabel(m.mission)) + " · " + esc(m.geraet || "–") + (num(m.anzahl) > 1 ? ' · <span class="x">' + num(m.anzahl) + "×</span>" : "") + " · " + esc(m.name || "ohne Konto") + "</span></li>";
+  }
+  function dashboardZeigen() {
+    var u = D.uebersicht; if (!u) return;
+    var heute = new Date();
+    $("d-datum").textContent = heute.toLocaleDateString("de-AT", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    var sv = u.server || {};
+    $("d-chip").textContent = "Server läuft" + (sv.version ? " · v" + sv.version : "");
+    var offen = u.offen || {}, nOffen = num(offen.fehler) + num(offen.idee);
+    var abosB = num(u.abosBezahlt), abosG = num(u.abosGeschenkt);
+    $("d-kacheln").innerHTML =
+      '<div class="kachel"><div class="was">Spieler</div><div class="wert">' + num(u.spieler) + '</div><div class="neben"><b>+' + num(u.neuDieseWoche) + '</b> diese Woche</div></div>' +
+      '<div class="kachel"><div class="was">Heute aktiv</div><div class="wert">' + num(u.heuteAktiv) + '</div><div class="neben"><b>' + num(u.aktiv7Tage) + '</b> in den letzten 7 Tagen</div></div>' +
+      '<div class="kachel"><div class="was">Offene Meldungen</div><div class="wert">' + nOffen + '</div><div class="neben"><b>' + num(offen.fehler) + '</b> Fehler · <b>' + num(offen.idee) + '</b> Ideen</div></div>' +
+      '<div class="kachel"><div class="was">Einnahmen ' + esc(MONATE[heute.getMonth()]) + '</div><div class="wert">' + esc(euro(u.einnahmenMonat)) + '</div><div class="neben"><b>' + (abosB + abosG) + '</b> ' + ((abosB + abosG) === 1 ? 'Abo' : 'Abos') + ' aktiv' + (abosG ? ' (<b>' + abosG + '</b> geschenkt)' : "") + '</div></div>';
+    var tage = Array.isArray(u.tage) ? u.tage : [];
+    balken("spieler", tage, "aktiv", function (w) { return w + " aktiv"; });
+    $("summe-einnahmen").textContent = euro(balken("einnahmen", tage, "einnahmen", euro));
+    var nm = Array.isArray(u.neueMeldungen) ? u.neueMeldungen : [];
+    $("d-meldungen").innerHTML = nm.length ? nm.slice(0, 5).map(meldungsZeile).join("") : '<li class="leer-klein" style="display:block">Keine neuen Meldungen. 🎉</li>';
+    serverZeigen(sv);
+  }
+  function serverZeigen(sv) {
+    var h = "", sich = Array.isArray(sv.sicherungen) ? sv.sicherungen : [], akt = Array.isArray(sv.aktualisierungen) ? sv.aktualisierungen : [];
+    h += "<dt>Version</dt><dd>" + (sv.version ? "v" + esc(sv.version) : "–") + (sv.commit ? " · <code>" + esc(sv.commit) + "</code>" : "") + "</dd>";
+    var a = akt.slice().sort(function (x, y) { return (zeitMs(y.zeit) || 0) - (zeitMs(x.zeit) || 0); })[0];
+    h += "<dt>Aktualisiert</dt><dd>" + (a ? esc(datum(zeitMs(a.zeit))) + (a.text ? '<br><span class="sicht-dim">' + esc(String(a.text).slice(0, 100)) + "</span>" : "") : (sv.commitZeit ? esc(datum(zeitMs(sv.commitZeit))) : "keine Angaben")) + "</dd>";
+    h += "<dt>Läuft seit</dt><dd>" + (sv.laeuftSeit ? esc(dauer(jetzt() - zeitMs(sv.laeuftSeit))) : "–") + "</dd>";
+    var s = sich.slice().sort(function (x, y) { return (zeitMs(y.zeit) || 0) - (zeitMs(x.zeit) || 0); })[0];
+    h += "<dt>Sicherung</dt><dd>" + (s ? '<span class="ok">✓</span> ' + esc(datum(zeitMs(s.zeit))) + " · " + sich.length + " vorhanden" : "keine Angaben") + "</dd>";
+    var p = sv.platte;
+    if (p && num(p.gesamtGB) > 0) {
+      var belegt = Math.max(0, num(p.gesamtGB) - num(p.freiGB)), pr = Math.min(100, belegt / num(p.gesamtGB) * 100);
+      h += "<dt>Platte</dt><dd>" + Math.round(belegt * 10) / 10 + " von " + num(p.gesamtGB) + ' GB belegt<div class="platte"><i style="width:' + pr.toFixed(1) + '%"></i></div></dd>';
+    } else h += "<dt>Platte</dt><dd>–</dd>";
+    $("d-server").innerHTML = h;
+  }
+
+  // ---------- Spieler ----------
+  function geschenkEnde(s) { var g = s.geschenkt; if (!g || !g.bis) return null; var t = zeitMs(g.bis); return t == null ? null : new Date(new Date(t).getFullYear(), new Date(t).getMonth(), new Date(t).getDate(), 23, 59, 59).getTime(); }
+  function geschenkAktiv(s) { var e = geschenkEnde(s); return e != null && e >= jetzt(); }
+  function aboName(s) { return !s.abo ? "" : (typeof s.abo === "object" ? String(s.abo.art || "Abo") : String(s.abo)); }
+  function aboMarke(s) {
+    if (geschenkAktiv(s)) return '<span class="marke-s geschenk">🎁 bis ' + esc(datumKurz(geschenkEnde(s))) + "</span>";
+    return s.abo ? '<span class="marke-s abo">' + esc(aboName(s)) + "</span>" : '<span class="klein">–</span>';
+  }
+  function fort(s) { var f = s.fortschritt || {}; return { g: num(f.geschafft), st: num(f.sterne), ruhm: num(f.clanRuhm), m: f.missionen && typeof f.missionen === "object" ? f.missionen : null }; }
+  function spielerFinden(name) { return D.spieler.filter(function (x) { return x.name === name; })[0]; }
+  function spielerZeigen() {
+    var q = $("spieler-suche").value.trim().toLowerCase(), MI = D.missionen || 0;
+    var liste = D.spieler.filter(function (s) {
+      if (q && String(s.name).toLowerCase().indexOf(q) < 0) return false;
+      var a = zeitMs(s.zuletztAktiv);
+      if (spielerFilter === "heute") return a != null && jetzt() - a < TAG;
+      if (spielerFilter === "abo") return !!s.abo || geschenkAktiv(s);
+      if (spielerFilter === "gesperrt") return !!s.gesperrt;
+      return true;
+    }).sort(function (a, b) { return (zeitMs(b.zuletztAktiv) || 0) - (zeitMs(a.zuletztAktiv) || 0); });
+    $("spieler-zahl").textContent = D.spieler.length + " Konten";
+    $("spieler-liste").innerHTML = liste.length ? liste.map(function (s) {
+      var f = fort(s), a = zeitMs(s.zuletztAktiv), online = a != null && jetzt() - a < 10 * MIN, u = num(s.umsatz);
+      return '<tr data-a="spieler-detail" data-name="' + esc(s.name) + '"><td class="t-name"><span class="name">' + esc(s.name) + "</span>" +
+        (s.gesperrt ? ' <span class="marke-s gesperrt">gesperrt</span>' : "") + (online ? ' <span class="marke-s online">online</span>' : "") + "</td>" +
+        '<td class="t-fort"><div class="fort"><div class="leiste-m"><i style="width:' + (MI ? Math.min(100, f.g / MI * 100) : 0) + '%"></i></div><span>' + f.g + (MI ? "/" + MI : "") + " · " + f.st + " ★</span></div></td>" +
+        '<td class="t-zeit">' + esc(wann(a)) + '</td><td class="t-geraet">' + esc(s.geraet || "–") + '</td><td class="t-mobil">' + esc(wann(a)) + " · " + esc(s.geraet || "–") + (u ? " · " + esc(euro(u)) : "") + "</td>" +
+        '<td class="t-abo">' + aboMarke(s) + '</td><td class="t-weg zahl-r">' + (u ? esc(euro(u)) : '<span class="klein">–</span>') + '</td><td class="pfeil">›</td></tr>';
+    }).join("") : '<tr><td colspan="7" class="leer-klein">Keine Spieler gefunden.</td></tr>';
+  }
+  function geraeteHtml(s) {
+    var n = s.nutzung && typeof s.nutzung === "object" ? s.nutzung : {}, k = Object.keys(n).filter(function (x) { return num(n[x]) > 0; }).sort(function (a, b) { return num(n[b]) - num(n[a]); });
+    var ges = k.reduce(function (a, x) { return a + num(n[x]); }, 0);
+    if (!ges) return '<p class="klein">Noch nie gespielt.</p>';
+    return '<div class="geraete">' + k.map(function (x) {
+      return "<span>" + (GERAET_ICON[x] || "❔") + " " + esc(x) + '</span><div class="bar"><i style="width:' + (num(n[x]) / num(n[k[0]]) * 100) + '%"></i></div><span class="n">' + num(n[x]) + "× · " + Math.round(num(n[x]) / ges * 100) + " %</span>";
+    }).join("") + '</div><p class="klein" style="margin:6px 0 0">' + ges + " Spielsitzungen insgesamt</p>";
+  }
+  function missionenHtml(f) {
+    var MI = D.missionen, mm = f.m;
+    if (!MI || !mm) return "";
+    var keys = Object.keys(mm), nach = {}, alleNr = keys.every(function (k) { return /^m(\d+)/i.test(k); });
+    keys.forEach(function (k, i) { var r = /^m(\d+)/i.exec(k); nach[alleNr ? +r[1] - 1 : i] = mm[k]; });
+    var m = "";
+    for (var i = 0; i < MI; i++) {
+      var st = nach[i] ? num(nach[i].sterne) : 0;
+      m += '<span class="' + (st ? "ja" : "") + '">M' + (i + 1) + "<br><b>" + (st ? "★".repeat(Math.min(st, 5)) : "–") + "</b></span>";
+    }
+    return '<div class="missionen">' + m + "</div>";
+  }
+  function monatsBalken(liste, hoehe) {
+    var jahr = new Date().getFullYear(), w = MONATE.map(function () { return 0; });
+    liste.forEach(function (r) { if (r.zeit == null) return; var d = new Date(r.zeit); if (d.getFullYear() === jahr && r.status === "bezahlt") w[d.getMonth()] += r.betrag; });
+    var max = Math.max.apply(null, w) || 1;
+    return '<div class="balken gold" style="grid-template-columns:repeat(12,1fr);height:' + hoehe + 'px">' + w.map(function (x, i) {
+      return '<div style="height:' + (x / max * 100) + '%" data-tl="' + esc(MONATE[i]) + '" data-tb="' + esc(euro(x)) + '"></div>';
+    }).join("") + '</div><div class="achse" style="grid-template-columns:repeat(12,1fr)">' + MONATE.map(function (m, i) { return "<span>" + (i % 3 === 0 || i === 11 ? esc(m.slice(0, 3)) : "") + "</span>"; }).join("") + "</div>";
+  }
+  function detailAuf(art, html) {
+    var d = $("detail"); $("detail-inhalt").innerHTML = html; d.dataset.art = art;
+    d.classList.add("an"); d.setAttribute("aria-hidden", "false"); $("schleier").classList.add("an"); d.scrollTop = 0;
+  }
+  function detailZu() {
+    var d = $("detail"); d.classList.remove("an"); d.setAttribute("aria-hidden", "true"); $("schleier").classList.remove("an"); d.dataset.art = "";
+  }
+  function spielerDetail(name) {
+    var s = spielerFinden(name); if (!s) return;
+    var f = fort(s), n = esc(s.name), MI = D.missionen;
+    var eigene = D.rechnungen.filter(function (r) { return r.spieler === s.name; });
+    var u = num(s.umsatz), zahl = eigene.filter(function (r) { return r.status === "bezahlt"; }).length;
+    var erst = zeitMs(s.erstellt), monate = Math.max(1, Math.round((jetzt() - (erst || jetzt())) / (30.4 * TAG)));
+    var abo, g = s.geschenkt;
+    if (geschenkAktiv(s)) {
+      abo = '<p class="abo-zeile">🎁 <b>Geschenkt</b> bis <b>' + esc(datumKurz(geschenkEnde(s))) + "</b>" + (g.grund ? " · " + esc(g.grund) : "") + "</p>" +
+        '<div class="knoepfe zwei-k"><button class="knopf" data-a="schenken-auf" data-name="' + n + '">🎁 Verlängern</button><button class="knopf gefahr" data-a="geschenk-ende" data-name="' + n + '">Geschenk beenden</button></div>';
+    } else if (s.abo) {
+      abo = '<p class="abo-zeile"><b>' + esc(aboName(s)) + '</b></p><div class="knoepfe"><button class="knopf" data-a="schenken-auf" data-name="' + n + '">🎁 Gratis-Zeit schenken</button></div>';
+    } else {
+      abo = '<p class="abo-zeile klein">Kein Abo.' + (g && g.bis ? " Geschenk lief bis " + esc(datumKurz(geschenkEnde(s))) + " (abgelaufen)." : "") + '</p><div class="knoepfe"><button class="knopf" data-a="schenken-auf" data-name="' + n + '">🎁 Abo schenken</button></div>';
+    }
+    var kopfZeile = f.g + (MI ? "/" + MI : "") + " Missionen · " + f.st + " ★ · Clan-Ruhm " + f.ruhm;
+    var html = "<h2>" + n + "</h2>" +
+      "<div>" + (s.gesperrt ? '<span class="marke-s gesperrt">gesperrt</span> ' : "") + aboMarke(s) + "</div>" +
+      '<h3>Umsatz</h3><div class="mini"><div><span>Gesamt</span><b>' + esc(euro(u)) + "</b></div><div><span>Zahlungen</span><b>" + zahl + "</b></div><div><span>Ø pro Monat</span><b>" + esc(euro(u / monate)) + "</b></div></div>" +
+      (u ? monatsBalken(eigene, 70) : '<p class="hinweis-klein">noch kein Zahlungsanbieter</p>') +
+      "<h3>Abo</h3>" + abo +
+      (eigene.length ? '<h3>Rechnungen</h3><ul class="rliste">' + eigene.slice(0, 5).map(function (r) {
+        var ok = r.status === "bezahlt";
+        return '<li data-a="rechnung-detail" data-nr="' + esc(r.nr) + '"><span>' + esc(datumKurz(r.zeit)) + '</span><span class="t">' + esc(r.produkt) + '</span><span class="zahl-r' + (ok ? "" : " durch") + '">' + esc(euro(r.betrag)) + "</span>" + (ok ? "" : '<span class="marke-s ' + rklasse(r.status) + '">' + esc(r.status) + "</span>") + "</li>";
+      }).join("") + "</ul>" + (eigene.length > 5 ? '<a class="mehr" href="#rechnungen" data-a="rechnung-suche" data-name="' + n + '">alle ' + eigene.length + " Rechnungen →</a>" : "") : "") +
+      "<h3>Gespielt auf</h3>" + geraeteHtml(s) +
+      '<h3>Konto</h3><dl class="werte"><dt>Angelegt</dt><dd>' + esc(datum(erst)) + "</dd><dt>Zuletzt aktiv</dt><dd>" + (zeitMs(s.zuletztAktiv) ? esc(datum(zeitMs(s.zuletztAktiv))) : "nie") + "</dd>" +
+      "<dt>Gerät</dt><dd>" + esc(s.geraet || "–") + "</dd><dt>Angemeldet</dt><dd>auf " + num(s.angemeldeteGeraete) + " Gerät" + (num(s.angemeldeteGeraete) === 1 ? "" : "en") + "</dd>" +
+      (s.standKB != null ? "<dt>Spielstand</dt><dd>" + num(s.standKB) + " KB</dd>" : "") + "</dl>" +
+      "<h3>Fortschritt · " + esc(kopfZeile) + "</h3>" + missionenHtml(f) +
+      '<h3>Aktionen</h3><div class="knoepfe">' +
+      '<button class="knopf" data-a="pw-auf" data-name="' + n + '">🔑 Passwort zurücksetzen</button>' +
+      '<button class="knopf" data-a="geraete-abmelden" data-name="' + n + '">🚪 Auf allen Geräten abmelden</button>' +
+      '<button class="knopf gefahr" data-a="sperren" data-name="' + n + '">' + (s.gesperrt ? "✓ Entsperren" : "⛔ Sperren") + "</button></div>";
+    detailAuf("spieler:" + s.name, html);
+  }
+  function rklasse(st) { return RSTATUS.indexOf(st) >= 0 ? st : "erstattet"; }
+  function nachAktion(name) {   // Daten neu holen, Ansichten und offenes Seitenfenster auffrischen
+    return Promise.all([ladeSpieler(), ladeUebersicht(), ladeRechnungen()]).then(function () {
+      alleZeigen(); if (name && $("detail").dataset.art === "spieler:" + name) spielerDetail(name);
+    });
+  }
+  function aktion(pfad, body, okText) {
+    return api(pfad, body).then(function (r) {
+      if (r.ok) { hinweis(okText); return r; }
+      if (r.status !== 401) hinweis(fehlerText(r), true);
+      return null;
+    });
+  }
+  function sperren(name) {
+    var s = spielerFinden(name); if (!s) return;
+    if (!s.gesperrt && !confirm(name + " wirklich sperren? Er wird auf allen Geräten abgemeldet und kann sich nicht mehr anmelden.")) return;
+    var neu = !s.gesperrt;
+    aktion("spieler/sperren", { name: name, gesperrt: neu }, name + (neu ? " gesperrt" : " entsperrt")).then(function (r) { if (r) nachAktion(name); });
+  }
+  function schenkenAuf(name) {
+    var s = spielerFinden(name), f = $("form-schenken"); if (!s) return;
+    dialogAuf("dlg-schenken");
+    f.name.value = name; $("schenken-wer").textContent = name;
+    var ab = geschenkAktiv(s) ? geschenkEnde(s) : jetzt(); f.dataset.ab = ab;
+    f.bis.min = isoTag(jetzt() + TAG);
+    var d = new Date(ab); d.setMonth(d.getMonth() + 1); f.bis.value = isoTag(d.getTime());
+    f.grund.value = geschenkAktiv(s) ? (s.geschenkt.grund || "") : "";
+  }
+  function plusMonate(n) { var f = $("form-schenken"), d = new Date(Number(f.dataset.ab) || jetzt()); d.setMonth(d.getMonth() + n); f.bis.value = isoTag(d.getTime()); }
+  function schenken(ev) {
+    ev.preventDefault();
+    var f = $("form-schenken"), name = f.name.value, bis = f.bis.value, grund = f.grund.value.trim();
+    aktion("spieler/schenken", { name: name, bis: bis, grund: grund }, "🎁 " + name + ": Abo gratis bis " + datumKurz(zeitMs(bis))).then(function (r) {
+      if (r) { dialogZu(); nachAktion(name); }
+    });
+  }
+  function geschenkBeenden(name) {
+    if (!confirm("Geschenktes Abo von " + name + " jetzt beenden?")) return;
+    aktion("spieler/schenken", { name: name, bis: null }, "Geschenk beendet").then(function (r) { if (r) nachAktion(name); });
+  }
+  function anlegen(ev) {
+    ev.preventDefault();
+    var f = $("form-anlegen"), name = f.name.value.trim(), pw = f.pw.value;
+    aktion("spieler/anlegen", { name: name, passwort: pw }, "Konto „" + name + "“ angelegt").then(function (r) { if (r) { dialogZu(); nachAktion(); } });
+  }
+  function pwAuf(name) { dialogAuf("dlg-passwort"); var f = $("form-passwort"); f.name.value = name; $("passwort-wer").textContent = name; }
+  function pwSetzen(ev) {
+    ev.preventDefault();
+    var f = $("form-passwort"), name = f.name.value, pw = f.pw.value;
+    aktion("spieler/passwort", { name: name, passwort: pw }, "Passwort geändert, alle Geräte abgemeldet").then(function (r) {
+      if (!r) return;
+      dialogZu(); dialogAuf("dlg-neupw"); $("neupw-wer").textContent = name; $("neupw-wert").value = pw;
+      $("neupw-wert").select(); nachAktion(name);
+    });
+  }
+
+  // ---------- Rechnungen ----------
+  function summe(l) { return l.filter(function (r) { return r.status === "bezahlt"; }).reduce(function (a, r) { return a + r.betrag; }, 0); }
+  function rechnungenZeigen() {
+    var heute = new Date(), mon = heute.getMonth(), jahr = heute.getFullYear();
+    var imJahr = D.rechnungen.filter(function (r) { return r.zeit != null && new Date(r.zeit).getFullYear() === jahr; });
+    var dez = imJahr.filter(function (r) { return new Date(r.zeit).getMonth() === mon; });
+    var bezahlt = D.spieler.filter(function (s) { return !!s.abo; }).length, geschenkt = D.spieler.filter(geschenkAktiv).length;
+    var fehl = D.rechnungen.filter(function (r) { return r.status === "fehlgeschlagen"; }).length, erst = D.rechnungen.filter(function (r) { return r.status === "erstattet"; }).length;
+    var zb = function (l) { return l.filter(function (r) { return r.status === "bezahlt"; }).length; };
+    $("r-kacheln").innerHTML =
+      '<div class="kachel"><div class="was">Einnahmen ' + esc(MONATE[mon]) + '</div><div class="wert">' + esc(euro(summe(dez))) + '</div><div class="neben"><b>' + zb(dez) + '</b> Zahlungen</div></div>' +
+      '<div class="kachel"><div class="was">Einnahmen ' + jahr + '</div><div class="wert">' + esc(euro(summe(imJahr))) + '</div><div class="neben"><b>' + zb(imJahr) + '</b> Zahlungen</div></div>' +
+      '<div class="kachel"><div class="was">Aktive Abos</div><div class="wert">' + (bezahlt + geschenkt) + '</div><div class="neben"><b>' + bezahlt + '</b> bezahlt · <b>' + geschenkt + '</b> geschenkt</div></div>' +
+      '<div class="kachel"><div class="was">Probleme</div><div class="wert">' + (fehl + erst) + '</div><div class="neben"><b>' + fehl + '</b> fehlgeschlagen · <b>' + erst + '</b> erstattet</div></div>';
+    $("r-jahr").textContent = String(jahr);
+    $("r-monate").innerHTML = monatsBalken(D.rechnungen, 150);
+    var q = $("r-suche").value.trim().toLowerCase();
+    var liste = D.rechnungen.filter(function (r) {
+      if (q && (r.spieler + " " + r.nr + " " + r.produkt).toLowerCase().indexOf(q) < 0) return false;
+      return rFilter === "alle" || r.status === rFilter;
+    }).sort(function (a, b) { return (b.zeit || 0) - (a.zeit || 0); });
+    $("r-liste").innerHTML = liste.length ? liste.map(function (r) {
+      var ok = r.status === "bezahlt";
+      return '<tr data-a="rechnung-detail" data-nr="' + esc(r.nr) + '"><td class="t-name"><span class="name">' + esc(r.spieler) + '</span> <span class="klein">' + esc(r.nr) + "</span></td>" +
+        '<td class="t-weg">' + esc(datumKurz(r.zeit)) + '</td><td class="t-weg">' + esc(r.produkt) + "</td>" +
+        '<td class="t-mobil">' + esc(datumKurz(r.zeit)) + " · " + esc(r.produkt) + (ok ? "" : ' · <span class="marke-s ' + rklasse(r.status) + '">' + esc(r.status) + "</span>") + "</td>" +
+        '<td class="t-weg">' + (ok ? '<span class="klein">bezahlt</span>' : '<span class="marke-s ' + rklasse(r.status) + '">' + esc(r.status) + "</span>") + "</td>" +
+        '<td class="t-abo zahl-r' + (ok ? "" : " durch") + '">' + esc(euro(r.betrag)) + '</td><td class="pfeil">›</td></tr>';
+    }).join("") : '<tr><td colspan="6" class="leer-klein">' + (D.rechnungen.length ? "Keine Rechnungen gefunden." : "Noch keine Rechnungen – kommt mit dem Zahlungsanbieter") + "</td></tr>";
+  }
+  function rechnungDetail(nr) {
+    var r = D.rechnungen.filter(function (x) { return x.nr === nr; })[0]; if (!r) return;
+    var ok = r.status === "bezahlt";
+    detailAuf("rechnung:" + nr, "<h2>" + esc(r.nr) + "</h2><div>" + (ok ? '<span class="marke-s online">bezahlt</span>' : '<span class="marke-s ' + rklasse(r.status) + '">' + esc(r.status) + "</span>") + "</div>" +
+      '<p class="betrag-gross' + (ok ? "" : " durch") + '">' + esc(euro(r.betrag)) + "</p>" +
+      '<dl class="werte"><dt>Spieler</dt><dd><a href="#spieler" data-a="spieler-von-rechnung" data-name="' + esc(r.spieler) + '">' + esc(r.spieler) + "</a></dd><dt>Produkt</dt><dd>" + esc(r.produkt) + "</dd><dt>Datum</dt><dd>" + esc(datum(r.zeit)) + "</dd><dt>Zahlart</dt><dd>" + esc(r.zahlart) + "</dd></dl>" +
+      '<p class="klein">Die Rechnung an den Spieler stellt später der Zahlungsanbieter aus (inkl. Umsatzsteuer). Hier siehst du alles gesammelt.</p>');
+  }
+  function csvExport() {
+    var z = [["Nummer", "Datum", "Spieler", "Produkt", "Betrag", "Status", "Zahlart"]].concat(D.rechnungen.map(function (r) {
+      return [r.nr, datumKurz(r.zeit), r.spieler, r.produkt, r.betrag.toFixed(2).replace(".", ","), r.status, r.zahlart];
+    }));
+    // Zellen, die mit = + - @ beginnen, entschärfen (Tabellenkalkulations-Formeln)
+    var csv = "﻿" + z.map(function (zeile) {
+      return zeile.map(function (x) { var t = String(x); if (/^[=+@]/.test(t) || (/^-/.test(t) && !/^-?[\d.,]+$/.test(t))) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; }).join(";");
+    }).join("\r\n");
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.download = "rechnungen-" + new Date().getFullYear() + ".csv";
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  // ---------- Meldungen ----------
+  function passtStatus(m, f) { return f === "offen" ? m.status === "neu" : m.status === f; }
+  function meldungenZeigen() {
+    document.querySelectorAll("#m-status button").forEach(function (b) {
+      var n = D.meldungen.filter(function (m) { return passtStatus(m, b.dataset.f); }).length;
+      b.innerHTML = esc(b.dataset.label || (b.dataset.label = b.textContent.replace(/\s*\d+$/, ""))) + ' <span class="n">' + n + "</span>";
+    });
+    var offen = D.meldungen.filter(function (m) { return m.status === "neu"; }).length;
+    $("nav-zahl").textContent = offen; $("nav-zahl").hidden = false;
+    var liste = D.meldungen.filter(function (m) { return passtStatus(m, mStatus) && (mArt === "alle" || m.art === mArt); })
+      .sort(function (a, b) { return (zeitMs(b.zuletzt || b.zeit) || 0) - (zeitMs(a.zuletzt || a.zeit) || 0); });
+    $("meldungen-liste").innerHTML = liste.length ? liste.map(function (m) {
+      return '<li data-a="meldung-detail" data-id="' + esc(m.id) + '"><span class="art ' + (m.art === "fehler" ? "fehler" : "idee") + '">' + (m.art === "fehler" ? "Fehler" : "💡 Idee") + '</span><span class="t">' + esc(m.text) + '</span><span class="z">' + esc(wann(zeitMs(m.zuletzt || m.zeit))) + "</span>" +
+        '<span class="m">' + esc(missLabel(m.mission)) + " · " + esc(m.geraet || "–") + (num(m.anzahl) > 1 ? ' · <span class="x">' + num(m.anzahl) + "×</span>" : "") + " · " + esc(m.name || "ohne Konto") + " · v" + esc(m.version || "–") + (mStatus === "offen" ? "" : ' · <span class="st">' + esc(STATUS[m.status] || m.status) + "</span>") + "</span></li>";
+    }).join("") : '<li class="leer-klein" style="display:block;cursor:default">Nichts in dieser Liste. 🎉</li>';
+  }
+  function ticketUrl(m) {
+    var titel = (m.art === "fehler" ? "[Fehler] " : "[Idee] ") + String(m.text || "").slice(0, 80);
+    var text = String(m.text || "") + "\n\n- Mission: " + (missLabel(m.mission)) + "\n- Version: " + (m.version || "–") + "\n- Gerät: " + (m.geraet || "–") + "\n- Anzahl: " + num(m.anzahl || 1) + "\n- Gemeldet: " + datum(zeitMs(m.zeit)) + (m.stapel ? "\n\n```\n" + m.stapel + "\n```" : "");
+    return "https://github.com/LiSebi1/skaldenfeld/issues/new?title=" + encodeURIComponent(titel) + "&body=" + encodeURIComponent(text) + "&labels=" + (m.art === "fehler" ? "bug" : "enhancement");
+  }
+  function meldungDetail(id) {
+    var m = D.meldungen.filter(function (x) { return String(x.id) === String(id); })[0]; if (!m) return;
+    detailAuf("meldung:" + m.id, '<span class="art ' + (m.art === "fehler" ? "fehler" : "idee") + '">' + (m.art === "fehler" ? "Fehler" : "💡 Idee") + "</span>" +
+      '<p class="meldetext">' + esc(m.text) + "</p>" +
+      '<h3>Status</h3><div class="statuswahl">' + Object.keys(STATUS).map(function (k) { return '<button class="knopf' + (m.status === k ? " an" : "") + '" data-a="status" data-id="' + esc(m.id) + '" data-st="' + k + '">' + STATUS[k] + "</button>"; }).join("") + "</div>" +
+      '<h3>Angaben</h3><dl class="werte"><dt>Spieler</dt><dd>' + esc(m.name || "ohne Konto") + "</dd><dt>Mission</dt><dd>" + esc(missLabel(m.mission)) + "</dd><dt>Gerät</dt><dd>" + esc(m.geraet || "–") + "</dd><dt>Version</dt><dd>v" + esc(m.version || "–") + "</dd>" +
+      "<dt>Gemeldet</dt><dd>" + esc(datum(zeitMs(m.zeit))) + (num(m.anzahl) > 1 ? '<br><span class="klein">' + num(m.anzahl) + "× gemeldet, zuletzt " + esc(datum(zeitMs(m.zuletzt))) + "</span>" : "") + "</dd>" + (m.seite ? "<dt>Seite</dt><dd><code>" + esc(m.seite) + "</code></dd>" : "") + "</dl>" +
+      (m.stapel ? "<h3>Technische Details</h3><pre>" + esc(m.stapel) + "</pre>" : "") +
+      '<h3>Weiter</h3><div class="knoepfe"><a class="knopf meldung-link" target="_blank" rel="noopener" href="' + esc(ticketUrl(m)) + '">↗ Als GitHub-Ticket anlegen</a></div>' +
+      '<p class="klein">Öffnet GitHub mit vorausgefülltem Ticket – abgeschickt wird erst, wenn du dort auf „Submit“ drückst.</p>');
+  }
+  function statusSetzen(id, st) {
+    aktion("meldungen/status", { id: id, status: st }, "Status: " + STATUS[st]).then(function (r) {
+      if (!r) return;
+      D.meldungen.forEach(function (m) { if (String(m.id) === String(id)) m.status = st; });
+      meldungenZeigen(); meldungDetail(id);
+      ladeUebersicht().then(dashboardZeigen);
+    });
+  }
+
+  // ---------- Dialoge, Hilfen ----------
+  function dialogAuf(id) { var d = $(id); d.hidden = false; var i = d.querySelector("input:not([type=hidden])"); if (i) i.focus(); }
+  function dialogZu() { document.querySelectorAll(".dialog").forEach(function (d) { d.hidden = true; var f = d.querySelector("form"); if (f) f.reset(); }); $("neupw-wert").value = ""; }
+  function vorschlag() {
+    var z = "abcdefghkmnpqrstuvwxyz23456789", s = "", a = new Uint32Array(12);
+    (window.crypto || window.msCrypto).getRandomValues(a);
+    for (var i = 0; i < 12; i++) s += z[a[i] % z.length];
+    return s;
+  }
+  function kopieren(text, ok) {
+    function altweg() {
+      var t = document.createElement("textarea"); t.value = text; t.style.position = "fixed"; t.style.opacity = "0"; document.body.appendChild(t); t.select();
+      try { document.execCommand("copy"); hinweis(ok); } catch (e) { hinweis("Kopieren nicht möglich – bitte von Hand markieren.", true); }
+      t.remove();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { hinweis(ok); }, altweg); else altweg();
+  }
+  function reiterAn(id, f) { document.querySelectorAll("#" + id + " button").forEach(function (b) { b.classList.toggle("an", b.dataset.f === f); }); }
+
+  // ---------- Navigation ----------
+  function zeige() {
+    var ziel = (location.hash || "#dashboard").slice(1);
+    if (["dashboard", "spieler", "rechnungen", "meldungen"].indexOf(ziel) < 0) ziel = "dashboard";
+    detailZu();
+    document.querySelectorAll("main > section").forEach(function (s) { s.hidden = s.id !== "ansicht-" + ziel; });
+    document.querySelectorAll(".nav a").forEach(function (n) { n.classList.toggle("an", n.getAttribute("href") === "#" + ziel); });
+  }
+  window.addEventListener("hashchange", zeige);
+
+  // ---------- Ereignisse (alles per data-a, nichts inline) ----------
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t.closest("[data-tl]")) tippWeg();
+    var el = t.closest && t.closest("[data-a]"); if (!el) return;
+    var d = el.dataset, a = d.a;
+    if (el.tagName === "A" && a !== "rechnung-suche" && a !== "spieler-von-rechnung") e.preventDefault();
+    switch (a) {
+      case "spieler-detail": spielerDetail(d.name); break;
+      case "rechnung-detail": rechnungDetail(d.nr); break;
+      case "meldung-detail": meldungDetail(d.id); break;
+      case "detail-zu": detailZu(); break;
+      case "dlg-auf": dialogAuf(d.dlg); break;
+      case "dlg-zu": dialogZu(); break;
+      case "vorschlag": el.previousElementSibling.value = vorschlag(); break;
+      case "pw-auf": pwAuf(d.name); break;
+      case "geraete-abmelden": aktion("spieler/abmelden", { name: d.name }, d.name + " auf allen Geräten abgemeldet").then(function (r) { if (r) nachAktion(d.name); }); break;
+      case "sperren": sperren(d.name); break;
+      case "schenken-auf": schenkenAuf(d.name); break;
+      case "geschenk-ende": geschenkBeenden(d.name); break;
+      case "plus-monate": plusMonate(+d.n); break;
+      case "status": statusSetzen(d.id, d.st); break;
+      case "csv": csvExport(); break;
+      case "abmelden": abmelden(); break;
+      case "kopieren-schluessel": kopieren($("ein-schluessel").dataset.roh || "", "Schlüssel kopiert"); break;
+      case "kopieren-neupw": kopieren($("neupw-wert").value, "Passwort kopiert"); break;
+      case "zurueck-anmelden": zeigeAnmeldung(); break;
+      case "rechnung-suche": $("r-suche").value = d.name; rFilter = "alle"; reiterAn("r-filter", "alle"); rechnungenZeigen(); break;   // Link springt per Hash nach #rechnungen
+      case "spieler-von-rechnung":
+        if (location.hash !== "#spieler") { e.preventDefault(); location.hash = "#spieler"; setTimeout(function () { spielerDetail(d.name); }, 60); }
+        else { e.preventDefault(); spielerDetail(d.name); }
+        break;
+    }
+  });
+  function tippEreignis(e) {
+    var el = e.target.closest && e.target.closest("[data-tl]");
+    if (el) tippZeigen(e, el.dataset.tl, el.dataset.tb); else if (e.type === "mousemove") tippWeg();
+  }
+  document.addEventListener("mousemove", tippEreignis);
+  document.addEventListener("click", tippEreignis);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") { detailZu(); dialogZu(); } });
+  // Klick auf den dunklen Hintergrund eines Dialogs schliesst ihn nicht (versehentliche Eingabeverluste vermeiden)
+
+  $("form-anmelden").addEventListener("submit", anmelden);
+  $("form-einrichten").addEventListener("submit", einrichten);
+  $("form-anlegen").addEventListener("submit", anlegen);
+  $("form-passwort").addEventListener("submit", pwSetzen);
+  $("form-schenken").addEventListener("submit", schenken);
+  $("form-neupw").addEventListener("submit", function (e) { e.preventDefault(); });
+  $("spieler-suche").addEventListener("input", spielerZeigen);
+  $("r-suche").addEventListener("input", rechnungenZeigen);
+  document.querySelectorAll("#spieler-filter button").forEach(function (b) { b.addEventListener("click", function () { spielerFilter = b.dataset.f; reiterAn("spieler-filter", spielerFilter); spielerZeigen(); }); });
+  document.querySelectorAll("#r-filter button").forEach(function (b) { b.addEventListener("click", function () { rFilter = b.dataset.f; reiterAn("r-filter", rFilter); rechnungenZeigen(); }); });
+  document.querySelectorAll("#m-status button").forEach(function (b) { b.addEventListener("click", function () { mStatus = b.dataset.f; reiterAn("m-status", mStatus); meldungenZeigen(); }); });
+  document.querySelectorAll("#m-art button").forEach(function (b) { b.addEventListener("click", function () { mArt = b.dataset.f; reiterAn("m-art", mArt); meldungenZeigen(); }); });
+
+  pruefeSitzung();
+})();

@@ -1,0 +1,153 @@
+// Admin-Bereich & Melder (server/admin.js) – reine Funktionen mit einem Wegwerf-Ordner
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { test, gleich, wahr } from "./pruef.js";
+import { kontoAblage, kontoAnlegen, passwortPruefen, sitzungStarten, sitzungPruefen, kontoSperren, geschenkSetzen, alleAbmelden } from "../server/konto.js";
+import { adminAblage, adminAnlegen, base32, base32Bytes, totpCode, totpPruefen, adminZugang, adminCookie, meldungAufnehmen,
+  meldeBremse, nutzungMerken, spielerListe, geschenkAktiv, uebersicht } from "../server/admin.js";
+
+console.log("Admin-Bereich & Melder (Server):");
+const wurzel = join(dirname(fileURLToPath(import.meta.url)), "..");
+const ordner = mkdtempSync(join(tmpdir(), "skf-admin-"));
+const K = kontoAblage(ordner), A = adminAblage(ordner);
+
+test("Google-Authenticator-Codes: offizielle Prüfwerte aus RFC 6238 (SHA1, 30 s, 6 Ziffern)", () => {
+  const g = Buffer.from("12345678901234567890");
+  gleich(base32(g), "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
+  wahr(base32Bytes("gezd gnbv gy3t qojq gezd gnbv gy3t qojq").equals(g), "Base32 zurück (mit Leerzeichen, klein)");
+  for (const [t, code] of [[59, "287082"], [1111111109, "081804"], [1111111111, "050471"], [1234567890, "005924"], [2000000000, "279037"]])
+    gleich(totpCode(g, Math.floor(t / 30)), code, "T=" + t);
+});
+
+test("Code prüfen: ±30 s Toleranz, älter/neuer abgelehnt, derselbe Code nicht zweimal (Wiederholung)", () => {
+  const geheim = base32(Buffer.from("12345678901234567890")), jetzt = 1234567890 * 1000, s = Math.floor(1234567890 / 30);
+  const g = base32Bytes(geheim);
+  gleich(totpPruefen(geheim, totpCode(g, s), jetzt), s, "aktuell");
+  gleich(totpPruefen(geheim, totpCode(g, s - 1), jetzt), s - 1, "30 s alt");
+  gleich(totpPruefen(geheim, totpCode(g, s + 1), jetzt), s + 1, "30 s voraus");
+  gleich(totpPruefen(geheim, totpCode(g, s - 2), jetzt), null, "60 s alt → nein");
+  gleich(totpPruefen(geheim, totpCode(g, s), jetzt, s), null, "schon benutzt → nein");
+  gleich(totpPruefen(geheim, "12345", jetzt), null, "5 Ziffern");
+  gleich(totpPruefen(geheim, "abcdef", jetzt), null, "keine Ziffern");
+});
+
+test("Admin anlegen: Passwort nur als Hash, mind. 12 Zeichen; neues Passwort beendet Admin-Sitzungen, --2fa-neu löscht Schlüssel", () => {
+  gleich(adminAnlegen(A, "sebastian", "kurz-123").ok, false, "zu kurz");
+  wahr(adminAnlegen(A, "Sebastian", "sehr-geheimes-pw-1").ok);
+  wahr(!readFileSync(join(ordner, "admins.json"), "utf8").includes("sehr-geheimes-pw-1"), "kein Klartext");
+  const a = A.admins(); a.sebastian.totp = "ABCDEFGH"; A.adminsSchreiben(a);
+  A.sitzungenSchreiben({ x: { name: "sebastian", bis: Date.now() + 1e6 }, y: { name: "anderer", bis: Date.now() + 1e6 } });
+  adminAnlegen(A, "sebastian", "neues-geheimes-pw-2");
+  gleich(A.admins().sebastian.totp, "ABCDEFGH", "Schlüssel bleibt beim Passwortwechsel");
+  gleich(Object.keys(A.sitzungen()), ["y"], "nur eigene Sitzungen beendet");
+  adminAnlegen(A, "sebastian", "neues-geheimes-pw-2", { zweiFaktorNeu: true });
+  gleich(A.admins().sebastian.totp, null, "neu einrichten");
+  wahr(adminCookie("t", { sicher: true }).includes("Path=/admin; HttpOnly; SameSite=Strict") && adminCookie("t", { sicher: true }).includes("Secure"));
+});
+
+test("Zugang zu /admin: Server nur mit richtigem Caddy-Schlüssel; PC nur direkt von localhost, nie über Weiterleitung", () => {
+  const req = (kopf = {}, ip = "127.0.0.1") => ({ headers: { host: "localhost:8137", ...kopf }, socket: { remoteAddress: ip } });
+  const S = "a".repeat(64);
+  wahr(adminZugang(req({ "x-skaldenfeld-admin": S }, "127.0.0.1"), S), "richtiger Schlüssel");
+  wahr(!adminZugang(req({ "x-skaldenfeld-admin": "a".repeat(63) + "b" }), S), "falscher Schlüssel");
+  wahr(!adminZugang(req({}), S), "ohne Schlüssel-Kopf");
+  wahr(adminZugang(req({}), ""), "PC: localhost direkt");
+  wahr(adminZugang(req({}, "::1"), ""), "PC: ::1");
+  wahr(!adminZugang(req({ "x-forwarded-for": "100.1.2.3" }), ""), "PC: über Weiterleitung");
+  wahr(!adminZugang(req({ "tailscale-user-login": "x@y" }), ""), "PC: über Tailscale");
+  wahr(!adminZugang(req({ host: "desktop.ts.net" }), ""), "PC: fremder Host-Name");
+  wahr(!adminZugang(req({}, "192.168.1.20"), ""), "PC: anderer Rechner im Netz");
+});
+
+test("Spieler sperren: keine Anmeldung, alle Geräte abgemeldet; Passwortwechsel behält Sperre und Geschenk", () => {
+  kontoAnlegen(K, "anna", "anna-geheim");
+  const t = sitzungStarten(K, "anna");
+  wahr(kontoSperren(K, "anna", true).ok);
+  wahr(!passwortPruefen(K, "anna", "anna-geheim"), "gesperrt → Passwort gilt nicht");
+  gleich(sitzungPruefen(K, t), null, "Sitzung beendet");
+  geschenkSetzen(K, "anna", "2027-03-31", "Tester");
+  kontoAnlegen(K, "anna", "anna-neu-123");
+  wahr(K.konten().anna.gesperrt && K.konten().anna.geschenkt.bis === "2027-03-31", "Felder bleiben");
+  wahr(kontoSperren(K, "anna", false).ok);
+  wahr(passwortPruefen(K, "anna", "anna-neu-123"), "entsperrt");
+  gleich(kontoSperren(K, "niemand", true).code, 404);
+  sitzungStarten(K, "anna"); sitzungStarten(K, "anna");
+  gleich(alleAbmelden(K, "anna"), 2, "überall abgemeldet");
+});
+
+test("Abo schenken: bis einschließlich Datum, ungültiges Datum abgelehnt, null beendet", () => {
+  gleich(geschenkSetzen(K, "anna", "31.03.2027").code, 400);
+  gleich(geschenkSetzen(K, "anna", "2027-13-45").code, 400);
+  wahr(geschenkSetzen(K, "anna", "2027-01-15", "Gewinnspiel", "sebastian").ok);
+  const g = K.konten().anna.geschenkt;
+  gleich([g.bis, g.grund, g.von], ["2027-01-15", "Gewinnspiel", "sebastian"]);
+  wahr(geschenkAktiv(g, Date.parse("2027-01-15T22:00:00Z")), "letzter Tag (Wiener Zeit 23:00) noch aktiv");
+  wahr(!geschenkAktiv(g, Date.parse("2027-01-16T00:30:00Z")), "danach vorbei");
+  wahr(geschenkSetzen(K, "anna", null).ok);
+  gleich(K.konten().anna.geschenkt, undefined);
+});
+
+test("Meldungen: gleiche offene Fehler zusammengefasst, Ideen nie; Längen begrenzt; Art und Text Pflicht", () => {
+  const f = { art: "fehler", text: "TypeError: x", stapel: "TypeError: x\n    at a (armee.js:1:1)", version: "0.7.105" };
+  const r1 = meldungAufnehmen(A, f, "anna"), r2 = meldungAufnehmen(A, f, null);
+  gleich(r1.id, r2.id, "gleich → zusammengefasst");
+  gleich(A.meldungen()[0].anzahl, 2);
+  wahr(meldungAufnehmen(A, { ...f, version: "0.7.106" }).id !== r1.id, "andere Version → neu");
+  const l = A.meldungen(); l[0].status = "erledigt"; A.meldungenSchreiben(l);
+  wahr(meldungAufnehmen(A, f).id !== r1.id, "erledigter Fehler kommt wieder → neue Meldung");
+  const i1 = meldungAufnehmen(A, { art: "idee", text: "Mehr Musik" }), i2 = meldungAufnehmen(A, { art: "idee", text: "Mehr Musik" });
+  wahr(i1.id !== i2.id, "Ideen einzeln");
+  gleich(meldungAufnehmen(A, { art: "lob", text: "x" }).code, 400);
+  gleich(meldungAufnehmen(A, { art: "idee", text: "   " }).code, 400);
+  const lang = meldungAufnehmen(A, { art: "idee", text: "x".repeat(5000), geraet: "g".repeat(500), name: "fremd" }, null);
+  const m = A.meldungen().find((x) => x.id === lang.id);
+  gleich([m.text.length, m.geraet.length, m.name], [2000, 200, null], "gekürzt; Name kommt nie vom Spiel");
+});
+
+test("Melde-Bremse: 20 je Adresse und Stunde", () => {
+  let t = 0; const b = meldeBremse(() => t);
+  for (let i = 0; i < 20; i++) wahr(b.erlaubt("1.2.3.4"));
+  wahr(!b.erlaubt("1.2.3.4"), "21. gesperrt");
+  wahr(b.erlaubt("5.6.7.8"), "andere Adresse frei");
+  t = 3601e3; wahr(b.erlaubt("1.2.3.4"), "nach einer Stunde wieder frei");
+});
+
+test("Nutzung: Spielsitzungen je Gerätetyp (neue Sitzung erst nach 30 min Pause), aktive Tage", () => {
+  const T = Date.parse("2026-12-18T10:00:00Z"), M = 60e3;
+  nutzungMerken(A, "anna", "iPhone", T);
+  nutzungMerken(A, "anna", "iPhone", T + 10 * M);         // nur Tab gewechselt
+  nutzungMerken(A, "anna", undefined, T + 35 * M);        // speichert beim Spielen
+  nutzungMerken(A, "anna", "iPhone", T + 60 * M);         // 25 min nach dem Speichern → gleiche Sitzung
+  nutzungMerken(A, "anna", "iPhone", T + 120 * M);        // 60 min Pause → neue Sitzung
+  nutzungMerken(A, "anna", "iPad", T + 121 * M);          // anderes Gerät
+  nutzungMerken(A, "anna", "Kühlschrank", T + 122 * M);   // Unbekanntes → Sonstiges
+  const n = A.nutzung().anna;
+  gleich(n.geraete, { iPhone: 2, iPad: 1, Sonstiges: 1 });
+  gleich(Object.keys(n.tage), ["2026-12-18"]);
+  gleich(n.letzteArt, "Sonstiges");
+});
+
+test("Spielerliste: Fortschritt aus dem Kampagnen-Spielstand, Geräte, Geschenk; Übersicht zählt aktive Tage", () => {
+  kontoAnlegen(K, "bert", "bert-geheim");
+  const ids = JSON.parse(readFileSync(join(wurzel, "src", "daten", "kampagne.json"), "utf8")).heerfahrten.flatMap((h) => h.missionen.map((m) => m.id));
+  const kamp = { version: 1, clanRuhm: 412.6, missionen: { [ids[0]]: { sterne: 3, ruhm: 140 }, [ids[1]]: { sterne: 2, ruhm: 90.4 }, [ids[2]]: { sterne: 0, ruhm: 0 } } };
+  K.standSchreiben("bert", { eintraege: { "skaldenfeld-kampagne": { wert: JSON.stringify(kamp), zeit: 1 } }, aktiv: { geraet: "g1", seit: 5000 } });
+  sitzungStarten(K, "bert"); sitzungStarten(K, "bert");
+  geschenkSetzen(K, "bert", "2099-12-31", "Freund");
+  nutzungMerken(A, "bert", "Windows", Date.now());
+  const { spieler, missionen } = spielerListe(K, A, wurzel);
+  gleich(missionen, ids.length);
+  const b = spieler.find((s) => s.name === "bert");
+  gleich([b.fortschritt.geschafft, b.fortschritt.sterne, b.fortschritt.clanRuhm, b.fortschritt.letzteMission], [2, 5, 413, ids[1]]);
+  gleich(b.fortschritt.missionen[ids[1]], { sterne: 2, ruhm: 90 });
+  gleich([b.angemeldeteGeraete, b.geraet, b.nutzung.Windows, b.geschenkt.bis, b.abo, b.umsatz], [2, "Windows", 1, "2099-12-31", null, 0]);
+  const u = uebersicht(K, A, wurzel);
+  gleich(u.tage.length, 14);
+  wahr(u.heuteAktiv >= 1 && u.tage[13].aktiv >= 1, "heute aktiv");
+  gleich(u.abosGeschenkt, 1, "bert (anna hat keins mehr)");
+  wahr(u.server.version && /^\d+\.\d+\.\d+$/.test(u.server.version), "Version gelesen");
+});
+
+rmSync(ordner, { recursive: true, force: true });

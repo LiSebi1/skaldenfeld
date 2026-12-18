@@ -41,13 +41,24 @@ fi
 
 schritt "4/6 Benutzer, Datenordner und Code"
 id skaldenfeld >/dev/null 2>&1 || useradd --system --home-dir /var/lib/skaldenfeld --create-home --shell /usr/sbin/nologin skaldenfeld
-mkdir -p /var/lib/skaldenfeld/kontodaten /var/backups/skaldenfeld
+mkdir -p /var/lib/skaldenfeld/kontodaten /var/lib/skaldenfeld/status /var/backups/skaldenfeld
 chown -R skaldenfeld:skaldenfeld /var/lib/skaldenfeld && chmod 750 /var/lib/skaldenfeld && chmod 700 /var/backups/skaldenfeld
 if [ -d /opt/skaldenfeld/.git ]; then git -C /opt/skaldenfeld pull -q --ff-only; else git clone -q "$REPO" /opt/skaldenfeld; fi
 
-schritt "5/6 Dienste: Spiel, Aktualisierung (alle 2 min), Sicherung (täglich 01:30)"
+schritt "5/6 Dienste: Spiel, Aktualisierung (alle 2 min), Sicherung (täglich 01:30), Admin-Schlüssel"
 install -m 755 /opt/skaldenfeld/server/aktualisieren.sh /usr/local/bin/skaldenfeld-aktualisieren
 install -m 755 /opt/skaldenfeld/server/sichern.sh /usr/local/bin/skaldenfeld-sichern
+install -m 755 /opt/skaldenfeld/server/status.sh /usr/local/bin/skaldenfeld-status
+# Admin-Bereich: geheimer Schlüssel, den nur Caddy für admin.skaldenfeld.com mitschickt (einmal erzeugt, bleibt erhalten)
+mkdir -p /etc/skaldenfeld && chmod 700 /etc/skaldenfeld
+if [ ! -s /etc/skaldenfeld/admin.env ]; then
+  ( umask 077; echo "SKALDENFELD_ADMIN_SCHLUESSEL=$(openssl rand -hex 32)" > /etc/skaldenfeld/admin.env )
+fi
+chmod 600 /etc/skaldenfeld/admin.env
+mkdir -p /etc/systemd/system/caddy.service.d
+printf '[Service]
+EnvironmentFile=/etc/skaldenfeld/admin.env
+' > /etc/systemd/system/caddy.service.d/skaldenfeld-admin.conf
 cat > /etc/systemd/system/skaldenfeld.service <<'EOF'
 [Unit]
 Description=Skaldenfeld (Spiel + Konten-API)
@@ -60,6 +71,8 @@ WorkingDirectory=/opt/skaldenfeld
 Environment=SKALDENFELD_PORT=8137
 Environment=SKALDENFELD_DATEN=/var/lib/skaldenfeld/kontodaten
 Environment=SKALDENFELD_COOKIE_SECURE=1
+Environment=SKALDENFELD_STATUS=/var/lib/skaldenfeld/status
+EnvironmentFile=/etc/skaldenfeld/admin.env
 ExecStart=/usr/bin/node tests/statischer-server.js
 Restart=always
 RestartSec=3
@@ -135,10 +148,22 @@ www.skaldenfeld.com {
 	redir https://skaldenfeld.com{uri} permanent
 }
 
-# Spiel
+# Spiel (ein von außen mitgeschickter Admin-Kopf wird entfernt)
 spiel.skaldenfeld.com {
 	encode gzip
-	reverse_proxy 127.0.0.1:8137
+	reverse_proxy 127.0.0.1:8137 {
+		header_up -X-Skaldenfeld-Admin
+	}
+}
+
+# Admin-Bereich: nur /admin/… (und die Schriften); Caddy schickt den geheimen Schlüssel mit, sonst antwortet das Spiel 404
+admin.skaldenfeld.com {
+	encode gzip
+	@sonst not path /admin /admin/* /web/schrift/*
+	redir @sonst /admin/
+	reverse_proxy 127.0.0.1:8137 {
+		header_up X-Skaldenfeld-Admin {env.SKALDENFELD_ADMIN_SCHLUESSEL}
+	}
 }
 
 # Direkt über die IP: weiter zum Spiel mit HTTPS (das Anmelde-Cookie gilt nur über HTTPS)
@@ -155,7 +180,8 @@ caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1
 systemctl daemon-reload
 systemctl enable --now skaldenfeld skaldenfeld-aktualisieren.timer skaldenfeld-sichern.timer >/dev/null 2>&1
 systemctl restart skaldenfeld
-systemctl reload caddy || systemctl restart caddy
+systemctl restart caddy   # restart statt reload: Caddy muss den Admin-Schlüssel (EnvironmentFile) neu einlesen
+/usr/local/bin/skaldenfeld-status || true
 
 echo
 echo "== Fertig. Spiel: $(systemctl is-active skaldenfeld) · Caddy: $(systemctl is-active caddy) · Firewall: $(ufw status | head -1)"

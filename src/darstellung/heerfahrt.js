@@ -18,6 +18,7 @@ import { speicher, kontoStart, abgleich, allesHochladen, angemeldet, zeigeAnmeld
 import { zeigeKampagne, zeigeEinsatz, zeigeAbschluss, neueFreischaltungen, vorherFrei, ruhmChips, sterneEl } from "./kampagne.js";
 import { spieleFilm } from "./film.js";
 import { vollbildKnopf } from "./vollbild.js";
+import { melderKnopfAn, fehlerMelderAn } from "./melder.js";
 import { tonEinrichten, tonKnopf, spiele, ui, meldungsTon, ereignisTon, karteHoeren, tonStatistik, erzaehlerKatalog, erzaehlerNachher } from "./ton.js";
 
 function fehler(text) {
@@ -154,6 +155,8 @@ async function start() {
     document.body.classList.remove("auf-kampagne");
   }
   const mission = missionId ? MI.missionNach(K, missionId) : null;
+  fehlerMelderAn();   // JS-Fehler automatisch an den Server melden (1× je Fehler, max. 5)
+  { let vorTempo = 0; melderKnopfAn(document.getElementById("b-neu"), { onOffen: () => { vorTempo = tempoFaktor; setzeTempo(0); }, onZu: () => { if (vorTempo > 0 && tempoFaktor === 0) setzeTempo(vorTempo); } }); }   // 💡 Idee/Fehler melden (Spiel pausiert solange)
   document.getElementById("b-neu")?.before(tonKnopf("neu"));   // 🔊 Ton: stumm, Lautstärken
   { const vb = vollbildKnopf("neu"); if (vb) document.querySelector(".titel .ton-knopf")?.before(vb); }   // Vollbild (PC/Mac/Linux/iPad)
   if (missionId && (!mission || !MI.missionOffen(K, kamp, missionId))) { location.replace("heerfahrt.html"); return; }
@@ -955,9 +958,10 @@ async function start() {
       // Mine: Arbeiter auf die Erze verteilen (z. B. 1 Kupfer + 1 Zinn, 2 Kupfer, 2 Zinn); nicht Zugeteilte arbeiten automatisch
       const ew = i.erzWahl;
       if (ew && ew.erze.length > 1 && i.stufe >= 1) {
-        // Zahlen = so viele Arbeiter sind gerade auf dem Erz (automatisch gleich verteilt oder fest eingestellt; ½ = im Wechsel)
+        // Zahlen = so viele Arbeiter sind gerade auf dem Erz (automatisch gleich verteilt oder fest eingestellt; ½, ⅓ … = im Wechsel)
         const proMin = (id) => ew.teile.filter((t) => t.ertrag === id && !t.erschoepft).reduce((n, t) => n + t.proMin, 0);
-        const halb = (n) => (n % 1 ? (Math.floor(n) || "") + "½" : String(n));
+        const halb = (n) => W.anteilText(n);
+        const wechselnd = ew.teile.filter((t) => t.auto > 0 && t.auto < 1), wechselArb = Math.round(wechselnd.reduce((n, t) => n + t.auto, 0));
         teile.push(abschnitt("Abbau verteilen",
           ...ew.erze.map((e) => el("div", { class: "zeile erzwahl" },
             erzName(e.id, e.rest > 0 ? "noch " + zahl(e.rest) : null),
@@ -967,7 +971,7 @@ async function start() {
               el("button", { type: "button", "aria-label": "Ein Arbeiter mehr auf " + res(e.id).name, disabled: e.rest <= 0 || e.arbeiter >= i.arbeiter, onclick: () => { W.verschiebeErz(zustand, D, g.id, p.nr, e.id, +1); nachAktion(); } }, "+")),
             e.rest <= 0 ? el("span", { class: "dim kl rechts" }, "erschöpft")   // rechte Spalte (wie „/min“) – −/+ bleiben untereinander
               : e.arbeiter && proMin(e.id) > 0 ? dyn("b", { class: "kl" }, "+" + eine(proMin(e.id)) + "/min") : el("span", {}))),
-          el("div", { class: "dim kl" }, ew.manuell ? "Fest eingestellt." : ew.wechsel ? "Automatisch: der Arbeiter wechselt zwischen den Erzen ab – je die Hälfte." : "Automatisch: gleich auf die Erze verteilt."),
+          el("div", { class: "dim kl" }, ew.manuell ? "Fest eingestellt." : ew.wechsel && wechselnd.length ? "Automatisch: " + W.wechselText(wechselArb, wechselnd[0].auto) : "Automatisch: gleich auf die Erze verteilt."),
           ew.manuell ? el("button", { class: "knopf sek", type: "button", onclick: () => { W.erzeAutomatisch(zustand, g.id, p.nr); nachAktion(); } }, "↺ Automatisch verteilen") : null));
       }
     }

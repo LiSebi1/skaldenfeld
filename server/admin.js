@@ -1,0 +1,362 @@
+// Admin-Bereich (admin.skaldenfeld.com) und Melder (/api/meldung) – ohne Abhängigkeiten (nur Node-Bordmittel).
+// Schnittstelle: server/ADMIN-API.md. Oberfläche: admin/ (statisch).
+//
+// Zugang zum Admin-Bereich (/admin/…):
+//   - Auf dem Server setzt Caddy nur für admin.skaldenfeld.com den Kopf „X-Skaldenfeld-Admin: <geheim>“
+//     (geheim = SKALDENFELD_ADMIN_SCHLUESSEL aus /etc/skaldenfeld/admin.env). Alle anderen Wege (spiel.…, IP) → 404.
+//   - Ohne gesetzten Schlüssel (PC) nur direkt von diesem Rechner: http://localhost:8137/admin/ (nicht über Tailscale).
+// Anmeldung: Passwort + 6-stelliger Code (TOTP, RFC 6238, Google Authenticator). Admin-Konten nur auf dem Server
+// anlegen (server/admin-anlegen.js) – keine Registrierung über das Netz.
+//
+// Ablage (im Datenordner, nicht im Web, nicht in Git):
+//   admins.json          { name: { salz, hash, totp, totpNeu, letzterSchritt, erstellt } }
+//   admin-sitzungen.json { sha256(token): { name, bis } }      12 h, keine Verlängerung
+//   meldungen.json       [ { id, zeit, zuletzt, anzahl, art, status, text, stapel, name, version, seite, mission, geraet } ]
+//   nutzung.json         { name: { geraete: { art: n }, tage: { JJJJ-MM-TT: n }, zuletzt, letzteArt, zuletztJe: { art: ms } } }
+
+import { createHmac, createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { readFileSync, writeFileSync, renameSync, statSync, readdirSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { nameNormal, NAME_MUSTER, PASSWORT_MIN, kontoAnlegen, alleAbmelden, kontoSperren, geschenkSetzen,
+  sitzungPruefen, cookieWert, sende, koerper, bremse } from "./konto.js";
+
+const SCRYPT = { N: 16384, r: 8, p: 1 };
+const ADMIN_STUNDEN = 12;
+const ADMIN_COOKIE = "skaldenfeld_admin";
+const sha256 = (s) => createHash("sha256").update(s).digest("hex");
+export const GERAETE_ARTEN = ["iPhone", "iPad", "Android-Handy", "Android-Tablet", "Windows", "Mac", "Linux", "Sonstiges"];
+export const MELDUNG_STATUS = ["neu", "in_arbeit", "erledigt", "verworfen"];
+const MAX_MELDUNGEN = 3000;
+const SITZUNGS_PAUSE = 30 * 60e3;   // nach 30 min ohne Lebenszeichen zählt das nächste Öffnen als neue Spielsitzung
+
+// ---------- Ablage ----------
+export function adminAblage(verzeichnis) {
+  mkdirSync(verzeichnis, { recursive: true });
+  const pfad = (n) => join(verzeichnis, n);
+  const lies = (n, std) => { try { return JSON.parse(readFileSync(pfad(n), "utf8")); } catch { return std; } };
+  const schreib = (n, obj) => { const tmp = pfad(n) + ".tmp"; writeFileSync(tmp, JSON.stringify(obj)); renameSync(tmp, pfad(n)); };
+  return {
+    admins: () => lies("admins.json", {}), adminsSchreiben: (a) => schreib("admins.json", a),
+    sitzungen: () => lies("admin-sitzungen.json", {}), sitzungenSchreiben: (s) => schreib("admin-sitzungen.json", s),
+    meldungen: () => lies("meldungen.json", []), meldungenSchreiben: (m) => schreib("meldungen.json", m),
+    nutzung: () => lies("nutzung.json", {}), nutzungSchreiben: (n) => schreib("nutzung.json", n),
+  };
+}
+
+// ---------- TOTP (RFC 6238: HMAC-SHA1, 30 s, 6 Ziffern) ----------
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+export function base32(buf) {
+  let bits = 0, wert = 0, aus = "";
+  for (const b of buf) { wert = (wert << 8) | b; bits += 8; while (bits >= 5) { aus += B32[(wert >>> (bits - 5)) & 31]; bits -= 5; } }
+  if (bits > 0) aus += B32[(wert << (5 - bits)) & 31];
+  return aus;
+}
+export function base32Bytes(text) {
+  const s = String(text).toUpperCase().replace(/[\s=-]/g, "");
+  let bits = 0, wert = 0; const aus = [];
+  for (const z of s) { const i = B32.indexOf(z); if (i < 0) throw new Error("kein Base32"); wert = (wert << 5) | i; bits += 5; if (bits >= 8) { aus.push((wert >>> (bits - 8)) & 255); bits -= 8; } }
+  return Buffer.from(aus);
+}
+export function totpCode(geheimnisBytes, schritt, stellen = 6) {
+  const zaehler = Buffer.alloc(8);
+  zaehler.writeUInt32BE(Math.floor(schritt / 2 ** 32), 0); zaehler.writeUInt32BE(schritt >>> 0, 4);
+  const h = createHmac("sha1", geheimnisBytes).update(zaehler).digest();
+  const o = h[h.length - 1] & 15;
+  const zahl = ((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
+  return String(zahl % 10 ** stellen).padStart(stellen, "0");
+}
+// Liefert den passenden Zeitschritt (±1 Schritt Toleranz für ungenaue Uhren) oder null. Ein Schritt ≤ letzterSchritt
+// gilt nicht (derselbe Code kann nicht zweimal benutzt werden).
+export function totpPruefen(geheimnisBase32, code, jetzt = Date.now(), letzterSchritt = -1) {
+  code = String(code || "").replace(/\s/g, "");
+  if (!/^\d{6}$/.test(code)) return null;
+  const g = base32Bytes(geheimnisBase32), t = Math.floor(jetzt / 30000);
+  for (const s of [t - 1, t, t + 1]) {
+    if (s <= letzterSchritt) continue;
+    if (timingSafeEqual(Buffer.from(totpCode(g, s)), Buffer.from(code))) return s;
+  }
+  return null;
+}
+export const otpauthUrl = (name, geheimnis) =>
+  "otpauth://totp/" + encodeURIComponent("Skaldenfeld Admin:" + name) + "?secret=" + geheimnis + "&issuer=" + encodeURIComponent("Skaldenfeld Admin") + "&algorithm=SHA1&digits=6&period=30";
+
+// ---------- Admin-Konten ----------
+export function adminAnlegen(A, name, passwort, { zweiFaktorNeu = false } = {}) {
+  name = nameNormal(name);
+  if (!NAME_MUSTER.test(name)) return { ok: false, grund: "Name: 2–32 Zeichen, nur a–z, 0–9, _ . -" };
+  if (String(passwort || "").length < 12) return { ok: false, grund: "Admin-Passwort: mindestens 12 Zeichen" };
+  const a = A.admins(), alt = a[name];
+  const salz = randomBytes(16).toString("hex");
+  const hash = scryptSync(String(passwort), salz, 64, SCRYPT).toString("hex");
+  a[name] = { salz, hash, erstellt: alt?.erstellt || new Date().toISOString(),
+    totp: zweiFaktorNeu ? null : alt?.totp || null, totpNeu: null, letzterSchritt: zweiFaktorNeu ? -1 : alt?.letzterSchritt ?? -1 };
+  A.adminsSchreiben(a);
+  const s = A.sitzungen();   // Passwort neu → alle Admin-Sitzungen dieses Admins beenden
+  for (const [t, v] of Object.entries(s)) if (v.name === name) delete s[t];
+  A.sitzungenSchreiben(s);
+  return { ok: true, neu: !alt, name };
+}
+function adminPasswortOk(A, name, passwort) {
+  const k = A.admins()[nameNormal(name)];
+  const salz = k?.salz || "0".repeat(32), soll = Buffer.from(k?.hash || "0".repeat(128), "hex");
+  const ist = scryptSync(String(passwort || ""), salz, 64, SCRYPT);
+  return !!k && soll.length === ist.length && timingSafeEqual(soll, ist);
+}
+function adminSitzungStarten(A, name, jetzt = Date.now()) {
+  const token = randomBytes(32).toString("base64url"), s = A.sitzungen();
+  for (const [t, v] of Object.entries(s)) if (v.bis < jetzt) delete s[t];
+  s[sha256(token)] = { name, bis: jetzt + ADMIN_STUNDEN * 3600e3 };
+  A.sitzungenSchreiben(s);
+  return token;
+}
+function adminSitzung(A, token, jetzt = Date.now()) {
+  if (!token) return null;
+  const e = A.sitzungen()[sha256(token)];
+  if (!e || e.bis < jetzt || !A.admins()[e.name]?.totp) return null;
+  return e.name;
+}
+export function adminCookie(token, { sicher = false, loeschen = false } = {}) {
+  return ADMIN_COOKIE + "=" + (loeschen ? "" : token) + "; Path=/admin; HttpOnly; SameSite=Strict; Max-Age=" + (loeschen ? 0 : ADMIN_STUNDEN * 3600) + (sicher ? "; Secure" : "");
+}
+
+// ---------- Zugang ----------
+const LOKAL = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
+export function adminZugang(req, schluessel) {
+  if (schluessel) {
+    const h = Buffer.from(String(req.headers["x-skaldenfeld-admin"] || "")), s = Buffer.from(schluessel);
+    return h.length === s.length && timingSafeEqual(h, s);
+  }
+  // Ohne Schlüssel (PC): nur direkt von diesem Rechner, nicht über einen Weiterleiter (Tailscale Serve/Funnel o. ä.)
+  const host = String(req.headers.host || "").replace(/:\d+$/, "");
+  const weitergeleitet = Object.keys(req.headers).some((k) => k.startsWith("x-forwarded") || k.startsWith("tailscale-") || k === "forwarded" || k === "via");
+  return LOKAL.has(req.socket?.remoteAddress) && (host === "localhost" || host === "127.0.0.1" || host === "[::1]") && !weitergeleitet;
+}
+
+// ---------- Nutzung (Spielsitzungen je Gerätetyp, aktive Tage) ----------
+const tagWien = (ms) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Vienna" }).format(new Date(ms));
+export function nutzungMerken(A, name, art, jetzt = Date.now(), { neueSitzung = true } = {}) {
+  const n = A.nutzung(), e = n[name] || (n[name] = { geraete: {}, tage: {}, zuletzt: 0, zuletztJe: {} });
+  e.zuletztJe = e.zuletztJe || {};
+  if (art !== undefined) {
+    const a = GERAETE_ARTEN.includes(art) ? art : "Sonstiges";
+    if (neueSitzung && jetzt - (e.zuletztJe[a] || 0) > SITZUNGS_PAUSE) e.geraete[a] = (e.geraete[a] || 0) + 1;
+    e.zuletztJe[a] = jetzt; e.letzteArt = a;
+  } else if (e.letzteArt) e.zuletztJe[e.letzteArt] = jetzt;   // Lebenszeichen beim Speichern: Sitzung läuft weiter
+  e.zuletzt = jetzt;
+  const tag = tagWien(jetzt);
+  e.tage[tag] = (e.tage[tag] || 0) + 1;
+  const grenze = tagWien(jetzt - 400 * 864e5);
+  for (const t of Object.keys(e.tage)) if (t < grenze) delete e.tage[t];
+  A.nutzungSchreiben(n);
+}
+
+// ---------- Meldungen ----------
+const kurz = (s, max) => (s == null ? null : String(s).slice(0, max));
+export function meldungAufnehmen(A, b, name, jetzt = Date.now()) {
+  const art = b.art === "fehler" ? "fehler" : b.art === "idee" ? "idee" : null;
+  const text = String(b.text || "").trim().slice(0, 2000);
+  if (!art) return { ok: false, code: 400, grund: "Art fehlt (fehler oder idee)" };
+  if (!text) return { ok: false, code: 400, grund: "Text fehlt" };
+  const m = { art, text, stapel: kurz(b.stapel, 4000), version: kurz(b.version, 20), seite: kurz(b.seite, 200),
+    mission: kurz(b.mission, 60), geraet: kurz(b.geraet, 200), name: name || null };
+  const liste = A.meldungen(), zeit = new Date(jetzt).toISOString();
+  if (art === "fehler") {   // gleicher offener Fehler (Text, 1. Stapelzeile, Version) → zusammenfassen
+    const zeile1 = (s) => String(s || "").split("\n").find((z) => z.trim().startsWith("at ")) || "";
+    const gleich = liste.find((x) => x.art === "fehler" && (x.status === "neu" || x.status === "in_arbeit") && x.text === m.text && x.version === m.version && zeile1(x.stapel) === zeile1(m.stapel));
+    if (gleich) { gleich.anzahl = (gleich.anzahl || 1) + 1; gleich.zuletzt = zeit; A.meldungenSchreiben(liste); return { ok: true, id: gleich.id }; }
+  }
+  const neu = { id: randomBytes(6).toString("hex"), zeit, zuletzt: zeit, anzahl: 1, status: "neu", ...m };
+  liste.push(neu);
+  if (liste.length > MAX_MELDUNGEN) liste.splice(0, liste.length - MAX_MELDUNGEN);
+  A.meldungenSchreiben(liste);
+  return { ok: true, id: neu.id };
+}
+// Meldungen je Adresse: 20 pro Stunde, insgesamt 300 pro Stunde
+export function meldeBremse(jetzt = () => Date.now()) {
+  const je = new Map(); let alle = [];
+  const frisch = (l) => l.filter((t) => jetzt() - t < 3600e3);
+  return { erlaubt(ip) { alle = frisch(alle); const l = frisch(je.get(ip) || []); if (l.length >= 20 || alle.length >= 300) { je.set(ip, l); return false; } l.push(jetzt()); alle.push(jetzt()); je.set(ip, l); return true; } };
+}
+const ipVon = (req) => String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket?.remoteAddress || "?";
+
+// /api/meldung – für alle Spieler (angemeldet oder nicht)
+export function meldeHandler(kontoAbl, A, opts = {}) {
+  const br = opts.bremse || meldeBremse();
+  return async function melde(req, res) {
+    if (req.url.split("?")[0] !== "/api/meldung") return false;
+    if (req.method !== "POST") return sende(res, 405, { fehler: "Nur POST" }), true;
+    if (req.headers["x-skaldenfeld"] !== "1") return sende(res, 403, { fehler: "Nicht erlaubt" }), true;
+    if (!br.erlaubt(ipVon(req))) return sende(res, 429, { fehler: "Zu viele Meldungen – bitte später nochmal." }), true;
+    try {
+      const b = await koerper(req, 64 * 1024);
+      const name = sitzungPruefen(kontoAbl, cookieWert(req, "skaldenfeld_sitzung"));
+      const r = meldungAufnehmen(A, b, name);
+      return sende(res, r.ok ? 200 : r.code, r.ok ? { ok: true, id: r.id } : { fehler: r.grund }), true;
+    } catch (e) {
+      return sende(res, e.code === 413 ? 413 : 400, { fehler: e.code === 413 ? "Zu groß" : "Fehlerhafte Anfrage" }), true;
+    }
+  };
+}
+
+// ---------- Daten für die Oberfläche ----------
+function lesJson(p, std) { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return std; } }
+function missionsListe(wurzel) {
+  const K = lesJson(join(wurzel, "src", "daten", "kampagne.json"), { heerfahrten: [] });
+  return (K.heerfahrten || []).flatMap((h) => (h.missionen || []).map((m) => m.id));
+}
+export function spielerListe(K, A, wurzel, jetzt = Date.now()) {
+  const konten = K.konten(), sitz = K.sitzungen(), nutz = A.nutzung(), ids = missionsListe(wurzel);
+  const geraeteJe = {};
+  for (const v of Object.values(sitz)) if (v.bis >= jetzt) geraeteJe[v.name] = (geraeteJe[v.name] || 0) + 1;
+  const spieler = Object.entries(konten).map(([name, k]) => {
+    let st = { eintraege: {} }, kb = 0;
+    try { const p = join(K.verzeichnis, "spielstaende", name + ".json"); kb = Math.round(statSync(p).size / 1024); st = JSON.parse(readFileSync(p, "utf8")); } catch { /* noch kein Spielstand */ }
+    let kamp = null; try { kamp = JSON.parse(st.eintraege?.["skaldenfeld-kampagne"]?.wert || "null"); } catch { /* kaputt */ }
+    const ms = {};
+    for (const id of ids) { const e = kamp?.missionen?.[id]; if (e && e.sterne > 0) ms[id] = { sterne: e.sterne | 0, ruhm: Math.round(e.ruhm || 0) }; }
+    const geschafft = Object.keys(ms).length;
+    const n = nutz[name] || {};
+    const zuletzt = Math.max(n.zuletzt || 0, st.aktiv?.seit || 0) || null;
+    return {
+      name, erstellt: k.erstellt || null, gesperrt: !!k.gesperrt,
+      zuletztAktiv: zuletzt, geraet: n.letzteArt || null, angemeldeteGeraete: geraeteJe[name] || 0,
+      fortschritt: { geschafft, sterne: Object.values(ms).reduce((a, e) => a + e.sterne, 0), clanRuhm: Math.round(kamp?.clanRuhm || 0),
+        letzteMission: [...ids].reverse().find((id) => ms[id]) || null, missionen: ms },
+      standKB: kb, geschenkt: k.geschenkt ? { bis: k.geschenkt.bis, grund: k.geschenkt.grund || "" } : null,
+      abo: null, umsatz: 0, nutzung: { ...(n.geraete || {}) },
+    };
+  });
+  return { spieler, missionen: ids.length };
+}
+export const geschenkAktiv = (g, jetzt = Date.now()) => !!g && tagWien(jetzt) <= g.bis;
+
+const START = Date.now();
+export function serverStatus(wurzel, opts = {}) {
+  const ver = (readFileSync(join(wurzel, "src", "version.js"), "utf8").match(/VERSION\s*=\s*"([^"]+)"/) || [])[1] || null;
+  const status = opts.statusOrdner ? (n, std) => lesJson(join(opts.statusOrdner, n), std) : (n, std) => std;
+  const akt = status("aktualisierung.json", null);
+  let commit = akt?.commit || null;
+  if (!commit) try {   // PC: aus .git lesen (nur Kennung)
+    const head = readFileSync(join(wurzel, ".git", "HEAD"), "utf8").trim();
+    commit = head.startsWith("ref: ") ? readFileSync(join(wurzel, ".git", head.slice(5)), "utf8").trim().slice(0, 7) : head.slice(0, 7);
+  } catch { /* kein git */ }
+  let platte = status("platte.json", null);
+  return {
+    version: ver, commit, commitText: akt?.text || null, commitZeit: akt?.zeit || null, laeuftSeit: START,
+    platte: platte && platte.gesamtGB ? platte : null,
+    sicherungen: status("sicherungen.json", []),
+    aktualisierungen: status("aktualisierungen.json", []),
+  };
+}
+export function uebersicht(K, A, wurzel, opts = {}, jetzt = Date.now()) {
+  const { spieler } = spielerListe(K, A, wurzel, jetzt);
+  const nutz = A.nutzung(), meld = A.meldungen();
+  const tage = [];
+  for (let i = 13; i >= 0; i--) {
+    const tag = tagWien(jetzt - i * 864e5);
+    tage.push({ tag, aktiv: Object.values(nutz).filter((n) => n.tage?.[tag]).length, einnahmen: 0 });
+  }
+  const heute = tagWien(jetzt), vor7 = tagWien(jetzt - 6 * 864e5);
+  const offen = meld.filter((m) => m.status === "neu");
+  return {
+    spieler: spieler.length,
+    neuDieseWoche: spieler.filter((s) => s.erstellt && jetzt - Date.parse(s.erstellt) < 7 * 864e5).length,
+    heuteAktiv: Object.values(nutz).filter((n) => n.tage?.[heute]).length,
+    aktiv7Tage: Object.values(nutz).filter((n) => Object.keys(n.tage || {}).some((t) => t >= vor7)).length,
+    offen: { fehler: offen.filter((m) => m.art === "fehler").length, idee: offen.filter((m) => m.art === "idee").length },
+    einnahmenMonat: 0, abosBezahlt: 0, abosGeschenkt: spieler.filter((s) => geschenkAktiv(s.geschenkt, jetzt)).length,
+    tage, neueMeldungen: [...meld].sort((a, b) => (a.zuletzt < b.zuletzt ? 1 : -1)).filter((m) => m.status === "neu").slice(0, 5),
+    server: serverStatus(wurzel, opts),
+  };
+}
+
+// ---------- HTTP: /admin/… ----------
+export function adminHandler(kontoAbl, A, opts = {}) {
+  const br = opts.bremse || bremse();
+  const wurzel = opts.wurzel;
+  const sicher = !!opts.sicher, schluessel = opts.schluessel || "";
+  const KOPF = { "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow" };
+  const antw = (res, code, obj, kopf = {}) => sende(res, code, obj, { ...KOPF, ...kopf });
+  return async function admin(req, res) {
+    const url = req.url.split("?")[0];
+    if (url !== "/admin" && !url.startsWith("/admin/")) return false;
+    if (!adminZugang(req, schluessel)) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Nicht gefunden"); return true; }
+    if (url === "/admin") { res.writeHead(301, { Location: "/admin/", ...KOPF }).end(); return true; }
+    if (!url.startsWith("/admin/api/")) { opts.beiStatisch?.(res, KOPF); return false; }   // Oberfläche: statische Dateien
+    const ip = ipVon(req), weg = url.slice("/admin/api/".length);
+    try {
+      if (req.method !== "GET" && req.headers["x-skaldenfeld"] !== "1") return antw(res, 403, { fehler: "Nicht erlaubt" }), true;
+      const token = cookieWert(req, ADMIN_COOKIE);
+      // --- Anmelden: Passwort + Code ---
+      if ((weg === "anmelden" || weg === "einrichten") && req.method === "POST") {
+        if (br.gesperrt(ip)) return antw(res, 429, { fehler: "Zu viele Fehlversuche – bitte 15 Minuten warten." }), true;
+        const b = await koerper(req, 16 * 1024), name = nameNormal(b.name);
+        if (!adminPasswortOk(A, name, b.passwort)) { br.fehlversuch(ip); return antw(res, 401, { fehler: "Name oder Passwort falsch." }), true; }
+        const admins = A.admins(), a = admins[name];
+        if (weg === "anmelden" && !a.totp) {   // Zwei-Faktor noch nicht eingerichtet: Geheimnis vorschlagen
+          if (!a.totpNeu) { a.totpNeu = base32(randomBytes(20)); A.adminsSchreiben(admins); }
+          return antw(res, 200, { einrichten: true, geheimnis: a.totpNeu, otpauth: otpauthUrl(name, a.totpNeu) }), true;
+        }
+        const geheim = weg === "einrichten" ? a.totpNeu : a.totp;
+        if (weg === "einrichten" && (!geheim || a.totp)) return antw(res, 409, { fehler: "Zwei-Faktor ist schon eingerichtet – bitte normal anmelden." }), true;
+        if (!b.code) return antw(res, 401, { fehler: "Bitte den 6-stelligen Code aus Google Authenticator eingeben.", codeNoetig: true }), true;
+        const schritt = totpPruefen(geheim, b.code, Date.now(), a.letzterSchritt ?? -1);
+        if (schritt === null) { br.fehlversuch(ip); return antw(res, 401, { fehler: "Code falsch oder abgelaufen.", codeNoetig: true }), true; }
+        br.erfolg(ip);
+        if (weg === "einrichten") { a.totp = a.totpNeu; a.totpNeu = null; }
+        a.letzterSchritt = schritt; a.zuletzt = new Date().toISOString();
+        A.adminsSchreiben(admins);
+        return antw(res, 200, { name }, { "Set-Cookie": adminCookie(adminSitzungStarten(A, name), { sicher }) }), true;
+      }
+      if (weg === "abmelden" && req.method === "POST") {
+        const s = A.sitzungen(); delete s[sha256(token || "")]; A.sitzungenSchreiben(s);
+        return antw(res, 200, { ok: true }, { "Set-Cookie": adminCookie("", { sicher, loeschen: true }) }), true;
+      }
+      const admin = adminSitzung(A, token);
+      if (weg === "ich" && req.method === "GET") return antw(res, admin ? 200 : 401, admin ? { name: admin } : { fehler: "Nicht angemeldet" }), true;
+      if (!admin) return antw(res, 401, { fehler: "Nicht angemeldet" }), true;
+
+      // --- Lesen ---
+      if (req.method === "GET") {
+        if (weg === "uebersicht") return antw(res, 200, uebersicht(kontoAbl, A, wurzel, opts)), true;
+        if (weg === "spieler") return antw(res, 200, spielerListe(kontoAbl, A, wurzel)), true;
+        if (weg === "meldungen") return antw(res, 200, { meldungen: [...A.meldungen()].sort((a, b) => (a.zuletzt < b.zuletzt ? 1 : -1)) }), true;
+        if (weg === "server") return antw(res, 200, serverStatus(wurzel, opts)), true;
+        if (weg === "rechnungen") return antw(res, 200, { rechnungen: [] }), true;
+        return antw(res, 404, { fehler: "Unbekannt" }), true;
+      }
+      // --- Ändern ---
+      if (req.method !== "POST") return antw(res, 405, { fehler: "Nicht erlaubt" }), true;
+      const b = await koerper(req, 16 * 1024);
+      const gibt = () => !!kontoAbl.konten()[nameNormal(b.name)];
+      const ergebnis = (r) => antw(res, r.ok ? 200 : r.code || 400, r.ok ? r : { fehler: r.grund });
+      if (weg === "spieler/anlegen") {
+        if (gibt()) return antw(res, 409, { fehler: "Den Namen gibt es schon." }), true;
+        const r = kontoAnlegen(kontoAbl, b.name, b.passwort);
+        return ergebnis(r.ok ? { ok: true, name: r.name } : { ok: false, code: 400, grund: r.grund }), true;
+      }
+      if (weg === "spieler/passwort") {
+        if (!gibt()) return antw(res, 404, { fehler: "Spieler nicht gefunden" }), true;
+        if (String(b.passwort || "").length < PASSWORT_MIN) return antw(res, 400, { fehler: "Passwort: mindestens " + PASSWORT_MIN + " Zeichen" }), true;
+        const r = kontoAnlegen(kontoAbl, b.name, b.passwort);
+        return ergebnis(r.ok ? { ok: true } : { ok: false, code: 400, grund: r.grund }), true;
+      }
+      if (weg === "spieler/sperren") return ergebnis(kontoSperren(kontoAbl, b.name, !!b.gesperrt)), true;
+      if (weg === "spieler/abmelden") {
+        if (!gibt()) return antw(res, 404, { fehler: "Spieler nicht gefunden" }), true;
+        return ergebnis({ ok: true, abgemeldet: alleAbmelden(kontoAbl, b.name) }), true;
+      }
+      if (weg === "spieler/schenken") return ergebnis(geschenkSetzen(kontoAbl, b.name, b.bis === null ? null : b.bis, b.grund, admin)), true;
+      if (weg === "meldungen/status") {
+        if (!MELDUNG_STATUS.includes(b.status)) return antw(res, 400, { fehler: "Status unbekannt" }), true;
+        const l = A.meldungen(), m = l.find((x) => x.id === b.id);
+        if (!m) return antw(res, 404, { fehler: "Meldung nicht gefunden" }), true;
+        m.status = b.status; A.meldungenSchreiben(l);
+        return antw(res, 200, { ok: true }), true;
+      }
+      return antw(res, 404, { fehler: "Unbekannt" }), true;
+    } catch (e) {
+      return antw(res, e.code === 413 ? 413 : 400, { fehler: e.code === 413 ? "Zu groß" : "Fehlerhafte Anfrage" }), true;
+    }
+  };
+}
