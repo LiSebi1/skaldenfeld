@@ -38,6 +38,46 @@ try {
   $alte = Get-ChildItem -Path $zielOrdner -Filter "Skaldenfeld-*.zip" | Sort-Object LastWriteTime -Descending | Select-Object -Skip $behalten
   foreach ($a in $alte) { Remove-Item $a.FullName -Force; Write-Log ("Alt geloescht: {0}" -f $a.Name) }
 
+  # Server-Sicherungen abholen (Konten + Spielstaende vom Skaldenfeld-Server, Sebastians Wunsch 18.12.2026): so liegen sie
+  # auch ausserhalb des Rechenzentrums. Der Server sichert um 01:30 (server/sichern.sh), diese Aufgabe laeuft um 02:00.
+  # Fehler hier brechen die PC-Sicherung oben nicht ab. Notfall-Anleitung: server/NEUER-SERVER.md
+  if ($cfg.server) {
+    try {
+      $serverZiel = Join-Path $zielOrdner "Server"
+      if (-not (Test-Path $serverZiel)) { New-Item -ItemType Directory -Path $serverZiel -Force | Out-Null }
+      $schluessel = Join-Path $env:USERPROFILE ".sshskaldenfeld_server"
+      $ssh  = Join-Path $env:WINDIR "System32OpenSSHssh.exe"
+      $scp  = Join-Path $env:WINDIR "System32OpenSSHscp.exe"
+      $opts = @("-i", $schluessel, "-o", "BatchMode=yes", "-o", "ConnectTimeout=20")
+      $wer  = "root@" + [string]$cfg.server
+      $liste = & $ssh @opts $wer "ls /var/backups/skaldenfeld/ | grep '^konten-.*tar.gz
+  exit 0
+}
+catch {
+  Write-Log ("FEHLER: {0}" -f $_.Exception.Message)
+  exit 1
+}
+"
+      if ($LASTEXITCODE -ne 0) { throw ("Server nicht erreichbar (ssh-Code {0})" -f $LASTEXITCODE) }
+      $neu = 0
+      foreach ($d in @($liste)) {
+        $d = ([string]$d).Trim()
+        if (-not $d) { continue }
+        $lokal = Join-Path $serverZiel $d
+        if (Test-Path $lokal) { continue }
+        & $scp @opts ($wer + ":/var/backups/skaldenfeld/" + $d) $lokal
+        if ($LASTEXITCODE -ne 0) { throw ("Abholen von {0} fehlgeschlagen" -f $d) }
+        $neu++
+      }
+      $sb = [int]$cfg.serverBehalten
+      if ($sb -lt 1) { $sb = 14 }
+      $alteS = Get-ChildItem -Path $serverZiel -Filter "konten-*.tar.gz" | Sort-Object Name -Descending | Select-Object -Skip $sb
+      foreach ($a in $alteS) { Remove-Item $a.FullName -Force; Write-Log ("Server-Sicherung alt geloescht: {0}" -f $a.Name) }
+      Write-Log ("Server-Sicherungen abgeholt: {0} neu, {1} vorhanden in {2}" -f $neu, @(Get-ChildItem $serverZiel -Filter "konten-*.tar.gz").Count, $serverZiel)
+    }
+    catch { Write-Log ("FEHLER Server-Sicherung: {0}" -f $_.Exception.Message) }
+  }
+
   exit 0
 }
 catch {

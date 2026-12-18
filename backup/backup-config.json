@@ -1,6 +1,8 @@
 ﻿{
-    "pfad":  "C:\\Users\\Sebastian Linecker\\iCloudDrive\\Claude\\Skaldenfeld",
-    "uhrzeit":  "03:00",
-    "aktiviert":  true,
-    "behalten":  7
+    "pfad": "C:\\Users\\Sebastian Linecker\\iCloudDrive\\Claude\\Skaldenfeld",
+    "uhrzeit": "03:00",
+    "aktiviert": true,
+    "behalten": 7,
+    "server": "62.83.185.217",
+    "serverBehalten": 14
 }
