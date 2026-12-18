@@ -509,9 +509,38 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       '<h3>Status</h3><div class="statuswahl">' + Object.keys(STATUS).map(function (k) { return '<button class="knopf' + (m.status === k ? " an" : "") + '" data-a="status" data-id="' + esc(m.id) + '" data-st="' + k + '">' + STATUS[k] + "</button>"; }).join("") + "</div>" +
       '<h3>Angaben</h3><dl class="werte"><dt>Spieler</dt><dd>' + esc(m.name || "ohne Konto") + "</dd><dt>Mission</dt><dd>" + esc(missLabel(m.mission)) + "</dd><dt>Gerät</dt><dd>" + esc(m.geraet || "–") + "</dd><dt>Version</dt><dd>v" + esc(m.version || "–") + "</dd>" +
       "<dt>Gemeldet</dt><dd>" + esc(datum(zeitMs(m.zeit))) + (num(m.anzahl) > 1 ? '<br><span class="klein">' + num(m.anzahl) + "× gemeldet, zuletzt " + esc(datum(zeitMs(m.zuletzt))) + "</span>" : "") + "</dd>" + (m.seite ? "<dt>Seite</dt><dd><code>" + esc(m.seite) + "</code></dd>" : "") + "</dl>" +
+      (m.anhang ? '<h3>Was ist davor passiert?</h3><div id="m-anhang" class="anhang"><p class="klein">Wird geladen …</p></div>' : m.anhangEntfernt ? '<h3>Was ist davor passiert?</h3><p class="klein">Der Ablauf dieser älteren Meldung wurde aus Platzgründen gelöscht.</p>' : "") +
       (m.stapel ? "<h3>Technische Details</h3><pre>" + esc(m.stapel) + "</pre>" : "") +
       '<h3>Weiter</h3><div class="knoepfe"><a class="knopf meldung-link" target="_blank" rel="noopener" href="' + esc(ticketUrl(m)) + '">↗ Als GitHub-Ticket anlegen</a></div>' +
       '<p class="klein">Öffnet GitHub mit vorausgefülltem Ticket – abgeschickt wird erst, wenn du dort auf „Submit“ drückst.</p>');
+    if (m.anhang) anhangLaden(m.id);
+  }
+  // „Was ist davor passiert?“: Zeitleiste der letzten Minuten vor der Meldung, Lage, Spielstand-Abbild zum Herunterladen
+  var SPUR_ICON = { aktion: "👆", ereignis: "📣", lage: "📊", fehler: "❌" };
+  function vorZeit(s) { s = Math.max(0, Math.round(num(s))); return "−" + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+  function anhangLaden(id) {
+    api("meldungen/anhang?id=" + encodeURIComponent(id)).then(function (r) {
+      var box = $("m-anhang");
+      if (!box || $("detail").dataset.art !== "meldung:" + id) return;   // Fenster inzwischen gewechselt
+      if (!r.ok) { box.innerHTML = '<p class="klein">' + esc(fehlerText(r)) + "</p>"; return; }
+      var a = r.daten, spur = Array.isArray(a.spur) ? a.spur : [], html = "";
+      if (a.lage && typeof a.lage === "object") {
+        var l = a.lage, teile = [];
+        if (l.spielzeit != null) teile.push("Spielzeit " + vorZeit(l.spielzeit).slice(1));
+        if (l.bevoelkerung != null) teile.push(num(l.bevoelkerung) + " Bürger");
+        if (l.armee != null) teile.push(num(l.armee) + " Einheiten");
+        if (l.gebiete != null) teile.push(num(l.gebiete) + " Gebiete");
+        if (l.tempo != null) teile.push("Tempo " + num(l.tempo) + "×");
+        if (l.vorrat && typeof l.vorrat === "object") teile.push(Object.keys(l.vorrat).slice(0, 8).map(function (k) { return k + " " + Math.round(num(l.vorrat[k])); }).join(", "));
+        if (teile.length) html += '<p class="klein"><b>Lage bei der Meldung:</b> ' + esc(teile.join(" · ")) + "</p>";
+      }
+      html += spur.length ? '<ol class="spur">' + spur.map(function (e) {
+        return '<li class="spur-' + esc(e.art) + '"><span class="z">' + esc(vorZeit(e.s)) + '</span><span class="i">' + (SPUR_ICON[e.art] || "•") + '</span><span class="t">' + esc(e.text) + "</span></li>";
+      }).join("") + '<li class="spur-jetzt"><span class="z">0:00</span><span class="i">📨</span><span class="t">Meldung</span></li></ol>' : '<p class="klein">Keine Einträge.</p>';
+      if (a.abbild) html += '<div class="knoepfe" style="margin-top:10px"><a class="knopf meldung-link" href="' + esc(BASE + "meldungen/abbild?id=" + encodeURIComponent(id)) + '" download>⬇ Spielstand bei der Meldung (' + num(a.abbild.kb) + " KB)</a></div>" +
+        '<p class="klein">Damit lässt sich die Situation genau so laden, wie sie beim Spieler war.</p>';
+      box.innerHTML = html;
+    });
   }
   function statusSetzen(id, st) {
     aktion("meldungen/status", { id: id, status: st }, "Status: " + STATUS[st]).then(function (r) {

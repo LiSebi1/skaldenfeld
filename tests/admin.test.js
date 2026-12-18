@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { test, gleich, wahr } from "./pruef.js";
 import { kontoAblage, kontoAnlegen, passwortPruefen, sitzungStarten, sitzungPruefen, kontoSperren, geschenkSetzen, alleAbmelden, testKontoSetzen } from "../server/konto.js";
 import { adminAblage, adminAnlegen, base32, base32Bytes, totpCode, totpPruefen, adminZugang, adminCookie, meldungAufnehmen,
-  meldeBremse, nutzungMerken, spielerListe, geschenkAktiv, uebersicht } from "../server/admin.js";
+  meldeBremse, nutzungMerken, spielerListe, geschenkAktiv, uebersicht, anhangAus } from "../server/admin.js";
 
 console.log("Admin-Bereich & Melder (Server):");
 const wurzel = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -148,6 +148,39 @@ test("Spielerliste: Fortschritt aus dem Kampagnen-Spielstand, Geräte, Geschenk;
   wahr(u.heuteAktiv >= 1 && u.tage[13].aktiv >= 1, "heute aktiv");
   gleich(u.abosGeschenkt, 1, "bert (anna hat keins mehr)");
   wahr(u.server.version && /^\d+\.\d+\.\d+$/.test(u.server.version), "Version gelesen");
+});
+
+test("Anhang „Was ist davor passiert?“: geprüft, zugeschnitten, getrennt gespeichert; erster Anhang bleibt beim Zusammenfassen", () => {
+  gleich(anhangAus({}), null, "ohne Anhang");
+  const a = anhangAus({ spur: [{ s: 12.345, art: "aktion", text: "x".repeat(300) }, { s: 3, art: "quatsch", text: "Tipp" }, { s: 1, art: "ereignis", text: "" }, "kaputt"],
+    lage: { spielzeit: 99, vorrat: { holz: 3 } }, abbild: { kodierung: "gzip-base64", daten: "H4sIAAAA" } });
+  gleich(a.spur.map((e) => [e.s, e.art, e.text.length]), [[12.3, "aktion", 200], [3, "aktion", 4]], "Text gekürzt, Art geprüft, leere/kaputte raus");
+  gleich(a.lage.spielzeit, 99);
+  gleich(anhangAus({ lage: { x: "y".repeat(5000) } }), null, "Lage > 4 KB verworfen");
+  gleich(anhangAus({ abbild: { kodierung: "gzip-base64", daten: "<script>" } }), null, "kein Base64 → verworfen");
+  gleich(anhangAus({ abbild: { kodierung: "exe", daten: "AAAA" } }), null, "unbekannte Kodierung");
+  gleich(anhangAus({ spur: Array.from({ length: 500 }, (_, i) => ({ s: i, art: "lage", text: "t" + i })) }).spur.length, 400, "höchstens 400");
+  const mit = { art: "fehler", text: "RangeError: y", stapel: ["RangeError: y", " at q (w.js:2:2)"].join("\n"), version: "0.7.110" };
+  const r1 = meldungAufnehmen(A, mit, null);
+  gleich(A.meldungen().find((m) => m.id === r1.id).anhang, null, "erste Meldung ohne Anhang");
+  meldungAufnehmen(A, { ...mit, spur: [{ s: 5, art: "aktion", text: "Mine gebaut" }], abbild: { kodierung: "text", daten: "{\"a\":1}" } }, null);
+  const m = A.meldungen().find((x) => x.id === r1.id);
+  gleich([m.anzahl, m.anhang.spur, m.anhang.abbildKB], [2, 1, 1], "zusammengefasst, Anhang nachgetragen");
+  meldungAufnehmen(A, { ...mit, spur: [{ s: 1, art: "aktion", text: "anderes" }] }, null);
+  gleich(A.anhang(r1.id).spur[0].text, "Mine gebaut", "erster Anhang bleibt");
+  wahr(!JSON.stringify(A.meldungen()).includes("Mine gebaut"), "Spur steht nicht in der Meldungsliste");
+  gleich(A.anhang("../konten"), null, "nur gültige Kennungen");
+});
+
+test("Anhänge: nur die neuesten 300 behalten ihren Anhang, ältere werden gelöscht", () => {
+  const ord = mkdtempSync(join(tmpdir(), "skf-anhang-")), B = adminAblage(ord);
+  const ids = [];
+  for (let i = 0; i < 303; i++) ids.push(meldungAufnehmen(B, { art: "idee", text: "Idee " + i, spur: [{ s: 1, art: "aktion", text: "k" + i }] }, null).id);
+  const l = B.meldungen();
+  gleich(l.filter((m) => m.anhang).length, 300);
+  gleich([B.anhang(ids[0]), B.anhang(ids[2])], [null, null], "älteste Dateien weg");
+  wahr(l.find((m) => m.id === ids[0]).anhangEntfernt && B.anhang(ids[302]).spur[0].text === "k302");
+  rmSync(ord, { recursive: true, force: true });
 });
 
 test("Testkonto: Kennzeichen am Konto, zählt im Dashboard nicht mit, aufhebbar; Passwortwechsel behält es", () => {

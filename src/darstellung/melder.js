@@ -1,6 +1,7 @@
 // Melder: Tester können Ideen und Fehler melden, JS-Fehler gehen automatisch an den Server (POST /api/meldung).
 // Der Kontoname wird nicht mitgeschickt – den ergänzt der Server. Fehler beim Senden werden still geschluckt.
 import { VERSION } from "../version.js";
+import { spurEintrag, spurHolen, neuereVersion, versionAusText } from "./spur.js";
 
 const KOPF = { "Content-Type": "application/json", "X-Skaldenfeld": "1" };
 const kuerze = (s, n) => String(s == null ? "" : s).slice(0, n);
@@ -36,6 +37,37 @@ export function geraetText() {
   try { return geraetTextAus(navigator.userAgent, navigator.maxTouchPoints); } catch (_) { return "Sonstiges"; }
 }
 
+// Spielstand + Lage für „Was ist davor passiert?“: heerfahrt.js hängt zwei kleine Funktionen ein
+// (abbild: () => Spielstand-Text der laufenden Mission | null, lage: () => Objekt ≤ 4 KB). Auf der Kampagnenkarte bleibt beides leer.
+const kontext = { abbild: null, lage: null };
+export function melderKontext(k = {}) { kontext.abbild = k.abbild || null; kontext.lage = k.lage || null; }
+const ABBILD_MAX = 1.5 * 1024 * 1024;   // Zeichen der Daten (Base64) – größer: weglassen
+
+// Text → { kodierung: "gzip-base64", daten } (CompressionStream), sonst { kodierung: "text", daten }; zu groß → null
+export async function abbildPaketieren(text) {
+  try {
+    if (typeof text !== "string" || !text) return null;
+    let paket = null;
+    try {
+      if (typeof CompressionStream === "function") {
+        const strom = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
+        const bytes = new Uint8Array(await new Response(strom).arrayBuffer());
+        let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        paket = { kodierung: "gzip-base64", daten: btoa(bin) };
+      }
+    } catch (_) { paket = null; }
+    if (!paket) paket = { kodierung: "text", daten: text };
+    return paket.daten.length > ABBILD_MAX ? null : paket;
+  } catch (_) { return null; }
+}
+async function anhangHolen() {
+  const a = {};
+  try { a.spur = spurHolen(); } catch (_) { /* weglassen */ }
+  try { const l = kontext.lage && kontext.lage(); if (l && JSON.stringify(l).length <= 4096) a.lage = l; } catch (_) { /* weglassen */ }
+  try { const t = kontext.abbild && kontext.abbild(); const p = t && await abbildPaketieren(t); if (p) a.abbild = p; } catch (_) { /* weglassen */ }
+  return a;
+}
+
 // Sendet eine Meldung. Ergebnis: { ok } oder { ok:false, zuViele } – wirft nie.
 export async function melde({ art, text, stapel } = {}) {
   try {
@@ -49,6 +81,7 @@ export async function melde({ art, text, stapel } = {}) {
       geraet: geraetText(),
     };
     if (stapel) body.stapel = kuerze(stapel, 4000);
+    Object.assign(body, await anhangHolen());   // spur, lage, abbild (Was ist davor passiert?)
     const r = await fetch("/api/meldung", { method: "POST", headers: KOPF, credentials: "same-origin", body: JSON.stringify(body) });
     return { ok: r.ok, zuViele: r.status === 429 };
   } catch (_) { return { ok: false, zuViele: false }; }
@@ -66,6 +99,7 @@ export function fehlerMelderAn() {
       const schluessel = text + "|" + (stapel.split("\n").find((z, i) => i > 0 && z.trim()) || stapel.split("\n")[0] || "");
       if (gesehen.has(schluessel) || anzahl >= 5) return;
       gesehen.add(schluessel); anzahl++;
+      spurEintrag("fehler", "JS-Fehler: " + text);
       melde({ art: "fehler", text, stapel });
     } catch (_) { /* nie das Spiel stören */ }
   };
@@ -138,4 +172,50 @@ function oeffneDialog(opts) {
   };
   document.body.appendChild(box);
   setTimeout(() => feld.focus(), 50);
+}
+
+// ---------- Hinweis „Neue Version verfügbar“ ----------
+// Prüft alle 90 s und beim Zurückkehren zur Seite, ob src/version.js eine NEUERE Version meldet.
+// opts.vorher: async () => void (speichern/hochladen vor dem Neuladen), opts.beschaeftigt: () => bool (Film/Intro läuft → später zeigen)
+export function versionsHinweisAn(opts = {}) {
+  if (versionsHinweisAn.an) return;
+  versionsHinweisAn.an = true;
+  let neu = null, weg = null, box = null;
+  try { weg = sessionStorage.getItem("skaldenfeld-version-spaeter"); } catch (_) {}
+  const zeigen = () => {
+    if (!neu || neu === weg || box) return;
+    if (opts.beschaeftigt && opts.beschaeftigt()) return;   // später (nächster Takt)
+    if (!document.getElementById("versionshinweis-css")) {
+      const st = document.createElement("style"); st.id = "versionshinweis-css";
+      st.textContent = `.versionshinweis{position:fixed;z-index:44;left:12px;right:12px;margin:0 auto;width:max-content;top:calc(8px + env(safe-area-inset-top,0px));display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;
+        max-width:calc(100vw - 24px);box-sizing:border-box;padding:8px 12px;border-radius:12px;font:800 13px/1.25 'Nunito',sans-serif;color:var(--text,#f3e9d8);background:rgba(20,15,11,.95);border:2px solid var(--gold,#e0b15a);box-shadow:0 4px 14px rgba(0,0,0,.55)}
+        .versionshinweis button{min-height:36px;padding:0 12px;border-radius:9px;font:800 13px 'Nunito',sans-serif;cursor:pointer;color:#1b130b;background:var(--gold,#e0b15a);border:0}
+        .versionshinweis button.sek{color:var(--text,#f3e9d8);background:transparent;border:2px solid #5a4a3a}`;
+      document.head.appendChild(st);
+    }
+    box = document.createElement("div"); box.className = "versionshinweis"; box.id = "versionshinweis"; box.setAttribute("role", "status");
+    const t = document.createElement("span"); t.textContent = "Neue Version " + neu + " verfügbar";
+    const ja = document.createElement("button"); ja.type = "button"; ja.textContent = "Jetzt aktualisieren";
+    const spaeter = document.createElement("button"); spaeter.type = "button"; spaeter.className = "sek"; spaeter.textContent = "Später";
+    ja.onclick = async () => {
+      ja.disabled = true;
+      try { if (opts.vorher) await Promise.race([Promise.resolve(opts.vorher()), new Promise((r) => setTimeout(r, 2500))]); } catch (_) { /* trotzdem neu laden */ }
+      location.reload();
+    };
+    spaeter.onclick = () => { weg = neu; try { sessionStorage.setItem("skaldenfeld-version-spaeter", neu); } catch (_) {} box.remove(); box = null; };
+    box.append(t, ja, spaeter); document.body.appendChild(box);
+  };
+  const pruefen = async () => {
+    try {
+      const r = await fetch("src/version.js?_=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) return;
+      const v = versionAusText(await r.text());
+      if (v && neuereVersion(v, VERSION)) { neu = v; zeigen(); }
+    } catch (_) { /* offline o. ä.: still */ }
+  };
+  setInterval(pruefen, 90000);
+  setInterval(zeigen, 3000);   // lief gerade ein Film: danach zeigen
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) pruefen(); });
+  setTimeout(pruefen, 5000);
+  return pruefen;
 }

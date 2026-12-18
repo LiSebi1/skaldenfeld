@@ -176,9 +176,19 @@ export function sende(res, code, obj, kopf = {}) {
 }
 export function koerper(req, max = MAX_KOERPER) {
   return new Promise((ok, fehler) => {
+    // Zu groß: Rest verwerfen und erst danach 413 melden (sonst bricht die Verbindung ab und der Browser sieht nur einen
+    // Netzwerkfehler); bei mehr als dem Zehnfachen die Verbindung trennen
     let n = 0; const teile = [];
-    req.on("data", (c) => { n += c.length; if (n > max) { fehler(Object.assign(new Error("zu groß"), { code: 413 })); req.destroy(); } else teile.push(c); });
-    req.on("end", () => { try { ok(n ? JSON.parse(Buffer.concat(teile).toString("utf8")) : {}); } catch { fehler(Object.assign(new Error("kein JSON"), { code: 400 })); } });
+    req.on("data", (c) => {
+      n += c.length;
+      if (n > max * 10) { fehler(Object.assign(new Error("zu groß"), { code: 413 })); req.destroy(); }
+      else if (n > max) teile.length = 0;
+      else teile.push(c);
+    });
+    req.on("end", () => {
+      if (n > max) return fehler(Object.assign(new Error("zu groß"), { code: 413 }));
+      try { ok(n ? JSON.parse(Buffer.concat(teile).toString("utf8")) : {}); } catch { fehler(Object.assign(new Error("kein JSON"), { code: 400 })); }
+    });
     req.on("error", fehler);
   });
 }

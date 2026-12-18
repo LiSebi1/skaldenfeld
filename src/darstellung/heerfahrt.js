@@ -18,7 +18,8 @@ import { speicher, kontoStart, abgleich, allesHochladen, angemeldet, zeigeAnmeld
 import { zeigeKampagne, zeigeEinsatz, zeigeAbschluss, neueFreischaltungen, vorherFrei, ruhmChips, sterneEl } from "./kampagne.js";
 import { spieleFilm } from "./film.js";
 import { vollbildKnopf } from "./vollbild.js";
-import { melderKnopfAn, fehlerMelderAn } from "./melder.js";
+import { melderKnopfAn, fehlerMelderAn, melderKontext, versionsHinweisAn } from "./melder.js";
+import { spurEintrag, knopfText } from "./spur.js";
 import { tonEinrichten, tonKnopf, spiele, ui, meldungsTon, ereignisTon, karteHoeren, tonStatistik, erzaehlerKatalog, erzaehlerNachher } from "./ton.js";
 
 function fehler(text) {
@@ -104,7 +105,23 @@ function abgleichBeiRueckkehr(schluessel, vorher, anhalten) {
   beiUeberholt(() => { rueck.anhalten?.(); zeigeUeberholt(); });
 }
 
+// „Was ist davor passiert?“: Klicks auf Knöpfe/Links mitschneiden (nur Beschriftung, nie Eingaben) – einmal je Seite
+function klickSpurAn() {
+  if (klickSpurAn.an) return; klickSpurAn.an = true;
+  document.addEventListener("click", (e) => {
+    try {
+      const k = e.target?.closest?.("button, a, [role=button]");
+      if (!k || k.closest("#melder-dialog, #anmeldung, #tempo, form")) return;   // Meldetext/Anmeldung/Tempo (eigener Eintrag) nie
+      const t = knopfText(k); if (!t) return;
+      const fenster = document.querySelector("#info.offen h2")?.textContent;
+      spurEintrag("aktion", "Knopf „" + t + "“" + (fenster ? " in „" + fenster.replace(/\s+/g, " ").trim() + "“" : ""));
+    } catch (_) { /* nie stören */ }
+  }, true);
+}
+
 async function start() {
+  klickSpurAn();
+  versionsHinweisAn({ vorher: () => { rueck.vorher?.(); allesHochladen(); }, beschaeftigt: () => !!document.getElementById("film") });   // „Neue Version verfügbar“ (Kampagnenkarte + Mission)
   // Seiten-Adresse: ohne Angabe → Kampagnenkarte; ?mission=<id> → diese Mission; ?karte=<id> → freies Spiel auf der Karte
   const q = new URLSearchParams(location.search);
   let missionId = (q.get("mission") || "").replace(/[^a-z0-9_]/g, "");
@@ -211,6 +228,7 @@ async function start() {
   let toastOrt = null;
   function toast(text, warn, lang, ziel = toastOrt) {
     for (const t of toastBox.children) if (t.dataset.text === text) return;
+    spurEintrag("ereignis", (warn ? "Warnung: " : "") + text);
     // Handy: höchstens 2 Meldungen gleichzeitig (sonst verdecken sie die Karte), Desktop 3.
     // Wichtige (lang) Meldungen bleiben – zuerst fliegen die älteren unwichtigen raus.
     const max = window.matchMedia("(max-width: 599px)").matches ? 2 : 3;
@@ -873,6 +891,7 @@ async function start() {
     const ids = A.spielerEinheiten(zustand).map((u) => u.id);
     if (!ids.length) { toast("Keine Einheiten verfügbar", true); return; }
     A.befehl(karte, zustand, E, themen, ids, { art: "gebiet", gid: g.id });
+    spurEintrag("aktion", "Armee (" + ids.length + ") → " + g.name + " (angreifen)");
     ansicht.befehlsmarker?.(g.mitte.x + 0.5, g.mitte.y + 0.5, "angriff");
     toast("⚔️ Armee marschiert nach " + g.name);
     if (window.matchMedia("(max-width: 899px)").matches && document.body.classList.contains("info-offen")) {
@@ -1126,6 +1145,11 @@ async function start() {
 
   function zeigeInfo(a) {
     aktuell = a;
+    try {   // Spur: Auswahl auf der Karte
+      if (!a) spurEintrag("aktion", "Auswahl aufgehoben");
+      else if (a.typ === "bauplatz") { const b = zustand.bebaut?.[a.gebiet.id]?.[a.platz?.nr]; spurEintrag("aktion", "Bauplatz " + ((a.platz?.nr ?? 0) + 1) + " in „" + a.gebiet.name + "“ gewählt" + (b ? " (" + typDef(b.typ).name + ")" : " (frei)")); }
+      else spurEintrag("aktion", "Gebiet „" + a.gebiet.name + "“ gewählt");
+    } catch (_) { /* nie stören */ }
     document.body.classList.toggle("info-offen", !!a);
     if (!a) { info.classList.remove("offen"); panelSchluessel = ""; panelSig = ""; return; }
     zeigePanel(true);
@@ -1520,7 +1544,15 @@ async function start() {
     else if (g && zustand.besitz[g.id] !== "spieler" && A.verteidiger(zustand, g.id).length) {
       ziel = { art: "gebiet", gid: g.id }; marker = "angriff"; mx = g.mitte.x + 0.5; my = g.mitte.y + 0.5;
     } else ziel = { art: "gehen", x: t.x, y: t.y };
-    const los = (zz, mk, x, y) => { if (A.befehl(karte, zustand, E, themen, ids, zz)) ansicht.befehlsmarker?.(x, y, mk); };
+    const los = (zz, mk, x, y) => {
+      if (!A.befehl(karte, zustand, E, themen, ids, zz)) return;
+      try {
+        const ortName = karte.gebiete[karte.gebietVon[Math.floor(y) * karte.breite + Math.floor(x)]]?.name;
+        spurEintrag("aktion", "Armee (" + ids.length + ") → " + (zz.art === "angriff" ? "Gegner " + (E.einheiten[t.einheit?.typ]?.name || "") + (ortName ? " in " + ortName : "") + " (angreifen)"
+          : zz.art === "gebiet" ? (g?.name || ortName || "Gebiet") + " (angreifen)" : (ortName || "Karte") + " (hinlaufen)") + (zz.ueber ? ", Weg über " + zz.ueber : ""));
+      } catch (_) { /* nie stören */ }
+      ansicht.befehlsmarker?.(x, y, mk);
+    };
     // Kein Weg über dein Land? Erst fragen (Wunsch 14.12.2026): durchziehen, zuerst das Gebiet angreifen oder abbrechen.
     // Mehrere Wege (Wunsch 16.12.2026): je Weg ein Knopf „Über …“ – die Truppen bleiben dann auf diesem Weg (Korridor)
     const wege = A.wegeDurchFremdes(karte, themen, zustand, ids, ziel);
@@ -1597,6 +1629,7 @@ async function start() {
   // ---------- Tempo ----------
   const tempoKnoepfe = [...document.querySelectorAll("#tempo button")];
   function setzeTempo(n) {
+    if (n !== tempoFaktor) spurEintrag("aktion", n === 0 ? "Pause" : "Tempo " + n + "×");
     tempoFaktor = n;
     if (n > 0) letztesTempo = n;
     for (const b of tempoKnoepfe) b.classList.toggle("an", Number(b.dataset.t) === n);
@@ -1679,6 +1712,24 @@ async function start() {
     aktualisiere(false);
   }, 250);
   setInterval(speichere, 10000);
+  // „Was ist davor passiert?“: Momentaufnahme + Spielstand für Meldungen; alle 30 s ein Lage-Eintrag in der Spur
+  const lageHolen = () => {
+    const v = {}; for (const [id, n] of Object.entries(zustand.lager || {})) if (n > 0) v[id] = Math.round(n);
+    return { spielzeit: Math.round(zustand.zeit || 0), tempo: tempoFaktor, vorrat: v, bevoelkerung: W.bevoelkerung(zustand), armee: A.spielerEinheiten(zustand).length,
+      gebiete: karte.gebiete.filter((g) => zustand.besitz[g.id] === "spieler").length };
+  };
+  const abbildText = () => {
+    try { if (bew) zustand.anzeige = { bew: bewohnerSichern(bew), raben: bewRaben ? bewohnerSichern(bewRaben) : null }; } catch (_) { /* nur Anzeige */ }
+    return W.speichern(zustand);
+  };
+  melderKontext({ abbild: abbildText, lage: lageHolen });
+  setInterval(() => {
+    try {
+      const l = lageHolen(), mm = Math.floor(l.spielzeit / 60), ss = String(l.spielzeit % 60).padStart(2, "0");
+      const top = Object.entries(l.vorrat).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n]) => res(id).name + " " + n).join(", ");
+      spurEintrag("lage", "Spielzeit " + mm + ":" + ss + ", Bürger " + zustand.siedler + ", Armee " + l.armee + ", Gebiete " + l.gebiete + (top ? ", " + top : "") + (l.tempo === 0 ? ", Pause" : ""));
+    } catch (_) { /* nie stören */ }
+  }, 30000);
   abgleichBeiRueckkehr([SPEICHER, KAMPAGNE_SPEICHER], speichere, () => setzeTempo(0));   // beim Verlassen speichern + hochladen, beim Zurückkommen abgleichen
 
   window.heerfahrt = {   // für Tests/Konsole

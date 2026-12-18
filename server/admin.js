@@ -15,7 +15,7 @@
 //   nutzung.json         { name: { geraete: { art: n }, tage: { JJJJ-MM-TT: n }, zuletzt, letzteArt, zuletztJe: { art: ms } } }
 
 import { createHmac, createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { readFileSync, writeFileSync, renameSync, statSync, readdirSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync, statSync, readdirSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { nameNormal, NAME_MUSTER, PASSWORT_MIN, kontoAnlegen, alleAbmelden, kontoSperren, geschenkSetzen, testKontoSetzen,
   sitzungPruefen, cookieWert, sende, koerper, bremse } from "./konto.js";
@@ -27,7 +27,11 @@ const sha256 = (s) => createHash("sha256").update(s).digest("hex");
 export const GERAETE_ARTEN = ["iPhone", "iPad", "Android-Handy", "Android-Tablet", "Windows", "Mac", "Linux", "Sonstiges"];
 export const MELDUNG_STATUS = ["neu", "in_arbeit", "erledigt", "verworfen"];
 const MAX_MELDUNGEN = 3000;
-const SITZUNGS_PAUSE = 30 * 60e3;   // nach 30 min ohne Lebenszeichen zählt das nächste Öffnen als neue Spielsitzung
+const SITZUNGS_PAUSE = 30 * 60e3;
+const ANHANG_ID = /^[0-9a-f]{12}$/;
+const SPUR_ARTEN = ["aktion", "ereignis", "lage", "fehler"];
+const MAX_ANHAENGE = 300;              // nur die neuesten 300 Meldungen behalten ihren Anhang (Platte schonen)
+const MAX_ABBILD = 1.6e6;              // Zeichen (Base64 von ~1,2 MB gzip bzw. 1,6 MB Text)   // nach 30 min ohne Lebenszeichen zählt das nächste Öffnen als neue Spielsitzung
 
 // ---------- Ablage ----------
 export function adminAblage(verzeichnis) {
@@ -40,6 +44,10 @@ export function adminAblage(verzeichnis) {
     sitzungen: () => lies("admin-sitzungen.json", {}), sitzungenSchreiben: (s) => schreib("admin-sitzungen.json", s),
     meldungen: () => lies("meldungen.json", []), meldungenSchreiben: (m) => schreib("meldungen.json", m),
     nutzung: () => lies("nutzung.json", {}), nutzungSchreiben: (n) => schreib("nutzung.json", n),
+    // Anhänge der Meldungen („Was ist davor passiert?“): je Meldung eine Datei, getrennt von der Liste
+    anhang: (id) => (ANHANG_ID.test(id) ? lies(join("meldungen-anhang", id + ".json"), null) : null),
+    anhangSchreiben: (id, obj) => { mkdirSync(pfad("meldungen-anhang"), { recursive: true }); schreib(join("meldungen-anhang", id + ".json"), obj); },
+    anhangLoeschen: (id) => { if (ANHANG_ID.test(id)) rmSync(pfad(join("meldungen-anhang", id + ".json")), { force: true }); },
   };
 }
 
@@ -159,15 +167,22 @@ export function meldungAufnehmen(A, b, name, jetzt = Date.now()) {
   if (!text) return { ok: false, code: 400, grund: "Text fehlt" };
   const m = { art, text, stapel: kurz(b.stapel, 4000), version: kurz(b.version, 20), seite: kurz(b.seite, 200),
     mission: kurz(b.mission, 60), geraet: kurz(b.geraet, 200), name: name || null };
-  const liste = A.meldungen(), zeit = new Date(jetzt).toISOString();
+  const liste = A.meldungen(), zeit = new Date(jetzt).toISOString(), anhang = anhangAus(b);
   if (art === "fehler") {   // gleicher offener Fehler (Text, 1. Stapelzeile, Version) → zusammenfassen
     const zeile1 = (s) => String(s || "").split("\n").find((z) => z.trim().startsWith("at ")) || "";
     const gleich = liste.find((x) => x.art === "fehler" && (x.status === "neu" || x.status === "in_arbeit") && x.text === m.text && x.version === m.version && zeile1(x.stapel) === zeile1(m.stapel));
-    if (gleich) { gleich.anzahl = (gleich.anzahl || 1) + 1; gleich.zuletzt = zeit; A.meldungenSchreiben(liste); return { ok: true, id: gleich.id }; }
+    if (gleich) {
+      gleich.anzahl = (gleich.anzahl || 1) + 1; gleich.zuletzt = zeit;
+      if (!gleich.anhang && anhang) { A.anhangSchreiben(gleich.id, anhang); gleich.anhang = anhangKurz(anhang); }   // erster Anhang bleibt
+      A.meldungenSchreiben(liste); return { ok: true, id: gleich.id };
+    }
   }
-  const neu = { id: randomBytes(6).toString("hex"), zeit, zuletzt: zeit, anzahl: 1, status: "neu", ...m };
+  const neu = { id: randomBytes(6).toString("hex"), zeit, zuletzt: zeit, anzahl: 1, status: "neu", ...m, anhang: anhangKurz(anhang) };
+  if (anhang) A.anhangSchreiben(neu.id, anhang);
   liste.push(neu);
-  if (liste.length > MAX_MELDUNGEN) liste.splice(0, liste.length - MAX_MELDUNGEN);
+  if (liste.length > MAX_MELDUNGEN) for (const alt of liste.splice(0, liste.length - MAX_MELDUNGEN)) A.anhangLoeschen(alt.id);
+  const mitAnhang = liste.filter((x) => x.anhang);   // älteste Anhänge über der Grenze löschen (Meldung selbst bleibt)
+  for (const alt of mitAnhang.slice(0, Math.max(0, mitAnhang.length - MAX_ANHAENGE))) { A.anhangLoeschen(alt.id); alt.anhang = null; alt.anhangEntfernt = true; }
   A.meldungenSchreiben(liste);
   return { ok: true, id: neu.id };
 }
@@ -179,6 +194,21 @@ export function meldeBremse(jetzt = () => Date.now()) {
 }
 const ipVon = (req) => String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket?.remoteAddress || "?";
 
+// Anhang einer Meldung prüfen und zuschneiden: Spur (≤ 400 Einträge), Lage (≤ 4 KB), Abbild (≤ 1,6 Mio. Zeichen)
+export function anhangAus(b) {
+  const spur = Array.isArray(b.spur) ? b.spur.slice(-400).filter((e) => e && typeof e === "object").map((e) => ({
+    s: Math.max(0, Math.round((Number(e.s) || 0) * 10) / 10), art: SPUR_ARTEN.includes(e.art) ? e.art : "aktion", text: String(e.text ?? "").slice(0, 200),
+  })).filter((e) => e.text) : [];
+  let lage = null;
+  if (b.lage && typeof b.lage === "object" && !Array.isArray(b.lage)) { const t = JSON.stringify(b.lage); if (t.length <= 4096) lage = JSON.parse(t); }
+  let abbild = null;
+  if (b.abbild && typeof b.abbild.daten === "string" && b.abbild.daten.length <= MAX_ABBILD && ["gzip-base64", "text"].includes(b.abbild.kodierung)
+    && (b.abbild.kodierung !== "gzip-base64" || /^[A-Za-z0-9+/=]*$/.test(b.abbild.daten))) abbild = { kodierung: b.abbild.kodierung, daten: b.abbild.daten };
+  if (!spur.length && !lage && !abbild) return null;
+  return { spur, lage, abbild };
+}
+const anhangKurz = (a) => (a ? { spur: a.spur.length, abbildKB: a.abbild ? Math.max(1, Math.round(a.abbild.daten.length / 1024)) : 0 } : null);
+
 // /api/meldung – für alle Spieler (angemeldet oder nicht)
 export function meldeHandler(kontoAbl, A, opts = {}) {
   const br = opts.bremse || meldeBremse();
@@ -188,7 +218,7 @@ export function meldeHandler(kontoAbl, A, opts = {}) {
     if (req.headers["x-skaldenfeld"] !== "1") return sende(res, 403, { fehler: "Nicht erlaubt" }), true;
     if (!br.erlaubt(ipVon(req))) return sende(res, 429, { fehler: "Zu viele Meldungen – bitte später nochmal." }), true;
     try {
-      const b = await koerper(req, 64 * 1024);
+      const b = await koerper(req, 2 * 1024 * 1024);   // mit Anhang (Spur + Spielstand-Abbild)
       const name = sitzungPruefen(kontoAbl, cookieWert(req, "skaldenfeld_sitzung"));
       const r = meldungAufnehmen(A, b, name);
       return sende(res, r.ok ? 200 : r.code, r.ok ? { ok: true, id: r.id } : { fehler: r.grund }), true;
@@ -323,6 +353,13 @@ export function adminHandler(kontoAbl, A, opts = {}) {
         if (weg === "uebersicht") return antw(res, 200, uebersicht(kontoAbl, A, wurzel, opts)), true;
         if (weg === "spieler") return antw(res, 200, spielerListe(kontoAbl, A, wurzel)), true;
         if (weg === "meldungen") return antw(res, 200, { meldungen: [...A.meldungen()].sort((a, b) => (a.zuletzt < b.zuletzt ? 1 : -1)) }), true;
+        if (weg === "meldungen/anhang" || weg === "meldungen/abbild") {
+          const id = new URL(req.url, "http://x").searchParams.get("id") || "", a = A.anhang(id);
+          if (!a) return antw(res, 404, { fehler: "Kein Anhang" }), true;
+          if (weg === "meldungen/anhang") return antw(res, 200, { spur: a.spur || [], lage: a.lage || null, abbild: a.abbild ? { kodierung: a.abbild.kodierung, kb: Math.max(1, Math.round(a.abbild.daten.length / 1024)) } : null }), true;
+          if (!a.abbild) return antw(res, 404, { fehler: "Kein Spielstand-Abbild" }), true;
+          return antw(res, 200, a.abbild, { "Content-Disposition": 'attachment; filename="skaldenfeld-abbild-' + id + '.json"' }), true;
+        }
         if (weg === "server") return antw(res, 200, serverStatus(wurzel, opts)), true;
         if (weg === "rechnungen") return antw(res, 200, { rechnungen: [] }), true;
         return antw(res, 404, { fehler: "Unbekannt" }), true;

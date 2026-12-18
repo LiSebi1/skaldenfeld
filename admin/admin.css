@@ -267,3 +267,12 @@ button { font-family: inherit; }
 /* QR-Code beim Einrichten (weißer Rand, damit Kameras ihn sicher erkennen) */
 .qr { background: #fff; border-radius: 10px; padding: 10px; width: 220px; max-width: 100%; margin: 0 auto; }
 .qr svg { display: block; width: 100%; height: auto; }
+/* „Was ist davor passiert?“ – Zeitleiste in der Meldung */
+.spur { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; max-height: 360px; overflow-y: auto; border: 1px solid var(--linie); border-radius: 8px; background: var(--grund); }
+.spur li { display: grid; grid-template-columns: 46px 20px 1fr; gap: 4px; padding: 4px 8px; border-top: 1px solid var(--linie); align-items: baseline; }
+.spur li:first-child { border-top: 0; }
+.spur .z { color: var(--dim); font-variant-numeric: tabular-nums; }
+.spur .t { min-width: 0; overflow-wrap: anywhere; }
+.spur .spur-lage .t { color: var(--dim); }
+.spur .spur-fehler .t { color: #f08a76; font-weight: 700; }
+.spur .spur-jetzt .t { font-weight: 800; color: var(--gold); }

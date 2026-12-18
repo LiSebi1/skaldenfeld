@@ -15,6 +15,24 @@ Fehler kommen als `{ "fehler": "Text für Menschen" }` mit passendem HTTP-Code (
 - Antwort `200 { "ok": true, "id": "…" }`. Zu viele Meldungen von derselben Adresse → `429`.
 - Gleiche Fehler (gleicher Text, gleiche erste Stapelzeile, gleiche Version, noch offen) werden zusammengefasst (`anzahl` steigt).
 
+### Anhang: „Was ist davor passiert?“ (Wunsch Sebastian 18.12.2026)
+Zusätzliche, freiwillige Felder in `POST /api/meldung` (ganzer Körper höchstens 2 MB):
+```json
+{ "spur": [ { "s": 172.4, "art": "aktion" | "ereignis" | "lage" | "fehler", "text": "Mine in Kupferhang gebaut" } ],
+  "lage": { "spielzeit": 1312, "tempo": 1, "vorrat": { "holz": 80 }, "bevoelkerung": 12, "armee": 7, "gebiete": 4 },
+  "abbild": { "kodierung": "gzip-base64" | "text", "daten": "…" } }
+```
+- `spur`: die letzten ca. 3 Minuten, älteste zuerst; `s` = Sekunden **vor** der Meldung (Echtzeit). Höchstens 400 Einträge, `text` höchstens 200 Zeichen.
+  `aktion` = was der Spieler getan hat (Knopf, Tipp auf Karte, Befehl), `ereignis` = was im Spiel passiert ist (Meldungen/Toasts),
+  `lage` = kurzer Zwischenstand (alle 30 s), `fehler` = JS-Fehler.
+- `lage`: Momentaufnahme bei der Meldung, höchstens 4 KB.
+- `abbild`: Spielstand der laufenden Mission im Moment der Meldung (derselbe Text, den das Spiel speichert), wenn möglich gzip-komprimiert und Base64. Höchstens 1,5 MB.
+- Der Server speichert Spur, Lage und Abbild getrennt von der Meldungsliste. In `GET /admin/api/meldungen` hat jede Meldung `"anhang": { "spur": 37, "abbildKB": 120 } | null`.
+- Werden gleiche Fehler zusammengefasst, bleibt der Anhang der ersten Meldung (ist noch keiner da, wird der neue genommen).
+
+`GET /admin/api/meldungen/anhang?id=…` → `{ "spur": [...], "lage": {...} | null, "abbild": { "kodierung", "kb" } | null }`
+`GET /admin/api/meldungen/abbild?id=…` → Datei zum Herunterladen (`{ "kodierung", "daten" }`, JSON).
+
 ## B) Admin-Bereich (nur über admin.skaldenfeld.com; Oberfläche unter `/admin/`)
 
 Anmeldung mit Passwort **und** 6-stelligem Code aus Google Authenticator. Sitzung über das Cookie `skaldenfeld_admin` (12 h).

@@ -4,6 +4,42 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.110 — 18.12.2026
+Meldungen zeigen jetzt, was in den letzten Minuten davor passiert ist, mit Spielstand zum Nachladen. Neue Versionen kündigen sich im Spiel an.
+
+### Hinzugefügt
+- **„Was ist davor passiert?“ bei jeder Meldung** (💡 und automatische Fehler):
+  - Das Spiel führt ein kurzes Protokoll der letzten etwa 3 Minuten: Knöpfe, gewählte Gebiete und Bauplätze, Armee-Befehle, Tempo, Ereignisse aus den Meldungen im Spiel und alle 30 s ein Lagebild.
+  - Getippte Texte (Meldungsfeld, Anmeldung) werden nie mitgeschnitten.
+  - Mitgeschickt werden außerdem die Lage bei der Meldung und ein Abbild des Spielstands der laufenden Mission (komprimiert).
+  - Im Admin-Bereich zeigt jede Meldung die Zeitleiste (z. B. „−1:41 Armee → Kupferkuppe (hinlaufen)“) und bietet den Spielstand zum Herunterladen an.
+  - Nur die neuesten 300 Meldungen behalten ihren Ablauf, ältere werden gelöscht.
+- **Hinweis „Neue Version verfügbar“:**
+  - Das Spiel prüft alle 90 s und beim Zurückkehren zur App, ob es eine neuere Version gibt. Dann erscheint oben ein Hinweis.
+  - „Jetzt aktualisieren“ speichert und lädt neu. „Später“ blendet den Hinweis für diese Sitzung aus.
+  - Während eines Films wartet der Hinweis bis danach.
+- **Datenschutzerklärung** um einen Abschnitt zu Fehler- und Ideenmeldungen ergänzt.
+
+### Bugs
+- **Zu große Anfragen brachen die Verbindung ab:** War eine Anfrage größer als erlaubt, trennte der Server die Verbindung, und der Browser sah nur einen Netzwerkfehler. Jetzt kommt eine saubere Antwort „zu groß“.
+
+### Getestet
+- Alle 421 Tests grün (`node tests/lauf.js`), davon 11 neu:
+  - Protokoll: 3-Minuten-Grenze, höchstens 400 Einträge, Zusammenfassen, Kürzen, Versionsvergleich.
+  - Server: Anhang prüfen und zuschneiden, getrennt speichern, erster Anhang bleibt bei gleichen Fehlern, nur die neuesten 300 behalten ihren Anhang.
+  - Gegenproben: Mit kaputtem Altersfilter bzw. ohne die Regel „erster Anhang bleibt“ werden die Tests rot.
+- HTTP-Ablauf gegen eine Test-Instanz, mit und ohne Admin-Schlüssel: je 49 Prüfungen, 0 Fehler. Neu: Anhang annehmen, abrufen, Spielstand herunterladen und entpacken, ohne Anmeldung gesperrt, über 2 MB sauber abgelehnt.
+- Vollständiger Weg im Browser gegen die Test-Instanz:
+  - Mission starten, Tempo, Armee-Befehl, 💡 senden.
+  - Auf dem Server liegen Spur (9 Einträge), Lage und Spielstand, und das Abbild ist entpackbar.
+  - Der getippte Meldungstext steht nicht im Protokoll.
+  - „Jetzt aktualisieren“ lädt neu und bleibt in der Mission.
+- Admin-Oberfläche: 218 Prüfungen, 0 Fehler. Die Zeitleiste ist auf Desktop und iPhone angesehen, der Download klappt.
+- Spielseite auf Desktop, iPad und iPhone: keine Fehler, kein seitliches Scrollen. Der Versionshinweis erscheint bei höherer Version und bei gleicher nicht.
+
+### Danke
+- Danke an Sebastian für die Idee, bei Meldungen den Ablauf davor mitzuschicken, und für den Versionshinweis.
+
 ## 0.7.109 — 18.12.2026
 Kürzere Adresse ohne „heerfahrt.html“, Skaldenfeld-Logo im Admin-Tab und Testkonten im Admin-Bereich.
 
