@@ -72,6 +72,7 @@
         <span class="chip"><span class="punkt"></span><span id="d-chip">Server läuft</span></span>
         <span class="wer-mobil"><span class="wer-name2"></span> · <a href="#" data-a="abmelden">Abmelden</a></span>
       </div>
+      <div class="warnband" id="d-warnung" role="alert" hidden></div>
       <div class="kacheln" id="d-kacheln"></div>
       <div class="raster">
         <div class="breit zwei">
@@ -177,9 +178,10 @@
       <div class="werkzeug">
         <input type="search" id="spieler-suche" placeholder="Name suchen …" autocomplete="off">
         <div class="reiter" id="spieler-filter">
-          <button data-f="alle" class="an">Alle</button><button data-f="heute">Heute aktiv</button><button data-f="abo">Mit Abo</button><button data-f="gesperrt">Gesperrt</button><button data-f="test">🧪 Test</button><button data-f="alpha">Alpha-Tester</button>
+          <button data-f="alle" class="an">Alle</button><button data-f="heute">Heute aktiv</button><button data-f="abo">Mit Abo</button><button data-f="gesperrt">Gesperrt</button><button data-f="test">🧪 Test</button><button data-f="alpha">Alpha-Tester</button><button data-f="neu">Neu (24 h)</button>
         </div>
       </div>
+      <div class="neu-leiste" id="spieler-neu-leiste" hidden></div>
       <div class="kasten tabelle-kasten">
         <table class="tabelle">
           <thead><tr><th>Name</th><th>Fortschritt</th><th>Zuletzt aktiv</th><th class="t-geraet">Gerät</th><th>Abo</th><th class="zahl-r">Umsatz</th><th></th></tr></thead>

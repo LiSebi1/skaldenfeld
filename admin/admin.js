@@ -229,7 +229,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   // ---------- Dashboard ----------
   var tipp = $("tipp");
   function tippZeigen(e, label, wert) {
-    tipp.innerHTML = esc(label) + " · <b>" + esc(wert) + "</b>";
+    tipp.innerHTML = wert === undefined ? esc(label) : esc(label) + " · <b>" + esc(wert) + "</b>";   // ohne Wert: ganzer Text im Label (Wärmekarte)
     tipp.style.display = "block";
     tipp.style.left = Math.max(4, Math.min(e.clientX + 12, innerWidth - 180)) + "px";
     tipp.style.top = Math.max(4, e.clientY - 34) + "px";
@@ -260,6 +260,10 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     $("d-chip").textContent = "Server läuft" + (sv.version ? " · v" + sv.version : "");
     var offen = u.offen || {}, nOffen = num(offen.fehler) + num(offen.idee);
     var abosB = num(u.abosBezahlt), abosG = num(u.abosGeschenkt);
+    var w = u.registrierWarnung, wb = $("d-warnung");   // viele Registrierungen in einer Stunde: möglicherweise Bots
+    wb.hidden = !w;
+    if (w) wb.innerHTML = "⚠️ <b>" + num(w.anzahl) + " neue Registrierungen in der letzten Stunde</b> (Warnschwelle " + num(w.schwelle) + ") – möglicherweise Bots. " +
+      '<a href="#spieler" data-a="neu-filter">Neue Spieler ansehen →</a>';
     $("d-kacheln").innerHTML =
       '<div class="kachel"><div class="was">Spieler</div><div class="wert">' + num(u.spieler) + '</div><div class="neben"><b>+' + num(u.neuDieseWoche) + '</b> diese Woche' + (num(u.testKonten) ? ' · ohne <b>' + num(u.testKonten) + '</b> Test' : "") + '<br><b>' + num(u.alphaGesamt) + '</b> Alpha-Tester · <b>+' + num(u.neueAlpha7Tage) + '</b> neu (7 Tage)</div></div>' +
       '<div class="kachel"><div class="was">Heute aktiv</div><div class="wert">' + num(u.heuteAktiv) + '</div><div class="neben"><b>' + num(u.aktiv7Tage) + '</b> in den letzten 7 Tagen</div></div>' +
@@ -298,6 +302,8 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   }
   function fort(s) { var f = s.fortschritt || {}; return { g: num(f.geschafft), st: num(f.sterne), ruhm: num(f.clanRuhm), m: f.missionen && typeof f.missionen === "object" ? f.missionen : null }; }
   function spielerFinden(name) { return D.spieler.filter(function (x) { return x.name === name; })[0]; }
+  function istNeu(s) { var t = zeitMs(s.registriert || s.erstellt); return t != null && jetzt() - t < TAG; }
+  function sperrbarNeu(s) { return istNeu(s) && s.herkunft === "registrierung" && !s.test && !s.gesperrt; }   // wie auf dem Server (server/admin.js neueSperren)
   function spielerZeigen() {
     var q = $("spieler-suche").value.trim().toLowerCase(), MI = D.missionen || 0;
     var liste = D.spieler.filter(function (s) {
@@ -308,9 +314,14 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       if (spielerFilter === "gesperrt") return !!s.gesperrt;
       if (spielerFilter === "test") return !!s.test;
       if (spielerFilter === "alpha") return !!s.alpha;
+      if (spielerFilter === "neu") return istNeu(s);
       return true;
     }).sort(function (a, b) { return (zeitMs(b.zuletztAktiv) || 0) - (zeitMs(a.zuletztAktiv) || 0); });
     $("spieler-zahl").textContent = D.spieler.length + " Konten";
+    var nl = $("spieler-neu-leiste"), sperrbar = spielerFilter === "neu" ? liste.filter(sperrbarNeu) : [];
+    nl.hidden = spielerFilter !== "neu";
+    if (spielerFilter === "neu") nl.innerHTML = "<span>" + liste.length + " neu in den letzten 24 Stunden, davon " + sperrbar.length + " sperrbar (Test- und Admin-Konten sowie bereits gesperrte sind ausgenommen).</span>" +
+      '<button class="knopf gefahr" data-a="neue-sperren"' + (sperrbar.length ? "" : " disabled") + ">⛔ Alle in dieser Liste sperren (" + sperrbar.length + ")</button>";
     $("spieler-liste").innerHTML = liste.length ? liste.map(function (s) {
       var f = fort(s), a = zeitMs(s.zuletztAktiv), online = a != null && jetzt() - a < 10 * MIN, u = num(s.umsatz);
       return '<tr data-a="spieler-detail" data-name="' + esc(s.name) + '"><td class="t-name"><span class="name">' + esc(s.name) + "</span>" +
@@ -381,6 +392,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
         return '<li data-a="rechnung-detail" data-nr="' + esc(r.nr) + '"><span>' + esc(datumKurz(r.zeit)) + '</span><span class="t">' + esc(r.produkt) + '</span><span class="zahl-r' + (ok ? "" : " durch") + '">' + esc(euro(r.betrag)) + "</span>" + (ok ? "" : '<span class="marke-s ' + rklasse(r.status) + '">' + esc(r.status) + "</span>") + "</li>";
       }).join("") + "</ul>" + (eigene.length > 5 ? '<a class="mehr" href="#rechnungen" data-a="rechnung-suche" data-name="' + n + '">alle ' + eigene.length + " Rechnungen →</a>" : "") : "") +
       "<h3>Gespielt auf</h3>" + geraeteHtml(s) +
+      '<h3>⏱ Spielzeiten</h3><div id="sz-box"><p class="klein">Lade …</p></div>' +
       '<h3>Konto</h3><dl class="werte"><dt>Angelegt</dt><dd>' + esc(datum(erst)) + "</dd><dt>Zuletzt aktiv</dt><dd>" + (zeitMs(s.zuletztAktiv) ? esc(datum(zeitMs(s.zuletztAktiv))) : "nie") + "</dd>" +
       "<dt>Gerät</dt><dd>" + esc(s.geraet || "–") + "</dd><dt>Angemeldet</dt><dd>auf " + num(s.angemeldeteGeraete) + " Gerät" + (num(s.angemeldeteGeraete) === 1 ? "" : "en") + "</dd>" +
       (s.standKB != null ? "<dt>Spielstand</dt><dd>" + num(s.standKB) + " KB</dd>" : "") +
@@ -394,6 +406,58 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       '<p class="hinweis-klein">Testkonten zählen im Dashboard nicht mit und bekommen später Test-Werkzeuge im Spiel (z. B. „🤖 Bot macht weiter“).</p>' +
       '<button class="knopf gefahr" data-a="sperren" data-name="' + n + '">' + (s.gesperrt ? "✓ Entsperren" : "⛔ Sperren") + "</button></div>";
     detailAuf("spieler:" + s.name, html);
+    spielzeitenLaden(s.name);
+  }
+  // ---------- Spielzeiten (Wärmekarte, Tage, Kennzahlen, letzte Sitzungen) ----------
+  var WT_LANG = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+  function minText(m) { return dauer(Math.round(num(m)) * MIN); }
+  function spielzeitenLaden(name) {
+    api("spielzeiten?name=" + encodeURIComponent(name)).then(function (r) {
+      var box = $("sz-box"); if (!box || $("detail").dataset.art !== "spieler:" + name) return;   // Fenster inzwischen gewechselt
+      box.innerHTML = r.ok ? spielzeitenHtml(r.daten) : '<p class="klein">Spielzeiten konnten nicht geladen werden.</p>';
+    });
+  }
+  function spielzeitenHtml(z) {
+    var wt = Array.isArray(z.wochentage) && z.wochentage.length === 7 ? z.wochentage : WT_LANG, karte = Array.isArray(z.waerme) ? z.waerme : [];
+    var max = Math.max(num(z.waermeMax), 1), h = "", ax = "", i, j;
+    if (!num(z.summeMin) && !num(z.sitzungen)) return '<p class="klein">In den letzten 30 Tagen nicht gespielt.</p>' + sitzungsListe(z);
+    // Kennzahlen
+    h += '<div class="mini"><div><span>Spielzeit (30 Tage)</span><b>' + esc(minText(z.summeMin)) + '</b></div><div><span>Sitzungen</span><b>' + num(z.sitzungen) + '</b></div><div><span>Ø Sitzung</span><b>' + esc(minText(z.mittelMin)) + "</b></div></div>";
+    if (z.tageszeit) h += '<p class="sz-zeit">🕗 ' + esc(z.tageszeit) + "</p>";
+    // Wärmekarte Wochentag × Stunde (eine Farbe, je mehr Minuten desto kräftiger)
+    for (j = 0; j < 24; j++) ax += "<span>" + (j % 3 === 0 ? j : "") + "</span>";
+    h += '<h4>Wann? <span class="dim">Minuten je Stunde, letzte 30 Tage</span></h4><div class="heat-box"><div class="heat">';
+    for (i = 0; i < 7; i++) {
+      h += '<b class="wt">' + esc(wt[i]) + "</b>";
+      for (j = 0; j < 24; j++) {
+        var m = num(karte[i] && karte[i][j]), a = m > 0 ? (0.22 + 0.78 * Math.sqrt(m / max)) : 0;
+        h += '<i' + (m > 0 ? ' style="background:rgba(230,188,82,' + a.toFixed(2) + ')"' : "") + ' data-tl="' + esc(wt[i] + " " + j + "–" + ((j + 1) % 24) + " Uhr: " + minText(m)) + '"></i>';
+      }
+    }
+    h += '<b class="wt"></b><span class="heat-achse">' + ax + '</span></div></div><p class="heat-legende"><span>wenig</span><i style="background:rgba(230,188,82,.22)"></i><i style="background:rgba(230,188,82,.5)"></i><i style="background:rgba(230,188,82,.78)"></i><i style="background:rgba(230,188,82,1)"></i><span>viel</span></p>';
+    // Spielzeit je Tag, 14 Tage
+    var t14 = Array.isArray(z.tage14) ? z.tage14 : [], m14 = Math.max.apply(null, t14.map(function (t) { return num(t.min); }).concat([1]));
+    h += '<h4>Wie lange? <span class="dim">Spielzeit je Tag, letzte 14 Tage</span></h4><div class="balken sz-balken" style="grid-template-columns:repeat(' + Math.max(t14.length, 1) + ',1fr)">' + t14.map(function (t) {
+      return '<div style="height:' + (num(t.min) / m14 * 100) + '%" data-tl="' + esc(tagKurz(t.tag)) + '" data-tb="' + esc(minText(t.min)) + '"></div>';
+    }).join("") + '</div><div class="achse" style="grid-template-columns:repeat(' + Math.max(t14.length, 1) + ',1fr)">' + t14.map(function (t, k) { return "<span>" + (k % 3 === 1 || k === t14.length - 1 ? esc(tagKurz(t.tag)) : "") + "</span>"; }).join("") + "</div>";
+    return h + sitzungsListe(z);
+  }
+  function sitzungsListe(z) {
+    var l = Array.isArray(z.letzte) ? z.letzte : [];
+    if (!l.length) return "";
+    return '<h4>Letzte Sitzungen</h4><ul class="sz-liste">' + l.map(function (x) {
+      return "<li><span>" + esc(x.wt + " " + tagKurz(x.tag)) + " · " + esc(x.von) + "–" + esc(x.bis) + '</span><span class="sz-dauer">' + esc(num(x.min) < 1 ? "< 1 min" : minText(x.min)) + "</span><span>" + esc((GERAET_ICON[x.art] || "❔") + " " + x.art) + "</span></li>";
+    }).join("") + "</ul>";
+  }
+  function neueSperren() {
+    var namen = D.spieler.filter(sperrbarNeu).map(function (s) { return s.name; });
+    if (!namen.length) return;
+    if (!confirm(namen.length + " neu registrierte Konten (letzte 24 Stunden) sperren?\n\nSie werden auf allen Geräten abgemeldet und können sich nicht mehr anmelden. Test- und Admin-Konten sind ausgenommen. Einzeln kannst du sie später wieder entsperren.")) return;
+    api("spieler/neue-sperren", { namen: namen }).then(function (r) {
+      if (!r.ok) { if (r.status !== 401) hinweis(fehlerText(r), true); return; }
+      hinweis(num(r.daten.gesperrt) + " Konten gesperrt" + (num(r.daten.uebersprungen) ? " (" + num(r.daten.uebersprungen) + " übersprungen)" : ""));
+      nachAktion();
+    });
   }
   function rklasse(st) { return RSTATUS.indexOf(st) >= 0 ? st : "erstattet"; }
   function nachAktion(name) {   // Daten neu holen, Ansichten und offenes Seitenfenster auffrischen
@@ -728,7 +792,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     if (!t.closest("[data-tl]")) tippWeg();
     var el = t.closest && t.closest("[data-a]"); if (!el) return;
     var d = el.dataset, a = d.a;
-    if (el.tagName === "A" && a !== "rechnung-suche" && a !== "spieler-von-rechnung") e.preventDefault();
+    if (el.tagName === "A" && a !== "rechnung-suche" && a !== "spieler-von-rechnung" && a !== "neu-filter") e.preventDefault();
     switch (a) {
       case "spieler-detail": spielerDetail(d.name); break;
       case "rechnung-detail": rechnungDetail(d.nr); break;
@@ -742,6 +806,8 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       case "pw-auf": pwAuf(d.name); break;
       case "geraete-abmelden": aktion("spieler/abmelden", { name: d.name }, d.name + " auf allen Geräten abgemeldet").then(function (r) { if (r) nachAktion(d.name); }); break;
       case "sperren": sperren(d.name); break;
+      case "neue-sperren": neueSperren(); break;
+      case "neu-filter": spielerFilter = "neu"; reiterAn("spieler-filter", "neu"); spielerZeigen(); break;   // der Link springt per Hash nach #spieler
       case "testkonto": testkonto(d.name); break;
       case "alpha": alphaTester(d.name); break;
       case "schenken-auf": schenkenAuf(d.name); break;

@@ -208,3 +208,34 @@ Routen für Website und Spiel (kein Admin):
 - `POST /api/zaehler` – Körper höchstens 2 KB (sonst 413), je IP höchstens 120 Ereignisse/Minute (sonst 429), Antwort 204. Als `text/plain` mit JSON gesendet (einfache Anfrage ohne CORS-Vorabprüfung): `{ e: seite|jetzt_spielen|reg_fenster|mission_start|mission_sieg|online, o: web|spiel, s: Pfad, q: Quelle, k: Kampagne, ref: Referrer-Host, l: Sprache, b: klein|mittel|gross, tp: Touchpunkte, m: Missions-Id }`. Bots (User-Agent) werden still nicht gezählt.
 - CORS: nur `https://skaldenfeld.com`, `https://www.skaldenfeld.com` und lokal (`http://localhost|127.0.0.1[:Port]`) bekommen `Access-Control-Allow-Origin` (ohne Credentials); gleiche Origin geht ohne; jeder andere Origin → 403.
 - `POST /api/registrieren` darf zusätzlich `quelle` und `kampagne` (Text, höchstens 60 Zeichen) mitbekommen; sie werden nur gezählt.
+
+
+## Schutz gegen Bots und Spielzeiten (18.12.2026)
+
+### Übersicht (Warnung bei vielen Registrierungen)
+`GET /admin/api/uebersicht` liefert zusätzlich `registrierungenStunde` (Selbst-Registrierungen der letzten Stunde, ohne Testkonten),
+`neu24h` (Konten der letzten 24 h) und `registrierWarnung`: `null` oder `{ "anzahl": 14, "schwelle": 10, "stunden": 1 }` (nur wenn **mehr als** `schwelle`
+Registrierungen in der letzten Stunde; Schwelle einstellbar mit `SKALDENFELD_REG_WARNUNG`, Standard 10). Das Dashboard zeigt dann oben einen Warnhinweis.
+
+### Massensperre
+`POST /admin/api/spieler/neue-sperren` Body `{ "namen": ["konto1", …] }` (höchstens 1000) → `{ "ok": true, "gesperrt": 12, "uebersprungen": 3 }`.
+Gesperrt werden nur selbst registrierte Konten (`herkunft: "registrierung"`) der letzten 24 Stunden, die nicht Test-Konto, nicht schon gesperrt und nicht gleichnamig
+mit einem Admin sind; alle anderen zählen als übersprungen. Gesperrte werden auf allen Geräten abgemeldet. Die Oberfläche (Spieler → „Neu (24 h)“) fragt vorher nach.
+
+### Spielzeiten
+`GET /admin/api/spielzeiten?name=<konto>` (404, wenn es das Konto nicht gibt):
+```json
+{ "name": "anna", "tage": 30, "wochentage": ["Mo","Di","Mi","Do","Fr","Sa","So"],
+  "waerme": [[0,0,…24 Zahlen],…7 Zeilen], "waermeMax": 120,
+  "tage14": [ { "tag": "2026-12-05", "min": 60 }, … 14 Einträge, ältester zuerst ],
+  "summeMin": 1260, "sitzungen": 21, "mittelMin": 60, "tageszeit": "meist abends 19–22 Uhr",
+  "letzte": [ { "tag": "2026-12-18", "wt": "Fr", "von": "19:42", "bis": "21:05", "min": 83, "art": "iPad", "b": 1797…, "e": 1797… } ] }
+```
+`waerme[wochentag][stunde]` = aktive Minuten der letzten 30 Tage (Montag = 0, Stunde 0–23, Zeitzone Europa/Wien inkl. Sommerzeit). `letzte` = höchstens 10 Sitzungen, neueste zuerst
+(`min` = aktive Minuten, nicht Ende minus Beginn). Datenquelle: Lebenszeichen (`POST /api/puls`, jede Minute, solange das Spiel sichtbar und angemeldet ist) und Spielstand-Speichern.
+Eine Sitzung endet nach 30 min ohne Lebenszeichen; Pausen über 3 min innerhalb einer Sitzung zählen nicht als Spielzeit. Aufbewahrung 90 Tage (`nutzung.json`, Feld `sitz`).
+
+### Spieler-Seite (nicht Admin)
+`GET /api/registrieren/raetsel` → signierte Rechenaufgabe `{ token, zufall, bits, teile, ausgestellt, ablauf, minMs }` (gültig 10 min, einmalig, höchstens 120 Abrufe je Adresse und Stunde).
+`POST /api/registrieren` verlangt `raetsel: { token, loesung: [Zahl je Teil] }`; Fehler `feld: "raetsel"` mit `grund`: `ungueltig`, `abgelaufen`, `benutzt`, `falsch`, `zu_schnell` (Absenden früher als 3 s nach dem Holen).
+Wegwerf-E-Mail-Adressen (`server/wegwerf-domains.txt`) → 400, Feld `email`. `POST /api/anmelden`: 429 mit `warten` (Sekunden) und `Retry-After`, wenn die Adresse (5 Fehlversuche / 15 min) oder der Konto-Name (10 / 15 min → 15 min Pause) gesperrt ist.

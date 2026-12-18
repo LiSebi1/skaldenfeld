@@ -11,6 +11,7 @@
 // „Hier weiterspielen“ an (holt den neuesten Stand).
 
 import { geraeteArt } from "./melder.js";
+import { raetselLoesen } from "../logik/raetsel.js";
 const ABGLEICH = /^skaldenfeld-(kampagne|mission-[a-z0-9_]+|heerfahrt-[a-z0-9_]+)$/;
 const META = "skaldenfeld-sync";
 // Sicherung eines Spielstands, bevor ein anderer ihn ersetzt (nur auf diesem Gerät, wird nicht abgeglichen).
@@ -67,6 +68,23 @@ export async function beanspruchen() {
     const r = await fetch("/api/aktiv", { method: "POST", headers: KOPF, credentials: "same-origin", body: JSON.stringify({ geraet: geraetId(), art: geraeteArt() }) });
     if (r.ok) passiv = false;
   } catch (_) { /* offline */ }
+}
+
+// ---------- Lebenszeichen (Spielzeiten im Admin) ----------
+// Solange die Seite sichtbar ist und man angemeldet und aktiv ist, geht jede Minute ein kleines Lebenszeichen an den Server
+// (/api/puls). Liegt das Spiel im Hintergrund (Tab gewechselt, iPad gesperrt), kommt keins – dann zählt keine Spielzeit.
+export const PULS_MS = 60e3;
+let pulsZeitgeber = null;
+async function puls() {
+  if (!name || passiv || zuschauer || document.hidden) return;
+  try {
+    const r = await fetch("/api/puls", { method: "POST", headers: KOPF, credentials: "same-origin", body: JSON.stringify({ geraet: geraetId(), art: geraeteArt() }) });
+    if (r.status === 401) name = null;   // abgemeldet
+  } catch (_) { /* offline */ }
+}
+function pulsAn() {
+  if (pulsZeitgeber || typeof document === "undefined" || typeof setInterval !== "function") return;   // in Node-Tests gibt es kein document
+  pulsZeitgeber = setInterval(puls, PULS_MS);
 }
 
 // ---------- Speicher (statt localStorage direkt) ----------
@@ -137,7 +155,7 @@ export async function kontoStart() {
     const j = r.ok ? await r.json() : null;
     name = j ? j.name : null; anzeigeName = j ? j.anzeige || j.name : null;
   } catch (_) { name = null; }
-  if (name) { await beanspruchen(); await abgleich(); }
+  if (name) { await beanspruchen(); await abgleich(); pulsAn(); }
   return name;
 }
 
@@ -149,6 +167,7 @@ export async function anmelden(n, passwort) {
     name = j.name; anzeigeName = j.anzeige || j.name;
     await beanspruchen();
     await abgleich();
+    pulsAn();
     return { ok: true, name };
   } catch (_) { return { ok: false, grund: "Server nicht erreichbar" }; }
 }
@@ -197,21 +216,69 @@ const HAT_KONTO = "skaldenfeld-hat-konto";   // dieses Gerät hatte schon einmal
 
 // Herkunft aus dem Tab (web/zaehler.js, sessionStorage) für die Besucher-Statistik: der Server zählt sie nur, er speichert sie nicht im Konto
 const herkunftFuerStatistik = () => { try { const h = window.skaldenHerkunft?.() || {}; return h.quelle || h.kampagne ? { quelle: h.quelle || "", kampagne: h.kampagne || "" } : {}; } catch (_) { return {}; } };
-export async function registrieren(d) {
+
+// ---------- Unsichtbares Rechenrätsel (gegen Bots) ----------
+// Beim Öffnen des Registrierfensters holt das Spiel eine Aufgabe vom Server und rechnet sie im Hintergrund (ca. 0,5–1,5 s auf
+// einem Handy, in kleinen Paketen – die Seite bleibt bedienbar). Beim Absenden liegt die Lösung meist schon bereit.
+// Aufgabe und Prüfung: server/konto.js (raetselDienst), Rechnen: src/logik/raetsel.js. Jede Lösung gilt nur einmal.
+export const raetselStand = { versuch: null, fertig: false, fortschritt: 0, ms: null, hashes: 0, bits: null, beiFortschritt: null };
+try { if (typeof window !== "undefined") window.skaldenRaetsel = raetselStand; } catch (_) { /* nur zum Messen der Rechenzeit (Browser-Prüfung) */ }
+export function raetselStarten(neu = false) {
+  if (raetselStand.versuch && !neu) return raetselStand.versuch;
+  Object.assign(raetselStand, { fertig: false, fortschritt: 0, ms: null, hashes: 0, bits: null });
+  const p = (async () => {
+    const r = await fetch("/api/registrieren/raetsel", { credentials: "same-origin" });
+    if (!r.ok) throw new Error("kein Rätsel");
+    const a = await r.json(), geholtUm = Date.now();
+    raetselStand.bits = a.bits;
+    const l = await raetselLoesen(a, { fortschritt: (f) => { raetselStand.fortschritt = f; try { raetselStand.beiFortschritt?.(f); } catch (_) { /* Anzeige darf nie stören */ } } });
+    Object.assign(raetselStand, { fertig: true, ms: l.ms, hashes: l.hashes });
+    return { token: a.token, loesung: l.loesung, geholtUm, minMs: a.minMs || 3000 };
+  })();
+  p.catch(() => { if (raetselStand.versuch === p) raetselStand.versuch = null; });   // beim nächsten Mal neu holen
+  raetselStand.versuch = p;
+  return p;
+}
+const schlafen = (ms) => new Promise((ok) => setTimeout(ok, ms));
+// Lösung bereithalten; `warte(text)` zeigt dem Nutzer („Einen Moment …“), solange noch gerechnet oder die Mindestzeit abgewartet wird
+async function raetselBereit(warte) {
+  const p = raetselStarten();
+  if (!raetselStand.fertig && warte) {
+    warte("Einen Moment …");
+    raetselStand.beiFortschritt = (f) => warte("Einen Moment … " + Math.round(f * 100) + " %");
+  }
+  let r;
+  try { r = await p; } finally { raetselStand.beiFortschritt = null; }
+  const rest = r.geholtUm + r.minMs + 400 - Date.now();   // der Server verlangt mindestens 3 s seit dem Holen
+  if (rest > 0) { warte?.("Einen Moment …"); await schlafen(rest); }
+  return r;
+}
+export async function registrieren(d, { warte } = {}) {
   const p = registrierungPruefen(d);
   if (p) return { ok: false, grund: p.text, feld: p.feld };
   try {
-    const r = await fetch("/api/registrieren", { method: "POST", headers: KOPF, credentials: "same-origin",
-      body: JSON.stringify({ name: d.name, passwort: d.passwort, email: d.email, agb: true, datenschutz: true, neuigkeiten: d.neuigkeiten === true, website: d.website || "",
-        ...herkunftFuerStatistik() }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) return { ok: false, grund: j.fehler || "Die Registrierung hat nicht geklappt.", feld: j.feld || null };
-    // Ein Spiel ohne Konto (localStorage) wandert hier ins neue Konto: der Abgleich lädt Lokales hoch, das der Server noch nicht hat
-    name = j.name; anzeigeName = j.anzeige || j.name;
-    lsSetze(HAT_KONTO, "1");
-    await beanspruchen();
-    await abgleich();
-    return { ok: true, name };
+    for (let versuch = 0; versuch < 2; versuch++) {
+      let r0;
+      try { r0 = await raetselBereit(warte); } catch (_) { return { ok: false, grund: "Die Sicherheitsprüfung hat nicht geklappt – bitte versuch es gleich noch einmal." }; }
+      raetselStand.versuch = null;   // jedes Rätsel gilt nur einmal
+      const r = await fetch("/api/registrieren", { method: "POST", headers: KOPF, credentials: "same-origin",
+        body: JSON.stringify({ name: d.name, passwort: d.passwort, email: d.email, agb: true, datenschutz: true, neuigkeiten: d.neuigkeiten === true, website: d.website || "",
+          raetsel: { token: r0.token, loesung: r0.loesung }, ...herkunftFuerStatistik() }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        if (j.feld === "raetsel" && versuch === 0 && j.grund !== "zu_schnell") continue;   // abgelaufen/benutzt: einmal still mit neuem Rätsel versuchen
+        raetselStarten(true).catch(() => {});   // das Rätsel ist verbraucht: gleich das nächste im Hintergrund rechnen, falls etwas zu korrigieren ist
+        return { ok: false, grund: j.fehler || "Die Registrierung hat nicht geklappt.", feld: j.feld === "raetsel" ? null : j.feld || null };
+      }
+      // Ein Spiel ohne Konto (localStorage) wandert hier ins neue Konto: der Abgleich lädt Lokales hoch, das der Server noch nicht hat
+      name = j.name; anzeigeName = j.anzeige || j.name;
+      lsSetze(HAT_KONTO, "1");
+      await beanspruchen();
+      await abgleich();
+      pulsAn();
+      return { ok: true, name };
+    }
+    return { ok: false, grund: "Die Registrierung hat nicht geklappt – bitte versuch es noch einmal." };
   } catch (_) { return { ok: false, grund: "Server nicht erreichbar – bitte versuch es gleich noch einmal." }; }
 }
 
@@ -253,6 +320,7 @@ export function zeigeAnmeldung({ onFertig, pflicht = false, start } = {}) {
     for (const r of reiter) { const an = r.dataset.r === w; r.classList.toggle("an", an); r.setAttribute("aria-selected", an ? "true" : "false"); }
     for (const f of formen) f.hidden = f.dataset.f !== w;
     box.dataset.reiter = w;
+    if (w === "alpha") raetselStarten().catch(() => {});   // Rechenrätsel schon jetzt im Hintergrund lösen
   };
   for (const r of reiter) r.onclick = () => { zeige(r.dataset.r); if (!matchMedia("(pointer:coarse)").matches) formen.find((f) => !f.hidden).name.focus(); };
   box.querySelectorAll("[data-zu]").forEach((b) => { b.onclick = () => box.remove(); });
@@ -264,8 +332,9 @@ export function zeigeAnmeldung({ onFertig, pflicht = false, start } = {}) {
   };
   const absenden = (form, aufruf) => async (e) => {
     e.preventDefault();
-    const knopf = form.querySelector("[type=submit]"); knopf.disabled = true; form.querySelector(".k-fehler").hidden = true;
-    const r = await aufruf();
+    const knopf = form.querySelector("[type=submit]"), knopfText = knopf.textContent; knopf.disabled = true; form.querySelector(".k-fehler").hidden = true;
+    const r = await aufruf((t) => { knopf.textContent = t; });   // „Einen Moment …“, solange das Rechenrätsel noch läuft
+    knopf.textContent = knopfText;
     knopf.disabled = false;
     if (!r.ok) return meldeFehler(form, r.grund, r.feld);
     lsSetze(HAT_KONTO, "1");
@@ -273,8 +342,8 @@ export function zeigeAnmeldung({ onFertig, pflicht = false, start } = {}) {
   };
   const [fa, fr] = [formen.find((f) => f.dataset.f === "anmelden"), formen.find((f) => f.dataset.f === "alpha")];
   fa.onsubmit = absenden(fa, () => anmelden(fa.name.value, fa.passwort.value));
-  fr.onsubmit = absenden(fr, () => registrieren({ name: fr.name.value, email: fr.email.value, passwort: fr.passwort.value, website: fr.website.value,
-    agb: fr.agb.checked, datenschutz: fr.agb.checked, neuigkeiten: fr.neuigkeiten.checked }));
+  fr.onsubmit = absenden(fr, (warte) => registrieren({ name: fr.name.value, email: fr.email.value, passwort: fr.passwort.value, website: fr.website.value,
+    agb: fr.agb.checked, datenschutz: fr.agb.checked, neuigkeiten: fr.neuigkeiten.checked }, { warte }));
   zeige(erst);
   document.body.appendChild(box);
   try { window.skaldenZaehler?.("reg_fenster"); } catch (_) { /* Statistik darf das Fenster nie stören */ }

@@ -4,6 +4,43 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.134 — 18.12.2026
+Schutz gegen Bots bei Registrierung und Anmeldung; Spielzeiten je Spieler im Admin.
+
+### Hinzugefügt
+- **Rechenrätsel bei der Registrierung** (Proof-of-Work, selbst gebaut, ohne fremde Dienste): Der Server gibt eine signierte Aufgabe aus, der Browser rechnet im Hintergrund, solange man das Formular ausfüllt.
+  - Rechenzeit gemessen: PC ca. 0,14 s, Mittelklasse-Handy (gedrosselt) ca. 1 s.
+  - Jede Lösung gilt nur einmal, 10 min lang.
+  - Bei vielen Registrierungen wird es automatisch schwerer.
+- **Mindestzeit:** Absenden schneller als 3 s nach dem Öffnen wird abgelehnt.
+- **Wegwerf-E-Mails** (ca. 430 Domains) werden abgelehnt.
+- **Anmelde-Bremse:**
+  - 5 Fehlversuche je Adresse in 15 min → kurze Sperre.
+  - 10 je Konto-Name → 15 min Pause, ohne zu verraten, ob das Konto existiert.
+- **Admin:** Warnband bei mehr als 10 Registrierungen pro Stunde, Spieler-Filter „Neu (24 h)“ mit „Alle in dieser Liste sperren“. Test-, Admin- und von Hand angelegte Konten bleiben ausgenommen.
+- **Spielzeiten je Spieler** (Spieler-Fenster „⏱ Spielzeiten“):
+  - Wärmekarte Wochentag × Uhrzeit (30 Tage) und Spielzeit je Tag (14 Tage).
+  - Gesamtzeit, Sitzungen, Ø Dauer, „meist abends 19–22 Uhr“ und die letzten 10 Sitzungen mit Gerät.
+  - Quelle: Lebenszeichen `POST /api/puls` jede Minute, nur bei sichtbarer Seite. Aufbewahrung 90 Tage.
+- **Optionale Umgebungsvariable** `SKALDENFELD_HOST`: Server lauscht nur intern.
+- **Datenschutz** ergänzt: Spielsitzungen, Lebenszeichen, Rechenrätsel, Wegwerf-Sperre.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Neu 22 Schutz-Tests: Rätsel ohne, falsch, gefälscht, abgelaufen, doppelt, zu schnell; Schwierigkeit; Wegwerf; Bremse je IP und Konto; Warnung; Massensperre.
+  - Neu 18 Spielzeiten-Tests: Sitzungen, nur aktive Zeit, Stunden- und Mitternachtsgrenzen, Sommerzeit, 90 Tage, Routen.
+  - Gegenproben in den Tests.
+- Browser (Wegwerf-Instanz):
+  - Registrierung auf PC, iPhone und gedrosseltem Handy mit Fortschritt am Knopf. Zu schnelles Absenden abgelehnt, nach dem Warten ok.
+  - Spielzeiten und Massensperre im Admin auf PC und iPhone. Keine Fehler.
+- **Nicht geprüft:** echte Handy-Hardware für die Rechenzeit.
+
+### Danke
+- Sebastian (Bot-Schutz, Spielzeiten)
+
 ## 0.7.133 — 18.12.2026
 Neue Kontakt-Adresse kontakt@skaldenfeld.com.
 

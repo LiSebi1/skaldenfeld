@@ -15,10 +15,14 @@
 //     Name, Passwort, E-Mail, AGB-/Datenschutz-Häkchen; Honeypot, höchstens 5 je Adresse und Stunde, kleine Anfragen)
 //   - Sitzungs-Cookie httpOnly + SameSite=Strict; ändernde Anfragen brauchen den Kopf „X-Skaldenfeld: 1“
 //   - Fehlversuche begrenzt (je Adresse und insgesamt), Größenlimits für Anfragen und Spielstände
+//   - Schutz gegen Bots bei der Registrierung (18.12.2026): unsichtbares Rechenrätsel (Proof-of-Work, GET /api/registrieren/raetsel,
+//     signiert, einmalig, 10 min gültig, Mindestzeit 3 s), Wegwerf-E-Mail-Adressen gesperrt (server/wegwerf-domains.txt),
+//     Anmelde-Bremse je Adresse (5 Fehlversuche / 15 min) und je Konto (10 / 15 min → 15 min Pause)
 
-import { scryptSync, randomBytes, timingSafeEqual, createHash } from "node:crypto";
+import { scryptSync, randomBytes, timingSafeEqual, createHash, createHmac } from "node:crypto";
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const NAME_MUSTER = /^[a-z0-9][a-z0-9_.-]{1,31}$/;
 // Registrierung (Alpha-Tester): Spielername 3–20 Zeichen, Buchstaben (auch Umlaute), Ziffern, Leer-, Binde- und Unterstrich
@@ -40,6 +44,77 @@ const SCRYPT = { N: 16384, r: 8, p: 1 };
 
 const sha256 = (s) => createHash("sha256").update(s).digest("hex");
 export const nameNormal = (n) => String(n || "").normalize("NFC").trim().toLowerCase();
+
+// ---------- Wegwerf-E-Mail-Adressen ----------
+let WEGWERF = null;
+export function wegwerfDomains() {
+  if (WEGWERF) return WEGWERF;
+  WEGWERF = new Set();
+  try {
+    for (const z of readFileSync(fileURLToPath(new URL("./wegwerf-domains.txt", import.meta.url)), "utf8").split(/\r?\n/)) {
+      const d = z.trim().toLowerCase(); if (d && !d.startsWith("#")) WEGWERF.add(d);
+    }
+  } catch (e) { console.warn("Wegwerf-Domains nicht geladen:", e.message); }
+  return WEGWERF;
+}
+// true, wenn die Domain (oder eine übergeordnete, z. B. x.mailinator.com → mailinator.com) auf der Liste steht
+export function istWegwerfMail(email, liste = wegwerfDomains()) {
+  const d = String(email || "").trim().toLowerCase().split("@").pop().replace(/\.$/, "");
+  const teile = d.split(".");
+  for (let i = 0; i <= teile.length - 2; i++) if (liste.has(teile.slice(i).join("."))) return true;
+  return false;
+}
+
+// ---------- Rechenrätsel (Proof-of-Work) ----------
+// Aufgabe = signierter Token: base64url(JSON { z: Zufallswert, b: Bits, n: Teile, t: ausgestellt, e: Ablauf }) + "." + HMAC.
+// Das Geheimnis liegt nur im Arbeitsspeicher (beim Start zufällig) – nach einem Neustart sind offene Rätsel ungültig (der Browser holt ein neues).
+// Jedes Rätsel gilt einmal (Liste der verbrauchten im Speicher, bis zum Ablauf). Lösung siehe src/logik/raetsel.js (gleiche Textform).
+export const RAETSEL_GUELTIG_MS = 10 * 60e3;
+export const RAETSEL_MIN_MS = 3000;          // schneller als 3 s nach dem Holen darf niemand absenden
+export const RAETSEL_BITS = 15;              // je Teil ~33 000 Hashes; 8 Teile ≈ 260 000 Hashes: PC ≈ 0,15 s, Mittelklasse-Handy ≈ 0,5–1,5 s
+export const RAETSEL_TEILE = 8;
+export const RAETSEL_SCHWELLE = 10;          // ab so vielen Registrierungen je Stunde (insgesamt) wird das Rätsel schwerer
+export function raetselDienst({ geheimnis = randomBytes(32), bits = RAETSEL_BITS, teile = RAETSEL_TEILE, schwelle = RAETSEL_SCHWELLE, zusatzBits = 2, minMs = RAETSEL_MIN_MS, gueltigMs = RAETSEL_GUELTIG_MS } = {}) {
+  const verbraucht = new Map();   // zufall → Ablauf
+  const sig = (t) => createHmac("sha256", geheimnis).update(t).digest("hex").slice(0, 40);
+  const auf = (jetzt) => { for (const [z, e] of verbraucht) if (e < jetzt) verbraucht.delete(z); };
+  const bitsFuer = (anzahlStunde) => bits + (anzahlStunde >= schwelle ? zusatzBits : 0);
+  return {
+    bitsFuer,
+    ausgeben(jetzt, anzahlStunde = 0) {
+      const p = { z: randomBytes(16).toString("hex"), b: bitsFuer(anzahlStunde), n: teile, t: jetzt, e: jetzt + gueltigMs };
+      const teil = Buffer.from(JSON.stringify(p)).toString("base64url");
+      return { token: teil + "." + sig(teil), zufall: p.z, bits: p.b, teile: p.n, ausgestellt: p.t, ablauf: p.e, minMs };
+    },
+    // { ok: true } oder { ok: false, grund: "ungueltig"|"abgelaufen"|"benutzt"|"falsch"|"zu_schnell", warten? }
+    // Verbraucht wird das Rätsel erst, wenn alles stimmt – „zu schnell“ lässt es stehen (der Nutzer wartet kurz und sendet erneut).
+    pruefen(eingabe, jetzt) {
+      const r = eingabe && typeof eingabe === "object" ? eingabe : {};
+      const token = typeof r.token === "string" ? r.token : "", i = token.indexOf(".");
+      if (i < 1 || token.length > 400) return { ok: false, grund: "ungueltig" };
+      const teil = token.slice(0, i), soll = Buffer.from(sig(teil)), ist = Buffer.from(token.slice(i + 1));
+      if (soll.length !== ist.length || !timingSafeEqual(soll, ist)) return { ok: false, grund: "ungueltig" };
+      let p; try { p = JSON.parse(Buffer.from(teil, "base64url").toString("utf8")); } catch { return { ok: false, grund: "ungueltig" }; }
+      if (!p || typeof p.z !== "string" || !(p.e > 0)) return { ok: false, grund: "ungueltig" };
+      if (jetzt > p.e) return { ok: false, grund: "abgelaufen" };
+      auf(jetzt);
+      if (verbraucht.has(p.z)) return { ok: false, grund: "benutzt" };
+      const l = r.loesung;
+      if (!Array.isArray(l) || l.length !== p.n) return { ok: false, grund: "falsch" };
+      for (let k = 0; k < p.n; k++) {
+        const z = l[k];
+        if (!Number.isSafeInteger(z) || z < 0 || z > 1e12) return { ok: false, grund: "falsch" };
+        const h = createHash("sha256").update(p.z + ":" + k + ":" + z).digest();
+        let nullen = 0;
+        for (const by of h) { if (by === 0) { nullen += 8; continue; } nullen += Math.clz32(by) - 24; break; }
+        if (nullen < p.b) return { ok: false, grund: "falsch" };
+      }
+      if (jetzt - p.t < minMs) return { ok: false, grund: "zu_schnell", warten: minMs - (jetzt - p.t) };
+      verbraucht.set(p.z, p.e);
+      return { ok: true };
+    },
+  };
+}
 
 // ---------- Ablage ----------
 export function kontoAblage(verzeichnis) {
@@ -103,6 +178,7 @@ export function registrieren(ablage, eingabe, jetzt = Date.now()) {
   if (passwort.length < PASSWORT_MIN) return fehler(400, "passwort", "Das Passwort braucht mindestens " + PASSWORT_MIN + " Zeichen.");
   if (passwort.length > PASSWORT_MAX) return fehler(400, "passwort", "Das Passwort ist zu lang (höchstens " + PASSWORT_MAX + " Zeichen).");
   if (email.length > 254 || !EMAIL_MUSTER.test(email)) return fehler(400, "email", "Bitte gib eine gültige E-Mail-Adresse ein.");
+  if (istWegwerfMail(email)) return fehler(400, "email", "Bitte nutze eine dauerhafte E-Mail-Adresse.");
   if (b.agb !== true || b.datenschutz !== true) return fehler(400, "agb", "Bitte bestätige, dass du die AGB akzeptierst und die Datenschutzerklärung gelesen hast.");
   const k = ablage.konten();
   if (Object.hasOwn(k, name)) return fehler(409, "name", "Der Name ist schon vergeben.");
@@ -122,6 +198,7 @@ export function registrierBremse(jetzt = () => Date.now()) {
     gesperrt(ip) { alle = frisch(alle); const l = frisch(je.get(ip)), f = frisch(fehl.get(ip)); je.set(ip, l); fehl.set(ip, f); return l.length >= 5 || f.length >= 40 || alle.length >= 100; },
     erfolg(ip) { const l = frisch(je.get(ip)); l.push(jetzt()); je.set(ip, l); alle.push(jetzt()); },
     fehler(ip) { const f = frisch(fehl.get(ip)); f.push(jetzt()); fehl.set(ip, f); },
+    anzahl() { alle = frisch(alle); return alle.length; },   // Registrierungen der letzten Stunde (alle Adressen) – steuert die Rätsel-Schwierigkeit
   };
 }
 
@@ -270,10 +347,51 @@ export function bremse(jetzt = () => Date.now()) {
   };
 }
 
+// Anmelde-Bremse für Spieler (POST /api/anmelden), erweitert 18.12.2026:
+//   - je Adresse: nach 5 Fehlversuchen in 15 min gesperrt (Wartezeit = bis der älteste davon 15 min alt ist)
+//   - je Konto-Name: nach 10 Fehlversuchen in 15 min 15 min Pause für diesen Namen – egal ob es das Konto gibt (nichts verraten);
+//     auch das richtige Passwort zählt in der Pause nicht
+//   - insgesamt 40 Fehlversuche in 15 min → alle kurz gesperrt (wie bisher)
+//   - erfolgreiche Anmeldung setzt die Zähler dieser Adresse und dieses Namens zurück
+// Gibt Wartezeiten in Sekunden zurück (0 = frei). Die Zähler liegen nur im Arbeitsspeicher.
+export function anmeldeBremse(jetzt = () => Date.now(), { je: jeMax = 5, konto: kontoMax = 10, gesamt: gesamtMax = 40, fenster = 15 * 60e3, pause = 15 * 60e3, maxNamen = 20000 } = {}) {
+  const je = new Map(), ko = new Map(); let alle = [];
+  const frisch = (l) => (l || []).filter((t) => jetzt() - t < fenster);
+  const wartet = (l, max) => (l.length >= max ? Math.max(1, Math.ceil((l[l.length - max] + fenster - jetzt()) / 1000)) : 0);
+  const key = (n) => String(n == null ? "" : n).slice(0, 64);
+  return {
+    wartezeit(ip) {
+      alle = frisch(alle); const l = frisch(je.get(ip)); je.set(ip, l);
+      return Math.max(wartet(l, jeMax), wartet(alle, gesamtMax));
+    },
+    kontoWartezeit(name) {
+      const e = ko.get(key(name)); if (!e || !e.bis) return 0;
+      if (e.bis <= jetzt()) { ko.delete(key(name)); return 0; }
+      return Math.max(1, Math.ceil((e.bis - jetzt()) / 1000));
+    },
+    fehlversuch(ip, name) {
+      const l = frisch(je.get(ip)); l.push(jetzt()); je.set(ip, l); alle.push(jetzt());
+      if (name === undefined || key(name) === "") return;
+      const k = key(name);
+      if (!ko.has(k) && ko.size >= maxNamen) { for (const [n, e] of ko) if (!e.bis || e.bis <= jetzt()) ko.delete(n); if (ko.size >= maxNamen) return; }
+      const e = ko.get(k) || { l: [], bis: 0 };
+      e.l = frisch(e.l); e.l.push(jetzt());
+      if (e.l.length >= kontoMax) { e.bis = jetzt() + pause; e.l = []; }
+      ko.set(k, e);
+    },
+    erfolg(ip, name) { je.delete(ip); if (name !== undefined) ko.delete(key(name)); },
+    gesperrt(ip) { return this.wartezeit(ip) > 0; },   // wie bisher (Aufrufer ohne Namen)
+  };
+}
+const warteText = (sek) => "Zu viele Fehlversuche – bitte in " + (sek >= 90 ? Math.ceil(sek / 60) + " Minuten" : sek >= 60 ? "1 Minute" : "einem Moment") + " noch einmal versuchen.";
+
 // Bearbeitet /api/…; liefert false, wenn die Anfrage keine API-Anfrage ist
 export function apiHandler(ablage, opts = {}) {
-  const br = opts.bremse || bremse();
-  const rb = opts.registrierBremse || registrierBremse();
+  const jetzt = opts.jetzt || (() => Date.now());
+  const br = opts.bremse || anmeldeBremse(jetzt);
+  const rb = opts.registrierBremse || registrierBremse(jetzt);
+  const raetsel = opts.raetsel || raetselDienst(opts.raetselOptionen || {});
+  const raetselJe = new Map();   // Adresse → Zeitpunkte der geholten Rätsel (höchstens 120 je Stunde)
   return async function api(req, res) {
     const url = req.url.split("?")[0];
     if (!url.startsWith("/api/")) return false;
@@ -283,12 +401,23 @@ export function apiHandler(ablage, opts = {}) {
       if (aendernd && req.headers["x-skaldenfeld"] !== "1") return sende(res, 403, { fehler: "Nicht erlaubt" }), true;   // gegen fremde Seiten
       const token = cookieWert(req, COOKIE);
       if (url === "/api/anmelden" && req.method === "POST") {
-        if (br.gesperrt(ip)) return sende(res, 429, { fehler: "Zu viele Fehlversuche – bitte 15 Minuten warten." }), true;
+        const wip = br.wartezeit ? br.wartezeit(ip) : br.gesperrt(ip) ? 900 : 0;
+        if (wip > 0) return sende(res, 429, { fehler: warteText(wip), warten: wip }, { "Retry-After": String(wip) }), true;
         const b = await koerper(req);
-        if (!passwortPruefen(ablage, b.name, b.passwort)) { br.fehlversuch(ip); return sende(res, 401, { fehler: "Name oder Passwort falsch." }), true; }
-        br.erfolg(ip);
-        const name = nameNormal(b.name);
+        const nm = nameNormal(b.name);
+        const wk = br.kontoWartezeit ? br.kontoWartezeit(nm) : 0;   // gleiche Antwort, ob es das Konto gibt oder nicht
+        if (wk > 0) return sende(res, 429, { fehler: warteText(wk), warten: wk }, { "Retry-After": String(wk) }), true;
+        if (!passwortPruefen(ablage, b.name, b.passwort)) { br.fehlversuch(ip, nm); return sende(res, 401, { fehler: "Name oder Passwort falsch." }), true; }
+        br.erfolg(ip, nm);
+        const name = nm;
         return sende(res, 200, { name, anzeige: ablage.konten()[name]?.anzeige || name }, { "Set-Cookie": sitzungsCookie(sitzungStarten(ablage, name), { sicher: opts.sicher }) }), true;
+      }
+      if (url === "/api/registrieren/raetsel" && req.method === "GET") {
+        const t = jetzt(), l = (raetselJe.get(ip) || []).filter((x) => t - x < 3600e3);
+        if (l.length >= 120) { raetselJe.set(ip, l); return sende(res, 429, { fehler: "Zu viele Anfragen – bitte später noch einmal." }), true; }
+        l.push(t); raetselJe.set(ip, l);
+        if (raetselJe.size > 5000) for (const [k, v] of raetselJe) if (!v.some((x) => t - x < 3600e3)) raetselJe.delete(k);
+        return sende(res, 200, raetsel.ausgeben(t, rb.anzahl ? rb.anzahl() : 0)), true;
       }
       if (url === "/api/registrieren" && req.method === "POST") {
         if (rb.gesperrt(ip)) return sende(res, 429, { fehler: "Von hier wurden gerade sehr viele Konten angelegt – bitte versuch es in einer Stunde noch einmal." }), true;
@@ -297,7 +426,13 @@ export function apiHandler(ablage, opts = {}) {
           rb.erfolg(ip);
           return sende(res, 200, { name: nameNormal(b.name), alpha: true }), true;   // sieht erfolgreich aus, legt aber nichts an
         }
-        const r = registrieren(ablage, b);
+        const rr = raetsel.pruefen(b.raetsel, jetzt());
+        if (!rr.ok) {
+          rb.fehler(ip);
+          if (rr.grund === "zu_schnell") return sende(res, 400, { fehler: "Das ging etwas zu schnell – bitte warte einen Moment und sende noch einmal.", feld: "raetsel", grund: rr.grund, warten: rr.warten }), true;
+          return sende(res, 400, { fehler: "Die Sicherheitsprüfung ist abgelaufen oder fehlgeschlagen – bitte versuch es noch einmal.", feld: "raetsel", grund: rr.grund }), true;
+        }
+        const r = registrieren(ablage, b, jetzt());
         if (!r.ok) { rb.fehler(ip); return sende(res, r.code, { fehler: r.grund, feld: r.feld }), true; }
         rb.erfolg(ip);
         // Besucher-Statistik (server/statistik.js): nur Quelle/Kampagne aus dem Tab mitzählen, nichts davon ins Konto
@@ -320,6 +455,12 @@ export function apiHandler(ablage, opts = {}) {
         const r = aktivSetzen(ablage, name, b.geraet);
         if (r.ok) try { opts.beiAktiv?.(name, b.art); } catch { /* Statistik darf das Spiel nie stören */ }
         return sende(res, r.ok ? 200 : r.code, r.ok ? { ok: true } : { fehler: r.grund }), true;
+      }
+      if (url === "/api/puls" && req.method === "POST") {   // Lebenszeichen (jede Minute, solange das Spiel sichtbar ist) → Spielzeiten im Admin
+        const b = await koerper(req, 4 * 1024);
+        if (!GERAET_MUSTER.test(String(b.geraet || ""))) return sende(res, 400, { fehler: "Gerät fehlt" }), true;
+        try { opts.beiPuls?.(name, b.art); } catch { /* Statistik darf das Spiel nie stören */ }
+        return sende(res, 200, { ok: true }), true;
       }
       const m = url.match(/^\/api\/stand\/([^/]+)$/);
       if (m && req.method === "PUT") {

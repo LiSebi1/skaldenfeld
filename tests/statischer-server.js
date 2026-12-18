@@ -1,9 +1,11 @@
 // Minimaler Webserver ohne Abhängigkeiten: liefert das Spiel aus und bietet unter /api/ Anmeldung und
 // Spielstände (server/konto.js), damit man auf jedem Gerät weiterspielt.
 // Start: npm start   ->   http://localhost:8137   (Port/Datenordner für Tests: SKALDENFELD_PORT, SKALDENFELD_DATEN)
+// Weitere Einstellungen (alle optional): SKALDENFELD_HOST=127.0.0.1 (nur von diesem Rechner erreichbar – auf dem Live-Server hinter Caddy),
+// SKALDENFELD_RAETSEL_BITS (Schwierigkeit des Registrier-Rätsels, Standard 15), SKALDENFELD_REG_WARNUNG (Warnschwelle im Admin, Standard 10 je Stunde)
 import { createServer } from "node:http";
 import { kontoAblage, apiHandler } from "../server/konto.js";
-import { adminAblage, adminHandler, meldeHandler, nutzungMerken, meldungenAufraeumenPlanen } from "../server/admin.js";
+import { adminAblage, adminHandler, meldeHandler, nutzungMerken, meldungenAufraeumenPlanen, sitzungenAufraeumenPlanen } from "../server/admin.js";
 import { externHandler } from "../server/extern.js";
 import { laufVerwaltung, laufHandler } from "../server/lauf.js";
 import { statistikAblage, zaehlerHandler, statistikAufraeumenPlanen } from "../server/statistik.js";
@@ -45,22 +47,26 @@ const PORT = Number(process.env.SKALDENFELD_PORT) || 8137;
 // SKALDENFELD_COOKIE_SECURE=1 auf dem Server (HTTPS): Anmelde-Cookie nur über HTTPS
 const DATEN = process.env.SKALDENFELD_DATEN || join(wurzel, "kontodaten");
 const SICHER = process.env.SKALDENFELD_COOKIE_SECURE === "1";
+// SKALDENFELD_HOST=127.0.0.1: nur lokal lauschen (Caddy davor); ohne Angabe wie bisher auf allen Adressen (PC-Testserver über Tailscale)
+const HOST = (process.env.SKALDENFELD_HOST || "").trim();
 const kontoAbl = kontoAblage(DATEN), adminAbl = adminAblage(DATEN);
 const stumm = (f) => (...a) => { try { f(...a); } catch { /* Statistik darf das Spiel nie stören */ } };
 const statistik = statistikAblage(DATEN);   // eigene Besucher-Statistik (server/statistik.js): nur Tageszahlen, keine IP/Browser-Kennung auf der Platte
 statistikAufraeumenPlanen(statistik);   // Tagesdateien nach 25 Monaten löschen: beim Start und täglich
 for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { try { statistik.flush(); } catch { /* ignorieren */ } process.exit(0); });
 const zaehler = zaehlerHandler(statistik);
-const api = apiHandler(kontoAbl, { sicher: SICHER,
+const api = apiHandler(kontoAbl, { sicher: SICHER, raetselOptionen: { bits: Number(process.env.SKALDENFELD_RAETSEL_BITS) || undefined },
   beiRegistriert: stumm((e) => statistik.registriert(e)),
   beiAktiv: stumm((name, art) => nutzungMerken(adminAbl, name, art)),
+  beiPuls: stumm((name, art) => nutzungMerken(adminAbl, name, art)),   // Lebenszeichen jede Minute → Spielzeiten
   beiSpeichern: stumm((name) => nutzungMerken(adminAbl, name, undefined)) });
 // Admin-Bereich /admin/ (server/admin.js): auf dem Server nur mit Caddy-Kopf (SKALDENFELD_ADMIN_SCHLUESSEL), am PC nur von localhost
 const laeufe = laufVerwaltung();   // Mitschauen: Läufe nur im Arbeitsspeicher (server/lauf.js)
 const laufApi = laufHandler(kontoAbl, laeufe, { sicher: SICHER });
-const admin = adminHandler(kontoAbl, adminAbl, { wurzel, laeufe, statistik, sicher: SICHER, schluessel: process.env.SKALDENFELD_ADMIN_SCHLUESSEL || "",
+const admin = adminHandler(kontoAbl, adminAbl, { wurzel, laeufe, statistik, sicher: SICHER, regWarnSchwelle: Number(process.env.SKALDENFELD_REG_WARNUNG) || undefined, schluessel: process.env.SKALDENFELD_ADMIN_SCHLUESSEL || "",
   statusOrdner: process.env.SKALDENFELD_STATUS || null });
 const melde = meldeHandler(kontoAbl, adminAbl);
+sitzungenAufraeumenPlanen(adminAbl);   // Spielzeiten (Sitzungen) nach 90 Tagen löschen: beim Start und täglich
 meldungenAufraeumenPlanen(adminAbl);   // Meldungen 12 Monate nach „erledigt/verworfen“ löschen: beim Start und täglich
 const extern = externHandler(adminAbl);   // Melden von außen: /melden?k=… und /api/extern/meldung (Schlüssel im Admin)
 // Nie ausliefern: Kontodaten, Git, Archive, Server-Code, Sicherungs-Skripte, Referenz – alles, was mit . oder _ beginnt
@@ -109,6 +115,6 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Nicht gefunden");
   }
-}).listen(PORT, () => {
-  console.log(`Skaldenfeld läuft auf http://localhost:${PORT}`);
+}).listen(...(HOST ? [PORT, HOST] : [PORT]), () => {
+  console.log(`Skaldenfeld läuft auf http://${HOST || "localhost"}:${PORT}`);
 });

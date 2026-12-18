@@ -313,3 +313,28 @@ button { font-family: inherit; }
 .extern .ex-status.aus { color: var(--schlecht); }
 .extern ol { color: var(--dim); font-size: 14px; padding-left: 20px; margin: 6px 0; }
 .extern .ex-text { display: block; width: 100%; font: inherit; font-size: 13px; color: var(--text); background: var(--grund); border: 1px solid var(--linie); border-radius: 8px; padding: 8px 10px; margin-top: 4px; resize: vertical; }
+
+/* Warnung bei vielen Registrierungen, Liste „Neu (24 h)“ */
+.warnband { background: rgba(224,96,74,.14); border: 1px solid var(--schlecht); border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; }
+.warnband a { color: var(--gold); font-weight: 700; margin-left: 6px; white-space: nowrap; }
+.neu-leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 14px; }
+.neu-leiste span { flex: 1 1 260px; color: var(--dim); }
+.neu-leiste .knopf[disabled] { opacity: .45; cursor: default; }
+
+/* Spielzeiten im Spieler-Fenster */
+.detail h4 { font-size: 13px; margin: 16px 0 6px; color: var(--text); }
+.detail h4 .dim { color: var(--dim); font-weight: 400; }
+.sz-zeit { margin: 0 0 4px; color: var(--gold); font-weight: 700; }
+.heat-box { overflow-x: auto; padding-bottom: 4px; }
+.heat { display: grid; grid-template-columns: 22px repeat(24, minmax(10px, 1fr)); gap: 2px; min-width: 300px; align-items: center; }
+.heat i { height: 18px; border-radius: 3px; background: var(--flaeche2); cursor: pointer; }
+.heat .wt { font-size: 11px; font-weight: 700; color: var(--dim); }
+.heat .heat-achse { grid-column: 2 / -1; display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; font-size: 10px; color: var(--dim); text-align: left; }
+.heat .heat-achse span { overflow: visible; white-space: nowrap; }
+.heat-legende { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--dim); margin: 6px 0 0; }
+.heat-legende i { width: 16px; height: 10px; border-radius: 2px; display: inline-block; }
+.sz-balken { height: 80px; }
+.sz-liste { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.sz-liste li { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 12px; padding: 7px 0; border-top: 1px solid var(--linie); }
+.sz-liste .sz-dauer { color: var(--gold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 520px) { .sz-liste li { grid-template-columns: 1fr auto; } .sz-liste li span:last-child { grid-column: 1 / -1; color: var(--dim); } }

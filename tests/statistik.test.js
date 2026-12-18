@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer, request } from "node:http";
 import { createHash } from "node:crypto";
+import { raetselLoesenSync } from "../src/logik/raetsel.js";
 import vm from "node:vm";
 import { test, gleich, wahr } from "./pruef.js";
 import { statistikAblage, zaehlerHandler, quelleErmitteln, schoenQuelle, geraetVon, landVon, inAppVon, istBot, seitenName, wienZeit, tagMinusMonate, tagPlus, MAX_KOERPER, MAX_JE_MINUTE } from "../server/statistik.js";
@@ -31,7 +32,7 @@ const vienna = (iso) => Date.parse(iso);   // iso mit Zonenangabe
 let zeit = vienna("2026-12-08T12:00:00+01:00");
 const stat = statistikAblage(ordner, { jetzt: () => zeit, autoSpeichern: false });
 const zaehlerApi = zaehlerHandler(stat);
-const kontoApi = apiHandler(K, { sicher: false, beiRegistriert: (e) => stat.registriert(e) });
+const kontoApi = apiHandler(K, { sicher: false, beiRegistriert: (e) => stat.registriert(e), raetselOptionen: { bits: 4, teile: 2, minMs: 0 } });   // Rechenrätsel niedrig, ohne Mindestzeit (schneller Test)
 const adminApi = adminHandler(K, A, { wurzel: ordner, statistik: stat, sicher: false });
 const server = createServer(async (req, res) => {
   if (await adminApi(req, res)) return;
@@ -95,6 +96,7 @@ await melde("10.0.1.2", UA_MAC, seite({ l: "fr-FR", ref: "skaldenfeld.com" })); 
 zeit = vienna("2026-12-18T09:30:00+01:00");
 const tagLinks = [["10.0.2.1", UA_IPHONE], ["10.0.2.2", UA_ANDROID], ["10.0.2.3", UA_WIN]];
 
+const raetsel = async (ip, ua) => { const g = await http("GET", "/api/registrieren/raetsel", { ip, ua }); return { token: g.json.token, loesung: raetselLoesenSync(g.json).loesung }; };   // Rechenrätsel der Registrierung
 // Trichter am 18.12.: Besucher F geht alle Schritte, danach Registrierung mit Quelle/Kampagne
 const F = ["10.0.3.1", UA_IPHONE];
 await melde(F[0], F[1], seite({ q: "tiktok", k: "reel-02" }));
@@ -102,15 +104,15 @@ await melde(F[0], F[1], { e: "jetzt_spielen", o: "web", s: "/", q: "tiktok", k: 
 await melde(F[0], F[1], { e: "seite", o: "spiel", s: "/", q: "tiktok", k: "reel-02", l: "de-AT" });
 await melde(F[0], F[1], { e: "reg_fenster", o: "spiel", s: "/", q: "tiktok", k: "reel-02", l: "de-AT" });
 await melde(F[0], F[1], { e: "mission_start", o: "spiel", s: "/", m: "m2_wald", q: "tiktok", k: "reel-02", l: "de-AT" });   // zählt nicht (nur m1_ankunft)
-const regF = await http("POST", "/api/registrieren", { ip: F[0], ua: F[1], kopf: { "X-Skaldenfeld": "1" }, body: { name: "Tester Eins", passwort: "geheimes-passwort", email: "eins@example.org", agb: true, datenschutz: true, quelle: "TikTok", kampagne: "Reel-02" } });
+const regF = await http("POST", "/api/registrieren", { ip: F[0], ua: F[1], kopf: { "X-Skaldenfeld": "1" }, body: { name: "Tester Eins", passwort: "geheimes-passwort", email: "eins@example.org", agb: true, datenschutz: true, quelle: "TikTok", kampagne: "Reel-02", raetsel: await raetsel(F[0], F[1]) } });
 await melde(F[0], F[1], { e: "mission_start", o: "spiel", s: "/", m: "m1_ankunft", q: "tiktok", k: "reel-02", l: "de-AT" });
 await melde(F[0], F[1], { e: "mission_sieg", o: "spiel", s: "/", m: "m1_ankunft", q: "tiktok", k: "reel-02", l: "de-AT" });
 await melde(F[0], F[1], { e: "mission_sieg", o: "spiel", s: "/", m: "m1_ankunft", q: "tiktok", k: "reel-02", l: "de-AT" });   // doppelt: Besucher je Tag einmal
 // Besucher G: ohne Quelle im Aufruf, aber schon als „instagram“ (In-App) bekannt → Registrierung ohne quelle nimmt die bekannte
 const G = ["10.0.3.2", UA_INSTA];
 await melde(G[0], G[1], seite({ l: "de-AT" }));
-const regG = await http("POST", "/api/registrieren", { ip: G[0], ua: G[1], kopf: { "X-Skaldenfeld": "1" }, body: { name: "Tester Zwei", passwort: "geheimes-passwort", email: "zwei@example.org", agb: true, datenschutz: true } });
-const regFalsch = await http("POST", "/api/registrieren", { ip: "10.0.3.3", ua: UA_WIN, kopf: { "X-Skaldenfeld": "1" }, body: { name: "x", passwort: "kurz", email: "kaputt", agb: true, datenschutz: true, quelle: "tiktok" } });   // scheitert: zählt nicht
+const regG = await http("POST", "/api/registrieren", { ip: G[0], ua: G[1], kopf: { "X-Skaldenfeld": "1" }, body: { name: "Tester Zwei", passwort: "geheimes-passwort", email: "zwei@example.org", agb: true, datenschutz: true, raetsel: await raetsel(G[0], G[1]) } });
+const regFalsch = await http("POST", "/api/registrieren", { ip: "10.0.3.3", ua: UA_WIN, kopf: { "X-Skaldenfeld": "1" }, body: { name: "x", passwort: "kurz", email: "kaputt", agb: true, datenschutz: true, quelle: "tiktok", raetsel: await raetsel("10.0.3.3", UA_WIN) } });   // scheitert: zählt nicht
 const kontenText = readFileSync(join(ordner, "konten.json"), "utf8");
 // Seiten
 await melde("10.0.4.1", UA_WIN, seite({ s: "/web/agb.html", l: "de-DE" }));

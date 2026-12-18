@@ -9,6 +9,7 @@ import { createServer, request } from "node:http";
 import { test, gleich, wahr } from "./pruef.js";
 import { kontoAblage, kontoAnlegen, apiHandler, registrierBremse, kontoSperren, passwortPruefen } from "../server/konto.js";
 import { adminAblage, spielerListe, uebersicht } from "../server/admin.js";
+import { raetselLoesenSync } from "../src/logik/raetsel.js";
 
 console.log("Registrierung (Alpha-Tester):");
 const wurzel = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -16,8 +17,11 @@ const ordner = mkdtempSync(join(tmpdir(), "skf-reg-"));
 const K = kontoAblage(ordner), A = adminAblage(ordner);
 kontoAnlegen(K, "vorhanden", "passwort-vorhanden");
 
-let jetzt = Date.now();
-const api = apiHandler(K, { sicher: false, registrierBremse: registrierBremse(() => jetzt) });
+// Uhr des Servers: echte Zeit plus ein einstellbarer Versatz (Test-Sprünge). Echt läuft sie mit, weil der Browser-Teil unten
+// wirklich 3 s auf die Mindestzeit des Rechenrätsels wartet. Das Rätsel läuft hier mit niedriger Schwierigkeit (schnelle Tests).
+let versatz = 0;
+const uhr = () => Date.now() + versatz;
+const api = apiHandler(K, { sicher: false, jetzt: uhr, registrierBremse: registrierBremse(uhr), raetselOptionen: { bits: 4, teile: 2 } });
 const server = createServer(async (req, res) => { if (await api(req, res)) return; res.writeHead(404).end("?"); });
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 const port = server.address().port;
@@ -35,7 +39,17 @@ const X = { "X-Skaldenfeld": "1" };
 let ipNr = 0;
 const neueIp = () => "10.1.0." + (++ipNr);
 const gut = (extra = {}) => ({ name: "Jörg Eisen", passwort: "geheim-1234", email: "Joerg@Beispiel.test", agb: true, datenschutz: true, neuigkeiten: false, website: "", ...extra });
-const reg = (body, ip = neueIp(), kopf = {}) => http("POST", "/api/registrieren", { kopf: { ...X, "X-Forwarded-For": ip, ...kopf }, body });
+// Rätsel holen, lösen (niedrige Schwierigkeit), 3,1 s Server-Uhr vorspulen (Mindestzeit) – wie ein echter Browser nach dem Ausfüllen
+export async function raetselHolenUndLoesen(ip) {
+  const g = await http("GET", "/api/registrieren/raetsel", { kopf: { "X-Forwarded-For": ip } });
+  const l = raetselLoesenSync(g.json); versatz += 3100;
+  return { token: g.json.token, loesung: l.loesung };
+}
+// raetsel: "auto" = frisch holen und lösen, null = ohne Rätsel senden, Objekt = genau das senden
+const reg = async (body, ip = neueIp(), kopf = {}, raetsel = "auto") => {
+  const r = raetsel === "auto" ? await raetselHolenUndLoesen(ip) : raetsel;
+  return http("POST", "/api/registrieren", { kopf: { ...X, "X-Forwarded-For": ip, ...kopf }, body: r ? { ...body, raetsel: r } : body });
+};
 
 // Browser-Ersatz für src/darstellung/konto.js (localStorage, fetch mit Cookie-Topf), siehe unten „Lokaler Spielstand“
 // Browser-Ersatz: localStorage und fetch (mit Cookie-Topf) für src/darstellung/konto.js
@@ -79,7 +93,7 @@ const kaputt = await http("POST", "/api/registrieren", { kopf: { ...X, "X-Forwar
 const grenzeIp = "10.9.9.9", grenzeAntw = [];
 for (let i = 0; i < 6; i++) grenzeAntw.push((await reg(gut({ name: "Grenze" + i, email: "g" + i + "@beispiel.test" }), grenzeIp)).status);
 const andereIp = await reg(gut({ name: "Andere Ip", email: "ip@beispiel.test" }), "10.9.9.10");
-jetzt += 61 * 60e3;
+versatz += 61 * 60e3;
 const nachStunde = await reg(gut({ name: "Grenze Spaet", email: "gs@beispiel.test" }), grenzeIp);
 // Fehleingaben zählen nicht gegen die 5 (Tippfehler sperren nie aus), aber nach 40 in der Stunde ist Schluss
 const tippIp = "10.8.8.8"; let tipp429 = 0;

@@ -13,7 +13,9 @@
 //   admin-sitzungen.json { sha256(token): { name, bis } }      12 h, keine Verlängerung
 //   meldungen.json       [ { id, zeit, zuletzt, anzahl, art, status, text, stapel, name, version, seite, mission, geraet } ]
 //   extern.json          { schluessel, an, erstellt }   Schlüssel für „Melden von außen“ (Muse/Discord), siehe server/extern.js
-//   nutzung.json         { name: { geraete: { art: n }, tage: { JJJJ-MM-TT: n }, zuletzt, letzteArt, zuletztJe: { art: ms } } }
+//   nutzung.json         { name: { geraete: { art: n }, tage: { JJJJ-MM-TT: n }, zuletzt, letzteArt, zuletztJe: { art: ms },
+//                          sitz: [ { b: Beginn, e: letztes Lebenszeichen, a: Geräteart, s: [[von, bis], …] } ] } }
+//                        sitz = Spielsitzungen (90 Tage): s = Abschnitte echter Aktivität (Lücke > 3 min = nicht gespielt), Sitzung endet nach 30 min Pause
 
 import { createHmac, createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { readFileSync, writeFileSync, renameSync, statSync, readdirSync, mkdirSync, rmSync } from "node:fs";
@@ -26,6 +28,9 @@ const SCRYPT = { N: 16384, r: 8, p: 1 };
 const ADMIN_STUNDEN = 12;
 const ADMIN_COOKIE = "skaldenfeld_admin";
 const sha256 = (s) => createHash("sha256").update(s).digest("hex");
+export const REG_WARN_SCHWELLE = 10;     // Registrierungen in 1 Stunde, ab denen das Dashboard warnt (einstellbar: opts.regWarnSchwelle / SKALDENFELD_REG_WARNUNG)
+export const SPIELZEIT_AUFBEWAHREN_TAGE = 90;
+export const SITZUNG_LUECKE = 3 * 60e3;  // Lebenszeichen kommen jede Minute; länger still = in dieser Zeit nicht gespielt (nur aktive Zeit zählt)
 export const GERAETE_ARTEN = ["iPhone", "iPad", "Android-Handy", "Android-Tablet", "Windows", "Mac", "Linux", "Sonstiges"];
 export const MELDUNG_STATUS = ["neu", "in_arbeit", "erledigt", "verworfen"];
 const MAX_MELDUNGEN = 3000;
@@ -154,11 +159,94 @@ export function nutzungMerken(A, name, art, jetzt = Date.now(), { neueSitzung = 
     e.zuletztJe[a] = jetzt; e.letzteArt = a;
   } else if (e.letzteArt) e.zuletztJe[e.letzteArt] = jetzt;   // Lebenszeichen beim Speichern: Sitzung läuft weiter
   e.zuletzt = jetzt;
+  if (e.letzteArt) sitzungMerken(e, e.letzteArt, jetzt);
   const tag = tagWien(jetzt);
   e.tage[tag] = (e.tage[tag] || 0) + 1;
   const grenze = tagWien(jetzt - 400 * 864e5);
   for (const t of Object.keys(e.tage)) if (t < grenze) delete e.tage[t];
   A.nutzungSchreiben(n);
+}
+
+// ---------- Spielzeiten (Sitzungen mit Beginn und Ende) ----------
+// Eine Sitzung läuft, solange höchstens 30 min zwischen zwei Lebenszeichen liegen (und die Geräteart gleich bleibt). Innerhalb der Sitzung
+// zählt nur „aktive“ Zeit: Abschnitte, in denen höchstens 3 min zwischen zwei Lebenszeichen liegen.
+function sitzungMerken(e, a, jetzt) {
+  const l = e.sitz || (e.sitz = []), l1 = l[l.length - 1];
+  if (l1 && jetzt < l1.e) return;   // aus der Reihe (Uhr/Reihenfolge): nicht zurückschreiben
+  if (l1 && l1.a === a && jetzt - l1.e <= SITZUNGS_PAUSE) {
+    if (jetzt - l1.e <= SITZUNG_LUECKE) l1.s[l1.s.length - 1][1] = jetzt; else l1.s.push([jetzt, jetzt]);
+    l1.e = jetzt;
+  } else l.push({ b: jetzt, e: jetzt, a, s: [[jetzt, jetzt]] });
+  const grenze = jetzt - SPIELZEIT_AUFBEWAHREN_TAGE * 864e5;
+  if (l[0] && l[0].e < grenze) e.sitz = l.filter((x) => x.e >= grenze);
+}
+// Älteres als 90 Tage löschen (alle Spieler). Beim Start und täglich; `jetzt` für Tests einspeisbar.
+export function sitzungenAufraeumen(A, jetzt = Date.now()) {
+  const n = A.nutzung(), grenze = jetzt - SPIELZEIT_AUFBEWAHREN_TAGE * 864e5; let geloescht = 0, geaendert = false;
+  for (const e of Object.values(n)) {
+    if (!Array.isArray(e.sitz)) continue;
+    const neu = e.sitz.filter((x) => x.e >= grenze);
+    if (neu.length !== e.sitz.length) { geloescht += e.sitz.length - neu.length; e.sitz = neu; geaendert = true; }
+  }
+  if (geaendert) A.nutzungSchreiben(n);
+  return { geloescht };
+}
+export function sitzungenAufraeumenPlanen(A, { jetzt = () => Date.now(), intervallMs = 864e5 } = {}) {
+  const lauf = () => { try { return sitzungenAufraeumen(A, jetzt()); } catch (e) { console.error("Spielzeiten aufräumen:", e.message); return null; } };
+  lauf();
+  const t = setInterval(lauf, intervallMs); t.unref?.();
+  return t;
+}
+const WOCHENTAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+const WT_NR = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
+const wienTeile = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+// Wochentag (0 = Montag), Stunde und Minute in Wien für einen Zeitpunkt (Sommerzeit inklusive)
+export function wienUhr(ms) {
+  const t = {}; for (const p of wienTeile.formatToParts(new Date(ms))) t[p.type] = p.value;
+  return { wt: WT_NR[t.weekday], std: Number(t.hour) % 24, min: Number(t.minute) };
+}
+const hhmm = (ms) => { const u = wienUhr(ms); return String(u.std).padStart(2, "0") + ":" + String(u.min).padStart(2, "0"); };
+// Minuten je Wochentag × Stunde (Wien) für Abschnitte zwischen von und bis; dazu Minuten je Tag
+export function minutenJeStunde(abschnitte, von, bis) {
+  const gitter = WOCHENTAGE.map(() => new Array(24).fill(0)), tage = {}, H = 3600e3;
+  for (const [b0, e0] of abschnitte) {
+    const b = Math.max(b0, von), e = Math.min(e0, bis);
+    for (let h = Math.floor(b / H) * H; h < e; h += H) {   // volle Stunden in Wien beginnen immer auf einer vollen UTC-Stunde
+      const ms = (Math.min(e, h + H) - Math.max(b, h)) / 60e3; if (ms <= 0) continue;
+      const u = wienUhr(h); gitter[u.wt][u.std] += ms;
+      const tag = tagWien(h); tage[tag] = (tage[tag] || 0) + ms;
+    }
+  }
+  return { gitter, tage };
+}
+const TAGESZEIT = (std) => (std >= 5 && std < 11 ? "morgens" : std >= 11 && std < 14 ? "mittags" : std >= 14 && std < 18 ? "nachmittags" : std >= 18 && std < 23 ? "abends" : "nachts");
+export function spielzeiten(A, name, jetzt = Date.now(), tageZurueck = 30) {
+  const e = A.nutzung()[name] || {}, sitz = Array.isArray(e.sitz) ? e.sitz : [];
+  const von = jetzt - tageZurueck * 864e5, bis = jetzt;
+  const innen = sitz.filter((x) => x.e >= von && x.b <= bis);
+  const { gitter, tage } = minutenJeStunde(innen.flatMap((x) => x.s), von, bis);
+  const summeMin = Object.values(tage).reduce((a, x) => a + x, 0);
+  const stunden = new Array(24).fill(0); for (const z of gitter) z.forEach((m, i) => { stunden[i] += m; });
+  let tageszeit = null;
+  if (summeMin > 0) {   // das 3-Stunden-Fenster (rund um die Uhr) mit den meisten Minuten
+    // Gleichstand: das Fenster, dessen mittlere Stunde mehr Minuten hat; sonst das spätere (Abendspieler: „19–22“ statt „18–21“)
+    let best = 0, bestMitte = -1, bestS = 0;
+    for (let s = 0; s < 24; s++) {
+      const mitte = stunden[(s + 1) % 24], m = stunden[s] + mitte + stunden[(s + 2) % 24];
+      if (m > best || (m === best && mitte >= bestMitte)) { best = m; bestMitte = mitte; bestS = s; }
+    }
+    tageszeit = { text: "meist " + TAGESZEIT((bestS + 1) % 24) + " " + bestS + "–" + ((bestS + 3) % 24) + " Uhr", von: bestS, bis: (bestS + 3) % 24 };
+  }
+  const t14 = []; for (let i = 13; i >= 0; i--) { const tag = tagWien(jetzt - i * 864e5); t14.push({ tag, min: Math.round((tage[tag] || 0) * 10) / 10 }); }
+  const letzte = [...sitz].reverse().slice(0, 10).map((x) => ({ tag: tagWien(x.b), wt: WOCHENTAGE[wienUhr(x.b).wt], von: hhmm(x.b), bis: hhmm(x.e),
+    min: Math.round(x.s.reduce((a, [b, c]) => a + (c - b), 0) / 60e3), art: x.a, b: x.b, e: x.e }));
+  return {
+    name, tage: tageZurueck, wochentage: WOCHENTAGE,
+    waerme: gitter.map((z) => z.map((m) => Math.round(m))), waermeMax: Math.round(Math.max(0, ...gitter.flat())),
+    tage14: t14, summeMin: Math.round(summeMin), sitzungen: innen.length,
+    mittelMin: innen.length ? Math.round(summeMin / innen.length) : 0, tageszeit: tageszeit ? tageszeit.text : null,
+    letzte,
+  };
 }
 
 // ---------- Meldungen ----------
@@ -288,6 +376,18 @@ export function spielerListe(K, A, wurzel, jetzt = Date.now()) {
   });
   return { spieler, missionen: ids.length };
 }
+// Massensperre für die Liste „neu (24 h)“: sperrt nur selbst registrierte Konten der letzten 24 Stunden; Test-Konten, Admin-Namen,
+// schon gesperrte und alles andere werden übersprungen (und gezählt). Die Namen kommen aus der Oberfläche, geprüft wird hier noch einmal.
+export function neueSperren(K, A, namen, jetzt = Date.now()) {
+  const konten = K.konten(), admins = new Set(Object.keys(A.admins()).map(nameNormal));
+  let gesperrt = 0, uebersprungen = 0;
+  for (const n of [...new Set((Array.isArray(namen) ? namen : []).slice(0, 1000).map((x) => nameNormal(x)))]) {
+    const k = Object.hasOwn(konten, n) ? konten[n] : null, t = Date.parse((k && (k.registriert || k.erstellt)) || "");
+    if (!k || k.herkunft !== "registrierung" || k.test || k.gesperrt || admins.has(n) || !(jetzt - t < 24 * 3600e3)) { uebersprungen++; continue; }
+    kontoSperren(K, n, true); gesperrt++;
+  }
+  return { ok: true, gesperrt, uebersprungen };
+}
 export const geschenkAktiv = (g, jetzt = Date.now()) => !!g && tagWien(jetzt) <= g.bis;
 
 const START = Date.now();
@@ -319,6 +419,10 @@ export function uebersicht(K, A, wurzel, opts = {}, jetzt = Date.now()) {
     tage.push({ tag, aktiv: Object.values(nutz).filter((n) => n.tage?.[tag]).length, einnahmen: 0 });
   }
   const heute = tagWien(jetzt), vor7 = tagWien(jetzt - 6 * 864e5);
+  // Warnung bei vielen Registrierungen in kurzer Zeit (Bots): mehr als `schwelle` Selbst-Registrierungen in der letzten Stunde
+  const schwelle = Number(opts.regWarnSchwelle) > 0 ? Number(opts.regWarnSchwelle) : REG_WARN_SCHWELLE;
+  const neu = (s, ms) => s.herkunft === "registrierung" && (s.registriert || s.erstellt) && jetzt - Date.parse(s.registriert || s.erstellt) < ms;
+  const regStunde = spieler.filter((s) => neu(s, 3600e3)).length;
   const offen = meld.filter((m) => m.status === "neu");
   return {
     spieler: spieler.length, testKonten: test.size,
@@ -329,6 +433,8 @@ export function uebersicht(K, A, wurzel, opts = {}, jetzt = Date.now()) {
     aktiv7Tage: Object.values(nutz).filter((n) => Object.keys(n.tage || {}).some((t) => t >= vor7)).length,
     offen: { fehler: offen.filter((m) => m.art === "fehler").length, idee: offen.filter((m) => m.art === "idee").length },
     einnahmenMonat: 0, abosBezahlt: 0, abosGeschenkt: spieler.filter((s) => geschenkAktiv(s.geschenkt, jetzt)).length,
+    registrierungenStunde: regStunde, neu24h: alle.filter((s) => (s.erstellt && jetzt - Date.parse(s.erstellt) < 864e5)).length,
+    registrierWarnung: regStunde > schwelle ? { anzahl: regStunde, schwelle, stunden: 1 } : null,
     tage, neueMeldungen: [...meld].sort((a, b) => (a.zuletzt < b.zuletzt ? 1 : -1)).filter((m) => m.status === "neu").slice(0, 5),
     server: serverStatus(wurzel, opts),
   };
@@ -399,6 +505,11 @@ export function adminHandler(kontoAbl, A, opts = {}) {
           const q = new URL(req.url, "http://x").searchParams;
           return antw(res, 200, opts.statistik ? opts.statistik.auswertung({ tage: q.get("tage"), bereich: q.get("bereich") }) : { leer: true, fehler: "Statistik nicht aktiv" }), true;
         }
+        if (weg === "spielzeiten") {   // Spielzeiten eines Spielers (Wärmekarte, Tage, Sitzungen), siehe ADMIN-API.md
+          const q = new URL(req.url, "http://x").searchParams, n = nameNormal(q.get("name"));
+          if (!Object.hasOwn(kontoAbl.konten(), n)) return antw(res, 404, { fehler: "Spieler nicht gefunden" }), true;
+          return antw(res, 200, spielzeiten(A, n, Date.now())), true;
+        }
         if (weg === "rechnungen") return antw(res, 200, { rechnungen: [] }), true;
         return antw(res, 404, { fehler: "Unbekannt" }), true;
       }
@@ -423,6 +534,7 @@ export function adminHandler(kontoAbl, A, opts = {}) {
         if (!gibt()) return antw(res, 404, { fehler: "Spieler nicht gefunden" }), true;
         return ergebnis({ ok: true, abgemeldet: alleAbmelden(kontoAbl, b.name) }), true;
       }
+      if (weg === "spieler/neue-sperren") return antw(res, 200, neueSperren(kontoAbl, A, b.namen)), true;
       if (weg === "spieler/test") return ergebnis(testKontoSetzen(kontoAbl, b.name, !!b.test)), true;
       if (weg === "spieler/alpha") return ergebnis(alphaSetzen(kontoAbl, b.name, !!b.alpha)), true;
       if (weg === "spieler/schenken") return ergebnis(geschenkSetzen(kontoAbl, b.name, b.bis === null ? null : b.bis, b.grund, admin)), true;

@@ -26,6 +26,8 @@ await import("./baumenue.test.js");
 await import("./vollbild.test.js");
 await import("./konto.test.js");
 await import("./registrierung.test.js");
+await import("./schutz.test.js");
+await import("./spielzeiten.test.js");
 await import("./alpha-setzen.test.js");
 await import("./extern.test.js");
 await import("./admin.test.js");
