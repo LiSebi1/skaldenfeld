@@ -43,9 +43,19 @@ auch über 📲 oben. Logo/Symbole: `icons/`, Manifest: `manifest.webmanifest`, 
 
 Mit einem Konto ist der Spielstand (Kampagne, Missionen, freies Spiel) auf Handy, Tablet und PC derselbe.
 
-1. **Konto anlegen** (einmalig, hier am PC): `Konto anlegen.bat` doppelklicken, Name und Passwort eingeben.
+**Alpha-Tester werden (Selbst-Registrierung):** Auf der echten Spielseite (`skaldenfeld.com`, `spiel.skaldenfeld.com`)
+ist ein Konto **Pflicht**. Wer ohne Anmeldung kommt, sieht zuerst das Fenster mit den Reitern „Anmelden“ und
+„Alpha-Tester werden“ (Spielername 3–20 Zeichen, E-Mail, Passwort ab 8 Zeichen, Pflicht-Häkchen Datenschutz, freiwilliges
+Häkchen „Neuigkeiten“). Nach dem Registrieren spielt man sofort (keine Bestätigungs-Mail). Ein Spielstand ohne Konto
+(localStorage) wird ins neue Konto übernommen. Route `POST /api/registrieren` (Honeypot `website`, höchstens 5 je
+Adresse und Stunde). Im Admin steht „Alpha“ am Konto, mit E-Mail und Neuigkeiten-Wunsch; Sperren und
+Passwort zurücksetzen dort. „Passwort vergessen“: vorerst schreibt der Spieler uns, der Admin setzt es zurück (kein Mailversand).
+**Testserver** (alles außer `*.skaldenfeld.com`, z. B. `localhost:8137`): weiter ohne Konto spielbar, damit Browser-Prüfungen
+und der Bot laufen; die Kontopflicht dort erzwingt man mit `?konto=pflicht`. Ausnahme überall: Zuschauen (`?zuschauen=CODE`).
+
+1. **Konto anlegen** (von Hand, hier am PC): `Konto anlegen.bat` doppelklicken, Name und Passwort eingeben.
    Das Passwort wird nicht angezeigt und nur als Hash (scrypt) gespeichert. Gleiche Datei = Passwort ändern
-   (danach müssen sich alle Geräte neu anmelden). Über das Internet kann sich niemand selbst ein Konto anlegen.
+   (danach müssen sich alle Geräte neu anmelden). Spieler legen sich jetzt selbst Konten an (siehe oben).
 2. Auf jedem Gerät auf der Kampagnenkarte oben rechts **„👤 Anmelden“** – die Anmeldung hält 60 Tage.
 3. Gespeichert wird weiter im Browser (geht auch ohne Netz) und zusätzlich auf dem Server: beim Spielen
    spätestens alle 10 s, beim Verlassen der Seite sofort.
@@ -77,8 +87,8 @@ Standard: Ziel `C:\Linecker\Backups`, 03:00 Uhr, 7 Tage.
 
 - Funktioniert von jedem Gerät/Netz (Handy mobil, Freunde …), gültiges HTTPS.
 - Voraussetzung: Dieser PC ist an und `start.bat` läuft (Server auf 8137).
-- **Achtung:** Das ist **öffentlich im Internet** – jeder mit der URL kann spielen (ohne Konto nur
-  lokal im eigenen Browser). Spielstände auf dem Server gibt es nur mit Konto (siehe oben).
+- **Achtung:** Das ist **öffentlich im Internet** – jeder mit der URL kann spielen (auf diesem Testserver auch ohne Konto,
+  dann nur lokal im eigenen Browser). Spielstände auf dem Server gibt es nur mit Konto (siehe oben).
 - Abschalten: `tailscale funnel --https=10000 off`
 
 ## Testen

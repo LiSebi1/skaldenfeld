@@ -33,6 +33,23 @@ Zusätzliche, freiwillige Felder in `POST /api/meldung` (ganzer Körper höchste
 `GET /admin/api/meldungen/anhang?id=…` → `{ "spur": [...], "lage": {...} | null, "abbild": { "kodierung", "kb" } | null }`
 `GET /admin/api/meldungen/abbild?id=…` → Datei zum Herunterladen (`{ "kodierung", "daten" }`, JSON).
 
+## A2) Konto: Selbst-Registrierung als Alpha-Tester (für alle, ohne Anmeldung)
+
+`POST /api/registrieren` (Kopf `X-Skaldenfeld: 1`, Körper höchstens 8 KB)
+```json
+{ "name": "Jörg Eisen", "passwort": "mindestens 8 Zeichen", "email": "joerg@example.org", "datenschutz": true, "neuigkeiten": false, "website": "" }
+```
+- `name` 3–20 Zeichen: Buchstaben (auch Umlaute), Ziffern, Leer-, Binde-, Unterstrich; nicht am Anfang/Ende, nicht doppelt hintereinander; reservierte Namen (admin, skaldenfeld, system …) verboten.
+  Eindeutig ohne Rücksicht auf Groß-/Kleinschreibung; als Kontoschlüssel dient die kleingeschriebene Form, die Schreibweise bleibt als `anzeige` erhalten.
+- `passwort` 8–200 Zeichen. `email` einfaches Format, höchstens 254 Zeichen, eindeutig (klein gespeichert). `datenschutz` muss `true` sein (Boolean).
+  `neuigkeiten` nur bei `true` = Einwilligung zu Alpha-Neuigkeiten per E-Mail (nie vorangekreuzt).
+- `website` ist ein Honeypot: gefüllt → `200` wie bei Erfolg (ohne Cookie), es wird aber **kein** Konto angelegt.
+- Erfolg: `200 { name, anzeige, alpha: true }` + Sitzungs-Cookie wie bei `/api/anmelden` (sofort angemeldet).
+  Gespeichert wird wie bei jedem Konto (scrypt-Hash) plus `email`, `neuigkeiten`, `alpha: true`, `registriert`, `datenschutz` (Zeitpunkt der Zustimmung), `herkunft: "registrierung"`.
+- Fehler: `{ fehler: "Text für Menschen", feld: "name"|"email"|"passwort"|"datenschutz" }` – `400` ungültig, `409` Name oder E-Mail schon vergeben, `413` zu groß, `429` zu viele.
+- Begrenzung: höchstens 5 erfolgreiche Registrierungen je Adresse (`X-Forwarded-For`, erster Eintrag – wie bei der Anmeldung) und Stunde, 100 insgesamt; Fehleingaben höchstens 40 je Adresse und Stunde.
+- `GET /api/ich` → `{ name, anzeige, test, alpha }`. Gesperrte Konten können sich nicht anmelden (`401`), bestehende Sitzungen werden ungültig.
+
 ## B) Admin-Bereich (nur über admin.skaldenfeld.com; Oberfläche unter `/admin/`)
 
 Anmeldung mit Passwort **und** 6-stelligem Code aus Google Authenticator. Sitzung über das Cookie `skaldenfeld_admin` (12 h).
@@ -52,7 +69,7 @@ Anmeldung mit Passwort **und** 6-stelligem Code aus Google Authenticator. Sitzun
 ### Übersicht (Dashboard)
 `GET /admin/api/uebersicht` →
 ```json
-{ "spieler": 12, "neuDieseWoche": 3, "heuteAktiv": 4, "aktiv7Tage": 9,
+{ "spieler": 12, "neuDieseWoche": 3, "alphaGesamt": 5, "neueAlpha7Tage": 3, "heuteAktiv": 4, "aktiv7Tage": 9,
   "offen": { "fehler": 2, "idee": 3 },
   "einnahmenMonat": 0, "abosBezahlt": 0, "abosGeschenkt": 1,
   "tage": [ { "tag": "2026-12-05", "aktiv": 2, "einnahmen": 0 }, … 14 Einträge, ältester zuerst ],
@@ -63,7 +80,8 @@ Anmeldung mit Passwort **und** 6-stelligem Code aus Google Authenticator. Sitzun
 ### Spieler
 `GET /admin/api/spieler` →
 ```json
-{ "spieler": [ { "name": "sebastian", "erstellt": "2026-12-01T…Z", "gesperrt": false,
+{ "spieler": [ { "name": "sebastian", "anzeige": "Sebastian", "erstellt": "2026-12-01T…Z", "gesperrt": false,
+    "alpha": false, "registriert": null, "email": null, "neuigkeiten": false, "herkunft": null,
     "zuletztAktiv": 1797500000000 | null, "geraet": "…" | null, "angemeldeteGeraete": 2,
     "fortschritt": { "geschafft": 6, "sterne": 17, "clanRuhm": 1272, "letzteMission": "m6_nebelfjord" | null },
     "standKB": 183,
@@ -75,6 +93,8 @@ Anmeldung mit Passwort **und** 6-stelligem Code aus Google Authenticator. Sitzun
 ```
 Gerätearten in `nutzung`: `iPhone`, `iPad`, `Android-Handy`, `Android-Tablet`, `Windows`, `Mac`, `Linux`, `Sonstiges` (Anzahl Spielsitzungen; eine neue Sitzung zählt, wenn das Spiel nach mehr als 30 min Pause wieder geöffnet wird).
 `fortschritt.missionen`: `{ "m1_ankunft": { "sterne": 3, "ruhm": 140 }, … }` (zusätzlich zu geschafft/sterne/clanRuhm).
+Alpha-Tester (Selbst-Registrierung, siehe A2): `alpha: true`, `registriert` (ISO), `email`, `neuigkeiten` (true = Einwilligung), `herkunft: "registrierung"`. Die Oberfläche zeigt ein Abzeichen „Alpha“ mit Datum, den Filter „Alpha-Tester“, im Spieler-Fenster E-Mail und Neuigkeiten-Wunsch.
+„Passwort vergessen“ gibt es vorerst nur über den Admin: `POST /admin/api/spieler/passwort` (funktioniert auch bei Namen mit Umlaut/Leerzeichen, E-Mail und Alpha bleiben erhalten).
 `abo` und `umsatz` bleiben `null`/`0`, bis ein Zahlungsanbieter angebunden ist.
 `POST /admin/api/spieler/anlegen` `{ "name", "passwort" }` → `200 { ok, name }`; Name schon vergeben → `409`.
 `POST /admin/api/spieler/passwort` `{ "name", "passwort" }` → neues Passwort, meldet alle Geräte ab → `200 { ok }`.
@@ -82,7 +102,7 @@ Gerätearten in `nutzung`: `iPhone`, `iPad`, `Android-Handy`, `Android-Tablet`, 
 `POST /admin/api/spieler/abmelden` `{ "name" }` → alle Geräte des Spielers abmelden → `200 { ok }`.
 `POST /admin/api/spieler/test` `{ "name", "test": true|false }` → als Testkonto markieren/aufheben → `200 { ok, test }`. Testkonten haben in `GET spieler` das Feld `"test": true`, zählen in `uebersicht` nicht mit (dort `testKonten`: Anzahl) und dürfen später Test-Werkzeuge im Spiel nutzen (`GET /api/ich` → `{ name, test }`).
 `POST /admin/api/spieler/schenken` `{ "name", "bis": "2027-03-31", "grund": "Tester" }` → Abo gratis bis einschließlich diesem Tag; `"bis": null` beendet das Geschenk → `200 { ok, geschenkt }`.
-Regeln: Name 2–32 Zeichen `a–z 0–9 _ . -`, Passwort mindestens 8 Zeichen.
+Regeln für vom Admin angelegte Konten: Name 2–32 Zeichen `a–z 0–9 _ . -`, Passwort mindestens 8 Zeichen (Selbst-Registrierung: siehe A2).
 
 ### Meldungen
 `GET /admin/api/meldungen` →

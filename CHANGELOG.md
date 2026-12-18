@@ -4,6 +4,38 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.122 — 18.12.2026
+Selbst-Registrierung als Alpha-Tester; auf skaldenfeld.com wird nur noch mit Konto gespielt.
+
+### Hinzugefügt
+- **„Alpha-Tester werden“** (Wunsch Sebastian: „Jetzt spielen“ → als Alpha-Tester anmelden):
+  - Ohne Konto zeigt die Spielseite zuerst ein Fenster mit den Reitern „Anmelden“ und „Alpha-Tester werden“.
+  - Abgefragt werden Spielername, E-Mail, Passwort, das Pflicht-Häkchen Datenschutz und ein freiwilliges Häkchen für Neuigkeiten.
+  - Danach ist man sofort angemeldet, es gibt keine Bestätigungs-Mail. Ein lokaler Spielstand wird ins Konto übernommen.
+  - „Passwort vergessen?“ verweist aufs Impressum; zurückgesetzt wird im Admin.
+- **Kontopflicht** auf skaldenfeld.com (`kontoPflicht`). Am Testserver darf man weiter ohne Konto spielen; mit `?konto=pflicht` lässt sich die Pflicht erzwingen. Zuschauen (`?zuschauen=`) bleibt ohne Konto.
+- **Server** `POST /api/registrieren`:
+  - Namen 3–20 Zeichen (auch Umlaute), eindeutig ohne Groß-/Kleinschreibung, reservierte Namen gesperrt. Passwort ≥ 8 Zeichen, E-Mail eindeutig.
+  - Honeypot. Höchstens 5 Registrierungen je IP und Stunde (danach 429), Körper ≤ 8 KB.
+  - Konto mit `alpha`, `registriert`, `email`, `neuigkeiten`, Zeitpunkt der Datenschutz-Zustimmung. `/api/ich` liefert `alpha`.
+- **Admin:** Abzeichen „Alpha · Datum“ und Filter „Alpha-Tester“. Im Spieler-Fenster stehen E-Mail und Neuigkeiten ja/nein. Das Dashboard zeigt „n Alpha-Tester · +m neu (7 Tage)“.
+- **Datenschutz:** Abschnitt „Konto und Alpha-Registrierung“ (rechtliche Prüfung steht noch aus).
+
+### Bugs
+- „Passwort zurücksetzen“ im Admin klappte nicht für Namen mit Umlaut oder Leerzeichen; das alte Namensmuster gilt jetzt nur für neue Konten über das Werkzeug.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Neu 17 Registrierungs-Tests: Erfolg + Cookie, doppelter Name/E-Mail, kurzes Passwort, Datenschutz fehlt, Honeypot, 429, gesperrtes Konto, Kontopflicht-Regel, Admin-Felder, Übernahme des lokalen Spielstands.
+  - Gegenproben: Datenschutz-Prüfung, Honeypot und Limit einzeln aus → jeweils rot.
+- Browser in einer Wegwerf-Instanz (eigener Datenordner) auf iPhone 13, iPhone SE, iPad und PC: 136 Prüfungen ohne Fehler.
+  - Fenster erscheint; Fehlermeldungen; Registrieren → Kampagnenkarte; Abmelden; Anmelden.
+  - `?mission=` ohne Konto zeigt das Fenster. Kein Überlauf, Knöpfe ≥ 44 px.
+- **Nicht geprüft:** echte Handy-Tastatur (nur nachgestellt); keine Konten auf dem Live-Server angelegt; der Datenschutz-Text ist nicht rechtlich geprüft.
+
+### Danke
+- Sebastian (Alpha-Tester-Anmeldung)
+
 ## 0.7.121 — 18.12.2026
 Jeder Bot-Lauf steht sofort im Admin unter „Testläufe“.
 

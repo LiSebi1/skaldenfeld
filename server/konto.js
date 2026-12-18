@@ -11,7 +11,8 @@
 // Hintergrund weiterlaufendes Spiel den Fortschritt vom anderen Gerät).
 //
 // Sicherheit (der Server ist über Tailscale Funnel öffentlich erreichbar):
-//   - Konten nur lokal anlegen (Skript server/konto-anlegen.js), keine Registrierung über das Netz
+//   - Konten anlegen: lokal per Skript (server/konto-anlegen.js) oder selbst als Alpha-Tester (POST /api/registrieren:
+//     Name, Passwort, E-Mail, Datenschutz-Häkchen; Honeypot, höchstens 5 je Adresse und Stunde, kleine Anfragen)
 //   - Sitzungs-Cookie httpOnly + SameSite=Strict; ändernde Anfragen brauchen den Kopf „X-Skaldenfeld: 1“
 //   - Fehlversuche begrenzt (je Adresse und insgesamt), Größenlimits für Anfragen und Spielstände
 
@@ -20,6 +21,13 @@ import { readFileSync, writeFileSync, mkdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 
 export const NAME_MUSTER = /^[a-z0-9][a-z0-9_.-]{1,31}$/;
+// Registrierung (Alpha-Tester): Spielername 3–20 Zeichen, Buchstaben (auch Umlaute), Ziffern, Leer-, Binde- und Unterstrich
+export const SPIELERNAME_MUSTER = /^[A-Za-z0-9\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF][A-Za-z0-9\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF _-]*$/;
+export const EMAIL_MUSTER = /^[^\s@,;<>()]+@[^\s@,;<>()]+\.[^\s@,;<>()]{2,}$/;
+const RESERVIERT = ["admin", "administrator", "skaldenfeld", "system", "support", "moderator", "mod", "gm", "root", "team", "hilfe", "help",
+  "linecker", "server", "bot", "null", "undefined", "constructor", "prototype", "tostring", "valueof", "hasownproperty",
+  "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9"];
+export const PASSWORT_MAX = 200;
 export const SCHLUESSEL_MUSTER = /^skaldenfeld-(kampagne|mission-[a-z0-9_]{1,40}|heerfahrt-[a-z0-9_]{1,40})$/;
 export const PASSWORT_MIN = 8;
 export const GERAET_MUSTER = /^[A-Za-z0-9_-]{8,64}$/;
@@ -30,7 +38,7 @@ const MAX_GESAMT = 40 * 1024 * 1024;       // alle Spielstände eines Kontos
 const SCRYPT = { N: 16384, r: 8, p: 1 };
 
 const sha256 = (s) => createHash("sha256").update(s).digest("hex");
-export const nameNormal = (n) => String(n || "").trim().toLowerCase();
+export const nameNormal = (n) => String(n || "").normalize("NFC").trim().toLowerCase();
 
 // ---------- Ablage ----------
 export function kontoAblage(verzeichnis) {
@@ -52,12 +60,13 @@ export function kontoAblage(verzeichnis) {
 // ---------- Konten ----------
 export function kontoAnlegen(ablage, name, passwort) {
   name = nameNormal(name);
-  if (!NAME_MUSTER.test(name)) return { ok: false, grund: "Name: 2–32 Zeichen, nur a–z, 0–9, _ . -" };
+  // Bestehende Konten (auch Alpha-Konten mit Umlauten/Leerzeichen im Namen): nur das Passwort ändern, Namensmuster nicht erneut prüfen
+  if (!Object.hasOwn(ablage.konten(), name) && !NAME_MUSTER.test(name)) return { ok: false, grund: "Name: 2–32 Zeichen, nur a–z, 0–9, _ . -" };
   if (String(passwort || "").length < PASSWORT_MIN) return { ok: false, grund: "Passwort: mindestens " + PASSWORT_MIN + " Zeichen" };
   const k = ablage.konten();
   const salz = randomBytes(16).toString("hex");
   const hash = scryptSync(String(passwort), salz, 64, SCRYPT).toString("hex");
-  const neu = !k[name];
+  const neu = !Object.hasOwn(k, name);
   k[name] = { ...k[name], salz, hash, erstellt: k[name]?.erstellt || new Date().toISOString() };
   ablage.kontenSchreiben(k);
   if (!neu) {   // Passwort geändert: alle angemeldeten Geräte abmelden
@@ -73,6 +82,46 @@ export function passwortPruefen(ablage, name, passwort) {
   const salz = k?.salz || "0".repeat(32), soll = Buffer.from(k?.hash || "0".repeat(128), "hex");
   const ist = scryptSync(String(passwort || ""), salz, 64, SCRYPT);
   return !!k && !k.gesperrt && soll.length === ist.length && timingSafeEqual(soll, ist);
+}
+
+// ---------- Selbst-Registrierung (Alpha-Tester) ----------
+// Prüft die Eingaben und legt das Konto an. Liefert { ok, name, anzeige } oder { ok: false, code, grund, feld }.
+// Fehlermeldungen sind für Spieler gedacht (freundlich, auf Deutsch). Angelegt wird erst, wenn alles stimmt.
+export function registrieren(ablage, eingabe, jetzt = Date.now()) {
+  const b = eingabe && typeof eingabe === "object" ? eingabe : {};
+  const fehler = (code, feld, grund) => ({ ok: false, code, feld, grund });
+  const anzeige = String(typeof b.name === "string" ? b.name : "").normalize("NFC").trim();
+  const passwort = typeof b.passwort === "string" ? b.passwort : "";
+  const email = String(typeof b.email === "string" ? b.email : "").trim().toLowerCase();
+  const laenge = [...anzeige].length;
+  if (laenge < 3 || laenge > 20) return fehler(400, "name", "Der Spielername braucht 3 bis 20 Zeichen.");
+  if (!SPIELERNAME_MUSTER.test(anzeige) || /[ _-]{2}/.test(anzeige) || /[ _-]$/.test(anzeige))
+    return fehler(400, "name", "Im Namen sind Buchstaben, Ziffern, Leerzeichen, Bindestrich und Unterstrich erlaubt (nicht am Anfang oder Ende, nicht doppelt).");
+  const name = nameNormal(anzeige);
+  if (RESERVIERT.includes(name.replace(/[ _-]/g, ""))) return fehler(400, "name", "Diesen Namen kannst du leider nicht nehmen.");
+  if (passwort.length < PASSWORT_MIN) return fehler(400, "passwort", "Das Passwort braucht mindestens " + PASSWORT_MIN + " Zeichen.");
+  if (passwort.length > PASSWORT_MAX) return fehler(400, "passwort", "Das Passwort ist zu lang (höchstens " + PASSWORT_MAX + " Zeichen).");
+  if (email.length > 254 || !EMAIL_MUSTER.test(email)) return fehler(400, "email", "Bitte gib eine gültige E-Mail-Adresse ein.");
+  if (b.datenschutz !== true) return fehler(400, "datenschutz", "Bitte bestätige, dass du die Datenschutzerklärung gelesen hast.");
+  const k = ablage.konten();
+  if (Object.hasOwn(k, name)) return fehler(409, "name", "Der Name ist schon vergeben.");
+  if (Object.values(k).some((x) => x && x.email === email)) return fehler(409, "email", "Mit dieser E-Mail gibt es schon ein Konto – melde dich an.");
+  const salz = randomBytes(16).toString("hex");
+  const hash = scryptSync(passwort, salz, 64, SCRYPT).toString("hex");
+  const iso = new Date(jetzt).toISOString();
+  k[name] = { salz, hash, erstellt: iso, anzeige, email, neuigkeiten: b.neuigkeiten === true, alpha: true, registriert: iso, datenschutz: iso, herkunft: "registrierung" };
+  ablage.kontenSchreiben(k);
+  return { ok: true, name, anzeige };
+}
+// Missbrauchsschutz: höchstens 5 Registrierungen je Adresse und Stunde, 100 insgesamt; Fehleingaben je Adresse 40 je Stunde
+export function registrierBremse(jetzt = () => Date.now()) {
+  const stunde = 3600e3, je = new Map(), fehl = new Map(); let alle = [];
+  const frisch = (l) => (l || []).filter((t) => jetzt() - t < stunde);
+  return {
+    gesperrt(ip) { alle = frisch(alle); const l = frisch(je.get(ip)), f = frisch(fehl.get(ip)); je.set(ip, l); fehl.set(ip, f); return l.length >= 5 || f.length >= 40 || alle.length >= 100; },
+    erfolg(ip) { const l = frisch(je.get(ip)); l.push(jetzt()); je.set(ip, l); alle.push(jetzt()); },
+    fehler(ip) { const f = frisch(fehl.get(ip)); f.push(jetzt()); fehl.set(ip, f); },
+  };
 }
 
 // ---------- Sitzungen ----------
@@ -212,6 +261,7 @@ export function bremse(jetzt = () => Date.now()) {
 // Bearbeitet /api/…; liefert false, wenn die Anfrage keine API-Anfrage ist
 export function apiHandler(ablage, opts = {}) {
   const br = opts.bremse || bremse();
+  const rb = opts.registrierBremse || registrierBremse();
   return async function api(req, res) {
     const url = req.url.split("?")[0];
     if (!url.startsWith("/api/")) return false;
@@ -226,14 +276,29 @@ export function apiHandler(ablage, opts = {}) {
         if (!passwortPruefen(ablage, b.name, b.passwort)) { br.fehlversuch(ip); return sende(res, 401, { fehler: "Name oder Passwort falsch." }), true; }
         br.erfolg(ip);
         const name = nameNormal(b.name);
-        return sende(res, 200, { name }, { "Set-Cookie": sitzungsCookie(sitzungStarten(ablage, name), { sicher: opts.sicher }) }), true;
+        return sende(res, 200, { name, anzeige: ablage.konten()[name]?.anzeige || name }, { "Set-Cookie": sitzungsCookie(sitzungStarten(ablage, name), { sicher: opts.sicher }) }), true;
+      }
+      if (url === "/api/registrieren" && req.method === "POST") {
+        if (rb.gesperrt(ip)) return sende(res, 429, { fehler: "Von hier wurden gerade sehr viele Konten angelegt – bitte versuch es in einer Stunde noch einmal." }), true;
+        const b = await koerper(req, 8 * 1024);
+        if (typeof b.website === "string" && b.website !== "" || (b.website != null && typeof b.website !== "string")) {   // Honeypot: Bots füllen das versteckte Feld
+          rb.erfolg(ip);
+          return sende(res, 200, { name: nameNormal(b.name), alpha: true }), true;   // sieht erfolgreich aus, legt aber nichts an
+        }
+        const r = registrieren(ablage, b);
+        if (!r.ok) { rb.fehler(ip); return sende(res, r.code, { fehler: r.grund, feld: r.feld }), true; }
+        rb.erfolg(ip);
+        return sende(res, 200, { name: r.name, anzeige: r.anzeige, alpha: true }, { "Set-Cookie": sitzungsCookie(sitzungStarten(ablage, r.name), { sicher: opts.sicher }) }), true;
       }
       if (url === "/api/abmelden" && req.method === "POST") {
         sitzungBeenden(ablage, token);
         return sende(res, 200, { ok: true }, { "Set-Cookie": sitzungsCookie("", { sicher: opts.sicher, loeschen: true }) }), true;
       }
       const name = sitzungPruefen(ablage, token);
-      if (url === "/api/ich" && req.method === "GET") return sende(res, name ? 200 : 401, name ? { name, test: !!ablage.konten()[name]?.test } : { fehler: "Nicht angemeldet" }), true;
+      if (url === "/api/ich" && req.method === "GET") {
+        const ko = name ? ablage.konten()[name] : null;
+        return sende(res, name ? 200 : 401, name ? { name, anzeige: ko?.anzeige || name, test: !!ko?.test, alpha: !!ko?.alpha } : { fehler: "Nicht angemeldet" }), true;
+      }
       if (!name) return sende(res, 401, { fehler: "Nicht angemeldet" }), true;
       if (url === "/api/stand" && req.method === "GET") return sende(res, 200, ablage.stand(name)), true;
       if (url === "/api/aktiv" && req.method === "POST") {

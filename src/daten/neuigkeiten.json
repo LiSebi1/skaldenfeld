@@ -2,6 +2,16 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen.",
   "versionen": [
     {
+      "version": "0.7.122",
+      "datum": "2026-12-18",
+      "uhrzeit": "20:18",
+      "titel": "Werde Alpha-Tester",
+      "neu": [
+        "Neue Spieler registrieren sich direkt im Spiel als Alpha-Tester – mit Spielername, E-Mail und Passwort – und spielen sofort los.",
+        "Mit deinem Konto spielst du auf jedem Gerät dort weiter, wo du aufgehört hast. Ein Spielstand, den du schon ohne Konto hattest, wird beim Registrieren übernommen."
+      ]
+    },
+    {
       "version": "0.7.120",
       "datum": "2026-12-18",
       "uhrzeit": "20:03",

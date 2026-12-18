@@ -23,6 +23,7 @@ const GERAET = "skaldenfeld-geraet";
 const KOPF = { "Content-Type": "application/json", "X-Skaldenfeld": "1" };
 
 let name = null;                 // angemeldeter Kontoname (null = nur dieses Gerät)
+let anzeigeName = null;          // Name mit Groß-/Kleinschreibung, wie er angezeigt wird
 let passiv = false;              // ein anderes Gerät ist gerade aktiv → hier nichts hochladen
 const ueberholt = [];            // Rückrufe, wenn ein anderes Gerät übernommen hat
 let zuschauer = false;           // Zuschauer-Modus (?zuschauen=CODE): nichts speichern, nichts hochladen, kein „aktives Gerät“ (kein 409 für das spielende Gerät)
@@ -35,6 +36,7 @@ function meta() { try { return JSON.parse(lsLies(META) || "{}") || {}; } catch (
 function metaSetze(k, zeit) { const m = meta(); m[k] = zeit; lsSetze(META, JSON.stringify(m)); }
 
 export const angemeldet = () => name;
+export const angemeldetAnzeige = () => (name ? anzeigeName || name : null);
 // Zuschauer-Modus: ab jetzt schreibt dieses Gerät keinen Spielstand (weder lokal noch zum Server) und meldet sich nie als aktives Gerät
 export function zuschauerAn() { zuschauer = true; name = null; for (const [k, t] of offen) { clearTimeout(t); offen.delete(k); } }
 export const istZuschauer = () => zuschauer;
@@ -132,7 +134,8 @@ export async function kontoStart() {
   if (zuschauer) return null;   // Zuschauer brauchen kein Konto und holen/ändern nichts
   try {
     const r = await fetch("/api/ich", { credentials: "same-origin" });
-    name = r.ok ? (await r.json()).name : null;
+    const j = r.ok ? await r.json() : null;
+    name = j ? j.name : null; anzeigeName = j ? j.anzeige || j.name : null;
   } catch (_) { name = null; }
   if (name) { await beanspruchen(); await abgleich(); }
   return name;
@@ -143,7 +146,7 @@ export async function anmelden(n, passwort) {
     const r = await fetch("/api/anmelden", { method: "POST", headers: KOPF, credentials: "same-origin", body: JSON.stringify({ name: n, passwort }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) return { ok: false, grund: j.fehler || "Anmeldung fehlgeschlagen" };
-    name = j.name;
+    name = j.name; anzeigeName = j.anzeige || j.name;
     await beanspruchen();
     await abgleich();
     return { ok: true, name };
@@ -152,7 +155,7 @@ export async function anmelden(n, passwort) {
 export async function abmelden() {
   allesHochladen();
   try { await fetch("/api/abmelden", { method: "POST", headers: KOPF, credentials: "same-origin" }); } catch (_) { /* egal */ }
-  name = null;
+  name = null; anzeigeName = null;
 }
 
 // ---------- Hinweis: anderes Gerät aktiv ----------
@@ -167,30 +170,109 @@ export function zeigeUeberholt({ onWeiter } = {}) {
   document.body.appendChild(box);
 }
 
-// ---------- Anmeldefenster ----------
-export function zeigeAnmeldung({ onFertig } = {}) {
+// ---------- Anmelden / Alpha-Tester werden ----------
+// Muss zu server/konto.js passen (dort wird alles noch einmal geprüft)
+export const PW_MIN = 8;
+const NAME_OK = /^[A-Za-z0-9\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF][A-Za-z0-9\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF _-]*$/;
+const MAIL_OK = /^[^\s@,;<>()]+@[^\s@,;<>()]+\.[^\s@,;<>()]{2,}$/;
+// Prüft die Eingaben der Registrierung; liefert null (alles gut) oder { feld, text }
+export function registrierungPruefen(d) {
+  const n = String(d.name || "").normalize("NFC").trim(), len = [...n].length;
+  if (len < 3 || len > 20) return { feld: "name", text: "Der Spielername braucht 3 bis 20 Zeichen." };
+  if (!NAME_OK.test(n) || /[ _-]{2}/.test(n) || /[ _-]$/.test(n)) return { feld: "name", text: "Im Namen sind Buchstaben, Ziffern, Leerzeichen, Bindestrich und Unterstrich erlaubt." };
+  const m = String(d.email || "").trim();
+  if (m.length > 254 || !MAIL_OK.test(m)) return { feld: "email", text: "Bitte gib eine gültige E-Mail-Adresse ein." };
+  if (String(d.passwort || "").length < PW_MIN) return { feld: "passwort", text: "Das Passwort braucht mindestens " + PW_MIN + " Zeichen." };
+  if (d.datenschutz !== true) return { feld: "datenschutz", text: "Bitte bestätige, dass du die Datenschutzerklärung gelesen hast." };
+  return null;
+}
+// Muss man ein Konto haben? Auf der echten Spielseite (skaldenfeld.com und Unteradressen) immer; am Testserver (localhost,
+// Tailscale …) nur mit ?konto=pflicht – damit die Browser-Prüfungen und Werkzeuge dort ohne Konto weiterlaufen.
+export function kontoPflicht(host, search) {
+  const h = String(host || "").toLowerCase().replace(/\.$/, "");
+  if (/(^|\.)skaldenfeld\.com$/.test(h)) return true;
+  try { return new URLSearchParams(String(search || "")).get("konto") === "pflicht"; } catch (_) { return false; }
+}
+const HAT_KONTO = "skaldenfeld-hat-konto";   // dieses Gerät hatte schon einmal ein Konto → Reiter „Anmelden“ zuerst
+
+export async function registrieren(d) {
+  const p = registrierungPruefen(d);
+  if (p) return { ok: false, grund: p.text, feld: p.feld };
+  try {
+    const r = await fetch("/api/registrieren", { method: "POST", headers: KOPF, credentials: "same-origin",
+      body: JSON.stringify({ name: d.name, passwort: d.passwort, email: d.email, datenschutz: true, neuigkeiten: d.neuigkeiten === true, website: d.website || "" }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, grund: j.fehler || "Die Registrierung hat nicht geklappt.", feld: j.feld || null };
+    // Ein Spiel ohne Konto (localStorage) wandert hier ins neue Konto: der Abgleich lädt Lokales hoch, das der Server noch nicht hat
+    name = j.name; anzeigeName = j.anzeige || j.name;
+    lsSetze(HAT_KONTO, "1");
+    await beanspruchen();
+    await abgleich();
+    return { ok: true, name };
+  } catch (_) { return { ok: false, grund: "Server nicht erreichbar – bitte versuch es gleich noch einmal." }; }
+}
+
+// pflicht: kein „Abbrechen“, undurchsichtiger Hintergrund (das Spiel dahinter bleibt verdeckt)
+export function zeigeAnmeldung({ onFertig, pflicht = false, start } = {}) {
   document.getElementById("anmeldung")?.remove();
   const box = document.createElement("div");
-  box.id = "anmeldung"; box.className = "k-overlay";
-  box.innerHTML = `<form class="k-fenster k-anmeldung" autocomplete="on">
-      <h2>👤 Anmelden</h2>
-      <p class="k-unter">Mit deinem Konto spielst du auf jedem Gerät – Handy, Tablet, PC – genau dort weiter, wo du aufgehört hast.</p>
-      <label>Name<input name="name" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
-      <label>Passwort<input name="passwort" type="password" autocomplete="current-password" required></label>
-      <div class="k-fehler" hidden></div>
-      <div class="k-knoepfe"><button class="k-knopf" type="submit">Anmelden</button><button class="k-knopf sek" type="button" data-zu>Abbrechen</button></div>
-    </form>`;
-  const form = box.querySelector("form"), fehler = box.querySelector(".k-fehler");
-  box.querySelector("[data-zu]").onclick = () => box.remove();
-  form.onsubmit = async (e) => {
+  box.id = "anmeldung"; box.className = "k-overlay" + (pflicht ? " k-pflicht" : "");
+  const erst = start || (lsLies(HAT_KONTO) ? "anmelden" : "alpha");
+  box.innerHTML = `<div class="k-fenster k-anmeldung" role="dialog" aria-modal="true" aria-labelledby="k-a-titel">
+      <h2 id="k-a-titel">${pflicht ? "⚔ Willkommen bei Skaldenfeld" : "👤 Konto"}</h2>
+      <p class="k-unter">${pflicht ? "Zum Spielen brauchst du ein kostenloses Konto. " : ""}Mit deinem Konto spielst du auf jedem Gerät – Handy, Tablet, PC – genau dort weiter, wo du aufgehört hast.</p>
+      <div class="k-reiter" role="tablist">
+        <button type="button" role="tab" data-r="anmelden">Anmelden</button>
+        <button type="button" role="tab" data-r="alpha">Alpha-Tester werden</button>
+      </div>
+      <form class="k-form" data-f="anmelden" autocomplete="on" novalidate>
+        <label>Spielername<input name="name" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+        <label>Passwort<input name="passwort" type="password" autocomplete="current-password" required></label>
+        <div class="k-fehler" role="alert" hidden></div>
+        <div class="k-knoepfe"><button class="k-knopf" type="submit">Anmelden</button>${pflicht ? "" : '<button class="k-knopf sek" type="button" data-zu>Abbrechen</button>'}</div>
+        <p class="k-klein">Passwort vergessen? Schreib uns an die E-Mail-Adresse im <a href="/web/impressum.html" target="_blank" rel="noopener">Impressum</a> – wir setzen es zurück.</p>
+      </form>
+      <form class="k-form" data-f="alpha" autocomplete="on" novalidate hidden>
+        <p class="k-klein">Kostenlos als Alpha-Tester registrieren – danach kannst du sofort losspielen. Keine Bestätigungs-Mail nötig.</p>
+        <label>Spielername<input name="name" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required><span class="k-hilfe">3–20 Zeichen, Umlaute erlaubt</span></label>
+        <label>E-Mail<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required><span class="k-hilfe">nur für „Passwort vergessen“ – wir zeigen sie niemandem</span></label>
+        <label>Passwort<input name="passwort" type="password" autocomplete="new-password" minlength="${PW_MIN}" required><span class="k-hilfe">mindestens ${PW_MIN} Zeichen</span></label>
+        <div class="k-falle" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+        <label class="k-haken"><input type="checkbox" name="datenschutz" required><span>Ich habe die <a href="/web/datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen.</span></label>
+        <label class="k-haken"><input type="checkbox" name="neuigkeiten"><span>Ich möchte Neuigkeiten zur Alpha per E-Mail bekommen (freiwillig, jederzeit widerrufbar).</span></label>
+        <div class="k-fehler" role="alert" hidden></div>
+        <div class="k-knoepfe"><button class="k-knopf" type="submit">Alpha-Tester werden</button>${pflicht ? "" : '<button class="k-knopf sek" type="button" data-zu>Abbrechen</button>'}</div>
+      </form>
+    </div>`;
+  const reiter = [...box.querySelectorAll("[data-r]")], formen = [...box.querySelectorAll("form")];
+  const zeige = (w) => {
+    for (const r of reiter) { const an = r.dataset.r === w; r.classList.toggle("an", an); r.setAttribute("aria-selected", an ? "true" : "false"); }
+    for (const f of formen) f.hidden = f.dataset.f !== w;
+    box.dataset.reiter = w;
+  };
+  for (const r of reiter) r.onclick = () => { zeige(r.dataset.r); if (!matchMedia("(pointer:coarse)").matches) formen.find((f) => !f.hidden).name.focus(); };
+  box.querySelectorAll("[data-zu]").forEach((b) => { b.onclick = () => box.remove(); });
+  const meldeFehler = (form, text, feld) => {
+    const fe = form.querySelector(".k-fehler"); fe.textContent = text; fe.hidden = false;
+    for (const i of form.querySelectorAll("input")) i.removeAttribute("aria-invalid");
+    const f = feld && form.elements[feld]; if (f) { f.setAttribute("aria-invalid", "true"); f.focus(); }
+    fe.scrollIntoView?.({ block: "nearest" });
+  };
+  const absenden = (form, aufruf) => async (e) => {
     e.preventDefault();
-    const knopf = form.querySelector("[type=submit]"); knopf.disabled = true; fehler.hidden = true;
-    const r = await anmelden(form.name.value, form.passwort.value);
+    const knopf = form.querySelector("[type=submit]"); knopf.disabled = true; form.querySelector(".k-fehler").hidden = true;
+    const r = await aufruf();
     knopf.disabled = false;
-    if (!r.ok) { fehler.textContent = r.grund; fehler.hidden = false; return; }
+    if (!r.ok) return meldeFehler(form, r.grund, r.feld);
+    lsSetze(HAT_KONTO, "1");
     box.remove(); onFertig?.(r.name);
   };
+  const [fa, fr] = [formen.find((f) => f.dataset.f === "anmelden"), formen.find((f) => f.dataset.f === "alpha")];
+  fa.onsubmit = absenden(fa, () => anmelden(fa.name.value, fa.passwort.value));
+  fr.onsubmit = absenden(fr, () => registrieren({ name: fr.name.value, email: fr.email.value, passwort: fr.passwort.value, website: fr.website.value,
+    datenschutz: fr.datenschutz.checked, neuigkeiten: fr.neuigkeiten.checked }));
+  zeige(erst);
   document.body.appendChild(box);
-  setTimeout(() => form.name.focus(), 50);
+  if (!matchMedia("(pointer:coarse)").matches) setTimeout(() => formen.find((f) => !f.hidden).name.focus(), 50);   // am Handy nicht: die Tastatur würde sofort das Fenster verdecken
   return box;
 }

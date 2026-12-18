@@ -249,6 +249,7 @@ export function spielerListe(K, A, wurzel, jetzt = Date.now()) {
     const zuletzt = Math.max(n.zuletzt || 0, st.aktiv?.seit || 0) || null;
     return {
       name, erstellt: k.erstellt || null, gesperrt: !!k.gesperrt, test: !!k.test,
+      anzeige: k.anzeige || name, alpha: !!k.alpha, registriert: k.registriert || null, email: k.email || null, neuigkeiten: !!k.neuigkeiten, herkunft: k.herkunft || null,
       zuletztAktiv: zuletzt, geraet: n.letzteArt || null, angemeldeteGeraete: geraeteJe[name] || 0,
       fortschritt: { geschafft, sterne: Object.values(ms).reduce((a, e) => a + e.sterne, 0), clanRuhm: Math.round(kamp?.clanRuhm || 0),
         letzteMission: [...ids].reverse().find((id) => ms[id]) || null, missionen: ms },
@@ -293,6 +294,8 @@ export function uebersicht(K, A, wurzel, opts = {}, jetzt = Date.now()) {
   return {
     spieler: spieler.length, testKonten: test.size,
     neuDieseWoche: spieler.filter((s) => s.erstellt && jetzt - Date.parse(s.erstellt) < 7 * 864e5).length,
+    alphaGesamt: spieler.filter((s) => s.alpha).length,
+    neueAlpha7Tage: spieler.filter((s) => s.alpha && s.registriert && jetzt - Date.parse(s.registriert) < 7 * 864e5).length,
     heuteAktiv: Object.values(nutz).filter((n) => n.tage?.[heute]).length,
     aktiv7Tage: Object.values(nutz).filter((n) => Object.keys(n.tage || {}).some((t) => t >= vor7)).length,
     offen: { fehler: offen.filter((m) => m.art === "fehler").length, idee: offen.filter((m) => m.art === "idee").length },

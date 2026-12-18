@@ -273,6 +273,22 @@
   .k-anmeldung input:focus{outline:2px solid var(--gold);outline-offset:1px}
   .k-fehler{padding:8px 10px;border-radius:9px;font-size:13px;font-weight:800;color:#ffb4a4;background:rgba(200,80,60,.18);border:1px solid rgba(200,80,60,.5)}
   .k-fehler[hidden]{display:none}
+  .k-overlay.k-pflicht{overflow:auto;align-items:flex-start;background:radial-gradient(ellipse at 50% 0%,#25425a,#0b131b 70%);padding:calc(16px + var(--sat)) calc(16px + var(--sar)) calc(16px + var(--sab)) calc(16px + var(--sal))}
+  .k-pflicht .k-fenster{margin:auto;max-height:none;overflow:visible}
+  .k-anmeldung[role=dialog]{max-width:420px}
+  .k-anmeldung .k-knoepfe{position:static;margin:14px 0 0;padding:0;background:none}
+  .k-anmeldung .k-unter{margin:0}
+  .k-reiter{display:flex;gap:6px;padding:4px;border-radius:12px;background:rgba(0,0,0,.28)}
+  .k-reiter button{flex:1;min-height:44px;padding:0 8px;font:800 14px 'Nunito',sans-serif;color:var(--text-dim);cursor:pointer;background:transparent;border:2px solid transparent;border-radius:9px}
+  .k-reiter button.an{color:var(--gold);background:rgba(20,15,11,.8);border-color:var(--panel-edge)}
+  .k-form{display:flex;flex-direction:column;gap:10px} .k-form[hidden]{display:none}
+  .k-klein{margin:0;font-size:12.5px;font-weight:700;color:var(--text-dim)} .k-klein a,.k-haken a{color:var(--gold)}
+  .k-hilfe{font-size:11.5px;font-weight:700;color:var(--text-dim);opacity:.85}
+  .k-anmeldung input[aria-invalid=true]{border-color:#e0866e}
+  .k-falle{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}
+  .k-form label.k-haken{flex-direction:row;align-items:flex-start;gap:10px;min-height:44px;font-size:13px;font-weight:700;color:var(--text);cursor:pointer}
+  .k-haken input[type=checkbox]{flex:none;width:24px;height:24px;min-height:0;margin:0;padding:0;accent-color:var(--gold)}
+  .k-haken span{padding-top:2px}
   .k-kopf h1{margin:0;font:700 40px/1 'Grenze Gotisch',serif;color:var(--gold);text-shadow:0 3px 0 #12100b}
   .k-unter{color:var(--text-dim);font-size:13px;font-weight:700}
   .k-clan{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}

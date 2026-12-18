@@ -21,7 +21,7 @@ import { vollbildKnopf } from "./vollbild.js";
 import { melderKnopfAn, fehlerMelderAn, melderKontext, versionsHinweisAn } from "./melder.js";
 import { spurEintrag, knopfText } from "./spur.js";
 import { zuschauBotAn } from "./zuschaubot.js";
-import { zuschauerAn } from "./konto.js";
+import { zuschauerAn, kontoPflicht, angemeldetAnzeige } from "./konto.js";
 import { zuschauParam, zuschauerLaden, zuschauerStart } from "./zuschauer.js";
 import { tonEinrichten, tonKnopf, spiele, ui, meldungsTon, ereignisTon, karteHoeren, tonStatistik, erzaehlerKatalog, erzaehlerNachher } from "./ton.js";
 
@@ -141,6 +141,13 @@ async function start() {
     lade("src/daten/einheiten.json"),
     lade("src/daten/kampagne.json"),
   ]);
+  // Nur mit Konto spielen (Alpha): ohne Anmeldung zuerst Anmelden / „Alpha-Tester werden“ – weder Kampagnenkarte noch Mission.
+  // Ausnahmen: Zuschauen (?zuschauen=CODE) und der Testserver ohne ?konto=pflicht (Browser-Prüfungen, Bot) – siehe kontoPflicht()
+  if (!zuschauLauf && !angemeldet() && kontoPflicht(location.hostname, location.search)) {
+    document.body.dataset.status = "anmeldung";
+    zeigeAnmeldung({ pflicht: true, onFertig: () => location.reload() });
+    return;   // nach dem Anmelden lädt die Seite neu und startet normal
+  }
   const kamp = ladeKampagne();
   // Direkt geöffnet (Neuladen, App wieder geöffnet, nach dem Abgleich): zuletzt wurde woanders etwas anderes gespielt → dorthin
   // – aber nur, wenn dieser Tab die Adresse schon selbst geöffnet hatte; ein angeklickter Link gilt so, wie er ist
@@ -166,7 +173,7 @@ async function start() {
         gespeichert: (id) => !!speicher.lies(missionSpeicher(id)),
         onStart: (id, neu) => { if (neu) speicher.loesche(missionSpeicher(id)); allesHochladen(); weiter({ mission: id }); },
         onFrei: () => { allesHochladen(); weiter({ karte: "espenhain_tal" }); },
-        konto: { name: angemeldet(), anmelden: () => zeigeAnmeldung({ onFertig: () => location.reload() }), abmelden: async () => { await abmelden(); location.reload(); } } });
+        konto: { name: angemeldetAnzeige(), anmelden: () => zeigeAnmeldung({ onFertig: () => location.reload() }), abmelden: async () => { await abmelden(); location.reload(); } } });
       abgleichBeiRueckkehr([KAMPAGNE_SPEICHER, ...MI.alleMissionen(K).map((m) => missionSpeicher(m.id))]);
       const vEl = document.getElementById("version"); if (vEl) vEl.textContent = "v" + VERSION;
       document.body.dataset.version = VERSION;

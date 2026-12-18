@@ -29,7 +29,7 @@ test("Neuigkeiten-Datei: gültig, neueste zuerst, nicht neuer als das Spiel, nur
     wahr(v.uhrzeit === undefined || /^([01]\d|2[0-3]):[0-5]\d$/.test(v.uhrzeit), "Uhrzeit " + v.version);
     wahr(["neu", "verbessert", "behoben"].some((k) => Array.isArray(v[k]) && v[k].length), "Inhalt " + v.version);
     const text = JSON.stringify(v);
-    wahr(!/\b(server\/|admin|Test|\.js\b|API|Commit)/.test(text), "nichts Technisches in " + v.version);
+    wahr(!/\b(server\/|admin|Test\b|Testserver|\.js\b|API|Commit)/.test(text), "nichts Technisches in " + v.version);   // „Alpha-Tester“ ist Spielersprache
   }
   for (let i = 1; i < l.length; i++) wahr(neuer(l[i - 1].version, l[i].version), "absteigend bei " + l[i].version);
   wahr(!neuer(l[0].version, VERSION), "neueste Neuigkeit nicht neuer als das Spiel");

@@ -261,7 +261,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     var offen = u.offen || {}, nOffen = num(offen.fehler) + num(offen.idee);
     var abosB = num(u.abosBezahlt), abosG = num(u.abosGeschenkt);
     $("d-kacheln").innerHTML =
-      '<div class="kachel"><div class="was">Spieler</div><div class="wert">' + num(u.spieler) + '</div><div class="neben"><b>+' + num(u.neuDieseWoche) + '</b> diese Woche' + (num(u.testKonten) ? ' · ohne <b>' + num(u.testKonten) + '</b> Test' : "") + '</div></div>' +
+      '<div class="kachel"><div class="was">Spieler</div><div class="wert">' + num(u.spieler) + '</div><div class="neben"><b>+' + num(u.neuDieseWoche) + '</b> diese Woche' + (num(u.testKonten) ? ' · ohne <b>' + num(u.testKonten) + '</b> Test' : "") + '<br><b>' + num(u.alphaGesamt) + '</b> Alpha-Tester · <b>+' + num(u.neueAlpha7Tage) + '</b> neu (7 Tage)</div></div>' +
       '<div class="kachel"><div class="was">Heute aktiv</div><div class="wert">' + num(u.heuteAktiv) + '</div><div class="neben"><b>' + num(u.aktiv7Tage) + '</b> in den letzten 7 Tagen</div></div>' +
       '<div class="kachel"><div class="was">Offene Meldungen</div><div class="wert">' + nOffen + '</div><div class="neben"><b>' + num(offen.fehler) + '</b> Fehler · <b>' + num(offen.idee) + '</b> Ideen</div></div>' +
       '<div class="kachel"><div class="was">Einnahmen ' + esc(MONATE[heute.getMonth()]) + '</div><div class="wert">' + esc(euro(u.einnahmenMonat)) + '</div><div class="neben"><b>' + (abosB + abosG) + '</b> ' + ((abosB + abosG) === 1 ? 'Abo' : 'Abos') + ' aktiv' + (abosG ? ' (<b>' + abosG + '</b> geschenkt)' : "") + '</div></div>';
@@ -307,13 +307,14 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       if (spielerFilter === "abo") return !!s.abo || geschenkAktiv(s);
       if (spielerFilter === "gesperrt") return !!s.gesperrt;
       if (spielerFilter === "test") return !!s.test;
+      if (spielerFilter === "alpha") return !!s.alpha;
       return true;
     }).sort(function (a, b) { return (zeitMs(b.zuletztAktiv) || 0) - (zeitMs(a.zuletztAktiv) || 0); });
     $("spieler-zahl").textContent = D.spieler.length + " Konten";
     $("spieler-liste").innerHTML = liste.length ? liste.map(function (s) {
       var f = fort(s), a = zeitMs(s.zuletztAktiv), online = a != null && jetzt() - a < 10 * MIN, u = num(s.umsatz);
       return '<tr data-a="spieler-detail" data-name="' + esc(s.name) + '"><td class="t-name"><span class="name">' + esc(s.name) + "</span>" +
-        (s.gesperrt ? ' <span class="marke-s gesperrt">gesperrt</span>' : "") + (s.test ? ' <span class="marke-s test">🧪 Test</span>' : "") + (online ? ' <span class="marke-s online">online</span>' : "") + "</td>" +
+        (s.gesperrt ? ' <span class="marke-s gesperrt">gesperrt</span>' : "") + (s.test ? ' <span class="marke-s test">🧪 Test</span>' : "") + (s.alpha ? ' <span class="marke-s alpha" title="Registriert am ' + esc(datumKurz(zeitMs(s.registriert))) + '">Alpha · ' + esc(datumKurz(zeitMs(s.registriert))) + "</span>" : "") + (online ? ' <span class="marke-s online">online</span>' : "") + "</td>" +
         '<td class="t-fort"><div class="fort"><div class="leiste-m"><i style="width:' + (MI ? Math.min(100, f.g / MI * 100) : 0) + '%"></i></div><span>' + f.g + (MI ? "/" + MI : "") + " · " + f.st + " ★</span></div></td>" +
         '<td class="t-zeit">' + esc(wann(a)) + '</td><td class="t-geraet">' + esc(s.geraet || "–") + '</td><td class="t-mobil">' + esc(wann(a)) + " · " + esc(s.geraet || "–") + (u ? " · " + esc(euro(u)) : "") + "</td>" +
         '<td class="t-abo">' + aboMarke(s) + '</td><td class="t-weg zahl-r">' + (u ? esc(euro(u)) : '<span class="klein">–</span>') + '</td><td class="pfeil">›</td></tr>';
@@ -371,7 +372,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     }
     var kopfZeile = f.g + (MI ? "/" + MI : "") + " Missionen · " + f.st + " ★ · Clan-Ruhm " + f.ruhm;
     var html = "<h2>" + n + "</h2>" +
-      "<div>" + (s.gesperrt ? '<span class="marke-s gesperrt">gesperrt</span> ' : "") + (s.test ? '<span class="marke-s test">🧪 Testkonto</span> ' : "") + aboMarke(s) + "</div>" +
+      "<div>" + (s.gesperrt ? '<span class="marke-s gesperrt">gesperrt</span> ' : "") + (s.test ? '<span class="marke-s test">🧪 Testkonto</span> ' : "") + (s.alpha ? '<span class="marke-s alpha">Alpha-Tester</span> ' : "") + aboMarke(s) + "</div>" +
       '<h3>Umsatz</h3><div class="mini"><div><span>Gesamt</span><b>' + esc(euro(u)) + "</b></div><div><span>Zahlungen</span><b>" + zahl + "</b></div><div><span>Ø pro Monat</span><b>" + esc(euro(u / monate)) + "</b></div></div>" +
       (u ? monatsBalken(eigene, 70) : '<p class="hinweis-klein">noch kein Zahlungsanbieter</p>') +
       "<h3>Abo</h3>" + abo +
@@ -382,7 +383,8 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       "<h3>Gespielt auf</h3>" + geraeteHtml(s) +
       '<h3>Konto</h3><dl class="werte"><dt>Angelegt</dt><dd>' + esc(datum(erst)) + "</dd><dt>Zuletzt aktiv</dt><dd>" + (zeitMs(s.zuletztAktiv) ? esc(datum(zeitMs(s.zuletztAktiv))) : "nie") + "</dd>" +
       "<dt>Gerät</dt><dd>" + esc(s.geraet || "–") + "</dd><dt>Angemeldet</dt><dd>auf " + num(s.angemeldeteGeraete) + " Gerät" + (num(s.angemeldeteGeraete) === 1 ? "" : "en") + "</dd>" +
-      (s.standKB != null ? "<dt>Spielstand</dt><dd>" + num(s.standKB) + " KB</dd>" : "") + "</dl>" +
+      (s.standKB != null ? "<dt>Spielstand</dt><dd>" + num(s.standKB) + " KB</dd>" : "") +
+      (s.alpha ? "<dt>Registriert</dt><dd>" + esc(datum(zeitMs(s.registriert))) + "</dd><dt>E-Mail</dt><dd>" + (s.email ? esc(s.email) : "–") + "</dd><dt>Neuigkeiten</dt><dd>" + (s.neuigkeiten ? "ja (Einwilligung gegeben)" : "nein") + "</dd>" : "") + "</dl>" +
       "<h3>Fortschritt · " + esc(kopfZeile) + "</h3>" + missionenHtml(f) +
       '<h3>Aktionen</h3><div class="knoepfe">' +
       '<button class="knopf" data-a="pw-auf" data-name="' + n + '">🔑 Passwort zurücksetzen</button>' +
