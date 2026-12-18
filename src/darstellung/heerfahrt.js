@@ -20,6 +20,7 @@ import { spieleFilm } from "./film.js";
 import { vollbildKnopf } from "./vollbild.js";
 import { melderKnopfAn, fehlerMelderAn, melderKontext, versionsHinweisAn } from "./melder.js";
 import { spurEintrag, knopfText } from "./spur.js";
+import { zuschauBotAn } from "./zuschaubot.js";
 import { tonEinrichten, tonKnopf, spiele, ui, meldungsTon, ereignisTon, karteHoeren, tonStatistik, erzaehlerKatalog, erzaehlerNachher } from "./ton.js";
 
 function fehler(text) {
@@ -485,7 +486,7 @@ async function start() {
       if (e.art === "besetzen") {
         const p = W.kannBesetzen(karte, zustand, g.id, themen);
         teile.push(abschnitt("Besetzen", chipsVon(e.kosten, p.fehlt),
-          el("button", { class: "knopf", type: "button", disabled: !p.ok, onclick: () => besetze(g) }, "Besetzen"),
+          el("button", { class: "knopf", type: "button", "data-bot": "besetzen", disabled: !p.ok, onclick: () => besetze(g) }, "Besetzen"),
           p.ok ? null : dyn("div", { class: "warn kl" }, p.grund)));
       } else if (e.art === "waechter" || e.art === "angriff") {
         const vt = A.verteidiger(zustand, g.id), meine = A.spielerEinheiten(zustand);
@@ -510,7 +511,7 @@ async function start() {
           teile.push(abschnitt("🔥 Das Siegel", el("div", { class: "dim kl" }, "Öffne das Siegel – dann gehört die Glutspalte dir und die Mission ist gewonnen."),
             chipsVon(sz.kosten, p.fehlt),
             el("div", { class: "zeile" }, el("span", {}, "⭐ Ruhm nötig"), dyn("b", {}, Math.floor(zustand.mission?.ruhm || 0) + " / " + sz.ruhm)),
-            el("button", { class: "knopf", type: "button", disabled: !p.ok, onclick: () => { const r = MI.siegelOeffnen(karte, zustand, sz); if (!r.ok) toast(r.grund, true); else { toast("🔥 Das Siegel bricht!", false, true); nachAktion(); } } }, "🔥 Siegel öffnen"),
+            el("button", { class: "knopf", type: "button", "data-bot": "siegel", disabled: !p.ok, onclick: () => { const r = MI.siegelOeffnen(karte, zustand, sz); if (!r.ok) toast(r.grund, true); else { toast("🔥 Das Siegel bricht!", false, true); nachAktion(); } } }, "🔥 Siegel öffnen"),
             p.ok ? null : dyn("div", { class: "warn kl" }, p.grund)));
         } else teile.push(abschnitt("Eroberung", el("span", {}, e.art === "story" ? "Durch die Geschichte freizuschalten" : String(e.art))));
       }
@@ -641,7 +642,7 @@ async function start() {
         el("div", { class: "unten" }, chipsVon(o.kosten, o.fehlt), el("span", { class: "dim kl" }, "⏱ " + dauer(o.bauzeit))),
         tipp ? tippZeile(tipp, g) : null,
         el("div", { class: "unten" },
-          el("button", { class: "knopf", type: "button", disabled: !o.ok, onclick: () => baueHier(g, p, o.typ) }, "Bauen"),
+          el("button", { class: "knopf", type: "button", "data-bot": "bauen:" + o.typ, disabled: !o.ok, onclick: () => baueHier(g, p, o.typ) }, "Bauen"),
           o.ok ? null : dyn("span", { class: "warn kl" }, o.grund)));
     });
     const kai = p.kai ? el("div", { class: "kl hafen-bonus" }, "⚓ Kai am Wasser – nur für den Handelsposten. Nur hier gilt der Hafen-Bonus (50 % mehr Silber beim Verkauf, 25 % billiger beim Kauf).") : null;
@@ -695,7 +696,7 @@ async function start() {
               + (w.ausruestung ? " · " + ausruestungName(w.ausruestung) : "")))),
         el("div", { class: "unten" }, chipsVon(d.kosten, k.fehlt)),
         el("div", { class: "unten" },
-          el("button", { class: "knopf", type: "button", disabled: !k.ok, onclick: () => bilde(g, p, typ) }, "Ausbilden"),
+          el("button", { class: "knopf", type: "button", "data-bot": "ausbilden:" + typ, disabled: !k.ok, onclick: () => bilde(g, p, typ) }, "Ausbilden"),
           k.ok ? null : k.gesperrt ? el("span", { class: "dim kl" }, "🔒 " + k.grund) : dyn("span", { class: "warn kl" }, k.grund)));
     });
     out.push(abschnitt("Ausbilden", el("div", { class: "dim kl" }, "Ein freier Siedler läuft zur Halle – sobald er dort ist, wird er zum Krieger."), ...zeilen));
@@ -736,7 +737,7 @@ async function start() {
     const max = W.maxStufe(zustand, D, gb.typ), abStufe = (feld, wert) => d.stufen.findIndex((s) => (s[feld] || []).includes(wert)) + 1;
     const knopfH = (id, art, text) => {
       const k = W.kannHandeln(zustand, D, g.id, p.nr, id, art, themen, karte);
-      return el("button", { class: "knopf sek hk", type: "button", disabled: !k.ok, title: k.ok ? "" : k.grund, onclick: () => {
+      return el("button", { class: "knopf sek hk", type: "button", "data-bot": "handel:" + id + ":" + art, disabled: !k.ok, title: k.ok ? "" : k.grund, onclick: () => {
         const r = W.handeln(zustand, D, g.id, p.nr, id, art, themen, karte);
         if (!r.ok) { toast(r.grund, true); aktualisiere(true); return; }
         const tx = (o) => Object.entries(o).map(([w, n]) => n + " " + res(w).icon + " " + res(w).name).join(" + ");
@@ -768,7 +769,7 @@ async function start() {
             el("div", { class: "ot" }, el("b", {}, ed.name + " (Söldner)"), el("div", { class: "dim kl" }, "❤ " + ed.lp + " · ⚔ " + w.angriff + " · 🛡 " + w.ruestung + (w.ausruestung ? " · " + ausruestungName(w.ausruestung) : "")))),
           el("div", { class: "unten" }, chipsVon(d.soeldner[t], k.fehlt)),
           el("div", { class: "unten" },
-            el("button", { class: "knopf", type: "button", disabled: !k.ok, onclick: () => heuere(g, p, t) }, "Anheuern"),
+            el("button", { class: "knopf", type: "button", "data-bot": "anheuern:" + t, disabled: !k.ok, onclick: () => heuere(g, p, t) }, "Anheuern"),
             k.ok ? null : k.gesperrt ? el("span", { class: "dim kl" }, "🔒 " + k.grund) : dyn("span", { class: "warn kl" }, k.grund)));
       })));
     return out;
@@ -872,7 +873,7 @@ async function start() {
           el("div", { class: "ot" }, el("b", {}, name + " → " + ausruestungName(st)), el("div", { class: "dim kl" }, "⚔ +" + w.angriff + " Angriff · 🛡 +" + w.ruestung + " Rüstung" + (hat ? " (statt " + ausruestungName(hat) + ")" : "")))),
         el("div", { class: "unten" }, chipsVon(k.kosten, k.fehlt), el("span", { class: "dim kl" }, "⏱ " + dauer(k.dauer))),
         el("div", { class: "unten" },
-          el("button", { class: "knopf", type: "button", disabled: !k.ok, onclick: () => schmiedeAuftrag(g, p, st, t) }, k.name + " schmieden"),
+          el("button", { class: "knopf", type: "button", "data-bot": "schmieden:" + t + ":" + st, disabled: !k.ok, onclick: () => schmiedeAuftrag(g, p, st, t) }, k.name + " schmieden"),
           k.ok ? null : k.gesperrt ? el("span", { class: "dim kl" }, "🔒 " + k.grund) : dyn("span", { class: "warn kl" }, k.grund)));
     });
     out.push(abschnitt("Schmieden", ...karten));
@@ -975,9 +976,9 @@ async function start() {
       const frei = W.freieSiedler(zustand);
       teile.push(abschnitt("Arbeiter",
         el("div", { class: "arb" },
-          el("button", { type: "button", "aria-label": "Ein Arbeiter weniger", disabled: i.arbeiter <= 0, onclick: () => { W.setzeArbeiter(zustand, D, g.id, p.nr, i.arbeiter - 1); nachAktion(); } }, "−"),
+          el("button", { type: "button", "data-bot": "arbeiter-", "aria-label": "Ein Arbeiter weniger", disabled: i.arbeiter <= 0, onclick: () => { W.setzeArbeiter(zustand, D, g.id, p.nr, i.arbeiter - 1); nachAktion(); } }, "−"),
           el("span", { class: "zahl" }, i.arbeiter + "/" + i.arbeiterMax),
-          el("button", { type: "button", "aria-label": "Ein Arbeiter mehr", disabled: i.arbeiter >= i.arbeiterMax || frei <= 0, onclick: () => { W.setzeArbeiter(zustand, D, g.id, p.nr, i.arbeiter + 1); nachAktion(); } }, "+")),
+          el("button", { type: "button", "data-bot": "arbeiter+", "aria-label": "Ein Arbeiter mehr", disabled: i.arbeiter >= i.arbeiterMax || frei <= 0, onclick: () => { W.setzeArbeiter(zustand, D, g.id, p.nr, i.arbeiter + 1); nachAktion(); } }, "+")),
         el("div", { class: "dim kl" }, frei > 0 ? frei + " freie Siedler" : "Keine freien Siedler")));
       // Mine: Arbeiter auf die Erze verteilen (z. B. 1 Kupfer + 1 Zinn, 2 Kupfer, 2 Zinn); nicht Zugeteilte arbeiten automatisch
       const ew = i.erzWahl;
@@ -1066,7 +1067,7 @@ async function start() {
       else if (a.gesperrt) teile.push(el("div", { class: "hinweis" }, "★ Höchste Stufe in dieser Mission erreicht."));   // spätere Stufen: ausgeblendet
       else if (a.ziel) {
         teile.push(abschnitt("Ausbau auf Stufe " + a.ziel, stufenVergleich(gb.typ, gb.stufe, a.ziel), el("div", { class: "unten" }, chipsVon(a.kosten, a.fehlt), el("span", { class: "dim kl" }, "⏱ " + dauer(a.bauzeit))),
-          el("button", { class: "knopf", type: "button", disabled: !a.ok, onclick: () => {
+          el("button", { class: "knopf", type: "button", "data-bot": "ausbauen", disabled: !a.ok, onclick: () => {
             const r = W.ausbauen(zustand, D, g.id, p.nr, themen);
             if (!r.ok) toast(r.grund, true); else { ui("bauStart"); nachAktion(); }
           } }, "Ausbauen auf Stufe " + a.ziel),
@@ -1753,6 +1754,11 @@ async function start() {
     neu: neustart,
     speichere,
   };
+
+  // Zuschau-Bot (nur Testkonten bzw. Testserver, nur in einer Mission): Knopf 🤖 in der Kopfleiste, Bot-Leiste, sichtbarer Zeiger
+  if (mission) zuschauBotAn({ mission, karte, ansicht, D, E, T: themen, K, zustand: () => zustand, nachAktion, speichere, tempo: () => tempoFaktor,
+    letztesTempo: () => letztesTempo, setzeTempo, sichtfeld })
+    .then((h) => { if (h) window.heerfahrt.zuschaubot = h; }).catch((e) => spurEintrag("fehler", "Zuschau-Bot: " + (e?.message || e)));
 
   // Test-/Teilen-Hilfe: heerfahrt.html#wahl=espenwald[,nah] wählt ein Gebiet (und zoomt hin)
   const m = /wahl=([a-z_]+)(,nah)?/.exec(location.hash);

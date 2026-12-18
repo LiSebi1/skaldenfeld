@@ -1052,12 +1052,16 @@ function spieleBis(max) {
   }
 }
 function abschluss() { fertigmeldungen(); minutenZeile(); stauZyklusEnde(true); }
+// Für den Zuschau-Bot im Browser (das Spiel rechnet die Welt, der Bot bekommt nur die Spielzeit gesagt): Zeit setzen.
+// Liegt die nächste Entscheidung weit zurück (Spielstand geladen, lange Pause), wird sie nicht „nachgeholt“.
+function setzeJetzt(t) { jetzt = t; if (naechsteEntscheidung < t - entscheidAlle) naechsteEntscheidung = t; }
 
 return {
   stil, STIL, karte, z, D, E, T, K, mission, dt: DT, entscheidAlle,
   get jetzt() { return jetzt; },
   zeitleiste, verlauf, frostRaids, botProbleme, zaehler, zielZeit, stauListe, zustand: bot,
   entscheidung, entscheide, absichten, ausfuehren, start, weltSchritt, entscheidungFaellig, entscheidungFertig, minutenpruefung, spieleBis, abschluss,
+  setzeJetzt,
 };
 }
 

@@ -4,6 +4,39 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.115 — 18.12.2026
+Zuschau-Bot, Etappe 1: Testkonten können im Spiel sagen „🤖 Bot macht weiter“ und zusehen, wie der Bot die Mission mit sichtbarem Mauszeiger weiterspielt.
+
+### Hinzugefügt
+- **🤖 Bot macht weiter** (nur für Testkonten und am PC-Testserver, normale Spieler sehen nichts):
+  - In der Kopfleiste der Mission öffnet 🤖 ein Menü: Spielstil (vorsichtig/normal/schnell) wählen und „Bot macht weiter“.
+  - Der Bot spielt ab der aktuellen Stelle im eigenen Spielstand weiter. Ein Sieg zählt wie ein eigener.
+  - Läuft der Bot, wird der Knopf zu 🙋 „Ich übernehme“. Direkt starten geht auch mit `?bot=normal|vorsichtig|schnell` in der Adresse.
+- **Bot-Leiste:** ⏸/▶ (Spiel und Bot), Tempo 1×/2×/4×, „Was er vorhat“ (z. B. „Wohnhaus bauen (Wachstum)“) und „🙋 Ich übernehme“.
+- **Sichtbarer Zeiger:**
+  - Ein Mauszeiger mit Bot-Abzeichen fährt zum Ziel, die Karte schwenkt mit, ein gelber Ring zeigt den Klick.
+  - Bauen, Ausbauen, Ausbilden, Schmieden, Anheuern, Handel, Besetzen, Siegel, Arbeiter und Fähigkeiten laufen über echte Klicks auf die Knöpfe im Spiel.
+  - Armee-Befehle: echter Klick auf „⚔️ Armee“ und Zeigerfahrt zum Ziel, der Befehl selbst wie beim getesteten Bot.
+  - Routine (Arbeiter verteilen, Erze, Schmelzwaren) läuft ohne Zeigerfahrt.
+- **Spur:** Jede Bot-Aktion steht als „🤖 …“ im Ablauf der Meldungen. So sieht man bei einem Fehler, dass der Bot gespielt hat.
+- Klickst du selbst, während der Bot läuft, erscheint „Du klickst – der Bot macht weiter“. Nur 🙋 stoppt ihn.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle 437 Tests grün (`node tests/lauf.js`), davon 8 neu: Berechtigung (Testserver, Testkonto, normales Konto), `?bot`-Wert, Zeigerbahn und -dauer, Taktlogik (Pause, Dialog, Missionsende, nicht fällig), Absicht → Klickweg, Spielzeit an den Bot.
+  - Gegenprobe: Mit falscher Berechtigung bzw. ohne Tempo-Bedingung werden die Tests rot.
+- Bot-Werkzeug unverändert: M7 normal vorher/nachher gleicher Bericht.
+- Im Browser:
+  - M1 mit Bot bei 4×: **Sieg mit 2 Sternen** nach 666 s Spielzeit (167 s Echtzeit), 12 verschiedene „Was er vorhat“-Anzeigen, keine Fehler (selbst nachgeprüft).
+  - ⏸ hält Spiel und Bot an, 🙋 stoppt den Bot (danach keine neuen Gebäude), Neustart mit anderem Stil.
+  - Desktop, iPad und iPhone ohne seitliches Scrollen.
+- Bekannte Schwäche: Am iPhone ist es eng. Die Bot-Leiste liegt über einem Teil der Vorratsleiste, und der Zeiger ist bei offenem Info-Fenster nur kurz zu sehen.
+
+### Danke
+- Danke an Sebastian für die Idee, dem Bot beim Spielen zuzusehen und jederzeit übernehmen zu können.
+
 ## 0.7.114 — 18.12.2026
 Die aktuelle Versionsnummer steht auf der Weltkarte klein unten rechts.
 
