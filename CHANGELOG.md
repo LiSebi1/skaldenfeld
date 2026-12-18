@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.126 — 18.12.2026
+Datenschutzerklärung ohne E-Mail-Adresse (vorerst).
+
+### Hinzugefügt
+- Keine neuen Funktionen.
+
+### Bugs
+- Auf Wunsch von Sebastian steht beim Verantwortlichen vorerst nur die Anschrift, keine E-Mail-Adresse. Die E-Mail der Datenschutzbehörde bleibt.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release); live per Abruf geprüft, dass die Adresse nicht mehr in der Datenschutzerklärung steht.
+
+### Danke
+- Sebastian
+
 ## 0.7.125 — 18.12.2026
 AGB, überarbeitete Datenschutzerklärung, AGB-Zustimmung bei der Registrierung, automatisches Löschen erledigter Meldungen nach 12 Monaten.
 
