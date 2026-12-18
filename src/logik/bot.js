@@ -227,6 +227,7 @@ function missionsEreignisse(mev) {
 const bot = {
   letzteVerteilung: -99, angriff: null, auftrag: null, auftragLetzt: -99, kuehlt: 0, wartetAuf: null,
   fertigVorher: new Map(), letzteBefehlZeit: -99,
+  sperre: {},   // Abklingzeit je Absicht (Schlüssel → Spielsekunde): schlug eine Handels-/Söldner-Absicht fehl, wird sie nicht sofort wiederholt
 };
 
 // Welche Wege führen zu den Zielgebieten? BFS über Nachbarn (gesperrte Gebiete zählen als Ziel, nicht als Durchgang)
@@ -708,11 +709,13 @@ function ausfuehren(a) {
     case "anheuern": {
       r = A.anheuern(karte, z, D, E, T, a.gid, a.nr, a.typ, T);
       if (r.ok) log("armee", `Söldner angeheuert (${z.handel.soeldner} insgesamt)`);
+      else bot.sperre["anheuern:" + a.typ] = jetzt + ABKLING_S;
       return !!r.ok;
     }
     case "handel": {
       r = W.handeln(z, D, a.gid, a.nr, a.ware, a.handelArt, T, karte);
       if (r.ok) log("handel", `Handel: ${a.handelArt === "verkauf" ? "verkauft" : "gekauft"} ${a.ware} (Geschäft ${z.handel.geschaefte})`);
+      else bot.sperre["handel:" + a.ware + ":" + a.handelArt] = jetzt + ABKLING_S;
       return !!r.ok;
     }
     case "ruhm": return true;   // reine Anzeige-Absicht des 3-Sterne-Plans
@@ -769,6 +772,9 @@ const sollScore = (L, typ, gid, g) => {
   }
   if (typ === "schmelze") return L.kette.bronze > 0 || L.kette.eisen > 0 ? 2.1 : 0.1;
   if (typ === "schmiede") return g.schmieden ? 5 : 0;
+  // Handelsposten mit offenem Handels-/Söldner-Ziel: der Händler bleibt. Sonst nimmt die Arbeiterverteilung ihn wieder ab (niedrigster Wert),
+  // handelsZug() setzt ihn gleich wieder ein – und der Zuschau-Bot öffnet dafür im Sekundentakt das Fenster des Handelspostens.
+  if (typ === "handelsposten" && mission.ziele.some((zl, i) => (zl.art === "handel" || zl.art === "soeldner") && !z.mission.erfuellt[i])) return 6;
   return 0.5;
 };
 const arbeiterAbsicht = (b) => ({ art: "arbeiter", gid: b.gid, nr: b.nr, anzahl: b.ziel, leise: true, grund: "Arbeiter nach Bedarf verteilen", text: `${name(b.g.typ)} in ${gname(b.gid)}: ${b.ziel} Arbeiter` });
@@ -1057,12 +1063,16 @@ function* entscheidungRoh() {
 
 // Handelsposten (Heerfahrt 2): solange ein Handelsziel offen ist, je Entscheidung ein Geschäft – Überschuss verkaufen
 // (Holz über 60, Nahrung über 80), sonst Stein kaufen, wenn genug Silber da ist
+// Abklingzeit nach einer fehlgeschlagenen Handels-/Söldner-Absicht (Spielsekunden)
+const ABKLING_S = 45;
+const kuehltNoch = (schluessel) => jetzt < (bot.sperre[schluessel] || 0);
 function* handelsZug() {
   const offen = mission.ziele.some((zl, i) => (zl.art === "handel" || zl.art === "soeldner") && !z.mission.erfuellt[i]);
   const posten = W.alleGebaeude(z).find(({ g }) => g.typ === "handelsposten" && !g.bau && g.stufe >= 1);
   if (!offen || !posten) return;
   // Söldner-Ziel: anheuern, sobald es geht (Heerfahrt 2)
-  if (mission.ziele.some((zl, i) => zl.art === "soeldner" && !z.mission.erfuellt[i]) && posten.g.arbeiter > 0) {
+  if (mission.ziele.some((zl, i) => zl.art === "soeldner" && !z.mission.erfuellt[i]) && posten.g.arbeiter > 0
+    && !kuehltNoch("anheuern:krieger") && A.kannAnheuern(z, D, E, posten.gid, posten.nr, "krieger", T).ok) {   // nur, wenn es JETZT geht (Silber, Söldner-Grenze …) – sonst öffnet der Zuschau-Bot jedes Mal das Fenster
     if (yield { art: "anheuern", gid: posten.gid, nr: posten.nr, typ: "krieger", grund: "Söldner-Ziel", text: "Söldner anheuern" }) return;
   }
   if (!(posten.g.arbeiter > 0) && W.freieSiedler(z) > 0) yield { art: "arbeiter", gid: posten.gid, nr: posten.nr, anzahl: 1, grund: "Handelsposten besetzen", text: "Handelsposten: 1 Arbeiter" };
@@ -1074,7 +1084,7 @@ function* handelsZug() {
   const versuche = [["holz", "verkauf", (z.lager.holz || 0) >= 90], ["nahrung", "verkauf", (z.lager.nahrung || 0) > (soeldnerOffen ? 55 : 80)],   // wartet nur noch das Söldner-Silber, wird früher verkauft (M9 schnell: 45 min ohne Silber)
     ["stein", "verkauf", (z.lager.stein || 0) > (soeldnerOffen ? 100 : 150)], ["stein", "kauf", (z.lager.silber || 0) >= (soeldnerOffen ? 50 : 20) && (z.lager.stein || 0) < 100]];
   for (const [ware, art, sinnvoll] of versuche) {
-    if (!sinnvoll) continue;
+    if (!sinnvoll || kuehltNoch("handel:" + ware + ":" + art) || !W.kannHandeln(z, D, posten.gid, posten.nr, ware, art, T, karte).ok) continue;
     if (yield { art: "handel", gid: posten.gid, nr: posten.nr, ware, handelArt: art, grund: "Handels-Ziel", text: `${ware} ${art === "verkauf" ? "verkaufen" : "kaufen"}` }) return;
   }
 }

@@ -4,6 +4,31 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.137 — 18.12.2026
+Zuschau-Bot: kein Dauerklicken mehr auf den Handelsposten in M9.
+
+### Hinzugefügt
+- Zuschau-Bot: Hat er gehandelt oder Söldner angeheuert, bleibt das Fenster des Handelspostens für das nächste Geschäft offen, statt jedes Mal zu- und wieder aufzugehen.
+
+### Bugs
+- **Zuschau-Bot öffnete in M9 den Handelsposten etwa 170-mal in 3 Minuten** (Meldung Sebastian). Zwei Ursachen:
+  - Er wollte alle 2 Spielsekunden Söldner anheuern, auch ohne genug Silber oder über der Söldner-Grenze. Jetzt plant er nur noch, was wirklich geht. Schlägt ein Handel trotzdem fehl, wartet er 45 Spielsekunden.
+  - Die Arbeiterverteilung nahm dem Handelsposten den Händler immer wieder ab, der Handel setzte ihn sofort wieder ein. Jetzt bleibt der Händler, solange ein Handels- oder Söldner-Ziel offen ist.
+  - Gemessen im Browser (M9, 4×): **7 statt ca. 170 Öffnungen**, keine Fehler.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Neu 7 Bot-Tests:
+    - In M9 wird keine Söldner- oder Handels-Absicht abgelehnt.
+    - Ohne Silber bzw. an der Söldner-Grenze plant er keine Absicht.
+    - Abklingzeit 45 s.
+    - Der Händler bleibt besetzt (ohne die Änderung rot).
+    - M9 in allen drei Stilen mit 3 Sternen.
+- Bot-Durchläufe vorher → nachher:
+  - Alle weiter Sieg mit 3 Sternen.
+  - M6, M8, M10 und M9 normal und schnell unverändert.
+  - M9 vorsichtig 2:16 min langsamer.
+
 ## 0.7.136 — 18.12.2026
 Postfach kontakt@skaldenfeld.com, Etappe 1 und 2: E-Mail-Kern und Einstellungen im Admin.
 

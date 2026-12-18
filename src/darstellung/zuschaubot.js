@@ -418,7 +418,7 @@ export async function zuschauBotAn(ctx) {
     finally { S.beschaeftigt = false; }
     if (!gilt(n)) return false;
     if (weg.art === "armee") { zaehle("klick", a); return !!r; }
-    if (r === true) { zaehle("klick", a); await warte(Math.round(220 / faktor())); return true; }
+    if (r === true) { if (a.art === "handel" || a.art === "anheuern") S.postenOffen = true; zaehle("klick", a); await warte(Math.round(220 / faktor())); return true; }
     // Rückfall: die Oberfläche hat es nicht geschafft (Knopf nicht gefunden/gesperrt/anders gelaufen) → direkt über die Spiellogik
     zaehle("rueckfall", a);
     const ok = S.bot.ausfuehren(a);
@@ -446,6 +446,7 @@ export async function zuschauBotAn(ctx) {
       S.bot.setzeJetzt(z.zeit || 0);
       if (!entscheidungErlaubt(lage({ faellig: S.bot.entscheidungFaellig() }))) continue;
       let it, r;
+      S.postenOffen = false;
       try { it = S.bot.entscheidung(); r = it.next(); } catch (e) { spurEintrag("fehler", "🤖 Bot: " + (e?.message || e)); S.bot.entscheidungFertig(); continue; }
       while (!r.done && gilt(n)) {
         if (!(await frei(n))) break;
@@ -457,8 +458,10 @@ export async function zuschauBotAn(ctx) {
       }
       if (!gilt(n)) return;
       if (S.botZ === ctx.zustand()) S.bot.entscheidungFertig();
-      // Auswahl des Bots wieder aufheben (nur wenn sie noch seine ist) und Anzeige auffrischen
+      // Hat er in dieser Runde gehandelt/angeheuert, bleibt das Fenster des Postens offen: das nächste Geschäft (in ein paar Sekunden)
+      // läuft dann im selben Fenster, statt es jedes Mal zu schließen und neu zu öffnen. Ohne weiteres Geschäft schließt es die nächste Runde.
       const w = ansicht.auswahl;
+      if (S.postenOffen && S.botWahl) { S.postenOffen = false; if (S.dirty) { S.dirty = false; try { ansicht.setzeZustand(ctx.zustand()); ctx.nachAktion(); } catch (_) { /* egal */ } } continue; }
       if (S.botWahl && w && w.id === S.botWahl.id && (S.botWahl.nr == null ? w.typ === "gebiet" : w.typ === "bauplatz" && w.nr === S.botWahl.nr)) { await warte(Math.round(300 / faktor())); if (gilt(n) && ansicht.auswahl === w) ansicht.waehle(null); }
       S.botWahl = null;
       if (S.dirty) { S.dirty = false; try { ansicht.setzeZustand(ctx.zustand()); ctx.nachAktion(); } catch (_) { /* egal */ } }
