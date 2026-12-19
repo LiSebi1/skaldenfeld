@@ -1,0 +1,53 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8">
+<!-- Vorlage der Discord-Tageskarte (1200 px breit). Nicht im Spiel verwendet; gerendert von erstellen.py. -->
+<link rel="stylesheet" href="../../web/schrift/schrift.css">
+<style>
+:root{--bg:#060b14;--panel:#0d1728;--ink:#f0e7d6;--muted:#b4bfcf;--gold:#e6bc52;--frost:#8fd3f4;--frost2:#c7e9fb;--ember:#f0872c;--ember2:#ffb35c;--line:rgba(143,211,244,.18);
+--titel:'Grenze Gotisch',Georgia,serif;--text:'Nunito',sans-serif}
+*{box-sizing:border-box}html,body{margin:0;background:#000}
+.karte{width:1200px;background:var(--bg);color:var(--ink);font-family:var(--text);position:relative;overflow:hidden}
+.kopf{height:560px;position:relative;background:#0b1626 center 40%/cover}
+.kopf::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,11,20,.55) 0%,rgba(6,11,20,0) 28%,rgba(6,11,20,0) 55%,var(--bg) 100%)}
+.marke{position:absolute;left:56px;top:44px;z-index:2;display:flex;align-items:center;gap:18px;font-family:var(--titel);font-weight:800;font-size:54px;color:var(--gold);letter-spacing:.04em;text-shadow:0 2px 14px rgba(0,0,0,.7)}
+.marke img{width:76px;height:76px;border-radius:18px;box-shadow:0 4px 18px rgba(0,0,0,.6)}
+.alpha{display:inline-block;margin-right:14px;padding:2px 14px;border-radius:999px;background:linear-gradient(180deg,var(--ember2),var(--ember));color:#1a0d02;letter-spacing:.1em}
+.datum{position:absolute;right:56px;top:56px;z-index:2;font-weight:900;font-size:26px;letter-spacing:.14em;text-transform:uppercase;color:var(--frost2);background:rgba(5,10,18,.72);border:2px solid rgba(143,211,244,.35);border-radius:999px;padding:10px 24px}
+.titel{position:relative;z-index:2;margin:-150px 56px 0;font-family:var(--titel);font-weight:800;font-size:112px;line-height:1;color:var(--gold);text-shadow:0 4px 30px rgba(0,0,0,.8)}
+.unter{position:relative;z-index:2;margin:14px 56px 0;font-size:30px;color:var(--muted);font-weight:700}
+.version{margin:40px 56px 0;padding:34px 40px;background:linear-gradient(180deg,#0f1c31,#0b1626);border:2px solid var(--line);border-radius:28px;position:relative}
+.version::before{content:"";position:absolute;left:-2px;top:28px;bottom:28px;width:6px;border-radius:6px;background:linear-gradient(var(--ember2),var(--ember))}
+.vk{display:flex;align-items:baseline;gap:20px;flex-wrap:wrap}
+.vk b{font-family:var(--titel);font-weight:800;font-size:58px;line-height:1.05;color:var(--ink)}
+.vk span{font-weight:900;font-size:24px;letter-spacing:.12em;color:var(--frost)}
+ul{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:14px}
+li{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:start;font-size:32px;line-height:1.38;color:#e6eef9}
+.chip{font-size:21px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;padding:6px 14px;border-radius:999px;margin-top:5px;white-space:nowrap}
+.neu{background:rgba(230,188,82,.16);color:var(--gold);border:2px solid rgba(230,188,82,.45)}
+.verb{background:rgba(143,211,244,.12);color:var(--frost);border:2px solid rgba(143,211,244,.4)}
+.beh{background:rgba(240,135,44,.14);color:var(--ember2);border:2px solid rgba(240,135,44,.45)}
+.fuss{margin:46px 0 0;padding:40px 56px 48px;display:flex;align-items:center;justify-content:space-between;gap:24px;background:radial-gradient(120% 140% at 50% 120%,rgba(240,135,44,.28),rgba(240,135,44,0) 60%);border-top:2px solid var(--line)}
+.mehr{margin:26px 56px 0;font-size:28px;font-weight:800;color:var(--muted)}.mehr:empty{display:none}
+.fuss .hinweis{margin-top:8px;font-size:24px;font-weight:800;letter-spacing:.06em;color:var(--ember2)}
+.fuss .spruch{font-family:var(--titel);font-weight:800;font-size:44px;color:var(--frost2)}
+.knopf{font-weight:900;font-size:32px;color:#1a0d02;background:linear-gradient(180deg,var(--ember2),var(--ember));padding:18px 34px;border-radius:999px;box-shadow:0 8px 30px rgba(240,135,44,.45);white-space:nowrap}
+.funken i{position:absolute;width:6px;height:6px;border-radius:50%;background:var(--ember2);box-shadow:0 0 12px var(--ember);opacity:.8}
+</style></head><body>
+<div class="karte" id="karte">
+  <div class="kopf" id="kopf"><div class="marke"><img src="../../web/logo.svg" alt="">Skaldenfeld</div><div class="datum"><span class="alpha">Alpha-Test</span>Neuigkeiten · <span id="datum"></span></div></div>
+  <div class="titel" id="titel"></div>
+  <div class="unter" id="unter"></div>
+  <div id="versionen"></div>
+  <div class="mehr" id="mehr"></div>
+  <div class="fuss"><div><div class="spruch">Die Glut glimmt noch.</div><div class="hinweis">Alpha-Test · kostenlos mitspielen und mitgestalten</div></div><div class="knopf">▶ spiel.skaldenfeld.com</div></div>
+  <div class="funken"><i style="left:1080px;top:620px"></i><i style="left:1120px;top:700px;width:4px;height:4px"></i><i style="left:60px;top:900px;width:4px;height:4px"></i><i style="left:1150px;top:1200px"></i></div>
+</div><script>
+// Tageskarte für Discord #neuigkeiten – Daten kommen von werkzeuge/tageskarte/erstellen.py (window.DATEN)
+const D = window.DATEN, $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const CHIP = { neu: ["neu", "Neu"], verbessert: ["verb", "Verbessert"], behoben: ["beh", "Behoben"] };
+$("datum").textContent = D.datumText; $("titel").textContent = D.titel; $("unter").textContent = D.unter;
+if (D.kopf) $("kopf").style.backgroundImage = "url(" + JSON.stringify(D.kopf) + ")";
+$("versionen").innerHTML = D.versionen.map((v) => '<div class="version"><div class="vk"><b>' + esc(v.titel) + "</b><span>v" + esc(v.version) + "</span></div><ul>" +
+  v.punkte.map((p) => '<li><span class="chip ' + CHIP[p.art][0] + '">' + CHIP[p.art][1] + "</span><span>" + esc(p.text) + "</span></li>").join("") + "</ul></div>").join("");
+$("mehr").textContent = D.mehr || "";
+</script></body></html>

@@ -388,7 +388,7 @@ const K1 = {};
 test("Tageskarte: Textzeile mit Anzahl der Neuerungen, kein Embed, Karte zuerst, höchstens 3 Anhänge", () => {
   gleich(K1.mit.aktion, "gepostet");
   const p = K1.mitCall.payload;
-  gleich(p.content, "📜 **Neu im Tal** – 3 Neuerungen seit gestern · ▶ https://spiel.skaldenfeld.com");
+  gleich(p.content, "📜 **Neu im Tal** – 3 Neuerungen seit gestern · 🧪 Alpha-Test · ▶ https://spiel.skaldenfeld.com");
   wahr(!p.embeds, "kein Embed"); gleich(p.allowed_mentions, { parse: [] });
   gleich(K1.mitCall.dateien.map((d) => d.name), ["tag-2026-12-19.jpg", "a.jpg", "b.png"]);
   wahr(K1.mitCall.dateien[0].daten.equals(KARTEBYTES), "Karte unverändert"); gleich(K1.mitCall.dateien[0].typ, "image/jpeg");

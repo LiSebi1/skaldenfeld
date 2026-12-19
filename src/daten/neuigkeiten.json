@@ -15,6 +15,7 @@
       "datum": "2026-12-18",
       "uhrzeit": "21:15",
       "titel": "Handel auf einen Blick",
+      "bilder": ["web/bilder/neu/0.7.130-handel-zeilen.jpg"],
       "verbessert": [
         "Am Handelsposten steht jede Ware in einer Zeile mit den Knöpfen „Verkaufen“ und „Kaufen“ – die Söldner erreichst du ohne langes Scrollen."
       ]
@@ -24,6 +25,7 @@
       "datum": "2026-12-18",
       "uhrzeit": "20:41",
       "titel": "AGB und Datenschutz",
+      "bilder": ["web/bilder/neu/0.7.125-konto-menue.jpg"],
       "neu": [
         "Skaldenfeld hat jetzt AGB. Sie stehen zusammen mit Datenschutz und Impressum in deinem Konto-Menü auf der Weltkarte."
       ],

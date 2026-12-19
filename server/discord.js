@@ -84,7 +84,7 @@ export function nachrichtBauen(eintraege, { datum = null, bildNamen = [] } = {})
     for (const [feld, marke] of ARTEN) if (Array.isArray(e[feld])) for (const t of e[feld]) { const k = kuerzen(t, PUNKT_MAX); if (k) punkte.push(marke.replace(/^(\S+) (.*)$/, "$1 **$2:**") + " " + k); }
     tag.bloecke.push({ kopf: "**v" + kuerzen(e.version, 20) + (e.titel ? " · " + kuerzen(e.titel, 120) : "") + "**", punkte });
   }
-  const NOTIZ_MAX = 100, LINK = "▶ Jetzt spielen: " + SPIEL_URL;
+  const NOTIZ_MAX = 100, LINK = "🧪 Alpha-Test · ▶ Jetzt spielen: " + SPIEL_URL;
   const reserve = NOTIZ_MAX + LINK.length + 8, budget = GESAMT_MAX - 100 - reserve;
   let verbraucht = 0, weggelassen = 0, voll = false;
   const embeds = [];
@@ -215,7 +215,7 @@ export const anzahlNeuerungen = (eintraege) => eintraege.reduce((s, e) => s + AR
 // Mit Tageskarte: nur eine kurze Textzeile, die Karte kommt als erster Anhang (ohne Embed); Discord zeigt die Anhänge als Galerie
 export function karteNachricht(eintraege) {
   const n = anzahlNeuerungen(eintraege);
-  return { content: "📜 **Neu im Tal** – " + n + (n === 1 ? " Neuerung" : " Neuerungen") + " seit gestern · ▶ " + SPIEL_URL, allowed_mentions: { parse: [] } };
+  return { content: "📜 **Neu im Tal** – " + n + (n === 1 ? " Neuerung" : " Neuerungen") + " seit gestern · 🧪 Alpha-Test · ▶ " + SPIEL_URL, allowed_mentions: { parse: [] } };
 }
 export const KARTE_MAX_ANHAENGE = 3;   // Tageskarte + höchstens 2 weitere Bilder
 

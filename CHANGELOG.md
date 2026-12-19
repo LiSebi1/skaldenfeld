@@ -4,6 +4,30 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.139 — 19.12.2026
+Discord-Tageskarte in Spielschrift, Kennzeichnung „Alpha-Test“.
+
+### Hinzugefügt
+- **Tageskarte für Discord** (`werkzeuge/tageskarte/erstellen.py`, läuft am PC bei jedem Release):
+  - Gestaltet in Grenze Gotisch und Nunito mit Spielszene, Logo, Datum und Abzeichen „ALPHA-TEST“.
+  - Je Version ein Kasten mit NEU, VERBESSERT oder BEHOBEN.
+  - Unten „Die Glut glimmt noch.“ und ▶ spiel.skaldenfeld.com.
+  - Ergebnis: `web/bilder/neu/tag-JJJJ-MM-TT.jpg`. Der Server postet sie um 18:00.
+  - Inhalt: alle Neuigkeiten zwischen dem 18:00-Post des Vortags und dem des Tages, höchstens 6 Versionen mit je 2 Punkten. Mit einer Auswahl-Datei lässt sich gezielt ein Rückblick zusammenstellen.
+- **Erster Post (19.12.):** Rückblick „Das Wichtigste der letzten Tage“ mit 6 Neuerungen, dazu Nahaufnahmen vom Handelsfenster und vom Konto-Menü.
+- **Kennzeichnung „🧪 Alpha-Test“** in der Textzeile des Posts und in der Rückfall-Textfassung.
+- Neuigkeiten 0.7.130 und 0.7.125 haben jetzt Nahaufnahmen (`bilder`).
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+- Den 18:00-Post vom 19.12. mit dem echten Server-Code nachgestellt, mit eingespeister Sende-Funktion, also ohne zu senden:
+  - Textzeile mit Anzahl der Neuerungen und Alpha-Test.
+  - Anhänge: Tageskarte (555 KB) und 2 Nahaufnahmen.
+- Werkzeug: Ohne Neuigkeiten an einem Tag wird keine Karte erstellt. Es bricht ab, wenn die Schriften nicht laden oder das Kopfbild außerhalb von `web/` liegt.
+
 ## 0.7.138 — 19.12.2026
 Tägliche Discord-Zusammenfassung der Spieler-Neuigkeiten.
 
