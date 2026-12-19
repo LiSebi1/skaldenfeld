@@ -19,6 +19,8 @@
 //                        sitz = Spielsitzungen (90 Tage): s = Abschnitte echter Aktivität (Lücke > 3 min = nicht gespielt), Sitzung endet nach 30 min Pause
 //   mail.json            { benutzer, imapHost, imapPort, smtpHost, smtpPort, von, schalter: { … }, geaendert, geaendertVon }   Postfach-Einstellungen
 //   mail-passwort.json   { passwort, geaendert }   Postfach-Passwort GETRENNT, Dateirechte 0600; wird nie über die Schnittstelle ausgegeben
+//   discord.json         { an, uhrzeit, kanal, letzteVersion, letzterTag, letzterPost: { zeit, versionen[] }, letzterFehler: { zeit, text }, versuche: { tag, n } }
+//   discord-webhook.json { url, geaendert }   Discord-Webhook GETRENNT, Dateirechte 0600; wird nie über die Schnittstelle ausgegeben (server/discord.js)
 
 import { createHmac, createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { readFileSync, writeFileSync, renameSync, statSync, readdirSync, mkdirSync, rmSync, chmodSync } from "node:fs";
@@ -26,6 +28,7 @@ import { join } from "node:path";
 import { imapVerbinden } from "./mail/imap.js";
 import { pruefeAnmeldung, zerlegeAdresse } from "./mail/smtp.js";
 import { externStatus, externErzeugen, externAusschalten } from "./extern.js";
+import { webhookPruefen, uhrzeitPruefen, karteLesen, discordVorschau, discordPosten, senden as discordSenden } from "./discord.js";
 import { nameNormal, NAME_MUSTER, PASSWORT_MIN, kontoAnlegen, alleAbmelden, kontoSperren, geschenkSetzen, testKontoSetzen, alphaSetzen,
   sitzungPruefen, cookieWert, sende, koerper, bremse } from "./konto.js";
 
@@ -49,6 +52,7 @@ const MAX_ABBILD = 1.6e6;              // Zeichen (Base64 von ~1,2 MB gzip bzw. 
 const MAIL_STANDARD = { benutzer: "kontakt@skaldenfeld.com", imapHost: "mx9849.netcup.net", imapPort: 993, smtpHost: "mx9849.netcup.net", smtpPort: 465,
   von: "Skaldenfeld <kontakt@skaldenfeld.com>", geaendert: null, geaendertVon: null };
 const MAIL_SCHALTER = { eingangsbestaetigung: false, passwortVergessen: false, spamAussortieren: false };   // alles aus, bis es ausdrücklich eingeschaltet wird
+const DISCORD_STANDARD = { an: false, uhrzeit: "18:00", kanal: "#neuigkeiten", letzteVersion: null, letzterTag: null, letzterPost: null, letzterFehler: null, versuche: null };
 export function adminAblage(verzeichnis) {
   mkdirSync(verzeichnis, { recursive: true });
   const pfad = (n) => join(verzeichnis, n);
@@ -71,6 +75,18 @@ export function adminAblage(verzeichnis) {
       writeFileSync(tmp, JSON.stringify({ passwort: String(pw), geaendert: new Date().toISOString() }), { mode: 0o600 });
       renameSync(tmp, pfad("mail-passwort.json"));
       try { chmodSync(pfad("mail-passwort.json"), 0o600); } catch { /* Windows: wirkungslos */ }
+    },
+    // Discord-Zusammenfassung: Einstellungen/Stand und Webhook getrennt; die Adresse liest nur der Server selbst (discordWebhookLesen)
+    discord: () => { const d = lies("discord.json", {}); return { ...DISCORD_STANDARD, ...(d && typeof d === "object" && !Array.isArray(d) ? d : {}) }; },
+    discordSchreiben: (d) => schreib("discord.json", d),
+    discordWebhookGesetzt: () => { const u = lies("discord-webhook.json", null)?.url; return webhookPruefen(u); },
+    discordWebhookLesen: () => { const u = lies("discord-webhook.json", null)?.url; return webhookPruefen(u) ? u : null; },
+    discordWebhookSetzen: (url) => {
+      if (!url) { rmSync(pfad("discord-webhook.json"), { force: true }); return; }
+      const tmp = pfad("discord-webhook.json") + ".tmp";
+      writeFileSync(tmp, JSON.stringify({ url: String(url), geaendert: new Date().toISOString() }), { mode: 0o600 });
+      renameSync(tmp, pfad("discord-webhook.json"));
+      try { chmodSync(pfad("discord-webhook.json"), 0o600); } catch { /* Windows: wirkungslos */ }
     },
     // Anhänge der Meldungen („Was ist davor passiert?“): je Meldung eine Datei, getrennt von der Liste
     anhang: (id) => (ANHANG_ID.test(id) ? lies(join("meldungen-anhang", id + ".json"), null) : null),
@@ -597,11 +613,56 @@ export function mailTestBremse(jetzt = () => Date.now()) {
   };
 }
 
+// ---------- Discord: tägliche Zusammenfassung (server/discord.js) ----------
+export const DISCORD_TEST_TEXT = "🧪 Testnachricht aus dem Skaldenfeld-Admin – die tägliche Zusammenfassung kommt um 18:00.";
+// Einstellungen + Stand + Vorschau für die Oberfläche: NIE die Webhook-Adresse (nur webhookGesetzt)
+export function discordAnsicht(A, wurzel, jetzt = Date.now()) {
+  const c = A.discord();
+  return { an: c.an === true, uhrzeit: uhrzeitPruefen(c.uhrzeit) ? c.uhrzeit : "18:00", kanal: typeof c.kanal === "string" ? c.kanal : "#neuigkeiten",
+    letzteVersion: c.letzteVersion || null, letzterTag: c.letzterTag || null, letzterPost: c.letzterPost || null, letzterFehler: c.letzterFehler || null,
+    webhookGesetzt: A.discordWebhookGesetzt(), vorschau: discordVorschau(A, { wurzel, jetzt }) };
+}
+export function discordEinstellungenSetzen(A, b) {
+  if (!b || typeof b !== "object" || Array.isArray(b)) return { ok: false, code: 400, grund: "Fehlerhafte Anfrage" };
+  const neu = {};
+  if (b.an !== undefined) { if (typeof b.an !== "boolean") return { ok: false, code: 400, grund: "Schalter: ein oder aus" }; neu.an = b.an; }
+  if (b.uhrzeit !== undefined) { if (!uhrzeitPruefen(b.uhrzeit)) return { ok: false, code: 400, grund: "Uhrzeit: bitte HH:MM, z. B. 18:00" }; neu.uhrzeit = b.uhrzeit; }
+  if (b.kanal !== undefined) {
+    const k = typeof b.kanal === "string" ? b.kanal.replace(/[\u0000-\u001f]/g, "").trim() : null;
+    if (k === null || k.length > 40) return { ok: false, code: 400, grund: "Kanal: Text bis 40 Zeichen" };
+    neu.kanal = k || "#neuigkeiten";
+  }
+  A.discordSchreiben({ ...A.discord(), ...neu });
+  return { ok: true };
+}
+// Leerer Text = löschen. Die Adresse wird nie zurückgegeben und nie in einem Fehlertext wiederholt.
+export function discordWebhookAendern(A, url) {
+  if (typeof url !== "string") return { ok: false, code: 400, grund: "Webhook-Adresse fehlt" };
+  const u = url.trim();
+  if (u && !webhookPruefen(u)) return { ok: false, code: 400, grund: "Webhook-Adresse ungültig – erwartet wird https://discord.com/api/webhooks/<Zahl>/<Token>" };
+  A.discordWebhookSetzen(u);
+  return { ok: true, webhookGesetzt: A.discordWebhookGesetzt() };
+}
+// Fehlertext für die Antwort: nie die Adresse/der Token (auch nicht aus einer eingespeisten Sende-Funktion)
+function discordFehler(r, url) {
+  let t = String((r && (r.grund || r.fehler)) || "Senden fehlgeschlagen").replace(/\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+/g, "/api/webhooks/***");
+  if (url) { t = t.split(url).join("***"); const tok = url.split("/").pop(); if (tok && tok.length > 3) t = t.split(tok).join("***"); }
+  return t.replace(/[\r\n\u0000]+/g, " ").slice(0, 240);
+}
+// Bremse für die Testnachricht: höchstens 5 je 10 Minuten
+export function discordTestBremse(jetzt = () => Date.now()) {
+  let zeiten = [];
+  return { erlaubt() { zeiten = zeiten.filter((t) => jetzt() - t < 600e3); if (zeiten.length >= 5) return false; zeiten.push(jetzt()); return true; } };
+}
+
 // ---------- HTTP: /admin/… ----------
 export function adminHandler(kontoAbl, A, opts = {}) {
   const br = opts.bremse || bremse();
   const wurzel = opts.wurzel;
   const mailBremse = opts.mailBremse || mailTestBremse();
+  const dcBremse = opts.discordBremse || discordTestBremse();
+  const dcSende = opts.discordSende || discordSenden;   // nur Tests speisen eine eigene Funktion ein
+  let dcLaeuft = false;
   const sicher = !!opts.sicher, schluessel = opts.schluessel || "";
   const KOPF = { "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow" };
   const antw = (res, code, obj, kopf = {}) => sende(res, code, obj, { ...KOPF, ...kopf });
@@ -668,6 +729,13 @@ export function adminHandler(kontoAbl, A, opts = {}) {
           if (!Object.hasOwn(kontoAbl.konten(), n)) return antw(res, 404, { fehler: "Spieler nicht gefunden" }), true;
           return antw(res, 200, spielzeiten(A, n, Date.now())), true;
         }
+        if (weg === "discord/karte") {   // Tageskarte als Bild für die Vorschau: nur web/bilder/neu/tag-JJJJ-MM-TT.(jpg|png)
+          const k = karteLesen(wurzel, new URL(req.url, "http://x").searchParams.get("tag") || "");
+          if (!k) return antw(res, 404, { fehler: "Keine Tageskarte" }), true;
+          res.writeHead(200, { "Content-Type": k.typ, "Content-Length": k.daten.length, "Cache-Control": "no-store", ...KOPF }).end(k.daten);
+          return true;
+        }
+        if (weg === "discord") return antw(res, 200, discordAnsicht(A, wurzel)), true;   // nie die Webhook-Adresse, nur webhookGesetzt
         if (weg === "rechnungen") return antw(res, 200, { rechnungen: [] }), true;
         if (weg === "postfach/einstellungen") return antw(res, 200, mailEinstellungenAnsicht(A)), true;   // nie das Passwort, nur passwortGesetzt
         return antw(res, 404, { fehler: "Unbekannt" }), true;
@@ -715,6 +783,29 @@ export function adminHandler(kontoAbl, A, opts = {}) {
           const r = await postfachTesten(A, opts.mailVerbindung || {});
           return r.ok ? antw(res, 200, { imap: r.imap, smtp: r.smtp, dauerMs: r.dauerMs }) : antw(res, r.code, { fehler: r.grund }), true;
         } finally { mailBremse.ende(); }
+      }
+      if (weg === "discord/einstellungen") {
+        const r = discordEinstellungenSetzen(A, b);
+        return r.ok ? antw(res, 200, discordAnsicht(A, wurzel)) : antw(res, r.code, { fehler: r.grund }), true;
+      }
+      if (weg === "discord/webhook") {
+        const r = discordWebhookAendern(A, b.url);
+        return r.ok ? antw(res, 200, { ok: true, webhookGesetzt: r.webhookGesetzt }) : antw(res, r.code, { fehler: r.grund }), true;
+      }
+      if (weg === "discord/test" || weg === "discord/jetzt") {
+        const url = A.discordWebhookLesen();
+        if (!url) return antw(res, 400, { fehler: "Kein Webhook hinterlegt" }), true;
+        if (weg === "discord/test" && !dcBremse.erlaubt()) return antw(res, 429, { fehler: "Zu viele Testnachrichten – bitte ein paar Minuten warten (höchstens 5 je 10 Minuten)." }), true;
+        if (dcLaeuft) return antw(res, 429, { fehler: "Es läuft schon ein Versand – bitte kurz warten." }), true;
+        dcLaeuft = true;
+        try {
+          if (weg === "discord/test") {
+            const r = await dcSende(url, { content: DISCORD_TEST_TEXT, allowed_mentions: { parse: [] } }, []);
+            return r && r.ok ? antw(res, 200, { ok: true }) : antw(res, 502, { fehler: discordFehler(r, url), retryAfter: (r && r.retryAfter) || 0 }), true;
+          }
+          const r = await discordPosten(A, { wurzel, sende: dcSende });   // setzt letzteVersion, aber NICHT letzterTag: 18:00 läuft trotzdem
+          return r.ok ? antw(res, 200, { ok: true, gepostet: r.gepostet, versionen: r.versionen || [], ...discordAnsicht(A, wurzel) }) : antw(res, 502, { fehler: discordFehler(r, url), retryAfter: r.retryAfter || 0 }), true;
+        } finally { dcLaeuft = false; }
       }
       if (weg === "meldungen/status") {
         const r = meldungStatusSetzen(A, b.id, b.status);

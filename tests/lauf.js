@@ -58,5 +58,6 @@ await import("./mail-smtp.test.js");
 await import("./mail-imap.test.js");
 await import("./mail-mime.test.js");
 await import("./postfach-einstellungen.test.js");
+await import("./discord.test.js");
 
 bericht();

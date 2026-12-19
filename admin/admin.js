@@ -879,11 +879,97 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     });
   }
 
+  // ---------- Discord (tägliche Zusammenfassung; die Webhook-Adresse kommt nie vom Server zurück) ----------
+  var DC = { e: null, laeuft: false };
+  function ladeDiscord() {
+    return api("discord").then(function (r) {
+      var f = $("dc-laden-fehler");
+      if (r.ok) { DC.e = r.daten; f.hidden = true; } else if (r.status !== 401) { f.textContent = fehlerText(r); f.hidden = false; }
+      discordZeigen();
+    });
+  }
+  // Markdown-Light wie in Discord: erst escapen, dann **fett** und Zeilenumbrüche
+  function dcText(s) { return esc(s).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>"); }
+  function discordVorschauZeigen(v) {
+    var x = $("dc-vorschau");
+    if (!v) { x.innerHTML = '<p class="klein">Wird geladen …</p>'; return; }
+    var k = v.karte || {}, h = "";
+    h += '<p class="klein dc-karte-status ' + (k.da ? "ja" : "nein") + '">' + (k.da ? "Tageskarte für heute vorhanden ✓ " : "Keine Tageskarte für heute – Rückfall auf die Textkarte. ") + "<code>" + esc(k.name || "") + "</code></p>";
+    if (!v.anzahl) { x.innerHTML = h + '<p class="klein">Nichts Neues – ohne neue Einträge in den Neuigkeiten wird nichts gepostet.</p>'; return; }
+    h += '<p class="klein dc-versionen">' + esc(v.anzahl) + (v.anzahl === 1 ? " neue Version: " : " neue Versionen: ") + esc(v.versionen.map(function (a) { return "v" + a.version; }).join(", ")) + "</p>";
+    if (v.content) h += '<div class="dc-text">' + dcText(v.content) + "</div>";
+    if (k.da && v.content) h += '<img class="dc-karte" alt="Tageskarte ' + esc(k.tag) + '" src="' + BASE + "discord/karte?tag=" + encodeURIComponent(k.tag) + '">';
+    (v.embeds || []).forEach(function (em, i) {
+      h += '<div class="dc-embed"><div class="dc-embed-titel">' + esc(em.title) + "</div><div class=\"dc-embed-text\">" + dcText(em.description) + "</div>" +
+        (i === 0 && em.image ? '<div class="dc-bild">🖼️ ' + esc(String(em.image.url).replace("attachment://", "")) + "</div>" : "") + "</div>";
+    });
+    if (v.bilder && v.bilder.length) h += '<p class="klein dc-bilder">Weitere Anhänge (' + v.bilder.length + "): " + esc(v.bilder.map(function (p) { return p.split("/").pop(); }).join(", ")) + "</p>";
+    if (v.bilderFehlen) h += '<p class="klein pf-fehler">' + esc(v.bilderFehlen) + " Bild(er) fehlen oder sind ungültig und werden übersprungen.</p>";
+    x.innerHTML = h;
+  }
+  function discordZeigen() {
+    var e = DC.e, st = $("dc-wh-status"), knopf = $("dc-wh-auf");
+    knopf.hidden = !e;
+    if (!e) { st.textContent = "Wird geladen …"; st.className = "pf-pw"; return; }
+    $("dc-kanal").textContent = e.kanal;
+    $("dc-uhr-text").textContent = e.uhrzeit;
+    var an = $("dc-an"); an.checked = !!e.an; an.disabled = DC.laeuft;
+    var uhr = $("dc-uhr"); if (document.activeElement !== uhr) uhr.value = e.uhrzeit; uhr.disabled = DC.laeuft; $("dc-uhr-ok").disabled = DC.laeuft;
+    st.textContent = e.webhookGesetzt ? "Webhook ist hinterlegt ✓" : "Kein Webhook hinterlegt – eingeben";
+    st.className = "pf-pw " + (e.webhookGesetzt ? "ja" : "nein");
+    knopf.textContent = e.webhookGesetzt ? "ändern" : "eingeben";
+    $("dc-test").disabled = !e.webhookGesetzt || DC.laeuft; $("dc-jetzt").disabled = !e.webhookGesetzt || DC.laeuft;
+    var s = [];
+    if (e.letzterPost) s.push("Zuletzt gepostet: " + datum(zeitMs(e.letzterPost.zeit)) + " (" + (e.letzterPost.versionen || []).map(function (v) { return "v" + v; }).join(", ") + ")");
+    else s.push("Noch nie gepostet.");
+    var h = esc(s.join(" ")), z = "";
+    if (e.letzterFehler) z = '<br><span class="pf-fehler">Letzter Fehler (' + esc(datum(zeitMs(e.letzterFehler.zeit))) + "): " + esc(e.letzterFehler.text) + "</span>";
+    $("dc-stand").innerHTML = h + z;
+    discordVorschauZeigen(e.vorschau);
+  }
+  function dcSpeichern(body, ok) {
+    DC.laeuft = true; discordZeigen();
+    return api("discord/einstellungen", body).then(function (r) {
+      DC.laeuft = false;
+      if (r.ok) { DC.e = r.daten; if (ok) hinweis(ok); } else if (r.status !== 401) hinweis(fehlerText(r), true);
+      discordZeigen();
+    });
+  }
+  function dcWhFeld(offen) {
+    $("dc-wh-form").hidden = !offen; $("dc-wh-feld").value = "";
+    $("dc-wh-auf").setAttribute("aria-expanded", offen ? "true" : "false");
+    if (offen) $("dc-wh-feld").focus();
+  }
+  function dcWhSenden(ev) {
+    ev.preventDefault();
+    var feld = $("dc-wh-feld"), url = feld.value.trim();
+    if (!url && !window.confirm("Den Discord-Webhook wirklich entfernen? Danach wird nichts mehr gepostet.")) return;
+    feld.value = "";   // sofort leeren – die Adresse bleibt nicht in der Seite stehen
+    $("dc-wh-ok").disabled = true;
+    api("discord/webhook", { url: url }).then(function (r) {
+      url = ""; $("dc-wh-ok").disabled = false;
+      if (r.ok) { DC.e = Object.assign({}, DC.e, { webhookGesetzt: !!r.daten.webhookGesetzt }); dcWhFeld(false); discordZeigen(); hinweis(r.daten.webhookGesetzt ? "Webhook gespeichert" : "Webhook entfernt"); }
+      else if (r.status !== 401) hinweis(fehlerText(r), true);
+    });
+  }
+  function dcSenden(was) {
+    if (DC.laeuft) return;
+    if (was === "jetzt" && !window.confirm("Die Zusammenfassung jetzt in Discord posten? Das geht sofort nach außen.")) return;
+    DC.laeuft = true; discordZeigen();
+    api("discord/" + was, {}).then(function (r) {
+      DC.laeuft = false;
+      if (r.ok) {
+        if (was === "jetzt") { DC.e = r.daten; hinweis(r.daten.gepostet ? "Gepostet" : "Nichts Neues zu posten"); } else hinweis("Testnachricht gesendet");
+        discordZeigen();
+      } else { if (r.status !== 401) hinweis(fehlerText(r), true); discordZeigen(); if (was === "jetzt") ladeDiscord(); }
+    });
+  }
+
   // ---------- Navigation ----------
   function zeige() {
     var ziel = (location.hash || "#dashboard").slice(1);
     if (["dashboard", "statistik", "spieler", "rechnungen", "meldungen", "postfach", "testlaeufe"].indexOf(ziel) < 0) ziel = "dashboard";
-    if (ziel === "postfach" && D.ich) ladePostfach();
+    if (ziel === "postfach" && D.ich) { ladePostfach(); ladeDiscord(); }
     detailZu();
     document.querySelectorAll("main > section").forEach(function (s) { s.hidden = s.id !== "ansicht-" + ziel; });
     document.querySelectorAll(".nav a").forEach(function (n) { n.classList.toggle("an", n.getAttribute("href") === "#" + ziel); });
@@ -927,6 +1013,12 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       case "pf-pw-zu": pfPwFeld(false); break;
       case "pf-pw-weg": pfPwEntfernen(); break;
       case "pf-test": pfTesten(); break;
+      case "dc-an": dcSpeichern({ an: $("dc-an").checked }, $("dc-an").checked ? "Tägliche Zusammenfassung ist an" : "Tägliche Zusammenfassung ist aus"); break;
+      case "dc-uhr-ok": dcSpeichern({ uhrzeit: $("dc-uhr").value }, "Uhrzeit gespeichert"); break;
+      case "dc-wh-auf": dcWhFeld($("dc-wh-form").hidden); break;
+      case "dc-wh-zu": dcWhFeld(false); break;
+      case "dc-test": dcSenden("test"); break;
+      case "dc-jetzt": dcSenden("jetzt"); break;
       case "csv": csvExport(); break;
       case "abmelden": abmelden(); break;
       case "kopieren-schluessel": kopieren($("ein-schluessel").dataset.roh || "", "Schlüssel kopiert"); break;
@@ -954,6 +1046,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   $("form-passwort").addEventListener("submit", pwSetzen);
   $("form-schenken").addEventListener("submit", schenken);
   $("pf-pw-form").addEventListener("submit", pfPwSenden);
+  $("dc-wh-form").addEventListener("submit", dcWhSenden);
   $("form-neupw").addEventListener("submit", function (e) { e.preventDefault(); });
   $("spieler-suche").addEventListener("input", spielerZeigen);
   $("r-suche").addEventListener("input", rechnungenZeigen);

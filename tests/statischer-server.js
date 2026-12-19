@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import { kontoAblage, apiHandler } from "../server/konto.js";
 import { adminAblage, adminHandler, meldeHandler, nutzungMerken, meldungenAufraeumenPlanen, sitzungenAufraeumenPlanen } from "../server/admin.js";
 import { externHandler } from "../server/extern.js";
+import { discordPlanen } from "../server/discord.js";
 import { laufVerwaltung, laufHandler } from "../server/lauf.js";
 import { statistikAblage, zaehlerHandler, statistikAufraeumenPlanen } from "../server/statistik.js";
 import { readFile, stat, readdir } from "node:fs/promises";
@@ -68,6 +69,7 @@ const admin = adminHandler(kontoAbl, adminAbl, { wurzel, laeufe, statistik, sich
 const melde = meldeHandler(kontoAbl, adminAbl);
 sitzungenAufraeumenPlanen(adminAbl);   // Spielzeiten (Sitzungen) nach 90 Tagen löschen: beim Start und täglich
 meldungenAufraeumenPlanen(adminAbl);   // Meldungen 12 Monate nach „erledigt/verworfen“ löschen: beim Start und täglich
+discordPlanen(adminAbl, { wurzel });   // tägliche Discord-Zusammenfassung der Neuigkeiten um 18:00 (Wien), nur wenn im Admin eingeschaltet
 const extern = externHandler(adminAbl);   // Melden von außen: /melden?k=… und /api/extern/meldung (Schlüssel im Admin)
 // Nie ausliefern: Kontodaten, Git, Archive, Server-Code, Sicherungs-Skripte, Referenz – alles, was mit . oder _ beginnt
 const GESPERRT = /^\/(kontodaten|server|backup|referenz|logs|node_modules|werkzeuge)(\/|$)|\/[._][^/]*|\.(bat|zip|ps1|md|log)$/i;

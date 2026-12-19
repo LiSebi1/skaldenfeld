@@ -4,6 +4,34 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.138 — 19.12.2026
+Tägliche Discord-Zusammenfassung der Spieler-Neuigkeiten.
+
+### Hinzugefügt
+- **Discord #neuigkeiten** (Admin → ✉️ Postfach → Kasten „Discord“):
+  - Täglich um 18:00 (Wien) postet der Server, was seit dem letzten Post neu ist. Gibt es nichts Neues, kommt kein Post. War der Server um 18:00 aus, holt er den Post am selben Abend nach. Bei einem Fehler versucht er es höchstens 4-mal am Tag.
+  - Gibt es für den Tag eine gestaltete **Tageskarte** (`web/bilder/neu/tag-JJJJ-MM-TT.jpg`), besteht der Post aus einer Textzeile, der Karte und bis zu 2 Nahaufnahmen. Sonst kommt eine Textfassung als Rückfall.
+  - Nur Spieler-Texte aus den Neuigkeiten, keine Admin- oder Tester-Sachen. Keine @-Erwähnungen.
+  - Admin: Webhook verdeckt eingeben und ablegen (Rechte 600, kommt nie zurück), Ein/Aus, Uhrzeit, „Testnachricht senden“, „Jetzt posten“ und eine Vorschau der nächsten Zusammenfassung.
+  - Standardmäßig **aus**.
+- Neuigkeiten-Einträge können Bilder haben (`bilder`, nur unter `web/`).
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Neu 56 Discord-Tests:
+    - Webhook-Prüfung, auch Fallen wie `discord.com.evil.de` und `http://`.
+    - Nachricht und Kürzung auf die Discord-Grenzen.
+    - Auswahl nach Version.
+    - Planer: genau einmal um 18:00, Nachholen, Sommer- und Winterzeit, Fehler und Versuche.
+    - Anhänge: Pfade mit `..` abgelehnt.
+    - Webhook steht nie in Antworten oder Fehlertexten.
+  - Gegenproben in den Tests.
+- Admin auf PC, iPad und iPhone (Wegwerf-Instanz): keine Fehler, kein seitliches Scrollen.
+- **Nicht geprüft:** echter Versand an Discord. Der erste echte Post läuft über „Testnachricht senden“.
+
 ## 0.7.137 — 18.12.2026
 Zuschau-Bot: kein Dauerklicken mehr auf den Handelsposten in M9.
 

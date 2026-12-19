@@ -385,7 +385,28 @@ p.pf-fehler { margin: 0 0 12px; }
 .pf-ordner .pf-on { font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
 .pf-ordner .pf-fl { color: var(--dim); font-size: 12px; text-align: right; overflow-wrap: anywhere; }
 .pf-dauer { margin: 8px 0 0; }
-@media (max-width: 1000px) { .pf-raster { grid-template-columns: minmax(0, 1fr); } }
+/* Discord-Zusammenfassung (unter dem Postfach) */
+.dc-kasten { grid-column: 1 / -1; min-width: 0; }
+.dc-raster { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 18px; align-items: start; }
+.dc-links, .dc-rechts { min-width: 0; }
+.dc-schalter { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; cursor: pointer; }
+.dc-schalter input { width: 22px; height: 22px; flex: none; accent-color: var(--gold); }
+.dc-uhrfeld input { width: 9em; max-width: 100%; }
+.dc-stand { margin: 6px 0 0; overflow-wrap: anywhere; }
+.dc-vorschau-kopf { margin: 0 0 8px; font-size: 14px; color: var(--dim); }
+.dc-vorschau { background: #2b2d31; color: #dbdee1; border-radius: 8px; padding: 12px; min-width: 0; overflow-wrap: anywhere; }
+.dc-vorschau .klein { color: #b5bac1; }
+.dc-embed { border-left: 4px solid #e8b04a; background: #1e1f22; border-radius: 4px; padding: 10px 12px; margin: 8px 0; min-width: 0; }
+.dc-embed-titel { font-weight: 700; color: #fff; margin-bottom: 6px; overflow-wrap: anywhere; }
+.dc-embed-text { font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.dc-bild { margin-top: 8px; font-size: 13px; color: #b5bac1; border: 1px dashed #4e5058; border-radius: 6px; padding: 6px 8px; overflow-wrap: anywhere; }
+.dc-karte { display: block; max-width: 100%; height: auto; border-radius: 6px; margin: 8px 0; }
+.dc-text { margin: 6px 0; overflow-wrap: anywhere; }
+.dc-karte-status.ja { color: #6fbf73; }
+.dc-karte-status.nein { color: #e8b04a; }
+.dc-vorschau code { font-size: 12px; overflow-wrap: anywhere; }
+.dc-versionen, .dc-bilder { margin: 0 0 4px; }
+@media (max-width: 1000px) { .pf-raster, .dc-raster { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) {
   .pf-zeile .knopf { flex: 1 1 auto; }
   .pf-einzug { margin-left: 0; }

@@ -191,6 +191,18 @@ Ablage im Datenordner: `mail.json` (Einstellungen, nie das Passwort) und `mail-p
 - `POST /admin/api/postfach/passwort` `{ passwort }` → `{ ok, passwortGesetzt }` (1–200 Zeichen; leer = löschen).
 - `POST /admin/api/postfach/test` → IMAP (LOGIN, CAPABILITY, LIST, INBOX) und SMTP (Anmeldung, **keine** Mail) → `{ imap: { ok, faehigkeiten, move, uidplus, ordner: [{ name, trenner, flags }], inbox: { anzahl, uidNext, uidValidity }, fehler? }, smtp: { ok, verfahren, fehler? }, dauerMs }`. Je Teil 15 s, höchstens 1 Test gleichzeitig und 10 je 10 min (sonst 429); ohne Passwort 400. Das Passwort wird aus Fehlertexten entfernt.
 
+### Discord: tägliche Zusammenfassung der Neuigkeiten (`server/discord.js`)
+Der Server postet jeden Tag um 18:00 (Europe/Vienna, Uhrzeit einstellbar) alles aus `src/daten/neuigkeiten.json`, was seit der zuletzt gepostet Version (`letzteVersion`, semver) dazukam; noch nie gepostet = letzte 24 h. Nichts Neues = kein Post. War der Server um 18:00 aus, wird am selben Abend nachgeholt. Fehler: `letzterFehler`, höchstens 4 Versuche (1 + 3) je Tag. Planer: `discordPlanen` in `tests/statischer-server.js` (jede Minute, `unref`).
+Ablage im Datenordner: `discord.json` (`an`, `uhrzeit`, `kanal`, `letzteVersion`, `letzterTag`, `letzterPost { zeit, versionen }`, `letzterFehler { zeit, text }`, `versuche { tag, n }`) und `discord-webhook.json` (nur die Adresse, Rechte 600, nie über die Schnittstelle oder in Fehlertexten). Erlaubt: `https://[ptb.|canary.]discord.com|discordapp.com/api/webhooks/<Zahl>/<Token>`.
+Aufbau des Posts: **Mit Tageskarte** `web/bilder/neu/tag-JJJJ-MM-TT.jpg|png` (Wiener Datum des Post-Tags): Textzeile `content` („📜 **Neu im Tal** – N Neuerungen seit gestern · ▶ …“), Karte als erster Anhang ohne Embed, dazu bis zu 2 Bilder aus `bilder` (höchstens 3 Anhänge). **Ohne Karte**: ein Embed je Tag (Version, ✨ Neu / 🔧 Verbessert / 🐞 Behoben, Kürzung auf Discord-Grenzen) und bis zu 4 Bilder aus den `bilder`-Feldern. Bilder: Pfad ab Projektordner, nur unter `web/`, kein `..`, jpg/jpeg/png/webp/gif, ≤ 8 MB; fehlende Dateien werden übersprungen. `allowed_mentions: { parse: [] }` immer.
+- `GET /admin/api/discord` → `{ an, uhrzeit, kanal, letzteVersion, letzterTag, letzterPost, letzterFehler, webhookGesetzt, vorschau: { anzahl, versionen, karte: { tag, da, name }, content, embeds, bilder, bilderFehlen } }` – nie die Adresse.
+- `GET /admin/api/discord/karte?tag=JJJJ-MM-TT` → das Bild der Tageskarte (nur `tag-…`-Dateien aus `web/bilder/neu/`), sonst 404.
+- `POST /admin/api/discord/einstellungen` `{ an?, uhrzeit?, kanal? }` (Uhrzeit HH:MM, sonst 400) → wie GET.
+- `POST /admin/api/discord/webhook` `{ url }` (ungültig → 400; leer = löschen) → `{ ok, webhookGesetzt }`.
+- `POST /admin/api/discord/test` → Testnachricht; höchstens 5 je 10 min (429); ohne Webhook 400; Sendefehler 502 `{ fehler, retryAfter }`.
+- `POST /admin/api/discord/jetzt` → postet sofort, setzt `letzteVersion`, aber **nicht** `letzterTag` (18:00 läuft trotzdem) → `{ ok, gepostet, versionen, …Ansicht }`.
+Tests: `tests/discord.test.js` (echtes `senden` nur gegen einen lokalen http-Server; Admin über eingespeistes `opts.discordSende`).
+
 ### Statistik-Website (eigene Besucher-Statistik, `server/statistik.js`)
 Ohne Cookies, ohne Daten an Dritte. Der Server speichert nur **Tages-Zusammenfassungen** in `<Datenordner>/statistik/JJJJ-MM-TT.json` (Zähler je Seite, Quelle, Kampagne, Gerät, Land, Stunde, Trichterschritt); keine IP, kein User-Agent, keine Besucher-Kennungen. Besucher werden mit `sha256(Tagessalz + IP + User-Agent)` (gekürzt) je Tag einmal gezählt; Salz und Kennungen liegen nur im Arbeitsspeicher und wechseln um Mitternacht (Europe/Vienna). Tagesdateien werden nach 25 Monaten gelöscht (beim Start und täglich).
 

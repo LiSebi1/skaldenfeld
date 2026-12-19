@@ -256,6 +256,40 @@
           <h2>Als Nächstes</h2>
           <p class="klein" style="margin:0">Posteingang, Sortieren und automatische Antworten folgen in der nächsten Etappe.</p>
         </div>
+        <div class="kasten dc-kasten" id="dc-kasten">
+          <h2>Discord · <span id="dc-kanal">#neuigkeiten</span></h2>
+          <p class="pf-fehler" id="dc-laden-fehler" role="alert" hidden></p>
+          <div class="dc-raster">
+            <div class="dc-links">
+              <label class="dc-schalter"><input type="checkbox" id="dc-an" data-a="dc-an" disabled> <span>Täglich um <b id="dc-uhr-text">18:00</b> posten</span></label>
+              <div class="pf-zeile">
+                <label class="pf-feld dc-uhrfeld">Uhrzeit (Wien)
+                  <input type="time" id="dc-uhr" value="18:00" step="60" disabled>
+                </label>
+                <button type="button" class="knopf pf-knopf" id="dc-uhr-ok" data-a="dc-uhr-ok" disabled>Übernehmen</button>
+              </div>
+              <div class="pf-zeile"><span id="dc-wh-status" class="pf-pw">Wird geladen …</span> <button type="button" class="knopf pf-knopf" id="dc-wh-auf" data-a="dc-wh-auf" hidden>ändern</button></div>
+              <form id="dc-wh-form" class="pf-pw-form" autocomplete="off" hidden>
+                <label class="pf-feld">Webhook-Adresse (wird nur gespeichert, nie angezeigt; leer lassen und speichern = entfernen)
+                  <input type="password" name="discord-webhook" id="dc-wh-feld" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="400" placeholder="https://discord.com/api/webhooks/…">
+                </label>
+                <div class="pf-zeile">
+                  <button class="knopf haupt pf-knopf" id="dc-wh-ok">Speichern</button>
+                  <button type="button" class="knopf pf-knopf" data-a="dc-wh-zu">Abbrechen</button>
+                </div>
+              </form>
+              <div class="pf-zeile pf-test-zeile">
+                <button type="button" class="knopf pf-knopf" id="dc-test" data-a="dc-test" disabled>Testnachricht senden</button>
+                <button type="button" class="knopf haupt pf-knopf" id="dc-jetzt" data-a="dc-jetzt" disabled>Jetzt posten</button>
+              </div>
+              <p class="klein dc-stand" id="dc-stand" aria-live="polite"></p>
+            </div>
+            <div class="dc-rechts">
+              <h3 class="dc-vorschau-kopf">Vorschau der nächsten Zusammenfassung</h3>
+              <div id="dc-vorschau" class="dc-vorschau"><p class="klein">Wird geladen …</p></div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
