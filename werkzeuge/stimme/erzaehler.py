@@ -5,6 +5,7 @@
 # Ergebnis: src/ton/erzaehler/<mission>/film-<n>.mp3, nachher.mp3 und src/ton/erzaehler/erzaehler.json
 #   { stimme, missionen: { <id>: { film: [{ datei, text, dauer } | null], nachher: { datei, text, dauer } } } }
 # Das Spiel spielt eine Aufnahme nur, wenn ihr text noch genau dem aktuellen Text entspricht.
+# Englisch (gleiche Stimme): … erzaehler.py --sprache=en [mission-id …] → src/ton/erzaehler/en/ (Katalog en/erzaehler.json)
 # Start: werkzeuge\stimme\.venv-cb\Scripts\python.exe werkzeuge\stimme\erzaehler.py [mission-id | mission-id/film-<n> | mission-id/nachher …]
 #        (ohne = alle; mit „/teil“ nur diese Szene – die übrigen Aufnahmen der Mission bleiben)
 import json, re, sys, time, warnings
@@ -14,14 +15,21 @@ warnings.filterwarnings("ignore")
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # „→“ u. Ä. auch bei umgeleiteter Windows-Konsole
 HIER =Path(__file__).resolve().parent
 SPIEL = HIER.parent.parent
-ZIEL = SPIEL / "src" / "ton" / "erzaehler"
+# --sprache=en: englische Fassung (Texte aus den _en-Feldern, gleiche Stimme „C“), Ablage in src/ton/erzaehler/en/
+SPRACHE = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--sprache=")), "de")
+sys.argv = [a for a in sys.argv if not a.startswith("--sprache=")]
+EN = SPRACHE == "en"
+ZIEL = SPIEL / "src" / "ton" / "erzaehler" / ("en" if EN else "")
+PRAEFIX = "en/" if EN else ""          # Dateipfade im Katalog sind relativ zu src/ton/erzaehler/
 REFERENZ = HIER / "referenz" / "deutsch-b.wav"
 EINSTELLUNG = dict(exaggeration=0.6, cfg_weight=0.35, temperature=0.75)
 AUSSPRACHE = {"Hrafnkel": "Rafnkel",             # nur für die Stimme (Whisper hörte sonst „Grafenkil“)
               "Espenhain": "Espen Hain",         # sonst meist „Espenheim“ (Probe 15.12.2026: 2/4 statt 1/4 richtig)
               "Clan": "Klan"}                    # M8-Intro (18.12.2026): „Clan“ klang wie „Klang“
-PFLICHT = {"espenhain", "clan", "köhler", "späher", "axtkrieger"}   # muss Whisper genau so hören, sonst gilt die Fassung als falsch
+PFLICHT = set() if EN else {"espenhain", "clan", "köhler", "späher", "axtkrieger"}   # muss Whisper genau so hören, sonst gilt die Fassung als falsch
 # (M8-Intro 18.12.2026: „Köder“ statt Köhler, „Speer“ statt Späher, „Klang“ statt Clan, „Axtkläger“ statt Axtkrieger)
+ZUSAMMEN_EN = [(r"\bEspen[- ]?[Hh](?:ain|ine|eim|ane)\b", "Espenhain"), (r"\b(?:H?[Rr]af[nf]?kel|Rafnkel|Ravenkel)\b", "Hrafnkel")]
+AUSSPRACHE_EN = {"Hrafnkel": "Rafnkel", "Espenhain": "Espen-hine"}
 ZUSAMMEN = [(r"\bEspen[- ]?[Hh]ain\b", "Espenhain"), (r"\b[KC]lan\b", "Clan"), (r"\b[Aa]xt[- ]?[Kk]rieger", "Axtkrieger"), (r"\b[Rr]aben[- ]?[Kk]rieger", "Rabenkrieger")]   # Whisper schreibt „Espen Hain“ / „Klan“ – für den Vergleich vereinheitlichen
 PAUSE_SATZ, PAUSE_ABSATZ = 0.35, 0.7
 VERSUCHE, GUT_GENUG = 8, 0.9
@@ -51,7 +59,16 @@ AUSSPRACHE_WORT = [(r"\bWeg\b", "Weeg"),
                    (r"\bRabenkrieger", "Raben Krieger")]   # M8 (18.12.2026): „Axtkläger“, „Miete Stalausrüstung“, „Grabenkläger“
 
 
+def feld(o, name):
+    """Text je Sprache: im Englischen das _en-Feld (wie tx() im Spiel), sonst das deutsche."""
+    return o.get(name + "_en", o.get(name)) if EN else o.get(name)
+
+
 def sprechbar(t):
+    if EN:
+        for a, b in AUSSPRACHE_EN.items():
+            t = t.replace(a, b)
+        return t
     for a, b in AUSSPRACHE.items():
         t = t.replace(a, b)
     for a, b in AUSSPRACHE_WORT:
@@ -78,18 +95,18 @@ def satz_erzeugen(modell, whisper, satz):
     beste = None
     for v in range(VERSUCHE):
         torch.manual_seed(SAAT + v * 101)
-        w = modell.generate(sprechbar(satz), language_id="de", audio_prompt_path=str(REFERENZ), **EINSTELLUNG)
+        w = modell.generate(sprechbar(satz), language_id=SPRACHE, audio_prompt_path=str(REFERENZ), **EINSTELLUNG)
         sig = w.squeeze(0).cpu().numpy().astype(np.float32)
         # in Endlautstärke gegenhören: leises Gemurmel am Satzende (M9 „… um Eifern zu erheben“) rutschte sonst durch
         laut = pyloudnorm.Meter(modell.sr).integrated_loudness(sig)
         pruef = np.clip(pyloudnorm.normalize.loudness(sig, laut, -18.0), -1, 1).astype(np.float32) if np.isfinite(laut) else sig
         ton16 = librosa.resample(pruef, orig_sr=modell.sr, target_sr=16000)
-        teile = list(whisper.transcribe(ton16, language="de", beam_size=5, vad_filter=False, word_timestamps=True)[0])
+        teile = list(whisper.transcribe(ton16, language=SPRACHE, beam_size=5, vad_filter=False, word_timestamps=True)[0])
         ist = " ".join(t.text.strip() for t in teile)
         sig = abschneiden(sig, modell.sr, [x for t in teile for x in (t.words or [])])
         dauer = len(sig) / modell.sr
         zps = len(satz) / max(dauer, 0.1)                     # Zeichen je Sekunde: normal ca. 10–18
-        for muster, ersatz in ZUSAMMEN:
+        for muster, ersatz in (ZUSAMMEN_EN if EN else ZUSAMMEN):
             ist = re.sub(muster, ersatz, ist)
         q, mehr = treffer(satz, ist)
         fehlt = [w for w in PFLICHT if w in woerter(satz) and w not in woerter(ist)]
@@ -105,9 +122,9 @@ def satz_erzeugen(modell, whisper, satz):
 def film_szenen(m):
     """Szenen wie im Spiel (src/logik/erzaehler.js → zieleSzene): fehlt im Film eine Karte mit fokus „ziele“,
     hängt das Spiel „Deine Ziele: A · B · …“ an – die wird hier mit vertont (Meldung 16.12.2026: ab M2 blieb sie still)."""
-    film = list(m.get("film", []))
+    film = [dict(sz, text=feld(sz, "text")) for sz in m.get("film", [])]
     if not any(sz.get("motiv") == "karte" and sz.get("fokus") == "ziele" for sz in film):
-        film.append({"motiv": "karte", "fokus": "ziele", "text": "Deine Ziele: " + " · ".join(z["text"] for z in m.get("ziele", []))})
+        film.append({"motiv": "karte", "fokus": "ziele", "text": ("Your objectives: " if EN else "Deine Ziele: ") + " · ".join(feld(z, "text") for z in m.get("ziele", []))})
     return film
 
 
@@ -166,19 +183,19 @@ if __name__ == "__main__":
                 vorher = alt_film[i] if i < len(alt_film) else None
                 if not neu_machen(m["id"], f"film-{i + 1}") and vorher and vorher.get("text") == sz["text"] and d.exists():
                     ein["film"].append(vorher); continue                  # Aufnahme passt noch – behalten
-                ein["film"].append({"datei": f"{m['id']}/{d.name}", "text": sz["text"], "dauer": stueck(modell, whisper, [vorlesbar(sz["text"])], d, log)})
-            nach = m.get("story", {}).get("nachher", [])
+                ein["film"].append({"datei": f"{PRAEFIX}{m['id']}/{d.name}", "text": sz["text"], "dauer": stueck(modell, whisper, [vorlesbar(sz["text"])], d, log)})
+            nach = feld(m.get("story", {}), "nachher") or []
             alt_nach = alt.get("nachher") or {}
             if nach and not neu_machen(m["id"], "nachher") and alt_nach.get("text") == " ".join(nach) and (ZIEL / m["id"] / "nachher.mp3").exists():
                 ein["nachher"] = alt_nach
             elif nach:
                 d = ZIEL / m["id"] / "nachher.mp3"
-                ein["nachher"] = {"datei": f"{m['id']}/nachher.mp3", "text": " ".join(nach), "dauer": stueck(modell, whisper, nach, d, log)}
+                ein["nachher"] = {"datei": f"{PRAEFIX}{m['id']}/nachher.mp3", "text": " ".join(nach), "dauer": stueck(modell, whisper, nach, d, log)}
             manifest["missionen"][m["id"]] = ein
             liste.parent.mkdir(parents=True, exist_ok=True)
             liste.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
     (HIER / "proben").mkdir(exist_ok=True)
-    (HIER / "proben" / "erzaehler-pruefung.json").write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8")
+    (HIER / "proben" / f"erzaehler-pruefung{'-en' if EN else ''}.json").write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8")
     schwach = [l for l in log if l["treffer"] < 0.8]
     print(f"fertig in {time.time() - t0:.0f} s – {len(log)} Sätze, davon unter 80 %: {len(schwach)}")
     for l in schwach:

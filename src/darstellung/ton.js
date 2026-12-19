@@ -9,7 +9,7 @@ import { erzeugeStimmen } from "./tonstimmen.js";
 import * as P from "../logik/tonplan.js";
 import * as ER from "../logik/erzaehler.js";
 import { naehe } from "../logik/zoomkamera.js";
-import { t as tr } from "../sprache.js";
+import { t as tr, SPRACHE } from "../sprache.js";
 
 const SPEICHER = "skaldenfeld-ton";
 let einst = { ...P.TON_STANDARD };
@@ -92,7 +92,7 @@ const wartend = new Set();           // Stimmen, die auf die Freigabe des Tons w
 let duck = 1, katalogP = null;
 // Katalog (erzaehler.json) laden; fehlt er, ergibt das null (und beim nächsten Mal ein neuer Versuch)
 export function erzaehlerKatalog() {
-  if (!katalogP) katalogP = fetch(ERZ_BASIS + "erzaehler.json", { cache: "no-cache" })
+  if (!katalogP) katalogP = fetch(ERZ_BASIS + (SPRACHE === "en" ? "en/erzaehler.json" : "erzaehler.json"), { cache: "no-cache" })   // Englisch: eigener Katalog, Dateien unter en/
     .then((r) => (r.ok ? r.json() : null)).catch(() => null)
     .then((k) => { if (!k) katalogP = null; erzStat.katalog = !!k; return k; });
   return katalogP;

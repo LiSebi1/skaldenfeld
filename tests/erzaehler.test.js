@@ -74,3 +74,27 @@ test("Jede Szene jeder Mission (auch die angehängte Ziel-Szene) und jeder Absch
   }
   gleich(fehlt, []);
 });
+
+// Englische Stimme (19.12.2026, gleiche Stimme „C“): eigener Katalog src/ton/erzaehler/en/erzaehler.json, Dateien unter en/
+const { spracheFestlegen, tx } = await import("../src/sprache.js");
+test("Englisch: jede Szene (auch die Ziel-Szene) und jeder Abschluss hat eine passende englische Aufnahme", () => {
+  const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
+  const K = lies("../src/daten/kampagne.json"), KAT = lies("../src/ton/erzaehler/en/erzaehler.json");
+  const fehlt = [];
+  spracheFestlegen("en");
+  try {
+    for (const h of K.heerfahrten) for (const m of h.missionen) {
+      filmTexte(m).forEach((text, i) => {
+        if (!text) return;
+        const a = aufnahmeFilm(KAT, m.id, i, text);
+        if (!a || !a.datei.startsWith("en/") || !existsSync(new URL("../src/ton/erzaehler/" + a.datei, import.meta.url))) fehlt.push(m.id + " Szene " + (i + 1));
+      });
+      const n = tx(m.story || {}, "nachher") || [];
+      if (n.length && !aufnahmeNachher(KAT, m.id, n)) fehlt.push(m.id + " Abschluss");
+    }
+    // Gegenprobe: ein deutscher Text passt nicht zur englischen Aufnahme
+    const m1 = K.heerfahrten[0].missionen[0];
+    wahr(!aufnahmeFilm(KAT, m1.id, 0, m1.film[0].text), "deutscher Text darf die englische Aufnahme nicht treffen");
+  } finally { spracheFestlegen("de"); }
+  gleich(fehlt, []);
+});

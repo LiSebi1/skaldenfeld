@@ -4,6 +4,30 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.141 — 19.12.2026
+Englische Erzählerstimme.
+
+### Hinzugefügt
+- **Erzähler auf Englisch**, gleiche Stimme „C“ wie im Deutschen (Sebastians Wahl aus 4 Hörproben):
+  - Alle 52 Filmszenen und Abschlüsse.
+  - `src/ton/erzaehler/en/`, Katalog `en/erzaehler.json`, das Spiel lädt ihn auf Englisch.
+- `werkzeuge/stimme/erzaehler.py --sprache=en`:
+  - Liest die Texte aus den `_en`-Feldern, die Ziel-Szene heißt „Your objectives: …“.
+  - Englische Aussprache-Hilfen, Whisper-Prüfung auf Englisch.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Neu: Jede englische Szene und jeder Abschluss hat eine passende englische Aufnahme.
+  - Gegenprobe: Ein deutscher Text trifft die englische Aufnahme nicht.
+- Erzeugung mit Whisper gegengehört:
+  - 118 Sätze, davon 117 mit mindestens 80 % Erkennung.
+  - Der eine Satz darunter: „Silberhafen“ wurde als „silverhaven“ erkannt.
+- Trockenlauf: Die 52 Texte des Werkzeugs sind identisch mit dem Spiel. Deutsch ist unverändert, alle 42 Szenen passen zum vorhandenen Katalog.
+- Browser: Englisch lädt `en/…mp3`, Deutsch die deutschen Dateien, keine Fehler.
+
 ## 0.7.140 — 19.12.2026
 Skaldenfeld auf Englisch: Spiel und Website.
 

@@ -2,6 +2,19 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.141",
+      "datum": "2026-12-19",
+      "uhrzeit": "15:06",
+      "titel": "Erzähler auf Englisch",
+      "titel_en": "English narrator",
+      "neu": [
+        "Auf Englisch erzählt jetzt auch der Erzähler die Filmszenen – mit derselben Stimme wie im Deutschen."
+      ],
+      "neu_en": [
+        "The cutscenes now have an English narrator – with the same voice as in German."
+      ]
+    },
+    {
       "version": "0.7.140",
       "datum": "2026-12-19",
       "uhrzeit": "13:01",

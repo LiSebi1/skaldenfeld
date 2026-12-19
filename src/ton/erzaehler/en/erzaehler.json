@@ -1,0 +1,305 @@
+{
+ "stimme": "C",
+ "missionen": {
+  "m1_ankunft": {
+   "film": [
+    {
+     "datei": "en/m1_ankunft/film-1.mp3",
+     "text": "At the edge of the world, a single fire held back the endless winter – the Ancestral Hearth-Fire.",
+     "dauer": 5.95
+    },
+    {
+     "datei": "en/m1_ankunft/film-2.mp3",
+     "text": "But the embers have died. The Frost creeps down from the mountains – and with it, creatures of ice.",
+     "dauer": 5.55
+    },
+    {
+     "datei": "en/m1_ankunft/film-3.mp3",
+     "text": "Long ago the elders sealed away Muspel, the realm of fire, lest it devour the world. Now the last ember rests there.",
+     "dauer": 7.47
+    },
+    {
+     "datei": "en/m1_ankunft/film-4.mp3",
+     "text": "You lead your clan south into the Espenhain Valley. Here the ground is still warm enough for a new settlement.",
+     "dauer": 5.91
+    },
+    {
+     "datei": "en/m1_ankunft/film-5.mp3",
+     "text": "Your Longhouse stands in the Aspen Wood. To the north, Frost Crawlers and a Cave Wight lurk in their lairs – Frost raids will come from there, too. To the south, at Ravenrock, strange banners fly: the way there is still barred.",
+     "dauer": 12.87
+    },
+    {
+     "datei": "en/m1_ankunft/film-6.mp3",
+     "text": "Your objectives: Grow your village to 8 citizens, take the Pasture Ground just to the south for its Food, and drive the Frost Crawlers out of the Grey Quarry in the north – you will need its Stone.",
+     "dauer": 9.81
+    }
+   ],
+   "nachher": {
+    "datei": "en/m1_ankunft/nachher.mp3",
+    "text": "The village stands, the fires burn. In the Grey Quarry your people found greenish veins between the stones – copper. The elders say: whoever wants to defy the Frost needs more than wood and stone. They need a forge.",
+    "dauer": 14.08
+   }
+  },
+  "m2_kupferhang": {
+   "film": [
+    {
+     "datei": "en/m2_kupferhang/film-1.mp3",
+     "text": "At the Copper Slope, copper and tin lie bare in the rock – but a Cave Wight dwells there and tolerates no one.",
+     "dauer": 6.03
+    },
+    {
+     "datei": "en/m2_kupferhang/film-2.mp3",
+     "text": "Behind Ravenrock another clan stirs: the Ravens under Jarl Hrafnkel. For now they only watch you.",
+     "dauer": 6.51
+    },
+    {
+     "datei": "en/m2_kupferhang/film-3.mp3",
+     "text": "Conquer the slope, build a Smelter and a Smithy – Bronze makes your warriors stronger.",
+     "dauer": 4.67
+    },
+    {
+     "datei": "en/m2_kupferhang/film-4.mp3",
+     "text": "Your objectives: Conquer the Copper Slope · Smelt 10 Bronze · Forge Bronze gear for your warriors",
+     "dauer": 5.97
+    }
+   ],
+   "nachher": {
+    "datei": "en/m2_kupferhang/nachher.mp3",
+    "text": "For the first time in moons, a forge glows in the vale. Your warriors wear Bronze. But the smoke can be seen from afar. Hrafnkel now knows there is something to be taken here.",
+    "dauer": 10.56
+   }
+  },
+  "m3_rabenfels": {
+   "film": [
+    {
+     "datei": "en/m3_rabenfels/film-1.mp3",
+     "text": "The Ravens attack. Hrafnkel wants the forge – and the vale.",
+     "dauer": 3.92
+    },
+    {
+     "datei": "en/m3_rabenfels/film-2.mp3",
+     "text": "Hold your borders, build Watchtowers and gather an army. Then march up to Ravenrock.",
+     "dauer": 4.97
+    },
+    {
+     "datei": "en/m3_rabenfels/film-3.mp3",
+     "text": "Do not forget the Frost: it cares not who fights whom.",
+     "dauer": 3.33
+    },
+    {
+     "datei": "en/m3_rabenfels/film-4.mp3",
+     "text": "Your objectives: Put Jarl Hrafnkel to flight · Conquer Ravenrock",
+     "dauer": 4.31
+    }
+   ],
+   "nachher": {
+    "datei": "en/m3_rabenfels/nachher.mp3",
+    "text": "Ravenrock has fallen, Hrafnkel is beaten – but he escapes into the mountains. In his hall you find an old map: a pass to the north, and beyond it a valley where the earth glows.",
+    "dauer": 10.36
+   }
+  },
+  "m4_frostpass": {
+   "film": [
+    {
+     "datei": "en/m4_frostpass/film-1.mp3",
+     "text": "The pass to the north lies in eternal winter. The fields yield little, and the Frost attacks more often than in the vale.",
+     "dauer": 6.67
+    },
+    {
+     "datei": "en/m4_frostpass/film-2.mp3",
+     "text": "In the Iron Pit lies Iron Ore – harder than Bronze.",
+     "dauer": 3.31
+    },
+    {
+     "datei": "en/m4_frostpass/film-3.mp3",
+     "text": "In the north dwells the Frostheart, a huge beast of ice that guards the pass. Shatter it.",
+     "dauer": 5.65
+    },
+    {
+     "datei": "en/m4_frostpass/film-4.mp3",
+     "text": "Your objectives: Conquer the Iron Pit · Forge Iron gear for your warriors · Defeat the Frostheart (Fjord Beast)",
+     "dauer": 7.21
+    }
+   ],
+   "nachher": {
+    "datei": "en/m4_frostpass/nachher.mp3",
+    "text": "With the Frostheart gone, the cold breaks at the pass. The way north is open. Smoke rises on the horizon: the Ember Vale. And on the slopes before it, black Raven banners fly.",
+    "dauer": 11.93
+   }
+  },
+  "m5_gluttal": {
+   "film": [
+    {
+     "datei": "en/m5_gluttal/film-1.mp3",
+     "text": "Beneath the Ember Vale sleeps the Primal Ember – the fire from which the Ancestral Hearth-Fire was once kindled.",
+     "dauer": 5.95
+    },
+    {
+     "datei": "en/m5_gluttal/film-2.mp3",
+     "text": "Hrafnkel has dug in at Blackwatch. He wants the Primal Ember for himself – and the Frost wants to snuff it out.",
+     "dauer": 6.25
+    },
+    {
+     "datei": "en/m5_gluttal/film-3.mp3",
+     "text": "Gather Renown, Iron and Stone, fight your way to the Ember Rift and open the Seal.",
+     "dauer": 4.59
+    },
+    {
+     "datei": "en/m5_gluttal/film-4.mp3",
+     "text": "Your objectives: Open the Seal in the Ember Rift (20 Iron, 40 Stone, needs 100 Renown)",
+     "dauer": 6.43
+    }
+   ],
+   "nachher": {
+    "datei": "en/m5_gluttal/nachher.mp3",
+    "text": "The Seal breaks. Warm light rises from the rift, and the snow on the slopes begins to melt. You carry an ember of the primal flame back to Espenhain. The Hearth-Fire burns again – the first campaign is complete.",
+    "dauer": 13.16
+   }
+  },
+  "m6_nebelfjord": {
+   "film": [
+    {
+     "datei": "en/m6_nebelfjord/film-1.mp3",
+     "text": "The Primal Ember burns again in Espenhain. But Hrafnkel has escaped – west, through a narrow gorge in the mountains.",
+     "dauer": 7.15
+    },
+    {
+     "datei": "en/m6_nebelfjord/film-2.mp3",
+     "text": "Your army follows his trail over the pass into the Nebelfjord. Everything here is strange, and he may be lurking behind every rock.",
+     "dauer": 7.89
+    },
+    {
+     "datei": "en/m6_nebelfjord/film-3.mp3",
+     "text": "At the Harbour Market the people of the fjords trade. Take it and build a Trading Post – here, Silver opens every door.",
+     "dauer": 6.85
+    },
+    {
+     "datei": "en/m6_nebelfjord/film-4.mp3",
+     "text": "Your objectives: Take the Harbour Market · Build a Trading Post · Trade three times at the Trading Post · Grow to 10 citizens",
+     "dauer": 7.85
+    }
+   ],
+   "nachher": {
+    "datei": "en/m6_nebelfjord/nachher.mp3",
+    "text": "The merchants at the harbour know everyone who comes through the fjord. And they speak of a Jarl with a Raven banner. He has made a pact, they whisper – with the Frost. Wherever his warriors march, the land freezes.",
+    "dauer": 12.84
+   }
+  },
+  "m7_eis": {
+   "film": [
+    {
+     "datei": "en/m7_eis/film-1.mp3",
+     "text": "Hrafnkel's pact works faster than you thought. Overnight the Frost has crept down over the Mist Hollow.",
+     "dauer": 6.13
+    },
+    {
+     "datei": "en/m7_eis/film-2.mp3",
+     "text": "Almost the whole land lies under ice – only the Fjord Meadow is still free. Stone, ore and wood: all under the Frost.",
+     "dauer": 7.51
+    },
+    {
+     "datei": "en/m7_eis/film-3.mp3",
+     "text": "And the ice keeps growing. Win back the land, hold it, and break the Frost Nest in the Mist Hollow.",
+     "dauer": 5.39
+    },
+    {
+     "datei": "en/m7_eis/film-4.mp3",
+     "text": "Your objectives: Win back 2 territories from the Frostland · Hold 2 reclaimed territories for 10 minutes · Destroy the Frost Nest in the Mist Hollow",
+     "dauer": 8.89
+    }
+   ],
+   "nachher": {
+    "datei": "en/m7_eis/nachher.mp3",
+    "text": "The nest in the Mist Hollow is shattered, the ice recedes from the cliffs. Where your warriors stand, the ground thaws. But in the east, beyond the fjord, fires glimmer in the Raven Redoubt. Hrafnkel is arming – and he needs Steel.",
+    "dauer": 14.36
+   }
+  },
+  "m8_stahl": {
+   "film": [
+    {
+     "datei": "en/m8_stahl/film-1.mp3",
+     "text": "The merchants at the harbour know more: Hrafnkel is having Steel forged in the Raven Redoubt – harder than anything your clan knows.",
+     "dauer": 6.83
+    },
+    {
+     "datei": "en/m8_stahl/film-2.mp3",
+     "text": "Steel needs a fire that burns hotter than wood. The charcoal burners of the fjord char wood in their stacks – Iron and Charcoal make Steel.",
+     "dauer": 7.57
+    },
+    {
+     "datei": "en/m8_stahl/film-3.mp3",
+     "text": "Hrafnkel's warriors hold the Copper Knoll, the Mist Hollow and the Iron Gully. Build a Charcoal Kiln, bring the Smelter to its hottest fire and equip your warriors with Steel. But Hrafnkel will no longer merely watch.",
+     "dauer": 11.79
+    },
+    {
+     "datei": "en/m8_stahl/film-4.mp3",
+     "text": "Your objectives: Build a Charcoal Kiln · Conquer the Iron Gully – the Iron for the Steel lies there · Smelt 20 Steel · Forge Steel gear for your Axe Warriors · Win the Copper Knoll back from the Raven Clan · Defeat 8 Raven Warriors",
+     "dauer": 14.93
+    }
+   ],
+   "nachher": {
+    "datei": "en/m8_stahl/nachher.mp3",
+    "text": "The Steel gleams blue on your warriors' axes. For the first time they are a match for Hrafnkel's men. His scouts have fled west across the fjord – to the Ice Coast. There, the merchants say, something great waits in the ice.",
+    "dauer": 14.14
+   }
+  },
+  "m9_silber": {
+   "film": [
+    {
+     "datei": "en/m9_silber/film-1.mp3",
+     "text": "Hrafnkel's scouts have fled to the Ice Coast. Here the ground is hard, the wind cutting – and Silver flows freely.",
+     "dauer": 6.97
+    },
+    {
+     "datei": "en/m9_silber/film-2.mp3",
+     "text": "In Silberhafen, mercenaries sell their axes to the highest bidder. And the spear-makers of the coast know a remedy against great beasts.",
+     "dauer": 7.67
+    },
+    {
+     "datei": "en/m9_silber/film-3.mp3",
+     "text": "Your army reaches Silberhafen. Build a Trading Post, hire mercenaries and take Ravenwatch from Hrafnkel.",
+     "dauer": 6.13
+    },
+    {
+     "datei": "en/m9_silber/film-4.mp3",
+     "text": "Your objectives: Build a Trading Post and upgrade it to level 2 · Hire 3 mercenaries · Conquer Ravenwatch",
+     "dauer": 6.79
+    }
+   ],
+   "nachher": {
+    "datei": "en/m9_silber/nachher.mp3",
+    "text": "The Ravenwatch burns. Among the prisoners is a scout who talks – about the Giant's Grave in the west. There, he says, a giant of ice sleeps. The pact has woken him. Without spears, no one gets past him.",
+    "dauer": 13.88
+   }
+  },
+  "m10_eisriese": {
+   "film": [
+    {
+     "datei": "en/m10_eisriese/film-1.mp3",
+     "text": "In the west of the Ice Coast the ground shakes. The Ice Giant has awoken – roused by Hrafnkel's pact with the Frost.",
+     "dauer": 6.59
+    },
+    {
+     "datei": "en/m10_eisriese/film-2.mp3",
+     "text": "Axes splinter on his ice. Only long spears keep him at a distance and strike where he is vulnerable.",
+     "dauer": 6.01
+    },
+    {
+     "datei": "en/m10_eisriese/film-3.mp3",
+     "text": "Train Spearmen, march through the Cold Wood to the Giant's Grave and defeat the Ice Giant. Then break the Frost Nest in the Ice Fjord.",
+     "dauer": 7.69
+    },
+    {
+     "datei": "en/m10_eisriese/film-4.mp3",
+     "text": "Your objectives: Defeat the Ice Giant in the Giant's Grave · Destroy the Frost Nest in the Ice Fjord",
+     "dauer": 6.13
+    }
+   ],
+   "nachher": {
+    "datei": "en/m10_eisriese/nachher.mp3",
+    "text": "The Ice Giant has fallen. His ice shatters like glass, and the wind carries the Frost away from the west. Hrafnkel has lost his strongest weapon. He withdraws to his fortress – the Schwarzer Horst.",
+    "dauer": 12.54
+   }
+  }
+ }
+}
