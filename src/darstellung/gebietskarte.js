@@ -18,6 +18,7 @@ import { istTurm } from "../logik/armee.js";
 import { zeichneErzBrocken, bodenSchatten, bodenFuss, schneeSchatten, schneeStein, schneeKappe, schneeFuss, KALT_STEIN } from "./erzgrafik.js";
 import { zeichneFelsKachel, FELS_RGB } from "./felsgrafik.js";
 import { gebaeudeUnter } from "./treffer.js";
+import { t as tr, tx } from "../sprache.js";
 import { hafenAnlage, schiffZustand, arbeiterZustand } from "../logik/hafen.js";
 import { stilFuer, zeichneStegKachel, zeichneStand, zeichneKran, zeichneKram, zeichneHandelsschiff } from "./hafengrafik.js";
 import { zeichneSiedler, zeichneTier, zeichneFeuer, zeichneBaum, zeichnePfeil, zeichneZzz, zeichneStatusBlase, zeichnePlatzAbzeichen, baumVariante } from "./figurengrafik.js";
@@ -51,12 +52,12 @@ const GRENZ_FARBE = { gold: "#e6bc52", rot: "#c8503c", neutral: "#c2b295", dim: 
 // Wie bekommt man ein Gebiet? Gemeinsam für Karte und Info-Fenster.
 export function gebietsArt(g, besitz, frostland = false) {
   const art = g.eroberung?.art;
-  if (frostland) return { art: "kampf", icon: "❄️", text: "Frostland – besiege die Frost-Wächter, dann erobere es", farbe: "#8fc4e8" };   // Heerfahrt 2
-  if (besitz === "spieler") return { art: "eigen", icon: "👑", text: "Dein Gebiet", farbe: "#e6bc52" };
-  if (besitz === "gesperrt" || art === "story") return { art: "story", icon: "🔒", text: "Durch die Geschichte", farbe: "#9a90a8" };
-  if (besitz === "gegner") return { art: "kampf", icon: "🏴", text: "Rabenclan – besiege die Besatzung", farbe: "#c8503c" };   // vom Rabenclan besetzt
-  if (art === "waechter" || art === "angriff") return { art: "kampf", icon: "⚔️", text: "Nur durch Angriff", farbe: "#c8503c" };
-  if (art === "besetzen") return { art: "guete", icon: "💰", text: "Mit Gütern holbar", farbe: "#d9a441" };
+  if (frostland) return { art: "kampf", icon: "❄️", text: tr("Frostland – besiege die Frost-Wächter, dann erobere es", "Frostland – defeat the Frost guardians, then conquer it"), farbe: "#8fc4e8" };   // Heerfahrt 2
+  if (besitz === "spieler") return { art: "eigen", icon: "👑", text: tr("Dein Gebiet", "Your territory"), farbe: "#e6bc52" };
+  if (besitz === "gesperrt" || art === "story") return { art: "story", icon: "🔒", text: tr("Durch die Geschichte", "Through the story"), farbe: "#9a90a8" };
+  if (besitz === "gegner") return { art: "kampf", icon: "🏴", text: tr("Rabenclan – besiege die Besatzung", "Raven Clan – defeat the garrison"), farbe: "#c8503c" };   // vom Rabenclan besetzt
+  if (art === "waechter" || art === "angriff") return { art: "kampf", icon: "⚔️", text: tr("Nur durch Angriff", "Attack only"), farbe: "#c8503c" };
+  if (art === "besetzen") return { art: "guete", icon: "💰", text: tr("Mit Gütern holbar", "Obtainable with goods"), farbe: "#d9a441" };
   return null;
 }
 
@@ -1771,20 +1772,20 @@ export class GebietskarteAnsicht {
       const eigen = besitz === "spieler";
       let hell = false;
       if (art?.art === "guete") { try { hell = kannBesetzen(this.karte, this.zustand, g.id, this.themen).ok; } catch (_) { hell = false; } }
-      const kopf = (g.themaDef.icon ? g.themaDef.icon + " " : "") + g.name;
+      const kopf = (g.themaDef.icon ? g.themaDef.icon + " " : "") + tx(g, "name");
       const gesamt = g.bauplaetze.length;
       let zeile2 = "", voll = false;
       if (gesamt && besitz !== "gesperrt") {
         if (eigen) {
           const bel = (this.zustand.bebaut[g.id] || []).filter((b) => b != null).length;
           voll = bel >= gesamt;
-          zeile2 = `Bauplätze ${bel}/${gesamt}` + (voll ? " · voll" : "");
-        } else zeile2 = `Bauplätze ${gesamt}`;
+          zeile2 = tr(`Bauplätze ${bel}/${gesamt}`, `Building plots ${bel}/${gesamt}`) + (voll ? tr(" · voll", " · full") : "");
+        } else zeile2 = tr(`Bauplätze ${gesamt}`, `Building plots ${gesamt}`);
       }
-      const clanZeile = besitz === "gegner" && this.zustand.ki ? "Rabenclan" : art?.icon === "❄️" ? "Frostland" : "";
+      const clanZeile = besitz === "gegner" && this.zustand.ki ? tr("Rabenclan", "Raven Clan") : art?.icon === "❄️" ? "Frostland" : "";
       if (clanZeile && gesamt) {
         const bel = (this.zustand.ki.bebaut?.[g.id] || []).filter((b) => b != null).length;
-        zeile2 = `Bauplätze ${bel}/${gesamt}`;
+        zeile2 = tr(`Bauplätze ${bel}/${gesamt}`, `Building plots ${bel}/${gesamt}`);
       }
       const nutzbar = this.daten ? nutzbareRohstoffe(this.zustand, this.daten) : null;
       const rIcons = Object.keys(g.ressourcen || {}).filter((id) => resDef[id] && (!nutzbar || nutzbar.has(id)));

@@ -13,6 +13,7 @@
 
 import { startZustand, gebietNachId, grenztAnEigenes } from "./gebietskarte.js";
 import { bonusFuer, eignung } from "./standort.js";
+import { t, tx, istEnglisch } from "../sprache.js";
 
 export const ZUSTAND_VERSION = 1;
 
@@ -120,7 +121,7 @@ export function fehlendeKosten(z, kosten) {
   return f;
 }
 function kostenText(fehlt, D, namen) {
-  return "Zu wenig " + Object.entries(fehlt).map(([id, n]) => (namen?.[id]?.name || id) + " (es fehlen " + Math.ceil(n) + ")").join(", ");
+  return t("Zu wenig ", "Not enough ") + Object.entries(fehlt).map(([id, n]) => (tx(namen?.[id], "name") || id) + t(" (es fehlen " + Math.ceil(n) + ")", " (" + Math.ceil(n) + " missing)")).join(", ");
 }
 function bezahle(z, kosten) { for (const [id, n] of Object.entries(kosten || {})) z.lager[id] = runde((z.lager[id] || 0) - n); }
 function addiere(a, b, f = 1) { for (const [id, n] of Object.entries(b || {})) a[id] = (a[id] || 0) + n * f; return a; }
@@ -149,26 +150,26 @@ export function hafenBonus(karte, gid, nr) {
 export const istKai = (karte, gid, nr) => !!(karte && gebietNachId(karte, gid)?.bauplaetze[nr]?.kai);
 export function handelsWaren(z, D, g) { return g ? (stufeDef(D, g.typ, g.stufe)?.handelt || []) : []; }
 function postenBereit(z, D, g, d, was) {
-  if (!g || !d) return { ok: false, grund: "Kein Handelsposten" };
-  if (g.stufe < 1 || g.bau || g.abriss) return { ok: false, grund: "Der Handelsposten ist nicht bereit" };
-  if (g.eingefroren) return { ok: false, grund: "Eingefroren – erobere das Gebiet zurück" };
-  if (arbeiterDa(g) < 1) return { ok: false, grund: "Kein Händler da – teile einen Arbeiter zu", haendler: true };
+  if (!g || !d) return { ok: false, grund: t("Kein Handelsposten", "No Trading Post") };
+  if (g.stufe < 1 || g.bau || g.abriss) return { ok: false, grund: t("Der Handelsposten ist nicht bereit", "The Trading Post is not ready") };
+  if (g.eingefroren) return { ok: false, grund: t("Eingefroren – erobere das Gebiet zurück", "Frozen over – retake the territory") };
+  if (arbeiterDa(g) < 1) return { ok: false, grund: t("Kein Händler da – teile einen Arbeiter zu", "No trader here – assign a worker"), haendler: true };
   return null;
 }
 export function kannHandeln(z, D, gid, nr, ware, art, namen, karte = null) {
   const g = z.bebaut[gid]?.[nr], d = g && gebaeudeDef(D, g.typ);
-  if (!d?.handel) return { ok: false, grund: "Kein Handelsposten" };
+  if (!d?.handel) return { ok: false, grund: t("Kein Handelsposten", "No Trading Post") };
   const p = handelsPreise(z, D, g.typ, hafenBonus(karte, gid, nr))[ware];
-  if (!p || !p.menge) return { ok: false, grund: "Wird hier nicht gehandelt" };
+  if (!p || !p.menge) return { ok: false, grund: t("Wird hier nicht gehandelt", "Not traded here") };
   const kosten = art === "verkauf" ? { [ware]: p.menge } : { silber: p.kauf };
   const erhalt = art === "verkauf" ? { silber: p.verkauf } : { [ware]: p.menge };
   const basis = { ware, art, kosten, erhalt };
-  if (!handelsWaren(z, D, g).includes(ware)) return { ...basis, ok: false, gesperrt: true, grund: "Braucht einen größeren Handelsposten" };
+  if (!handelsWaren(z, D, g).includes(ware)) return { ...basis, ok: false, gesperrt: true, grund: t("Braucht einen größeren Handelsposten", "Needs a bigger Trading Post") };
   const nicht = postenBereit(z, D, g, d);
   if (nicht) return { ...basis, ...nicht };
   const fehlt = fehlendeKosten(z, kosten);
   if (Object.keys(fehlt).length) return { ...basis, ok: false, fehlt, grund: kostenText(fehlt, D, namen?.ressourcen) };
-  for (const [id, n] of Object.entries(erhalt)) if (lagerPlatzFuer(z, D, id) < n - 1e-9) return { ...basis, ok: false, voll: true, grund: "Kein Platz im Lager für " + (namen?.ressourcen?.[id]?.name || id) };
+  for (const [id, n] of Object.entries(erhalt)) if (lagerPlatzFuer(z, D, id) < n - 1e-9) return { ...basis, ok: false, voll: true, grund: t("Kein Platz im Lager für ", "No room in storage for ") + (tx(namen?.ressourcen?.[id], "name") || id) };
   return { ...basis, ok: true };
 }
 export function handeln(z, D, gid, nr, ware, art, namen, karte = null) {
@@ -187,18 +188,18 @@ export function soeldnerStand(z, D) {
 }
 export function kannAnheuernWirtschaft(z, D, gid, nr, typ, namen) {
   const g = z.bebaut[gid]?.[nr], d = g && gebaeudeDef(D, g.typ);
-  if (!d?.soeldner) return { ok: false, grund: "Kein Handelsposten" };
+  if (!d?.soeldner) return { ok: false, grund: t("Kein Handelsposten", "No Trading Post") };
   const kosten = d.soeldner[typ];
-  if (!kosten) return { ok: false, grund: "Diese Truppe gibt es hier nicht" };
+  if (!kosten) return { ok: false, grund: t("Diese Truppe gibt es hier nicht", "This troop is not available here") };
   const basis = { typ, kosten };
   if (!(stufeDef(D, g.typ, g.stufe)?.heuert || []).includes(typ)) {
     const ab = d.stufen.findIndex((s) => (s.heuert || []).includes(typ)) + 1;
-    return { ...basis, ok: false, gesperrt: true, grund: "Braucht Handelsposten Stufe " + (ab || "?") };
+    return { ...basis, ok: false, gesperrt: true, grund: t("Braucht Handelsposten Stufe ", "Needs Trading Post level ") + (ab || "?") };
   }
   const nicht = postenBereit(z, D, g, d);
   if (nicht) return { ...basis, ...nicht };
   const st = soeldnerStand(z, D);
-  if (!st.frei) return { ...basis, ok: false, grenze: true, grund: "Schon " + st.max + " Söldner im Dienst – fällt einer, kannst du einen neuen anheuern" };
+  if (!st.frei) return { ...basis, ok: false, grenze: true, grund: t("Schon " + st.max + " Söldner im Dienst – fällt einer, kannst du einen neuen anheuern", "Already " + st.max + " mercenaries in service – when one falls, you can hire a new one") };
   const fehlt = fehlendeKosten(z, kosten);
   if (Object.keys(fehlt).length) return { ...basis, ok: false, fehlt, grund: kostenText(fehlt, D, namen?.ressourcen) };
   return { ...basis, ok: true };
@@ -277,24 +278,24 @@ export function erschoepftIm(z, D, d, gid) {
 
 export function kannBauen(karte, z, D, gid, nr, typ, namen) {
   const g = gebietNachId(karte, gid), d = gebaeudeDef(D, typ);
-  if (!g || !d) return { ok: false, grund: "Unbekanntes Gebiet oder Gebäude" };
-  if (z.besitz[gid] !== "spieler") return { ok: false, grund: "Das Gebiet gehört dir nicht" };
-  if (!(nr >= 0 && nr < g.bauplaetze.length)) return { ok: false, grund: "Kein Bauplatz" };
-  if (z.bebaut[gid][nr]) return { ok: false, grund: "Bauplatz ist belegt" };
-  if (maxStufe(z, D, typ) < 1) return { ok: false, grund: "Noch nicht freigeschaltet", gesperrt: true };
+  if (!g || !d) return { ok: false, grund: t("Unbekanntes Gebiet oder Gebäude", "Unknown territory or building") };
+  if (z.besitz[gid] !== "spieler") return { ok: false, grund: t("Das Gebiet gehört dir nicht", "This territory is not yours") };
+  if (!(nr >= 0 && nr < g.bauplaetze.length)) return { ok: false, grund: t("Kein Bauplatz", "No building plot") };
+  if (z.bebaut[gid][nr]) return { ok: false, grund: t("Bauplatz ist belegt", "Building plot is occupied") };
+  if (maxStufe(z, D, typ) < 1) return { ok: false, grund: t("Noch nicht freigeschaltet", "Not unlocked yet"), gesperrt: true };
   // einmal: gibt es schon (Schmiede, Handelsposten); ort: passt nicht an diesen Platz/in dieses Gebiet (kein Wasser,
   // kein Erz/Stein, falsches Gelände) – beides erscheint im Bau-Menü gar nicht (bauMenueOptionen)
-  if (g.bauplaetze[nr].kai && typ !== "handelsposten") return { ok: false, ort: true, kai: true, grund: "Der Kai ist dem Handelsposten vorbehalten" };
+  if (g.bauplaetze[nr].kai && typ !== "handelsposten") return { ok: false, ort: true, kai: true, grund: t("Der Kai ist dem Handelsposten vorbehalten", "The quay is reserved for the Trading Post") };
   // Handelsposten nur am Kai eines Hafens (Wunsch 17.12.2026) – wer handeln will, muss den Hafen erobern
-  if (d.nur_kai && !g.bauplaetze[nr].kai) return { ok: false, ort: true, nurKai: true, grund: "Nur am Kai eines Hafens" };
-  if (d.einzigartig && alleGebaeude(z).some((b) => b.g.typ === typ)) return { ok: false, einmal: true, grund: "Gibt es nur einmal" };
-  if (d.themen && !d.themen.includes(g.thema)) return { ok: false, ort: true, grund: "Nur in: " + d.themen.map((t) => namen?.themen?.[t]?.name || t).join(", ") };
-  if (d.rohstoff && !rohstoffQuelle(z, d, gid)) return { ok: false, ort: true, grund: "Kein " + d.rohstoff.map((id) => namen?.ressourcen?.[id]?.name || id).join("/") + " in diesem Gebiet" };
+  if (d.nur_kai && !g.bauplaetze[nr].kai) return { ok: false, ort: true, nurKai: true, grund: t("Nur am Kai eines Hafens", "Only on a harbour quay") };
+  if (d.einzigartig && alleGebaeude(z).some((b) => b.g.typ === typ)) return { ok: false, einmal: true, grund: t("Gibt es nur einmal", "Only one allowed") };
+  if (d.themen && !d.themen.includes(g.thema)) return { ok: false, ort: true, grund: t("Nur in: ", "Only in: ") + d.themen.map((th) => tx(namen?.themen?.[th], "name") || th).join(", ") };
+  if (d.rohstoff && !rohstoffQuelle(z, d, gid)) return { ok: false, ort: true, grund: istEnglisch() ? "No " + d.rohstoff.map((id) => tx(namen?.ressourcen?.[id], "name") || id).join("/") + " in this territory" : "Kein " + d.rohstoff.map((id) => namen?.ressourcen?.[id]?.name || id).join("/") + " in diesem Gebiet" };
   if (d.umgebung) {
     const n = eignung(karte, gid, nr, typ)?.anzahl || 0;
-    if (n < d.umgebung.min) return { ok: false, ort: true, grund: (d.umgebung.art === "wasser" ? "Zu wenig Wasser in der Nähe" : "Zu wenig freie Felder rundum") + " (" + n + "/" + d.umgebung.min + ")", umgebung: true };
+    if (n < d.umgebung.min) return { ok: false, ort: true, grund: (d.umgebung.art === "wasser" ? t("Zu wenig Wasser in der Nähe", "Not enough water nearby") : t("Zu wenig freie Felder rundum", "Not enough free fields around")) + " (" + n + "/" + d.umgebung.min + ")", umgebung: true };
   }
-  if (d.rohstoff && erschoepftIm(z, D, d, gid)) return { ok: false, ort: true, erschoepft: true, grund: "Kein " + d.rohstoff.filter((id) => z.vorrat[gid]?.[id] != null).map((id) => namen?.ressourcen?.[id]?.name || id).join("/") + " mehr – alles abgebaut" };
+  if (d.rohstoff && erschoepftIm(z, D, d, gid)) return { ok: false, ort: true, erschoepft: true, grund: istEnglisch() ? "No " + d.rohstoff.filter((id) => z.vorrat[gid]?.[id] != null).map((id) => tx(namen?.ressourcen?.[id], "name") || id).join("/") + " left – all mined out" : "Kein " + d.rohstoff.filter((id) => z.vorrat[gid]?.[id] != null).map((id) => namen?.ressourcen?.[id]?.name || id).join("/") + " mehr – alles abgebaut" };
   const fehlt = fehlendeKosten(z, d.stufen[0].kosten);
   if (Object.keys(fehlt).length) return { ok: false, grund: kostenText(fehlt, D, namen?.ressourcen), fehlt };
   return { ok: true };
@@ -304,7 +305,7 @@ export function kannBauen(karte, z, D, gid, nr, typ, namen) {
 export function bauOptionen(karte, z, D, gid, nr, namen) {
   return Object.keys(D.gebaeude).map((typ) => {
     const d = D.gebaeude[typ], p = kannBauen(karte, z, D, gid, nr, typ, namen);
-    return { typ, name: d.name, icon: d.icon, text: d.text, kosten: d.stufen[0].kosten, bauzeit: d.stufen[0].bauzeit, maxStufe: maxStufe(z, D, typ), ...p };
+    return { typ, name: tx(d, "name"), icon: d.icon, text: tx(d, "text"), kosten: d.stufen[0].kosten, bauzeit: d.stufen[0].bauzeit, maxStufe: maxStufe(z, D, typ), ...p };
   });
 }
 
@@ -329,13 +330,13 @@ export function baue(karte, z, D, gid, nr, typ, namen) {
 
 export function kannAusbauen(z, D, gid, nr, namen) {
   const g = z.bebaut[gid]?.[nr];
-  if (!g) return { ok: false, grund: "Kein Gebäude" };
+  if (!g) return { ok: false, grund: t("Kein Gebäude", "No building") };
   const d = gebaeudeDef(D, g.typ);
-  if (g.abriss) return { ok: false, grund: "Wird abgerissen" };
-  if (g.bau) return { ok: false, grund: g.stufe === 0 ? "Wird noch gebaut" : "Wird schon ausgebaut" };
-  if (g.stufe >= d.stufen.length) return { ok: false, grund: "Höchste Stufe erreicht", ende: true };
+  if (g.abriss) return { ok: false, grund: t("Wird abgerissen", "Being demolished") };
+  if (g.bau) return { ok: false, grund: g.stufe === 0 ? t("Wird noch gebaut", "Still being built") : t("Wird schon ausgebaut", "Already being upgraded") };
+  if (g.stufe >= d.stufen.length) return { ok: false, grund: t("Höchste Stufe erreicht", "Highest level reached"), ende: true };
   const ziel = g.stufe + 1, s = d.stufen[ziel - 1];
-  if (ziel > maxStufe(z, D, g.typ)) return { ok: false, grund: "Stufe " + ziel + " noch nicht freigeschaltet", gesperrt: true, ziel, kosten: s.kosten, bauzeit: s.bauzeit };
+  if (ziel > maxStufe(z, D, g.typ)) return { ok: false, grund: t("Stufe " + ziel + " noch nicht freigeschaltet", "Level " + ziel + " not unlocked yet"), gesperrt: true, ziel, kosten: s.kosten, bauzeit: s.bauzeit };
   const fehlt = fehlendeKosten(z, s.kosten);
   if (Object.keys(fehlt).length) return { ok: false, grund: kostenText(fehlt, D, namen?.ressourcen), fehlt, ziel, kosten: s.kosten, bauzeit: s.bauzeit };
   return { ok: true, ziel, kosten: s.kosten, bauzeit: s.bauzeit };
@@ -366,9 +367,9 @@ function fertigstellen(z, D, g) {
 export function abrissDauer(D, g) { return Math.max(5, Math.round((stufeDef(D, g.typ, Math.max(1, g.stufe))?.bauzeit || 10) / 2)); }
 export function abreissen(z, D, gid, nr) {
   const g = z.bebaut[gid]?.[nr];
-  if (!g) return { ok: false, grund: "Kein Gebäude" };
-  if (gebaeudeDef(D, g.typ)?.abreissbar === false) return { ok: false, grund: "Kann nicht abgerissen werden" };
-  if (g.abriss) return { ok: false, grund: "Wird schon abgerissen" };
+  if (!g) return { ok: false, grund: t("Kein Gebäude", "No building") };
+  if (gebaeudeDef(D, g.typ)?.abreissbar === false) return { ok: false, grund: t("Kann nicht abgerissen werden", "Cannot be demolished") };
+  if (g.abriss) return { ok: false, grund: t("Wird schon abgerissen", "Already being demolished") };
   if (g.stufe === 0) return abrissAbschliessen(z, D, gid, nr);
   auftragZurueck(z, D, g);    // Erz im Ofen / bezahlte Ausrüstung gehen zurück ins Lager
   g.bau = null;               // ein laufender Ausbau wird abgebrochen
@@ -578,18 +579,18 @@ export function ausruestungObjekt(z) {
 function schmiedeLaeuft(z) { return alleGebaeude(z).find(({ g }) => g.schmieden) || null; }
 export function kannSchmieden(z, D, gid, nr, stufe, namen, typ = "krieger") {
   const g = z.bebaut[gid]?.[nr], d = g && gebaeudeDef(D, g.typ);
-  if (!g || !d?.auftraege) return { ok: false, grund: "Keine Schmiede" };
+  if (!g || !d?.auftraege) return { ok: false, grund: t("Keine Schmiede", "No Smithy") };
   const a = d.auftraege[stufe];
-  if (!a) return { ok: false, grund: "Unbekannte Ausrüstung" };
-  const basis = { stufe: Number(stufe), typ, name: a.name, kosten: a.kosten, dauer: a.dauer };
+  if (!a) return { ok: false, grund: t("Unbekannte Ausrüstung", "Unknown gear") };
+  const basis = { stufe: Number(stufe), typ, name: tx(a, "name"), kosten: a.kosten, dauer: a.dauer };
   const hat = ausruestungsStufe(z, typ);
-  if (hat >= stufe) return { ...basis, ok: false, erledigt: true, grund: "Haben sie schon" };
-  if (g.stufe < 1 || g.bau || g.abriss) return { ...basis, ok: false, grund: "Die Schmiede ist nicht bereit" };
-  if (!(stufeDef(D, g.typ, g.stufe)?.schmiedet || []).includes(Number(stufe))) return { ...basis, ok: false, gesperrt: true, grund: "Braucht Schmiede Stufe " + stufe };
+  if (hat >= stufe) return { ...basis, ok: false, erledigt: true, grund: t("Haben sie schon", "Already forged") };
+  if (g.stufe < 1 || g.bau || g.abriss) return { ...basis, ok: false, grund: t("Die Schmiede ist nicht bereit", "The Smithy is not ready") };
+  if (!(stufeDef(D, g.typ, g.stufe)?.schmiedet || []).includes(Number(stufe))) return { ...basis, ok: false, gesperrt: true, grund: t("Braucht Schmiede Stufe ", "Needs Smithy level ") + stufe };
   // Stufe für Stufe: Bronze → Eisen → Stahl (Wunsch 18.12.2026 – vorher konnte der Bot Bronze und Eisen überspringen)
-  if (Number(stufe) > hat + 1) return { ...basis, ok: false, vorher: true, grund: "Erst " + (d.auftraege[hat + 1]?.name || "die Stufe davor") + " schmieden" };
+  if (Number(stufe) > hat + 1) return { ...basis, ok: false, vorher: true, grund: istEnglisch() ? "Forge " + (tx(d.auftraege[hat + 1], "name") || "the previous level") + " first" : "Erst " + (d.auftraege[hat + 1]?.name || "die Stufe davor") + " schmieden" };
   const lauf = schmiedeLaeuft(z);
-  if (lauf) return { ...basis, ok: false, grund: lauf.g === g ? "Es wird schon geschmiedet" : "Es wird schon in einer anderen Schmiede geschmiedet" };
+  if (lauf) return { ...basis, ok: false, grund: lauf.g === g ? t("Es wird schon geschmiedet", "Already forging") : t("Es wird schon in einer anderen Schmiede geschmiedet", "Already forging in another Smithy") };
   const fehlt = fehlendeKosten(z, a.kosten);
   if (Object.keys(fehlt).length) return { ...basis, ok: false, grund: kostenText(fehlt, D, namen?.ressourcen), fehlt };
   return { ...basis, ok: true };
@@ -644,12 +645,12 @@ export function setzeArbeiter(z, D, gid, nr, anzahl) {
 // ---------- Gebiete besetzen (ohne Kampf) ----------
 export function kannBesetzen(karte, z, gid, namen) {
   const g = gebietNachId(karte, gid);
-  if (!g) return { ok: false, grund: "Unbekanntes Gebiet" };
-  if (z.besitz[gid] === "spieler") return { ok: false, grund: "Gehört dir schon" };
+  if (!g) return { ok: false, grund: t("Unbekanntes Gebiet", "Unknown territory") };
+  if (z.besitz[gid] === "spieler") return { ok: false, grund: t("Gehört dir schon", "Already yours") };
   const e = g.eroberung;
-  if (z.besitz[gid] === "gesperrt" || e?.art === "story") return { ok: false, grund: "Durch die Geschichte freizuschalten" };
-  if (z.besitz[gid] === "gegner" || e?.art === "angriff" || e?.art === "waechter") return { ok: false, grund: "Erst die Verteidiger besiegen (⚔️ Armee schicken)", kampf: true };
-  if (!grenztAnEigenes(karte, z, gid)) return { ok: false, grund: "Grenzt nicht an dein Gebiet" };
+  if (z.besitz[gid] === "gesperrt" || e?.art === "story") return { ok: false, grund: t("Durch die Geschichte freizuschalten", "Unlocked through the story") };
+  if (z.besitz[gid] === "gegner" || e?.art === "angriff" || e?.art === "waechter") return { ok: false, grund: t("Erst die Verteidiger besiegen (⚔️ Armee schicken)", "Defeat the defenders first (⚔️ send the army)"), kampf: true };
+  if (!grenztAnEigenes(karte, z, gid)) return { ok: false, grund: t("Grenzt nicht an dein Gebiet", "Does not border your territory") };
   const kosten = e?.kosten || {};
   const fehlt = fehlendeKosten(z, kosten);
   if (Object.keys(fehlt).length) return { ok: false, grund: kostenText(fehlt, null, namen?.ressourcen), fehlt, kosten };
@@ -690,18 +691,22 @@ function sollProMin(karte, z, D, gid, g) {
 }
 
 // Anteil eines Arbeiters als Text: 0.5 → „½“, 1/3 → „⅓“, 1.5 → „1½“, 2 → „2“ (sonst eine Nachkommastelle)
-const BRUECHE = [[1 / 2, "½", "die Hälfte"], [1 / 3, "⅓", "ein Drittel"], [2 / 3, "⅔", "zwei Drittel"], [1 / 4, "¼", "ein Viertel"],
-  [3 / 4, "¾", "drei Viertel"], [1 / 5, "⅕", "ein Fünftel"], [2 / 5, "⅖", "zwei Fünftel"], [3 / 5, "⅗", "drei Fünftel"],
-  [4 / 5, "⅘", "vier Fünftel"], [1 / 6, "⅙", "ein Sechstel"], [5 / 6, "⅚", "fünf Sechstel"], [1 / 8, "⅛", "ein Achtel"]];
+const BRUECHE = [[1 / 2, "½", "die Hälfte", "half"], [1 / 3, "⅓", "ein Drittel", "a third"], [2 / 3, "⅔", "zwei Drittel", "two thirds"], [1 / 4, "¼", "ein Viertel", "a quarter"],
+  [3 / 4, "¾", "drei Viertel", "three quarters"], [1 / 5, "⅕", "ein Fünftel", "a fifth"], [2 / 5, "⅖", "zwei Fünftel", "two fifths"], [3 / 5, "⅗", "drei Fünftel", "three fifths"],
+  [4 / 5, "⅘", "vier Fünftel", "four fifths"], [1 / 6, "⅙", "ein Sechstel", "a sixth"], [5 / 6, "⅚", "fünf Sechstel", "five sixths"], [1 / 8, "⅛", "ein Achtel", "an eighth"]];
 export function anteilText(n) {
   const ganz = Math.floor(n + 1e-9), rest = n - ganz;
   if (rest < 1e-6) return String(ganz);
   const b = BRUECHE.find(([w]) => Math.abs(w - rest) < 0.005);
-  return b ? (ganz || "") + b[1] : String(Math.round(n * 10) / 10).replace(".", ",");
+  return b ? (ganz || "") + b[1] : String(Math.round(n * 10) / 10).replace(".", istEnglisch() ? "." : ",");
 }
 // Erklärung beim Abwechseln: „der Arbeiter wechselt zwischen den Erzen ab – je ein Drittel.“
 export function wechselText(arbeiter, anteil) {
   const b = BRUECHE.find(([w]) => Math.abs(w - anteil) < 0.005);
+  if (istEnglisch()) {
+    if (arbeiter === 1) return "the worker alternates between the ores – " + (b ? b[3] : anteilText(anteil) + " of a worker") + " each.";
+    return arbeiter + " workers split across " + Math.round(arbeiter / anteil) + " ores – " + anteilText(anteil) + " worker" + (anteil === 1 ? "" : "s") + " per ore (" + arbeiter + " in total).";
+  }
   if (arbeiter === 1) return "der Arbeiter wechselt zwischen den Erzen ab – je " + (b ? b[2] : anteilText(anteil) + " Arbeiter") + ".";
   // mehrere: „je zwei Drittel“ war unklar (wovon?) – Meldung 18.12.2026; jetzt mit Einheit und Summe
   const erze = Math.round(arbeiter / anteil);
@@ -960,7 +965,7 @@ export function gebaeudeInfo(karte, z, D, gid, nr, namen, opts) {
   const d = gebaeudeDef(D, g.typ), s = wirksam(D, g);
   const p = sollProMin(karte, z, D, gid, g);
   return {
-    typ: g.typ, name: d.name, icon: d.icon, text: d.text,
+    typ: g.typ, name: tx(d, "name"), icon: d.icon, text: tx(d, "text"),
     stufe: g.stufe, stufenGesamt: d.stufen.length, maxStufe: maxStufe(z, D, g.typ),
     arbeiter: g.arbeiter || 0, arbeiterMax: s?.arbeiter || 0,
     wohnplaetze: s?.wohnplaetze || 0, lager: s?.lager || 0,
@@ -977,14 +982,14 @@ export function gebaeudeInfo(karte, z, D, gid, nr, namen, opts) {
     abriss: g.abriss ? {
       fortschritt: g.abriss.dauer > 0 ? 1 - g.abriss.rest / g.abriss.dauer : 1, restS: Math.max(0, Math.ceil(g.abriss.rest)),
       aktiv: opts?.bauAktiv ? opts.bauAktiv.has(gid + "/" + nr) : true,
-      wartet: opts?.bauAktiv && !opts.bauAktiv.has(gid + "/" + nr) ? (z.siedler === 0 ? "Keine Siedler – der Abriss ruht" : "Abrissarbeiter ist unterwegs …") : null,
+      wartet: opts?.bauAktiv && !opts.bauAktiv.has(gid + "/" + nr) ? (z.siedler === 0 ? t("Keine Siedler – der Abriss ruht", "No settlers – demolition is on hold") : t("Abrissarbeiter ist unterwegs …", "Demolition worker is on the way …")) : null,
     } : null,
     bau: g.bau ? {
       ziel: g.bau.ziel, fortschritt: g.bau.dauer > 0 ? 1 - g.bau.rest / g.bau.dauer : 1, restS: Math.max(0, Math.ceil(g.bau.rest)),
       // aktiv/wartet nur sinnvoll, wenn die Anzeige die Liste der aktiven Baustellen mitgibt
       aktiv: opts?.bauAktiv ? opts.bauAktiv.has(gid + "/" + nr) : true,
       wartet: opts?.bauAktiv && !opts.bauAktiv.has(gid + "/" + nr)
-        ? (g.stufe === 0 && freieSiedler(z) === 0 ? "Keine freien Siedler – der Bau ruht" : "Wartet auf Bauarbeiter …") : null,
+        ? (g.stufe === 0 && freieSiedler(z) === 0 ? t("Keine freien Siedler – der Bau ruht", "No free settlers – construction is on hold") : t("Wartet auf Bauarbeiter …", "Waiting for builders …")) : null,
     } : null,
     ausbau: kannAusbauen(z, D, gid, nr, namen),
     abreissbar: d.abreissbar !== false,
@@ -997,7 +1002,7 @@ export function gebaeudeInfo(karte, z, D, gid, nr, namen, opts) {
       rezepte: schmelzRezepte(D, g.typ, g.stufe), alleRezepte: schmelzRezepte(D, g.typ, d.stufen.length),
     } : null,
     schmiede: d.auftraege && g.stufe >= 1 ? {
-      auftrag: g.schmieden ? { ...g.schmieden, name: d.auftraege[g.schmieden.stufe]?.name, fortschritt: g.schmieden.dauer > 0 ? 1 - g.schmieden.rest / g.schmieden.dauer : 1, restS: Math.max(0, Math.ceil(g.schmieden.rest)) } : null,
+      auftrag: g.schmieden ? { ...g.schmieden, name: tx(d.auftraege[g.schmieden.stufe], "name"), fortschritt: g.schmieden.dauer > 0 ? 1 - g.schmieden.rest / g.schmieden.dauer : 1, restS: Math.max(0, Math.ceil(g.schmieden.rest)) } : null,
       ausruestung: Object.fromEntries(AUSRUESTUNG_TYPEN.map((t) => [t, ausruestungsStufe(z, t)])),
     } : null,
   };

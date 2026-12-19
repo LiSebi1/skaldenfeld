@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#060b14">
+<title>Skaldenfeld – Your Clan. Your Fortress. Your Saga.</title>
+<meta name="description" content="Skaldenfeld: a Norse building and conquest game in your browser. Lead your clan into the Espenhain valley, conquer land, forge steel and rekindle the Primal Ember. No download, free during the test phase.">
+<link rel="icon" href="/web/logo.svg" type="image/svg+xml">
+<link rel="canonical" href="https://skaldenfeld.com/web/en.html">
+<link rel="alternate" hreflang="de" href="https://skaldenfeld.com/">
+<link rel="alternate" hreflang="en" href="https://skaldenfeld.com/web/en.html">
+<link rel="alternate" hreflang="x-default" href="https://skaldenfeld.com/web/en.html">
+<!-- Preview when sharing (WhatsApp, Instagram, TikTok, Discord …) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Skaldenfeld">
+<meta property="og:title" content="Skaldenfeld – Your Clan. Your Fortress. Your Saga.">
+<meta property="og:description" content="Building and conquest in the Viking north – right in your browser on phone, tablet and PC. Play now as an alpha tester, free during the test phase.">
+<meta property="og:url" content="https://skaldenfeld.com/web/en.html">
+<meta property="og:image" content="https://skaldenfeld.com/web/bilder/teilen.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_GB">
+<meta property="og:locale:alternate" content="de_AT">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/web/schrift/schrift.css">
+<script>document.documentElement.className+=' js'</script>
+<style>
+  :root{
+    --bg:#060b14; --bg2:#0a1220; --panel:#0d1728; --panel2:#101e33;
+    --ink:#f0e7d6; --muted:#b4bfcf; --faint:#8493a8;
+    --gold:#e6bc52;
+    --frost:#8fd3f4; --frost2:#c7e9fb; --ember:#f0872c; --ember2:#ffb35c;
+    --line:rgba(143,211,244,.16); --line2:rgba(255,255,255,.08);
+    --radius:18px;
+    --titel:'Grenze Gotisch',Georgia,serif;
+    --text:'Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth; -webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:var(--text); font-size:17px; line-height:1.6; -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  img{max-width:100%; display:block}
+  a{color:inherit}
+  ::selection{background:rgba(255,138,42,.35)}
+  :focus-visible{outline:2px solid var(--ember2); outline-offset:3px; border-radius:6px}
+  button,summary{min-height:44px}
+  h1,h2,h3{font-family:var(--titel); font-weight:800; line-height:1.1; margin:0; letter-spacing:.005em}
+  p{margin:0}
+  .wrap{width:min(1160px,100% - 40px); margin-inline:auto}
+  .eyebrow{display:inline-flex; align-items:center; gap:10px; font-size:.78rem; font-weight:800; letter-spacing:.22em; text-transform:uppercase; color:var(--frost)}
+  .eyebrow::before{content:""; width:28px; height:1px; background:linear-gradient(90deg,transparent,var(--frost))}
+  .section{padding:96px 0}
+  .section-head{max-width:720px; margin-bottom:44px}
+  .section-head h2{font-size:clamp(2.1rem,5vw,3.3rem); margin:14px 0 14px; color:var(--gold)}
+  .section-head p{color:var(--muted); font-size:1.08rem}
+
+  /* ---------- Kopfleiste ---------- */
+  .nav{
+    position:fixed; inset:0 0 auto 0; z-index:50;
+    background:linear-gradient(180deg,rgba(4,8,15,.9),rgba(4,8,15,.6) 70%,transparent);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    border-bottom:1px solid rgba(143,211,244,.08);
+  }
+  .nav-in{display:flex; align-items:center; gap:28px; height:64px; padding-top:env(safe-area-inset-top,0px)}
+  .brand{font-family:var(--titel); font-weight:800; font-size:1.5rem; letter-spacing:.06em; text-decoration:none; display:inline-flex; align-items:center; gap:10px; padding:8px 0; color:var(--gold)}
+  .brand img{width:34px; height:34px}
+  .nav-links{display:flex; gap:4px; margin-left:auto}
+  .nav-links a{text-decoration:none; color:var(--muted); font-weight:700; font-size:.95rem; padding:11px 12px; border-radius:10px}
+  .nav-links a:hover{color:var(--ink); background:rgba(255,255,255,.06)}
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:10px;
+    font-family:var(--text); font-weight:800; font-size:1rem; text-decoration:none; cursor:pointer;
+    padding:14px 28px; border-radius:12px; border:1px solid transparent;
+    transition:transform .18s ease, box-shadow .18s ease, background .18s ease, border-color .18s ease;
+    min-height:52px; text-align:center;
+  }
+  .btn-primary{background:linear-gradient(180deg,#ffa245,#f07300); color:#1c0e00; box-shadow:0 10px 34px rgba(255,122,0,.38), inset 0 1px 0 rgba(255,255,255,.45)}
+  .btn-primary:hover{transform:translateY(-2px); box-shadow:0 16px 42px rgba(255,122,0,.5), inset 0 1px 0 rgba(255,255,255,.45)}
+  .btn-ghost{background:rgba(10,20,36,.55); color:var(--ink); border-color:rgba(199,233,251,.35); backdrop-filter:blur(6px)}
+  .btn-ghost:hover{border-color:var(--frost); background:rgba(16,32,54,.75); transform:translateY(-2px)}
+  .discord-link{display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; margin-top:10px; padding:0 14px; border-radius:12px; color:#c9cdfb; font-weight:800; text-decoration:none; border:1px solid rgba(160,168,255,.35); background:rgba(88,101,242,.14)}
+  .discord-link:hover{background:rgba(88,101,242,.28); color:#fff}
+  .btn-nav{padding:10px 20px; min-height:44px; font-size:.95rem; white-space:nowrap; flex:none; margin-left:auto}
+  .nav-links + .btn-nav{margin-left:0}
+  .puls{animation:knopf 2.6s ease-in-out infinite}
+  @keyframes knopf{
+    0%,100%{box-shadow:0 10px 34px rgba(255,122,0,.38), inset 0 1px 0 rgba(255,255,255,.45)}
+    50%{box-shadow:0 10px 54px rgba(255,140,20,.75), 0 0 0 8px rgba(255,140,20,.12), inset 0 1px 0 rgba(255,255,255,.45)}
+  }
+
+  /* ---------- Startbereich ---------- */
+  .hero{background:#0b1626 url(/web/bilder/szene-fjord-poster.webp) center 42%/cover no-repeat; position:relative; min-height:100vh; min-height:100svh; display:flex; align-items:flex-end; isolation:isolate; overflow:hidden}
+  .hero-img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 50%; z-index:-3; animation:atmen 28s ease-in-out infinite alternate}
+  @keyframes atmen{from{transform:scale(1)}to{transform:scale(1.07)}}
+  @media (max-width:700px){.hero{background-image:url(/web/bilder/szene-fjord-klein-poster.webp)}}
+  .hero::before{
+    content:""; position:absolute; inset:0; z-index:-2;
+    background:
+      linear-gradient(90deg,rgba(4,8,15,.82) 0%,rgba(4,8,15,.45) 46%,rgba(4,8,15,.05) 78%),
+      linear-gradient(0deg,var(--bg) 2%,rgba(6,11,20,.25) 34%,transparent 60%),
+      linear-gradient(180deg,rgba(4,8,15,.55),transparent 30%),
+      rgba(4,8,15,.42);
+  }
+  @media (max-width:700px){.hero::before{background:linear-gradient(0deg,var(--bg) 2%,rgba(6,11,20,.5) 40%,rgba(4,8,15,.55) 100%),rgba(4,8,15,.5)}}
+  #embers{position:absolute; inset:0; width:100%; height:100%; z-index:-1; pointer-events:none}
+  .hero-in{padding:130px 0 56px; width:min(1160px,100% - 40px); margin-inline:auto}
+  .alpha-badge{
+    display:inline-flex; align-items:center; gap:9px; padding:7px 14px 7px 11px; max-width:100%;
+    border:1px solid rgba(143,211,244,.4); border-radius:999px; background:rgba(8,18,32,.62); backdrop-filter:blur(6px);
+    font-size:.85rem; font-weight:800; letter-spacing:.02em; color:var(--frost2); line-height:1.35;
+  }
+  .alpha-badge .dot{flex:none; width:8px; height:8px; border-radius:50%; background:var(--ember); box-shadow:0 0 12px var(--ember); animation:pulse 2.2s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .hero h1{font-size:clamp(3rem,8.6vw,6.4rem); font-weight:800; margin:20px 0 20px; color:#fff; text-shadow:0 4px 40px rgba(0,0,0,.65); line-height:1}
+  .hero h1 .z{display:block; animation:baue .9s cubic-bezier(.2,.8,.2,1) backwards}
+  .hero h1 .z:nth-child(2){animation-delay:.25s}
+  .hero h1 .z:nth-child(3){animation-delay:.5s}
+  .hero h1 .ember{color:var(--ember2); text-shadow:0 0 36px rgba(255,138,42,.55),0 4px 40px rgba(0,0,0,.65)}
+  @keyframes baue{from{opacity:0; transform:translateY(26px) scale(.97); filter:blur(8px)}to{opacity:1; transform:none; filter:none}}
+  .hero-sub,.hero-ctas,.trust,.alpha-badge{animation:rein .8s ease-out .8s backwards}
+  .alpha-badge{animation-delay:0s}
+  @keyframes rein{from{opacity:0; transform:translateY(14px)}to{opacity:1; transform:none}}
+  .hero-sub{max-width:600px; font-size:clamp(1.05rem,2vw,1.22rem); color:#e1e9f4; text-shadow:0 2px 18px rgba(0,0,0,.8)}
+  .hero-sub strong{color:#fff}
+  .hero-ctas{display:flex; flex-wrap:wrap; gap:14px; margin:30px 0 18px}
+  .hero-ctas .btn{font-size:1.1rem; padding:16px 36px}
+  .trust{display:flex; flex-wrap:wrap; gap:8px 22px; color:var(--frost2); font-size:.94rem; font-weight:700; text-shadow:0 2px 12px rgba(0,0,0,.85)}
+  .trust span{display:inline-flex; align-items:center; gap:7px}
+  .trust svg{flex:none}
+  .scroll-hinweis{position:absolute; left:50%; bottom:14px; width:22px; height:36px; margin-left:-11px; border:2px solid rgba(199,233,251,.4); border-radius:12px; opacity:.7}
+  .scroll-hinweis::after{content:""; position:absolute; left:50%; top:6px; width:3px; height:7px; margin-left:-1.5px; border-radius:2px; background:var(--frost2); animation:rad 1.8s ease-in-out infinite}
+  @keyframes rad{0%{opacity:0; transform:translateY(0)}30%{opacity:1}100%{opacity:0; transform:translateY(12px)}}
+
+  /* ---------- Auf einen Blick ---------- */
+  .strip{border-block:1px solid var(--line); background:linear-gradient(180deg,var(--bg2),var(--bg))}
+  .strip-in{display:grid; grid-template-columns:repeat(4,1fr)}
+  .strip-item{padding:26px 24px; display:flex; gap:14px; align-items:flex-start}
+  .strip-item + .strip-item{border-left:1px solid var(--line2)}
+  .strip-item svg{flex:none; margin-top:3px}
+  .strip-item b{display:block; font-size:1rem; line-height:1.3}
+  .strip-item small{color:var(--muted); font-size:.9rem; line-height:1.45; display:block; margin-top:2px}
+
+  /* ---------- Live-Szene ---------- */
+  .live{padding-bottom:40px}
+  .rahmen-szene{position:relative; border-radius:var(--radius); overflow:hidden; border:1px solid var(--line); background:#0b1626 center/cover no-repeat; box-shadow:0 30px 90px rgba(0,0,0,.55), 0 0 0 1px rgba(255,138,42,.08); aspect-ratio:16/9}
+  .live-bild{background-image:url(/web/bilder/szene-start-poster.webp)}
+  @media (max-width:700px){.live-bild{background-image:url(/web/bilder/szene-start-klein-poster.webp)}}
+  .rahmen-szene img{width:100%; height:100%; object-fit:cover}
+  .live-tag{position:absolute; left:14px; top:14px; display:inline-flex; align-items:center; gap:8px; padding:6px 12px; border-radius:999px; background:rgba(5,10,18,.72); backdrop-filter:blur(6px); border:1px solid rgba(143,211,244,.3); font-size:.8rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--frost2)}
+  .live-tag i{width:8px; height:8px; border-radius:50%; background:#ff5a3c; box-shadow:0 0 10px #ff5a3c; animation:pulse 1.6s infinite}
+  .live-unter{display:flex; flex-wrap:wrap; gap:14px 28px; align-items:center; justify-content:space-between; margin-top:20px}
+  .live-unter p{color:var(--muted); max-width:62ch}
+
+  /* ---------- Geschichte ---------- */
+  .story-grid{display:grid; grid-template-columns:1fr 1.05fr; gap:56px; align-items:center}
+  .story-grid h2{font-size:clamp(2.1rem,5vw,3.3rem); margin:14px 0 18px; color:var(--gold)}
+  .story-grid .lead{font-size:1.2rem; line-height:1.55; color:#e6eef9}
+  .story-grid .lead em{color:var(--frost2); font-style:normal; font-weight:800}
+  .story-grid .more{color:var(--muted); margin-top:16px}
+  .story-fig{position:relative; margin:0}
+  .story-fig picture{display:block}
+  .story-fig img{border-radius:var(--radius); border:1px solid var(--line); aspect-ratio:16/10; object-fit:cover; width:100%; height:auto; display:block}
+  .story-fig figcaption{position:absolute; left:16px; bottom:16px; right:16px; background:rgba(5,10,18,.74); backdrop-filter:blur(8px); border:1px solid rgba(143,211,244,.22); border-radius:12px; padding:12px 16px; font-family:var(--titel); font-weight:700; color:var(--frost2); font-size:1.2rem; line-height:1.25}
+
+  /* ---------- Akte ---------- */
+  .acts{background:radial-gradient(900px 480px at 85% -10%,rgba(46,110,160,.22),transparent 60%),var(--bg2); border-block:1px solid var(--line2)}
+  .act-grid{display:grid; grid-template-columns:1fr 1fr; gap:22px}
+  .act{position:relative; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius); background:linear-gradient(160deg,var(--panel2),var(--panel)); padding:36px 34px 32px; transition:transform .25s ease, border-color .25s ease}
+  .act:hover{transform:translateY(-4px); border-color:rgba(255,138,42,.45)}
+  .act .numeral{position:absolute; right:10px; top:-24px; font-family:var(--titel); font-weight:800; font-size:9.5rem; line-height:1; color:transparent; -webkit-text-stroke:1px rgba(143,211,244,.24); pointer-events:none; user-select:none}
+  .act .tag{display:inline-block; font-size:.74rem; font-weight:800; letter-spacing:.18em; text-transform:uppercase; color:#1c0e00; background:linear-gradient(180deg,var(--ember2),var(--ember)); padding:4px 11px; border-radius:999px; margin-bottom:16px}
+  .act h3{font-size:1.9rem; margin-bottom:10px; position:relative; color:var(--gold)}
+  .act h3 .act-no{display:block; font-family:var(--text); font-size:.8rem; letter-spacing:.26em; text-transform:uppercase; color:var(--frost); margin-bottom:8px; font-weight:800}
+  .act p{color:var(--muted); position:relative; max-width:42ch}
+  .act-meta{display:flex; flex-wrap:wrap; gap:8px; margin-top:20px; position:relative}
+  .chip{font-size:.85rem; font-weight:700; color:var(--frost2); border:1px solid rgba(143,211,244,.3); border-radius:999px; padding:5px 12px; background:rgba(10,22,38,.5)}
+  .acts-note{margin-top:22px; color:var(--faint); font-size:.95rem; display:flex; gap:10px; align-items:flex-start}
+  .acts-note svg{flex:none; margin-top:4px}
+
+  /* ---------- Spielweise ---------- */
+  .play-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:22px}
+  .play-card{border:1px solid var(--line2); border-radius:var(--radius); padding:32px; background:linear-gradient(165deg,rgba(255,255,255,.035),rgba(255,255,255,0) 55%),var(--panel); transition:border-color .2s ease, transform .2s ease}
+  .play-card:hover{border-color:rgba(143,211,244,.35); transform:translateY(-3px)}
+  .play-icon{width:52px; height:52px; border-radius:14px; display:grid; place-items:center; margin-bottom:18px; background:rgba(255,138,42,.12); border:1px solid rgba(255,138,42,.32)}
+  .play-card:nth-child(even) .play-icon{background:rgba(143,211,244,.1); border-color:rgba(143,211,244,.32)}
+  .play-card h3{font-size:1.5rem; margin-bottom:9px; color:var(--gold)}
+  .play-card p{color:var(--muted)}
+  .forge{margin-top:22px; display:grid; grid-template-columns:1.15fr 1fr; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius); background:var(--panel)}
+  .forge picture{display:block; min-height:320px; background:#0b0807}
+  .forge img{width:100%; height:100%; object-fit:cover; min-height:320px}
+  .forge-body{padding:38px 36px; display:flex; flex-direction:column; justify-content:center}
+  .forge-body h3{font-size:1.8rem; margin-bottom:10px; color:var(--gold)}
+  .forge-body > p{color:var(--muted); margin-bottom:24px}
+  .chain{display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px}
+  .chain .node{font-weight:800; font-size:.95rem; padding:8px 14px; border-radius:10px; background:rgba(255,255,255,.05); border:1px solid var(--line2); color:var(--muted)}
+  .chain .node.result{color:#1c0e00; background:linear-gradient(180deg,var(--ember2),var(--ember)); border-color:transparent}
+  .chain .plus,.chain .arrow{color:var(--faint); font-weight:800}
+  /* Warenkette leuchtet nacheinander auf: Zutat 1, Zutat 2, Pfeil, Ergebnis */
+  .chain > *{animation:glimmen 6s ease-in-out infinite}
+  .chain > :nth-child(1){animation-delay:0s}
+  .chain > :nth-child(2){animation-delay:.35s}
+  .chain > :nth-child(3){animation-delay:.7s}
+  .chain > :nth-child(4){animation-delay:1.2s}
+  .chain > :nth-child(5){animation-delay:1.7s}
+  .chain.zwei > *{animation-delay:calc(var(--v,0s))}
+  .chain.zwei > :nth-child(1){--v:3s}.chain.zwei > :nth-child(2){--v:3.35s}.chain.zwei > :nth-child(3){--v:3.7s}.chain.zwei > :nth-child(4){--v:4.2s}.chain.zwei > :nth-child(5){--v:4.7s}
+  @keyframes glimmen{
+    0%,16%,100%{filter:none}
+    4%,10%{filter:brightness(1.5) drop-shadow(0 0 10px rgba(255,160,60,.85)); color:#fff}
+  }
+  .chain .node.result{animation-name:glimmen-erg}
+  @keyframes glimmen-erg{
+    0%,16%,100%{filter:none; transform:none}
+    5%,11%{filter:brightness(1.25) drop-shadow(0 0 16px rgba(255,138,42,.95)); transform:scale(1.1)}
+  }
+  .chain .node.frostig.result{background:linear-gradient(180deg,#d9f1fd,#7fc4e8)}
+
+  /* ---------- Schritte ---------- */
+  .steps{background:var(--bg2); border-block:1px solid var(--line2)}
+  .step-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:22px}
+  .step{position:relative; padding-top:26px}
+  .step::before{content:""; position:absolute; top:0; left:0; right:0; height:1px; background:linear-gradient(90deg,var(--ember),rgba(143,211,244,.25))}
+  .step .no{font-family:var(--titel); font-weight:800; font-size:3rem; color:var(--frost); line-height:1}
+  .step h3{font-size:1.4rem; margin:12px 0 8px; color:var(--gold)}
+  .step p{color:var(--muted); font-size:.98rem}
+
+  /* ---------- Bilder ---------- */
+  .galerie{display:grid; grid-template-columns:repeat(3,1fr); gap:16px}
+  .galerie figure{margin:0}
+  .galerie button{display:block; width:100%; padding:0; border:1px solid var(--line); border-radius:14px; overflow:hidden; background:var(--panel); cursor:zoom-in; aspect-ratio:16/10; position:relative; transition:transform .2s ease, border-color .2s ease}
+  .galerie button:hover{transform:translateY(-3px); border-color:rgba(255,138,42,.5)}
+  .galerie img{width:100%; height:100%; object-fit:cover}
+  .galerie figcaption{padding:10px 4px 0; font-size:.92rem; color:var(--muted); line-height:1.4}
+  .galerie figcaption b{display:block; color:var(--ink); font-size:1rem}
+  .galerie .bewegt button::after{content:"▶ play"; position:absolute; right:8px; top:8px; font-size:.72rem; font-weight:800; letter-spacing:.06em; padding:3px 9px; border-radius:999px; background:rgba(5,10,18,.75); color:var(--frost2); border:1px solid rgba(143,211,244,.3)}
+  dialog.gross{border:1px solid var(--line); border-radius:14px; background:var(--panel); color:var(--ink); padding:0; max-width:min(1100px,96vw); width:100%}
+  dialog.gross::backdrop{background:rgba(2,5,10,.88)}
+  dialog.gross img{width:100%; height:auto; max-height:80vh; object-fit:contain; background:#000}
+  dialog.gross p{padding:12px 16px; color:var(--muted); font-weight:700}
+  dialog.gross .zu{position:absolute; right:8px; top:8px; width:44px; height:44px; border-radius:50%; border:1px solid var(--line); background:rgba(5,10,18,.8); color:var(--ink); font-size:26px; line-height:1; cursor:pointer}
+
+  /* ---------- Früh dabei ---------- */
+  .alpha-box{position:relative; overflow:hidden; border-radius:24px; border:1px solid rgba(255,138,42,.35);
+    background:radial-gradient(700px 380px at 12% 110%,rgba(255,122,0,.2),transparent 60%),radial-gradient(700px 380px at 95% -10%,rgba(46,110,160,.3),transparent 60%),linear-gradient(160deg,var(--panel2),var(--panel));
+    padding:56px; display:grid; grid-template-columns:1.1fr 1fr; gap:48px; align-items:center}
+  .alpha-box h2{font-size:clamp(2.1rem,4.6vw,3.1rem); margin:14px 0 14px; color:var(--gold)}
+  .alpha-box .txt{color:var(--muted)}
+  .alpha-box .txt strong{color:var(--ink)}
+  .alpha-points{list-style:none; margin:22px 0 0; padding:0; display:grid; gap:10px}
+  .alpha-points li{display:flex; gap:11px; align-items:flex-start; color:#dde7f4; font-weight:600}
+  .alpha-points svg{flex:none; margin-top:4px}
+  .alpha-karte{background:rgba(5,10,18,.55); border:1px solid var(--line); border-radius:var(--radius); padding:30px; text-align:center}
+  .alpha-karte .gross-icon{font-size:3rem; line-height:1; margin-bottom:10px; filter:drop-shadow(0 0 18px rgba(255,200,80,.6))}
+  .alpha-karte h3{font-size:1.5rem; color:var(--gold); margin-bottom:8px}
+  .alpha-karte p{color:var(--muted); margin-bottom:20px}
+  .alpha-karte .btn{width:100%}
+
+  /* ---------- Geplant ---------- */
+  .road-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:22px}
+  .road{border:1px dashed rgba(143,211,244,.32); border-radius:var(--radius); padding:30px; background:rgba(13,23,40,.55)}
+  .road .tag{display:inline-block; font-size:.72rem; font-weight:800; letter-spacing:.18em; text-transform:uppercase; color:var(--frost); border:1px solid rgba(143,211,244,.4); padding:4px 11px; border-radius:999px; margin-bottom:16px}
+  .road h3{font-size:1.45rem; margin-bottom:9px; color:var(--gold)}
+  .road p{color:var(--muted); font-size:.98rem}
+
+  /* ---------- Fragen ---------- */
+  .faq{max-width:820px}
+  .faq details{border-bottom:1px solid var(--line2)}
+  .faq summary{cursor:pointer; list-style:none; display:flex; align-items:center; justify-content:space-between; gap:18px; padding:16px 4px; font-weight:800; font-size:1.08rem}
+  .faq summary::-webkit-details-marker{display:none}
+  .faq summary .chev{flex:none; transition:transform .25s ease; color:var(--ember2)}
+  .faq details[open] summary .chev{transform:rotate(180deg)}
+  .faq .answer{padding:0 4px 22px; color:var(--muted); max-width:68ch}
+
+  /* ---------- Schluss ---------- */
+  .finale{position:relative; isolation:isolate; text-align:center; padding:130px 0 120px; overflow:hidden}
+  .finale picture{display:contents}
+  .finale img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 62%; z-index:-2}
+  .finale::before{content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(180deg,var(--bg) 0%,rgba(6,11,20,.45) 34%,rgba(6,11,20,.55) 68%,var(--bg) 100%)}
+  .finale h2{font-size:clamp(2.8rem,8vw,5.2rem); font-weight:800; color:#fff; text-shadow:0 0 40px rgba(255,138,42,.5),0 4px 36px rgba(0,0,0,.7)}
+  .finale p{max-width:560px; margin:18px auto 32px; color:#e1e9f4; font-size:1.12rem; text-shadow:0 2px 16px rgba(0,0,0,.85)}
+  .finale .slogan{margin-top:26px; letter-spacing:.24em; font-size:.82rem; font-weight:800; color:var(--frost2); text-transform:uppercase}
+
+  footer{border-top:1px solid var(--line2); padding:36px 0 calc(36px + env(safe-area-inset-bottom,0px))}
+  .foot-in{display:flex; flex-wrap:wrap; gap:16px 36px; align-items:center; justify-content:space-between; color:var(--faint); font-size:.94rem}
+  .foot-in .brand{font-size:1.3rem}
+  .foot-links{display:flex; flex-wrap:wrap; gap:0 18px}
+  .foot-links a{text-decoration:none; padding:12px 2px; font-weight:700; color:var(--muted)}
+  .foot-links a:hover{color:var(--ink)}
+
+  /* Einblenden beim Scrollen: nur mit JS; ohne JS oder bei reduzierter Bewegung ist alles sofort da */
+  .js .reveal{opacity:0; transform:translateY(28px); transition:opacity .8s ease, transform .8s cubic-bezier(.2,.7,.2,1); transition-delay:var(--d,0s)}
+  .js .reveal.in{opacity:1; transform:none}
+  @media print{.js .reveal{opacity:1; transform:none}}
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    .js .reveal{opacity:1; transform:none; transition:none}
+    .alpha-badge .dot,.puls,.hero-img,.chain > *,.scroll-hinweis::after,.live-tag i{animation:none}
+    .hero h1 .z,.hero-sub,.hero-ctas,.trust,.alpha-badge{animation:none}
+    .btn,.play-card,.act,.galerie button{transition:none}
+  }
+
+  @media (max-width:960px){
+    .nav-links{display:none}
+    .strip-in{grid-template-columns:1fr 1fr}
+    .strip-item:nth-child(3){border-left:none}
+    .strip-item:nth-child(n+3){border-top:1px solid var(--line2)}
+    .story-grid{grid-template-columns:1fr; gap:34px}
+    .forge{grid-template-columns:1fr}
+    .forge img{min-height:230px; aspect-ratio:16/9}
+    .step-grid{grid-template-columns:1fr 1fr}
+    .alpha-box{grid-template-columns:1fr; padding:40px 30px; gap:34px}
+    .road-grid{grid-template-columns:1fr}
+    .galerie{grid-template-columns:repeat(2,1fr)}
+  }
+  @media (max-width:640px){
+    body{font-size:16.5px}
+    .section{padding:64px 0}
+    .hero-in{padding:104px 0 52px}
+    .hero-ctas .btn{flex:1 1 100%}
+    .alpha-badge{font-size:.78rem}
+    .act-grid,.play-grid{grid-template-columns:1fr}
+    .strip-in{grid-template-columns:1fr}
+    .strip-item{padding:18px 4px}
+    .strip-item + .strip-item{border-left:none; border-top:1px solid var(--line2)}
+    .step-grid{grid-template-columns:1fr}
+    .act{padding:30px 24px 26px}
+    .play-card{padding:26px 24px}
+    .forge-body{padding:30px 24px}
+    .alpha-box{padding:34px 22px}
+    .alpha-karte{padding:24px 18px}
+    .finale{padding:96px 0 88px}
+    .brand{font-size:1.3rem}
+    .btn-nav{padding:9px 16px; font-size:.92rem}
+    .nav-in{gap:14px}
+    .scroll-hinweis{display:none}
+    .act .numeral{font-size:7rem}
+    /* Bilderreihe am Handy: seitlich wischen */
+    .galerie{display:flex; gap:12px; overflow-x:auto; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; margin-inline:-20px; padding:4px 20px 14px; scrollbar-width:thin}
+    .galerie figure{flex:0 0 82%; scroll-snap-align:center}
+  }
+
+  /* Sprach-Umschalter DE | EN */
+  .sprache{display:inline-flex; align-items:center; flex:none; font-weight:800; font-size:.85rem; border:1px solid rgba(143,211,244,.3); border-radius:999px; overflow:hidden}
+  .sprache a{display:inline-flex; align-items:center; min-height:40px; padding:0 10px; color:var(--muted); text-decoration:none}
+  .sprache a:hover{color:var(--ink); background:rgba(255,255,255,.06)}
+  .sprache a[aria-current="true"]{background:rgba(255,157,60,.22); color:var(--ink)}
+  @media (max-width:640px){ .sprache a{padding:0 8px} .sprache{font-size:.8rem} }
+  @media (max-width:430px){ .nav-in{gap:8px} .nav .brand{font-size:1.02rem; gap:6px} .nav .brand img{width:30px; height:30px} .btn-nav{padding:8px 12px; font-size:.85rem} .sprache a{padding:0 7px} }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="#top" aria-label="Skaldenfeld – back to top"><img src="/web/logo.svg" width="34" height="34" alt="">Skaldenfeld</a>
+    <nav class="nav-links" aria-label="Page sections">
+      <a href="#geschichte">Story</a>
+      <a href="#kampagne">Campaign</a>
+      <a href="#spielweise">Gameplay</a>
+      <a href="#bilder">Screenshots</a>
+      <a href="#frueh">Early access</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <a class="btn btn-primary btn-nav" href="https://spiel.skaldenfeld.com/?lang=en" target="_blank" rel="noopener">Play now</a>
+    <span class="sprache" role="group" aria-label="Language"><a href="/web/index.html" data-sprache="de" hreflang="de" lang="de">DE</a><a href="/web/en.html" data-sprache="en" hreflang="en" lang="en" aria-current="true">EN</a></span>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- Startbereich -->
+  <section class="hero">
+    <picture>
+      <source media="(prefers-reduced-motion:reduce) and (max-width:700px)" srcset="/web/bilder/szene-fjord-klein-poster.webp">
+      <source media="(prefers-reduced-motion:reduce)" srcset="/web/bilder/szene-fjord-poster.webp">
+      <source media="(max-width:700px)" srcset="/web/bilder/szene-fjord-klein.webp">
+      <img class="hero-img" src="/web/bilder/szene-fjord.webp" width="1920" height="848" alt="Cinematic scene from the game: the clan's army marches along the shore of the Nebelfjord with torches, a longship lying in the fog" fetchpriority="high">
+    </picture>
+    <canvas id="embers" aria-hidden="true"></canvas>
+    <div class="hero-in">
+      <span class="alpha-badge"><span class="dot" aria-hidden="true"></span>Alpha · Acts 1 &amp; 2 playable · help shape it (💡 in the game)</span>
+      <h1><span class="z">Your clan.</span><span class="z">Your fortress.</span><span class="z ember">Your saga.</span></h1>
+      <p class="hero-sub"><strong>Skaldenfeld</strong> is a building and conquest game set in the Viking-age north – right in your browser, on PC, tablet and phone. Lead your clan through the campaign “Embers Beneath the Frost”, build settlements, forge bronze and steel, and face the Raven Clan.</p>
+      <div class="hero-ctas">
+        <a class="btn btn-primary puls" id="spielen" href="https://spiel.skaldenfeld.com/?lang=en" target="_blank" rel="noopener">Play now
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+        <a class="btn btn-ghost" href="#live">Take a look first</a>
+      </div>
+      <p class="hero-konto" style="margin:14px 0 0;font-weight:800;color:var(--ember2,#ffb35c)">Sign up free as an alpha tester &ndash; and start playing right away.</p>
+      <div class="trust">
+        <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" stroke="#ffb35c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>No download</span>
+        <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" stroke="#ffb35c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Phone, tablet, PC</span>
+        <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" stroke="#ffb35c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Add it to your home screen as an app</span>
+        <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" stroke="#ffb35c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Free during the test phase</span>
+      </div>
+    </div>
+    <span class="scroll-hinweis" aria-hidden="true"></span>
+  </section>
+
+  <!-- Auf einen Blick -->
+  <section class="strip" aria-label="At a glance">
+    <div class="wrap strip-in">
+      <div class="strip-item reveal">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#8fd3f4" stroke-width="1.8"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z" stroke="#8fd3f4" stroke-width="1.8"/></svg>
+        <div><b>No download</b><small>Open your browser and play – at spiel.skaldenfeld.com</small></div>
+      </div>
+      <div class="strip-item reveal" style="--d:.08s">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="13" height="10" rx="1.5" stroke="#8fd3f4" stroke-width="1.8"/><path d="M8 19h4M10 15v4" stroke="#8fd3f4" stroke-width="1.8" stroke-linecap="round"/><rect x="17.5" y="10" width="4" height="9" rx="1.2" stroke="#ffb35c" stroke-width="1.8"/></svg>
+        <div><b>Phone, tablet &amp; PC</b><small>Play anywhere, or add it to your home screen as an app</small></div>
+      </div>
+      <div class="strip-item reveal" style="--d:.16s">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l2.2 5.3L20 9l-4.2 3.9 1.1 5.8L12 15.9l-4.9 2.8 1.1-5.8L4 9l5.8-.7L12 3z" stroke="#ffb35c" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <div><b>Campaign in Acts</b><small>Every mission with objectives, stars and Clan Renown</small></div>
+      </div>
+      <div class="strip-item reveal" style="--d:.24s">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3c1 3.5-3.5 5-3.5 9a3.5 3.5 0 007 0c0-1.5-.8-2.6-1.6-3.8-.3 1-.9 1.6-1.7 2 .4-2.6.1-5-1.2-7.2z" stroke="#ffb35c" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 20c2-1 4.5-1.5 7-1.5S17 19 19 20" stroke="#8fd3f4" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <div><b>Narrator &amp; cinematics</b><small>Every mission opens like an old saga</small></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Echte Spielszene -->
+  <section class="section live" id="live">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow">Live from the game</span>
+        <h2>This is your valley.</h2>
+        <p>No paintings, just real footage: settlers fell timber, smoke rises, and at the edge of the land the Frost lurks.</p>
+      </div>
+      <div class="reveal">
+        <div class="rahmen-szene live-bild">
+          <picture>
+            <source media="(max-width:700px)" srcset="/web/bilder/szene-start-klein-poster.webp">
+            <img src="/web/bilder/szene-start-poster.webp" width="1920" height="1080" alt="Real in-game scene: settlers at work in the green Espenhain valley, with snow and frost creatures on the right" loading="lazy">
+          </picture>
+          <span class="live-tag"><i aria-hidden="true"></i>Real gameplay</span>
+        </div>
+        <div class="live-unter">
+          <p>Your people work on their own. You decide where to build, who to train and which land to conquer.</p>
+          <a class="btn btn-primary" href="https://spiel.skaldenfeld.com/?lang=en" target="_blank" rel="noopener">Play it yourself</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Geschichte -->
+  <section class="section" id="geschichte">
+    <div class="wrap story-grid">
+      <div class="reveal">
+        <span class="eyebrow">The story</span>
+        <h2>The Ancestral Hearth-Fire has gone out.</h2>
+        <p class="lead">A magical frost creeps across the land, and <em>Jarl Hrafnkel of the Raven Clan</em> has made a pact with it.</p>
+        <p class="more">You lead your clan south into the Espenhain valley, where the ground is still warm enough for a new settlement. Every mission opens with a narrator and a cinematic straight out of an old saga.</p>
+        <p class="more">Build your villages, forge weapons from bronze and steel, and hold out against the Frost raids – until the ember becomes a flame again.</p>
+      </div>
+      <figure class="story-fig reveal" style="--d:.12s">
+        <picture>
+          <source media="(max-width:700px)" srcset="/web/bilder/szene-frost-klein-poster.webp">
+          <img src="/web/bilder/szene-frost-poster.webp" width="1600" height="900" alt="Real in-game scene: a village at the edge of the snow, Frost Crawlers and a wight closing in" loading="lazy">
+        </picture>
+        <figcaption>“The Primal Ember must burn again.”</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- Akte -->
+  <section class="section acts" id="kampagne">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow">The campaign</span>
+        <h2>Embers Beneath the Frost</h2>
+        <p>The saga is divided into Acts. Two Acts with ten missions are already playable – more will follow.</p>
+      </div>
+      <div class="act-grid">
+        <article class="act reveal">
+          <span class="numeral" aria-hidden="true">I</span>
+          <span class="tag">Playable now</span>
+          <h3><span class="act-no">Act 1 · 5 missions</span>Campaign Espenhain</h3>
+          <p>The start of your saga: lead your clan to Espenhain, conquer the first territories and rekindle the hearth-fire before the Frost swallows everything.</p>
+          <div class="act-meta"><span class="chip">Mission objectives</span><span class="chip">Stars</span><span class="chip">Clan Renown</span><span class="chip">Narrator &amp; cinematics</span></div>
+        </article>
+        <article class="act reveal" style="--d:.12s">
+          <span class="numeral" aria-hidden="true">II</span>
+          <span class="tag">Playable now</span>
+          <h3><span class="act-no">Act 2 · 5 missions</span>Hrafnkel's Revenge</h3>
+          <p>Jarl Hrafnkel strikes back. The Raven Clan and the Frost close in – arm your warriors with bronze and steel, trade at the harbour and take on the Ice Giant.</p>
+          <div class="act-meta"><span class="chip">Mission objectives</span><span class="chip">Stars</span><span class="chip">Clan Renown</span><span class="chip">Narrator &amp; cinematics</span></div>
+        </article>
+      </div>
+      <p class="acts-note reveal">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 8v5M12 16.5v.1" stroke="#8fd3f4" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="12" r="9.2" stroke="#8fd3f4" stroke-width="1.8"/></svg>
+        <span>To be honest: Skaldenfeld is still in its test phase (alpha) and has not officially launched. You can already play Acts 1 and 2 – and your feedback helps shape what comes next.</span>
+      </p>
+    </div>
+  </section>
+
+  <!-- Spielweise -->
+  <section class="section" id="spielweise">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow">How it plays</span>
+        <h2>Build. Forge. Conquer.</h2>
+        <p>Strategy without the busywork: you lead, your people work.</p>
+      </div>
+      <div class="play-grid">
+        <article class="play-card reveal">
+          <div class="play-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20L16.5 7.5M14 4l6 6-3.5 1L15 7.5 14 4zM4 20l1-4 3 3-4 1z" stroke="#ffb35c" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <h3>Your people work. You lead.</h3>
+          <p>You command your Jarl and your army – your people work on their own, with no busywork. You make the decisions that matter.</p>
+        </article>
+        <article class="play-card reveal" style="--d:.1s">
+          <div class="play-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 21V10l4-2V5h3v2.2L14 5v3l3-1.5V21" stroke="#8fd3f4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 21h18M9.5 21v-5h4v5" stroke="#8fd3f4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <h3>Conquer and build</h3>
+          <p>Conquer territories and expand your settlements – woodcutters, hunting lodges, quarries, mines – and give your inhabitants work.</p>
+        </article>
+        <article class="play-card reveal">
+          <div class="play-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14.5 4.5l5 5M12 7l5 5-2.5 2.5-5-5L12 7zM9.5 9.5L4 15l5 5 5.5-5.5" stroke="#ffb35c" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 21h7" stroke="#ffb35c" stroke-width="1.9" stroke-linecap="round"/></svg></div>
+          <h3>Forge supply chains</h3>
+          <p>From raw material to weapon: copper and tin become bronze, iron and charcoal become steel. Equip your warriors better and better.</p>
+        </article>
+        <article class="play-card reveal" style="--d:.1s">
+          <div class="play-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l7 2.5v6c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5v-6L12 3z" stroke="#8fd3f4" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 3v18M5 8l14 6M19 8L5 14" stroke="#8fd3f4" stroke-width="1.4" opacity=".65"/></svg></div>
+          <h3>Hold back the Frost</h3>
+          <p>Frost raids and the Raven Clan threaten your settlements. Muster your army – Axe Warriors, Archers, Spearmen, Berserkers – and strike back.</p>
+        </article>
+      </div>
+
+      <div class="forge reveal">
+        <picture>
+          <source media="(max-width:700px)" srcset="/web/bilder/szene-werkstatt-klein-poster.webp">
+          <img src="/web/bilder/szene-werkstatt-poster.webp" width="1600" height="900" alt="Real in-game scene: a smithy, a smelting furnace with smoke and embers and a charcoal kiln at the harbour market, ships at the pier beside them" loading="lazy">
+        </picture>
+        <div class="forge-body">
+          <h3>From ore to blade</h3>
+          <p>Your economy decides your warriors. Master your supply chains and you march into battle with steel – if not, with wood.</p>
+          <div class="chain" role="img" aria-label="Supply chain: copper plus tin makes bronze">
+            <span class="node">Copper</span><span class="plus">+</span><span class="node">Tin</span><span class="arrow">→</span><span class="node result">Bronze</span>
+          </div>
+          <div class="chain zwei" role="img" aria-label="Supply chain: iron plus charcoal makes steel" style="margin-bottom:0">
+            <span class="node">Iron</span><span class="plus">+</span><span class="node">Charcoal</span><span class="arrow">→</span><span class="node result frostig">Steel</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Schritte -->
+  <section class="section steps">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow">How it works</span>
+        <h2>Become a Jarl in four steps</h2>
+      </div>
+      <div class="step-grid">
+        <div class="step reveal"><div class="no">1</div><h3>Lead your clan</h3><p>Take on the role of Jarl and guide your people through the campaign.</p></div>
+        <div class="step reveal" style="--d:.1s"><div class="no">2</div><h3>Conquer territories</h3><p>Expand your land and secure resources and building plots.</p></div>
+        <div class="step reveal" style="--d:.2s"><div class="no">3</div><h3>Build your economy</h3><p>Build mines, smelters and smithies and produce bronze and steel.</p></div>
+        <div class="step reveal" style="--d:.3s"><div class="no">4</div><h3>Fight and earn renown</h3><p>Repel raids, complete mission objectives and collect stars and Clan Renown.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Bilder aus dem Spiel -->
+  <section class="section" id="bilder">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow">Screenshots</span>
+        <h2>Real footage</h2>
+        <p>All taken from the running test version. On a phone, swipe through the pictures and tap to enlarge. Scenes marked ▶ move in the large view.</p>
+      </div>
+      <div class="galerie reveal" id="galerie">
+        <figure class="bewegt"><button type="button" data-gross="/web/bilder/szene-frost.webp" data-gross-klein="/web/bilder/szene-frost-klein.webp" data-text="Frost raid: Frost Crawlers advance on your village"><img src="/web/bilder/szene-frost-klein-poster.webp" width="900" height="506" alt="Animated game scene: a village at the edge of the snow, Frost Crawlers and a wight closing in" loading="lazy"></button><figcaption><b>The Frost advances</b>When the ice grows, things get tight.</figcaption></figure>
+        <figure class="bewegt"><button type="button" data-gross="/web/bilder/szene-hafen.webp" data-gross-klein="/web/bilder/szene-hafen-klein.webp" data-text="At the harbour: ships, market and smelter"><img src="/web/bilder/szene-hafen-klein-poster.webp" width="900" height="506" alt="Animated game scene: a harbour with longships, market stalls and builders, Raven Warriors in the background" loading="lazy"></button><figcaption><b>Harbour and trade</b>Ships come in, building goes on along the shore.</figcaption></figure>
+        <figure class="bewegt"><button type="button" data-gross="/web/bilder/szene-film.webp" data-gross-klein="/web/bilder/szene-film-klein.webp" data-text="Cinematic: the Ancestral Hearth-Fire"><img src="/web/bilder/szene-film-klein-poster.webp" width="900" height="506" alt="Animated cinematic: a lone fire in the darkness, sparks rising, the narrator text below" loading="lazy"></button><figcaption><b>Like an old saga</b>Every mission opens with a narrator and a cinematic.</figcaption></figure>
+        <figure><button type="button" data-gross="/web/bilder/siedlung.webp" data-text="Settlement in the Espenhain valley"><img src="/web/bilder/siedlung.webp" width="1200" height="750" alt="A settlement with houses, smithy and watchtower in the green Espenhain valley, snow beginning on the right" loading="lazy"></button><figcaption><b>The settlement grows</b>Houses, smithy and warrior hall in the Espenhain valley.</figcaption></figure>
+        <figure><button type="button" data-gross="/web/bilder/ueberfall.webp" data-text="A Raven camp on the edge of your land"><img src="/web/bilder/ueberfall.webp" width="1200" height="750" alt="A village on a hillside beside a burning Raven Clan camp with fire and banners" loading="lazy"></button><figcaption><b>The Raven Clan advances</b>Fire and banners on the edge of your land.</figcaption></figure>
+        <figure><button type="button" data-gross="/web/bilder/hafen.webp" data-text="The harbour market on the Nebelfjord"><img src="/web/bilder/hafen.webp" width="1200" height="750" alt="The harbour market on the Nebelfjord with longships, market stalls and a pier" loading="lazy"></button><figcaption><b>Harbour market</b>Trade and mercenaries on the Nebelfjord.</figcaption></figure>
+        <figure><button type="button" data-gross="/web/bilder/frost.webp" data-text="The Frost reaches for the land"><img src="/web/bilder/frost.webp" width="1200" height="750" alt="Snowy hills with ice formations and a frost cave next to green land" loading="lazy"></button><figcaption><b>The Frost creeps closer</b>Where it rules, everything freezes.</figcaption></figure>
+        <figure><button type="button" data-gross="/web/bilder/boss.webp" data-text="Hrafnkel the Frostbound"><img src="/web/bilder/boss.webp" width="1200" height="750" alt="Your army fights Hrafnkel the Frostbound, surrounded by ice shards" loading="lazy"></button><figcaption><b>Hrafnkel the Frostbound</b>A boss who lashes out all around.</figcaption></figure>
+        <figure><button type="button" data-gross="/web/bilder/karte.webp" data-text="The campaign world map"><img src="/web/bilder/karte.webp" width="1200" height="750" alt="The campaign world map with missions, mountains and an icy coast" loading="lazy"></button><figcaption><b>The world map</b>From mission to mission, from Act to Act.</figcaption></figure>
+        <figure><button type="button" data-gross="/web/bilder/glut.webp" data-text="Cinematic: the Ancestral Hearth-Fire"><img src="/web/bilder/glut.webp" width="1200" height="750" alt="Cinematic: a lone fire in the darkness, the narrator text below" loading="lazy"></button><figcaption><b>The Ancestral Hearth-Fire</b>A cinematic with narrator.</figcaption></figure>
+        <figure><button type="button" data-gross="/web/bilder/klamm.webp" data-text="Cinematic: through the gorge"><img src="/web/bilder/klamm.webp" width="1200" height="750" alt="Cinematic: a small army marches through a misty rocky gorge" loading="lazy"></button><figcaption><b>On Hrafnkel's trail</b>Through the gorge into the Nebelfjord.</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- Früh dabei -->
+  <section class="section" id="frueh" style="padding-top:0">
+    <div class="wrap">
+      <div class="alpha-box reveal">
+        <div>
+          <span class="eyebrow">Early access</span>
+          <h2>Be there from the start.</h2>
+          <p class="txt">Skaldenfeld is in its <strong>test phase (alpha)</strong> and has not officially launched yet. <strong>Act 1 and Act 2 are already playable</strong> – and you help shape it: report bugs and ideas right in the game with the 💡 button.</p>
+          <ul class="alpha-points">
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" stroke="#ffb35c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Play instantly in your browser, no download &ndash; sign up free as an alpha tester (name, email, password)</li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" stroke="#ffb35c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Be the first to experience new Acts and features</li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" stroke="#ffb35c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Give feedback right in the game with the 💡 button</li>
+          </ul>
+        </div>
+        <div class="alpha-karte">
+          <div class="gross-icon" aria-hidden="true">💡</div>
+          <h3>Your idea counts.</h3>
+          <p>Jump in and tell us what's missing. Free during the test phase.</p>
+          <a class="btn btn-primary puls" href="https://spiel.skaldenfeld.com/?lang=en" target="_blank" rel="noopener">Play now</a>
+          <a class="discord-link" href="https://discord.gg/DJ2pAPMkG8" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.6 5.3A17 17 0 0 0 15.4 4l-.5 1a15.7 15.7 0 0 0-5.8 0L8.6 4a17 17 0 0 0-4.2 1.3C1.7 9.3 1 13.2 1.3 17a17 17 0 0 0 5.2 2.6l1.1-1.8a11 11 0 0 1-1.7-.8l.4-.3a12.2 12.2 0 0 0 11.4 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.8a17 17 0 0 0 5.2-2.6c.4-4.4-.7-8.3-3.1-11.7ZM8.7 14.7c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Zm6.6 0c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Z"/></svg>Join the Discord community</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Geplant -->
+  <section class="section" style="padding-top:0">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow">Still to come</span>
+        <h2>The saga keeps growing</h2>
+        <p>These are planned – not in the game yet, but firmly in our sights. There are no fixed dates.</p>
+      </div>
+      <div class="road-grid">
+        <article class="road reveal">
+          <span class="tag">Planned</span>
+          <h3>More Acts and seafaring</h3>
+          <p>The campaign keeps growing, and later you will set sail with ships of your own. New lands, new enemies.</p>
+        </article>
+        <article class="road reveal" style="--d:.1s">
+          <span class="tag">Planned</span>
+          <h3>Multiplayer</h3>
+          <p>Co-op against bosses, a leaderboard and duels against other Jarls. For now the campaign is the focus.</p>
+        </article>
+        <article class="road reveal" style="--d:.2s">
+          <span class="tag">Planned</span>
+          <h3>Purchase, subscription and seasons</h3>
+          <p>Later there is meant to be a payment model, perhaps with monthly seasons and cosmetics. None of this has been decided yet.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Fragen -->
+  <section class="section" id="faq" style="padding-top:0">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow">Frequently asked questions</span>
+        <h2>Before you set sail</h2>
+      </div>
+      <div class="faq reveal">
+        <details>
+          <summary>What is Skaldenfeld?<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+          <p class="answer">A building and conquest game set in the Viking-age north: build settlements, set up supply chains, lead an army and fight your way through a campaign in Acts.</p>
+        </details>
+        <details>
+          <summary>Do I need an account?<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+          <p class="answer">Yes &ndash; free, as an alpha tester. Click &ldquo;Play now&rdquo;, enter a player name, email and password, accept the Terms (AGB) and the privacy policy, and you can start playing right away. There is no confirmation email.</p>
+        </details>
+        <details>
+          <summary>Do I have to install anything?<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+          <p class="answer">No. Skaldenfeld runs right in your browser. If you like, you can add it to your home screen as an app.</p>
+        </details>
+        <details>
+          <summary>What does it cost?<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+          <p class="answer">The game is free during the test phase. A payment model (purchase, subscription or premium) is planned for afterwards, but not decided yet. We will tell you early, before anything changes.</p>
+        </details>
+        <details>
+          <summary>Which devices can I play on?<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+          <p class="answer">On phone, tablet and PC – in your browser, for example Safari, Chrome or Edge. The game is built for both touch and mouse.</p>
+        </details>
+        <details>
+          <summary>Is my progress saved?<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+          <p class="answer">Yes. Your save belongs to your account and is the same on phone, tablet and PC. It is also cached in the browser on your device.</p>
+        </details>
+        <details>
+          <summary>How do I report bugs or ideas?<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+          <p class="answer">Right in the game with the 💡 button. Every bit of feedback helps make Skaldenfeld better. You can also chat with other alpha testers in our <a href="https://discord.gg/DJ2pAPMkG8" target="_blank" rel="noopener">Discord community</a>.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- Schluss -->
+  <section class="finale">
+    <picture>
+      <source media="(max-width:700px)" srcset="/web/bilder/szene-fjord-klein-poster.webp">
+      <img src="/web/bilder/szene-fjord-poster.webp" width="1920" height="848" alt="" loading="lazy">
+    </picture>
+    <div class="wrap reveal">
+      <h2>The embers still glow.</h2>
+      <p>Rekindle the Ancestral Hearth-Fire, lead your clan through the Frost and write your own saga. The skalds will sing of you.</p>
+      <a class="btn btn-primary puls" id="spielen2" href="https://spiel.skaldenfeld.com/?lang=en" style="font-size:1.1rem; padding:17px 38px" target="_blank" rel="noopener">Play now
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+      <p class="slogan">Build · Forge · Conquer</p>
+    </div>
+  </section>
+</main>
+
+<dialog class="gross" id="gross"><button type="button" class="zu" aria-label="Close" id="zu">×</button><img alt="" width="1200" height="750"><p></p></dialog>
+
+<footer>
+  <div class="wrap foot-in">
+    <div>
+      <a class="brand" href="#top"><img src="/web/logo.svg" width="34" height="34" alt="">Skaldenfeld</a>
+      <div style="margin-top:6px">A browser strategy game · spiel.skaldenfeld.com · Alpha, Acts 1 &amp; 2 playable</div>
+    </div>
+    <nav class="foot-links" aria-label="Footer">
+      <a href="#geschichte">Story</a>
+      <a href="#kampagne">Campaign</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://spiel.skaldenfeld.com/?lang=en" target="_blank" rel="noopener">Play now</a>
+      <a href="https://discord.gg/DJ2pAPMkG8" target="_blank" rel="noopener">Discord</a>
+      <a href="/web/impressum-en.html">Legal notice</a>
+      <a href="/web/agb-en.html">Terms (AGB)</a>
+      <a href="/web/datenschutz-en.html">Privacy</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* Einblenden beim Scrollen */
+  var els = document.querySelectorAll(".reveal");
+  if (reduced || !("IntersectionObserver" in window)) {
+    els.forEach(function(el){ el.classList.add("in"); });
+  } else {
+    var io = new IntersectionObserver(function(es){
+      es.forEach(function(e){ if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+    }, { threshold: 0.1, rootMargin: "0px 0px -30px 0px" });
+    els.forEach(function(el){ io.observe(el); });
+  }
+
+  /* Bilderreihe: sobald sie nahe kommt, alle Bilder laden (Wischen am Handy ohne Lücken, auch in Safari) */
+  var gal = document.getElementById("galerie");
+  if (gal && "IntersectionObserver" in window) {
+    var go = new IntersectionObserver(function(es){ if (es[0].isIntersecting) { gal.querySelectorAll("img").forEach(function(i){ i.loading = "eager"; }); go.disconnect(); } }, { rootMargin: "800px 0px" });
+    go.observe(gal);
+  }
+
+  /* Fragen: immer nur eine offen */
+  var fi = document.querySelectorAll(".faq details");
+  fi.forEach(function(it){ it.addEventListener("toggle", function(){ if (it.open) fi.forEach(function(o){ if (o !== it) o.open = false; }); }); });
+
+  /* Bild vergrößern */
+  var d = document.getElementById("gross");
+  if (d && d.showModal) {
+    document.getElementById("galerie").addEventListener("click", function(e){
+      var b = e.target.closest("[data-gross]"); if (!b) return;
+      var im = d.querySelector("img"); var gk = b.getAttribute("data-gross-klein"); im.src = (gk && window.innerWidth <= 700) ? gk : b.getAttribute("data-gross"); im.alt = b.querySelector("img").alt;
+      d.querySelector("p").textContent = b.getAttribute("data-text"); d.showModal();
+    });
+    document.getElementById("zu").addEventListener("click", function(){ d.close(); });
+    d.addEventListener("click", function(e){ if (e.target === d) d.close(); });
+  }
+
+  /* Schnee fällt, Glut steigt auf und sammelt sich am Knopf */
+  var cv = document.getElementById("embers");
+  if (cv && !reduced && cv.getContext) {
+    var ctx = cv.getContext("2d"), W = 0, H = 0, dpr = 1, snow = [], glut = [], run = true, knopf = null;
+    var btn = document.getElementById("spielen");
+    function messen(){
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = cv.offsetWidth; H = cv.offsetHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+      if (btn) { var r = btn.getBoundingClientRect(), c = cv.getBoundingClientRect(); knopf = { x: r.left - c.left + r.width / 2, y: r.top - c.top + r.height / 2, w: r.width }; }
+    }
+    function neuSchnee(z){ return { x: Math.random() * W, y: z ? Math.random() * H : -8, r: .8 + Math.random() * 2, vy: .35 + Math.random() * .9, ph: Math.random() * 6.28, a: .25 + Math.random() * .5 }; }
+    function neuGlut(z){ return { x: Math.random() * W, y: z ? Math.random() * H : H + 6, r: .8 + Math.random() * 1.9, vy: -(.3 + Math.random() * .7), vx: (Math.random() - .5) * .35, a: .3 + Math.random() * .65, ph: Math.random() * 6.28, f: 0 }; }
+    messen();
+    var ns = Math.min(70, Math.floor(W / 14)), ng = Math.min(60, Math.floor(W / 18));
+    for (var i = 0; i < ns; i++) snow.push(neuSchnee(true));
+    for (i = 0; i < ng; i++) glut.push(neuGlut(true));
+    window.addEventListener("resize", messen);
+    if ("IntersectionObserver" in window) new IntersectionObserver(function(es){ run = es[0].isIntersecting; }).observe(cv);
+    (function tick(){
+      requestAnimationFrame(tick);
+      if (!run) return;
+      ctx.clearRect(0, 0, W, H);
+      ctx.shadowBlur = 0;
+      for (var i = 0; i < snow.length; i++) {
+        var s = snow[i]; s.ph += .02; s.x += Math.sin(s.ph) * .35 - .12; s.y += s.vy;
+        if (s.y > H + 6 || s.x < -10) snow[i] = neuSchnee(false);
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fillStyle = "rgba(226,242,255," + s.a.toFixed(2) + ")"; ctx.fill();
+      }
+      ctx.shadowColor = "rgba(255,138,42,.9)"; ctx.shadowBlur = 8;
+      for (i = 0; i < glut.length; i++) {
+        var p = glut[i]; p.ph += .045;
+        p.x += p.vx + Math.sin(p.ph) * .18; p.y += p.vy;
+        var al = p.a * (.65 + .35 * Math.sin(p.ph * 2));
+        if (knopf) {
+          var dx = knopf.x - p.x, dy = knopf.y - p.y, dist = Math.sqrt(dx * dx + dy * dy);
+          if (p.y < knopf.y + 190 && p.y > knopf.y - 20 && dist < 260 + knopf.w) {   // nah am Knopf: zur Mitte ziehen und verglühen
+            var k = Math.min(1, (260 + knopf.w - dist) / (260 + knopf.w)) * .045;
+            p.x += dx * k; p.y += dy * k * .6;
+            if (dist < 36) { glut[i] = neuGlut(false); continue; }
+          }
+        }
+        if (p.y < -8) { glut[i] = neuGlut(false); continue; }
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283);
+        ctx.fillStyle = "rgba(255," + (140 + Math.floor(50 * Math.sin(p.ph))) + ",45," + al.toFixed(3) + ")"; ctx.fill();
+      }
+    })();
+  }
+})();
+</script>
+<script>
+/* Sprach-Umschalter: Wahl merken (derselbe Schlüssel wie im Spiel), dann normal weiterlinken */
+(function(){document.addEventListener("click",function(e){var a=e.target&&e.target.closest?e.target.closest("a[data-sprache]"):null;if(!a)return;try{localStorage.setItem("skaldenfeld-sprache",a.getAttribute("data-sprache"))}catch(x){}},true)})();
+</script>
+<script src="/web/zaehler.js" defer></script>
+</body>
+</html>

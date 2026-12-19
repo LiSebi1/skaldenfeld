@@ -1,7 +1,7 @@
 {
   "_hinweis": "Heerfahrt 2, Karte 1 „Nebelfjord“ (Missionen 6–8). 60×44 Kacheln, 14 Gebiete. fjorde = Meeresarme entlang einer Linie (punkte in Kacheln, breite → breite_ende). Der Hauptfjord trennt West (Start, Hafenmarkt) und Ost (Rabenschanze, Kohlwald); verbunden über das Hochland im Norden. Frost-Nester: Nebelsenke (West) und Eisfeld (Ost) – Quelle der Frost-Eroberung (ki.frost.besetzen, Mission 7). Rabenclan-Vorposten in der Rabenschanze. freigeschaltet gilt als Vorgabe, die Missionen überschreiben es.",
   "id": "nebelfjord",
-  "name": "Nebelfjord",
+  "name": "Nebelfjord", "name_en": "Nebelfjord",
   "saat": 6161,
   "breite": 60,
   "hoehe": 44,
@@ -123,7 +123,7 @@
   "gebiete": [
     {
       "id": "nebelwald",
-      "name": "Nebelwald",
+      "name": "Nebelwald", "name_en": "Mistwood",
       "thema": "wald",
       "zentrum": [
         9,
@@ -138,13 +138,13 @@
         "stein": 160
       },
       "bonus": {
-        "text": "Startgebiet – hier legen die Schiffe an"
+        "text": "Startgebiet – hier legen die Schiffe an", "text_en": "Starting territory – the ships dock here"
       },
       "eroberung": null
     },
     {
       "id": "fjordweide",
-      "name": "Fjordweide",
+      "name": "Fjordweide", "name_en": "Fjord Meadow",
       "thema": "weide",
       "zentrum": [
         17,
@@ -158,7 +158,7 @@
         "holz": 60
       },
       "bonus": {
-        "text": "+20 % Nahrung",
+        "text": "+20 % Nahrung", "text_en": "+20 % food",
         "nahrung": 0.2
       },
       "eroberung": {
@@ -170,7 +170,7 @@
     },
     {
       "id": "hafenmarkt",
-      "name": "Hafenmarkt",
+      "name": "Hafenmarkt", "name_en": "Harbour Market",
       "thema": "kueste",
       "zentrum": [
         22,
@@ -183,7 +183,7 @@
         "fisch": 300
       },
       "bonus": {
-        "text": "Hafen: Ein Handelsposten hier verkauft 50 % teurer und kauft 25 % billiger",
+        "text": "Hafen: Ein Handelsposten hier verkauft 50 % teurer und kauft 25 % billiger", "text_en": "Harbour: a Trading Post here sells 50 % higher and buys 25 % cheaper",
         "handel": {
           "verkauf": 1.5,
           "kauf": 0.75
@@ -200,7 +200,7 @@
     },
     {
       "id": "grauklippe",
-      "name": "Grauklippe",
+      "name": "Grauklippe", "name_en": "Grey Cliff",
       "thema": "steinbruch",
       "zentrum": [
         8,
@@ -213,7 +213,7 @@
         "stein": 450
       },
       "bonus": {
-        "text": "+20 % Stein",
+        "text": "+20 % Stein", "text_en": "+20 % stone",
         "stein": 0.2
       },
       "eroberung": {
@@ -227,7 +227,7 @@
     },
     {
       "id": "kupferkuppe",
-      "name": "Kupferkuppe",
+      "name": "Kupferkuppe", "name_en": "Copper Knoll",
       "thema": "erzberg",
       "zentrum": [
         21,
@@ -242,7 +242,7 @@
         "eisenerz": 120
       },
       "bonus": {
-        "text": "Kupfer, Zinn und etwas Eisen"
+        "text": "Kupfer, Zinn und etwas Eisen", "text_en": "Copper, tin and some iron"
       },
       "eroberung": {
         "art": "waechter",
@@ -255,7 +255,7 @@
     },
     {
       "id": "nebelsenke",
-      "name": "Nebelsenke",
+      "name": "Nebelsenke", "name_en": "Mist Hollow",
       "thema": "frost",
       "zentrum": [
         21,
@@ -268,7 +268,7 @@
         "stein": 100
       },
       "bonus": {
-        "text": "Nest der Frostkriecher"
+        "text": "Nest der Frostkriecher", "text_en": "Nest of the Frost Crawlers"
       },
       "eroberung": {
         "art": "waechter",
@@ -282,7 +282,7 @@
     },
     {
       "id": "nordstrand",
-      "name": "Nordstrand",
+      "name": "Nordstrand", "name_en": "North Shore",
       "thema": "kueste",
       "zentrum": [
         33,
@@ -295,7 +295,7 @@
         "fisch": 300
       },
       "bonus": {
-        "text": "Fischerei möglich"
+        "text": "Fischerei möglich", "text_en": "Fishing possible"
       },
       "eroberung": {
         "art": "besetzen",
@@ -306,7 +306,7 @@
     },
     {
       "id": "eisenrinne",
-      "name": "Eisenrinne",
+      "name": "Eisenrinne", "name_en": "Iron Gully",
       "thema": "erzberg",
       "zentrum": [
         41,
@@ -320,7 +320,7 @@
         "kupfererz": 60
       },
       "bonus": {
-        "text": "Reiches Eisen"
+        "text": "Reiches Eisen", "text_en": "Rich iron"
       },
       "eroberung": {
         "art": "waechter",
@@ -333,7 +333,7 @@
     },
     {
       "id": "eisfeld",
-      "name": "Eisfeld",
+      "name": "Eisfeld", "name_en": "Ice Field",
       "thema": "frost",
       "zentrum": [
         50,
@@ -346,7 +346,7 @@
         "stein": 120
       },
       "bonus": {
-        "text": "Nest der Frostkriecher"
+        "text": "Nest der Frostkriecher", "text_en": "Nest of the Frost Crawlers"
       },
       "eroberung": {
         "art": "waechter",
@@ -361,7 +361,7 @@
     },
     {
       "id": "nebelmoor",
-      "name": "Nebelmoor",
+      "name": "Nebelmoor", "name_en": "Mist Moor",
       "thema": "moor",
       "zentrum": [
         38,
@@ -375,7 +375,7 @@
         "nahrung": 100
       },
       "bonus": {
-        "text": "Feinde bewegen sich langsamer"
+        "text": "Feinde bewegen sich langsamer", "text_en": "Enemies move slower"
       },
       "eroberung": {
         "art": "besetzen",
@@ -386,7 +386,7 @@
     },
     {
       "id": "runenhain",
-      "name": "Runenhain",
+      "name": "Runenhain", "name_en": "Rune Grove",
       "thema": "hain",
       "zentrum": [
         38,
@@ -399,7 +399,7 @@
         "nahrung": 100
       },
       "bonus": {
-        "text": "+1 Ruhm je Minute",
+        "text": "+1 Ruhm je Minute", "text_en": "+1 Renown per minute",
         "ruhm": 1
       },
       "eroberung": {
@@ -411,7 +411,7 @@
     },
     {
       "id": "kohlwald",
-      "name": "Kohlwald",
+      "name": "Kohlwald", "name_en": "Coal Wood",
       "thema": "wald",
       "zentrum": [
         47,
@@ -425,7 +425,7 @@
         "nahrung": 60
       },
       "bonus": {
-        "text": "Dichter Wald – Holz für die Köhlerei",
+        "text": "Dichter Wald – Holz für die Köhlerei", "text_en": "Dense forest – wood for the Charcoal Kiln",
         "holz": 0.2
       },
       "eroberung": {
@@ -438,7 +438,7 @@
     },
     {
       "id": "rabenschanze",
-      "name": "Rabenschanze",
+      "name": "Rabenschanze", "name_en": "Raven Redoubt",
       "thema": "steinbruch",
       "zentrum": [
         52,
@@ -452,7 +452,7 @@
         "eisenerz": 100
       },
       "bonus": {
-        "text": "Vorposten des Rabenclans"
+        "text": "Vorposten des Rabenclans", "text_en": "Outpost of the Raven Clan"
       },
       "eroberung": {
         "art": "angriff",
@@ -467,7 +467,7 @@
     },
     {
       "id": "ostbucht",
-      "name": "Ostbucht",
+      "name": "Ostbucht", "name_en": "East Bay",
       "thema": "kueste",
       "zentrum": [
         55,
@@ -480,7 +480,7 @@
         "fisch": 350
       },
       "bonus": {
-        "text": "Fischerei möglich"
+        "text": "Fischerei möglich", "text_en": "Fishing possible"
       },
       "eroberung": {
         "art": "besetzen",

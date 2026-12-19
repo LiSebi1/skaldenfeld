@@ -7,6 +7,7 @@
 //   der Erdboden dort ist Geröll).
 
 import { BODEN, gebietNachId } from "./gebietskarte.js";
+import { t, tx, istEnglisch } from "../sprache.js";
 
 const ERZE = ["kupfererz", "zinnerz", "eisenerz", "gluterz"];
 const STEINIG = new Set(["steinbruch", "erzberg"]);   // Gebietsthemen mit Geröllboden: dort taugt nur Gras als Acker
@@ -43,9 +44,9 @@ export function eignung(karte, gid, nr, typ) {
   const brocken = (ids) => karte.deko.filter((d) => d.vorkommen && ids.includes(d.vorkommen) && karte.gebietVon[d.y * W + d.x] === g.index);
   switch (typ) {
     case "steinmetz": case "mine": {
-      const ids = typ === "mine" ? ERZE : ["stein"], wort = typ === "mine" ? "Erz" : "Stein";
+      const ids = typ === "mine" ? ERZE : ["stein"], wort = typ === "mine" ? "Erz" : "Stein", wortEn = typ === "mine" ? "ore" : "stone";
       const liste = brocken(ids);
-      if (!liste.length && !(g.vorkommen || []).some((v) => ids.includes(v.rohstoff))) return { wert: 0, grund: "Kein " + wort + " in diesem Gebiet" };
+      if (!liste.length && !(g.vorkommen || []).some((v) => ids.includes(v.rohstoff))) return { wert: 0, grund: t("Kein " + wort + " in diesem Gebiet", "No " + wortEn + " in this territory") };
       // Jeder Brocken im Umkreis zählt, nahe mehr als ferne (bis 2 Felder = voll, 6 Felder = nichts):
       // etwa 2 nahe Brocken (oder 4 in 3–4 Feldern) → +20 %, etwa 1–2 in mittlerer Entfernung → +10 %
       let summe = 0, n = 0, naechster = Infinity;
@@ -54,28 +55,31 @@ export function eignung(karte, gid, nr, typ) {
         naechster = Math.min(naechster, d);
         if (d <= BROCKEN_R) { n++; summe += d <= BROCKEN_VOLL ? 1 : Math.max(0, 1 - (d - BROCKEN_VOLL) / (BROCKEN_R - BROCKEN_VOLL)); }
       }
-      const grund = n ? n + " " + wort + "brocken in der Nähe" + (Number.isFinite(naechster) ? " (nächster " + Math.max(1, Math.round(naechster)) + " Felder)" : "")
+      const grund = istEnglisch()
+        ? (n ? n + " " + wortEn + " deposits nearby" + (Number.isFinite(naechster) ? " (nearest " + Math.max(1, Math.round(naechster)) + " tiles)" : "")
+          : (wortEn === "ore" ? "Ore" : "Stone") + (Number.isFinite(naechster) ? " " + Math.round(naechster) + " tiles away" : " too far away"))
+        : n ? n + " " + wort + "brocken in der Nähe" + (Number.isFinite(naechster) ? " (nächster " + Math.max(1, Math.round(naechster)) + " Felder)" : "")
         : wort + (Number.isFinite(naechster) ? " " + Math.round(naechster) + " Felder entfernt" : " zu weit weg");
       return { wert: begrenze(summe / 2.4), grund, anzahl: n, entfernung: naechster };
     }
     case "holzfaeller": {
       const n = umkreis(karte, p, 4, baum);
-      return { wert: begrenze(n / 24), grund: n + " Bäume im Umkreis", anzahl: n };   // ≥ 18 → +20 %, ≥ 11 → +10 %
+      return { wert: begrenze(n / 24), grund: t(n + " Bäume im Umkreis", n + " trees around"), anzahl: n };   // ≥ 18 → +20 %, ≥ 11 → +10 %
     }
     case "jaeger": {
       const n = umkreis(karte, p, 5, (x, y) => baum(x, y) || bn(x, y) === "wald");
-      return { wert: begrenze(n / 55), grund: n + " Wald-Felder im Jagdgebiet", anzahl: n };   // ≥ 42 → +20 %, ≥ 25 → +10 %
+      return { wert: begrenze(n / 55), grund: t(n + " Wald-Felder im Jagdgebiet", n + " forest tiles in the hunting grounds"), anzahl: n };   // ≥ 42 → +20 %, ≥ 25 → +10 %
     }
     case "fischer": {
       // Küste, See oder Fluss – auch das offene Meer am Kartenrand zählt
       const n = umkreis(karte, p, 3, (x, y) => bn(x, y) === "wasser");
-      return { wert: begrenze(n / 10), grund: n ? n + " Wasser-Felder in der Nähe" : "Kein Wasser in der Nähe", anzahl: n };
+      return { wert: begrenze(n / 10), grund: n ? t(n + " Wasser-Felder in der Nähe", n + " water tiles nearby") : t("Kein Wasser in der Nähe", "No water nearby"), anzahl: n };
     }
     case "hof": case "getreidefarm": {
       // im Steinbruch/Erzberg ist der Erdboden Geröll – dort zählt nur Gras
       const steinig = STEINIG.has(g.thema), fruchtbar = steinig ? ["gras"] : ["gras", "erde"];
       const n = umkreis(karte, p, 2, (x, y) => fruchtbar.includes(bn(x, y)) && !deko.has(y * W + x));
-      return { wert: begrenze(n / 13), grund: n + " freie Felder fürs Feld" + (steinig ? " (steiniger Boden)" : ""), anzahl: n };
+      return { wert: begrenze(n / 13), grund: t(n + " freie Felder fürs Feld" + (steinig ? " (steiniger Boden)" : ""), n + " free tiles for fields" + (steinig ? " (stony ground)" : "")), anzahl: n };
     }
     default: return null;
   }
@@ -85,7 +89,7 @@ export const BONUS_STUFEN = [{ ab: 0.75, bonus: 0.2 }, { ab: 0.45, bonus: 0.1 }]
 export function standortBonus(wert) { for (const s of BONUS_STUFEN) if (wert >= s.ab - 1e-9) return s.bonus; return 0; }
 // Bonus für ein Gebäude an einem Platz (0, wenn der Ort für den Typ egal ist)
 export function bonusFuer(karte, gid, nr, typ) { const e = eignung(karte, gid, nr, typ); return e ? standortBonus(e.wert) : 0; }
-const prozent = (b) => "+" + Math.round(b * 100) + " % Ertrag";
+const prozent = (b) => t("+" + Math.round(b * 100) + " % Ertrag", "+" + Math.round(b * 100) + " % yield");
 
 // Bester FREIER Bauplatz eines Gebiets für einen Typ (null, wenn egal oder kein freier Platz)
 export function besterPlatz(karte, z, gid, typ) {
@@ -116,13 +120,13 @@ export function standortTipp(karte, z, gid, nr, typ) {
   if (!hier) return null;
   const best = besterPlatz(karte, z, gid, typ);
   const bonus = standortBonus(hier.wert);
-  const mitBonus = hier.grund + (bonus ? " · " + prozent(bonus) : " · kein Standort-Bonus");
+  const mitBonus = hier.grund + (bonus ? " · " + prozent(bonus) : t(" · kein Standort-Bonus", " · no location bonus"));
   const bestBonus = best ? standortBonus(best.wert) : 0;
   // nur dann auf einen anderen Platz verweisen, wenn er MEHR Bonus bringt
   if (!best || best.nr === nr || bestBonus <= bonus) {
     return { art: bonus >= 0.2 ? "gut" : bonus > 0 ? "mittel" : "schlecht", text: mitBonus, wert: hier.wert, bonus };
   }
-  return { art: "besser", text: mitBonus + " – Bauplatz " + (best.nr + 1) + " passt besser (" + best.grund + (bestBonus ? ", " + prozent(bestBonus) : "") + ")", besserNr: best.nr, wert: hier.wert, bonus, besserBonus: bestBonus };
+  return { art: "besser", text: mitBonus + t(" – Bauplatz " + (best.nr + 1) + " passt besser (", " – building plot " + (best.nr + 1) + " is a better fit (") + best.grund + (bestBonus ? ", " + prozent(bestBonus) : "") + ")", besserNr: best.nr, wert: hier.wert, bonus, besserBonus: bestBonus };
 }
 
 // Was passt auf diesen Bauplatz am besten? Liste aller hier sinnvoll baubaren Gebäude
@@ -142,7 +146,7 @@ export function nutzungsVorschlaege(karte, z, D, gid, nr) {
     if (d.rohstoff && d.rohstoff.filter((id) => z.vorrat?.[gid]?.[id] != null).every((id) => (z.vorrat[gid][id] || 0) <= 1e-9 && !nach.includes(id))) continue;
     const e = eignung(karte, gid, nr, typ);
     if (!e) continue;
-    out.push({ typ, name: d.name, icon: d.icon, bonus: standortBonus(e.wert), wert: e.wert, grund: e.grund });
+    out.push({ typ, name: tx(d, "name"), icon: d.icon, bonus: standortBonus(e.wert), wert: e.wert, grund: e.grund });
   }
   out.sort((a, b) => b.bonus - a.bonus || b.wert - a.wert || (a.typ < b.typ ? -1 : 1));
   return out;

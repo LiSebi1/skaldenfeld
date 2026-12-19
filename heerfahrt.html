@@ -682,7 +682,7 @@
   window.__heerfahrtFehler = function (text) {
     document.body.dataset.status = "fehler: " + text;
     var f = document.getElementById("fehler");
-    if (f) { f.style.display = "block"; f.textContent = "Fehler: " + text; }
+    if (f) { f.style.display = "block"; f.textContent = (document.documentElement.lang === "en" ? "Error: " : "Fehler: ") + text; }
   };
   // Nur Fehler aus den Spieldateien zeigen – nicht aus Browser-Erweiterungen (z. B. „this.event.setServer is not a function“
   // von einer VPN-/Proxy-Erweiterung, gemeldet 15.12.2026) oder fremden Skripten
@@ -691,7 +691,7 @@
     if (/^(chrome|moz|safari|safari-web|ms-browser)-extension:/.test(datei) || stapel.indexOf("-extension://") >= 0) return;
     if (datei && datei.indexOf(location.origin) !== 0) return;
     if (!datei && !e.error) return;   // „Script error.“ ohne Herkunft (fremde Quelle)
-    window.__heerfahrtFehler(e.message || "Unbekannter Fehler");
+    window.__heerfahrtFehler(e.message || (document.documentElement.lang === "en" ? "Unknown error" : "Unbekannter Fehler"));
   });
   window.addEventListener("unhandledrejection", function (e) { window.__heerfahrtFehler(String((e.reason && e.reason.message) || e.reason)); });
 </script>
@@ -751,6 +751,33 @@
 <div id="fehler"></div>
 
 <script src="/web/zaehler.js" defer></script>
+<script type="module">
+  // Englisch: feste Texte der Seite (Deutsch steht im Markup). heerfahrt.js (danach geladen) setzt die Texte, die sich im Spiel ändern, selbst.
+  import { istEnglisch } from "./src/sprache.js";
+  if (istEnglisch()) {
+    const $ = (s) => document.querySelector(s);
+    const a = (s, k, v) => { const e = $(s); if (e) e.setAttribute(k, v); };
+    const x = (s, v) => { const e = $(s); if (e) e.textContent = v; };
+    const knoten = (s, v) => { const e = $(s); if (e && e.firstChild && e.firstChild.nodeType === 3) e.firstChild.nodeValue = v; };
+    knoten(".kopfzeile .sub", "Campaign · ");
+    a('.kopfzeile .titel > a[href="./"]', "aria-label", "Campaign"); a('.kopfzeile .titel > a[href="./"]', "title", "Campaign"); x('.kopfzeile .titel > a[href="./"] .lang', " Campaign");
+    a("#b-app", "aria-label", "Install as an app"); a("#b-app", "title", "Skaldenfeld as an app on your home screen"); x("#b-app .lang", " App");
+    a("#b-neu", "aria-label", "Restart mission"); a("#b-neu", "title", "Restart mission"); x("#b-neu .lang", " Restart");
+    a("#b-ziele", "aria-label", "Mission objectives");
+    a("#b-mehr", "aria-label", "More: full screen, sound, restart");
+    a("#res", "aria-label", "Supplies");
+    a("#ziele", "aria-label", "Mission objectives (tap to expand or collapse)");
+    a("#tempo", "aria-label", "Game speed"); a('#tempo [data-t="0"]', "aria-label", "Pause");
+    const pb = $("#pause-schild b"); if (pb && pb.lastChild && pb.lastChild.nodeType === 3) pb.lastChild.nodeValue = "Pause";
+    x("#pause-schild small", "Resume with 1×");
+    a("#b-armee", "aria-label", "Army: select all units and give orders"); x("#armee-text", "⚔️ Army");
+    a("#faehig", "aria-label", "Jarl abilities");
+    knoten("#befehlsleiste > span", "Tap a target: attack a territory, a place to walk to, or an enemy");
+    x("#b-fertig", "✕ Done");
+    a("#truppen", "aria-label", "Your troops (tap to select)");
+    a("#b-rein", "aria-label", "Zoom in"); a("#b-raus", "aria-label", "Zoom out"); a("#b-uebersicht", "aria-label", "Overview");
+  }
+</script>
 <script type="module" src="src/darstellung/heerfahrt.js"></script>
 </body>
 </html>

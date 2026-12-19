@@ -4,6 +4,46 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.140 — 19.12.2026
+Skaldenfeld auf Englisch: Spiel und Website.
+
+### Hinzugefügt
+- **Sprache Englisch** (`src/sprache.js`):
+  - Automatisch, wenn der Browser nicht auf Deutsch steht.
+  - Umschalter **DE | EN** im Konto-Menü und im Anmeldefenster. Die Wahl wird gemerkt, `?lang=en` setzt sie.
+  - Deutsch bleibt Standard und unverändert.
+- **Übersetzt (rund 2.000 Texte, einheitliches Glossar):**
+  - Rahmen und Konto: Anmeldung, Registrierung, Kampagnenkarte, Neuigkeiten, Melder, App-Hinweis.
+  - Mission: Leisten, Baumenü, Gebäude- und Gebietsfenster, Handel, Armee, Ziele, Filmszenen.
+  - Kampagne und Story: Missionen, Ziele, Intros, Abschlüsse, Akte.
+  - Spieldaten und Spielmeldungen: Gebäude, Einheiten, Waren, Gebiete, Gründe wie „Not enough Wood“.
+  - Server-Fehlermeldungen auf Englisch über den Kopf `X-Sprache`.
+  - Beschreibende Gebietsnamen sind englisch (Grey Quarry, Pine Slope …). Eigennamen bleiben (Espenhain, Silberhafen, Nebelfjord).
+- **Website:**
+  - `skaldenfeld.com/web/en.html`. Besucher ohne deutschen Browser landen automatisch dort, Suchmaschinen werden nicht umgeleitet.
+  - hreflang und Umschalter DE | EN.
+  - AGB, Datenschutz und Impressum auf Englisch mit dem Hinweis „Only the German version is legally binding“.
+  - Die Statistik zählt die englischen Seiten einzeln.
+- **Englische Sätze für die Erzählerstimme vorbereitet** (`werkzeuge/stimme/saetze-en.json`). Bis die englische Stimme fertig ist, laufen die Filmszenen auf Englisch mit Untertiteln.
+
+### Bugs
+- Weltkarte: Eine lokale Variable `tx` überdeckte die neue Übersetzungsfunktion. Das Akt-Schild warf deshalb einen Fehler, beim Prüfen mit M9 gefunden. Behoben, bevor es live ging.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Neu 64 Sprach-Tests:
+    - Jedes sichtbare Datenfeld hat Englisch.
+    - Keine Umlaute im Englischen.
+    - Glossar-Stichproben.
+    - Englische Spielmeldungen und Server-Fehler.
+    - Website-Seiten, Links und Weiterleitung.
+    - Quelltext-Prüfung auf vergessene deutsche Texte.
+  - Gegenproben in den Tests.
+- Browser (Wegwerf-Instanzen):
+  - PC, iPad und iPhone auf Englisch und Deutsch: Anmeldung, Kampagnenkarte, Konto-Menü, Neuigkeiten, Mission M1 mit Film, Baumenü und Gebäudefenster, Website mit Rechtstexten.
+  - Keine Fehler, kein seitliches Scrollen. Die deutsche Ansicht ist unverändert.
+- **Nicht im Browser geprüft:** Handel und Söldner auf Englisch (M9 ist ohne Spielfortschritt gesperrt). Die Texte selbst sind durch Tests geprüft.
+
 ## 0.7.139 — 19.12.2026
 Discord-Tageskarte in Spielschrift, Kennzeichnung „Alpha-Test“.
 

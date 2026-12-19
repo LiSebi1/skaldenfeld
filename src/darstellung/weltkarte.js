@@ -8,6 +8,7 @@ import { HW, HH, hash2, rauschen } from "../logik/gebietskarte.js";
 import { zeichneBaum } from "./figurengrafik.js";
 import { findePfadGitter, naechsteBegehbare } from "../logik/wege.js";
 import { zeichneHandelsschiff } from "./hafengrafik.js";
+import { t as tr, tx } from "../sprache.js";
 
 const SAAT = 90210;
 const CH = 12;                         // Kacheln je Chunk-Kante
@@ -1145,7 +1146,7 @@ export class Weltkarte {
         const o = a.orte[i];   // { name, x, y } = feste Lage (kampagne.json); alter Text-Eintrag: auf einem Ring um die Aktmitte
         const w = hash2(SAAT + 600 + a.nr, i, 1) * 0.5 + (i / n) * Math.PI * 2 + 0.4, d = a.radius * (0.78 + 0.18 * hash2(SAAT + 601, i, a.nr));
         const [wx, wy] = typeof o === "object" ? isoXY(o.x, o.y) : isoXY(a.mitte.x + Math.cos(w) * d, a.mitte.y + Math.sin(w) * d), p = this._schirm(wx, wy);
-        this._namen.push({ text: typeof o === "object" ? o.name : o, x: p[0], y: p[1] });
+        this._namen.push({ text: typeof o === "object" ? tx(o, "name") : o, x: p[0], y: p[1] });
       }
     }
   }
@@ -1279,10 +1280,10 @@ export class Weltkarte {
       const hoch = nebel ? 0 : a.radius * 1.414 * HH * 1.4 + 30;
       const p = this._schirm(mx, my - hoch);
       const komplett = !nebel && a.gesamt > 0 && a.fertig >= a.gesamt;
-      const kopf = `Akt ${a.nr} · ${a.name}`;
+      const kopf = `${tr("Akt", "Act")} ${a.nr} · ${tx(a, "name")}`;
       // offen: Missionen + Sterne des Akts; Nebel: wie viele Sterne er verlangt
       const rechts = nebel ? (a.sterneNoetig ? `  · ★ ${a.sterneNoetig}` : "") : a.gesamt ? (komplett ? "  ✓" : `  ${a.fertig}/${a.gesamt}`) + `  · ★ ${a.sterne || 0}/${a.sterneMax || a.gesamt * 3}` : "";
-      const zeile2 = nebel && sk > 0.8 ? a.untertitel : "";
+      const zeile2 = nebel && sk > 0.8 ? tx(a, "untertitel") : "";
       const f1 = Math.round(16 * sk), f2 = Math.round(11.5 * sk);
       g.textAlign = "center"; g.textBaseline = "middle";
       g.font = `700 ${f1}px ${SERIF}`;
@@ -1305,8 +1306,8 @@ export class Weltkarte {
       const yy = zeile2 ? y + 7 * sk + f1 / 2 : y + h / 2;
       g.font = `700 ${f1}px ${SERIF}`;
       g.fillStyle = nebel ? "#dfe7f2" : "#f6dd8c";
-      const tx = p[0] + (lock ? f1 * 0.75 : 0);
-      g.fillText(kopf + rechts, tx, yy + 0.5);
+      const textX = p[0] + (lock ? f1 * 0.75 : 0);
+      g.fillText(kopf + rechts, textX, yy + 0.5);
       if (lock) { g.font = `${Math.round(f1 * 0.95)}px ${SANS}`; g.fillText("🔒", p[0] - w1 / 2 + f1 * 0.55, yy + 1); }
       if (zeile2) { g.font = `600 ${f2}px ${SANS}`; g.fillStyle = "rgba(205,215,230,0.9)"; g.fillText(zeile2, p[0], yy + f1 / 2 + f2 / 2 + 3 * sk); }
       rects.push({ x, y, w, h });

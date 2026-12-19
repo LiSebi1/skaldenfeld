@@ -7,6 +7,8 @@
 //   - Zierobjekte (Bäume, Felsen …), Nachbarschaften, Grenzkanten und feste Bauplätze.
 // So braucht eine ganze Karte nur ein paar hundert Bytes JSON.
 
+import { tx } from "../sprache.js";
+
 export const HW = 16;   // halbe Kachelbreite in Iso-Pixeln (Zoom 1)
 export const HH = 8;    // halbe Kachelhöhe
 export const BODEN = ["gras", "wald", "fels", "wasser", "erde", "sand", "moor", "glut", "schnee"];
@@ -174,7 +176,7 @@ export function erzeugeKarte(def, themenDaten) {
 
   // 4) Gebiete auswerten: Kacheln, Mitte, Nachbarn, Grenzkanten
   const gebiete = def.gebiete.map((g, k) => ({
-    id: g.id, name: g.name || g.id, thema: g.thema, themaDef: themenDaten.themen[g.thema],
+    id: g.id, name: tx(g, "name") || g.id, thema: g.thema, themaDef: themenDaten.themen[g.thema],
     index: k, besitz: g.besitz || "neutral", groesse: g.groesse || 1,
     zentrum: { x: g.zentrum[0], y: g.zentrum[1] },
     ressourcen: { ...(g.ressourcen || {}) }, bonus: g.bonus || null, eroberung: g.eroberung || null,
@@ -362,7 +364,7 @@ export function erzeugeKarte(def, themenDaten) {
   paesseFreischlagen(W, H, gebietVon, boden, gebiete, deko, themenDaten);
 
   const index = new Map(gebiete.map((g) => [g.id, g.index]));
-  return { id: def.id, name: def.name || def.id, breite: W, hoehe: H, saat, gebietVon, boden, deko, gebiete, grenzen, index };
+  return { id: def.id, name: tx(def, "name") || def.id, breite: W, hoehe: H, saat, gebietVon, boden, deko, gebiete, grenzen, index };
 }
 
 function paesseFreischlagen(W, H, gebietVon, boden, gebiete, deko, themenDaten) {

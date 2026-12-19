@@ -6,7 +6,16 @@
 <title>Datenschutz – Skaldenfeld</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="/web/logo.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="de" href="https://skaldenfeld.com/web/datenschutz.html">
+<link rel="alternate" hreflang="en" href="https://skaldenfeld.com/web/datenschutz-en.html">
+<link rel="alternate" hreflang="x-default" href="https://skaldenfeld.com/web/datenschutz-en.html">
 <link rel="stylesheet" href="/web/basis.css">
+<style>
+  .sprache{display:inline-flex; align-items:center; font-weight:800; font-size:14px; border:1px solid var(--holz-hell); border-radius:999px; overflow:hidden; vertical-align:middle}
+  .sprache a{display:inline-flex; align-items:center; min-height:40px; padding:0 12px; margin:0; color:var(--text-dim); text-decoration:none}
+  .sprache a:hover{color:var(--text); background:rgba(255,255,255,.06)}
+  .sprache a[aria-current="true"]{background:rgba(240,135,44,.25); color:var(--text)}
+</style>
 </head>
 <body>
 <main class="rahmen text">
@@ -85,7 +94,11 @@
 
   <p class="dim">Es gelten außerdem unsere <a href="/web/agb.html">AGB</a>.</p>
 </main>
-<footer class="fuss"><a href="/">Startseite</a> · <a href="/web/impressum.html">Impressum</a> · <a href="/web/agb.html">AGB</a></footer>
+<footer class="fuss"><a href="/">Startseite</a> · <a href="/web/impressum.html">Impressum</a> · <a href="/web/agb.html">AGB</a> · <span class="sprache" role="group" aria-label="Sprache"><a href="/web/datenschutz.html" data-sprache="de" hreflang="de" lang="de" aria-current="true">DE</a><a href="/web/datenschutz-en.html" data-sprache="en" hreflang="en" lang="en">EN</a></span></footer>
+<script>
+/* Sprach-Umschalter: Wahl merken (derselbe Schlüssel wie im Spiel), dann normal weiterlinken */
+(function(){document.addEventListener("click",function(e){var a=e.target&&e.target.closest?e.target.closest("a[data-sprache]"):null;if(!a)return;try{localStorage.setItem("skaldenfeld-sprache",a.getAttribute("data-sprache"))}catch(x){}},true)})();
+</script>
 <script src="/web/zaehler.js" defer></script>
 </body>
 </html>

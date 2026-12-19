@@ -103,10 +103,10 @@ export function kiAnlegen(karte, z, D, E, themen, mission) {
 // ---------- Lager der Gegner ----------
 // Bauten der Frostwesen (nur Anzeige + Herkunft der Überfälle); die Raben-Bauten stehen in gebaeude.json
 export const LAGER_BAUTEN = {
-  eishoehle: { name: "Eishöhle", icon: "🧊", text: "Aus ihr kriechen die Frost-Überfälle. Erobere das Gebiet, dann ist sie zerstört." },
-  eishuette: { name: "Eishütte", icon: "❄️", text: "Unterschlupf der Frostkriecher." },
-  eiszacke: { name: "Eiszacke", icon: "💠", text: "Ein Frost-Kristall – hier sammelt sich die Kälte." },
-  felshoehle: { name: "Felshöhle", icon: "🕳️", text: "Bau des Höhlenwichts." },
+  eishoehle: { name: "Eishöhle", name_en: "Ice Cave", icon: "🧊", text: "Aus ihr kriechen die Frost-Überfälle. Erobere das Gebiet, dann ist sie zerstört.", text_en: "The Frost raids crawl out of here. Conquer the territory and it is destroyed." },
+  eishuette: { name: "Eishütte", name_en: "Ice Hut", icon: "❄️", text: "Unterschlupf der Frostkriecher.", text_en: "Shelter of the Frost Crawlers." },
+  eiszacke: { name: "Eiszacke", name_en: "Ice Spire", icon: "💠", text: "Ein Frost-Kristall – hier sammelt sich die Kälte.", text_en: "A Frost crystal – the cold gathers here." },
+  felshoehle: { name: "Felshöhle", name_en: "Rock Cave", icon: "🕳️", text: "Bau des Höhlenwichts.", text_en: "Lair of the Cave Wight." },
 };
 const RABEN_DORF = ["langhaus", "kriegerhalle", "haus", "lager", "haus", "holzfaeller"];
 function lagerBautenAnlegen(karte, z) {

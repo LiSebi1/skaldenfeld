@@ -11,6 +11,11 @@
 
 import { gebietNachId, grenztAnEigenes } from "./gebietskarte.js";
 import { ausruestungsStufe } from "./wirtschaft.js";
+import { t, tx, istEnglisch } from "../sprache.js";
+
+// Warennamen nur für die englische Meldung „Es fehlen …“ (Deutsch zeigt wie bisher die Kennung)
+const WARE_EN = { holz: "Wood", stein: "Stone", nahrung: "Food", silber: "Silver", kupfererz: "Copper Ore", zinnerz: "Tin Ore", eisenerz: "Iron Ore", bronze: "Bronze", eisen: "Iron", stahl: "Steel", kohle: "Charcoal" };
+const wareName = (id) => (istEnglisch() ? WARE_EN[id] || id : id);
 
 export const KAMPAGNE_VERSION = 1;
 
@@ -63,7 +68,7 @@ export function weltStand(K, kamp) {
     const mm = ms.filter((m) => a.heerfahrt && m.heerfahrt === a.heerfahrt);
     const offen = mm.length > 0 && missionOffen(K, kamp, mm[0].id);
     const sterne = mm.reduce((s, m) => s + (erg[m.id]?.sterne || 0), 0);
-    return { ...a, zustand: offen ? "offen" : "nebel", fertig: mm.filter((m) => erg[m.id]).length, gesamt: mm.length,
+    return { ...a, name: tx(a, "name"), untertitel: tx(a, "untertitel"), zustand: offen ? "offen" : "nebel", fertig: mm.filter((m) => erg[m.id]).length, gesamt: mm.length,
       sterne, sterneMax: mm.length * 3, sterneNoetig: a.sterne_noetig || 0, sterneOk: hast >= (a.sterne_noetig || 0) };
   });
   const stationen = [];
@@ -71,7 +76,7 @@ export function weltStand(K, kamp) {
     const a = akte.find((x) => x.heerfahrt === m.heerfahrt), s = W.stationen[m.id];
     if (!a || a.zustand !== "offen" || !s) continue;
     const z = erg[m.id] ? "fertig" : missionOffen(K, kamp, m.id) ? "offen" : "gesperrt";
-    stationen.push({ id: m.id, nr: m.nr, titel: m.titel, akt: a.id, x: s.x, y: s.y, gepraege: s.gepraege || a.biom, zustand: z, sterne: erg[m.id]?.sterne || 0, aktuell: m.id === aktuell });
+    stationen.push({ id: m.id, nr: m.nr, titel: tx(m, "titel"), akt: a.id, x: s.x, y: s.y, gepraege: s.gepraege || a.biom, zustand: z, sterne: erg[m.id]?.sterne || 0, aktuell: m.id === aktuell });
   }
   return { akte, stationen, aktuell, sterne: hast };
 }
@@ -97,11 +102,14 @@ export function ruhmQuellen(K, E, gebiete, besitzVon = (g) => g.besitz || "neutr
     if (besitzVon(g) === "gesperrt" || besitzVon(g) === "spieler") continue;
     for (const t of g.eroberung?.gegner || []) { kaempfbar.add(t); if (t.startsWith("gegner_")) raben = true; }
   }
-  if (Q.erobert) out.push({ art: "erobert", text: "Gebiet erobert", n: Q.erobert });
-  if (Q.ueberfallAbgewehrt) out.push({ art: "ueberfall", text: "Frost-Überfall abgewehrt", n: Q.ueberfallAbgewehrt });
-  if (Q.gehalten && raben) out.push({ art: "gehalten", text: "Gebiet gegen den Rabenclan gehalten", n: Q.gehalten });
-  for (const [typ, n] of Object.entries(Q.besiegt || {})) if (n && (!gebiete || kaempfbar.has(typ))) out.push({ art: "besiegt", typ, text: (E?.einheiten?.[typ]?.name || typ) + (typ === "gegner_jarl" ? " vertrieben" : " besiegt"), n });
-  for (const g of gebiete || []) if (g.bonus?.ruhm && besitzVon(g) !== "gesperrt") out.push({ art: "gebiet", text: g.name + " besitzen", n: g.bonus.ruhm, proMin: true });
+  if (Q.erobert) out.push({ art: "erobert", text: t("Gebiet erobert", "Territory conquered"), n: Q.erobert });
+  if (Q.ueberfallAbgewehrt) out.push({ art: "ueberfall", text: t("Frost-Überfall abgewehrt", "Frost raid repelled"), n: Q.ueberfallAbgewehrt });
+  if (Q.gehalten && raben) out.push({ art: "gehalten", text: t("Gebiet gegen den Rabenclan gehalten", "Territory held against the Raven Clan"), n: Q.gehalten });
+  for (const [typ, n] of Object.entries(Q.besiegt || {})) if (n && (!gebiete || kaempfbar.has(typ))) {
+    const name = tx(E?.einheiten?.[typ], "name") || typ;
+    out.push({ art: "besiegt", typ, text: typ === "gegner_jarl" ? t(name + " vertrieben", name + " driven off") : t(name + " besiegt", name + " defeated"), n });
+  }
+  for (const g of gebiete || []) if (g.bonus?.ruhm && besitzVon(g) !== "gesperrt") out.push({ art: "gebiet", text: t(g.name + " besitzen", "Holding " + tx(g, "name")), n: g.bonus.ruhm, proMin: true });
   return out;
 }
 // Stand zu den Sternen: wie viele jetzt, wie viel Ruhm bis zum nächsten (null = alle drei erreicht)
@@ -176,7 +184,7 @@ export function zielStatus(karte, z, ziel) {
     case "lager": { const n = Math.floor(z.lager[ziel.ware] || 0); return { ok: n >= ziel.menge, stand: Math.min(n, ziel.menge) + "/" + ziel.menge }; }
     case "ausruestung": return { ok: ausruestungsStufe(z, ziel.typ || "krieger") >= ziel.stufe, stand: "" };   // je Truppenart (Standard: Axtkrieger)
     case "besiegen": { const n = mz.besiegt?.[ziel.typ] || 0; return { ok: n >= (ziel.anzahl || 1), stand: "" }; }
-    case "siegel": return { ok: z.besitz[ziel.gebiet] === "spieler", stand: Math.floor(mz.ruhm || 0) + "/" + ziel.ruhm + " Ruhm" };
+    case "siegel": return { ok: z.besitz[ziel.gebiet] === "spieler", stand: Math.floor(mz.ruhm || 0) + "/" + ziel.ruhm + t(" Ruhm", " Renown") };
     case "ueberleben": { const t = Math.floor(z.zeit || 0); return { ok: t >= ziel.sekunden, stand: Math.min(t, ziel.sekunden) + "/" + ziel.sekunden + " s" }; }
     case "auftauen": { const n = (mz.aufgetaut || []).length; return { ok: n >= ziel.anzahl, stand: Math.min(n, ziel.anzahl) + "/" + ziel.anzahl }; }   // aus dem Frostland zurückgeholt
     case "halten": {
@@ -214,19 +222,19 @@ export function missionTakt(karte, z, K, ev, dt) {
   const Q = K.ruhm_quellen || {};
   // Ruhm aus Ereignissen
   for (const e of ev || []) {
-    if (e.art === "erobert") ruhmDazu(z, Q.erobert || 0, "Gebiet erobert", aus);
-    else if (e.art === "ueberfallAbgewehrt" && e.opfer !== "raben") ruhmDazu(z, Q.ueberfallAbgewehrt || 0, "Überfall abgewehrt", aus);
-    else if (e.art === "eroberungAbgebrochen" && e.von !== "spieler" && z.besitz[e.gid] === "spieler") ruhmDazu(z, Q.gehalten || 0, "Gebiet gehalten", aus);
+    if (e.art === "erobert") ruhmDazu(z, Q.erobert || 0, t("Gebiet erobert", "Territory conquered"), aus);
+    else if (e.art === "ueberfallAbgewehrt" && e.opfer !== "raben") ruhmDazu(z, Q.ueberfallAbgewehrt || 0, t("Überfall abgewehrt", "Raid repelled"), aus);
+    else if (e.art === "eroberungAbgebrochen" && e.von !== "spieler" && z.besitz[e.gid] === "spieler") ruhmDazu(z, Q.gehalten || 0, t("Gebiet gehalten", "Territory held"), aus);
     else if (e.art === "frostAufgetaut") mz.aufgetaut = [...new Set([...(mz.aufgetaut || []), e.gid])];   // aus dem Frostland zurückgeholt
     else if ((e.art === "tot" || e.art === "geflohen") && e.seite === "gegner") {
       mz.besiegt[e.typ] = (mz.besiegt[e.typ] || 0) + 1;   // Jarl Hrafnkel flieht statt zu sterben – das zählt als besiegt
-      ruhmDazu(z, Q.besiegt?.[e.typ] || 0, e.art === "geflohen" ? "Jarl Hrafnkel vertrieben" : "Gegner besiegt", aus);
+      ruhmDazu(z, Q.besiegt?.[e.typ] || 0, e.art === "geflohen" ? t("Jarl Hrafnkel vertrieben", "Jarl Hrafnkel driven off") : t("Gegner besiegt", "Enemy defeated"), aus);
     }
   }
   // Hain der Ahnen & Co.: Ruhm je Minute für Gebiete mit bonus.ruhm
   const proMin = ruhmProMinute(karte, z);
   if (proMin) mz._hain = (mz._hain || 0) + (proMin / 60) * dt;
-  if (mz._hain >= 1) { const n = Math.floor(mz._hain); mz._hain -= n; ruhmDazu(z, n, "Hain der Ahnen", aus); }
+  if (mz._hain >= 1) { const n = Math.floor(mz._hain); mz._hain -= n; ruhmDazu(z, n, t("Hain der Ahnen", "Grove of the Ancestors"), aus); }
   // „Halten“: so lange zählt die Uhr, wie mindestens „anzahl“ zurückgeholte Gebiete dir gehören – fällt eins, beginnt sie neu
   for (const ziel of m?.ziele || []) if (ziel.art === "halten") {
     const n = (mz.aufgetaut || []).filter((gid) => z.besitz[gid] === "spieler").length;
@@ -235,11 +243,11 @@ export function missionTakt(karte, z, K, ev, dt) {
   // Ziele (einmal erfüllt bleibt erfüllt)
   (m?.ziele || []).forEach((ziel, i) => {
     if (mz.erfuellt[i]) return;
-    if (zielStatus(karte, z, ziel).ok) { mz.erfuellt[i] = true; aus.push({ art: "zielErfuellt", i, text: ziel.text }); }
+    if (zielStatus(karte, z, ziel).ok) { mz.erfuellt[i] = true; aus.push({ art: "zielErfuellt", i, text: tx(ziel, "text") }); }
   });
   // Niederlage: Langhaus-Gebiet verloren
   if (mz.lh && z.besitz[mz.lh] !== "spieler") {
-    mz.ende = { art: "niederlage", grund: z.verloren?.von === "frost" ? "Der Frost hat dein Langhaus-Gebiet überrannt." : "Der Rabenclan hat dein Langhaus-Gebiet erobert." };
+    mz.ende = { art: "niederlage", grund: z.verloren?.von === "frost" ? t("Der Frost hat dein Langhaus-Gebiet überrannt.", "The Frost has overrun your Longhouse territory.") : t("Der Rabenclan hat dein Langhaus-Gebiet erobert.", "The Raven Clan has conquered your Longhouse territory.") };
     aus.push({ art: "niederlage", grund: mz.ende.grund });
     return aus;
   }
@@ -270,12 +278,12 @@ export function zielFortschritt(karte, z, ziel) {
 }
 export function kannSiegelOeffnen(karte, z, ziel) {
   const g = gebietNachId(karte, ziel.gebiet);
-  if (!g) return { ok: false, grund: "Kein Siegel" };
-  if (z.besitz[ziel.gebiet] === "spieler") return { ok: false, grund: "Schon geöffnet" };
-  if (!grenztAnEigenes(karte, z, ziel.gebiet)) return { ok: false, grund: "Erobere zuerst ein Gebiet direkt am Siegel" };
-  if ((z.mission?.ruhm || 0) < (ziel.ruhm || 0)) return { ok: false, grund: "Zu wenig Ruhm (" + Math.floor(z.mission?.ruhm || 0) + "/" + ziel.ruhm + ")" };
+  if (!g) return { ok: false, grund: t("Kein Siegel", "No seal") };
+  if (z.besitz[ziel.gebiet] === "spieler") return { ok: false, grund: t("Schon geöffnet", "Already open") };
+  if (!grenztAnEigenes(karte, z, ziel.gebiet)) return { ok: false, grund: t("Erobere zuerst ein Gebiet direkt am Siegel", "First conquer a territory right next to the Seal") };
+  if ((z.mission?.ruhm || 0) < (ziel.ruhm || 0)) return { ok: false, grund: t("Zu wenig Ruhm (", "Not enough Renown (") + Math.floor(z.mission?.ruhm || 0) + "/" + ziel.ruhm + ")" };
   const fehlt = Object.entries(ziel.kosten || {}).filter(([id, n]) => (z.lager[id] || 0) + 1e-9 < n);
-  if (fehlt.length) return { ok: false, grund: "Es fehlen: " + fehlt.map(([id, n]) => Math.ceil(n - (z.lager[id] || 0)) + " " + id).join(", "), fehlt: Object.fromEntries(fehlt) };
+  if (fehlt.length) return { ok: false, grund: t("Es fehlen: ", "Missing: ") + fehlt.map(([id, n]) => Math.ceil(n - (z.lager[id] || 0)) + " " + wareName(id)).join(", "), fehlt: Object.fromEntries(fehlt) };
   return { ok: true };
 }
 export function siegelOeffnen(karte, z, ziel) {

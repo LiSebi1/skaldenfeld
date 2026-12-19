@@ -11,15 +11,16 @@ const FARBE = { glut: "#f0872c", hell: "#ffd88a", frost: "#bfe6ff", gold: "#e6bc
 
 import { erzaehlerFilm } from "./ton.js";
 import { szenenDauerMs } from "../logik/erzaehler.js";
+import { t as tr } from "../sprache.js";
 
 // missionId + katalog (erzaehler.json, darf null sein): Erzählerstimme zu Szenen, deren Text genau zur Aufnahme passt
-export function spieleFilm({ szenen = [], titel = "", untertitel = "", knopf = "Zur Einsatzbesprechung ▶", missionId = "", katalog = null } = {}) {
+export function spieleFilm({ szenen = [], titel = "", untertitel = "", knopf = tr("Zur Einsatzbesprechung ▶", "To the briefing ▶"), missionId = "", katalog = null } = {}) {
   return new Promise((fertig) => {
     if (typeof document === "undefined" || !szenen.length) { fertig(); return; }
     const root = document.createElement("div");
     root.id = "film"; root.className = "film";
     root.innerHTML = `<canvas></canvas>
-      <button type="button" class="film-skip">Überspringen ⏭</button>
+      <button type="button" class="film-skip">${tr("Überspringen ⏭", "Skip ⏭")}</button>
       <div class="film-fort" aria-hidden="true"></div>
       <button type="button" class="film-los">${knopf}</button>`;
     document.body.appendChild(root);

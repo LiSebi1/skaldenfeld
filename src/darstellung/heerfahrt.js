@@ -11,6 +11,7 @@ import { standortTipp, platzKurzinfo, bauMenueReihenfolge, alternativen } from "
 import * as A from "../logik/armee.js";
 import * as KI from "../logik/ki.js";
 import { VERSION } from "../version.js";
+import { t as tr, tx, zahl as zahlS } from "../sprache.js";
 import { richteInstallierenEin, ladeEvtlEin } from "./installieren.js";
 import * as MI from "../logik/mission.js";
 import { zieleSzene } from "../logik/erzaehler.js";
@@ -49,15 +50,16 @@ function el(tag, attr, ...kinder) {
 // Dynamischer Teil: wird beim Live-Aktualisieren gezielt überschrieben, ohne das Fenster neu aufzubauen.
 const dyn = (tag, attr, ...kinder) => el(tag, { ...attr, "data-dyn": "" }, ...kinder);
 
-const GEGNER_NAMEN = { frostkriecher: "Frostkriecher", hoehlenwicht: "Höhlenwicht", fjordbestie: "Fjordbestie", jarl: "Jarl" };
+const gname = (g) => tx(g, "name");   // Gebiet/Karte/Mission: Name je Sprache (name_en, sonst name)
+const GEGNER_NAMEN = { frostkriecher: tr("Frostkriecher", "Frost Crawler"), hoehlenwicht: tr("Höhlenwicht", "Cave Wight"), fjordbestie: tr("Fjordbestie", "Fjord Beast"), jarl: "Jarl" };
 const gegnerName = (id) => GEGNER_NAMEN[id] || (id.charAt(0).toUpperCase() + id.slice(1));
 function gegnerListe(liste) {
   const z = new Map();
   for (const id of liste || []) z.set(id, (z.get(id) || 0) + 1);
   return [...z].map(([id, n]) => (n > 1 ? n + "× " : "") + gegnerName(id)).join(", ");
 }
-const zahl = (n) => Number(n).toLocaleString("de-DE");
-const eine = (n) => (Math.round(n * 10) / 10).toLocaleString("de-DE");
+const zahl = (n) => zahlS(n);
+const eine = (n) => zahlS(Math.round(n * 10) / 10);
 const EINHEIT_ICON = { jarl: "👑", krieger: "🪓", bogenschuetze: "🏹", speertraeger: "🔱", berserker: "🐻", gegner_jarl: "👑", gegner_krieger: "🗡️", frostkriecher: "🐛", hoehlenwicht: "👹", fjordbestie: "🐺" };
 const einheitIcon = (typ) => EINHEIT_ICON[typ] || "⚔️";
 const dauer = (s) => (s < 60 ? s + " s" : Math.floor(s / 60) + " min" + (s % 60 ? " " + (s % 60) + " s" : ""));
@@ -222,21 +224,22 @@ async function start() {
   bewohnerLaden(bew, karte, zustand.anzeige?.bew); bewohnerLaden(bewRaben, karte, zustand.anzeige?.raben);
 
   const info = document.getElementById("info");
-  document.getElementById("missionsname").textContent = mission ? mission.nr + ". " + mission.titel : karte.name;
+  document.getElementById("missionsname").textContent = mission ? mission.nr + ". " + tx(mission, "titel") : gname(karte);
   if (mission) {   // in der Kampagne: „Zum Spiel“ wird „Kampagne“, Untertitel = Heerfahrt
-    const zur = document.querySelector(".titel a"); if (zur) { zur.replaceChildren("🗺", el("span", { class: "lang" }, " Kampagne")); zur.href = "./"; }
-    const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = (K.heerfahrten.find((h) => h.id === mission.heerfahrt) || K.heerfahrten[0]).name + " · ";   // Heerfahrt der Mission
-  } else { const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = "Freies Spiel · "; }
+    const zur = document.querySelector(".titel a"); if (zur) { zur.replaceChildren("🗺", el("span", { class: "lang" }, tr(" Kampagne", " Campaign"))); zur.href = "./"; }
+    const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = tx(K.heerfahrten.find((h) => h.id === mission.heerfahrt) || K.heerfahrten[0], "name") + " · ";   // Heerfahrt der Mission
+  } else { const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = tr("Freies Spiel · ", "Free Play · "); }
   if (zustand.winter) document.body.classList.add("winter");
 
   const res = (id) => themen.ressourcen?.[id] || { name: id, icon: "▫️" };
+  const rn = (id) => tx(res(id), "name");   // Warenname je Sprache
   const typDef = (typ) => D.gebaeude[typ];
   const besitzText = (g) => {
     const b = zustand.besitz[g.id];
-    if (b === "spieler") return ["Dein Gebiet", "spieler"];
-    if (b === "gegner") return ["Feindlich – " + ((g.bonus?.text || "").match(/Jarl \S+/)?.[0] || "Rabenclan"), "gegner"];
-    if (b === "gesperrt") return ["Versiegelt", "gesperrt"];
-    return ["Neutral", "neutral"];
+    if (b === "spieler") return [tr("Dein Gebiet", "Your territory"), "spieler"];
+    if (b === "gegner") return [tr("Feindlich – ", "Hostile – ") + ((tx(g.bonus, "text") || "").match(/Jarl \S+/)?.[0] || tr("Rabenclan", "Raven Clan")), "gegner"];
+    if (b === "gesperrt") return [tr("Versiegelt", "Sealed"), "gesperrt"];
+    return [tr("Neutral", "Neutral"), "neutral"];
   };
 
   // ---------- Meldungen ----------
@@ -255,7 +258,7 @@ async function start() {
     }
     const ort = ziel && karte.gebiete.some((g) => g.id === ziel) ? ziel : null;
     const t = el(ort ? "button" : "div", { class: "toast" + (warn ? " warn" : "") + (lang ? " lang" : "") + (ort ? " ort" : ""), role: "status", type: ort ? "button" : null,
-      title: ort ? "Hinzoomen" : null, onclick: ort ? () => { ansicht.hinzoomen(ort); t.remove(); } : null }, text);
+      title: ort ? tr("Hinzoomen", "Zoom in") : null, onclick: ort ? () => { ansicht.hinzoomen(ort); t.remove(); } : null }, text);
     t.dataset.text = text; symboleErsetzen(t);
     meldungsTon(warn);   // ein besonderer Klang kurz davor (Horn, Ziel, Bau fertig) hat Vorrang
     toastBox.append(t);
@@ -267,33 +270,33 @@ async function start() {
   const voll = (id) => W.istBegrenzt(D, id) && W.lagerKapazitaet(zustand, D) > 0 && (zustand.lager[id] || 0) > 0 && W.lagerVoll(zustand, D, id);
   function merkeAlles() {
     merk = { siedler: zustand.siedler, hunger: !!zustand.hunger, bau: new Map(), voll: new Set(), ausruestung: W.ausruestungObjekt(zustand) };
-    for (const { gid, nr, g } of W.alleGebaeude(zustand)) merk.bau.set(gid + ":" + nr, { bau: !!g.bau, abriss: !!g.abriss, name: typDef(g.typ).name });
+    for (const { gid, nr, g } of W.alleGebaeude(zustand)) merk.bau.set(gid + ":" + nr, { bau: !!g.bau, abriss: !!g.abriss, name: tx(typDef(g.typ), "name") });
     for (const id of Object.keys(zustand.lager)) if (voll(id)) merk.voll.add(id);
   }
   function ereignisse() {
     const neu = new Map();
     for (const { gid, nr, g } of W.alleGebaeude(zustand)) {
       const key = gid + ":" + nr, vor = merk.bau.get(key);
-      if (vor?.bau && !g.bau) ui("bauFertig"), toast(typDef(g.typ).name + (g.stufe > 1 ? ": Stufe " + g.stufe + " fertig" : " fertig"));
-      neu.set(key, { bau: !!g.bau, abriss: !!g.abriss, name: typDef(g.typ).name });
+      if (vor?.bau && !g.bau) ui("bauFertig"), toast(tx(typDef(g.typ), "name") + (g.stufe > 1 ? tr(": Stufe " + g.stufe + " fertig", ": level " + g.stufe + " complete") : tr(" fertig", " complete")));
+      neu.set(key, { bau: !!g.bau, abriss: !!g.abriss, name: tx(typDef(g.typ), "name") });
     }
     // Abriss abgeschlossen: das Gebäude ist weg (war vorher im Abriss)
-    for (const [key, vor] of merk.bau) if (vor.abriss && !neu.has(key)) toast(vor.name + " abgerissen");
+    for (const [key, vor] of merk.bau) if (vor.abriss && !neu.has(key)) toast(vor.name + tr(" abgerissen", " demolished"));
     merk.bau = neu;
-    if (zustand.siedler > merk.siedler) toast("Ein Siedler ist angekommen");
+    if (zustand.siedler > merk.siedler) toast(tr("Ein Siedler ist angekommen", "A settler has arrived"));
     merk.siedler = zustand.siedler;
-    if (zustand.hunger && !merk.hunger) toast("Hunger! Baue Nahrung", true);
+    if (zustand.hunger && !merk.hunger) toast(tr("Hunger! Baue Nahrung", "Hunger! Build food"), true);
     merk.hunger = !!zustand.hunger;
     // Schmiede fertig: neue Ausrüstung für eine Truppenart
     const aus = W.ausruestungObjekt(zustand);
     for (const t of W.AUSRUESTUNG_TYPEN) if ((aus[t] || 0) > (merk.ausruestung[t] || 0)) {
       const w = E.ausruestung?.stufen?.[aus[t]];
-      toast("⚒️ " + (typDef("schmiede")?.auftraege?.[aus[t]]?.name || "Ausrüstung") + " fertig – " + einheitIcon(t) + " " + (E.einheiten[t]?.name || t) + ": ⚔ +" + (w?.angriff || 0) + " Angriff, 🛡 +" + (w?.ruestung || 0) + " Rüstung", false, true);
+      toast("⚒️ " + (tx(typDef("schmiede")?.auftraege?.[aus[t]], "name") || tr("Ausrüstung", "Equipment")) + tr(" fertig – ", " complete – ") + einheitIcon(t) + " " + (tx(E.einheiten[t], "name") || t) + ": ⚔ +" + (w?.angriff || 0) + tr(" Angriff, 🛡 +", " attack, 🛡 +") + (w?.ruestung || 0) + tr(" Rüstung", " armor"), false, true);
     }
     merk.ausruestung = aus;
     for (const id of Object.keys(zustand.lager)) {
       const v = voll(id);
-      if (v && !merk.voll.has(id)) { merk.voll.add(id); toast("Lager für " + res(id).name + " voll", true); }
+      if (v && !merk.voll.has(id)) { merk.voll.add(id); toast(tr("Lager für " + rn(id) + " voll", rn(id) + " storage full"), true); }
       else if (!v && merk.voll.has(id) && !W.lagerVoll(zustand, D, id)) merk.voll.delete(id);
     }
   }
@@ -347,7 +350,7 @@ async function start() {
       const hunger = id === "nahrung" && z.hunger;
       const c = leistenChip(id, res(id).icon);
       const istKnapp = knapp.has(id) && !istVoll;   // Schmelze wartet auf diese Zutat
-      setzeChip(c, "rc" + (rolle.get(id) || "") + (istVoll ? " voll" : "") + (istKnapp ? " knapp" : "") + (hunger ? " hunger" : ""), res(id).name + " " + zahl(n) + (begrenzt && kap ? "/" + zahl(kap) : "") + (istVoll ? " – Lager voll" : "") + (istKnapp ? " – wird sofort verbraucht, die Schmelze wartet auf Nachschub" : ""),
+      setzeChip(c, "rc" + (rolle.get(id) || "") + (istVoll ? " voll" : "") + (istKnapp ? " knapp" : "") + (hunger ? " hunger" : ""), rn(id) + " " + zahl(n) + (begrenzt && kap ? "/" + zahl(kap) : "") + (istVoll ? tr(" – Lager voll", " – storage full") : "") + (istKnapp ? tr(" – wird sofort verbraucht, die Schmelze wartet auf Nachschub", " – used up at once, the smelter is waiting for more") : ""),
         zahl(n) + (begrenzt && kap && !kompakt ? "/" + zahl(kap) : ""),
         hunger ? "hunger" : id === "silber" ? "" : "b:" + (bil[id] || 0),
         () => (hunger ? [el("span", { class: "neg" }, "Hunger!")] : id === "silber" ? [] : [bilanzText(bil[id] || 0)]), zahl(n));
@@ -358,17 +361,18 @@ async function start() {
     // Bürger zuerst, dann + Krieger, dann die Summe (zählt gegen die Wohnplätze)
     const bc = leistenChip("_bev", "👥");
     const wohnVoll = z.siedler + kaempfer >= wohn;   // Handy-Zeile: Zahl rot, wenn alle Wohnplätze belegt sind (nur Klasse, am PC/iPad ohne Wirkung)
-    setzeChip(bc, "rc bev" + (wohnVoll ? " wohnvoll" : ""), "Bürger " + z.siedler + " (davon " + belegt + " bei der Arbeit, " + frei + " frei)" + (kaempfer ? " + Krieger " + kaempfer + " = " + (z.siedler + kaempfer) : "") + " · Wohnplätze " + wohn,
+    setzeChip(bc, "rc bev" + (wohnVoll ? " wohnvoll" : ""), tr("Bürger " + z.siedler + " (davon " + belegt + " bei der Arbeit, " + frei + " frei)" + (kaempfer ? " + Krieger " + kaempfer + " = " + (z.siedler + kaempfer) : "") + " · Wohnplätze " + wohn,
+        "Citizens " + z.siedler + " (" + belegt + " at work, " + frei + " free)" + (kaempfer ? " + warriors " + kaempfer + " = " + (z.siedler + kaempfer) : "") + " · Housing " + wohn),
       kompakt ? String(z.siedler) : z.siedler + (kaempfer ? " + ⚔️ " + kaempfer + " = " + (z.siedler + kaempfer) : ""),
-      kompakt + "|" + frei + "|" + wohn + "|" + kaempfer, () => kompakt ? [frei > 0 ? el("span", { class: "frei" }, frei + " frei")
+      kompakt + "|" + frei + "|" + wohn + "|" + kaempfer, () => kompakt ? [frei > 0 ? el("span", { class: "frei" }, frei + tr(" frei", " free"))
           // belegte/alle Wohnplätze – Krieger wohnen mit (Meldung 16.12.2026: „12 · 🏠14“ sah nach 2 freien Plätzen aus, war aber voll)
           : el("span", { class: z.siedler + kaempfer >= wohn ? "neg" : "" }, "🏠" + (z.siedler + kaempfer) + "/" + wohn)]   // kompakt: Krieger stehen auf „Armee (n)“
-        : [frei > 0 ? el("span", { class: "frei" }, frei + " frei · ") : "", "Plätze " + wohn], String(z.siedler));
+        : [frei > 0 ? el("span", { class: "frei" }, frei + tr(" frei · ", " free · ")) : "", tr("Plätze ", "Housing ") + wohn], String(z.siedler));
     roots.push(bc.root);
     // Ruhm der Mission (Wunsch 14.12.2026): Stand und laufender Zuwachs aus eigenen Ruhm-Gebieten (z. B. Ahnenfeuer +1/min)
     if (mission && z.mission) {
       const rp = MI.ruhmProMinute(karte, z), rc = leistenChip("_ruhm", "⭐");
-      setzeChip(rc, "rc ruhm", "Ruhm dieser Mission: " + Math.floor(z.mission.ruhm) + (rp ? " – +" + rp + " je Minute aus deinen Ruhm-Gebieten" : " – Ruhm gibt es für Siege, Eroberungen und Ruhm-Gebiete"),
+      setzeChip(rc, "rc ruhm", tr("Ruhm dieser Mission: ", "Renown this mission: ") + Math.floor(z.mission.ruhm) + (rp ? tr(" – +" + rp + " je Minute aus deinen Ruhm-Gebieten", " – +" + rp + " per minute from your Renown territories") : tr(" – Ruhm gibt es für Siege, Eroberungen und Ruhm-Gebiete", " – Renown comes from victories, conquests and Renown territories")),
         String(Math.floor(z.mission.ruhm)), kompakt + "|" + rp, () => [rp ? el("span", { class: "pos" }, "+" + rp, el("span", { class: "pm" }, "/min")) : el("span", {}, "±0", el("span", { class: "pm" }, "/min"))], String(Math.floor(z.mission.ruhm)));
       roots.push(rc.root);
     }
@@ -422,7 +426,7 @@ async function start() {
     el("div", { class: "tx" }, el("h2", {}, titel),
       el("div", { class: "thema" + (zurueckZu ? " p-link" : ""), onclick: zurueckZu ? () => { if (kleinesGeraet.matches) ansicht.waehle({ typ: "gebiet", id: zurueckZu.id }); } : null },
         unter, zurueckZu ? el("span", { class: "nh" }, " ›") : null)),
-    el("button", { class: "zu", type: "button", "aria-label": "Schließen", onclick: () => ansicht.waehle(null) }, "✕"));
+    el("button", { class: "zu", type: "button", "aria-label": tr("Schließen", "Close"), onclick: () => ansicht.waehle(null) }, "✕"));
   const chipsVon = (kosten, fehlt) => el("div", { class: "chips" },
     Object.entries(kosten || {}).map(([id, n]) => el("span", { class: "chip" + (fehlt && fehlt[id] ? " fehlt" : "") }, res(id).icon + " " + zahl(n))),
     fehlt && Object.keys(fehlt).length ? warteChip(fehlt, kosten) : null);
@@ -431,10 +435,10 @@ async function start() {
   const bilanzJetzt = () => { const t = performance.now(); if (t - bilanzZwischen.t > 500) bilanzZwischen = { t, v: W.bilanzProMinute(karte, zustand, D) }; return bilanzZwischen.v; };
   function warteChip(fehlt, kosten) {
     const w = W.wartezeit(zustand, D, fehlt, bilanzJetzt(), kosten);
-    const namen = (ids) => ids.map((id) => res(id).name).join(" und ");
-    const text = w.sek != null ? "⏳ in ca. " + dauer(Math.max(1, w.sek))
-      : w.zuKlein ? "⏳ Lager zu klein für " + namen(w.zuKlein) : "⏳ " + namen(w.ohne) + " wächst gerade nicht nach";
-    return dyn("span", { class: "warte" + (w.sek == null ? " nie" : ""), title: "Geschätzt aus dem aktuellen Zuwachs" }, text);
+    const namen = (ids) => ids.map((id) => rn(id)).join(tr(" und ", " and "));
+    const text = w.sek != null ? tr("⏳ in ca. ", "⏳ in approx. ") + dauer(Math.max(1, w.sek))
+      : w.zuKlein ? tr("⏳ Lager zu klein für ", "⏳ Storage too small for ") + namen(w.zuKlein) : "⏳ " + namen(w.ohne) + tr(" wächst gerade nicht nach", " is not growing back right now");
+    return dyn("span", { class: "warte" + (w.sek == null ? " nie" : ""), title: tr("Geschätzt aus dem aktuellen Zuwachs", "Estimated from the current growth") }, text);
   }
   const waehlePlatz = (gid, nr) => { ansicht.waehle({ typ: "bauplatz", id: gid, nr }); ansicht.zoomZuPlatz(gid, nr); };
   const nachAktion = () => { speichere(); aktualisiere(true); ansicht.zeichneNeu(); };
@@ -445,34 +449,34 @@ async function start() {
   const offeneBeschr = new Set();   // Handy-Baumenü: Gebäudearten, deren Beschreibung gerade aufgeklappt ist
   const prozent = (b) => Math.round(b * 100) + " %";
   const SYMBOL_STIL = {
-    "⭐": { farbe: "var(--gold)", titel: (k) => "Standort-Bonus +" + prozent(k.bonus) },
-    "◐": { farbe: "var(--text)", titel: (k) => "Standort-Bonus +" + prozent(k.bonus) },
-    "○": { farbe: "var(--text-dim)", titel: () => "Kein Standort-Bonus" },
+    "⭐": { farbe: "var(--gold)", titel: (k) => tr("Standort-Bonus +", "Site bonus +") + prozent(k.bonus) },
+    "◐": { farbe: "var(--text)", titel: (k) => tr("Standort-Bonus +", "Site bonus +") + prozent(k.bonus) },
+    "○": { farbe: "var(--text-dim)", titel: () => tr("Kein Standort-Bonus", "No site bonus") },
   };
   // Hinweistext für die ⓘ-Zeile einer Kachel (null = kein ⓘ)
   function platzHinweis(k, gebaut) {
     if (gebaut) {
-      if (k.besser) return "Hier brächte " + k.besser.icon + " " + k.besser.name + " +" + prozent(k.besser.bonus);
-      if (k.symbol === "⭐") return "Bester Standort für dieses Gebäude";
-      if (k.symbol === "◐") return "+" + prozent(k.bonus) + " Standort-Bonus";
+      if (k.besser) return tr("Hier brächte " + k.besser.icon + " " + k.besser.name + " +" + prozent(k.besser.bonus), k.besser.icon + " " + k.besser.name + " would give +" + prozent(k.besser.bonus) + " here");
+      if (k.symbol === "⭐") return tr("Bester Standort für dieses Gebäude", "Best site for this building");
+      if (k.symbol === "◐") return "+" + prozent(k.bonus) + tr(" Standort-Bonus", " site bonus");
       return null;
     }
     const top = (k.vorschlaege || []).filter((v) => v.bonus > 0).slice(0, 3);
     if (!k.besser || !top.length) return null;
-    return "Hier am besten: " + top.map((v) => v.icon + " " + v.name + " +" + prozent(v.bonus)).join(", ");
+    return tr("Hier am besten: ", "Best here: ") + top.map((v) => v.icon + " " + v.name + " +" + prozent(v.bonus)).join(", ");
   }
   function platzKachel(g, p) {
     const b = zustand.bebaut[g.id][p.nr];
-    let ic = "➕", name = "Frei", sub;
+    let ic = "➕", name = tr("Frei", "Free"), sub;
     if (b) {
       const d = typDef(b.typ);
-      ic = d.icon; name = d.name;
+      ic = d.icon; name = tx(d, "name");
       if (b.bau) {
         const f = b.bau.dauer > 0 ? 1 - b.bau.rest / b.bau.dauer : 1;
-        sub = [b.stufe === 0 ? "Im Bau " : "Ausbau ", dyn("span", {}, Math.floor(f * 100) + " %")];
-      } else if (b.abriss) sub = ["🪓 Abriss"];
-      else sub = ["Stufe " + b.stufe + (b.arbeiter ? " · 👷 " + b.arbeiter : "")];
-    } else sub = ["+ bauen"];
+        sub = [b.stufe === 0 ? tr("Im Bau ", "Building ") : tr("Ausbau ", "Upgrading "), dyn("span", {}, Math.floor(f * 100) + " %")];
+      } else if (b.abriss) sub = [tr("🪓 Abriss", "🪓 Demolition")];
+      else sub = [tr("Stufe ", "Level ") + b.stufe + (b.arbeiter ? " · 👷 " + b.arbeiter : "")];
+    } else sub = [tr("+ bauen", "+ build")];
     const k = platzKurzinfo(karte, zustand, D, g.id, p.nr);
     const hinweis = platzHinweis(k, !!b);
     const schluessel = g.id + ":" + p.nr, offen = !!hinweis && offenerHinweis === schluessel;
@@ -485,7 +489,7 @@ async function start() {
     const symbol = sym ? el("span", { style: "position:absolute;top:4px;right:6px;font-size:14px;line-height:1;pointer-events:none;color:" + sym.farbe,
       title: sym.titel(k), "aria-label": sym.titel(k) }, k.symbol) : null;
     // ⓘ-Knopf: eigener Bereich neben der Kachel, damit ein Tipp nicht die Kachel auswählt
-    const knopf = hinweis ? el("button", { class: "info-knopf", type: "button", "aria-label": "Standort-Hinweis", "aria-expanded": offen ? "true" : "false",
+    const knopf = hinweis ? el("button", { class: "info-knopf", type: "button", "aria-label": tr("Standort-Hinweis", "Site tip"), "aria-expanded": offen ? "true" : "false",
       style: "position:absolute;right:0;bottom:0;width:32px;height:32px;padding:0;border:none;background:transparent;color:var(--gold);font-size:15px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center",
       onclick: (ev) => { ev.preventDefault(); ev.stopPropagation(); offenerHinweis = offen ? null : schluessel; zeigePanel(true); } }, "ⓘ") : null;
     const zeile = offen ? el("div", { class: "kl", style: "margin-top:4px;padding:6px 8px;line-height:1.35;color:var(--text);background:#1f1812;border:1px solid #4a3c2e;border-radius:9px" }, hinweis) : null;
@@ -497,8 +501,8 @@ async function start() {
   function gebietInhalt(g) {
     const sicht = ansicht.sicht[g.index];
     if (sicht === "nebel") {
-      return [kopf("❓", "Unbekanntes Gebiet", "Unerkundet"),
-        el("div", { class: "inhalt" }, el("div", { class: "hinweis" }, "Unerkundet – erobere ein angrenzendes Gebiet, um es zu erkunden."))];
+      return [kopf("❓", tr("Unbekanntes Gebiet", "Unknown territory"), tr("Unerkundet", "Unexplored")),
+        el("div", { class: "inhalt" }, el("div", { class: "hinweis" }, tr("Unerkundet – erobere ein angrenzendes Gebiet, um es zu erkunden.", "Unexplored – conquer a neighbouring territory to explore it.")))];
     }
     const eigen = zustand.besitz[g.id] === "spieler";
     const [bt, bk] = besitzText(g);
@@ -506,16 +510,16 @@ async function start() {
     const frei = bauplaetzeFrei(zustand, g.id) - (eigen ? 0 : (zustand.ki?.bebaut?.[g.id] || []).filter(Boolean).length), gesamt = g.bauplaetze.length;
     const teile = [];
     const ga = gebietsArt(g, zustand.besitz[g.id], A.istFrostland(zustand, g.id));
-    teile.push(mitKlasse("p-besitz", abschnitt("Besitz", el("span", { class: "badge " + bk }, (ga ? ga.icon + " " : "") + (ga && ga.art !== "eigen" ? ga.text + " – " : "") + bt),
-      grenztAnEigenes(karte, zustand, g.id) ? el("div", { class: "nachbar" }, "➜ grenzt an dein Gebiet") : null)));   // Handy: beides in einer Reihe
+    teile.push(mitKlasse("p-besitz", abschnitt(tr("Besitz", "Ownership"), el("span", { class: "badge " + bk }, (ga ? ga.icon + " " : "") + (ga && ga.art !== "eigen" ? ga.text + " – " : "") + bt),
+      grenztAnEigenes(karte, zustand, g.id) ? el("div", { class: "nachbar" }, tr("➜ grenzt an dein Gebiet", "➜ borders your territory")) : null)));   // Handy: beides in einer Reihe
     const ero = zustand.eroberung?.[g.id];
     if (ero) {   // Eroberung läuft (du oder der Rabenclan): Zähler, Zustand, und dass hier niemand arbeitet
       const lim = E.regeln.erobern_s || 30, du = ero.von === "spieler";
-      teile.push(abschnitt(du ? "🚩 Du eroberst" : "⚠ Der Rabenclan erobert",
+      teile.push(abschnitt(du ? tr("🚩 Du eroberst", "🚩 You are conquering") : tr("⚠ Der Rabenclan erobert", "⚠ The Raven Clan is conquering"),
         el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round(Math.min(1, ero.t / lim) * 100) + "%;background:" + (ero.pause ? "#8a8a8a" : du ? "var(--gold)" : "#c8503c") })),
-        el("div", { class: "kl" }, "Noch ", dyn("b", {}, Math.max(0, Math.ceil(lim - ero.t)) + " s"), " halten",
-          dyn("span", { class: "dim" }, ero.pause ? " – gestoppt: Gegner im Gebiet" : ero.zurueck ? " – läuft zurück: keine Eroberer im Gebiet" : "")),
-        el("div", { class: "dim kl" }, "Solange erobert wird, arbeiten die Bürger hier nicht.")));
+        el("div", { class: "kl" }, tr("Noch ", "Hold for "), dyn("b", {}, Math.max(0, Math.ceil(lim - ero.t)) + " s"), tr(" halten", " more"),
+          dyn("span", { class: "dim" }, ero.pause ? tr(" – gestoppt: Gegner im Gebiet", " – halted: enemies in the territory") : ero.zurueck ? tr(" – läuft zurück: keine Eroberer im Gebiet", " – counting back: no conquerors in the territory") : "")),
+        el("div", { class: "dim kl" }, tr("Solange erobert wird, arbeiten die Bürger hier nicht.", "While it is being conquered, citizens do not work here."))));
     }
     const e = g.eroberung;
     const rabe = zustand.besitz[g.id] === "gegner";
@@ -525,57 +529,57 @@ async function start() {
         const p = W.kannBesetzen(karte, zustand, g.id, themen);
         // Handy: Kosten stehen im Knopf („Besetzen · 🌾 40“), die Kostenkästchen entfallen dort
         const kostenText = Object.entries(e.kosten || {}).map(([id, n]) => res(id).icon + " " + zahl(n)).join(" ");
-        teile.push(mitKlasse("p-besetzen", abschnitt("Besetzen", chipsVon(e.kosten, p.fehlt),
-          el("button", { class: "knopf", type: "button", "data-bot": "besetzen", disabled: !p.ok, onclick: () => besetze(g) }, "Besetzen", kostenText ? el("span", { class: "nh" }, " · " + kostenText) : null),
+        teile.push(mitKlasse("p-besetzen", abschnitt(tr("Besetzen", "Occupy"), chipsVon(e.kosten, p.fehlt),
+          el("button", { class: "knopf", type: "button", "data-bot": "besetzen", disabled: !p.ok, onclick: () => besetze(g) }, tr("Besetzen", "Occupy"), kostenText ? el("span", { class: "nh" }, " · " + kostenText) : null),
           p.ok ? null : dyn("div", { class: "warn kl" }, p.grund))));
       } else if (e.art === "waechter" || e.art === "angriff") {
         const vt = A.verteidiger(zustand, g.id), meine = A.spielerEinheiten(zustand);
-        const titel = e.art === "angriff" ? "Angriff auf die Festung" : "Wächter besiegen";
+        const titel = e.art === "angriff" ? tr("Angriff auf die Festung", "Assault on the fortress") : tr("Wächter besiegen", "Defeat the guardians");
         if (vt.length) {
           teile.push(abschnitt(titel,
             el("div", { class: "liste1" }, vt.map((u) => { const d = E.einheiten[u.typ];
-              return el("div", { class: "vert" }, el("span", {}, einheitIcon(u.typ) + " " + (d?.name || gegnerName(u.typ))),
+              return el("div", { class: "vert" }, el("span", {}, einheitIcon(u.typ) + " " + (tx(d, "name") || gegnerName(u.typ))),
                 dyn("b", {}, "❤ " + Math.max(1, Math.ceil(u.lp)) + "/" + (d?.lp ?? "?"))); })),
-            el("button", { class: "knopf", type: "button", disabled: !meine.length, onclick: () => schickeArmee(g) }, "⚔️ Armee hinschicken"),
-            meine.length ? null : el("div", { class: "warn kl" }, "Keine Einheiten verfügbar")));
+            el("button", { class: "knopf", type: "button", disabled: !meine.length, onclick: () => schickeArmee(g) }, tr("⚔️ Armee hinschicken", "⚔️ Send army")),
+            meine.length ? null : el("div", { class: "warn kl" }, tr("Keine Einheiten verfügbar", "No units available"))));
         } else if (zustand.armee?.befreit?.[g.id]) {
           teile.push(abschnitt(titel, el("div", { class: "hinweis" }, grenztAnEigenes(karte, zustand, g.id)
-            ? "Wächter besiegt – stell eigene Einheiten ins Gebiet und halte es " + (E.regeln.erobern_s || 30) + " s ohne Gegner, dann gehört es dir."
-            : "Wächter besiegt – " + g.name + " kannst du erobern, sobald es an dein Land grenzt.")));
+            ? tr("Wächter besiegt – stell eigene Einheiten ins Gebiet und halte es " + (E.regeln.erobern_s || 30) + " s ohne Gegner, dann gehört es dir.", "Guardians defeated – place your own units in the territory and hold it for " + (E.regeln.erobern_s || 30) + " s without enemies, then it is yours.")
+            : tr("Wächter besiegt – " + g.name + " kannst du erobern, sobald es an dein Land grenzt.", "Guardians defeated – you can conquer " + gname(g) + " as soon as it borders your land."))));
         } else teile.push(abschnitt(titel, el("span", {}, gegnerListe(e.gegner))));
         teile.push(...lagerBautenAbschnitte(g));
       } else {
         const sz = mission?.ziele.find((x) => x.art === "siegel" && x.gebiet === g.id);
         if (sz) {   // Mission 5: das Siegel öffnen
           const p = MI.kannSiegelOeffnen(karte, zustand, sz);
-          teile.push(abschnitt("🔥 Das Siegel", el("div", { class: "dim kl" }, "Öffne das Siegel – dann gehört die Glutspalte dir und die Mission ist gewonnen."),
+          teile.push(abschnitt(tr("🔥 Das Siegel", "🔥 The Seal"), el("div", { class: "dim kl" }, tr("Öffne das Siegel – dann gehört die Glutspalte dir und die Mission ist gewonnen.", "Open the seal – then the Ember Rift is yours and the mission is won.")),
             chipsVon(sz.kosten, p.fehlt),
-            el("div", { class: "zeile" }, el("span", {}, "⭐ Ruhm nötig"), dyn("b", {}, Math.floor(zustand.mission?.ruhm || 0) + " / " + sz.ruhm)),
-            el("button", { class: "knopf", type: "button", "data-bot": "siegel", disabled: !p.ok, onclick: () => { const r = MI.siegelOeffnen(karte, zustand, sz); if (!r.ok) toast(r.grund, true); else { toast("🔥 Das Siegel bricht!", false, true); nachAktion(); } } }, "🔥 Siegel öffnen"),
+            el("div", { class: "zeile" }, el("span", {}, tr("⭐ Ruhm nötig", "⭐ Renown needed")), dyn("b", {}, Math.floor(zustand.mission?.ruhm || 0) + " / " + sz.ruhm)),
+            el("button", { class: "knopf", type: "button", "data-bot": "siegel", disabled: !p.ok, onclick: () => { const r = MI.siegelOeffnen(karte, zustand, sz); if (!r.ok) toast(r.grund, true); else { toast(tr("🔥 Das Siegel bricht!", "🔥 The seal breaks!"), false, true); nachAktion(); } } }, tr("🔥 Siegel öffnen", "🔥 Open seal")),
             p.ok ? null : dyn("div", { class: "warn kl" }, p.grund)));
-        } else teile.push(abschnitt("Eroberung", el("span", {}, e.art === "story" ? "Durch die Geschichte freizuschalten" : String(e.art))));
+        } else teile.push(abschnitt(tr("Eroberung", "Conquest"), el("span", {}, e.art === "story" ? tr("Durch die Geschichte freizuschalten", "Unlocked by the story") : String(e.art))));
       }
     }
-    if (eigen) teile.push(abschnitt(el("span", { style: frei === 0 && gesamt ? "color:#ff7a66" : "" }, "Bauplätze " + (gesamt - frei) + "/" + gesamt + " belegt" + (frei === 0 && gesamt ? " · voll" : "")), el("div", { class: "liste" }, g.bauplaetze.map((p) => platzKachel(g, p)))));
+    if (eigen) teile.push(abschnitt(el("span", { style: frei === 0 && gesamt ? "color:#ff7a66" : "" }, tr("Bauplätze " + (gesamt - frei) + "/" + gesamt + " belegt" + (frei === 0 && gesamt ? " · voll" : ""), "Building plots " + (gesamt - frei) + "/" + gesamt + " used" + (frei === 0 && gesamt ? " · full" : ""))), el("div", { class: "liste" }, g.bauplaetze.map((p) => platzKachel(g, p)))));
     // Rohstoffe, die man in dieser Mission nicht gewinnen kann, und Boni dazu werden nicht gezeigt
     const nutzbar = W.nutzbareRohstoffe(zustand, D);
     const rs = Object.entries(g.ressourcen).filter(([id]) => nutzbar.has(id));
     const bonusRoh = Object.keys(g.bonus || {}).filter((k) => !["text", "ruhm", "handel", "hafen"].includes(k));   // Hafen-Bonus gilt immer
     const bonusZeigen = !!g.bonus?.text && (bonusRoh.length ? bonusRoh.some((k) => nutzbar.has(k))
       : !/erz|stein|eisen|kupfer|zinn|bronze/i.test(g.bonus.text) || Object.keys(g.ressourcen).some((id) => nutzbar.has(id) && /erz|stein/.test(id)));
-    teile.push(mitKlasse("kh", abschnitt(eigen ? "Vorrat im Gebiet" : "Ressourcen", rs.length
-      ? rs.map(([id, n]) => el("div", { class: "zeile" }, el("span", {}, res(id).icon + " " + res(id).name),
+    teile.push(mitKlasse("kh", abschnitt(eigen ? tr("Vorrat im Gebiet", "Stock in territory") : tr("Ressourcen", "Resources"), rs.length
+      ? rs.map(([id, n]) => el("div", { class: "zeile" }, el("span", {}, res(id).icon + " " + rn(id)),
         eigen ? dyn("b", {}, zahl(Math.floor(zustand.vorrat[g.id]?.[id] ?? n))) : el("b", {}, zahl(n))))
-      : el("span", { class: "dim" }, "keine"))));
-    if (bonusZeigen) teile.push(mitKlasse("kh", abschnitt("Bonus", el("span", {}, g.bonus.text))));
-    if (!eigen) teile.push(mitKlasse("kh", abschnitt("Bauplätze", el("div", { class: "zeile" }, el("span", {}, "frei / gesamt"), el("b", {}, frei + " / " + gesamt)))));
+      : el("span", { class: "dim" }, tr("keine", "none")))));
+    if (bonusZeigen) teile.push(mitKlasse("kh", abschnitt("Bonus", el("span", {}, tx(g.bonus, "text")))));
+    if (!eigen) teile.push(mitKlasse("kh", abschnitt(tr("Bauplätze", "Building plots"), el("div", { class: "zeile" }, el("span", {}, tr("frei / gesamt", "free / total")), el("b", {}, frei + " / " + gesamt)))));
     // Handy: Vorräte, Bonus und freie Bauplätze als kleine Felder in einer Zeile (die Abschnitte oben sind dort ausgeblendet)
     teile.push(mitKlasse("nh p-chips", el("div", { class: "abs" },
-      ...rs.map(([id, n]) => el("span", { class: "pc", title: res(id).name }, res(id).icon + " ", eigen ? dyn("b", {}, zahl(Math.floor(zustand.vorrat[g.id]?.[id] ?? n))) : el("b", {}, zahl(n)))),
-      bonusZeigen ? el("span", { class: "pc bonus" }, g.bonus.text) : null,
-      !eigen ? el("span", { class: "pc", title: "freie Bauplätze" }, "🧱 " + frei + " / " + gesamt + " frei") : null)));
-    teile.push(el("button", { class: "knopf sek", type: "button", onclick: () => ansicht.hinzoomen(g.id) }, "🔍 Hinzoomen"));
-    return [kopf(g.themaDef.icon, g.name, g.themaDef.name + (rabe ? " · 🏴 Rabenclan" : "")), el("div", { class: "inhalt" }, teile)];
+      ...rs.map(([id, n]) => el("span", { class: "pc", title: rn(id) }, res(id).icon + " ", eigen ? dyn("b", {}, zahl(Math.floor(zustand.vorrat[g.id]?.[id] ?? n))) : el("b", {}, zahl(n)))),
+      bonusZeigen ? el("span", { class: "pc bonus" }, tx(g.bonus, "text")) : null,
+      !eigen ? el("span", { class: "pc", title: tr("freie Bauplätze", "free building plots") }, "🧱 " + frei + " / " + gesamt + tr(" frei", " free")) : null)));
+    teile.push(el("button", { class: "knopf sek", type: "button", onclick: () => ansicht.hinzoomen(g.id) }, tr("🔍 Hinzoomen", "🔍 Zoom in")));
+    return [kopf(g.themaDef.icon, gname(g), tx(g.themaDef, "name") + (rabe ? tr(" · 🏴 Rabenclan", " · 🏴 Raven Clan") : "")), el("div", { class: "inhalt" }, teile)];
   }
 
   // Bauten der Gegner im Gebiet: Rabenclan (Gebäude mit Stufe/Bau) oder Lager der Frostwesen (Eishöhle …)
@@ -584,12 +588,12 @@ async function start() {
     const bau = (zustand.ki?.bebaut?.[g.id] || []).map((b) => { const d = b && (D.gebaeude[b.typ] || KI.LAGER_BAUTEN[b.typ]); return d ? { d, b } : null; }).filter(Boolean);
     if (!bau.length) return out;
     const frostBau = bau.every(({ b }) => b.clan === "frost");
-    out.push(abschnitt(frostBau ? "Bauten der Frostwesen" : "Gebäude des Rabenclans",
-      el("div", { class: "liste1" }, bau.map(({ d, b }) => el("div", { class: "vert" }, el("span", {}, d.icon + " " + d.name),
-        el("span", { class: "dim kl" }, b.clan === "frost" ? (b.typ === "eishoehle" ? "Ursprung der Überfälle" : "") : b.bau ? "im Bau" : "Stufe " + (b.stufe || 1)))))));
+    out.push(abschnitt(frostBau ? tr("Bauten der Frostwesen", "Buildings of the Frost creatures") : tr("Gebäude des Rabenclans", "Raven Clan buildings"),
+      el("div", { class: "liste1" }, bau.map(({ d, b }) => el("div", { class: "vert" }, el("span", {}, d.icon + " " + tx(d, "name")),
+        el("span", { class: "dim kl" }, b.clan === "frost" ? (b.typ === "eishoehle" ? tr("Ursprung der Überfälle", "Source of the raids") : "") : b.bau ? tr("im Bau", "under construction") : tr("Stufe ", "Level ") + (b.stufe || 1)))))));
     if (frostBau) out.push(el("div", { class: "hinweis" }, bau.some(({ b }) => b.typ === "eishoehle")
-      ? "Aus der Eishöhle kriechen die Frost-Überfälle. Eroberst du das Gebiet, ist sie zerstört."
-      : "Eroberst du das Gebiet, sind die Bauten der Frostwesen zerstört und die Bauplätze frei."));
+      ? tr("Aus der Eishöhle kriechen die Frost-Überfälle. Eroberst du das Gebiet, ist sie zerstört.", "The Frost raids crawl out of the ice cave. Conquer the territory and it is destroyed.")
+      : tr("Eroberst du das Gebiet, sind die Bauten der Frostwesen zerstört und die Bauplätze frei.", "Conquer the territory and the Frost creatures' buildings are destroyed and the building plots freed.")));
     return out;
   }
 
@@ -600,25 +604,25 @@ async function start() {
     for (const u of A.verteidiger(zustand, g.id)) sie.set(u.id, u);
     for (const u of A.einheitenIm(karte, zustand, g.id, (x) => x.clan === "raben" && x.lp > 0)) sie.set(u.id, u);
     const vt = [...sie.values()], meine = A.spielerEinheiten(zustand);
-    out.push(abschnitt("Besatzung",
+    out.push(abschnitt(tr("Besatzung", "Garrison"),
       vt.length
         ? el("div", { class: "liste1" }, vt.map((u) => { const d = E.einheiten[u.typ];
-            return el("div", { class: "vert" }, el("span", {}, einheitIcon(u.typ) + " " + (d?.name || gegnerName(u.typ))),
+            return el("div", { class: "vert" }, el("span", {}, einheitIcon(u.typ) + " " + (tx(d, "name") || gegnerName(u.typ))),
               dyn("b", {}, "❤ " + Math.max(1, Math.ceil(u.lp)) + "/" + (d?.lp ?? "?"))); }))
-        : el("span", { class: "dim" }, "Niemand – das Gebiet ist unverteidigt."),
-      el("button", { class: "knopf", type: "button", disabled: !meine.length, onclick: () => schickeArmee(g) }, "⚔️ Armee hinschicken"),
-      meine.length ? null : el("div", { class: "warn kl" }, "Keine Einheiten verfügbar")));
+        : el("span", { class: "dim" }, tr("Niemand – das Gebiet ist unverteidigt.", "Nobody – the territory is undefended.")),
+      el("button", { class: "knopf", type: "button", disabled: !meine.length, onclick: () => schickeArmee(g) }, tr("⚔️ Armee hinschicken", "⚔️ Send army")),
+      meine.length ? null : el("div", { class: "warn kl" }, tr("Keine Einheiten verfügbar", "No units available"))));
     out.push(...lagerBautenAbschnitte(g));
-    out.push(el("div", { class: "hinweis" }, "Besiege die Besatzung, stell eigene Einheiten ins Gebiet und halte es " + (E.regeln.erobern_s || 30) + " s ohne Gegner – dann gehört es dir."));
+    out.push(el("div", { class: "hinweis" }, tr("Besiege die Besatzung, stell eigene Einheiten ins Gebiet und halte es " + (E.regeln.erobern_s || 30) + " s ohne Gegner – dann gehört es dir.", "Defeat the garrison, place your own units in the territory and hold it for " + (E.regeln.erobern_s || 30) + " s without enemies – then it is yours.")));
     const info = zustand.ki ? KI.kiInfo(karte, zustand, E) : null;
     if (info && g.id === zustand.ki.raben.heim) {
       const r = info.raben;
-      out.push(abschnitt("🏴 Rabenclan",
-        el("div", { class: "zeile" }, el("span", {}, "Gebiete"), dyn("b", {}, String(r.gebiete.length))),
-        el("div", { class: "zeile" }, el("span", {}, "Krieger (Heer / gesamt)"), dyn("b", {}, r.heer + " / " + r.krieger)),
-        el("div", { class: "zeile" }, el("span", {}, "Bevölkerung"), dyn("b", {}, String(r.bevoelkerung))),
-        r.besiegt ? el("div", { class: "gut kl" }, "👑 Der Rabenclan ist besiegt.")
-          : el("div", { class: "dim kl" }, "Nächster Angriff frühestens in ", dyn("b", {}, dauer(r.naechsterAngriffIn)))));
+      out.push(abschnitt(tr("🏴 Rabenclan", "🏴 Raven Clan"),
+        el("div", { class: "zeile" }, el("span", {}, tr("Gebiete", "Territories")), dyn("b", {}, String(r.gebiete.length))),
+        el("div", { class: "zeile" }, el("span", {}, tr("Krieger (Heer / gesamt)", "Warriors (army / total)")), dyn("b", {}, r.heer + " / " + r.krieger)),
+        el("div", { class: "zeile" }, el("span", {}, tr("Bevölkerung", "Population")), dyn("b", {}, String(r.bevoelkerung))),
+        r.besiegt ? el("div", { class: "gut kl" }, tr("👑 Der Rabenclan ist besiegt.", "👑 The Raven Clan is defeated."))
+          : el("div", { class: "dim kl" }, tr("Nächster Angriff frühestens in ", "Next attack no sooner than "), dyn("b", {}, dauer(r.naechsterAngriffIn)))));
     }
     return out;
   }
@@ -626,26 +630,26 @@ async function start() {
   function besetze(g) {
     const r = W.besetzen(karte, zustand, g.id, themen);
     if (!r.ok) { toast(r.grund, true); return; }
-    toast(g.name + " besetzt");
+    toast(gname(g) + tr(" besetzt", " occupied"));
     ansicht.setzeZustand(zustand);
     nachAktion();
   }
 
   // ----- b) Bau-Menü / c) Gebäude -----
   function zurueck(g) {
-    return el("button", { class: "zurueck", type: "button", onclick: () => ansicht.waehle({ typ: "gebiet", id: g.id }) }, "‹ Zum Gebiet " + g.name);
+    return el("button", { class: "zurueck", type: "button", onclick: () => ansicht.waehle({ typ: "gebiet", id: g.id }) }, tr("‹ Zum Gebiet ", "‹ Back to ") + gname(g));
   }
 
   // Standort-Tipp im Bau-Menü (art: gut | mittel | schlecht | besser)
   function tippZeile(t, g) {
     const [praefix, farbe] = {
-      gut: ["⭐ Guter Platz: ", "color:#d9e8a0"],
+      gut: [tr("⭐ Guter Platz: ", "⭐ Good spot: "), "color:#d9e8a0"],
       mittel: ["◐ ", "color:var(--text)"],
       schlecht: ["⚠ ", "color:#c9978c"],
       besser: ["💡 ", "color:#f0d98a"],
     }[t.art];
     const teile = [el("div", { class: "kl", style: farbe + ";line-height:1.35" }, praefix + t.text)];
-    if (t.art === "besser") teile.push(el("button", { class: "knopf sek", type: "button", style: "align-self:flex-start", onclick: () => waehlePlatz(g.id, t.besserNr) }, "Zu Bauplatz " + (t.besserNr + 1)));
+    if (t.art === "besser") teile.push(el("button", { class: "knopf sek", type: "button", style: "align-self:flex-start", onclick: () => waehlePlatz(g.id, t.besserNr) }, tr("Zu Bauplatz ", "Go to plot ") + (t.besserNr + 1)));
     return el("div", { style: "display:flex;flex-direction:column;gap:6px" }, ...teile);
   }
 
@@ -655,18 +659,18 @@ async function start() {
     for (const gg of karte.gebiete) (zustand.bebaut[gg.id] || []).forEach((b) => {
       if (!b) return;
       const je = m.get(b.typ) || new Map();
-      je.set(gg.name, (je.get(gg.name) || 0) + 1);
+      je.set(gname(gg), (je.get(gname(gg)) || 0) + 1);
       m.set(b.typ, je);
     });
     return m;
   }
   function bestandAbzeichen(typ, name, bestand) {
     const je = bestand.get(typ);
-    if (!je) return el("span", { class: "anz neu", title: "Du hast noch kein Gebäude dieser Art" }, "noch keins");
+    if (!je) return el("span", { class: "anz neu", title: tr("Du hast noch kein Gebäude dieser Art", "You have no building of this type yet") }, tr("noch keins", "none yet"));
     const n = [...je.values()].reduce((a, b) => a + b, 0);
     const wo = [...je].map(([gn, k]) => gn + (k > 1 ? " (" + k + "×)" : "")).join(", ");
     // Desktop: beim Drüberfahren; Handy: Antippen zeigt die Gebiete als Meldung
-    return el("span", { class: "anz", title: name + " steht in: " + wo, onclick: (ev) => { ev.stopPropagation(); toast(name + " " + n + "× – in " + wo); } }, n + "×");
+    return el("span", { class: "anz", title: name + tr(" steht in: ", " stands in: ") + wo, onclick: (ev) => { ev.stopPropagation(); toast(name + " " + n + "× – " + "in " + wo); } }, n + "×");
   }
 
   function bauMenue(g, p) {
@@ -680,7 +684,7 @@ async function start() {
     // bei gleichem Bonus zuerst, was nur an wenigen Plätzen im Gebiet so gut geht (Stein nur hier, Holz überall)
     const karten = bauMenueReihenfolge(opts, bonusRang, (o) => alternativen(karte, zustand, g.id, p.nr, o.typ)).map((o) => {
       const kopfZ = el("div", { class: "oben" }, el("div", { class: "oi" }, o.icon),
-        el("div", { class: "ot" }, el("b", {}, o.name), bestandAbzeichen(o.typ, o.name, bestand), el("div", { class: "dim kl" }, o.text)));
+        el("div", { class: "ot" }, el("b", {}, tx(typDef(o.typ), "name") || o.name), bestandAbzeichen(o.typ, tx(typDef(o.typ), "name") || o.name, bestand), el("div", { class: "dim kl" }, tx(typDef(o.typ), "text") || o.text)));
       // Tipp nur für sofort baubare Gebäude oder solche, die nur an Kosten scheitern
       const tipp = o.ok || (o.fehlt && Object.keys(o.fehlt).length) ? standortTipp(karte, zustand, g.id, p.nr, o.typ) : null;
       // Handy: eine kompakte Zeile je Gebäude (Bild | Name, Kosten, Standort | Bauen); die Beschreibung erscheint erst nach dem
@@ -696,14 +700,14 @@ async function start() {
         el("div", { class: "unten kosten" }, chipsVon(o.kosten, o.fehlt), el("span", { class: "dim kl" }, "⏱ " + dauer(o.bauzeit))),
         tippEl,
         el("div", { class: "unten bauen" },
-          el("button", { class: "knopf", type: "button", "data-bot": "bauen:" + o.typ, disabled: !o.ok, onclick: () => baueHier(g, p, o.typ) }, "Bauen"),
+          el("button", { class: "knopf", type: "button", "data-bot": "bauen:" + o.typ, disabled: !o.ok, onclick: () => baueHier(g, p, o.typ) }, tr("Bauen", "Build")),
           o.ok ? null : dyn("span", { class: "warn kl" }, o.grund)),
         o.ok ? null : mitKlasse("nh grund", dyn("div", { class: "warn kl" }, o.grund)));
     });
-    const kai = p.kai ? el("div", { class: "kl hafen-bonus" }, "⚓ Kai am Wasser – nur für den Handelsposten. Nur hier gilt der Hafen-Bonus (50 % mehr Silber beim Verkauf, 25 % billiger beim Kauf).") : null;
-    return [kopf(p.kai ? "⚓" : "🧱", p.kai ? "Kai (Bauplatz " + (p.nr + 1) + ")" : "Bauplatz Nr. " + (p.nr + 1), "in " + g.name, g),
-      el("div", { class: "inhalt" }, mitKlasse("kh", zurueck(g)), kai, mitKlasse("kh", abschnitt("Was soll hier entstehen?")), ...karten,
-        karten.length ? null : el("div", { class: "dim kl" }, "Hier passt gerade nichts – alles Einmalige steht schon, und für den Rest fehlt im Gebiet das Nötige."))];
+    const kai = p.kai ? el("div", { class: "kl hafen-bonus" }, tr("⚓ Kai am Wasser – nur für den Handelsposten. Nur hier gilt der Hafen-Bonus (50 % mehr Silber beim Verkauf, 25 % billiger beim Kauf).", "⚓ Quay by the water – for the Trading Post only. Only here the harbour bonus applies (50% more silver when selling, 25% cheaper when buying).")) : null;
+    return [kopf(p.kai ? "⚓" : "🧱", p.kai ? tr("Kai (Bauplatz " + (p.nr + 1) + ")", "Quay (building plot " + (p.nr + 1) + ")") : tr("Bauplatz Nr. " + (p.nr + 1), "Building plot no. " + (p.nr + 1)), "in " + gname(g), g),
+      el("div", { class: "inhalt" }, mitKlasse("kh", zurueck(g)), kai, mitKlasse("kh", abschnitt(tr("Was soll hier entstehen?", "What should be built here?"))), ...karten,
+        karten.length ? null : el("div", { class: "dim kl" }, tr("Hier passt gerade nichts – alles Einmalige steht schon, und für den Rest fehlt im Gebiet das Nötige.", "Nothing fits here right now – all one-off buildings are already built, and the territory lacks what the rest needs.")))];
   }
 
   // Handy (Info-Fenster als Bottom-Sheet, Umschaltpunkt 900 px wie im CSS): Fenster schließen wie ✕ und
@@ -732,7 +736,7 @@ async function start() {
     // nur die Stufen, die es in dieser Mission gibt (spätere sind ausgeblendet)
     const bis = Math.min(i.stufenGesamt, Math.max(i.stufe, i.maxStufe));
     for (let s = 1; s <= bis; s++) out.push(s <= i.stufe ? el("span", {}, "★") : el("span", { class: "leer" }, "☆"));
-    return el("div", { class: "sterne", "aria-label": "Stufe " + i.stufe + " von " + bis }, out);
+    return el("div", { class: "sterne", "aria-label": tr("Stufe " + i.stufe + " von " + bis, "Level " + i.stufe + " of " + bis) }, out);
   }
 
   // Kriegerhalle: Einheiten ausbilden (keine Warteschlange – wer ankommt, wird sofort Krieger) + wer gerade unterwegs ist
@@ -746,43 +750,43 @@ async function start() {
       const w = A.wirksameWerte(zustand, E, { typ, seite: "spieler" });   // mit Ausrüstung aus der Schmiede
       return el("div", { class: "opt" + (k.ok ? "" : " aus") + (k.gesperrt ? " gesperrt" : "") },
         el("div", { class: "oben" }, el("div", { class: "oi" }, einheitIcon(typ)),
-          el("div", { class: "ot" }, el("b", {}, d.name),
-            el("div", { class: "dim kl" }, "❤ " + d.lp + " · ⚔ " + w.angriff + " · 🛡 " + w.ruestung + " · Reichweite " + eine(d.reichweite)
+          el("div", { class: "ot" }, el("b", {}, tx(d, "name")),
+            el("div", { class: "dim kl" }, "❤ " + d.lp + " · ⚔ " + w.angriff + " · 🛡 " + w.ruestung + tr(" · Reichweite ", " · Range ") + eine(d.reichweite)
               + (w.ausruestung ? " · " + ausruestungName(w.ausruestung) : "")))),
         el("div", { class: "unten" }, chipsVon(d.kosten, k.fehlt)),
         el("div", { class: "unten" },
-          el("button", { class: "knopf", type: "button", "data-bot": "ausbilden:" + typ, disabled: !k.ok, onclick: () => bilde(g, p, typ) }, "Ausbilden"),
+          el("button", { class: "knopf", type: "button", "data-bot": "ausbilden:" + typ, disabled: !k.ok, onclick: () => bilde(g, p, typ) }, tr("Ausbilden", "Train")),
           k.ok ? null : k.gesperrt ? el("span", { class: "dim kl" }, "🔒 " + k.grund) : dyn("span", { class: "warn kl" }, k.grund)));
     });
-    out.push(abschnitt("Ausbilden", el("div", { class: "dim kl" }, "Ein freier Siedler läuft zur Halle – sobald er dort ist, wird er zum Krieger."), ...zeilen));
+    out.push(abschnitt(tr("Ausbilden", "Train"), el("div", { class: "dim kl" }, tr("Ein freier Siedler läuft zur Halle – sobald er dort ist, wird er zum Krieger.", "A free settler walks to the hall – once he is there, he becomes a warrior.")), ...zeilen));
     // Zurückbilden: ein Krieger geht zur Halle, legt die Waffen ab und ist wieder Siedler
     const arten = Object.entries(E.einheiten).filter(([t, d]) => d.seite === "spieler" && d.kosten && t !== "jarl" && A.spielerEinheiten(zustand).some((u) => u.typ === t));
-    if (arten.length) out.push(abschnitt("Zurück zum Bürger",
-      el("div", { class: "dim kl" }, "Er geht zur Halle, legt die Waffen ab und arbeitet wieder als Siedler. Die Ausbildungskosten gibt es nicht zurück."),
+    if (arten.length) out.push(abschnitt(tr("Zurück zum Bürger", "Back to citizen"),
+      el("div", { class: "dim kl" }, tr("Er geht zur Halle, legt die Waffen ab und arbeitet wieder als Siedler. Die Ausbildungskosten gibt es nicht zurück.", "He walks to the hall, lays down his weapons and works as a settler again. Training costs are not refunded.")),
       ...arten.map(([t, d]) => {
         // je Truppenart mit −/+ wählen, wie viele zurückgehen (höchstens so viele, wie gerade frei sind)
         const n = A.spielerEinheiten(zustand).filter((u) => u.typ === t).length, k = A.kannZurueckbilden(zustand, E, t);
         const max = k.ok ? k.frei.length : 0, wahl = Math.min(max, Math.max(1, zurueckWahl.get(t) || 1));
         const setze = (w) => { zurueckWahl.set(t, w); aktualisiere(true); };
         return el("div", { class: "zurueckwahl" },
-          el("div", { class: "zwname" }, einheitIcon(t) + " " + d.name + " ", dyn("span", { class: "dim kl" }, "(" + n + " da)")),
+          el("div", { class: "zwname" }, einheitIcon(t) + " " + tx(d, "name") + " ", dyn("span", { class: "dim kl" }, tr("(" + n + " da)", "(" + n + " present)"))),
           el("div", { class: "zwknoepfe" },
             el("div", { class: "arb" },
-              el("button", { type: "button", "aria-label": "Einen " + d.name + " weniger zurückschicken", disabled: !k.ok || wahl <= 1, onclick: () => setze(wahl - 1) }, "−"),
+              el("button", { type: "button", "aria-label": tr("Einen " + d.name + " weniger zurückschicken", "Send one " + tx(d, "name") + " fewer back"), disabled: !k.ok || wahl <= 1, onclick: () => setze(wahl - 1) }, "−"),
               el("span", { class: "zahl" }, String(k.ok ? wahl : 0)),
-              el("button", { type: "button", "aria-label": "Einen " + d.name + " mehr zurückschicken", disabled: !k.ok || wahl >= max, onclick: () => setze(wahl + 1) }, "+")),
+              el("button", { type: "button", "aria-label": tr("Einen " + d.name + " mehr zurückschicken", "Send one " + tx(d, "name") + " more back"), disabled: !k.ok || wahl >= max, onclick: () => setze(wahl + 1) }, "+")),
             el("button", { class: "knopf sek", type: "button", disabled: !k.ok, title: k.ok ? "" : k.grund, onclick: () => {
               const r = A.zurueckbilden(karte, zustand, E, themen, g.id, p.nr, t, wahl);
               if (!r.ok) toast(r.grund, true);
-              else { zurueckWahl.set(t, 1); toast("↩ " + (r.n === 1 ? "Ein " + d.name + " geht" : r.n + " " + d.name + " gehen") + " zur Halle und " + (r.n === 1 ? "wird" : "werden") + " wieder Bürger"); nachAktion(); }
-            } }, "↩ Zurück zum Bürger")),
+              else { zurueckWahl.set(t, 1); toast(tr("↩ " + (r.n === 1 ? "Ein " + d.name + " geht" : r.n + " " + d.name + " gehen") + " zur Halle und " + (r.n === 1 ? "wird" : "werden") + " wieder Bürger", "↩ " + (r.n === 1 ? "One " + tx(d, "name") + " returns" : r.n + " × " + tx(d, "name") + " return") + " to the hall and become" + (r.n === 1 ? "s" : "") + " a citizen again")); nachAktion(); }
+            } }, tr("↩ Zurück zum Bürger", "↩ Back to citizen"))),
           k.ok ? null : dyn("div", { class: "dim kl" }, k.grund));
       })));
     const heim = A.spielerEinheiten(zustand).filter((u) => u.zurueck && u.zurueck.gid === g.id && u.zurueck.nr === p.nr);
     const q = gb.ausbildung || [];
-    if (q.length || heim.length) out.push(abschnitt("Unterwegs zur Halle",
-      el("div", { class: "liste1" }, q.map((a) => el("div", { class: "vert" }, el("span", {}, "🚶 " + einheitIcon(a.typ) + " " + (E.einheiten[a.typ]?.name || a.typ)), el("span", { class: "dim kl" }, "wird Krieger"))),
-        heim.map((u) => el("div", { class: "vert" }, el("span", {}, "↩ " + einheitIcon(u.typ) + " " + (E.einheiten[u.typ]?.name || u.typ)), el("span", { class: "dim kl" }, "wird Bürger"))))));
+    if (q.length || heim.length) out.push(abschnitt(tr("Unterwegs zur Halle", "On the way to the hall"),
+      el("div", { class: "liste1" }, q.map((a) => el("div", { class: "vert" }, el("span", {}, "🚶 " + einheitIcon(a.typ) + " " + (tx(E.einheiten[a.typ], "name") || a.typ)), el("span", { class: "dim kl" }, tr("wird Krieger", "becomes warrior")))),
+        heim.map((u) => el("div", { class: "vert" }, el("span", {}, "↩ " + einheitIcon(u.typ) + " " + (tx(E.einheiten[u.typ], "name") || u.typ)), el("span", { class: "dim kl" }, tr("wird Bürger", "becomes citizen")))))));
     return out;
   }
   // ----- Handelsposten (Heerfahrt 2): Waren ↔ Silber, Söldner für Silber -----
@@ -795,38 +799,38 @@ async function start() {
       return el("button", { class: "knopf sek hk", type: "button", "data-bot": "handel:" + id + ":" + art, disabled: !k.ok, title: k.ok ? "" : k.grund, onclick: () => {
         const r = W.handeln(zustand, D, g.id, p.nr, id, art, themen, karte);
         if (!r.ok) { toast(r.grund, true); aktualisiere(true); return; }
-        const tx = (o) => Object.entries(o).map(([w, n]) => n + " " + res(w).icon + " " + res(w).name).join(" + ");
-        toast("⚖️ " + (art === "verkauf" ? "Verkauft: " : "Gekauft: ") + tx(art === "verkauf" ? r.kosten : r.erhalt) + (art === "verkauf" ? " → +" + tx(r.erhalt) : " für " + tx(r.kosten)));
+        const warenText = (o) => Object.entries(o).map(([w, n]) => n + " " + res(w).icon + " " + rn(w)).join(" + ");
+        toast("⚖️ " + (art === "verkauf" ? tr("Verkauft: ", "Sold: ") : tr("Gekauft: ", "Bought: ")) + warenText(art === "verkauf" ? r.kosten : r.erhalt) + (art === "verkauf" ? " → +" + warenText(r.erhalt) : tr(" für ", " for ") + warenText(r.kosten)));
         nachAktion();
       } }, text);
     };
     const offen = waren.filter((id) => preise[id]?.menge);
     const spaeter = Object.keys(preise).filter((id) => !waren.includes(id) && abStufe("handelt", id) > 0 && abStufe("handelt", id) <= max);
     const haendler = W.kannHandeln(zustand, D, g.id, p.nr, offen[0], "verkauf", themen, karte);
-    out.push(abschnitt("⚖️ Handel",
-      el("div", { class: "dim kl" }, "Ein Tipp tauscht ein Bündel – sofort, zu festen Preisen."),
-      hafen ? el("div", { class: "kl hafen-bonus" }, "⚓ Hafen-Bonus: " + Math.round(((hafen.verkauf ?? 1) - 1) * 100) + " % mehr Silber beim Verkauf, " + Math.round((1 - (hafen.kauf ?? 1)) * 100) + " % billiger beim Kauf") : null,
+    out.push(abschnitt(tr("⚖️ Handel", "⚖️ Trade"),
+      el("div", { class: "dim kl" }, tr("Ein Tipp tauscht ein Bündel – sofort, zu festen Preisen.", "One tap trades one bundle – instantly, at fixed prices.")),
+      hafen ? el("div", { class: "kl hafen-bonus" }, tr("⚓ Hafen-Bonus: " + Math.round(((hafen.verkauf ?? 1) - 1) * 100) + " % mehr Silber beim Verkauf, " + Math.round((1 - (hafen.kauf ?? 1)) * 100) + " % billiger beim Kauf", "⚓ Harbour bonus: " + Math.round(((hafen.verkauf ?? 1) - 1) * 100) + "% more silver when selling, " + Math.round((1 - (hafen.kauf ?? 1)) * 100) + "% cheaper when buying")) : null,
       haendler.haendler ? el("div", { class: "warn kl" }, "💤 " + haendler.grund) : null,
       // Kompakt (Wunsch 18.12.2026: „man muss weit runterscrollen bis Söldner“): eine Zeile je Ware, Spaltenköpfe statt Text in jedem Knopf
-      offen.length ? el("div", { class: "handel hkopf" }, el("span", {}, "Ware"), el("span", {}, "Verkaufen"), el("span", {}, "Kaufen")) : null,
+      offen.length ? el("div", { class: "handel hkopf" }, el("span", {}, tr("Ware", "Goods")), el("span", {}, tr("Verkaufen", "Sell")), el("span", {}, tr("Kaufen", "Buy"))) : null,
       ...offen.map((id) => { const pr = preise[id];
         return el("div", { class: "handel" }, erzName(id, String(Math.floor(zustand.lager[id] || 0))),
           knopfH(id, "verkauf", pr.menge + " → " + pr.verkauf + " " + si.icon),
           knopfH(id, "kauf", pr.kauf + " " + si.icon + " → " + pr.menge)); }),   // beide Knöpfe: „gibst → bekommst“
-      spaeter.length ? el("div", { class: "dim kl" }, "🔒 Mit Ausbau: " + spaeter.map((id) => res(id).icon + " " + res(id).name + " (Stufe " + abStufe("handelt", id) + ")").join(", ")) : null));
+      spaeter.length ? el("div", { class: "dim kl" }, tr("🔒 Mit Ausbau: ", "🔒 With upgrade: ") + spaeter.map((id) => res(id).icon + " " + rn(id) + tr(" (Stufe ", " (level ") + abStufe("handelt", id) + ")").join(", ")) : null));
     const st = W.soeldnerStand(zustand, D);
     const arten = Object.keys(d.soeldner || {}).filter((t) => abStufe("heuert", t) > 0 && abStufe("heuert", t) <= max && E.einheiten[t]);
-    if (arten.length) out.push(abschnitt("🗡 Söldner",
-      el("div", { class: "dim kl" }, "Sofort kampfbereit – ohne Siedler, nur für Silber. Sie essen nicht mit, brauchen keinen Wohnplatz und werden nie zu Bürgern. Bis zu " + st.max + " gleichzeitig – fällt einer, kannst du für Silber einen neuen anheuern."),
-      el("div", { class: "zeile" }, el("span", {}, "Söldner im Dienst"), dyn("b", {}, st.n + " von " + st.max)),
+    if (arten.length) out.push(abschnitt(tr("🗡 Söldner", "🗡 Mercenaries"),
+      el("div", { class: "dim kl" }, tr("Sofort kampfbereit – ohne Siedler, nur für Silber. Sie essen nicht mit, brauchen keinen Wohnplatz und werden nie zu Bürgern. Bis zu " + st.max + " gleichzeitig – fällt einer, kannst du für Silber einen neuen anheuern.", "Ready to fight at once – no settlers needed, silver only. They don't eat, need no housing and never become citizens. Up to " + st.max + " at a time – if one falls, you can hire a new one for silver.")),
+      el("div", { class: "zeile" }, el("span", {}, tr("Söldner im Dienst", "Mercenaries in service")), dyn("b", {}, st.n + tr(" von ", " of ") + st.max)),
       ...arten.map((t) => {
         const k = A.kannAnheuern(zustand, D, E, g.id, p.nr, t, themen), ed = E.einheiten[t], w = A.wirksameWerte(zustand, E, { typ: t, seite: "spieler" });
         return el("div", { class: "opt" + (k.ok ? "" : " aus") + (k.gesperrt ? " gesperrt" : "") },
           el("div", { class: "oben" }, el("div", { class: "oi" }, einheitIcon(t)),
-            el("div", { class: "ot" }, el("b", {}, ed.name + " (Söldner)"), el("div", { class: "dim kl" }, "❤ " + ed.lp + " · ⚔ " + w.angriff + " · 🛡 " + w.ruestung + (w.ausruestung ? " · " + ausruestungName(w.ausruestung) : "")))),
+            el("div", { class: "ot" }, el("b", {}, tx(ed, "name") + tr(" (Söldner)", " (mercenary)")), el("div", { class: "dim kl" }, "❤ " + ed.lp + " · ⚔ " + w.angriff + " · 🛡 " + w.ruestung + (w.ausruestung ? " · " + ausruestungName(w.ausruestung) : "")))),
           el("div", { class: "unten" }, chipsVon(d.soeldner[t], k.fehlt)),
           el("div", { class: "unten" },
-            el("button", { class: "knopf", type: "button", "data-bot": "anheuern:" + t, disabled: !k.ok, onclick: () => heuere(g, p, t) }, "Anheuern"),
+            el("button", { class: "knopf", type: "button", "data-bot": "anheuern:" + t, disabled: !k.ok, onclick: () => heuere(g, p, t) }, tr("Anheuern", "Hire")),
             k.ok ? null : k.gesperrt ? el("span", { class: "dim kl" }, "🔒 " + k.grund) : dyn("span", { class: "warn kl" }, k.grund)));
       })));
     return out;
@@ -835,7 +839,8 @@ async function start() {
     const r = A.anheuern(karte, zustand, D, E, themen, g.id, p.nr, typ, themen);
     if (!r.ok) { toast(r.grund, true); aktualisiere(true); return; }
     const st = W.soeldnerStand(zustand, D);
-    toast("🗡 Ein Söldner (" + (E.einheiten[typ]?.name || typ) + ") steht vor dem Handelsposten bereit" + (st.frei ? " – noch " + st.frei + " frei" : " – jetzt sind " + st.max + " im Dienst"), false, true);
+    toast(tr("🗡 Ein Söldner (" + (E.einheiten[typ]?.name || typ) + ") steht vor dem Handelsposten bereit" + (st.frei ? " – noch " + st.frei + " frei" : " – jetzt sind " + st.max + " im Dienst"),
+      "🗡 A mercenary (" + (tx(E.einheiten[typ], "name") || typ) + ") is ready outside the Trading Post" + (st.frei ? " – " + st.frei + " more free" : " – now " + st.max + " in service")), false, true);
     ansicht.setzeArmee?.(zustand.armee, E);
     nachAktion();
   }
@@ -843,21 +848,22 @@ async function start() {
   // Ausrüstungsstufe der Armee als Text, z. B. „🟫 Bronze (⚔ +2 · 🛡 +1)“
   function ausruestungName(st) {
     const w = E.ausruestung?.stufen?.[st];
-    if (!w) return "keine";
-    return res(w.name.toLowerCase()).icon + " " + w.name;
+    if (!w) return tr("keine", "none");
+    return res(w.name.toLowerCase()).icon + " " + tx(w, "name");
   }
-  const ausruestungText = (st) => { const w = E.ausruestung?.stufen?.[st]; return w ? ausruestungName(st) + " (⚔ +" + w.angriff + " · 🛡 +" + w.ruestung + ")" : "Keine – Grundwerte"; };
-  const rezeptText = (r) => Object.entries(r.zutaten).map(([id, n]) => res(id).icon + " " + n + " " + res(id).name).join(" + ") + " → " + res(r.ware).icon + " 1 " + res(r.ware).name;
+  const ausruestungText = (st) => { const w = E.ausruestung?.stufen?.[st]; return w ? ausruestungName(st) + " (⚔ +" + w.angriff + " · 🛡 +" + w.ruestung + ")" : tr("Keine – Grundwerte", "None – base stats"); };
+  const rezeptText = (r) => Object.entries(r.zutaten).map(([id, n]) => res(id).icon + " " + n + " " + rn(id)).join(" + ") + " → " + res(r.ware).icon + " 1 " + rn(r.ware);
 
   // Name in den −/+-Zeilen (Mine/Schmelze): Bild fest links, daneben der Name, darunter klein der Zusatz (z. B. „noch 162“) –
   // bricht so nie zwischen Bild und Name oder mitten im Zusatz um
   const erzName = (id, zusatz) => el("span", { class: "erzname" }, el("span", { class: "eic" }, res(id).icon),
-    el("span", { class: "etx" }, res(id).name, zusatz ? el("small", { class: "dim" }, zusatz) : null));
+    el("span", { class: "etx" }, rn(id), zusatz ? el("small", { class: "dim" }, zusatz) : null));
   // Wer fehlende Zutaten liefert (Hinweis, wenn Schmelze/Köhlerei ruht)
-  const lieferant = (id) => /erz$/.test(id) ? "Eine Mine fördert Erz." : id === "holz" ? "Ein Holzfäller schlägt Holz." : id === "kohle" ? "Eine Köhlerei macht Kohle aus Holz."
-    : id === "eisen" ? "Die Schmelze macht Eisen aus Eisenerz." : "";
+  const lieferant = (id) => /erz$/.test(id) ? tr("Eine Mine fördert Erz.", "A mine produces ore.") : id === "holz" ? tr("Ein Holzfäller schlägt Holz.", "A woodcutter fells wood.") : id === "kohle" ? tr("Eine Köhlerei macht Kohle aus Holz.", "A charcoal kiln makes charcoal from wood.")
+    : id === "eisen" ? tr("Die Schmelze macht Eisen aus Eisenerz.", "The smelter makes iron from iron ore.") : "";
+  const warenListe = (ids) => ids.map((id) => res(id).icon + " " + rn(id)).join(tr(" und ", " and "));
   function schmelzeAbschnitte(i, g, p) {
-    const sm = i.schmelze, out = [], meiler = i.typ === "koehlerei", ofen = meiler ? "Meiler" : "Ofen";
+    const sm = i.schmelze, out = [], meiler = i.typ === "koehlerei", ofen = meiler ? "Meiler" : "Ofen", ofenE = meiler ? "kiln" : "furnace", OfenE = meiler ? "Kiln" : "Furnace";
     // Zutaten dieser Ware, von denen weniger als ein Rezept im Lager liegt (der Ofen läuft nur, solange Nachschub kommt)
     const knappFuer = (ware) => Object.entries((sm.alleRezepte || []).find((r) => r.ware === ware)?.zutaten || {}).filter(([id, n]) => (zustand.lager[id] || 0) + 1e-9 < n).map(([id]) => id);
     const zeilen = [];
@@ -866,37 +872,37 @@ async function start() {
         zeilen.push(el("div", { class: "zeile erzwahl" },
           erzName(l.ware),
           el("div", { class: "arb" },
-            el("button", { type: "button", "aria-label": "Ein Arbeiter weniger auf " + res(l.ware).name, disabled: l.arbeiter <= 0, onclick: () => { W.verschiebeWare(zustand, D, g.id, p.nr, l.ware, -1); nachAktion(); } }, "−"),
+            el("button", { type: "button", "aria-label": tr("Ein Arbeiter weniger auf ", "One worker fewer on ") + rn(l.ware), disabled: l.arbeiter <= 0, onclick: () => { W.verschiebeWare(zustand, D, g.id, p.nr, l.ware, -1); nachAktion(); } }, "−"),
             el("span", { class: "zahl" }, String(l.arbeiter)),
-            el("button", { type: "button", "aria-label": "Ein Arbeiter mehr auf " + res(l.ware).name, disabled: l.arbeiter >= i.arbeiter, onclick: () => { W.verschiebeWare(zustand, D, g.id, p.nr, l.ware, +1); nachAktion(); } }, "+")),
-          l.arbeiter && l.proMin > 0 && (l.art === "laeuft" || l.art === "bereit") ? dyn("b", { class: "kl" }, (knappFuer(l.ware).length ? "bis +" : "+") + eine(l.proMin) + "/min") : el("span", {})));
+            el("button", { type: "button", "aria-label": tr("Ein Arbeiter mehr auf ", "One worker more on ") + rn(l.ware), disabled: l.arbeiter >= i.arbeiter, onclick: () => { W.verschiebeWare(zustand, D, g.id, p.nr, l.ware, +1); nachAktion(); } }, "+")),
+          l.arbeiter && l.proMin > 0 && (l.art === "laeuft" || l.art === "bereit") ? dyn("b", { class: "kl" }, (knappFuer(l.ware).length ? tr("bis +", "up to +") : "+") + eine(l.proMin) + "/min") : el("span", {})));
         if (l.art === "laeuft") zeilen.push(el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round(l.fort * 100) + "%;background:#e0803a" })));
-        if (l.arbeiter > 0 && l.art === "laeuft" && knappFuer(l.ware).length) zeilen.push(el("div", { class: "warn kl" }, "⚠ Nachschub knapp: " + knappFuer(l.ware).map((id) => res(id).icon + " " + res(id).name).join(" und ") + " fehlt im Lager – es geht nur so schnell, wie es nachkommt."));
-        else if (l.arbeiter > 0 && l.art === "zutaten") zeilen.push(el("div", { class: "dim kl" }, ofen + " kalt – es fehlt " + (l.fehlt || []).map((id) => res(id).icon + " " + res(id).name).join(" und ") + "."));
-        else if (l.arbeiter > 0 && l.art === "voll") zeilen.push(el("div", { class: "dim kl" }, "Ruht – kein Platz im Lager."));
+        if (l.arbeiter > 0 && l.art === "laeuft" && knappFuer(l.ware).length) zeilen.push(el("div", { class: "warn kl" }, tr("⚠ Nachschub knapp: " + warenListe(knappFuer(l.ware)) + " fehlt im Lager – es geht nur so schnell, wie es nachkommt.", "⚠ Supply running low: " + warenListe(knappFuer(l.ware)) + " missing from storage – it only goes as fast as supplies arrive.")));
+        else if (l.arbeiter > 0 && l.art === "zutaten") zeilen.push(el("div", { class: "dim kl" }, tr(ofen + " kalt – es fehlt " + warenListe(l.fehlt || []) + ".", OfenE + " cold – " + warenListe(l.fehlt || []) + " missing.")));
+        else if (l.arbeiter > 0 && l.art === "voll") zeilen.push(el("div", { class: "dim kl" }, tr("Ruht – kein Platz im Lager.", "Idle – no room in storage.")));
       }
-      const auto = Object.entries(W.schmelzVerteilung(D, { typ: i.typ, stufe: i.stufe }, i.arbeiter).je).map(([w, k]) => k + " auf " + res(w).name).join(", ");
-      zeilen.push(el("div", { class: "dim kl" }, sm.manuell ? "Fest eingestellt." : "Automatisch: " + (auto || "–") + "."));
-      if (sm.manuell) zeilen.push(el("button", { class: "knopf sek", type: "button", onclick: () => { W.warenAutomatisch(zustand, g.id, p.nr); nachAktion(); } }, "↺ Automatisch verteilen"));
-      if (i.arbeiter === 0) zeilen.push(el("div", { class: "warn kl" }, "Ohne Arbeiter ruht " + (meiler ? "die Köhlerei." : "die Schmelze.")));
+      const auto = Object.entries(W.schmelzVerteilung(D, { typ: i.typ, stufe: i.stufe }, i.arbeiter).je).map(([w, k]) => k + tr(" auf ", " on ") + rn(w)).join(", ");
+      zeilen.push(el("div", { class: "dim kl" }, sm.manuell ? tr("Fest eingestellt.", "Fixed.") : tr("Automatisch: ", "Automatic: ") + (auto || "–") + "."));
+      if (sm.manuell) zeilen.push(el("button", { class: "knopf sek", type: "button", onclick: () => { W.warenAutomatisch(zustand, g.id, p.nr); nachAktion(); } }, tr("↺ Automatisch verteilen", "↺ Distribute automatically")));
+      if (i.arbeiter === 0) zeilen.push(el("div", { class: "warn kl" }, meiler ? tr("Ohne Arbeiter ruht die Köhlerei.", "Without workers the charcoal kiln is idle.") : tr("Ohne Arbeiter ruht die Schmelze.", "Without workers the smelter is idle.")));
     } else if (sm.art === "laeuft") {
-      zeilen.push(el("div", { class: "zeile" }, el("span", {}, "Im " + ofen + ": " + res(sm.ware).icon + " " + res(sm.ware).name), dyn("b", {}, Math.floor(sm.fort * 100) + " %")),
+      zeilen.push(el("div", { class: "zeile" }, el("span", {}, tr("Im " + ofen + ": ", "In the " + ofenE + ": ") + res(sm.ware).icon + " " + rn(sm.ware)), dyn("b", {}, Math.floor(sm.fort * 100) + " %")),
         el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round(sm.fort * 100) + "%;background:#e0803a" })));
-    } else if (sm.art === "bereit") zeilen.push(el("div", { class: "kl" }, "Gleich in den " + ofen + ": " + res(sm.ware).icon + " " + res(sm.ware).name));
-    else if (sm.art === "zutaten") zeilen.push(el("div", { class: "dim kl" }, "Der " + ofen + " ist kalt – es fehlt " + sm.fehlt.map((id) => res(id).icon + " " + res(id).name).join(" und ") + " im Lager."));
-    else if (sm.art === "voll") zeilen.push(el("div", { class: "dim kl" }, "Der " + ofen + " ruht – kein Platz im Lager für " + res(sm.ware).name + "."));
+    } else if (sm.art === "bereit") zeilen.push(el("div", { class: "kl" }, tr("Gleich in den " + ofen + ": ", "Next into the " + ofenE + ": ") + res(sm.ware).icon + " " + rn(sm.ware)));
+    else if (sm.art === "zutaten") zeilen.push(el("div", { class: "dim kl" }, tr("Der " + ofen + " ist kalt – es fehlt " + warenListe(sm.fehlt) + " im Lager.", "The " + ofenE + " is cold – " + warenListe(sm.fehlt) + " missing from storage.")));
+    else if (sm.art === "voll") zeilen.push(el("div", { class: "dim kl" }, tr("Der " + ofen + " ruht – kein Platz im Lager für " + rn(sm.ware) + ".", "The " + ofenE + " is idle – no room in storage for " + rn(sm.ware) + ".")));
     if (sm.linien && g && p) { /* Ertrag steht je Ware in der Zeile */ }
-    else if (sm.proMin > 0 && (sm.art === "laeuft" || sm.art === "bereit")) zeilen.push(el("div", { class: "zeile" }, el("span", {}, "Ertrag"), dyn("b", {}, "+" + eine(sm.proMin) + " Stück/min")));
-    else if (i.arbeiter === 0) zeilen.push(el("div", { class: "warn kl" }, "Ohne Arbeiter ruht " + (meiler ? "die Köhlerei." : "die Schmelze.")));
-    out.push(abschnitt(meiler ? "♨️ Verkohlen" : "🔥 Schmelzen", ...zeilen));
+    else if (sm.proMin > 0 && (sm.art === "laeuft" || sm.art === "bereit")) zeilen.push(el("div", { class: "zeile" }, el("span", {}, tr("Ertrag", "Yield")), dyn("b", {}, "+" + eine(sm.proMin) + tr(" Stück/min", " pcs/min"))));
+    else if (i.arbeiter === 0) zeilen.push(el("div", { class: "warn kl" }, meiler ? tr("Ohne Arbeiter ruht die Köhlerei.", "Without workers the charcoal kiln is idle.") : tr("Ohne Arbeiter ruht die Schmelze.", "Without workers the smelter is idle.")));
+    out.push(abschnitt(meiler ? tr("♨️ Verkohlen", "♨️ Charring") : tr("🔥 Schmelzen", "🔥 Smelting"), ...zeilen));
     // Rezepte mit Lagerbestand (erst mit Ausbau: Schloss; in dieser Mission gar nicht möglich: ausgeblendet)
     const kann = new Set(sm.rezepte.map((r) => r.ware));
     const rezeptStufe = (r) => typDef(i.typ).stufen.findIndex((s) => (s.stellt_her || []).includes(r.ware)) + 1;
     const lagerZeile = (r) => Object.keys(r.zutaten).map((id) => res(id).icon + " " + zahl(Math.floor(zustand.lager[id] || 0))).join(" · ");
-    out.push(abschnitt("Rezepte (aus dem Lager)",
+    out.push(abschnitt(tr("Rezepte (aus dem Lager)", "Recipes (from storage)"),
       ...sm.alleRezepte.filter((r) => kann.has(r.ware) || rezeptStufe(r) <= W.maxStufe(zustand, D, i.typ)).map((r) => kann.has(r.ware)
-        ? el("div", { style: "display:flex;flex-direction:column;gap:2px" }, el("div", { class: "kl" }, rezeptText(r)), el("div", { class: "dim kl" }, "Im Lager: ", dyn("span", {}, lagerZeile(r))))
-        : el("div", { class: "kl dim" }, "🔒 " + rezeptText(r) + " – ab Stufe " + rezeptStufe(r))),
+        ? el("div", { style: "display:flex;flex-direction:column;gap:2px" }, el("div", { class: "kl" }, rezeptText(r)), el("div", { class: "dim kl" }, tr("Im Lager: ", "In storage: "), dyn("span", {}, lagerZeile(r))))
+        : el("div", { class: "kl dim" }, "🔒 " + rezeptText(r) + tr(" – ab Stufe ", " – from level ") + rezeptStufe(r))),
       null));
     return out;
   }
@@ -905,15 +911,15 @@ async function start() {
   const schmiedeTypen = () => W.AUSRUESTUNG_TYPEN.filter((t) => t === "jarl" || ((E.einheiten[t]?.halleStufe || 1) <= W.maxStufe(zustand, D, "kriegerhalle") && (!E.einheiten[t]?.freischaltung || (zustand.freigeschaltet?.[t] || 0) >= 1)));
   function schmiedeAbschnitte(g, p, i) {
     const sd = i.schmiede, out = [];
-    out.push(abschnitt("🛡 Ausrüstung je Truppenart",
-      ...schmiedeTypen().map((t) => el("div", { class: "zeile" }, el("span", {}, einheitIcon(t) + " " + (E.einheiten[t]?.name || t)), el("b", {}, ausruestungText(sd.ausruestung[t] || 0)))),
-      el("div", { class: "dim kl" }, "Gilt für alle Einheiten dieser Art – auch für später ausgebildete.")));
+    out.push(abschnitt(tr("🛡 Ausrüstung je Truppenart", "🛡 Equipment per unit type"),
+      ...schmiedeTypen().map((t) => el("div", { class: "zeile" }, el("span", {}, einheitIcon(t) + " " + (tx(E.einheiten[t], "name") || t)), el("b", {}, ausruestungText(sd.ausruestung[t] || 0)))),
+      el("div", { class: "dim kl" }, tr("Gilt für alle Einheiten dieser Art – auch für später ausgebildete.", "Applies to all units of this type – including those trained later."))));
     if (sd.auftrag) {
-      out.push(abschnitt("⚒️ Wird geschmiedet: " + sd.auftrag.name,
+      out.push(abschnitt(tr("⚒️ Wird geschmiedet: ", "⚒️ Being forged: ") + (tx(typDef("schmiede")?.auftraege?.[sd.auftrag.stufe], "name") || sd.auftrag.name),
         el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round(sd.auftrag.fortschritt * 100) + "%;background:#e0803a" })),
-        el("div", { class: "kl" }, "Für: " + einheitIcon(sd.auftrag.typ || "krieger") + " " + (sd.auftrag.typ ? E.einheiten[sd.auftrag.typ]?.name : "die ganze Armee")),
-        el("div", { class: "dim kl" }, "Noch ", dyn("b", {}, dauer(sd.auftrag.restS))),
-        i.arbeiter === 0 ? el("div", { class: "warn kl" }, "Kein Schmied da – der Auftrag ruht. Teile einen Siedler zu (+).") : null));
+        el("div", { class: "kl" }, tr("Für: ", "For: ") + einheitIcon(sd.auftrag.typ || "krieger") + " " + (sd.auftrag.typ ? tx(E.einheiten[sd.auftrag.typ], "name") : tr("die ganze Armee", "the whole army"))),
+        el("div", { class: "dim kl" }, tr("Noch ", "Remaining: "), dyn("b", {}, dauer(sd.auftrag.restS))),
+        i.arbeiter === 0 ? el("div", { class: "warn kl" }, tr("Kein Schmied da – der Auftrag ruht. Teile einen Siedler zu (+).", "No smith present – the order is idle. Assign a settler (+).")) : null));
     }
     const auftraege = typDef("schmiede")?.auftraege || {};
     // Aufträge, für die die Schmiede in dieser Mission nicht hoch genug ausgebaut werden kann: ausgeblendet
@@ -921,25 +927,25 @@ async function start() {
     // je Truppenart eine Karte: die nächste Stufe, die es in dieser Mission gibt (Bronze, dann Eisen)
     const stufen = Object.keys(auftraege).map(Number).filter((st) => schmiedeStufe(st) <= W.maxStufe(zustand, D, "schmiede")).sort((a, b) => a - b);
     const karten = schmiedeTypen().map((t) => {
-      const hat = sd.ausruestung[t] || 0, st = stufen.find((x) => x > hat), name = E.einheiten[t]?.name || t;
+      const hat = sd.ausruestung[t] || 0, st = stufen.find((x) => x > hat), name = tx(E.einheiten[t], "name") || t;
       if (st == null) return el("div", { class: "opt" }, el("div", { class: "oben" }, el("div", { class: "oi" }, einheitIcon(t)),
-        el("div", { class: "ot" }, el("b", {}, E.einheiten[t]?.name || t), el("div", { class: "gut kl" }, "✔ " + (hat ? ausruestungName(hat) : "–") + " – mehr geht in dieser Mission nicht"))));
+        el("div", { class: "ot" }, el("b", {}, tx(E.einheiten[t], "name") || t), el("div", { class: "gut kl" }, "✔ " + (hat ? ausruestungName(hat) : "–") + tr(" – mehr geht in dieser Mission nicht", " – nothing more is possible in this mission")))));
       const k = W.kannSchmieden(zustand, D, g.id, p.nr, st, themen, t), w = E.ausruestung?.stufen?.[st] || {};
       return el("div", { class: "opt" + (k.ok ? "" : " aus") + (k.gesperrt ? " gesperrt" : "") },
         el("div", { class: "oben" }, el("div", { class: "oi" }, einheitIcon(t)),
-          el("div", { class: "ot" }, el("b", {}, name + " → " + ausruestungName(st)), el("div", { class: "dim kl" }, "⚔ +" + w.angriff + " Angriff · 🛡 +" + w.ruestung + " Rüstung" + (hat ? " (statt " + ausruestungName(hat) + ")" : "")))),
+          el("div", { class: "ot" }, el("b", {}, name + " → " + ausruestungName(st)), el("div", { class: "dim kl" }, "⚔ +" + w.angriff + tr(" Angriff · 🛡 +", " attack · 🛡 +") + w.ruestung + tr(" Rüstung", " armor") + (hat ? tr(" (statt ", " (instead of ") + ausruestungName(hat) + ")" : "")))),
         el("div", { class: "unten" }, chipsVon(k.kosten, k.fehlt), el("span", { class: "dim kl" }, "⏱ " + dauer(k.dauer))),
         el("div", { class: "unten" },
-          el("button", { class: "knopf", type: "button", "data-bot": "schmieden:" + t + ":" + st, disabled: !k.ok, onclick: () => schmiedeAuftrag(g, p, st, t) }, k.name + " schmieden"),
+          el("button", { class: "knopf", type: "button", "data-bot": "schmieden:" + t + ":" + st, disabled: !k.ok, onclick: () => schmiedeAuftrag(g, p, st, t) }, tr((tx(typDef("schmiede")?.auftraege?.[st], "name") || k.name) + " schmieden", "Forge " + (tx(typDef("schmiede")?.auftraege?.[st], "name") || k.name))),
           k.ok ? null : k.gesperrt ? el("span", { class: "dim kl" }, "🔒 " + k.grund) : dyn("span", { class: "warn kl" }, k.grund)));
     });
-    out.push(abschnitt("Schmieden", ...karten));
+    out.push(abschnitt(tr("Schmieden", "Forging"), ...karten));
     return out;
   }
   function schmiedeAuftrag(g, p, stufe, typ) {
     const r = W.schmieden(zustand, D, g.id, p.nr, stufe, themen, typ);
     if (!r.ok) { toast(r.grund, true); aktualisiere(true); return; }
-    toast("⚒️ Der Schmied macht sich an die Arbeit");
+    toast(tr("⚒️ Der Schmied macht sich an die Arbeit", "⚒️ The smith gets to work"));
     nachAktion();
   }
 
@@ -952,10 +958,10 @@ async function start() {
   // Armee zu einem fremden Gebiet schicken (Info-Fenster). Handy: Fenster zu und zur Gebietsmitte fahren.
   function schickeArmee(g) {
     const ids = A.spielerEinheiten(zustand).map((u) => u.id);
-    if (!ids.length) { toast("Keine Einheiten verfügbar", true); return; }
+    if (!ids.length) { toast(tr("Keine Einheiten verfügbar", "No units available"), true); return; }
     // über dieselbe Rückfrage wie beim Antippen der Karte (Meldung 18.12.2026: hier fehlte sie)
     marschMitFrage(ids, { art: "gebiet", gid: g.id }, "angriff", g.mitte.x + 0.5, g.mitte.y + 0.5, g, null, () => {
-      toast("⚔️ Armee marschiert nach " + g.name);
+      toast(tr("⚔️ Armee marschiert nach ", "⚔️ Army marches to ") + gname(g));
       if (window.matchMedia("(max-width: 899px)").matches && document.body.classList.contains("info-offen")) {
         ansicht.waehle(null);
         ansicht.hinzoomen(g.id);
@@ -967,15 +973,15 @@ async function start() {
   // Langhaus/Wohnhaus: wann kommt der nächste Bürger – oder warum gerade keiner?
   function buergerAbschnitt() {
     const w = W.wachstumInfo(zustand, D);
-    const platz = el("div", { class: "zeile" }, el("span", {}, "👥 Bewohner / Wohnplätze"), dyn("b", {}, w.bev + " / " + w.plaetze));
-    if (w.art === "kommt") return abschnitt("👶 Nächster Bürger",
+    const platz = el("div", { class: "zeile" }, el("span", {}, tr("👥 Bewohner / Wohnplätze", "👥 Inhabitants / Housing")), dyn("b", {}, w.bev + " / " + w.plaetze));
+    if (w.art === "kommt") return abschnitt(tr("👶 Nächster Bürger", "👶 Next citizen"),
       el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round(w.fortschritt * 100) + "%" })),
-      el("div", { class: "kl" }, "Kommt in ", dyn("b", {}, dauer(Math.ceil(w.restS)))), platz);
-    if (w.art === "voll") return abschnitt("👶 Nächster Bürger", platz,
-      el("div", { class: "warn kl" }, "🏠 Alle Wohnplätze belegt – baue ein Wohnhaus (oder baue aus), damit neue Bürger kommen."));
-    return abschnitt("👶 Nächster Bürger",
+      el("div", { class: "kl" }, tr("Kommt in ", "Arrives in "), dyn("b", {}, dauer(Math.ceil(w.restS)))), platz);
+    if (w.art === "voll") return abschnitt(tr("👶 Nächster Bürger", "👶 Next citizen"), platz,
+      el("div", { class: "warn kl" }, tr("🏠 Alle Wohnplätze belegt – baue ein Wohnhaus (oder baue aus), damit neue Bürger kommen.", "🏠 All housing is taken – build a House (or upgrade) so new citizens can come.")));
+    return abschnitt(tr("👶 Nächster Bürger", "👶 Next citizen"),
       el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round(w.fortschritt * 100) + "%;background:#8a7a5a" })),
-      el("div", { class: "warn kl" }, w.art === "hunger" ? "🍖 Hunger! Ohne Nahrung kommen keine neuen Bürger." : "🍖 Zu wenig Nahrung – ab " + w.nahrungMin + " Nahrung geht es weiter (pausiert, noch " + dauer(Math.ceil(w.restS)) + ")."), platz);
+      el("div", { class: "warn kl" }, w.art === "hunger" ? tr("🍖 Hunger! Ohne Nahrung kommen keine neuen Bürger.", "🍖 Hunger! Without food no new citizens arrive.") : tr("🍖 Zu wenig Nahrung – ab " + w.nahrungMin + " Nahrung geht es weiter (pausiert, noch " + dauer(Math.ceil(w.restS)) + ").", "🍖 Not enough food – continues from " + w.nahrungMin + " food (paused, " + dauer(Math.ceil(w.restS)) + " left).")), platz);
   }
 
   // Was bringt die nächste Stufe? Zeilen „Wert alt → neu“ (besser = grün)
@@ -983,60 +989,60 @@ async function start() {
     const d = typDef(typ), alt = d?.stufen[von - 1] || {}, neu = d?.stufen[nach - 1];
     if (!neu) return null;
     const zeilen = [];
-    const zahlDe = (n) => Number(n).toLocaleString("de-DE");
+    const zahlDe = (n) => zahl(n);
     const zeile = (text, a, b, einheit = "") => { if (a === b) return; zeilen.push(el("div", { class: "zeile" }, el("span", {}, text), el("b", {}, el("span", { class: "dim" }, zahlDe(a) + einheit + " → "), el("span", { style: "color:#93d982" }, zahlDe(b) + einheit)))); };
     const ware = d.rohstoff ? d.ertrag?.[d.rohstoff[0]] || d.rohstoff[0] : d.ertrag_umgebung;
-    if (neu.arbeiter != null) zeile("👷 Arbeitsplätze", alt.arbeiter || 0, neu.arbeiter);
+    if (neu.arbeiter != null) zeile(tr("👷 Arbeitsplätze", "👷 Worker slots"), alt.arbeiter || 0, neu.arbeiter);
     if (neu.rate != null && ware) {
-      zeile(res(ware).icon + " Ertrag je Arbeiter", alt.rate || 0, neu.rate, "/min");
-      zeile(res(ware).icon + " Ertrag voll besetzt", (alt.rate || 0) * (alt.arbeiter || 0), neu.rate * (neu.arbeiter || 0), "/min");
+      zeile(res(ware).icon + tr(" Ertrag je Arbeiter", " Yield per worker"), alt.rate || 0, neu.rate, "/min");
+      zeile(res(ware).icon + tr(" Ertrag voll besetzt", " Yield fully staffed"), (alt.rate || 0) * (alt.arbeiter || 0), neu.rate * (neu.arbeiter || 0), "/min");
     }
-    if (neu.wohnplaetze != null) zeile("🏠 Wohnplätze", alt.wohnplaetze || 0, neu.wohnplaetze);
-    if (neu.lager != null) zeile("📦 Lagerplatz je Ware", alt.lager || 0, neu.lager);
-    if (d.rezepte && neu.rate != null) zeile("🔥 Stück voll besetzt", (alt.rate || 0) * (alt.arbeiter || 0), neu.rate * (neu.arbeiter || 0), "/min");
+    if (neu.wohnplaetze != null) zeile(tr("🏠 Wohnplätze", "🏠 Housing"), alt.wohnplaetze || 0, neu.wohnplaetze);
+    if (neu.lager != null) zeile(tr("📦 Lagerplatz je Ware", "📦 Storage per good"), alt.lager || 0, neu.lager);
+    if (d.rezepte && neu.rate != null) zeile(tr("🔥 Stück voll besetzt", "🔥 Pieces fully staffed"), (alt.rate || 0) * (alt.arbeiter || 0), neu.rate * (neu.arbeiter || 0), "/min");
     const neuWaren = (neu.stellt_her || []).filter((w) => !(alt.stellt_her || []).includes(w));
-    if (neuWaren.length) zeilen.push(el("div", { class: "zeile" }, el("span", {}, "🔥 Kann neu"), el("b", { style: "color:#93d982" }, neuWaren.map((w) => res(w).icon + " " + res(w).name).join(", "))));
+    if (neuWaren.length) zeilen.push(el("div", { class: "zeile" }, el("span", {}, tr("🔥 Kann neu", "🔥 Can now make")), el("b", { style: "color:#93d982" }, neuWaren.map((w) => res(w).icon + " " + rn(w)).join(", "))));
     const neuSchmied = (neu.schmiedet || []).filter((st) => !(alt.schmiedet || []).includes(st));
-    if (neuSchmied.length) zeilen.push(el("div", { class: "zeile" }, el("span", {}, "⚒️ Kann neu"), el("b", { style: "color:#93d982" }, neuSchmied.map((st) => d.auftraege?.[st]?.name || "Stufe " + st).join(", "))));
+    if (neuSchmied.length) zeilen.push(el("div", { class: "zeile" }, el("span", {}, tr("⚒️ Kann neu", "⚒️ Can now forge")), el("b", { style: "color:#93d982" }, neuSchmied.map((st) => tx(d.auftraege?.[st], "name") || tr("Stufe ", "Level ") + st).join(", "))));
     const neuAus = (neu.ausbildet || []).filter((t) => !(alt.ausbildet || []).includes(t));
-    if (neuAus.length) zeilen.push(el("div", { class: "zeile" }, el("span", {}, "⚔️ Bildet neu aus"), el("b", { style: "color:#93d982" }, neuAus.map((t) => E.einheiten[t]?.name || t).join(", "))));
+    if (neuAus.length) zeilen.push(el("div", { class: "zeile" }, el("span", {}, tr("⚔️ Bildet neu aus", "⚔️ Now trains")), el("b", { style: "color:#93d982" }, neuAus.map((t) => tx(E.einheiten[t], "name") || t).join(", "))));
     if (typ === "wachturm") {   // Turm-Werte aus den Einheiten (Stufe 1 = turm, Stufe 2 = turm2)
       const ta = E.einheiten[von >= 2 ? "turm2" : "turm"], tb = E.einheiten[nach >= 2 ? "turm2" : "turm"];
-      if (ta && tb) { zeile("❤ Lebenspunkte", ta.lp, tb.lp); zeile("⚔ Schaden", ta.angriff, tb.angriff); zeile("🛡 Rüstung", ta.ruestung, tb.ruestung); zeile("🎯 Reichweite", ta.reichweite, tb.reichweite, " Felder"); }
+      if (ta && tb) { zeile(tr("❤ Lebenspunkte", "❤ Hit points"), ta.lp, tb.lp); zeile(tr("⚔ Schaden", "⚔ Damage"), ta.angriff, tb.angriff); zeile(tr("🛡 Rüstung", "🛡 Armor"), ta.ruestung, tb.ruestung); zeile(tr("🎯 Reichweite", "🎯 Range"), ta.reichweite, tb.reichweite, tr(" Felder", " tiles")); }
     }
     if (!zeilen.length) return null;
-    return el("div", { class: "vergleich" }, el("div", { class: "dim kl" }, "Das wird besser:"), ...zeilen);
+    return el("div", { class: "vergleich" }, el("div", { class: "dim kl" }, tr("Das wird besser:", "What improves:")), ...zeilen);
   }
 
   function gebaeudeAnsicht(g, p) {
     const gb = zustand.bebaut[g.id][p.nr];
     const i = W.gebaeudeInfo(karte, zustand, D, g.id, p.nr, themen, { bauAktiv: bew?.amBauen || new Set() });
     const teile = [zurueck(g)];
-    teile.push(el("div", { class: "abs" }, sterne(i), el("span", { class: "dim" }, i.text)));
+    teile.push(el("div", { class: "abs" }, sterne(i), el("span", { class: "dim" }, tx(typDef(gb.typ), "text") || i.text)));
     if (i.abriss) {   // Abriss läuft: Fortschritt, Restzeit und Status des Abrissarbeiters
       const ab = i.abriss;
-      teile.push(abschnitt("🪓 Wird abgerissen",
+      teile.push(abschnitt(tr("🪓 Wird abgerissen", "🪓 Being demolished"),
         el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round(ab.fortschritt * 100) + "%;background:#c8503c" })),
-        el("div", { class: "dim kl" }, "Noch ", dyn("b", {}, dauer(ab.restS))),
+        el("div", { class: "dim kl" }, tr("Noch ", "Remaining: "), dyn("b", {}, dauer(ab.restS))),
         ab.aktiv === false && ab.wartet ? el("div", { class: "dim kl" }, "⏳ " + ab.wartet)
-          : ab.aktiv === true ? el("div", { class: "kl", style: "color:#e0866e" }, "🔨 Abrissarbeiter am Werk …") : null));
+          : ab.aktiv === true ? el("div", { class: "kl", style: "color:#e0866e" }, tr("🔨 Abrissarbeiter am Werk …", "🔨 Demolition worker at work …")) : null));
     }
     if (i.bau) {
-      teile.push(abschnitt(i.stufe === 0 ? "Wird gebaut" : "Ausbau auf Stufe " + i.bau.ziel,
+      teile.push(abschnitt(i.stufe === 0 ? tr("Wird gebaut", "Under construction") : tr("Ausbau auf Stufe ", "Upgrade to level ") + i.bau.ziel,
         el("div", { class: "balken" }, dyn("div", { class: "fuell", style: "width:" + Math.round(i.bau.fortschritt * 100) + "%" })),
-        el("div", { class: "dim kl" }, "Noch ", dyn("b", {}, dauer(i.bau.restS))),
+        el("div", { class: "dim kl" }, tr("Noch ", "Remaining: "), dyn("b", {}, dauer(i.bau.restS))),
         // Status: wartet auf Bauarbeiter (⏳, gedämpft) oder wird gerade gebaut (🔨); fehlt das Feld, nichts anzeigen
         i.bau?.aktiv === false && i.bau?.wartet ? el("div", { class: "dim kl" }, "⏳ " + i.bau.wartet)
-          : i.bau?.aktiv === true ? el("div", { class: "kl", style: "color:var(--gold)" }, "🔨 Wird gebaut …") : null));
+          : i.bau?.aktiv === true ? el("div", { class: "kl", style: "color:var(--gold)" }, tr("🔨 Wird gebaut …", "🔨 Under construction …")) : null));
     }
     if (i.arbeiterMax > 0 && !i.abriss) {
       const frei = W.freieSiedler(zustand);
-      teile.push(abschnitt("Arbeiter",
+      teile.push(abschnitt(tr("Arbeiter", "Workers"),
         el("div", { class: "arb" },
-          el("button", { type: "button", "data-bot": "arbeiter-", "aria-label": "Ein Arbeiter weniger", disabled: i.arbeiter <= 0, onclick: () => { W.setzeArbeiter(zustand, D, g.id, p.nr, i.arbeiter - 1); nachAktion(); } }, "−"),
+          el("button", { type: "button", "data-bot": "arbeiter-", "aria-label": tr("Ein Arbeiter weniger", "One worker fewer"), disabled: i.arbeiter <= 0, onclick: () => { W.setzeArbeiter(zustand, D, g.id, p.nr, i.arbeiter - 1); nachAktion(); } }, "−"),
           el("span", { class: "zahl" }, i.arbeiter + "/" + i.arbeiterMax),
-          el("button", { type: "button", "data-bot": "arbeiter+", "aria-label": "Ein Arbeiter mehr", disabled: i.arbeiter >= i.arbeiterMax || frei <= 0, onclick: () => { W.setzeArbeiter(zustand, D, g.id, p.nr, i.arbeiter + 1); nachAktion(); } }, "+")),
-        el("div", { class: "dim kl" }, frei > 0 ? frei + " freie Siedler" : "Keine freien Siedler")));
+          el("button", { type: "button", "data-bot": "arbeiter+", "aria-label": tr("Ein Arbeiter mehr", "One worker more"), disabled: i.arbeiter >= i.arbeiterMax || frei <= 0, onclick: () => { W.setzeArbeiter(zustand, D, g.id, p.nr, i.arbeiter + 1); nachAktion(); } }, "+")),
+        el("div", { class: "dim kl" }, frei > 0 ? tr(frei + " freie Siedler", frei + (frei === 1 ? " free settler" : " free settlers")) : tr("Keine freien Siedler", "No free settlers"))));
       // Mine: Arbeiter auf die Erze verteilen (z. B. 1 Kupfer + 1 Zinn, 2 Kupfer, 2 Zinn); nicht Zugeteilte arbeiten automatisch
       const ew = i.erzWahl;
       if (ew && ew.erze.length > 1 && i.stufe >= 1) {
@@ -1044,17 +1050,17 @@ async function start() {
         const proMin = (id) => ew.teile.filter((t) => t.ertrag === id && !t.erschoepft).reduce((n, t) => n + t.proMin, 0);
         const halb = (n) => W.anteilText(n);
         const wechselnd = ew.teile.filter((t) => t.auto > 0 && t.auto < 1), wechselArb = Math.round(wechselnd.reduce((n, t) => n + t.auto, 0));
-        teile.push(abschnitt("Abbau verteilen",
+        teile.push(abschnitt(tr("Abbau verteilen", "Distribute mining"),
           ...ew.erze.map((e) => el("div", { class: "zeile erzwahl" },
-            erzName(e.id, e.rest > 0 ? "noch " + zahl(e.rest) : null),
+            erzName(e.id, e.rest > 0 ? tr("noch " + zahl(e.rest), zahl(e.rest) + " left") : null),
             el("div", { class: "arb" },
-              el("button", { type: "button", "aria-label": "Ein Arbeiter weniger auf " + res(e.id).name, disabled: e.arbeiter <= 0 || i.arbeiter <= 0, onclick: () => { W.verschiebeErz(zustand, D, g.id, p.nr, e.id, -1); nachAktion(); } }, "−"),
+              el("button", { type: "button", "aria-label": tr("Ein Arbeiter weniger auf ", "One worker fewer on ") + rn(e.id), disabled: e.arbeiter <= 0 || i.arbeiter <= 0, onclick: () => { W.verschiebeErz(zustand, D, g.id, p.nr, e.id, -1); nachAktion(); } }, "−"),
               el("span", { class: "zahl" }, halb(e.arbeiter)),
-              el("button", { type: "button", "aria-label": "Ein Arbeiter mehr auf " + res(e.id).name, disabled: e.rest <= 0 || e.arbeiter >= i.arbeiter, onclick: () => { W.verschiebeErz(zustand, D, g.id, p.nr, e.id, +1); nachAktion(); } }, "+")),
-            e.rest <= 0 ? el("span", { class: "dim kl rechts" }, "erschöpft")   // rechte Spalte (wie „/min“) – −/+ bleiben untereinander
+              el("button", { type: "button", "aria-label": tr("Ein Arbeiter mehr auf ", "One worker more on ") + rn(e.id), disabled: e.rest <= 0 || e.arbeiter >= i.arbeiter, onclick: () => { W.verschiebeErz(zustand, D, g.id, p.nr, e.id, +1); nachAktion(); } }, "+")),
+            e.rest <= 0 ? el("span", { class: "dim kl rechts" }, tr("erschöpft", "depleted"))   // rechte Spalte (wie „/min“) – −/+ bleiben untereinander
               : e.arbeiter && proMin(e.id) > 0 ? dyn("b", { class: "kl" }, "+" + eine(proMin(e.id)) + "/min") : el("span", {}))),
-          el("div", { class: "dim kl" }, ew.manuell ? "Fest eingestellt." : ew.wechsel && wechselnd.length ? "Automatisch: " + W.wechselText(wechselArb, wechselnd[0].auto) : "Automatisch: gleich auf die Erze verteilt."),
-          ew.manuell ? el("button", { class: "knopf sek", type: "button", onclick: () => { W.erzeAutomatisch(zustand, g.id, p.nr); nachAktion(); } }, "↺ Automatisch verteilen") : null));
+          el("div", { class: "dim kl" }, ew.manuell ? tr("Fest eingestellt.", "Fixed.") : ew.wechsel && wechselnd.length ? tr("Automatisch: ", "Automatic: ") + W.wechselText(wechselArb, wechselnd[0].auto) : tr("Automatisch: gleich auf die Erze verteilt.", "Automatic: split evenly across the ores.")),
+          ew.manuell ? el("button", { class: "knopf sek", type: "button", onclick: () => { W.erzeAutomatisch(zustand, g.id, p.nr); nachAktion(); } }, tr("↺ Automatisch verteilen", "↺ Distribute automatically")) : null));
       }
     }
     if ((gb.typ === "langhaus" || gb.typ === "haus") && gb.stufe >= 1 && !i.abriss) teile.push(buergerAbschnitt());
@@ -1065,69 +1071,69 @@ async function start() {
     if (gb.typ === "wachturm" && gb.stufe >= 1 && !gb.bau && !i.abriss) {
       const tu = A.tuerme(zustand).find((u) => u.turm && u.turm.gid === g.id && u.turm.nr === p.nr);
       const td = E.einheiten[gb.stufe >= 2 ? "turm2" : "turm"];
-      teile.push(abschnitt("Verteidigung",
-        tu ? el("div", { class: "vert" }, el("span", {}, "🛡 Lebenspunkte"), dyn("b", {}, "❤ " + Math.max(1, Math.ceil(tu.lp)) + "/" + (td?.lp ?? "?"))) : el("div", { class: "dim kl" }, "Der Turm wird besetzt …"),
-        td ? el("div", { class: "zeile" }, el("span", {}, "🎯 Reichweite"), el("b", {}, eine(td.reichweite) + " Kacheln")) : null,
-        td ? el("div", { class: "zeile" }, el("span", {}, "⚔ Schaden"), el("b", {}, String(td.angriff))) : null,
-        el("div", { class: "hinweis" }, "Schießt selbstständig auf Feinde in Reichweite.")));
+      teile.push(abschnitt(tr("Verteidigung", "Defence"),
+        tu ? el("div", { class: "vert" }, el("span", {}, tr("🛡 Lebenspunkte", "🛡 Hit points")), dyn("b", {}, "❤ " + Math.max(1, Math.ceil(tu.lp)) + "/" + (td?.lp ?? "?"))) : el("div", { class: "dim kl" }, tr("Der Turm wird besetzt …", "The tower is being manned …")),
+        td ? el("div", { class: "zeile" }, el("span", {}, tr("🎯 Reichweite", "🎯 Range")), el("b", {}, eine(td.reichweite) + tr(" Kacheln", " tiles"))) : null,
+        td ? el("div", { class: "zeile" }, el("span", {}, tr("⚔ Schaden", "⚔ Damage")), el("b", {}, String(td.angriff))) : null,
+        el("div", { class: "hinweis" }, tr("Schießt selbstständig auf Feinde in Reichweite.", "Fires on enemies in range on its own."))));
     }
     const stat = !i.abriss && bew && bew.status && bew.status.get(g.id + "/" + p.nr);   // Arbeit ruht (Lager voll / Vorrat erschöpft); beim Abriss nicht
     if (stat && !i.bau && stat.art === "leer") {
-      teile.push(el("div", { class: "warn" }, "💤 Niemand arbeitet hier – mit + Siedler zuteilen."));
-      if (stat.voll && stat.ware) teile.push(el("div", { class: "warn" }, "📦 Lager für " + res(stat.ware).name + " voll – baue ein Lagerhaus oder verbrauche " + res(stat.ware).name + "."));
+      teile.push(el("div", { class: "warn" }, tr("💤 Niemand arbeitet hier – mit + Siedler zuteilen.", "💤 Nobody works here – assign settlers with +.")));
+      if (stat.voll && stat.ware) teile.push(el("div", { class: "warn" }, tr("📦 Lager für " + rn(stat.ware) + " voll – baue ein Lagerhaus oder verbrauche " + rn(stat.ware) + ".", "📦 " + rn(stat.ware) + " storage full – build a Storehouse or use up " + rn(stat.ware) + ".")));
     }
-    else if (stat && !i.bau && stat.art === "platz") teile.push(el("div", { class: "dim kl" }, "👷 Noch " + stat.frei + (stat.frei === 1 ? " Arbeitsplatz" : " Arbeitsplätze") + " frei."));
+    else if (stat && !i.bau && stat.art === "platz") teile.push(el("div", { class: "dim kl" }, tr("👷 Noch " + stat.frei + (stat.frei === 1 ? " Arbeitsplatz" : " Arbeitsplätze") + " frei.", "👷 " + stat.frei + (stat.frei === 1 ? " worker slot" : " worker slots") + " still free.")));
     else if (stat && !i.bau && stat.art === "zutaten") {   // Schmelze: Erz fehlt im Lager
       const hilfe = [...new Set((stat.fehlt || []).map(lieferant).filter(Boolean))].join(" ");
-      teile.push(el("div", { class: "warn" }, (i.typ === "koehlerei" ? "🪵" : "⛏️") + " Es fehlt " + (stat.fehlt || []).map((id) => res(id).name).join(" und ") + " im Lager – die " + (i.typ === "koehlerei" ? "Köhler" : "Schmelzer") + " ruhen." + (hilfe ? " " + hilfe : "")));
+      teile.push(el("div", { class: "warn" }, (i.typ === "koehlerei" ? "🪵" : "⛏️") + tr(" Es fehlt " + (stat.fehlt || []).map((id) => rn(id)).join(" und ") + " im Lager – die " + (i.typ === "koehlerei" ? "Köhler" : "Schmelzer") + " ruhen.", " " + (stat.fehlt || []).map((id) => rn(id)).join(" and ") + " missing from storage – the " + (i.typ === "koehlerei" ? "charcoal burners" : "smelters") + " are idle.") + (hilfe ? " " + hilfe : "")));
     }
     else if (stat && !i.bau) {
-      const wn = res(stat.ware).name;
+      const wn = rn(stat.ware);
       teile.push(el("div", { class: "warn" }, stat.art === "erschoepft"
-        ? "❓ Kein " + wn + " mehr in diesem Gebiet."
-        : "📦 Lager für " + wn + " voll – die Arbeiter ruhen. Baue ein Lagerhaus oder verbrauche " + wn + "."));
+        ? tr("❓ Kein " + wn + " mehr in diesem Gebiet.", "❓ No more " + wn + " in this territory.")
+        : tr("📦 Lager für " + wn + " voll – die Arbeiter ruhen. Baue ein Lagerhaus oder verbrauche " + wn + ".", "📦 " + wn + " storage full – the workers are idle. Build a Storehouse or use up " + wn + ".")));
     }
     if (i.rohstoff && i.stufe >= 1) {
       const pr = i.produktion;
       const zeilen = [];
       if (pr && !pr.erschoepft) {
         zeilen.push(i.lageBonus > 0
-          ? el("div", { class: "kl", style: "color:var(--gold)" }, "Standort: +" + Math.round(i.lageBonus * 100) + " % Ertrag")
-          : el("div", { class: "kl dim" }, "Standort: kein Bonus"));
+          ? el("div", { class: "kl", style: "color:var(--gold)" }, tr("Standort: +" + Math.round(i.lageBonus * 100) + " % Ertrag", "Site: +" + Math.round(i.lageBonus * 100) + "% yield"))
+          : el("div", { class: "kl dim" }, tr("Standort: kein Bonus", "Site: no bonus")));
         if (i.erzWahl && i.erzWahl.erze.length > 1) {   // Mine: jedes Erz für sich (fest oder automatisch aufgeteilt)
           const je = {};
           for (const t of i.erzWahl.teile) if (!t.erschoepft) je[t.ertrag] = (je[t.ertrag] || 0) + t.proMin;
-          for (const [w, n] of Object.entries(je)) zeilen.push(el("div", { class: "zeile" }, el("span", {}, res(w).icon + " " + res(w).name), dyn("b", {}, "+" + eine(n) + "/min")));
+          for (const [w, n] of Object.entries(je)) zeilen.push(el("div", { class: "zeile" }, el("span", {}, res(w).icon + " " + rn(w)), dyn("b", {}, "+" + eine(n) + "/min")));
         } else {
-          zeilen.push(el("div", { class: "zeile" }, el("span", {}, res(pr.ertrag).icon + " " + res(pr.ertrag).name),
+          zeilen.push(el("div", { class: "zeile" }, el("span", {}, res(pr.ertrag).icon + " " + rn(pr.ertrag)),
             dyn("b", {}, "+" + eine(pr.proMin) + "/min")));
-          zeilen.push(el("div", { class: "zeile" }, el("span", {}, "Restvorrat im Gebiet"), dyn("b", {}, zahl(pr.rest) + " " + res(pr.quelle).name)));
+          zeilen.push(el("div", { class: "zeile" }, el("span", {}, tr("Restvorrat im Gebiet", "Remaining stock in territory")), dyn("b", {}, zahl(pr.rest) + " " + rn(pr.quelle))));
         }
-        if (W.lagerVoll(zustand, D, pr.ertrag)) zeilen.push(el("div", { class: "warn kl" }, "Lager für " + res(pr.ertrag).name + " voll – Produktion ruht."));
-        if (zustand.hunger) zeilen.push(el("div", { class: "warn kl" }, "Hunger: nur halbe Leistung."));
+        if (W.lagerVoll(zustand, D, pr.ertrag)) zeilen.push(el("div", { class: "warn kl" }, tr("Lager für " + rn(pr.ertrag) + " voll – Produktion ruht.", rn(pr.ertrag) + " storage full – production idle.")));
+        if (zustand.hunger) zeilen.push(el("div", { class: "warn kl" }, tr("Hunger: nur halbe Leistung.", "Hunger: half output only.")));
       } else if (pr && pr.erschoepft) {
-        zeilen.push(el("div", { class: "warn" }, "⚠ Vorrat erschöpft – hier gibt es nichts mehr zu holen (wächst langsam nach)."));
+        zeilen.push(el("div", { class: "warn" }, tr("⚠ Vorrat erschöpft – hier gibt es nichts mehr zu holen (wächst langsam nach).", "⚠ Stock depleted – nothing left to gather here (slowly regrows).")));
       } else if (i.bau) {
-        zeilen.push(el("div", { class: "dim kl" }, "Die Produktion ruht während des Ausbaus."));
-      } else if (i.arbeiter === 0) zeilen.push(el("div", { class: "warn kl" }, "Ohne Arbeiter keine Produktion."));
-      teile.push(abschnitt("Produktion", ...zeilen));
+        zeilen.push(el("div", { class: "dim kl" }, tr("Die Produktion ruht während des Ausbaus.", "Production is idle during the upgrade.")));
+      } else if (i.arbeiter === 0) zeilen.push(el("div", { class: "warn kl" }, tr("Ohne Arbeiter keine Produktion.", "No production without workers.")));
+      teile.push(abschnitt(tr("Produktion", "Production"), ...zeilen));
     }
     if (i.wohnplaetze > 0 || i.lager > 0) {
-      teile.push(abschnitt("Leistung",
-        i.wohnplaetze > 0 ? el("div", { class: "zeile" }, el("span", {}, "🏠 Wohnplätze"), el("b", {}, "+" + i.wohnplaetze)) : null,
-        i.lager > 0 ? el("div", { class: "zeile" }, el("span", {}, "📦 Lagerplatz je Ware"), el("b", {}, "+" + i.lager)) : null));
+      teile.push(abschnitt(tr("Leistung", "Output"),
+        i.wohnplaetze > 0 ? el("div", { class: "zeile" }, el("span", {}, tr("🏠 Wohnplätze", "🏠 Housing")), el("b", {}, "+" + i.wohnplaetze)) : null,
+        i.lager > 0 ? el("div", { class: "zeile" }, el("span", {}, tr("📦 Lagerplatz je Ware", "📦 Storage per good")), el("b", {}, "+" + i.lager)) : null));
     }
     // Ausbau
     const a = i.ausbau;
     if (!i.bau && !i.abriss) {
-      if (a.ende) teile.push(el("div", { class: "hinweis" }, "★ Höchste Stufe erreicht."));
-      else if (a.gesperrt) teile.push(el("div", { class: "hinweis" }, "★ Höchste Stufe in dieser Mission erreicht."));   // spätere Stufen: ausgeblendet
+      if (a.ende) teile.push(el("div", { class: "hinweis" }, tr("★ Höchste Stufe erreicht.", "★ Highest level reached.")));
+      else if (a.gesperrt) teile.push(el("div", { class: "hinweis" }, tr("★ Höchste Stufe in dieser Mission erreicht.", "★ Highest level for this mission reached.")));   // spätere Stufen: ausgeblendet
       else if (a.ziel) {
-        teile.push(abschnitt("Ausbau auf Stufe " + a.ziel, stufenVergleich(gb.typ, gb.stufe, a.ziel), el("div", { class: "unten" }, chipsVon(a.kosten, a.fehlt), el("span", { class: "dim kl" }, "⏱ " + dauer(a.bauzeit))),
+        teile.push(abschnitt(tr("Ausbau auf Stufe ", "Upgrade to level ") + a.ziel, stufenVergleich(gb.typ, gb.stufe, a.ziel), el("div", { class: "unten" }, chipsVon(a.kosten, a.fehlt), el("span", { class: "dim kl" }, "⏱ " + dauer(a.bauzeit))),
           el("button", { class: "knopf", type: "button", "data-bot": "ausbauen", disabled: !a.ok, onclick: () => {
             const r = W.ausbauen(zustand, D, g.id, p.nr, themen);
             if (!r.ok) toast(r.grund, true); else { ui("bauStart"); nachAktion(); }
-          } }, "Ausbauen auf Stufe " + a.ziel),
+          } }, tr("Ausbauen auf Stufe ", "Upgrade to level ") + a.ziel),
           a.ok ? null : dyn("div", { class: "warn kl" }, a.grund)));
       }
     }
@@ -1136,37 +1142,37 @@ async function start() {
       const key = "abriss:" + g.id + ":" + p.nr, wirklich = bestaetigt(key);
       const f = D.regeln.abriss_rueckgabe ?? 0.5, rueck = {};
       for (const [id, n] of Object.entries(gb.bezahlt || {})) { const m = Math.floor(n * f); if (m > 0) rueck[id] = m; }
-      teile.push(abschnitt("Abreißen",
-        Object.keys(rueck).length ? el("div", { class: "unten" }, el("span", { class: "dim kl" }, "Rückgabe:"), chipsVon(rueck)) : null,
+      teile.push(abschnitt(tr("Abreißen", "Demolish"),
+        Object.keys(rueck).length ? el("div", { class: "unten" }, el("span", { class: "dim kl" }, tr("Rückgabe:", "Refund:")), chipsVon(rueck)) : null,
         el("button", { class: "knopf gefahr", type: "button", onclick: () => {
           if (!bestaetigt(key)) { bestaetigung = { key, t: performance.now() }; aktualisiere(true); return; }
           bestaetigung = null;
           const r = W.abreissen(zustand, D, g.id, p.nr);
           if (!r.ok) { toast(r.grund, true); return; }
           if (r.gestartet) {   // fertiges Gebäude: Abrissarbeiter kommt; Meldung „abgerissen“ folgt beim Abschluss
-            toast("Abriss begonnen – ein Siedler kommt");
+            toast(tr("Abriss begonnen – ein Siedler kommt", "Demolition started – a settler is coming"));
             if (!aufHandyZumPlatz(g, p)) nachAktion();
             return;
           }
-          toast(i.name + " abgerissen");   // Baustelle: sofort weg
+          toast((tx(typDef(gb.typ), "name") || i.name) + tr(" abgerissen", " demolished"));   // Baustelle: sofort weg
           nachAktion();
-        } }, wirklich ? "Wirklich abreißen? Nochmal tippen" : "Abreißen")));
+        } }, wirklich ? tr("Wirklich abreißen? Nochmal tippen", "Really demolish? Tap again") : tr("Abreißen", "Demolish"))));
     }
-    return [kopf(i.icon, i.name, "Bauplatz " + (p.nr + 1) + " in " + g.name + (i.stufe ? " · Stufe " + i.stufe : "")), el("div", { class: "inhalt" }, teile)];
+    return [kopf(i.icon, tx(typDef(gb.typ), "name") || i.name, tr("Bauplatz " + (p.nr + 1) + " in " + g.name + (i.stufe ? " · Stufe " + i.stufe : ""), "Building plot " + (p.nr + 1) + " in " + gname(g) + (i.stufe ? " · Level " + i.stufe : ""))), el("div", { class: "inhalt" }, teile)];
   }
 
   function platzInhalt(g, p) {
     const gf = zustand.bebaut[g.id]?.[p.nr];
     if (gf?.eingefroren) {   // Heerfahrt 2: dein Gebäude im Frostland
       const d = D.gebaeude[gf.typ], w = A.verteidiger(zustand, g.id).filter((u) => u.lp > 0).length;
-      return [kopf(d?.icon || "🧱", (d?.name || gf.typ) + " ❄️", "Bauplatz " + (p.nr + 1) + " in " + g.name + " · Stufe " + gf.stufe),
+      return [kopf(d?.icon || "🧱", (tx(d, "name") || gf.typ) + " ❄️", tr("Bauplatz " + (p.nr + 1) + " in " + g.name + " · Stufe " + gf.stufe, "Building plot " + (p.nr + 1) + " in " + gname(g) + " · Level " + gf.stufe)),
         el("div", { class: "inhalt" }, zurueck(g),
-          el("div", { class: "hinweis" }, "❄️ Eingefroren – " + g.name + " ist Frostland. Das Gebäude steht still (keine Arbeit, keine Wohnplätze, kein Lager)."),
-          el("div", { class: "dim kl" }, w ? "Besiege die " + w + " Frost-Wächter dort und erobere das Gebiet zurück – dann taut es auf." : "Die Wächter sind besiegt – stell dich mit Truppen ins Gebiet, um es zurückzuerobern."))];
+          el("div", { class: "hinweis" }, tr("❄️ Eingefroren – " + g.name + " ist Frostland. Das Gebäude steht still (keine Arbeit, keine Wohnplätze, kein Lager).", "❄️ Frozen – " + gname(g) + " is Frostland. The building stands idle (no work, no housing, no storage).")),
+          el("div", { class: "dim kl" }, w ? tr("Besiege die " + w + " Frost-Wächter dort und erobere das Gebiet zurück – dann taut es auf.", "Defeat the " + w + " Frost guardians there and reconquer the territory – then it thaws.") : tr("Die Wächter sind besiegt – stell dich mit Truppen ins Gebiet, um es zurückzuerobern.", "The guardians are defeated – move your troops into the territory to retake it.")))];
     }
     if (zustand.besitz[g.id] !== "spieler") {
-      return [kopf("🧱", "Bauplatz Nr. " + (p.nr + 1), "in " + g.name),
-        el("div", { class: "inhalt" }, zurueck(g), el("div", { class: "hinweis" }, "Dieses Gebiet gehört dir noch nicht – besetze es zuerst, dann kannst du hier bauen."))];
+      return [kopf("🧱", tr("Bauplatz Nr. " + (p.nr + 1), "Building plot no. " + (p.nr + 1)), "in " + gname(g)),
+        el("div", { class: "inhalt" }, zurueck(g), el("div", { class: "hinweis" }, tr("Dieses Gebiet gehört dir noch nicht – besetze es zuerst, dann kannst du hier bauen.", "This territory is not yours yet – occupy it first, then you can build here.")))];
     }
     return zustand.bebaut[g.id][p.nr] ? gebaeudeAnsicht(g, p) : bauMenue(g, p);
   }
@@ -1182,8 +1188,8 @@ async function start() {
   // damit Tempo-/Armee-Knöpfe mitwandern), Antippen oder Runterziehen verkleinert es wieder. Der Griff ist ein eigenes, einmal
   // gebautes Element außerhalb des neu geschriebenen Inhalts; die Größe hängt nur an der Klasse – das laufende Aktualisieren
   // (zeigePanel) ändert sie nie. Am PC/iPad ist der Griff per CSS unsichtbar.
-  const setzeGross = (an) => { info.classList.toggle("gross", an); document.body.classList.toggle("info-gross", an); griff.setAttribute("aria-label", an ? "Fenster verkleinern" : "Fenster vergrößern"); };
-  const griff = el("div", { class: "p-griff", role: "button", tabindex: "0", "aria-label": "Fenster vergrößern" }, el("i", {}));
+  const setzeGross = (an) => { info.classList.toggle("gross", an); document.body.classList.toggle("info-gross", an); griff.setAttribute("aria-label", an ? tr("Fenster verkleinern", "Shrink panel") : tr("Fenster vergrößern", "Enlarge panel")); };
+  const griff = el("div", { class: "p-griff", role: "button", tabindex: "0", "aria-label": tr("Fenster vergrößern", "Enlarge panel") }, el("i", {}));
   { let y0 = null;
     griff.addEventListener("pointerdown", (ev) => { y0 = ev.clientY; try { griff.setPointerCapture(ev.pointerId); } catch (_) { /* egal */ } });
     griff.addEventListener("pointerup", (ev) => {
@@ -1246,27 +1252,27 @@ async function start() {
     if (info) {
       const f = info.frost;
       if (f.laeuft && f.ziel) {
-        zeilen.push({ text: (f.opfer === "raben" ? "❄️ Frost greift den Rabenclan an: " + gebName(f.ziel) : "❄️ Frostkriecher in " + gebName(f.ziel) + "!"), ziel: f.ziel, frost: true });
-        const m = gebMitte(f.ziel); if (m) punkte.push({ art: "frost", x: m.x, y: m.y, text: "Frostkriecher" });
+        zeilen.push({ text: (f.opfer === "raben" ? tr("❄️ Frost greift den Rabenclan an: ", "❄️ The Frost attacks the Raven Clan: ") + gebName(f.ziel) : tr("❄️ Frostkriecher in " + gebName(f.ziel) + "!", "❄️ Frost Crawlers in " + gebName(f.ziel) + "!")), ziel: f.ziel, frost: true });
+        const m = gebMitte(f.ziel); if (m) punkte.push({ art: "frost", x: m.x, y: m.y, text: tr("Frostkriecher", "Frost Crawlers") });
       } else if (f.plan) {
-        zeilen.push({ text: "❄️ Frost-Überfall in " + f.naechsteIn + " s → " + gebName(f.plan.ziel) + (f.plan.opfer === "raben" ? " (Rabenclan)" : ""), ziel: f.plan.ziel, frost: true });
-        punkte.push({ art: "frost", x: f.plan.spawn.x, y: f.plan.spawn.y, text: "Frost-Überfall in " + f.naechsteIn + " s" });
+        zeilen.push({ text: tr("❄️ Frost-Überfall in " + f.naechsteIn + " s → ", "❄️ Frost raid in " + f.naechsteIn + " s → ") + gebName(f.plan.ziel) + (f.plan.opfer === "raben" ? tr(" (Rabenclan)", " (Raven Clan)") : ""), ziel: f.plan.ziel, frost: true });
+        punkte.push({ art: "frost", x: f.plan.spawn.x, y: f.plan.spawn.y, text: tr("Frost-Überfall in " + f.naechsteIn + " s", "Frost raid in " + f.naechsteIn + " s") });
       }
       const vm = info.vormarsch;   // Heerfahrt 2: der Frost erobert
-      if (vm?.ziel) { zeilen.push({ text: "🧊 Der Frost marschiert auf " + gebName(vm.ziel) + "!", ziel: vm.ziel, frost: true }); const m = gebMitte(vm.ziel); if (m) punkte.push({ art: "frost", x: m.x, y: m.y, text: "Frost-Vormarsch" }); }
-      else if (vm?.plan) zeilen.push({ text: "🧊 Frost-Vormarsch in " + vm.naechsteIn + " s → " + gebName(vm.plan.ziel), ziel: vm.plan.ziel, frost: true });
+      if (vm?.ziel) { zeilen.push({ text: tr("🧊 Der Frost marschiert auf " + gebName(vm.ziel) + "!", "🧊 The Frost marches on " + gebName(vm.ziel) + "!"), ziel: vm.ziel, frost: true }); const m = gebMitte(vm.ziel); if (m) punkte.push({ art: "frost", x: m.x, y: m.y, text: tr("Frost-Vormarsch", "Frost advance") }); }
+      else if (vm?.plan) zeilen.push({ text: tr("🧊 Frost-Vormarsch in " + vm.naechsteIn + " s → ", "🧊 Frost advance in " + vm.naechsteIn + " s → ") + gebName(vm.plan.ziel), ziel: vm.plan.ziel, frost: true });
       const fz = info.raben.feldzug;
       if (fz && fz.art === "angriff") {
-        zeilen.push({ text: "⚔️ Rabenclan greift " + gebName(fz.gid) + " an", ziel: fz.gid });
-        const m = gebMitte(fz.gid); if (m) punkte.push({ art: "raben", x: m.x, y: m.y, text: "Rabenclan" });
+        zeilen.push({ text: tr("⚔️ Rabenclan greift " + gebName(fz.gid) + " an", "⚔️ Raven Clan attacks " + gebName(fz.gid)), ziel: fz.gid });
+        const m = gebMitte(fz.gid); if (m) punkte.push({ art: "raben", x: m.x, y: m.y, text: tr("Rabenclan", "Raven Clan") });
       }
     }
     // Eroberungen (beide Seiten): Restzeit; gestoppt, solange Gegner im Gebiet sind; ↩ läuft zurück
     const lim = E.regeln.erobern_s || 30;
     for (const [gid, e] of Object.entries(zustand.eroberung || {})) {
-      const rest = Math.max(0, Math.ceil(lim - e.t)), zu = e.pause ? " (gestoppt – Kampf im Gebiet)" : e.zurueck ? " (läuft zurück)" : "";
-      if (e.von === "spieler") zeilen.push({ text: "🚩 " + gebName(gid) + " erobern: noch " + rest + " s halten" + zu, ziel: gid, gut: true });
-      else if (zustand.besitz[gid] === "spieler") zeilen.push({ text: "⚠ " + gebName(gid) + " wird erobert: " + rest + " s bis verloren" + zu, ziel: gid });
+      const rest = Math.max(0, Math.ceil(lim - e.t)), zu = e.pause ? tr(" (gestoppt – Kampf im Gebiet)", " (halted – fighting in the territory)") : e.zurueck ? tr(" (läuft zurück)", " (counting back)") : "";
+      if (e.von === "spieler") zeilen.push({ text: tr("🚩 " + gebName(gid) + " erobern: noch " + rest + " s halten", "🚩 Conquering " + gebName(gid) + ": hold for " + rest + " s more") + zu, ziel: gid, gut: true });
+      else if (zustand.besitz[gid] === "spieler") zeilen.push({ text: tr("⚠ " + gebName(gid) + " wird erobert: " + rest + " s bis verloren", "⚠ " + gebName(gid) + " is being conquered: " + rest + " s until lost") + zu, ziel: gid });
     }
     const sig = zeilen.map((q) => q.text).join("|");
     if (sig === warnSig) return;
@@ -1311,7 +1317,7 @@ async function start() {
     const neuErreicht = zieleN >= 0 && (n > zieleN || mz.ruhm - zieleRuhm >= 0.5);
     zieleN = n; zieleRuhm = mz.ruhm;
     if (neuErreicht && !zieleHand) { zieleKurzAuf(); return; }
-    const zeilen = mission.ziele.map((z, i) => ({ ok: mz.erfuellt[i], text: z.text, stand: mz.erfuellt[i] ? "" : MI.zielStatus(karte, zustand, z).stand,
+    const zeilen = mission.ziele.map((z, i) => ({ ok: mz.erfuellt[i], text: tx(z, "text"), stand: mz.erfuellt[i] ? "" : MI.zielStatus(karte, zustand, z).stand,
       fort: mz.erfuellt[i] ? null : MI.zielFortschritt(karte, zustand, z) }));
     const sig = JSON.stringify([zieleZu, n, Math.floor(mz.ruhm), zeilen.map((z) => [z.stand, z.fort]), Object.values(zustand.besitz).join()]);
     if (sig === zieleSig) return;
@@ -1328,24 +1334,24 @@ async function start() {
     const st = MI.sternStand(mission, mz.ruhm), [s2, s3] = st.schwellen;
     const sterne = el("div", { class: "zs" },
       el("div", { class: "zsz" }, el("span", { class: "zst" }, sterneEl(st.sterne)),
-        st.naechster ? el("span", {}, "noch ", el("b", {}, st.fehlt + " Ruhm"), " bis ", sterneEl(st.naechster)) : el("span", {}, "Höchste Wertung erreicht!")),
+        st.naechster ? el("span", {}, tr("noch ", ""), el("b", {}, st.fehlt + tr(" Ruhm", " Renown")), tr(" bis ", " more for "), sterneEl(st.naechster)) : el("span", {}, tr("Höchste Wertung erreicht!", "Top rating reached!"))),
       el("div", { class: "zsb" }, el("div", { style: "width:" + Math.min(100, Math.round((mz.ruhm / s3) * 100)) + "%" }),
         el("i", { style: "left:" + Math.round((s2 / s3) * 100) + "%" })),
-      el("div", { class: "zsl" }, el("span", {}, sterneEl(2), " ab " + s2), el("span", {}, sterneEl(3), " ab " + s3 + " Ruhm")),
-      el("div", { class: "zqt" }, "Ruhm bekommst du für:"),
+      el("div", { class: "zsl" }, el("span", {}, sterneEl(2), tr(" ab ", " from ") + s2), el("span", {}, sterneEl(3), tr(" ab ", " from ") + s3 + tr(" Ruhm", " Renown"))),
+      el("div", { class: "zqt" }, tr("Ruhm bekommst du für:", "You earn Renown for:")),
       el("div", { class: "zq" }, ruhmChips(MI.ruhmQuellen(K, E, karte.gebiete, (g) => zustand.besitz[g.id]), "zc")));
     // Fortschritt der offenen Ziele (Wunsch 14.12.2026): je Teil ein Balken (Ruhm, Eisen, Stein …), ✓ wenn erreicht
-    const teilName = (t) => (t.art === "ruhm" ? "⭐ Ruhm" : t.art === "buerger" ? "👥 Bürger" : res(t.id).icon + " " + res(t.id).name);
+    const teilName = (t) => (t.art === "ruhm" ? tr("⭐ Ruhm", "⭐ Renown") : t.art === "buerger" ? tr("👥 Bürger", "👥 Citizens") : res(t.id).icon + " " + rn(t.id));
     const balken = (t) => el("div", { class: "zf" + (t.ist >= t.soll ? " voll" : "") },
       el("span", { class: "zfn" }, teilName(t)), el("span", { class: "zfb" }, el("i", { style: "width:" + Math.min(100, Math.round((t.ist / Math.max(1, t.soll)) * 100)) + "%" })),
       el("span", { class: "zfz" }, Math.min(t.ist, t.soll) + "/" + t.soll + (t.ist >= t.soll ? " ✓" : "")));
     const fortschritt = (z) => !z.fort || !z.fort.teile.length ? [] : [el("div", { class: "zfl" }, ...z.fort.teile.map(balken),
-      z.fort.bereit ? el("div", { class: "zfh bereit" }, "✨ Bereit! Tippe auf das Siegel-Gebiet und öffne es.")
-        : z.fort.grund && !/^Zu wenig Ruhm|^Es fehlen/.test(z.fort.grund) ? el("div", { class: "zfh" }, "➜ " + z.fort.grund) : null)];
+      z.fort.bereit ? el("div", { class: "zfh bereit" }, tr("✨ Bereit! Tippe auf das Siegel-Gebiet und öffne es.", "✨ Ready! Tap the Seal territory and open it."))
+        : z.fort.grund && !/^(Zu wenig Ruhm|Not enough Renown|Es fehlen|Missing)/.test(z.fort.grund) ? el("div", { class: "zfh" }, "➜ " + z.fort.grund) : null)];
     // zugeklappt: Ruhm im Verhältnis zum Ruhm-Ziel (z. B. „⭐ 89/100“) und ein dünner Balken, damit man es immer sieht
     const ruhmZiel = zeilen.map((z) => z.fort?.teile.find((t) => t.art === "ruhm")).find(Boolean);
     zieleBox.replaceChildren(
-      el("div", { class: "zk" }, el("span", {}, "🎯 Ziele " + n + "/" + zeilen.length),
+      el("div", { class: "zk" }, el("span", {}, tr("🎯 Ziele ", "🎯 Objectives ") + n + "/" + zeilen.length),
         el("span", { class: "zr" }, "⭐ " + Math.floor(mz.ruhm) + (ruhmZiel ? "/" + ruhmZiel.soll : "") + " ", sterneEl(st.sterne)), el("span", { class: "zp" }, zieleZu ? "▾" : "▴")),
       ...(zieleZu && ruhmZiel ? [el("div", { class: "zkb" }, el("i", { style: "width:" + Math.min(100, Math.round((ruhmZiel.ist / Math.max(1, ruhmZiel.soll)) * 100)) + "%" }))] : []),
       ...(zieleZu ? [] : [el("ul", {}, zeilen.map((z) => el("li", { class: z.ok ? "ok" : "" }, (z.ok ? "✅ " : "☐ ") + z.text + (z.stand && !z.ok && !(z.fort?.teile.length) ? " (" + z.stand + ")" : ""), ...fortschritt(z)))), sterne]));
@@ -1359,16 +1365,16 @@ async function start() {
     faehigSig = sig;
     faehigBox.hidden = !fs.length;
     faehigBox.replaceChildren(...fs.map((f) => { const rest = Math.ceil(A.faehigkeitRestS(zustand, f));
-      return el("button", { type: "button", class: "fk", disabled: rest > 0 || !jarlDa, title: f.name + ": " + f.text, "aria-label": f.name,
+      return el("button", { type: "button", class: "fk", disabled: rest > 0 || !jarlDa, title: tx(f, "name") + ": " + tx(f, "text"), "aria-label": tx(f, "name"),
         onclick: () => { const r = A.faehigkeitNutzen(zustand, E, f); if (!r.ok) { toast(r.grund, true); return; }
-          toast(f.icon + " " + f.name + "! (" + r.anzahl + (r.anzahl === 1 ? " Einheit" : " Einheiten") + ")"); ansicht.befehlsmarker?.(r.x, r.y, "gehen"); faehigSig = ""; faehigAnzeige(); } },
-        f.icon, el("small", {}, rest > 0 ? rest + " s" : f.name)); }));
+          toast(f.icon + " " + tx(f, "name") + "! (" + r.anzahl + tr(r.anzahl === 1 ? " Einheit" : " Einheiten", r.anzahl === 1 ? " unit" : " units") + ")"); ansicht.befehlsmarker?.(r.x, r.y, "gehen"); faehigSig = ""; faehigAnzeige(); } },
+        f.icon, el("small", {}, rest > 0 ? rest + " s" : tx(f, "name"))); }));
   }
   function missionsSchritt(ev, sek) {
     if (zustand.mission?.ende) return;
     for (const e of MI.missionTakt(karte, zustand, K, ev, sek)) {
-      if (e.art === "zielErfuellt") ui("ziel", 0), toast("✅ Ziel erfüllt: " + e.text, false, true);
-      else if (e.art === "ruhm" && e.n >= 5) toast("⭐ +" + e.n + " Ruhm – " + e.grund);
+      if (e.art === "zielErfuellt") ui("ziel", 0), toast(tr("✅ Ziel erfüllt: ", "✅ Objective complete: ") + e.text, false, true);
+      else if (e.art === "ruhm" && e.n >= 5) toast("⭐ +" + e.n + tr(" Ruhm – ", " Renown – ") + e.grund);
       else if (e.art === "sieg" || e.art === "niederlage") missionEnde();
     }
   }
@@ -1395,7 +1401,7 @@ async function start() {
     // Erzählerstimme zum Abschluss: nur beim Sieg (da zeigt das Fenster die story.nachher-Texte) und nur bei genau passendem Text
     let stimme = null, abgeschlossen = false;
     const stimmeStopp = () => { abgeschlossen = true; try { stimme?.stop(); } catch (_) { /* egal */ } stimme = null; };
-    if (ende.art === "sieg") erzaehlerKatalog().then((kat) => { if (!abgeschlossen) stimme = erzaehlerNachher(kat, mission.id, mission.story.nachher); }).catch(() => {});
+    if (ende.art === "sieg") erzaehlerKatalog().then((kat) => { if (!abgeschlossen) stimme = erzaehlerNachher(kat, mission.id, tx(mission.story, "nachher")); }).catch(() => {});
     zeigeAbschluss({ m: mission, ende, ruhmLog: mz.ruhmLog, neuFrei, clanRuhmVorher: vor, clanRuhm: nach, neueFaehig,
       onKampagne: () => { stimmeStopp(); location.href = "./"; },
       onNochmal: () => { stimmeStopp(); speicher.loesche(SPEICHER); MI.zuletztSetzen(kamp, { mission: mission.id }); speichereKampagne(kamp); allesHochladen(); location.href = "./?mission=" + mission.id; } });
@@ -1456,58 +1462,61 @@ async function start() {
   ansicht.setzeArmee?.(zustand.armee, E);
   let armeeRest = 0;
   let pluenderT = 0;
-  const gebName = (gid) => karte.gebiete.find((x) => x.id === gid)?.name || gid;
+  const gebName = (gid) => { const x = karte.gebiete.find((y) => y.id === gid); return x ? gname(x) : gid; };
   function armeeEreignisse(ev) {
     if (!ev.length) return;
     ansicht.ereignisse?.(ev);
     const nachId = new Map((zustand.armee?.einheiten || []).map((u) => [u.id, u.typ]));
     ereignisTon(ev, { ansicht, typVon: (id) => nachId.get(id), besitz: zustand.besitz });
     let neuZeichnen = false;
+    const eN = (e) => (e.gid && karte.gebiete.some((x) => x.id === e.gid) ? gebName(e.gid) : e.name);   // Gebietsname je Sprache
+    const eZ = (e) => (e.ziel && karte.gebiete.some((x) => x.id === e.ziel) ? gebName(e.ziel) : e.zielName);
+    const eU = (typ) => tx(E.einheiten[typ], "name") || typ;
     for (const e of ev) {
       toastOrt = e.gid || e.ziel || null;   // Meldungen zu diesem Ereignis führen per Tipp dorthin
-      if (e.art === "kiAngriff") toast("⚔️ Der Rabenclan greift " + e.name + " an!", true, true);
-      else if (e.art === "verloren") { toast("🏴 " + e.name + " verloren – deine Gebäude dort sind zerstört", true, true); neuZeichnen = true; }
-      else if (e.art === "kiBesetzt") { toast("🏴 Rabenclan besetzt " + e.name); neuZeichnen = true; }
-      else if (e.art === "kiErobert") { toast("🏴 Rabenclan erobert " + e.name); neuZeichnen = true; }
-      else if (e.art === "kiRueckzug") { if (e.grund === "geschlagen") toast("Der Rabenclan zieht sich zurück"); }
-      else if (e.art === "kiBesiegt") { toast("👑 Der Rabenclan ist besiegt!", false, true); neuZeichnen = true; }
-      else if ((e.art === "frostWarnung" || e.art === "frostAngriff") && e.opfer === "raben") { if (e.art === "frostAngriff") toast("❄️ Frostkriecher ziehen gegen den Rabenclan – " + e.zielName); }
+      if (e.art === "kiAngriff") toast(tr("⚔️ Der Rabenclan greift " + eN(e) + " an!", "⚔️ The Raven Clan attacks " + eN(e) + "!"), true, true);
+      else if (e.art === "verloren") { toast(tr("🏴 " + eN(e) + " verloren – deine Gebäude dort sind zerstört", "🏴 " + eN(e) + " lost – your buildings there are destroyed"), true, true); neuZeichnen = true; }
+      else if (e.art === "kiBesetzt") { toast(tr("🏴 Rabenclan besetzt ", "🏴 The Raven Clan occupies ") + eN(e)); neuZeichnen = true; }
+      else if (e.art === "kiErobert") { toast(tr("🏴 Rabenclan erobert ", "🏴 The Raven Clan conquers ") + eN(e)); neuZeichnen = true; }
+      else if (e.art === "kiRueckzug") { if (e.grund === "geschlagen") toast(tr("Der Rabenclan zieht sich zurück", "The Raven Clan retreats")); }
+      else if (e.art === "kiBesiegt") { toast(tr("👑 Der Rabenclan ist besiegt!", "👑 The Raven Clan is defeated!"), false, true); neuZeichnen = true; }
+      else if ((e.art === "frostWarnung" || e.art === "frostAngriff") && e.opfer === "raben") { if (e.art === "frostAngriff") toast(tr("❄️ Frostkriecher ziehen gegen den Rabenclan – ", "❄️ Frost Crawlers march against the Raven Clan – ") + eZ(e)); }
       else if ((e.art === "gepluendert" || e.art === "ueberfallAbgewehrt" || e.art === "frostAbzug") && e.opfer === "raben") {
-        if (e.art === "ueberfallAbgewehrt") toast("❄️ Der Rabenclan hat die Frostkriecher zurückgeschlagen");
-        else if (e.art === "frostAbzug") toast("❄️ Die Frostkriecher ziehen mit Beute vom Rabenclan ab");
+        if (e.art === "ueberfallAbgewehrt") toast(tr("❄️ Der Rabenclan hat die Frostkriecher zurückgeschlagen", "❄️ The Raven Clan has driven back the Frost Crawlers"));
+        else if (e.art === "frostAbzug") toast(tr("❄️ Die Frostkriecher ziehen mit Beute vom Rabenclan ab", "❄️ The Frost Crawlers withdraw from the Raven Clan with loot"));
       }
-      else if (e.art === "frostVormarschWarnung") toast("🧊 Der Frost rückt vor: in " + e.sekunden + " s gegen " + e.zielName + (e.deins ? " – verteidige es, sonst friert es ein!" : ""), true, true);
-      else if (e.art === "frostVormarsch") toast("🧊 Frost-Vormarsch auf " + e.zielName + " (" + e.anzahl + " Frostkriecher)", true, true);
-      else if (e.art === "frostBesetzt") { toast("❄️ " + e.name + " ist Frostland" + (e.warDeins ? " – " + e.eingefroren + (e.eingefroren === 1 ? " Gebäude eingefroren" : " Gebäude eingefroren") : ""), true, true); neuZeichnen = true; }
-      else if (e.art === "frostAufgetaut") { toast("🔥 " + e.name + " zurückerobert" + (e.gebaeude ? " – " + e.gebaeude + (e.gebaeude === 1 ? " Gebäude taut" : " Gebäude tauen") + " auf" : ""), false, true); neuZeichnen = true; }
-      else if (e.art === "frostVormarschGescheitert") toast("🛡 Der Frost-Vormarsch auf " + gebName(e.gid) + " ist gescheitert");
-      else if (e.art === "frostWarnung") toast("❄️ Frost-Überfall in " + e.sekunden + " s – Ziel: " + e.zielName + " (" + e.anzahl + " Frostkriecher)", true, true);
-      else if (e.art === "frostAngriff") toast("❄️ Frostkriecher greifen " + e.zielName + " an!", true, true);
-      else if (e.art === "gepluendert") { const t = performance.now(); if (t - pluenderT >= 5000) { pluenderT = t; toast("💰 Geplündert: −" + e.menge, true); } }
-      else if (e.art === "ueberfallAbgewehrt") toast("❄️ Überfall abgewehrt!", false, true);
-      else if (e.art === "eroberungStart" && e.von === "spieler") toast("🚩 " + e.name + ": " + e.dauer + " s halten – ohne Gegner im Gebiet!", false, true);
-      else if (e.art === "eroberungStart" && e.von === "raben" && zustand.besitz[e.gid] === "spieler") { toast("⚠ Der Rabenclan will " + e.name + " erobern – " + e.dauer + " s!", true, true); neuZeichnen = true; }
-      else if (e.art === "eroberungAbgebrochen") toast(e.von === "spieler" ? "↩ Eroberung von " + e.name + " gescheitert" : "🛡 " + e.name + " gehalten!", e.von === "spieler");
-      else if (e.art === "aufgebot") { toast("🪓 " + e.anzahl + (e.anzahl === 1 ? " Siedler greift" : " Siedler greifen") + " in " + e.name + " zu den Werkzeugen!", true, true); neuZeichnen = true; }
-      else if (e.art === "langhausVerloren") { toast("🏚 Dein Langhaus-Gebiet ist gefallen" + (e.von === "frost" ? " – der Frost hat es überrannt" : " – der Rabenclan hat es erobert") + ". Mit ↻ Neu beginnst du von vorn.", true, true); neuZeichnen = true; }
-      else if (e.art === "siedlerGefallen") { toast("💀 Ein Siedler ist im Kampf gefallen", true); neuZeichnen = true; }
-      else if (e.art === "aufgebotZurueck" && e.rest === 0) toast("🏠 Deine Siedler gehen zurück an die Arbeit");
-      else if (e.art === "frostAbzug") toast("❄️ Die Frostkriecher ziehen mit Beute ab (−" + e.beute + ")", true);
-      else if (e.art === "turmZerstoert") { toast("🗼 Wachturm zerstört", true); neuZeichnen = true; }
-      else if (e.art === "eispanzer") toast("❄️ Hrafnkel hüllt sich in einen Eispanzer – kurz kaum zu verwunden!", true, true);
-      else if (e.art === "beschwoerung") toast("❄️ Hrafnkel ruft Frostkriecher aus dem Eis!", true, true);
-      else if (e.art === "tot" && E.einheiten[e.typ]?.boss) toast("⚔️ " + (E.einheiten[e.typ]?.name || e.typ) + " ist gefallen!", false, true);
-      else if (e.art === "geflohen") toast("🏔️ " + (E.einheiten[e.typ]?.name || e.typ) + " flieht in die Berge! „Das ist nicht das Ende, Glutträger!“", false, true);
-      else if (e.art === "zurueckgebildet") { toast("🏠 " + (E.einheiten[e.typ]?.name || e.typ) + " ist wieder Bürger"); neuZeichnen = true; }
-      else if (e.art === "ausgebildet") toast((E.einheiten[e.typ]?.name || e.typ) + " ist bereit");
-      else if (e.art === "jarlGefallen") toast("Der Jarl ist gefallen – er kehrt in " + Math.round(e.rueckkehr) + " s zurück", true);
-      else if (e.art === "jarlZurueck") toast("Der Jarl ist zurück");
-      else if (e.art === "erobert") { toast("⚔️ " + e.name + " erobert!"); neuZeichnen = true; }
-      else if (e.art === "eishoehleZerstoert") toast("🧊 Die Eishöhle in " + e.name + " ist zerstört" + (KI.eishoehlen(karte, zustand).length ? "" : " – von hier kommt kein Frost mehr"), false, true);
-      else if (e.art === "frostOhneHoehle") toast("🔥 Keine Eishöhle mehr – die Frost-Überfälle sind vorbei!", false, true);
+      else if (e.art === "frostVormarschWarnung") toast(tr("🧊 Der Frost rückt vor: in " + e.sekunden + " s gegen " + eZ(e) + (e.deins ? " – verteidige es, sonst friert es ein!" : ""), "🧊 The Frost advances: in " + e.sekunden + " s against " + eZ(e) + (e.deins ? " – defend it or it freezes over!" : "")), true, true);
+      else if (e.art === "frostVormarsch") toast(tr("🧊 Frost-Vormarsch auf " + eZ(e) + " (" + e.anzahl + " Frostkriecher)", "🧊 Frost advance on " + eZ(e) + " (" + e.anzahl + " Frost Crawlers)"), true, true);
+      else if (e.art === "frostBesetzt") { toast(tr("❄️ " + eN(e) + " ist Frostland" + (e.warDeins ? " – " + e.eingefroren + " Gebäude eingefroren" : ""), "❄️ " + eN(e) + " is Frostland" + (e.warDeins ? " – " + e.eingefroren + (e.eingefroren === 1 ? " building frozen" : " buildings frozen") : "")), true, true); neuZeichnen = true; }
+      else if (e.art === "frostAufgetaut") { toast(tr("🔥 " + eN(e) + " zurückerobert" + (e.gebaeude ? " – " + e.gebaeude + (e.gebaeude === 1 ? " Gebäude taut" : " Gebäude tauen") + " auf" : ""), "🔥 " + eN(e) + " retaken" + (e.gebaeude ? " – " + e.gebaeude + (e.gebaeude === 1 ? " building thaws" : " buildings thaw") : "")), false, true); neuZeichnen = true; }
+      else if (e.art === "frostVormarschGescheitert") toast(tr("🛡 Der Frost-Vormarsch auf " + gebName(e.gid) + " ist gescheitert", "🛡 The Frost advance on " + gebName(e.gid) + " has failed"));
+      else if (e.art === "frostWarnung") toast(tr("❄️ Frost-Überfall in " + e.sekunden + " s – Ziel: " + eZ(e) + " (" + e.anzahl + " Frostkriecher)", "❄️ Frost raid in " + e.sekunden + " s – target: " + eZ(e) + " (" + e.anzahl + " Frost Crawlers)"), true, true);
+      else if (e.art === "frostAngriff") toast(tr("❄️ Frostkriecher greifen " + eZ(e) + " an!", "❄️ Frost Crawlers attack " + eZ(e) + "!"), true, true);
+      else if (e.art === "gepluendert") { const t = performance.now(); if (t - pluenderT >= 5000) { pluenderT = t; toast(tr("💰 Geplündert: −", "💰 Plundered: −") + e.menge, true); } }
+      else if (e.art === "ueberfallAbgewehrt") toast(tr("❄️ Überfall abgewehrt!", "❄️ Raid repelled!"), false, true);
+      else if (e.art === "eroberungStart" && e.von === "spieler") toast(tr("🚩 " + eN(e) + ": " + e.dauer + " s halten – ohne Gegner im Gebiet!", "🚩 " + eN(e) + ": hold for " + e.dauer + " s – with no enemies in the territory!"), false, true);
+      else if (e.art === "eroberungStart" && e.von === "raben" && zustand.besitz[e.gid] === "spieler") { toast(tr("⚠ Der Rabenclan will " + eN(e) + " erobern – " + e.dauer + " s!", "⚠ The Raven Clan wants to conquer " + eN(e) + " – " + e.dauer + " s!"), true, true); neuZeichnen = true; }
+      else if (e.art === "eroberungAbgebrochen") toast(e.von === "spieler" ? tr("↩ Eroberung von " + eN(e) + " gescheitert", "↩ Conquest of " + eN(e) + " failed") : tr("🛡 " + eN(e) + " gehalten!", "🛡 " + eN(e) + " held!"), e.von === "spieler");
+      else if (e.art === "aufgebot") { toast(tr("🪓 " + e.anzahl + (e.anzahl === 1 ? " Siedler greift" : " Siedler greifen") + " in " + eN(e) + " zu den Werkzeugen!", "🪓 " + e.anzahl + (e.anzahl === 1 ? " settler grabs" : " settlers grab") + " their tools in " + eN(e) + "!"), true, true); neuZeichnen = true; }
+      else if (e.art === "langhausVerloren") { toast(tr("🏚 Dein Langhaus-Gebiet ist gefallen" + (e.von === "frost" ? " – der Frost hat es überrannt" : " – der Rabenclan hat es erobert") + ". Mit ↻ Neu beginnst du von vorn.", "🏚 Your Longhouse territory has fallen" + (e.von === "frost" ? " – the Frost has overrun it" : " – the Raven Clan has conquered it") + ". Use ↻ New to start over."), true, true); neuZeichnen = true; }
+      else if (e.art === "siedlerGefallen") { toast(tr("💀 Ein Siedler ist im Kampf gefallen", "💀 A settler has fallen in battle"), true); neuZeichnen = true; }
+      else if (e.art === "aufgebotZurueck" && e.rest === 0) toast(tr("🏠 Deine Siedler gehen zurück an die Arbeit", "🏠 Your settlers go back to work"));
+      else if (e.art === "frostAbzug") toast(tr("❄️ Die Frostkriecher ziehen mit Beute ab (−" + e.beute + ")", "❄️ The Frost Crawlers withdraw with loot (−" + e.beute + ")"), true);
+      else if (e.art === "turmZerstoert") { toast(tr("🗼 Wachturm zerstört", "🗼 Watchtower destroyed"), true); neuZeichnen = true; }
+      else if (e.art === "eispanzer") toast(tr("❄️ Hrafnkel hüllt sich in einen Eispanzer – kurz kaum zu verwunden!", "❄️ Hrafnkel wraps himself in ice armor – nearly invulnerable for a moment!"), true, true);
+      else if (e.art === "beschwoerung") toast(tr("❄️ Hrafnkel ruft Frostkriecher aus dem Eis!", "❄️ Hrafnkel summons Frost Crawlers from the ice!"), true, true);
+      else if (e.art === "tot" && E.einheiten[e.typ]?.boss) toast(tr("⚔️ " + eU(e.typ) + " ist gefallen!", "⚔️ " + eU(e.typ) + " has fallen!"), false, true);
+      else if (e.art === "geflohen") toast(tr("🏔️ " + eU(e.typ) + " flieht in die Berge! „Das ist nicht das Ende, Glutträger!“", "🏔️ " + eU(e.typ) + " flees into the mountains! “This is not the end, Ember-Bearer!”"), false, true);
+      else if (e.art === "zurueckgebildet") { toast(tr("🏠 " + eU(e.typ) + " ist wieder Bürger", "🏠 " + eU(e.typ) + " is a citizen again")); neuZeichnen = true; }
+      else if (e.art === "ausgebildet") toast(eU(e.typ) + tr(" ist bereit", " is ready"));
+      else if (e.art === "jarlGefallen") toast(tr("Der Jarl ist gefallen – er kehrt in " + Math.round(e.rueckkehr) + " s zurück", "The Jarl has fallen – he returns in " + Math.round(e.rueckkehr) + " s"), true);
+      else if (e.art === "jarlZurueck") toast(tr("Der Jarl ist zurück", "The Jarl is back"));
+      else if (e.art === "erobert") { toast(tr("⚔️ " + eN(e) + " erobert!", "⚔️ " + eN(e) + " conquered!")); neuZeichnen = true; }
+      else if (e.art === "eishoehleZerstoert") toast(tr("🧊 Die Eishöhle in " + eN(e) + " ist zerstört" + (KI.eishoehlen(karte, zustand).length ? "" : " – von hier kommt kein Frost mehr"), "🧊 The ice cave in " + eN(e) + " is destroyed" + (KI.eishoehlen(karte, zustand).length ? "" : " – no more Frost comes from here")), false, true);
+      else if (e.art === "frostOhneHoehle") toast(tr("🔥 Keine Eishöhle mehr – die Frost-Überfälle sind vorbei!", "🔥 No ice cave left – the Frost raids are over!"), false, true);
       else if (e.art === "befreit" && zustand.besitz[e.gid] !== "spieler") {
         const g = karte.gebiete.find((x) => x.id === e.gid);
-        toast("Wächter besiegt – " + (g ? g.name : "das Gebiet") + " wird dein, sobald es an dein Land grenzt");
+        toast(tr("Wächter besiegt – " + (g ? g.name : "das Gebiet") + " wird dein, sobald es an dein Land grenzt", "Guardians defeated – " + (g ? gname(g) : "the territory") + " will be yours as soon as it borders your land"));
         neuZeichnen = true;
       }
     }
@@ -1539,9 +1548,9 @@ async function start() {
     bossBox.classList.toggle("panzer", panzer); bossBox.classList.toggle("wut", wut);
     const marken = [...new Set([...(d.boss.beschwoerung?.bei || []), ...(d.boss.eispanzer ? [d.boss.eispanzer.ab] : [])])];
     bossBox.replaceChildren(
-      el("div", { class: "boss-kopf" }, el("b", {}, d.name), el("span", {}, lp + " / " + d.lp)),
+      el("div", { class: "boss-kopf" }, el("b", {}, tx(d, "name")), el("span", {}, lp + " / " + d.lp)),
       el("div", { class: "boss-balken" }, el("i", { style: "width:" + (anteil * 100).toFixed(1) + "%" }), ...marken.map((m) => el("span", { class: "marke" + (anteil < m ? " vorbei" : ""), style: "left:" + m * 100 + "%" }))),
-      el("small", {}, panzer ? "❄️ Eispanzer – kaum zu verwunden" : wut ? "🔥 Wut – der Frost tobt in ihm" : "Jeder dritte Schlag trifft alle um ihn herum"));
+      el("small", {}, panzer ? tr("❄️ Eispanzer – kaum zu verwunden", "❄️ Ice armor – nearly invulnerable") : wut ? tr("🔥 Wut – der Frost tobt in ihm", "🔥 Fury – the Frost rages within him") : tr("Jeder dritte Schlag trifft alle um ihn herum", "Every third blow hits everyone around him")));
   }
 
   const armeeBox = document.getElementById("armee"), armeeKnopf = document.getElementById("b-armee");
@@ -1555,9 +1564,9 @@ async function start() {
     const hatJarl = A.spielerEinheiten(zustand).some((u) => u.typ === "jarl");
     // Ausrüstung aus der Schmiede je Truppenart, kurz: „· 🪓🟫 🏹🟫“
     const aus = W.ausruestungObjekt(zustand), kurz = W.AUSRUESTUNG_TYPEN.filter((t) => aus[t] > 0).map((t) => einheitIcon(t) + ausruestungName(aus[t]).split(" ")[0]).join(" ");
-    const txt = "⚔️ Armee (" + n + ")" + (kurz ? " · " + kurz : "");
+    const txt = tr("⚔️ Armee (", "⚔️ Army (") + n + ")" + (kurz ? " · " + kurz : "");
     if (armeeText.dataset.text !== txt) { armeeText.dataset.text = txt; armeeText.textContent = txt; symboleErsetzen(armeeText); }
-    const jt = !hatJarl && rk > 0 ? "Jarl kehrt in " + Math.ceil(rk) + " s zurück" : "";
+    const jt = !hatJarl && rk > 0 ? tr("Jarl kehrt in " + Math.ceil(rk) + " s zurück", "Jarl returns in " + Math.ceil(rk) + " s") : "";
     for (const e of [armeeJarl, befehlJarl]) { e.hidden = !jt; if (e.textContent !== jt) e.textContent = jt; }
     armeeKnopf.hidden = !!modus; leisteBefehl.hidden = !modus;
     truppenAnzeige();
@@ -1579,7 +1588,7 @@ async function start() {
         symboleErsetzen(knopf);
         c = { el: knopf, lp, rk, aus, ausSt: 0, sig: "" }; truppenChips.set(e.id, c);
       }
-      const name = E.einheiten[e.typ]?.name || e.typ;
+      const name = tx(E.einheiten[e.typ], "name") || e.typ;
       const sig = [e.typ, Math.round(e.anteil * 100), e.getroffen, e.kampf, e.tot, e.rueckkehr, gewaehlt.has(e.id), e.ausruestung].join("|");
       if (c.sig !== sig) {
         c.sig = sig;
@@ -1592,7 +1601,7 @@ async function start() {
           c.aus.textContent = w ? res(w.name.toLowerCase()).icon : ""; c.aus.hidden = !w; if (w) symboleErsetzen(c.aus);
         }
         const ausW = E.ausruestung?.stufen?.[e.ausruestung];
-        c.el.title = name + (ausW ? " (" + ausW.name + ")" : "") + (e.tot ? " – kehrt in " + e.rueckkehr + " s zurück" : " – " + Math.ceil(e.lp) + "/" + e.max + " LP" + (e.getroffen ? " – wird angegriffen" : e.kampf ? " – im Kampf" : ""));
+        c.el.title = name + (ausW ? " (" + tx(ausW, "name") + ")" : "") + (e.tot ? tr(" – kehrt in " + e.rueckkehr + " s zurück", " – returns in " + e.rueckkehr + " s") : " – " + Math.ceil(e.lp) + "/" + e.max + tr(" LP", " HP") + (e.getroffen ? tr(" – wird angegriffen", " – under attack") : e.kampf ? tr(" – im Kampf", " – in combat") : ""));
         c.el.setAttribute("aria-label", c.el.title);
       }
       return c.el;
@@ -1629,7 +1638,7 @@ async function start() {
     if (!modus) return;
     const ids = modusIds();
     ansicht.setzeAuswahl?.(new Set(ids));
-    if (!ids.length) { toast("Keine Einheiten verfügbar", true); return; }
+    if (!ids.length) { toast(tr("Keine Einheiten verfügbar", "No units available"), true); return; }
     const g = t.gebiet && typeof t.gebiet === "object" ? t.gebiet : karte.gebiete.find((x) => x.id === t.gebiet);
     let ziel, marker = "gehen", mx = t.x, my = t.y;
     if (t.einheit && t.einheit.seite === "gegner") { ziel = { art: "angriff", id: t.einheit.id }; marker = "angriff"; mx = t.einheit.x; my = t.einheit.y; }
@@ -1655,7 +1664,7 @@ async function start() {
     };
     const wege = A.wegeDurchFremdes(karte, themen, zustand, ids, ziel);
     if (!wege.length) { los(ziel, marker, mx, my); return; }
-    const zielName = (g || karte.gebiete[karte.gebietVon[Math.floor(my) * karte.breite + Math.floor(mx)]])?.name || "zum Ziel";
+    const zielName = gname(g || karte.gebiete[karte.gebietVon[Math.floor(my) * karte.breite + Math.floor(mx)]]) || tr("zum Ziel", "the target");
     const mitWeg = (w) => {
       if (!w.ueber) { los(ziel, marker, mx, my); return; }
       const an = ziel.art === "gebiet" && w.ankunft ? w.ankunft : null;
@@ -1671,32 +1680,34 @@ async function start() {
     document.getElementById("durchzug")?.remove();
     const durch = wege[0].durch, mehrere = wege.length > 1;
     const kampf = durch.filter((v) => v.verteidiger > 0), zuerst = wege.every((w) => w.verteidiger > 0) ? kampf[0] : null;
-    const zeile = (v) => el("li", {}, el("b", {}, v.name), " – " + (v.raben ? "Rabenclan" : v.besitz === "neutral" ? "neutral" : v.besitz)
-      + (v.verteidiger ? ", " + v.verteidiger + " Verteidiger" : ", frei"));
+    const vName = (v) => (v.gid && karte.gebiete.some((x) => x.id === v.gid) ? gebName(v.gid) : v.name);
+    const vBesitz = (v) => (v.raben ? tr("Rabenclan", "Raven Clan") : v.besitz === "neutral" ? tr("neutral", "neutral") : v.besitz === "gesperrt" ? tr("gesperrt", "sealed") : v.besitz === "gegner" ? tr("gegner", "hostile") : v.besitz === "spieler" ? tr("dein", "yours") : v.besitz);
+    const vWacht = (v) => (v.verteidiger ? tr(", " + v.verteidiger + " Verteidiger", ", " + v.verteidiger + (v.verteidiger === 1 ? " defender" : " defenders")) : tr(", frei", ", undefended"));
+    const zeile = (v) => el("li", {}, el("b", {}, vName(v)), " – " + vBesitz(v) + vWacht(v));
     const zu = () => box.remove();
     const knopf = (text, sek, fn) => el("button", { type: "button", class: "k-knopf" + (sek ? " sek" : ""), onclick: () => { zu(); fn?.(); } }, text);
     const box = el("div", { id: "durchzug", class: "k-overlay", onclick: (e) => { if (e.target === box) zu(); } },
-      el("div", { class: "k-fenster durchzug", role: "dialog", "aria-label": "Weg durch fremdes Land" },
-        el("h2", {}, "🧭 Kein Weg über dein Land"),
+      el("div", { class: "k-fenster durchzug", role: "dialog", "aria-label": tr("Weg durch fremdes Land", "Route through foreign land") },
+        el("h2", {}, tr("🧭 Kein Weg über dein Land", "🧭 No route over your land")),
         ...(mehrere ? [
-          el("p", {}, "Nach " + zielName + " gibt es " + wege.length + " Wege durch fremdes Land. Über welches Gebiet sollen deine Truppen ziehen?"),
+          el("p", {}, tr("Nach " + zielName + " gibt es " + wege.length + " Wege durch fremdes Land. Über welches Gebiet sollen deine Truppen ziehen?", "There are " + wege.length + " routes to " + zielName + " through foreign land. Which territory should your troops pass through?")),
           el("div", { class: "durchzug-wege" }, ...wege.map((w, i) => el("button", { type: "button", class: "k-knopf durchzug-weg" + (i ? " sek" : ""), onclick: () => { zu(); durchziehen(w); } },
-            el("span", { class: "dw-titel" }, (w.verteidiger ? "⚔️ " : "🚶 ") + "Über " + w.durch.map((v) => v.name).join(" → ")),
-            el("span", { class: "dw-info" }, w.durch.map((v) => v.name + ": " + (v.raben ? "Rabenclan" : v.besitz === "neutral" ? "neutral" : v.besitz) + (v.verteidiger ? ", " + v.verteidiger + " Verteidiger" : ", frei")).join(" · "))))),
-          el("p", { class: "dim" }, "Unterwegs wird gekämpft, wo Verteidiger stehen. Deine Truppen bleiben auf dem gewählten Weg."),
+            el("span", { class: "dw-titel" }, (w.verteidiger ? "⚔️ " : "🚶 ") + tr("Über ", "Via ") + w.durch.map(vName).join(" → ")),
+            el("span", { class: "dw-info" }, w.durch.map((v) => vName(v) + ": " + vBesitz(v) + vWacht(v)).join(" · "))))),
+          el("p", { class: "dim" }, tr("Unterwegs wird gekämpft, wo Verteidiger stehen. Deine Truppen bleiben auf dem gewählten Weg.", "Fighting breaks out along the way wherever defenders stand. Your troops stay on the chosen route.")),
         ] : [
-          el("p", {}, "Der Weg nach " + zielName + " führt durch:"),
+          el("p", {}, tr("Der Weg nach " + zielName + " führt durch:", "The route to " + zielName + " leads through:")),
           el("ul", { class: "durchzug-liste" }, ...durch.map(zeile)),
-          el("p", { class: "dim" }, kampf.length ? "Unterwegs wird gekämpft, wo Verteidiger stehen. Sollen deine Truppen durchziehen?" : "Sollen deine Truppen durch fremdes Land ziehen?"),
+          el("p", { class: "dim" }, kampf.length ? tr("Unterwegs wird gekämpft, wo Verteidiger stehen. Sollen deine Truppen durchziehen?", "Fighting breaks out along the way wherever defenders stand. Should your troops march through?") : tr("Sollen deine Truppen durch fremdes Land ziehen?", "Should your troops march through foreign land?")),
         ]),
         el("div", { class: "k-knoepfe" },
-          mehrere ? null : knopf(kampf.length ? "⚔️ Durchziehen" : "🚶 Durchziehen", false, () => durchziehen(wege[0])),
-          zuerst ? knopf("🎯 Zuerst " + zuerst.name + " angreifen", true, () => angreifen(zuerst)) : null,
-          knopf("Abbrechen", true, null))));
+          mehrere ? null : knopf(kampf.length ? tr("⚔️ Durchziehen", "⚔️ March through") : tr("🚶 Durchziehen", "🚶 March through"), false, () => durchziehen(wege[0])),
+          zuerst ? knopf(tr("🎯 Zuerst " + vName(zuerst) + " angreifen", "🎯 Attack " + vName(zuerst) + " first"), true, () => angreifen(zuerst)) : null,
+          knopf(tr("Abbrechen", "Cancel"), true, null))));
     document.body.appendChild(symboleErsetzen(box));
   }
   function startBefehlsmodus(m) {
-    if (!A.spielerEinheiten(zustand).length) { toast("Keine Einheiten verfügbar", true); return; }
+    if (!A.spielerEinheiten(zustand).length) { toast(tr("Keine Einheiten verfügbar", "No units available"), true); return; }
     modus = m;
     if (document.body.classList.contains("info-offen")) ansicht.waehle(null);
     ansicht.setzeAuswahl?.(new Set(modusIds()));
@@ -1760,7 +1771,7 @@ async function start() {
     merkeAlles(); resSig = ""; bauSig = ""; warnSig = "";
     speichere();
     aktualisiere(true);
-    toast("Mission neu gestartet");
+    toast(tr("Mission neu gestartet", "Mission restarted"));
     if (mission) einsatzZeigen();
   }
   // Film-Szenen der Mission: Lagekarten bekommen die echten Gebiete (Lage wie im Spiel: Norden = oben);
@@ -1773,9 +1784,9 @@ async function start() {
       const istRaben = b === "gegner" || (e?.gegner || []).some((t) => t.startsWith("gegner_"));
       const typ = b === "spieler" ? "start" : istRaben ? "raben" : b === "gesperrt" ? "gesperrt" : e && (e.art === "waechter" || e.art === "angriff") ? "waechter" : "neutral";
       const icon = typ === "start" ? "🏠" : typ === "raben" ? "🚩" : typ === "waechter" ? ((e.gegner || []).includes("fjordbestie") ? "🐉" : (e.gegner || []).includes("hoehlenwicht") ? "👹" : "❄️") : typ === "gesperrt" ? "🔒" : ICON[g.thema] || "•";
-      return { id: g.id, name: g.name, sx: x - y, sy: (x + y) / 2, typ, icon, ziel: zielNr(g.id), nachbarn: g.nachbarn };
+      return { id: g.id, name: gname(g), sx: x - y, sy: (x + y) / 2, typ, icon, ziel: zielNr(g.id), nachbarn: g.nachbarn };
     });
-    const szenen = mission.film.map((sz) => (sz.motiv === "karte" ? { ...sz, karte: { gebiete } } : sz));
+    const szenen = mission.film.map((sz) => ({ ...sz, text: tx(sz, "text"), ...(sz.motiv === "karte" ? { karte: { gebiete } } : {}) }));
     const zs = zieleSzene(mission);   // gleiche Regel wie das Erzähler-Werkzeug (dann wird sie auch vorgelesen)
     if (zs) szenen.push({ ...zs, karte: { gebiete } });
     return szenen;
@@ -1788,13 +1799,13 @@ async function start() {
     if (mission.film?.length && !zustand.mission.filmGesehen) {
       // Katalog der Erzählerstimme vorab laden (höchstens 1,5 s warten; fehlt er, läuft der Film still wie bisher)
       Promise.race([erzaehlerKatalog(), new Promise((ok) => setTimeout(() => ok(null), 1500))]).catch(() => null)
-        .then((katalog) => spieleFilm({ szenen: filmSzenen(), titel: mission.titel, untertitel: (K.heerfahrten.find((h) => h.id === mission.heerfahrt) || K.heerfahrten[0]).name + " · Mission " + mission.nr, missionId: mission.id, katalog }))
+        .then((katalog) => spieleFilm({ szenen: filmSzenen(), titel: tx(mission, "titel"), untertitel: tx(K.heerfahrten.find((h) => h.id === mission.heerfahrt) || K.heerfahrten[0], "name") + tr(" · Mission ", " · Mission ") + mission.nr, missionId: mission.id, katalog }))
         .then(() => { zustand.mission.filmGesehen = true; speichere(); besprechung(); });
     } else besprechung();
   }
   neuKnopf.onclick = () => {
-    if (performance.now() - neuT < BEST_MS) { neuT = 0; neuKnopf.classList.remove("sicher"); neuKnopf.replaceChildren("↻", el("span", { class: "lang" }, " Neu")); neustart(); return; }
-    neuT = performance.now(); neuKnopf.classList.add("sicher"); neuKnopf.textContent = "Sicher?";
+    if (performance.now() - neuT < BEST_MS) { neuT = 0; neuKnopf.classList.remove("sicher"); neuKnopf.replaceChildren("↻", el("span", { class: "lang" }, tr(" Neu", " New"))); neustart(); return; }
+    neuT = performance.now(); neuKnopf.classList.add("sicher"); neuKnopf.textContent = tr("Sicher?", "Sure?");
   };
 
   // ---------- Handy: ⋯-Menü in der Titelzeile ----------
@@ -1813,7 +1824,7 @@ async function start() {
     ].filter((x) => x.k && !x.k.hidden);
     const beschriftung = (x) => {
       const sym = { ton: x.k.textContent.trim() || "🔊", bot: "🤖", app: "📲", neu: "↻" };
-      const text = { vollbild: x.k.title || "Vollbild", ton: "Ton", bot: "Zuschau-Bot", app: "App installieren", neu: neuKnopf.classList.contains("sicher") ? "Sicher? Nochmal tippen" : "Mission neu starten" }[x.name];
+      const text = { vollbild: x.k.title || tr("Vollbild", "Fullscreen"), ton: tr("Ton", "Sound"), bot: tr("Zuschau-Bot", "Spectator bot"), app: tr("App installieren", "Install app"), neu: neuKnopf.classList.contains("sicher") ? tr("Sicher? Nochmal tippen", "Sure? Tap again") : tr("Mission neu starten", "Restart mission") }[x.name];
       const ic = x.name === "vollbild" ? (x.k.querySelector("svg")?.cloneNode(true) || "⛶") : sym[x.name];
       return [el("span", { class: "me-ic" }, ic), el("span", { class: "me-tx" }, text)];
     };
@@ -1838,7 +1849,7 @@ async function start() {
     if (mehr) mehr.onclick = (ev) => {
       ev.stopPropagation();
       if (menue) { zu(); return; }
-      menue = el("div", { class: "me-menue", role: "menu", "aria-label": "Weitere Funktionen" });
+      menue = el("div", { class: "me-menue", role: "menu", "aria-label": tr("Weitere Funktionen", "More functions") });
       document.body.append(menue); fuelle();
       const r = mehr.getBoundingClientRect();
       menue.style.top = Math.round(r.bottom + 6) + "px";
@@ -1859,7 +1870,7 @@ async function start() {
     // Baustellen kommen nur voran, an denen gerade ein Siedler baut (Menge aus der Bewohner-Simulation)
     if (tempoFaktor > 0 && dt > 0) W.takt(karte, zustand, D, dt * tempoFaktor, { bauAktiv: bew?.amBauen || new Set() });
     if (jetzt - bewLetzt > 200) bewohnerSchritt(jetzt, 0.25);   // läuft gerade kein Bild (nichts zu sehen): Bewohner trotzdem langsam weiterspielen
-    if (neuT && jetzt - neuT >= BEST_MS) { neuT = 0; neuKnopf.classList.remove("sicher"); neuKnopf.replaceChildren("↻", el("span", { class: "lang" }, " Neu")); }
+    if (neuT && jetzt - neuT >= BEST_MS) { neuT = 0; neuKnopf.classList.remove("sicher"); neuKnopf.replaceChildren("↻", el("span", { class: "lang" }, tr(" Neu", " New"))); }
     aktualisiere(false);
   }, 250);
   setInterval(speichere, 10000);
@@ -1877,7 +1888,7 @@ async function start() {
   setInterval(() => {
     try {
       const l = lageHolen(), mm = Math.floor(l.spielzeit / 60), ss = String(l.spielzeit % 60).padStart(2, "0");
-      const top = Object.entries(l.vorrat).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n]) => res(id).name + " " + n).join(", ");
+      const top = Object.entries(l.vorrat).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n]) => rn(id) + " " + n).join(", ");
       spurEintrag("lage", "Spielzeit " + mm + ":" + ss + ", Bürger " + zustand.siedler + ", Armee " + l.armee + ", Gebiete " + l.gebiete + (top ? ", " + top : "") + (l.tempo === 0 ? ", Pause" : ""));
     } catch (_) { /* nie stören */ }
   }, 30000);
@@ -1925,18 +1936,18 @@ async function start() {
     if (!za) return;   // (noch) nicht lesbar: aufheben, ein späteres Update kann ihn vielleicht laden
     const dauer = (z) => Math.max(z?.ki?.zeit || 0, z?.armee?.zeit || 0);
     if (dauer(za) <= dauer(zustand) + 60) { vorherigenVerwerfen(SPEICHER); return; }
-    const info = (z) => Math.round(dauer(z) / 60) + " min gespielt, " + Object.values(z.besitz).filter((b) => b === "spieler").length + " Gebiete, "
-      + Object.values(z.bebaut).flat().filter(Boolean).length + " Gebäude";
+    const info = (z) => Math.round(dauer(z) / 60) + tr(" min gespielt, ", " min played, ") + Object.values(z.besitz).filter((b) => b === "spieler").length + tr(" Gebiete, ", " territories, ")
+      + Object.values(z.bebaut).flat().filter(Boolean).length + tr(" Gebäude", " buildings");
     const zu = () => box.remove();
     const box = el("div", { id: "wiederherstellen", class: "k-overlay", style: "z-index:9999" },
-      el("div", { class: "k-fenster durchzug", role: "dialog", "aria-label": "Spielstand wiederherstellen" },
-        el("h2", {}, "💾 Spielstand mit mehr Fortschritt gefunden"),
-        el("p", {}, "Auf diesem Gerät ist ein früherer Stand " + (mission ? "dieser Mission" : "dieses Spiels") + " gesichert, der weiter war als der jetzige:"),
-        el("ul", { class: "durchzug-liste" }, el("li", {}, el("b", {}, "Gesichert: "), info(za)), el("li", {}, el("b", {}, "Jetzt: "), info(zustand))),
-        el("p", { class: "dim" }, "Er wurde ersetzt, weil auf einem anderen Gerät neu angefangen wurde (oder er sich nicht laden ließ)."),
+      el("div", { class: "k-fenster durchzug", role: "dialog", "aria-label": tr("Spielstand wiederherstellen", "Restore save") },
+        el("h2", {}, tr("💾 Spielstand mit mehr Fortschritt gefunden", "💾 Found a save with more progress")),
+        el("p", {}, tr("Auf diesem Gerät ist ein früherer Stand " + (mission ? "dieser Mission" : "dieses Spiels") + " gesichert, der weiter war als der jetzige:", "An earlier save of " + (mission ? "this mission" : "this game") + " is stored on this device that was further along than the current one:")),
+        el("ul", { class: "durchzug-liste" }, el("li", {}, el("b", {}, tr("Gesichert: ", "Stored: ")), info(za)), el("li", {}, el("b", {}, tr("Jetzt: ", "Current: ")), info(zustand))),
+        el("p", { class: "dim" }, tr("Er wurde ersetzt, weil auf einem anderen Gerät neu angefangen wurde (oder er sich nicht laden ließ).", "It was replaced because you started over on another device (or it could not be loaded).")),
         el("div", { class: "k-knoepfe" },
-          el("button", { type: "button", class: "k-knopf", onclick: () => { speicher.setze(SPEICHER, alt); vorherigenVerwerfen(SPEICHER); allesHochladen(); zu(); neuLaden(); } }, "↩ Wiederherstellen"),   // neuLaden: der jetzige Stand wird beim Verlassen nicht mehr gespeichert
-          el("button", { type: "button", class: "k-knopf sek", onclick: () => { vorherigenVerwerfen(SPEICHER); zu(); } }, "Neuen Stand behalten"))));
+          el("button", { type: "button", class: "k-knopf", onclick: () => { speicher.setze(SPEICHER, alt); vorherigenVerwerfen(SPEICHER); allesHochladen(); zu(); neuLaden(); } }, tr("↩ Wiederherstellen", "↩ Restore")),   // neuLaden: der jetzige Stand wird beim Verlassen nicht mehr gespeichert
+          el("button", { type: "button", class: "k-knopf sek", onclick: () => { vorherigenVerwerfen(SPEICHER); zu(); } }, tr("Neuen Stand behalten", "Keep new save")))));
     document.body.appendChild(symboleErsetzen(box));
   }
   if (mission && !zuschauLauf && !zustand.mission?.gesehen) einsatzZeigen();

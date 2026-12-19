@@ -1,6 +1,7 @@
 // Melder: Tester können Ideen und Fehler melden, JS-Fehler gehen automatisch an den Server (POST /api/meldung).
 // Der Kontoname wird nicht mitgeschickt – den ergänzt der Server. Fehler beim Senden werden still geschluckt.
 import { VERSION } from "../version.js";
+import { t } from "../sprache.js";
 import { spurEintrag, spurHolen, neuereVersion, versionAusText } from "./spur.js";
 
 const KOPF = { "Content-Type": "application/json", "X-Skaldenfeld": "1" };
@@ -120,7 +121,7 @@ export function fehlerMelderAn() {
 export function melderKnopfAn(ziel, opts = {}) {
   const k = document.createElement("button");
   k.id = opts.id || "b-melder"; k.className = opts.klasse || "neu"; k.type = "button";
-  k.title = "Idee oder Fehler melden"; k.setAttribute("aria-label", "Idee oder Fehler melden");
+  k.title = t("Idee oder Fehler melden", "Report an idea or a bug"); k.setAttribute("aria-label", t("Idee oder Fehler melden", "Report an idea or a bug"));
   k.textContent = "💡";
   k.onclick = () => oeffneDialog(opts);
   if (ziel) ziel.before(k);
@@ -133,16 +134,16 @@ function oeffneDialog(opts) {
   const box = document.createElement("div");
   box.id = "melder-dialog"; box.className = "k-overlay";
   box.innerHTML = `<form class="k-fenster" style="max-width:440px">
-      <h2 style="margin:0 0 8px">💡 Melden</h2>
+      <h2 style="margin:0 0 8px">${t("💡 Melden", "💡 Report")}</h2>
       <div class="m-art" style="display:flex;gap:8px;margin-bottom:10px">
-        <button type="button" class="k-knopf" data-art="idee" style="flex:1;min-height:42px;padding:0 8px">💡 Idee</button>
-        <button type="button" class="k-knopf sek" data-art="fehler" style="flex:1;min-height:42px;padding:0 8px">🐞 Fehler</button>
+        <button type="button" class="k-knopf" data-art="idee" style="flex:1;min-height:42px;padding:0 8px">${t("💡 Idee", "💡 Idea")}</button>
+        <button type="button" class="k-knopf sek" data-art="fehler" style="flex:1;min-height:42px;padding:0 8px">${t("🐞 Fehler", "🐞 Bug")}</button>
       </div>
-      <textarea name="text" rows="5" maxlength="2000" required placeholder="Was ist dir aufgefallen?" aria-label="Deine Meldung"
+      <textarea name="text" rows="5" maxlength="2000" required placeholder="${t("Was ist dir aufgefallen?", "What did you notice?")}" aria-label="${t("Deine Meldung", "Your report")}"
         style="width:100%;box-sizing:border-box;resize:vertical;padding:10px;font:600 16px 'Nunito',sans-serif;color:var(--text);background:#16110d;border:2px solid #3a2f26;border-radius:10px"></textarea>
-      <p class="k-unter" style="margin:8px 0">Wird mit Spielversion, Mission und Gerätetyp an das Skaldenfeld-Team geschickt.</p>
+      <p class="k-unter" style="margin:8px 0">${t("Wird mit Spielversion, Mission und Gerätetyp an das Skaldenfeld-Team geschickt.", "Sent to the Skaldenfeld team along with the game version, mission and device type.")}</p>
       <div class="k-fehler" hidden></div>
-      <div class="k-knoepfe" style="display:flex;gap:8px;flex-wrap:wrap"><button class="k-knopf" type="submit">Senden</button><button class="k-knopf sek" type="button" data-zu>Abbrechen</button></div>
+      <div class="k-knoepfe" style="display:flex;gap:8px;flex-wrap:wrap"><button class="k-knopf" type="submit">${t("Senden", "Send")}</button><button class="k-knopf sek" type="button" data-zu>${t("Abbrechen", "Cancel")}</button></div>
     </form>`;
   const form = box.querySelector("form"), fehler = box.querySelector(".k-fehler"), feld = form.text;
   let art = "idee";
@@ -157,16 +158,16 @@ function oeffneDialog(opts) {
   form.onsubmit = async (e) => {
     e.preventDefault();
     const text = feld.value.trim();
-    if (!text) { fehler.textContent = "Bitte schreib kurz, was dir aufgefallen ist."; fehler.hidden = false; return; }
+    if (!text) { fehler.textContent = t("Bitte schreib kurz, was dir aufgefallen ist.", "Please write briefly what you noticed."); fehler.hidden = false; return; }
     const senden = form.querySelector("[type=submit]"); senden.disabled = true; fehler.hidden = true;
     const r = await melde({ art, text });
     if (r.ok) {
-      form.innerHTML = `<h2 style="margin:0 0 8px">💡 Melden</h2><p class="m-dank" style="font-weight:800">Danke! Deine Meldung ist angekommen.</p><div class="k-knoepfe"><button class="k-knopf" type="button" data-zu>Schließen</button></div>`;
+      form.innerHTML = `<h2 style="margin:0 0 8px">${t("💡 Melden", "💡 Report")}</h2><p class="m-dank" style="font-weight:800">${t("Danke! Deine Meldung ist angekommen.", "Thank you! Your report has arrived.")}</p><div class="k-knoepfe"><button class="k-knopf" type="button" data-zu>${t("Schließen", "Close")}</button></div>`;
       form.querySelector("[data-zu]").onclick = schliessen;
       setTimeout(schliessen, 2500);
     } else {
       senden.disabled = false;
-      fehler.textContent = r.zuViele ? "Gerade zu viele Meldungen – bitte später nochmal." : "Das hat gerade nicht geklappt – bitte versuch es gleich nochmal.";
+      fehler.textContent = r.zuViele ? t("Gerade zu viele Meldungen – bitte später nochmal.", "Too many reports right now – please try again later.") : t("Das hat gerade nicht geklappt – bitte versuch es gleich nochmal.", "That didn't work – please try again in a moment.");
       fehler.hidden = false;
     }
   };
@@ -191,7 +192,7 @@ export function versionsHinweisAn(opts = {}) {
       try { sessionStorage.setItem("skaldenfeld-zuschau-neu", neu); } catch (_) {}
       box = document.createElement("div"); box.className = "versionshinweis"; box.id = "versionshinweis"; box.setAttribute("role", "status");
       box.style.cssText = "position:fixed;z-index:44;left:12px;right:12px;margin:0 auto;width:max-content;max-width:calc(100vw - 24px);bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:8px 12px;border-radius:12px;font:800 13px/1.25 'Nunito',sans-serif;color:#f3e9d8;background:rgba(20,15,11,.95);border:2px solid #e0b15a;pointer-events:none";
-      box.textContent = "Neue Version – lade neu …"; document.body.appendChild(box);
+      box.textContent = t("Neue Version – lade neu …", "New version – reloading …"); document.body.appendChild(box);
       setTimeout(() => location.reload(), 2000);
       return;
     }
@@ -204,16 +205,16 @@ export function versionsHinweisAn(opts = {}) {
       document.head.appendChild(st);
     }
     box = document.createElement("div"); box.className = "versionshinweis"; box.id = "versionshinweis"; box.setAttribute("role", "status");
-    const t = document.createElement("span"); t.textContent = "Neue Version " + neu + " verfügbar";
-    const ja = document.createElement("button"); ja.type = "button"; ja.textContent = "Jetzt aktualisieren";
-    const spaeter = document.createElement("button"); spaeter.type = "button"; spaeter.className = "sek"; spaeter.textContent = "Später";
+    const tx_ = document.createElement("span"); tx_.textContent = t("Neue Version " + neu + " verfügbar", "New version " + neu + " available");
+    const ja = document.createElement("button"); ja.type = "button"; ja.textContent = t("Jetzt aktualisieren", "Update now");
+    const spaeter = document.createElement("button"); spaeter.type = "button"; spaeter.className = "sek"; spaeter.textContent = t("Später", "Later");
     ja.onclick = async () => {
       ja.disabled = true;
       try { if (opts.vorher) await Promise.race([Promise.resolve(opts.vorher()), new Promise((r) => setTimeout(r, 2500))]); } catch (_) { /* trotzdem neu laden */ }
       location.reload();
     };
     spaeter.onclick = () => { weg = neu; try { sessionStorage.setItem("skaldenfeld-version-spaeter", neu); } catch (_) {} box.remove(); box = null; };
-    box.append(t, ja, spaeter); document.body.appendChild(box);
+    box.append(tx_, ja, spaeter); document.body.appendChild(box);
   };
   const pruefen = async () => {
     try {

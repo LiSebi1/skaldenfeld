@@ -26,7 +26,7 @@ export const TRICHTER_MISSION = "m1_ankunft";   // nur die erste Mission zählt 
 export const ERLAUBTE_ORIGINS = ["https://skaldenfeld.com", "https://www.skaldenfeld.com"];
 const LOKAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/;
 const MAX_SCHLUESSEL = 80;                  // verschiedene Quellen/Kampagnen je Tag und Bereich (Rest: „andere“) – hält die Dateien klein
-const WEB_SEITEN = ["/", "/agb.html", "/datenschutz.html", "/impressum.html"];
+const WEB_SEITEN = ["/", "/agb.html", "/datenschutz.html", "/impressum.html", "/en.html", "/agb-en.html", "/datenschutz-en.html", "/impressum-en.html"];   // englische Seiten seit 19.12.2026
 const LAENDER = { AT: "Österreich", DE: "Deutschland", CH: "Schweiz", LI: "Liechtenstein", IT: "Italien", US: "USA", GB: "Großbritannien", NL: "Niederlande", FR: "Frankreich", PL: "Polen", CZ: "Tschechien", HU: "Ungarn", SI: "Slowenien" };
 const BOT_MUSTER = /bot\b|bot[\/;)\s]|crawl|spider|slurp|headless|lighthouse|facebookexternalhit|facebot|preview|python-requests|aiohttp|curl\/|wget|httpclient|okhttp|node-fetch|undici|monitor|uptime|pingdom|embedly|telegrambot|discordbot|gptbot|claudebot|ahrefs|semrush|^whatsapp\/|java\/|libwww|scrapy/i;
 

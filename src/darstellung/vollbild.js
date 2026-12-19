@@ -2,6 +2,8 @@
 // Das iPhone kann für Webseiten kein Vollbild – dort gibt es keinen Knopf (als installierte App ist es ohnehin bildschirmfüllend).
 // Esc oder ein zweiter Tipp beendet es. Beim Wechsel Weltkarte → Mission bleibt es erhalten (kein Seitenwechsel).
 
+import { t } from "../sprache.js";
+
 export function vollbildMoeglich(d = globalThis.document) {
   const e = d?.documentElement;
   return !!e && !!(d.fullscreenEnabled || d.webkitFullscreenEnabled) && !!(e.requestFullscreen || e.webkitRequestFullscreen);
@@ -37,9 +39,9 @@ function auffrischen() {
     // dabei aus der Liste und blieb ohne Symbol (leeres Feld neben dem Konto bzw. zwischen 💡 und 🔊, Meldung 18.12.2026)
     if (!k.isConnected && k.dataset.warDrin) { knoepfe.delete(k); continue; }
     if (k.isConnected) k.dataset.warDrin = "1";
-    const t = an ? "Vollbild beenden" : "Vollbild";
-    k.replaceChildren(symbol(an), Object.assign(document.createElement("span"), { className: "lang", textContent: " " + t }));
-    k.title = t + (an ? " (Esc)" : ""); k.setAttribute("aria-label", t); k.classList.toggle("an", an);
+    const tt = an ? t("Vollbild beenden", "Exit full screen") : t("Vollbild", "Full screen");
+    k.replaceChildren(symbol(an), Object.assign(document.createElement("span"), { className: "lang", textContent: " " + tt }));
+    k.title = tt + (an ? " (Esc)" : ""); k.setAttribute("aria-label", tt); k.classList.toggle("an", an);
   }
 }
 let gelauscht = false;

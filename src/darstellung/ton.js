@@ -9,6 +9,7 @@ import { erzeugeStimmen } from "./tonstimmen.js";
 import * as P from "../logik/tonplan.js";
 import * as ER from "../logik/erzaehler.js";
 import { naehe } from "../logik/zoomkamera.js";
+import { t as tr } from "../sprache.js";
 
 const SPEICHER = "skaldenfeld-ton";
 let einst = { ...P.TON_STANDARD };
@@ -374,7 +375,7 @@ export function setzeEinstellung(teil) {
   sichern(); pegelSetzen(false);
   for (const k of knoepfe) knopfSymbol(k);
 }
-const knopfSymbol = (k) => { k.textContent = einst.aus ? "🔇" : "🔊"; k.setAttribute("aria-label", einst.aus ? "Ton aus – Toneinstellungen" : "Ton an – Toneinstellungen"); };
+const knopfSymbol = (k) => { k.textContent = einst.aus ? "🔇" : "🔊"; k.setAttribute("aria-label", einst.aus ? tr("Ton aus – Toneinstellungen", "Sound off – sound settings") : tr("Ton an – Toneinstellungen", "Sound on – sound settings")); };
 function regler(name, text) {
   const l = document.createElement("label"), i = document.createElement("input");
   i.type = "range"; i.min = 0; i.max = 100; i.step = 5; i.value = Math.round(einst[name] * 100);
@@ -386,13 +387,13 @@ function zeigeFeld(knopf) {
   const alt = document.getElementById("ton-feld");
   if (alt) { alt.remove(); return; }
   const f = document.createElement("div");
-  f.id = "ton-feld"; f.className = "ton-feld"; f.setAttribute("role", "dialog"); f.setAttribute("aria-label", "Ton");
+  f.id = "ton-feld"; f.className = "ton-feld"; f.setAttribute("role", "dialog"); f.setAttribute("aria-label", tr("Ton", "Sound"));
   const stumm = document.createElement("button");
   stumm.type = "button"; stumm.className = "ton-stumm";
-  const sSym = () => { stumm.textContent = einst.aus ? "🔇 Ton aus – antippen zum Einschalten" : "🔊 Ton an – antippen für stumm"; };
+  const sSym = () => { stumm.textContent = einst.aus ? tr("🔇 Ton aus – antippen zum Einschalten", "🔇 Sound off – tap to switch on") : tr("🔊 Ton an – antippen für stumm", "🔊 Sound on – tap to mute"); };
   stumm.onclick = () => { setzeEinstellung({ aus: !einst.aus }); sSym(); };
   sSym();
-  f.append(stumm, regler("musik", "🎵 Musik"), regler("effekte", "⚒️ Geräusche"), regler("umgebung", "🌬️ Umgebung"), regler("erzaehler", "📜 Erzähler"));
+  f.append(stumm, regler("musik", tr("🎵 Musik", "🎵 Music")), regler("effekte", tr("⚒️ Geräusche", "⚒️ Effects")), regler("umgebung", tr("🌬️ Umgebung", "🌬️ Ambience")), regler("erzaehler", tr("📜 Erzähler", "📜 Narrator")));
   document.body.appendChild(f);
   const r = knopf.getBoundingClientRect();
   f.style.top = Math.round(r.bottom + 8) + "px";
@@ -403,7 +404,7 @@ function zeigeFeld(knopf) {
 // Ton-Knopf (🔊/🔇) für eine Leiste: antippen öffnet Stumm-Schalter und Lautstärke-Regler
 export function tonKnopf(klasse = "neu") {
   const k = document.createElement("button");
-  k.type = "button"; k.className = klasse + " ton-knopf"; k.title = "Ton: stumm schalten, Lautstärke";
+  k.type = "button"; k.className = klasse + " ton-knopf"; k.title = tr("Ton: stumm schalten, Lautstärke", "Sound: mute, volume");
   k.onclick = (ev) => { ev.stopPropagation(); entsperren(); zeigeFeld(k); };
   knopfSymbol(k); knoepfe.add(k);
   return k;

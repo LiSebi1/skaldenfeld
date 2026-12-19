@@ -15,9 +15,11 @@
     {
       "id": "schlachtruf",
       "name": "Schlachtruf",
+      "name_en": "Battle Cry",
       "icon": "📯",
       "ruhm": 50,
       "text": "Deine Einheiten in 4 Feldern um den Jarl machen 15 s lang 30 % mehr Schaden.",
+      "text_en": "Your units within 4 tiles of the Jarl deal 30% more damage for 15 s.",
       "radius": 4,
       "dauer_s": 15,
       "staerke": 0.3,
@@ -26,9 +28,11 @@
     {
       "id": "heilung",
       "name": "Heilung",
+      "name_en": "Healing",
       "icon": "💚",
       "ruhm": 150,
       "text": "Deine Einheiten in 4 Feldern um den Jarl heilen 8 s lang (insgesamt die Hälfte ihrer Lebenspunkte).",
+      "text_en": "Your units within 4 tiles of the Jarl heal for 8 s (half of their health in total).",
       "radius": 4,
       "dauer_s": 8,
       "staerke": 0.5,
@@ -52,12 +56,15 @@
     {
       "id": "espenhain",
       "name": "Heerfahrt Espenhain",
+      "name_en": "Campaign Espenhain",
       "untertitel": "Glut unter dem Frost – Erster Teil",
+      "untertitel_en": "Embers Beneath the Frost – Part One",
       "missionen": [
         {
           "id": "m1_ankunft",
           "nr": 1,
           "titel": "Ankunft im Espenhain",
+          "titel_en": "Arrival in Espenhain",
           "karte": "espenhain_tal",
           "aendern": {
             "besitz": {
@@ -74,17 +81,20 @@
             {
               "art": "buerger",
               "anzahl": 8,
-              "text": "Lass dein Dorf auf 8 Bürger wachsen"
+              "text": "Lass dein Dorf auf 8 Bürger wachsen",
+              "text_en": "Grow your village to 8 citizens"
             },
             {
               "art": "besitzen",
               "gebiet": "weidegrund",
-              "text": "Besetze den Weidegrund"
+              "text": "Besetze den Weidegrund",
+              "text_en": "Take the Pasture Ground"
             },
             {
               "art": "besitzen",
               "gebiet": "grauer_bruch",
-              "text": "Erobere den Grauen Bruch"
+              "text": "Erobere den Grauen Bruch",
+              "text_en": "Conquer the Grey Quarry"
             }
           ],
           "sterne_ruhm": [
@@ -106,37 +116,52 @@
               "Du führst deinen Clan nach Süden, ins Espenhain-Tal. Hier ist der Boden noch warm genug für eine neue Siedlung.",
               "Baue ein Dorf, das den Winter übersteht. Und halte die Augen offen: Frostkriecher streifen durch die Steinbrüche."
             ],
+            "vorher_en": [
+              "In the far north the Ancestral Hearth-Fire has gone out. Since the cold came, the Frost has been creeping down from the mountains – and with it, creatures of ice.",
+              "You lead your clan south into the Espenhain Valley. Here the ground is still warm enough for a new settlement.",
+              "Build a village that can survive the winter. And keep your eyes open: Frost Crawlers roam the quarries."
+            ],
             "nachher": [
               "Das Dorf steht, die Feuer brennen. Im Grauen Bruch fanden deine Leute zwischen den Steinen grünliche Adern – Kupfer.",
               "Die Alten sagen: Wer dem Frost trotzen will, braucht mehr als Holz und Stein. Er braucht eine Esse."
+            ],
+            "nachher_en": [
+              "The village stands, the fires burn. In the Grey Quarry your people found greenish veins between the stones – copper.",
+              "The elders say: whoever wants to defy the Frost needs more than wood and stone. They need a forge."
             ]
           },
           "film": [
             {
               "motiv": "glut",
-              "text": "Am Rand der Welt hielt ein einziges Feuer den ewigen Winter zurück – das Herdfeuer der Ahnen."
+              "text": "Am Rand der Welt hielt ein einziges Feuer den ewigen Winter zurück – das Herdfeuer der Ahnen.",
+              "text_en": "At the edge of the world, a single fire held back the endless winter – the Ancestral Hearth-Fire."
             },
             {
               "motiv": "frost",
-              "text": "Doch die Glut ist erloschen. Aus den Bergen kriecht der Frost – und mit ihm Wesen aus Eis."
+              "text": "Doch die Glut ist erloschen. Aus den Bergen kriecht der Frost – und mit ihm Wesen aus Eis.",
+              "text_en": "But the embers have died. The Frost creeps down from the mountains – and with it, creatures of ice."
             },
             {
               "motiv": "pforte",
-              "text": "Die Alten versiegelten einst das Feuerreich Muspel, damit es die Welt nicht verschlinge. Nun ruht dort die letzte Glut."
+              "text": "Die Alten versiegelten einst das Feuerreich Muspel, damit es die Welt nicht verschlinge. Nun ruht dort die letzte Glut.",
+              "text_en": "Long ago the elders sealed away Muspel, the realm of fire, lest it devour the world. Now the last ember rests there."
             },
             {
               "motiv": "wanderung",
-              "text": "Du führst deinen Clan nach Süden, ins Espenhain-Tal. Hier ist der Boden noch warm genug für eine neue Siedlung."
+              "text": "Du führst deinen Clan nach Süden, ins Espenhain-Tal. Hier ist der Boden noch warm genug für eine neue Siedlung.",
+              "text_en": "You lead your clan south into the Espenhain Valley. Here the ground is still warm enough for a new settlement."
             },
             {
               "motiv": "karte",
               "fokus": "lage",
-              "text": "Dein Langhaus steht im Espenwald. Im Norden hausen Frostkriecher und ein Höhlenwicht in ihren Lagern – von dort ziehen auch Frost-Überfälle heran. Im Süden, am Rabenfels, wehen fremde Banner: Dorthin ist der Weg noch versperrt."
+              "text": "Dein Langhaus steht im Espenwald. Im Norden hausen Frostkriecher und ein Höhlenwicht in ihren Lagern – von dort ziehen auch Frost-Überfälle heran. Im Süden, am Rabenfels, wehen fremde Banner: Dorthin ist der Weg noch versperrt.",
+              "text_en": "Your Longhouse stands in the Aspen Wood. To the north, Frost Crawlers and a Cave Wight lurk in their lairs – Frost raids will come from there, too. To the south, at Ravenrock, strange banners fly: the way there is still barred."
             },
             {
               "motiv": "karte",
               "fokus": "ziele",
-              "text": "Deine Ziele: Lass dein Dorf auf 8 Bürger wachsen, besetze den Weidegrund direkt südlich mit Nahrung und vertreibe die Frostkriecher aus dem Grauen Bruch im Norden – du brauchst seinen Stein."
+              "text": "Deine Ziele: Lass dein Dorf auf 8 Bürger wachsen, besetze den Weidegrund direkt südlich mit Nahrung und vertreibe die Frostkriecher aus dem Grauen Bruch im Norden – du brauchst seinen Stein.",
+              "text_en": "Your objectives: Grow your village to 8 citizens, take the Pasture Ground just to the south for its Food, and drive the Frost Crawlers out of the Grey Quarry in the north – you will need its Stone."
             }
           ]
         },
@@ -144,6 +169,7 @@
           "id": "m2_kupferhang",
           "nr": 2,
           "titel": "Erz am Kupferhang",
+          "titel_en": "Ore at the Copper Slope",
           "karte": "espenhain_tal",
           "aendern": {
             "ki": {
@@ -162,19 +188,22 @@
             {
               "art": "besitzen",
               "gebiet": "kupferhang",
-              "text": "Erobere den Kupferhang"
+              "text": "Erobere den Kupferhang",
+              "text_en": "Conquer the Copper Slope"
             },
             {
               "art": "lager",
               "ware": "bronze",
               "menge": 10,
-              "text": "Schmelze 10 Bronze"
+              "text": "Schmelze 10 Bronze",
+              "text_en": "Smelt 10 Bronze"
             },
             {
               "art": "ausruestung",
               "stufe": 1,
               "typ": "krieger",
-              "text": "Schmiede Bronze-Ausrüstung für deine Krieger"
+              "text": "Schmiede Bronze-Ausrüstung für deine Krieger",
+              "text_en": "Forge Bronze gear for your warriors"
             }
           ],
           "sterne_ruhm": [
@@ -197,23 +226,35 @@
               "Hinter dem Rabenfels rührt sich ein anderer Clan: die Raben unter Jarl Hrafnkel. Noch beobachten sie dich nur.",
               "Erobere den Hang, baue eine Schmelze und eine Schmiede – Bronze macht deine Krieger stärker."
             ],
+            "vorher_en": [
+              "At the Copper Slope, copper and tin lie bare in the rock – but a Cave Wight dwells there and tolerates no one.",
+              "Behind Ravenrock another clan stirs: the Ravens under Jarl Hrafnkel. For now they only watch you.",
+              "Conquer the slope, build a Smelter and a Smithy – Bronze makes your warriors stronger."
+            ],
             "nachher": [
               "Zum ersten Mal seit Monden glüht eine Esse im Tal. Deine Krieger tragen Bronze.",
               "Doch der Rauch ist weit zu sehen. Hrafnkel weiß jetzt, dass es hier etwas zu holen gibt."
+            ],
+            "nachher_en": [
+              "For the first time in moons, a forge glows in the vale. Your warriors wear Bronze.",
+              "But the smoke can be seen from afar. Hrafnkel now knows there is something to be taken here."
             ]
           },
           "film": [
             {
               "motiv": "erz",
-              "text": "Am Kupferhang liegen Kupfer und Zinn offen im Fels – doch ein Höhlenwicht haust dort und duldet niemanden."
+              "text": "Am Kupferhang liegen Kupfer und Zinn offen im Fels – doch ein Höhlenwicht haust dort und duldet niemanden.",
+              "text_en": "At the Copper Slope, copper and tin lie bare in the rock – but a Cave Wight dwells there and tolerates no one."
             },
             {
               "motiv": "raben",
-              "text": "Hinter dem Rabenfels rührt sich ein anderer Clan: die Raben unter Jarl Hrafnkel. Noch beobachten sie dich nur."
+              "text": "Hinter dem Rabenfels rührt sich ein anderer Clan: die Raben unter Jarl Hrafnkel. Noch beobachten sie dich nur.",
+              "text_en": "Behind Ravenrock another clan stirs: the Ravens under Jarl Hrafnkel. For now they only watch you."
             },
             {
               "motiv": "esse",
-              "text": "Erobere den Hang, baue eine Schmelze und eine Schmiede – Bronze macht deine Krieger stärker."
+              "text": "Erobere den Hang, baue eine Schmelze und eine Schmiede – Bronze macht deine Krieger stärker.",
+              "text_en": "Conquer the slope, build a Smelter and a Smithy – Bronze makes your warriors stronger."
             }
           ]
         },
@@ -221,6 +262,7 @@
           "id": "m3_rabenfels",
           "nr": 3,
           "titel": "Der Rabenfels",
+          "titel_en": "Ravenrock",
           "karte": "espenhain_tal",
           "aendern": {},
           "neu": {
@@ -230,12 +272,14 @@
             {
               "art": "besiegen",
               "typ": "gegner_jarl",
-              "text": "Schlage Jarl Hrafnkel in die Flucht"
+              "text": "Schlage Jarl Hrafnkel in die Flucht",
+              "text_en": "Put Jarl Hrafnkel to flight"
             },
             {
               "art": "besitzen",
               "gebiet": "rabenfels",
-              "text": "Erobere den Rabenfels"
+              "text": "Erobere den Rabenfels",
+              "text_en": "Conquer Ravenrock"
             }
           ],
           "sterne_ruhm": [
@@ -253,23 +297,35 @@
               "Halte deine Grenzen, baue Wachtürme und sammle ein Heer. Dann zieh hinauf zum Rabenfels.",
               "Vergiss den Frost nicht: Er kümmert sich nicht darum, wer gegen wen kämpft."
             ],
+            "vorher_en": [
+              "The Ravens attack. Hrafnkel wants the forge – and the vale.",
+              "Hold your borders, build Watchtowers and gather an army. Then march up to Ravenrock.",
+              "Do not forget the Frost: it cares not who fights whom."
+            ],
             "nachher": [
               "Der Rabenfels ist gefallen, Hrafnkel ist geschlagen – doch er entkommt in die Berge.",
               "In seiner Halle findet ihr eine alte Karte: ein Pass nach Norden, und dahinter ein Tal, in dem die Erde glüht."
+            ],
+            "nachher_en": [
+              "Ravenrock has fallen, Hrafnkel is beaten – but he escapes into the mountains.",
+              "In his hall you find an old map: a pass to the north, and beyond it a valley where the earth glows."
             ]
           },
           "film": [
             {
               "motiv": "raben",
-              "text": "Die Raben greifen an. Hrafnkel will die Esse – und das Tal."
+              "text": "Die Raben greifen an. Hrafnkel will die Esse – und das Tal.",
+              "text_en": "The Ravens attack. Hrafnkel wants the forge – and the vale."
             },
             {
               "motiv": "festung",
-              "text": "Halte deine Grenzen, baue Wachtürme und sammle ein Heer. Dann zieh hinauf zum Rabenfels."
+              "text": "Halte deine Grenzen, baue Wachtürme und sammle ein Heer. Dann zieh hinauf zum Rabenfels.",
+              "text_en": "Hold your borders, build Watchtowers and gather an army. Then march up to Ravenrock."
             },
             {
               "motiv": "frost",
-              "text": "Vergiss den Frost nicht: Er kümmert sich nicht darum, wer gegen wen kämpft."
+              "text": "Vergiss den Frost nicht: Er kümmert sich nicht darum, wer gegen wen kämpft.",
+              "text_en": "Do not forget the Frost: it cares not who fights whom."
             }
           ]
         },
@@ -277,6 +333,7 @@
           "id": "m4_frostpass",
           "nr": 4,
           "titel": "Der Frostpass",
+          "titel_en": "The Frost Pass",
           "karte": "frostpass",
           "aendern": {
             "winter": true
@@ -289,18 +346,21 @@
             {
               "art": "besitzen",
               "gebiet": "eisengrube",
-              "text": "Erobere die Eisengrube"
+              "text": "Erobere die Eisengrube",
+              "text_en": "Conquer the Iron Pit"
             },
             {
               "art": "ausruestung",
               "stufe": 2,
               "typ": "krieger",
-              "text": "Schmiede Eisen-Ausrüstung für deine Krieger"
+              "text": "Schmiede Eisen-Ausrüstung für deine Krieger",
+              "text_en": "Forge Iron gear for your warriors"
             },
             {
               "art": "besiegen",
               "typ": "fjordbestie",
-              "text": "Besiege das Frostherz (Fjordbestie)"
+              "text": "Besiege das Frostherz (Fjordbestie)",
+              "text_en": "Defeat the Frostheart (Fjord Beast)"
             }
           ],
           "sterne_ruhm": [
@@ -319,23 +379,35 @@
               "In der Eisengrube liegt Eisenerz – härter als Bronze. Im Norden schlägt das Frostherz, eine riesige Bestie aus Eis, die den Pass bewacht.",
               "Hol dir das Eisen, schmiede damit neue Ausrüstung und zerschlage das Frostherz."
             ],
+            "vorher_en": [
+              "The pass to the north lies in eternal winter. The fields yield little, and the Frost attacks more often than in the vale.",
+              "In the Iron Pit lies Iron Ore – harder than Bronze. In the north dwells the Frostheart, a huge beast of ice that guards the pass.",
+              "Take the Iron, forge new gear with it and shatter the Frostheart."
+            ],
             "nachher": [
               "Mit dem Frostherz bricht die Kälte am Pass. Der Weg nach Norden ist frei.",
               "Am Horizont steigt Rauch auf: das Gluttal. Und auf den Hängen davor wehen schwarze Rabenbanner."
+            ],
+            "nachher_en": [
+              "With the Frostheart gone, the cold breaks at the pass. The way north is open.",
+              "Smoke rises on the horizon: the Ember Vale. And on the slopes before it, black Raven banners fly."
             ]
           },
           "film": [
             {
               "motiv": "pass",
-              "text": "Der Pass nach Norden liegt im ewigen Winter. Die Felder geben wenig her, und der Frost greift öfter an als im Tal."
+              "text": "Der Pass nach Norden liegt im ewigen Winter. Die Felder geben wenig her, und der Frost greift öfter an als im Tal.",
+              "text_en": "The pass to the north lies in eternal winter. The fields yield little, and the Frost attacks more often than in the vale."
             },
             {
               "motiv": "erz",
-              "text": "In der Eisengrube liegt Eisenerz – härter als Bronze."
+              "text": "In der Eisengrube liegt Eisenerz – härter als Bronze.",
+              "text_en": "In the Iron Pit lies Iron Ore – harder than Bronze."
             },
             {
               "motiv": "frostherz",
-              "text": "Im Norden schlägt das Frostherz, eine riesige Bestie aus Eis, die den Pass bewacht. Zerschlage es."
+              "text": "Im Norden schlägt das Frostherz, eine riesige Bestie aus Eis, die den Pass bewacht. Zerschlage es.",
+              "text_en": "In the north dwells the Frostheart, a huge beast of ice that guards the pass. Shatter it."
             }
           ]
         },
@@ -343,6 +415,7 @@
           "id": "m5_gluttal",
           "nr": 5,
           "titel": "Das Gluttal-Siegel",
+          "titel_en": "The Ember Vale Seal",
           "karte": "gluttal",
           "aendern": {},
           "neu": {},
@@ -355,7 +428,8 @@
                 "stein": 40
               },
               "ruhm": 100,
-              "text": "Öffne das Siegel in der Glutspalte (20 Eisen, 40 Stein, ab 100 Ruhm)"
+              "text": "Öffne das Siegel in der Glutspalte (20 Eisen, 40 Stein, ab 100 Ruhm)",
+              "text_en": "Open the Seal in the Ember Rift (20 Iron, 40 Stone, needs 100 Renown)"
             }
           ],
           "sterne_ruhm": [
@@ -369,23 +443,35 @@
               "Hrafnkel hat sich in der Schwarzwacht verschanzt. Er will die Urglut für sich – und der Frost will sie auslöschen.",
               "Sammle Ruhm, Eisen und Stein, kämpf dich zur Glutspalte durch und öffne das Siegel."
             ],
+            "vorher_en": [
+              "Beneath the Ember Vale sleeps the Primal Ember – the fire from which the Ancestral Hearth-Fire was once kindled. An ancient seal closes the Ember Rift.",
+              "Hrafnkel has dug in at Blackwatch. He wants the Primal Ember for himself – and the Frost wants to snuff it out.",
+              "Gather Renown, Iron and Stone, fight your way to the Ember Rift and open the Seal."
+            ],
             "nachher": [
               "Das Siegel bricht. Aus der Spalte steigt warmes Licht, und der Schnee auf den Hängen beginnt zu tauen.",
               "Du trägst eine Glut der Urflamme zurück ins Espenhain. Das Herdfeuer brennt wieder – die erste Heerfahrt ist vollbracht."
+            ],
+            "nachher_en": [
+              "The Seal breaks. Warm light rises from the rift, and the snow on the slopes begins to melt.",
+              "You carry an ember of the primal flame back to Espenhain. The Hearth-Fire burns again – the first campaign is complete."
             ]
           },
           "film": [
             {
               "motiv": "gluttal",
-              "text": "Unter dem Gluttal schläft die Urglut – das Feuer, aus dem einst das Herdfeuer der Ahnen entzündet wurde."
+              "text": "Unter dem Gluttal schläft die Urglut – das Feuer, aus dem einst das Herdfeuer der Ahnen entzündet wurde.",
+              "text_en": "Beneath the Ember Vale sleeps the Primal Ember – the fire from which the Ancestral Hearth-Fire was once kindled."
             },
             {
               "motiv": "raben",
-              "text": "Hrafnkel hat sich in der Schwarzwacht verschanzt. Er will die Urglut für sich – und der Frost will sie auslöschen."
+              "text": "Hrafnkel hat sich in der Schwarzwacht verschanzt. Er will die Urglut für sich – und der Frost will sie auslöschen.",
+              "text_en": "Hrafnkel has dug in at Blackwatch. He wants the Primal Ember for himself – and the Frost wants to snuff it out."
             },
             {
               "motiv": "siegel",
-              "text": "Sammle Ruhm, Eisen und Stein, kämpf dich zur Glutspalte durch und öffne das Siegel."
+              "text": "Sammle Ruhm, Eisen und Stein, kämpf dich zur Glutspalte durch und öffne das Siegel.",
+              "text_en": "Gather Renown, Iron and Stone, fight your way to the Ember Rift and open the Seal."
             }
           ]
         }
@@ -394,7 +480,9 @@
     {
       "id": "hrafnkels_rache",
       "name": "Hrafnkels Rache",
+      "name_en": "Hrafnkel's Revenge",
       "untertitel": "Glut unter dem Frost – Zweiter Teil",
+      "untertitel_en": "Embers Beneath the Frost – Part Two",
       "ki": {
         "frost": {
           "pakt_raben": true
@@ -405,6 +493,7 @@
           "id": "m6_nebelfjord",
           "nr": 6,
           "titel": "Spuren im Nebel",
+          "titel_en": "Tracks in the Mist",
           "karte": "nebelfjord",
           "aendern": {
             "ki": {
@@ -425,22 +514,26 @@
             {
               "art": "besitzen",
               "gebiet": "hafenmarkt",
-              "text": "Besetze den Hafenmarkt"
+              "text": "Besetze den Hafenmarkt",
+              "text_en": "Take the Harbour Market"
             },
             {
               "art": "gebaeude",
               "typ": "handelsposten",
-              "text": "Baue einen Handelsposten"
+              "text": "Baue einen Handelsposten",
+              "text_en": "Build a Trading Post"
             },
             {
               "art": "handel",
               "anzahl": 3,
-              "text": "Handle dreimal am Handelsposten"
+              "text": "Handle dreimal am Handelsposten",
+              "text_en": "Trade three times at the Trading Post"
             },
             {
               "art": "buerger",
               "anzahl": 10,
-              "text": "Wachse auf 10 Bürger"
+              "text": "Wachse auf 10 Bürger",
+              "text_en": "Grow to 10 citizens"
             }
           ],
           "sterne_ruhm": [
@@ -456,23 +549,35 @@
               "Dein Heer folgt seiner Spur über den Pass in den Nebelfjord. Hier ist alles fremd, und hinter jedem Felsen kann er warten.",
               "Am Hafenmarkt handeln die Leute der Fjorde. Besetze ihn, baue einen Handelsposten – Silber öffnet hier jede Tür."
             ],
+            "vorher_en": [
+              "The Primal Ember burns again in Espenhain. But Hrafnkel has escaped – west, through a narrow gorge in the mountains.",
+              "Your army follows his trail over the pass into the Nebelfjord. Everything here is strange, and he may be lurking behind every rock.",
+              "At the Harbour Market the people of the fjords trade. Take it and build a Trading Post – here, Silver opens every door."
+            ],
             "nachher": [
               "Die Händler am Hafen kennen jeden, der durch den Fjord kommt. Und sie erzählen von einem Jarl mit Rabenbanner.",
               "Er hat einen Pakt geschlossen, flüstern sie – mit dem Frost. Wo seine Krieger ziehen, gefriert das Land."
+            ],
+            "nachher_en": [
+              "The merchants at the harbour know everyone who comes through the fjord. And they speak of a Jarl with a Raven banner.",
+              "He has made a pact, they whisper – with the Frost. Wherever his warriors march, the land freezes."
             ]
           },
           "film": [
             {
               "motiv": "klamm",
-              "text": "Die Urglut brennt wieder im Espenhain. Doch Hrafnkel ist entkommen – nach Westen, durch eine schmale Klamm im Gebirge."
+              "text": "Die Urglut brennt wieder im Espenhain. Doch Hrafnkel ist entkommen – nach Westen, durch eine schmale Klamm im Gebirge.",
+              "text_en": "The Primal Ember burns again in Espenhain. But Hrafnkel has escaped – west, through a narrow gorge in the mountains."
             },
             {
               "motiv": "fjord",
-              "text": "Dein Heer folgt seiner Spur über den Pass in den Nebelfjord. Hier ist alles fremd, und hinter jedem Felsen kann er warten."
+              "text": "Dein Heer folgt seiner Spur über den Pass in den Nebelfjord. Hier ist alles fremd, und hinter jedem Felsen kann er warten.",
+              "text_en": "Your army follows his trail over the pass into the Nebelfjord. Everything here is strange, and he may be lurking behind every rock."
             },
             {
               "motiv": "hafen",
-              "text": "Am Hafenmarkt handeln die Leute der Fjorde. Besetze ihn, baue einen Handelsposten – Silber öffnet hier jede Tür."
+              "text": "Am Hafenmarkt handeln die Leute der Fjorde. Besetze ihn, baue einen Handelsposten – Silber öffnet hier jede Tür.",
+              "text_en": "At the Harbour Market the people of the fjords trade. Take it and build a Trading Post – here, Silver opens every door."
             }
           ]
         },
@@ -480,6 +585,7 @@
           "id": "m7_eis",
           "nr": 7,
           "titel": "Das Eis wächst",
+          "titel_en": "The Ice Grows",
           "karte": "nebelfjord",
           "aendern": {
             "besitz": {
@@ -537,18 +643,21 @@
             {
               "art": "auftauen",
               "anzahl": 2,
-              "text": "Hole 2 Gebiete aus dem Frostland zurück"
+              "text": "Hole 2 Gebiete aus dem Frostland zurück",
+              "text_en": "Win back 2 territories from the Frostland"
             },
             {
               "art": "halten",
               "anzahl": 2,
               "sekunden": 600,
-              "text": "Halte 2 zurückgeholte Gebiete 10 Minuten lang"
+              "text": "Halte 2 zurückgeholte Gebiete 10 Minuten lang",
+              "text_en": "Hold 2 reclaimed territories for 10 minutes"
             },
             {
               "art": "besitzen",
               "gebiet": "nebelsenke",
-              "text": "Zerstöre das Frost-Nest in der Nebelsenke"
+              "text": "Zerstöre das Frost-Nest in der Nebelsenke",
+              "text_en": "Destroy the Frost Nest in the Mist Hollow"
             }
           ],
           "sterne_ruhm": [
@@ -562,24 +671,36 @@
               "Fast das ganze Land liegt unter Eis – nur die Fjordweide ist noch frei. Stein, Erz und Holz: alles unter dem Frost.",
               "Und das Eis wächst weiter. Hol dir das Land zurück, halte es, und brich das Frost-Nest in der Nebelsenke."
             ],
+            "vorher_en": [
+              "Hrafnkel's pact works faster than you thought. Overnight the Frost has crept down over the Mist Hollow.",
+              "Almost the whole land lies under ice – only the Fjord Meadow is still free. Stone, ore and wood: all under the Frost.",
+              "And the ice keeps growing. Win back the land, hold it, and break the Frost Nest in the Mist Hollow."
+            ],
             "nachher": [
               "Das Nest in der Nebelsenke ist zerschlagen, das Eis weicht von den Klippen. Wo deine Krieger stehen, taut der Boden.",
               "Doch im Osten, hinter dem Fjord, glimmen Feuer in der Rabenschanze. Hrafnkel rüstet – und er braucht Stahl."
+            ],
+            "nachher_en": [
+              "The nest in the Mist Hollow is shattered, the ice recedes from the cliffs. Where your warriors stand, the ground thaws.",
+              "But in the east, beyond the fjord, fires glimmer in the Raven Redoubt. Hrafnkel is arming – and he needs Steel."
             ]
           },
           "film": [
             {
               "motiv": "frost",
-              "text": "Hrafnkels Pakt wirkt schneller, als du dachtest. Über Nacht ist der Frost von der Nebelsenke herabgekrochen."
+              "text": "Hrafnkels Pakt wirkt schneller, als du dachtest. Über Nacht ist der Frost von der Nebelsenke herabgekrochen.",
+              "text_en": "Hrafnkel's pact works faster than you thought. Overnight the Frost has crept down over the Mist Hollow."
             },
             {
               "motiv": "karte",
               "fokus": "lage",
-              "text": "Fast das ganze Land liegt unter Eis – nur die Fjordweide ist noch frei. Stein, Erz und Holz: alles unter dem Frost."
+              "text": "Fast das ganze Land liegt unter Eis – nur die Fjordweide ist noch frei. Stein, Erz und Holz: alles unter dem Frost.",
+              "text_en": "Almost the whole land lies under ice – only the Fjord Meadow is still free. Stone, ore and wood: all under the Frost."
             },
             {
               "motiv": "fjord",
-              "text": "Und das Eis wächst weiter. Hol dir das Land zurück, halte es, und brich das Frost-Nest in der Nebelsenke."
+              "text": "Und das Eis wächst weiter. Hol dir das Land zurück, halte es, und brich das Frost-Nest in der Nebelsenke.",
+              "text_en": "And the ice keeps growing. Win back the land, hold it, and break the Frost Nest in the Mist Hollow."
             }
           ]
         },
@@ -587,6 +708,7 @@
           "id": "m8_stahl",
           "nr": 8,
           "titel": "Kohle und Stahl",
+          "titel_en": "Charcoal and Steel",
           "karte": "nebelfjord",
           "aendern": {
             "besitz": {
@@ -703,35 +825,41 @@
             {
               "art": "gebaeude",
               "typ": "koehlerei",
-              "text": "Baue eine Köhlerei"
+              "text": "Baue eine Köhlerei",
+              "text_en": "Build a Charcoal Kiln"
             },
             {
               "art": "besitzen",
               "gebiet": "eisenrinne",
-              "text": "Erobere die Eisenrinne – dort liegt das Eisen für den Stahl"
+              "text": "Erobere die Eisenrinne – dort liegt das Eisen für den Stahl",
+              "text_en": "Conquer the Iron Gully – the Iron for the Steel lies there"
             },
             {
               "art": "lager",
               "ware": "stahl",
               "menge": 20,
-              "text": "Schmelze 20 Stahl"
+              "text": "Schmelze 20 Stahl",
+              "text_en": "Smelt 20 Steel"
             },
             {
               "art": "ausruestung",
               "stufe": 3,
               "typ": "krieger",
-              "text": "Schmiede Stahl-Ausrüstung für deine Axtkrieger"
+              "text": "Schmiede Stahl-Ausrüstung für deine Axtkrieger",
+              "text_en": "Forge Steel gear for your Axe Warriors"
             },
             {
               "art": "besitzen",
               "gebiet": "kupferkuppe",
-              "text": "Hol dir die Kupferkuppe vom Rabenclan zurück"
+              "text": "Hol dir die Kupferkuppe vom Rabenclan zurück",
+              "text_en": "Win the Copper Knoll back from the Raven Clan"
             },
             {
               "art": "besiegen",
               "typ": "gegner_krieger",
               "anzahl": 8,
-              "text": "Besiege 8 Rabenkrieger"
+              "text": "Besiege 8 Rabenkrieger",
+              "text_en": "Defeat 8 Raven Warriors"
             }
           ],
           "sterne_ruhm": [
@@ -749,23 +877,35 @@
               "Stahl braucht Glut, die heißer brennt als Holz. Die Köhler des Fjords verkohlen Holz im Meiler – Eisen und Kohle ergeben Stahl.",
               "Hrafnkels Krieger haben die Kupferkuppe, die Nebelsenke und die Eisenrinne besetzt. Baue eine Köhlerei, bring die Schmelze zur höchsten Glut und rüste deine Krieger mit Stahl. Doch Hrafnkel schaut nicht länger nur zu."
             ],
+            "vorher_en": [
+              "The merchants at the harbour know more: Hrafnkel is having Steel forged in the Raven Redoubt – harder than anything your clan knows.",
+              "Steel needs a fire that burns hotter than wood. The charcoal burners of the fjord char wood in their stacks – Iron and Charcoal make Steel.",
+              "Hrafnkel's warriors hold the Copper Knoll, the Mist Hollow and the Iron Gully. Build a Charcoal Kiln, bring the Smelter to its hottest fire and equip your warriors with Steel. But Hrafnkel will no longer merely watch."
+            ],
             "nachher": [
               "Blau glänzt der Stahl an den Äxten deiner Krieger. Zum ersten Mal sind sie Hrafnkels Leuten ebenbürtig.",
               "Seine Späher sind über den Fjord nach Westen geflohen – zur Eisküste. Dort, sagen die Händler, wartet etwas Großes im Eis."
+            ],
+            "nachher_en": [
+              "The Steel gleams blue on your warriors' axes. For the first time they are a match for Hrafnkel's men.",
+              "His scouts have fled west across the fjord – to the Ice Coast. There, the merchants say, something great waits in the ice."
             ]
           },
           "film": [
             {
               "motiv": "hafen",
-              "text": "Die Händler am Hafen wissen mehr: Hrafnkel lässt in der Rabenschanze Stahl schmieden – härter als alles, was dein Clan kennt."
+              "text": "Die Händler am Hafen wissen mehr: Hrafnkel lässt in der Rabenschanze Stahl schmieden – härter als alles, was dein Clan kennt.",
+              "text_en": "The merchants at the harbour know more: Hrafnkel is having Steel forged in the Raven Redoubt – harder than anything your clan knows."
             },
             {
               "motiv": "esse",
-              "text": "Stahl braucht Glut, die heißer brennt als Holz. Die Köhler des Fjords verkohlen Holz im Meiler – Eisen und Kohle ergeben Stahl."
+              "text": "Stahl braucht Glut, die heißer brennt als Holz. Die Köhler des Fjords verkohlen Holz im Meiler – Eisen und Kohle ergeben Stahl.",
+              "text_en": "Steel needs a fire that burns hotter than wood. The charcoal burners of the fjord char wood in their stacks – Iron and Charcoal make Steel."
             },
             {
               "motiv": "raben",
-              "text": "Hrafnkels Krieger haben die Kupferkuppe, die Nebelsenke und die Eisenrinne besetzt. Baue eine Köhlerei, bring die Schmelze zur höchsten Glut und rüste deine Krieger mit Stahl. Doch Hrafnkel schaut nicht länger nur zu."
+              "text": "Hrafnkels Krieger haben die Kupferkuppe, die Nebelsenke und die Eisenrinne besetzt. Baue eine Köhlerei, bring die Schmelze zur höchsten Glut und rüste deine Krieger mit Stahl. Doch Hrafnkel schaut nicht länger nur zu.",
+              "text_en": "Hrafnkel's warriors hold the Copper Knoll, the Mist Hollow and the Iron Gully. Build a Charcoal Kiln, bring the Smelter to its hottest fire and equip your warriors with Steel. But Hrafnkel will no longer merely watch."
             }
           ]
         },
@@ -773,6 +913,7 @@
           "id": "m9_silber",
           "nr": 9,
           "titel": "Silber für Speere",
+          "titel_en": "Silver for Spears",
           "karte": "eiskueste",
           "aendern": {
             "start": {
@@ -811,17 +952,20 @@
               "art": "gebaeude",
               "typ": "handelsposten",
               "stufe": 2,
-              "text": "Baue einen Handelsposten und bau ihn auf Stufe 2 aus"
+              "text": "Baue einen Handelsposten und bau ihn auf Stufe 2 aus",
+              "text_en": "Build a Trading Post and upgrade it to level 2"
             },
             {
               "art": "soeldner",
               "anzahl": 3,
-              "text": "Heuere 3 Söldner an"
+              "text": "Heuere 3 Söldner an",
+              "text_en": "Hire 3 mercenaries"
             },
             {
               "art": "besitzen",
               "gebiet": "rabenwacht",
-              "text": "Erobere die Rabenwacht"
+              "text": "Erobere die Rabenwacht",
+              "text_en": "Conquer Ravenwatch"
             }
           ],
           "sterne_ruhm": [
@@ -838,23 +982,35 @@
               "Im Silberhafen verkaufen Söldner ihre Äxte an den, der am besten zahlt. Und die Speermacher der Küste kennen ein Mittel gegen große Bestien.",
               "Dein Heer erreicht den Silberhafen. Baue einen Handelsposten, heuere Söldner an und nimm Hrafnkel die Rabenwacht."
             ],
+            "vorher_en": [
+              "Hrafnkel's scouts have fled to the Ice Coast. Here the ground is hard, the wind cutting – and Silver flows freely.",
+              "In Silberhafen, mercenaries sell their axes to the highest bidder. And the spear-makers of the coast know a remedy against great beasts.",
+              "Your army reaches Silberhafen. Build a Trading Post, hire mercenaries and take Ravenwatch from Hrafnkel."
+            ],
             "nachher": [
               "Die Rabenwacht brennt. Unter den Gefangenen ist ein Späher, der redet – über das Riesengrab im Westen.",
               "Dort, sagt er, schläft ein Riese aus Eis. Der Pakt hat ihn geweckt. Ohne Speere kommt niemand an ihm vorbei."
+            ],
+            "nachher_en": [
+              "The Ravenwatch burns. Among the prisoners is a scout who talks – about the Giant's Grave in the west.",
+              "There, he says, a giant of ice sleeps. The pact has woken him. Without spears, no one gets past him."
             ]
           },
           "film": [
             {
               "motiv": "fjord",
-              "text": "Hrafnkels Späher sind zur Eisküste geflohen. Hier ist der Boden hart, der Wind schneidend – und das Silber locker."
+              "text": "Hrafnkels Späher sind zur Eisküste geflohen. Hier ist der Boden hart, der Wind schneidend – und das Silber locker.",
+              "text_en": "Hrafnkel's scouts have fled to the Ice Coast. Here the ground is hard, the wind cutting – and Silver flows freely."
             },
             {
               "motiv": "hafen",
-              "text": "Im Silberhafen verkaufen Söldner ihre Äxte an den, der am besten zahlt. Und die Speermacher der Küste kennen ein Mittel gegen große Bestien."
+              "text": "Im Silberhafen verkaufen Söldner ihre Äxte an den, der am besten zahlt. Und die Speermacher der Küste kennen ein Mittel gegen große Bestien.",
+              "text_en": "In Silberhafen, mercenaries sell their axes to the highest bidder. And the spear-makers of the coast know a remedy against great beasts."
             },
             {
               "motiv": "raben",
-              "text": "Dein Heer erreicht den Silberhafen. Baue einen Handelsposten, heuere Söldner an und nimm Hrafnkel die Rabenwacht."
+              "text": "Dein Heer erreicht den Silberhafen. Baue einen Handelsposten, heuere Söldner an und nimm Hrafnkel die Rabenwacht.",
+              "text_en": "Your army reaches Silberhafen. Build a Trading Post, hire mercenaries and take Ravenwatch from Hrafnkel."
             }
           ]
         },
@@ -862,6 +1018,7 @@
           "id": "m10_eisriese",
           "nr": 10,
           "titel": "Der Eisriese",
+          "titel_en": "The Ice Giant",
           "karte": "eiskueste",
           "aendern": {
             "besitz": {
@@ -963,12 +1120,14 @@
               "art": "besiegen",
               "typ": "eisriese",
               "anzahl": 1,
-              "text": "Besiege den Eisriesen im Riesengrab"
+              "text": "Besiege den Eisriesen im Riesengrab",
+              "text_en": "Defeat the Ice Giant in the Giant's Grave"
             },
             {
               "art": "besitzen",
               "gebiet": "eisfjord",
-              "text": "Zerstöre das Frost-Nest im Eisfjord"
+              "text": "Zerstöre das Frost-Nest im Eisfjord",
+              "text_en": "Destroy the Frost Nest in the Ice Fjord"
             }
           ],
           "sterne_ruhm": [
@@ -982,24 +1141,36 @@
               "Äxte splittern an seinem Eis. Nur lange Speere halten ihn auf Abstand und treffen, wo er verwundbar ist.",
               "Bilde Speerträger aus, zieh durch den Kaltwald zum Riesengrab und besiege den Eisriesen. Dann brich das Frost-Nest im Eisfjord."
             ],
+            "vorher_en": [
+              "In the west of the Ice Coast the ground shakes. The Ice Giant has awoken – roused by Hrafnkel's pact with the Frost.",
+              "Axes splinter on his ice. Only long spears keep him at a distance and strike where he is vulnerable.",
+              "Train Spearmen, march through the Cold Wood to the Giant's Grave and defeat the Ice Giant. Then break the Frost Nest in the Ice Fjord."
+            ],
             "nachher": [
               "Der Eisriese ist gefallen. Sein Eis zerspringt wie Glas, und der Wind trägt den Frost vom Westen fort.",
               "Hrafnkel hat seine stärkste Waffe verloren. Er zieht sich in seine Festung zurück – den Schwarzen Horst."
+            ],
+            "nachher_en": [
+              "The Ice Giant has fallen. His ice shatters like glass, and the wind carries the Frost away from the west.",
+              "Hrafnkel has lost his strongest weapon. He withdraws to his fortress – the Schwarzer Horst."
             ]
           },
           "film": [
             {
               "motiv": "frostherz",
-              "text": "Im Westen der Eisküste bebt der Boden. Der Eisriese ist erwacht – geweckt von Hrafnkels Pakt mit dem Frost."
+              "text": "Im Westen der Eisküste bebt der Boden. Der Eisriese ist erwacht – geweckt von Hrafnkels Pakt mit dem Frost.",
+              "text_en": "In the west of the Ice Coast the ground shakes. The Ice Giant has awoken – roused by Hrafnkel's pact with the Frost."
             },
             {
               "motiv": "esse",
-              "text": "Äxte splittern an seinem Eis. Nur lange Speere halten ihn auf Abstand und treffen, wo er verwundbar ist."
+              "text": "Äxte splittern an seinem Eis. Nur lange Speere halten ihn auf Abstand und treffen, wo er verwundbar ist.",
+              "text_en": "Axes splinter on his ice. Only long spears keep him at a distance and strike where he is vulnerable."
             },
             {
               "motiv": "karte",
               "fokus": "lage",
-              "text": "Bilde Speerträger aus, zieh durch den Kaltwald zum Riesengrab und besiege den Eisriesen. Dann brich das Frost-Nest im Eisfjord."
+              "text": "Bilde Speerträger aus, zieh durch den Kaltwald zum Riesengrab und besiege den Eisriesen. Dann brich das Frost-Nest im Eisfjord.",
+              "text_en": "Train Spearmen, march through the Cold Wood to the Giant's Grave and defeat the Ice Giant. Then break the Frost Nest in the Ice Fjord."
             }
           ]
         }
@@ -1015,7 +1186,9 @@
         "id": "akt1",
         "nr": 1,
         "name": "Heerfahrt Espenhain",
+        "name_en": "Campaign Espenhain",
         "untertitel": "Glut unter dem Frost – Erster Teil",
+        "untertitel_en": "Embers Beneath the Frost – Part One",
         "heerfahrt": "espenhain",
         "biom": "wald",
         "mitte": {
@@ -1026,6 +1199,7 @@
         "orte": [],
         "vorschau": {
           "text": "Der Clan landet im Espenhain, entfacht die Esse neu und öffnet das Siegel im Gluttal.",
+          "text_en": "The clan lands in Espenhain, rekindles the forge and opens the Seal in the Ember Vale.",
           "missionen": 5,
           "neu": []
         }
@@ -1034,7 +1208,9 @@
         "id": "akt2",
         "nr": 2,
         "name": "Hrafnkels Rache",
+        "name_en": "Hrafnkel's Revenge",
         "untertitel": "Glut unter dem Frost – Zweiter Teil",
+        "untertitel_en": "Embers Beneath the Frost – Part Two",
         "heerfahrt": "hrafnkels_rache",
         "biom": "fjord",
         "gebirge": [
@@ -1064,12 +1240,15 @@
         ],
         "vorschau": {
           "text": "Hrafnkel ist entkommen und hat einen Pakt mit dem Frost geschlossen. Wo der Pakt hinzieht, wird Land zu Eis. Folge ihm über das Wasser nach Westen – bis in seine Festung, den Schwarzen Horst. Diesmal entkommt er nicht.",
+          "text_en": "Hrafnkel has escaped and made a pact with the Frost. Wherever the pact spreads, land turns to ice. Follow him across the water to the west – all the way to his fortress, the Schwarzer Horst. This time he will not escape.",
           "missionen": 7,
           "neu": [
             {
               "icon": "❄️",
               "name": "Der Frost erobert",
+              "name_en": "The Frost Conquers",
               "text": "Frostland wächst – deine Gebäude frieren ein, bis du es zurückholst.",
+              "text_en": "Frostland spreads – your buildings freeze over until you win it back.",
               "bild": {
                 "art": "eis",
                 "typ": "haus",
@@ -1079,7 +1258,9 @@
             {
               "icon": "⬛",
               "name": "Köhlerei & Stahl",
+              "name_en": "Charcoal Kiln & Steel",
               "text": "Holz wird Kohle, Eisen + Kohle wird Stahl – die stärkste Ausrüstung.",
+              "text_en": "Wood becomes Charcoal, Iron plus Charcoal becomes Steel – the strongest gear.",
               "bild": {
                 "art": "gebaeude",
                 "typ": "koehlerei",
@@ -1089,7 +1270,9 @@
             {
               "icon": "🪙",
               "name": "Handelsposten",
+              "name_en": "Trading Post",
               "text": "Tausche Waren gegen Silber und heuere Söldner an.",
+              "text_en": "Trade goods for Silver and hire mercenaries.",
               "bild": {
                 "art": "gebaeude",
                 "typ": "handelsposten",
@@ -1099,7 +1282,9 @@
             {
               "icon": "🔱",
               "name": "Speerträger",
+              "name_en": "Spearman",
               "text": "Bonus gegen große Bestien – gebaut für den Eisriesen.",
+              "text_en": "Bonus against large beasts – made for the Ice Giant.",
               "bild": {
                 "art": "einheit",
                 "typ": "speertraeger",
@@ -1109,7 +1294,9 @@
             {
               "icon": "🪓",
               "name": "Berserker",
+              "name_en": "Berserker",
               "text": "Viel Schaden, kaum Rüstung, schnell – aus der Kriegerhalle Stufe 3.",
+              "text_en": "Heavy damage, hardly any armour, fast – from the Warrior Hall at level 3.",
               "bild": {
                 "art": "einheit",
                 "typ": "berserker",
@@ -1119,7 +1306,9 @@
             {
               "icon": "🗺",
               "name": "Größere Karten",
-              "text": "Nebelfjord, Eisküste und der Schwarze Horst."
+              "name_en": "Larger Maps",
+              "text": "Nebelfjord, Eisküste und der Schwarze Horst.",
+              "text_en": "Nebelfjord, Ice Coast and the Schwarzer Horst."
             }
           ]
         },
@@ -1129,7 +1318,9 @@
         "id": "akt3",
         "nr": 3,
         "name": "Die Grauklamm",
+        "name_en": "The Grauklamm",
         "untertitel": "Glut unter dem Frost – Dritter Teil",
+        "untertitel_en": "Embers Beneath the Frost – Part Three",
         "biom": "klamm",
         "mitte": {
           "x": 57.5,
@@ -1150,16 +1341,21 @@
         ],
         "vorschau": {
           "text": "Tiefe Schluchten, uralte Runen im Fels. Wer sie liest, erfährt, wer das Siegel einst geschmiedet hat.",
+          "text_en": "Deep gorges, ancient runes in the rock. Whoever reads them learns who forged the Seal long ago.",
           "neu": [
             {
               "icon": "🗿",
               "name": "Die Runen der Klamm",
-              "text": "Was hüten die Steine?"
+              "name_en": "The Runes of the Gorge",
+              "text": "Was hüten die Steine?",
+              "text_en": "What do the stones guard?"
             },
             {
               "icon": "❓",
               "name": "Noch im Nebel",
-              "text": "Mehr verrät die Saga, wenn du näher kommst."
+              "name_en": "Still in the Mist",
+              "text": "Mehr verrät die Saga, wenn du näher kommst.",
+              "text_en": "The saga will tell more as you draw nearer."
             }
           ]
         },
@@ -1169,7 +1365,9 @@
         "id": "akt4",
         "nr": 4,
         "name": "Der Ewige Winter",
+        "name_en": "The Eternal Winter",
         "untertitel": "Glut unter dem Frost – Vierter Teil",
+        "untertitel_en": "Embers Beneath the Frost – Part Four",
         "biom": "eis",
         "anreise": "see",
         "mitte": {
@@ -1191,16 +1389,21 @@
         ],
         "vorschau": {
           "text": "Im hohen Norden sitzt der Frost auf seinem Thron. Hier ist jede Flamme kostbar.",
+          "text_en": "In the far north the Frost sits upon his throne. Here every flame is precious.",
           "neu": [
             {
               "icon": "🧊",
               "name": "Der Frostthron",
-              "text": "Das Herz des Winters."
+              "name_en": "The Frost Throne",
+              "text": "Das Herz des Winters.",
+              "text_en": "The heart of winter."
             },
             {
               "icon": "❓",
               "name": "Noch im Nebel",
-              "text": "Mehr verrät die Saga, wenn du näher kommst."
+              "name_en": "Still in the Mist",
+              "text": "Mehr verrät die Saga, wenn du näher kommst.",
+              "text_en": "The saga will tell more as you draw nearer."
             }
           ]
         }
@@ -1209,7 +1412,9 @@
         "id": "akt5",
         "nr": 5,
         "name": "Muspels Herz",
+        "name_en": "Muspel's Heart",
         "untertitel": "Glut unter dem Frost – Finale",
+        "untertitel_en": "Embers Beneath the Frost – Finale",
         "biom": "glut",
         "anreise": "see",
         "mitte": {
@@ -1226,16 +1431,21 @@
         ],
         "vorschau": {
           "text": "Unter Eis und Asche schlägt das Herz der Urglut. Das Finale der Saga „Glut unter dem Frost“.",
+          "text_en": "Beneath ice and ash beats the heart of the Primal Ember. The finale of the saga “Embers Beneath the Frost”.",
           "neu": [
             {
               "icon": "🌋",
               "name": "Die Urglut",
-              "text": "Das Feuer, aus dem alles begann."
+              "name_en": "The Primal Ember",
+              "text": "Das Feuer, aus dem alles begann.",
+              "text_en": "The fire from which everything began."
             },
             {
               "icon": "👑",
               "name": "Das Ende der Saga",
-              "text": "Wer bewahrt die Glut?"
+              "name_en": "The End of the Saga",
+              "text": "Wer bewahrt die Glut?",
+              "text_en": "Who will keep the ember?"
             }
           ]
         }

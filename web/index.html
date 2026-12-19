@@ -2,12 +2,22 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<script>
+/* Automatik: Besucher ohne deutsche Browser-Sprache (und ohne gemerkte Wahl "de") gehen auf die englische Seite. Suchmaschinen-Bots bleiben hier. */
+(function(){try{if(/bot|crawl|spider/i.test(navigator.userAgent||""))return;var g=null;try{g=localStorage.getItem("skaldenfeld-sprache")}catch(x){}
+if(g==="de")return;
+if(g!=="en"){var l=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""];for(var i=0;i<l.length;i++)if(/^de/i.test(String(l[i])))return}
+location.replace("/web/en.html"+location.search+location.hash)}catch(x){}})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#060b14">
 <title>Skaldenfeld – Dein Clan. Deine Festung. Deine Saga.</title>
 <meta name="description" content="Skaldenfeld: ein nordisches Aufbau- und Eroberungsspiel im Browser. Führe deinen Clan ins Espenhain-Tal, erobere Land, schmiede Stahl und entzünde die Urglut neu. Kein Download, kostenlos in der Testphase.">
 <link rel="icon" href="/web/logo.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="de" href="https://skaldenfeld.com/">
+<link rel="alternate" hreflang="en" href="https://skaldenfeld.com/web/en.html">
+<link rel="alternate" hreflang="x-default" href="https://skaldenfeld.com/web/en.html">
 <!-- Vorschau beim Teilen (WhatsApp, Instagram, TikTok, Discord …) -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Skaldenfeld">
@@ -18,6 +28,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="de_AT">
+<meta property="og:locale:alternate" content="en_GB">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/web/schrift/schrift.css">
 <script>document.documentElement.className+=' js'</script>
@@ -338,6 +349,14 @@
     .galerie{display:flex; gap:12px; overflow-x:auto; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; margin-inline:-20px; padding:4px 20px 14px; scrollbar-width:thin}
     .galerie figure{flex:0 0 82%; scroll-snap-align:center}
   }
+
+  /* Sprach-Umschalter DE | EN */
+  .sprache{display:inline-flex; align-items:center; flex:none; font-weight:800; font-size:.85rem; border:1px solid rgba(143,211,244,.3); border-radius:999px; overflow:hidden}
+  .sprache a{display:inline-flex; align-items:center; min-height:40px; padding:0 10px; color:var(--muted); text-decoration:none}
+  .sprache a:hover{color:var(--ink); background:rgba(255,255,255,.06)}
+  .sprache a[aria-current="true"]{background:rgba(255,157,60,.22); color:var(--ink)}
+  @media (max-width:640px){ .sprache a{padding:0 8px} .sprache{font-size:.8rem} }
+  @media (max-width:430px){ .nav-in{gap:8px} .nav .brand{font-size:1.02rem; gap:6px} .nav .brand img{width:30px; height:30px} .btn-nav{padding:8px 12px; font-size:.85rem} .sprache a{padding:0 7px} }
 </style>
 </head>
 <body>
@@ -354,6 +373,7 @@
       <a href="#faq">Fragen</a>
     </nav>
     <a class="btn btn-primary btn-nav" href="https://spiel.skaldenfeld.com" target="_blank" rel="noopener">Jetzt spielen</a>
+    <span class="sprache" role="group" aria-label="Sprache"><a href="/web/index.html" data-sprache="de" hreflang="de" lang="de" aria-current="true">DE</a><a href="/web/en.html" data-sprache="en" hreflang="en" lang="en">EN</a></span>
   </div>
 </header>
 
@@ -794,6 +814,10 @@
     })();
   }
 })();
+</script>
+<script>
+/* Sprach-Umschalter: Wahl merken (derselbe Schlüssel wie im Spiel), dann normal weiterlinken */
+(function(){document.addEventListener("click",function(e){var a=e.target&&e.target.closest?e.target.closest("a[data-sprache]"):null;if(!a)return;try{localStorage.setItem("skaldenfeld-sprache",a.getAttribute("data-sprache"))}catch(x){}},true)})();
 </script>
 <script src="/web/zaehler.js" defer></script>
 </body>

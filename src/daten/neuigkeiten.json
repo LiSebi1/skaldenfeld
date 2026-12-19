@@ -1,13 +1,41 @@
 {
-  "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
+  "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
+    {
+      "version": "0.7.140",
+      "datum": "2026-12-19",
+      "uhrzeit": "13:01",
+      "titel": "Skaldenfeld spricht Englisch",
+      "titel_en": "Skaldenfeld now speaks English",
+      "bilder": [
+        "web/bilder/neu/0.7.140-sprache-en.jpg"
+      ],
+      "neu": [
+        "Das ganze Spiel gibt es jetzt auch auf Englisch – Menüs, Missionen, Story und Filmszenen. Ist dein Browser nicht auf Deutsch eingestellt, startet es automatisch auf Englisch; umschalten kannst du jederzeit im Konto-Menü (DE | EN).",
+        "Auch die Website skaldenfeld.com gibt es jetzt auf Englisch."
+      ],
+      "neu_en": [
+        "The whole game is now available in English – menus, missions, story and cutscenes. If your browser isn't set to German, it starts in English automatically; you can switch any time in the account menu (DE | EN).",
+        "The website skaldenfeld.com is now available in English, too."
+      ],
+      "verbessert": [
+        "Auf Englisch laufen die Filmszenen vorerst mit Untertiteln – die englische Erzählerstimme folgt bald."
+      ],
+      "verbessert_en": [
+        "In English, cutscenes run with subtitles for now – the English narrator voice is coming soon."
+      ]
+    },
     {
       "version": "0.7.132",
       "datum": "2026-12-18",
       "uhrzeit": "21:27",
       "titel": "Musik bleibt an",
+      "titel_en": "Music keeps playing",
       "behoben": [
         "Wechselst du aus einer Mission zur Kampagnenkarte, spielt die Musik gleich weiter (am iPhone und iPad startet sie nach dem ersten Tipp)."
+      ],
+      "behoben_en": [
+        "When you go from a mission back to the campaign map, the music carries on straight away (on iPhone and iPad it starts after your first tap)."
       ]
     },
     {
@@ -15,9 +43,13 @@
       "datum": "2026-12-18",
       "uhrzeit": "21:15",
       "titel": "Handel auf einen Blick",
+      "titel_en": "Trade at a glance",
       "bilder": ["web/bilder/neu/0.7.130-handel-zeilen.jpg"],
       "verbessert": [
         "Am Handelsposten steht jede Ware in einer Zeile mit den Knöpfen „Verkaufen“ und „Kaufen“ – die Söldner erreichst du ohne langes Scrollen."
+      ],
+      "verbessert_en": [
+        "At the Trading Post every good has its own row with “Sell” and “Buy” buttons – you reach the mercenaries without long scrolling."
       ]
     },
     {
@@ -25,13 +57,21 @@
       "datum": "2026-12-18",
       "uhrzeit": "20:41",
       "titel": "AGB und Datenschutz",
+      "titel_en": "Terms and privacy",
       "bilder": ["web/bilder/neu/0.7.125-konto-menue.jpg"],
       "neu": [
         "Skaldenfeld hat jetzt AGB. Sie stehen zusammen mit Datenschutz und Impressum in deinem Konto-Menü auf der Weltkarte."
       ],
+      "neu_en": [
+        "Skaldenfeld now has terms and conditions. You will find them, together with the privacy policy and legal notice, in your Account menu on the world map."
+      ],
       "verbessert": [
         "Die Datenschutzerklärung ist überarbeitet: klare Fristen, welche Daten wofür gespeichert werden und welche Rechte du hast.",
         "Bei der Anmeldung als Alpha-Tester bestätigst du jetzt die AGB und die Datenschutzerklärung mit einem Häkchen."
+      ],
+      "verbessert_en": [
+        "The privacy policy has been revised: clear retention periods, which data is stored and why, and what rights you have.",
+        "When you sign up as an alpha tester you now confirm the terms and the privacy policy with a tick box."
       ]
     },
     {
@@ -39,9 +79,14 @@
       "datum": "2026-12-18",
       "uhrzeit": "20:18",
       "titel": "Werde Alpha-Tester",
+      "titel_en": "Become an alpha tester",
       "neu": [
         "Neue Spieler registrieren sich direkt im Spiel als Alpha-Tester – mit Spielername, E-Mail und Passwort – und spielen sofort los.",
         "Mit deinem Konto spielst du auf jedem Gerät dort weiter, wo du aufgehört hast. Ein Spielstand, den du schon ohne Konto hattest, wird beim Registrieren übernommen."
+      ],
+      "neu_en": [
+        "New players sign up directly in the game as alpha testers – with a player name, email and password – and start playing right away.",
+        "With your account you carry on where you left off on any device. A save you already had without an account is taken over when you sign up."
       ]
     },
     {
@@ -49,9 +94,14 @@
       "datum": "2026-12-18",
       "uhrzeit": "20:03",
       "titel": "Kein Umweg durch fremdes Land",
+      "titel_en": "No detour through foreign land",
       "behoben": [
         "Deine Truppen laufen nicht mehr quer durch fremdes Land, um Gegner im Nachbargebiet zu verfolgen – gibt es einen Weg über dein eigenes Land, nehmen sie ihn.",
         "Führt der Weg doch durch fremdes Land, fragt das Spiel jetzt immer nach: auch beim Knopf „Armee hinschicken“ und wenn du einen Gegner antippst."
+      ],
+      "behoben_en": [
+        "Your troops no longer march straight across foreign land to chase enemies in a neighbouring territory – if there is a route through your own land, they take it.",
+        "If the route does lead through foreign land, the game now always asks first: also with the “Send army” button and when you tap an enemy."
       ]
     },
     {
@@ -59,12 +109,20 @@
       "datum": "2026-12-18",
       "uhrzeit": "19:36",
       "titel": "Schlachtruf und Heilung sichtbar",
+      "titel_en": "Battle Cry and Healing made visible",
       "neu": [
         "Schlachtruf und Heilung sieht man jetzt an deinen Kriegern: Eine Welle läuft vom Jarl aus, danach glühen die Gestärkten orange, die Geheilten schimmern grün."
+      ],
+      "neu_en": [
+        "You can now see Battle Cry and Healing on your warriors: a wave runs out from the Jarl, then the strengthened glow orange and the healed shimmer green."
       ],
       "verbessert": [
         "Ausrüstung wird Stufe für Stufe geschmiedet: erst Bronze, dann Eisen, dann Stahl.",
         "Das Land des Rabenclans zeigt flache Reif-Flecken statt einzelner Eisnadeln."
+      ],
+      "verbessert_en": [
+        "Equipment is forged level by level: first Bronze, then Iron, then Steel.",
+        "The Raven Clan's land shows flat patches of frost instead of single ice spikes."
       ]
     },
     {
@@ -72,11 +130,18 @@
       "datum": "2026-12-18",
       "uhrzeit": "19:26",
       "titel": "Der Rabenclan greift an – und mehr Platz am Handy",
+      "titel_en": "The Raven Clan strikes – and more room on phones",
       "verbessert": [
         "Am Handy ist die Leiste oben schmal: Alle Vorräte stehen in einer Zeile, ein Tipp darauf zeigt die Details. Ziele und weitere Knöpfe (⋯) sitzen in der Titelzeile.",
         "Am Handy ist das Fenster unten niedriger und lässt sich am Griff größer ziehen. Im Baumenü steht jedes Gebäude in einer Zeile – die Beschreibung erscheint beim Antippen.",
         "„Das Eis wächst“: Der Rabenclan startet mit eigenen Kriegern und greift früher und öfter an.",
         "„Kohle und Stahl“: Hrafnkels Krieger halten die Kupferkuppe, die Nebelsenke und die Eisenrinne. Neue Ziele: die Kupferkuppe zurückholen und 8 Rabenkrieger besiegen. Das Intro ist neu eingesprochen."
+      ],
+      "verbessert_en": [
+        "On phones the top bar is slimmer: all supplies sit in one row, and a tap shows the details. Objectives and further buttons (⋯) are in the title row.",
+        "On phones the window at the bottom is lower and can be pulled larger by its handle. In the build menu every building has its own row – the description appears when you tap it.",
+        "“The Ice Spreads”: the Raven Clan starts with its own warriors and attacks earlier and more often.",
+        "“Charcoal and Steel”: Hrafnkel's warriors hold the Copper Knoll, the Mist Hollow and the Iron Gully. New objectives: win back the Copper Knoll and defeat 8 Raven Warriors. The intro has been newly narrated."
       ]
     },
     {
@@ -84,9 +149,14 @@
       "datum": "2026-12-18",
       "uhrzeit": "18:38",
       "titel": "Klarer Blick am iPad",
+      "titel_en": "A clear view on iPad",
       "behoben": [
         "Am iPad als App beginnt die Leiste oben jetzt etwas tiefer – so liegt sie nicht mehr im verschwommenen Rand unter der Uhrzeit.",
         "Die Versionsnummer auf der Weltkarte verschwand nach einer Mission hinter dem Missionsfenster. Sie bleibt jetzt immer sichtbar."
+      ],
+      "behoben_en": [
+        "On iPad as an app, the top bar now starts a little lower – so it no longer sits in the blurred edge under the clock.",
+        "After a mission, the version number on the world map disappeared behind the mission window. It now always stays visible."
       ]
     },
     {
@@ -94,8 +164,12 @@
       "datum": "2026-12-18",
       "uhrzeit": "18:27",
       "titel": "Neuigkeiten mit Uhrzeit",
+      "titel_en": "News with time of day",
       "verbessert": [
         "Unter „📜 Neuigkeiten“ steht bei jeder Version jetzt auch die Uhrzeit, zu der sie erschienen ist."
+      ],
+      "verbessert_en": [
+        "Under “📜 News” every version now also shows the time it was released."
       ]
     },
     {
@@ -103,8 +177,12 @@
       "datum": "2026-12-18",
       "uhrzeit": "18:12",
       "titel": "Versionsnummer im Blick",
+      "titel_en": "Version number in view",
       "verbessert": [
         "Auf der Weltkarte steht die aktuelle Versionsnummer jetzt klein unten rechts – ein Tipp darauf zeigt die Neuigkeiten."
+      ],
+      "verbessert_en": [
+        "The world map now shows the current version number in small type at the bottom right – tap it to see the news."
       ]
     },
     {
@@ -112,12 +190,20 @@
       "datum": "2026-12-18",
       "uhrzeit": "18:08",
       "titel": "Neuigkeiten im Spiel",
+      "titel_en": "News in the game",
       "neu": [
         "Unter „📜 Neuigkeiten“ siehst du jetzt, was sich in Skaldenfeld geändert hat – über dein Konto oben rechts oder unten im Missionsfenster.",
         "Nach einem Update zeigt das Spiel einmal kurz, was neu ist."
       ],
+      "neu_en": [
+        "Under “📜 News” you can now see what has changed in Skaldenfeld – via your account at the top right or at the bottom of the mission window.",
+        "After an update the game briefly shows what is new, once."
+      ],
       "verbessert": [
         "Ein Tipp auf dein Konto öffnet jetzt ein kleines Menü (Neuigkeiten, Abmelden), statt sofort nach dem Abmelden zu fragen."
+      ],
+      "verbessert_en": [
+        "Tapping your account now opens a small menu (News, Log out) instead of asking straight away whether to log out."
       ]
     },
     {
@@ -125,11 +211,18 @@
       "datum": "2026-12-18",
       "uhrzeit": "17:57",
       "titel": "Als App auf dem iPad",
+      "titel_en": "As an app on iPad",
       "verbessert": [
         "Die Anleitung „Skaldenfeld als App“ zeigt jetzt je nach Browser, wo der Teilen-Knopf sitzt – auch in Brave am iPad."
       ],
+      "verbessert_en": [
+        "The “Skaldenfeld as an app” guide now shows where the Share button is, depending on your browser – including Brave on iPad."
+      ],
       "behoben": [
         "Der Knopf „Teilen-Menü öffnen“ führte auf iPhone und iPad nicht zu „Zum Home-Bildschirm“. Er ist dort entfallen."
+      ],
+      "behoben_en": [
+        "The “Open share menu” button did not lead to “Add to Home Screen” on iPhone and iPad. It has been removed there."
       ]
     },
     {
@@ -137,10 +230,16 @@
       "datum": "2026-12-18",
       "uhrzeit": "15:08",
       "titel": "Stahl, Schmelze und Übersicht",
+      "titel_en": "Steel, smelter and overview",
       "neu": [
         "Die Vorratsleiste zeigt die ganze Stahl-Kette in einem Rahmen: Eisenerz → Eisen + Kohle → Stahl.",
         "Fehlt einer Schmelze Erz oder Kohle, ist die Zutat oben orange umrandet, und das Schmelzen-Fenster sagt, worauf sie wartet.",
         "Ideen und Fehler kannst du jetzt auch auf der Kampagnenkarte melden (💡)."
+      ],
+      "neu_en": [
+        "The supply bar shows the whole steel chain in one frame: Iron Ore → Iron + Charcoal → Steel.",
+        "If a smelter lacks ore or charcoal, that ingredient is outlined in orange at the top, and the smelter window says what it is waiting for.",
+        "You can now also report ideas and bugs on the campaign map (💡)."
       ],
       "verbessert": [
         "Erze und Kohle bleiben in der Leiste sichtbar, solange eine Schmelze sie braucht – auch bei leerem Lager.",
@@ -148,8 +247,17 @@
         "Die Kopfleiste der Kampagnenkarte passt jetzt auf jedes Handy.",
         "Das Intro und der Abschluss von „Kohle und Stahl“ sind neu eingesprochen."
       ],
+      "verbessert_en": [
+        "Ores and charcoal stay visible in the bar as long as a smelter needs them – even when the storage is empty.",
+        "The Mine explains the split more clearly, e.g. “2 workers share 3 ores – ⅔ worker per ore each”.",
+        "The campaign map's header now fits every phone.",
+        "The intro and the ending of “Charcoal and Steel” have been newly narrated."
+      ],
       "behoben": [
         "Der Vollbild-Knopf war ein leeres Feld – das Symbol ist wieder da."
+      ],
+      "behoben_en": [
+        "The full-screen button was an empty box – the icon is back."
       ]
     },
     {
@@ -157,9 +265,14 @@
       "datum": "2026-12-18",
       "uhrzeit": "12:10",
       "titel": "Neue Versionen auf einen Blick",
+      "titel_en": "New versions at a glance",
       "neu": [
         "Gibt es eine neue Version, erscheint im Spiel ein Hinweis – „Jetzt aktualisieren“ speichert und lädt neu.",
         "Meldungen über 💡 helfen uns jetzt noch mehr: Mitgeschickt wird, was in den Minuten davor im Spiel passiert ist (ohne getippte Texte)."
+      ],
+      "neu_en": [
+        "When a new version is available, the game shows a notice – “Update now” saves and reloads.",
+        "Reports sent via 💡 now help us even more: they include what happened in the game during the minutes before (without typed text)."
       ]
     },
     {
@@ -167,8 +280,12 @@
       "datum": "2026-12-18",
       "uhrzeit": "11:33",
       "titel": "Kürzere Adresse",
+      "titel_en": "Shorter address",
       "verbessert": [
         "Das Spiel erreichst du jetzt einfach unter spiel.skaldenfeld.com – alte Lesezeichen funktionieren weiter."
+      ],
+      "verbessert_en": [
+        "You can now reach the game simply at spiel.skaldenfeld.com – old bookmarks keep working."
       ]
     },
     {
@@ -176,8 +293,12 @@
       "datum": "2026-12-18",
       "uhrzeit": "11:08",
       "titel": "Überfälle schneller abwehren",
+      "titel_en": "Repel raids faster",
       "verbessert": [
         "Schickst du deine Armee in ein eigenes Gebiet, in dem Gegner stehen, greift sie an, sobald sie das Gebiet betritt – statt erst zur Mitte zu laufen."
+      ],
+      "verbessert_en": [
+        "If you send your army into one of your own territories where enemies are standing, it attacks as soon as it enters the territory – instead of first walking to the centre."
       ]
     },
     {
@@ -185,15 +306,26 @@
       "datum": "2026-12-18",
       "uhrzeit": "10:59",
       "titel": "Melden und schönere Landschaft",
+      "titel_en": "Reporting and nicer scenery",
       "neu": [
         "Mit dem 💡-Knopf in der Kopfleiste kannst du Ideen und Fehler direkt aus dem Spiel melden."
+      ],
+      "neu_en": [
+        "With the 💡 button in the header bar you can report ideas and bugs straight from the game."
       ],
       "verbessert": [
         "Felsen und Erze sitzen jetzt sichtbar im Boden, mit Gras, Sand oder Geröll am Fuß.",
         "Frostkriecher laufen sichtbar über den Schnee der Frost-Lager."
       ],
+      "verbessert_en": [
+        "Rocks and ores now visibly sit in the ground, with grass, sand or gravel at their base.",
+        "Frost Crawlers now visibly crawl across the snow of the Frost camps."
+      ],
       "behoben": [
         "Eine Mine mit drei Erzen und einem Arbeiter zeigte „½“ statt „⅓“."
+      ],
+      "behoben_en": [
+        "A mine with three ores and one worker showed “½” instead of “⅓”."
       ]
     },
     {
@@ -201,11 +333,18 @@
       "datum": "2026-12-18",
       "uhrzeit": "10:25",
       "titel": "Der Frostwurm",
+      "titel_en": "The Frost Worm",
       "neu": [
         "Der Frostkriecher ist jetzt ein Frostwurm mit eisblau leuchtenden Augen – er windet sich und schnappt zu."
       ],
+      "neu_en": [
+        "The Frost Crawler is now a Frost Worm with glowing ice-blue eyes – it coils and snaps."
+      ],
       "verbessert": [
         "Im Schnee tragen Felsen und Erz Schneekappen und fügen sich besser in die Landschaft ein."
+      ],
+      "verbessert_en": [
+        "In the snow, rocks and ore wear snow caps and blend better into the landscape."
       ]
     },
     {
@@ -213,11 +352,18 @@
       "datum": "2026-12-18",
       "uhrzeit": "08:39",
       "titel": "Eigener Server",
+      "titel_en": "Our own server",
       "neu": [
         "Skaldenfeld läuft jetzt auf einem eigenen Server mit sicherer Verbindung. Dein Spielstand wird jede Nacht gesichert."
       ],
+      "neu_en": [
+        "Skaldenfeld now runs on its own server with a secure connection. Your save is backed up every night."
+      ],
       "verbessert": [
         "Das Spiel lädt nichts mehr von fremden Diensten – auch die Schriften kommen vom eigenen Server."
+      ],
+      "verbessert_en": [
+        "The game no longer loads anything from third-party services – even the fonts come from our own server."
       ]
     },
     {
@@ -225,8 +371,12 @@
       "datum": "2026-12-17",
       "uhrzeit": "17:20",
       "titel": "Akt 2: Frost und Raben",
+      "titel_en": "Act 2: Frost and Ravens",
       "neu": [
         "Hrafnkel, der Frostgebundene, wartet im Finale von Akt 2: viel stärker als bisher, mit Frostschlag, Eispanzer und beschworenen Frostkriechern."
+      ],
+      "neu_en": [
+        "Hrafnkel the Frostbound awaits in the Act 2 finale: far stronger than before, with Frost Strike, Ice Armour and summoned Frost Crawlers."
       ],
       "verbessert": [
         "„Das Eis wächst“: Fast das ganze Land liegt unter Eis, und der verbündete Rabenclan überfällt dich.",
@@ -234,6 +384,13 @@
         "Die Weltkarte zeigt echte Fjorde und den Gebirgspass zwischen Akt 1 und Akt 2.",
         "Den Handelsposten baust du jetzt am Kai eines Hafens – wer handeln will, muss den Hafen erobern.",
         "Im Intro von „Ankunft im Espenhain“ zieht der Clan gemächlich durch den Schnee."
+      ],
+      "verbessert_en": [
+        "“The Ice Spreads”: almost the whole land lies under ice, and the allied Raven Clan raids you.",
+        "The Raven land visibly shows that the Raven Clan is allied with the Frost.",
+        "The world map shows real fjords and the mountain pass between Act 1 and Act 2.",
+        "You now build the Trading Post at a harbour quay – whoever wants to trade has to conquer the harbour.",
+        "In the intro of “Arrival in Espenhain” the clan wanders slowly through the snow."
       ]
     }
   ]

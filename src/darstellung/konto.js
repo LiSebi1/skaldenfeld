@@ -12,6 +12,7 @@
 
 import { geraeteArt } from "./melder.js";
 import { raetselLoesen } from "../logik/raetsel.js";
+import { t, SPRACHE, spracheSetzen } from "../sprache.js";
 const ABGLEICH = /^skaldenfeld-(kampagne|mission-[a-z0-9_]+|heerfahrt-[a-z0-9_]+)$/;
 const META = "skaldenfeld-sync";
 // Sicherung eines Spielstands, bevor ein anderer ihn ersetzt (nur auf diesem Gerät, wird nicht abgeglichen).
@@ -21,7 +22,8 @@ export const vorherigerStand = (k) => lsLies(VORHER + k);
 export const vorherigenVerwerfen = (k) => lsSetze(VORHER + k, null);
 export const vorherigenSichern = (k, wert) => { if (wert != null) lsSetze(VORHER + k, wert); };
 const GERAET = "skaldenfeld-geraet";
-const KOPF = { "Content-Type": "application/json", "X-Skaldenfeld": "1" };
+// X-Sprache: der Server antwortet mit Fehlertexten in dieser Sprache (ohne Kopf: Deutsch)
+const KOPF = { "Content-Type": "application/json", "X-Skaldenfeld": "1", "X-Sprache": SPRACHE };
 
 let name = null;                 // angemeldeter Kontoname (null = nur dieses Gerät)
 let anzeigeName = null;          // Name mit Groß-/Kleinschreibung, wie er angezeigt wird
@@ -151,7 +153,7 @@ export async function abgleich() {
 export async function kontoStart() {
   if (zuschauer) return null;   // Zuschauer brauchen kein Konto und holen/ändern nichts
   try {
-    const r = await fetch("/api/ich", { credentials: "same-origin" });
+    const r = await fetch("/api/ich", { credentials: "same-origin", headers: { "X-Sprache": SPRACHE } });
     const j = r.ok ? await r.json() : null;
     name = j ? j.name : null; anzeigeName = j ? j.anzeige || j.name : null;
   } catch (_) { name = null; }
@@ -163,13 +165,13 @@ export async function anmelden(n, passwort) {
   try {
     const r = await fetch("/api/anmelden", { method: "POST", headers: KOPF, credentials: "same-origin", body: JSON.stringify({ name: n, passwort }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) return { ok: false, grund: j.fehler || "Anmeldung fehlgeschlagen" };
+    if (!r.ok) return { ok: false, grund: j.fehler || t("Anmeldung fehlgeschlagen", "Login failed") };
     name = j.name; anzeigeName = j.anzeige || j.name;
     await beanspruchen();
     await abgleich();
     pulsAn();
     return { ok: true, name };
-  } catch (_) { return { ok: false, grund: "Server nicht erreichbar" }; }
+  } catch (_) { return { ok: false, grund: t("Server nicht erreichbar", "Server not reachable") }; }
 }
 export async function abmelden() {
   allesHochladen();
@@ -177,14 +179,19 @@ export async function abmelden() {
   name = null; anzeigeName = null;
 }
 
+// Rechtstexte: Englisch → englische Fassung (die deutsche gilt rechtlich)
+export const RECHT = SPRACHE === "en"
+  ? { impressum: "/web/impressum-en.html", agb: "/web/agb-en.html", datenschutz: "/web/datenschutz-en.html" }
+  : { impressum: "/web/impressum.html", agb: "/web/agb.html", datenschutz: "/web/datenschutz.html" };
+
 // ---------- Hinweis: anderes Gerät aktiv ----------
 export function zeigeUeberholt({ onWeiter } = {}) {
   if (document.getElementById("ueberholt")) return;
   const box = document.createElement("div");
   box.id = "ueberholt"; box.className = "k-overlay";
-  box.innerHTML = `<div class="k-fenster k-anmeldung"><h2>📱 Anderes Gerät</h2>
-      <p>Du spielst gerade auf einem anderen Gerät weiter. Damit nichts überschrieben wird, ist das Spiel hier angehalten.</p>
-      <div class="k-knoepfe"><button class="k-knopf" type="button">▶ Hier weiterspielen</button></div></div>`;
+  box.innerHTML = `<div class="k-fenster k-anmeldung"><h2>${t("📱 Anderes Gerät", "📱 Another device")}</h2>
+      <p>${t("Du spielst gerade auf einem anderen Gerät weiter. Damit nichts überschrieben wird, ist das Spiel hier angehalten.", "You are currently playing on another device. So that nothing gets overwritten, the game is paused here.")}</p>
+      <div class="k-knoepfe"><button class="k-knopf" type="button">${t("▶ Hier weiterspielen", "▶ Play here instead")}</button></div></div>`;
   box.querySelector("button").onclick = async () => { box.querySelector("button").disabled = true; await beanspruchen(); await abgleich(); onWeiter ? onWeiter() : neuLaden(); };
   document.body.appendChild(box);
 }
@@ -197,12 +204,12 @@ const MAIL_OK = /^[^\s@,;<>()]+@[^\s@,;<>()]+\.[^\s@,;<>()]{2,}$/;
 // Prüft die Eingaben der Registrierung; liefert null (alles gut) oder { feld, text }
 export function registrierungPruefen(d) {
   const n = String(d.name || "").normalize("NFC").trim(), len = [...n].length;
-  if (len < 3 || len > 20) return { feld: "name", text: "Der Spielername braucht 3 bis 20 Zeichen." };
-  if (!NAME_OK.test(n) || /[ _-]{2}/.test(n) || /[ _-]$/.test(n)) return { feld: "name", text: "Im Namen sind Buchstaben, Ziffern, Leerzeichen, Bindestrich und Unterstrich erlaubt." };
+  if (len < 3 || len > 20) return { feld: "name", text: t("Der Spielername braucht 3 bis 20 Zeichen.", "Your player name needs 3 to 20 characters.") };
+  if (!NAME_OK.test(n) || /[ _-]{2}/.test(n) || /[ _-]$/.test(n)) return { feld: "name", text: t("Im Namen sind Buchstaben, Ziffern, Leerzeichen, Bindestrich und Unterstrich erlaubt.", "Names may contain letters, digits, spaces, hyphens and underscores.") };
   const m = String(d.email || "").trim();
-  if (m.length > 254 || !MAIL_OK.test(m)) return { feld: "email", text: "Bitte gib eine gültige E-Mail-Adresse ein." };
-  if (String(d.passwort || "").length < PW_MIN) return { feld: "passwort", text: "Das Passwort braucht mindestens " + PW_MIN + " Zeichen." };
-  if (d.agb !== true || d.datenschutz !== true) return { feld: "agb", text: "Bitte bestätige, dass du die AGB akzeptierst und die Datenschutzerklärung gelesen hast." };
+  if (m.length > 254 || !MAIL_OK.test(m)) return { feld: "email", text: t("Bitte gib eine gültige E-Mail-Adresse ein.", "Please enter a valid email address.") };
+  if (String(d.passwort || "").length < PW_MIN) return { feld: "passwort", text: t("Das Passwort braucht mindestens " + PW_MIN + " Zeichen.", "Your password needs at least " + PW_MIN + " characters.") };
+  if (d.agb !== true || d.datenschutz !== true) return { feld: "agb", text: t("Bitte bestätige, dass du die AGB akzeptierst und die Datenschutzerklärung gelesen hast.", "Please confirm that you accept the terms and have read the privacy policy.") };
   return null;
 }
 // Muss man ein Konto haben? Auf der echten Spielseite (skaldenfeld.com und Unteradressen) immer; am Testserver (localhost,
@@ -244,13 +251,13 @@ const schlafen = (ms) => new Promise((ok) => setTimeout(ok, ms));
 async function raetselBereit(warte) {
   const p = raetselStarten();
   if (!raetselStand.fertig && warte) {
-    warte("Einen Moment …");
-    raetselStand.beiFortschritt = (f) => warte("Einen Moment … " + Math.round(f * 100) + " %");
+    warte(t("Einen Moment …", "One moment …"));
+    raetselStand.beiFortschritt = (f) => warte(t("Einen Moment … ", "One moment … ") + Math.round(f * 100) + " %");
   }
   let r;
   try { r = await p; } finally { raetselStand.beiFortschritt = null; }
   const rest = r.geholtUm + r.minMs + 400 - Date.now();   // der Server verlangt mindestens 3 s seit dem Holen
-  if (rest > 0) { warte?.("Einen Moment …"); await schlafen(rest); }
+  if (rest > 0) { warte?.(t("Einen Moment …", "One moment …")); await schlafen(rest); }
   return r;
 }
 export async function registrieren(d, { warte } = {}) {
@@ -259,7 +266,7 @@ export async function registrieren(d, { warte } = {}) {
   try {
     for (let versuch = 0; versuch < 2; versuch++) {
       let r0;
-      try { r0 = await raetselBereit(warte); } catch (_) { return { ok: false, grund: "Die Sicherheitsprüfung hat nicht geklappt – bitte versuch es gleich noch einmal." }; }
+      try { r0 = await raetselBereit(warte); } catch (_) { return { ok: false, grund: t("Die Sicherheitsprüfung hat nicht geklappt – bitte versuch es gleich noch einmal.", "The security check did not work – please try again in a moment.") }; }
       raetselStand.versuch = null;   // jedes Rätsel gilt nur einmal
       const r = await fetch("/api/registrieren", { method: "POST", headers: KOPF, credentials: "same-origin",
         body: JSON.stringify({ name: d.name, passwort: d.passwort, email: d.email, agb: true, datenschutz: true, neuigkeiten: d.neuigkeiten === true, website: d.website || "",
@@ -268,7 +275,7 @@ export async function registrieren(d, { warte } = {}) {
       if (!r.ok) {
         if (j.feld === "raetsel" && versuch === 0 && j.grund !== "zu_schnell") continue;   // abgelaufen/benutzt: einmal still mit neuem Rätsel versuchen
         raetselStarten(true).catch(() => {});   // das Rätsel ist verbraucht: gleich das nächste im Hintergrund rechnen, falls etwas zu korrigieren ist
-        return { ok: false, grund: j.fehler || "Die Registrierung hat nicht geklappt.", feld: j.feld === "raetsel" ? null : j.feld || null };
+        return { ok: false, grund: j.fehler || t("Die Registrierung hat nicht geklappt.", "Sign-up did not work."), feld: j.feld === "raetsel" ? null : j.feld || null };
       }
       // Ein Spiel ohne Konto (localStorage) wandert hier ins neue Konto: der Abgleich lädt Lokales hoch, das der Server noch nicht hat
       name = j.name; anzeigeName = j.anzeige || j.name;
@@ -278,8 +285,26 @@ export async function registrieren(d, { warte } = {}) {
       pulsAn();
       return { ok: true, name };
     }
-    return { ok: false, grund: "Die Registrierung hat nicht geklappt – bitte versuch es noch einmal." };
-  } catch (_) { return { ok: false, grund: "Server nicht erreichbar – bitte versuch es gleich noch einmal." }; }
+    return { ok: false, grund: t("Die Registrierung hat nicht geklappt – bitte versuch es noch einmal.", "Sign-up did not work – please try again.") };
+  } catch (_) { return { ok: false, grund: t("Server nicht erreichbar – bitte versuch es gleich noch einmal.", "Server not reachable – please try again in a moment.") }; }
+}
+
+// ---------- Sprachumschalter „DE | EN“ ----------
+// Kleiner Umschalter für Konto-Menü und Anmeldefenster. Wirkt sofort: spracheSetzen() merkt die Wahl und lädt die Seite neu.
+// Tastatur: beide Knöpfe sind normale Buttons (Tab/Enter/Leertaste); aria-pressed zeigt die aktive Sprache.
+export function sprachUmschalter({ klasse = "" } = {}) {
+  const wrap = document.createElement("div");
+  wrap.className = "k-sprache " + klasse; wrap.setAttribute("role", "group"); wrap.setAttribute("aria-label", t("Sprache", "Language"));
+  wrap.style.cssText = "display:inline-flex;align-items:center;gap:0;border:2px solid var(--panel-edge,#5a4a3a);border-radius:10px;overflow:hidden;align-self:center";
+  for (const [kz, name] of [["de", "Deutsch"], ["en", "English"]]) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = kz.toUpperCase(); b.lang = kz; b.title = name; b.setAttribute("aria-label", name);
+    const an = kz === SPRACHE; b.setAttribute("aria-pressed", an ? "true" : "false"); b.dataset.sprache = kz;
+    b.style.cssText = "min-width:44px;min-height:36px;padding:0 10px;border:0;cursor:pointer;font:800 13px 'Nunito',sans-serif;" + (an ? "color:#1b130b;background:var(--gold,#e6bc52)" : "color:var(--text,#f3e9d8);background:transparent");
+    b.onclick = (e) => { e.stopPropagation(); if (!an) spracheSetzen(kz); };
+    wrap.append(b);
+  }
+  return wrap;
 }
 
 // pflicht: kein „Abbrechen“, undurchsichtiger Hintergrund (das Spiel dahinter bleibt verdeckt)
@@ -289,32 +314,34 @@ export function zeigeAnmeldung({ onFertig, pflicht = false, start } = {}) {
   box.id = "anmeldung"; box.className = "k-overlay" + (pflicht ? " k-pflicht" : "");
   const erst = start || (lsLies(HAT_KONTO) ? "anmelden" : "alpha");
   box.innerHTML = `<div class="k-fenster k-anmeldung" role="dialog" aria-modal="true" aria-labelledby="k-a-titel">
-      <h2 id="k-a-titel">${pflicht ? "⚔ Willkommen bei Skaldenfeld" : "👤 Konto"}</h2>
-      <p class="k-unter">${pflicht ? "Zum Spielen brauchst du ein kostenloses Konto. " : ""}Mit deinem Konto spielst du auf jedem Gerät – Handy, Tablet, PC – genau dort weiter, wo du aufgehört hast.</p>
+      <div class="k-sprachzeile" style="display:flex;justify-content:flex-end;margin:-4px 0 4px"></div>
+      <h2 id="k-a-titel">${pflicht ? t("⚔ Willkommen bei Skaldenfeld", "⚔ Welcome to Skaldenfeld") : t("👤 Konto", "👤 Account")}</h2>
+      <p class="k-unter">${pflicht ? t("Zum Spielen brauchst du ein kostenloses Konto. ", "To play you need a free account. ") : ""}${t("Mit deinem Konto spielst du auf jedem Gerät – Handy, Tablet, PC – genau dort weiter, wo du aufgehört hast.", "With your account you carry on exactly where you left off on any device – phone, tablet, PC.")}</p>
       <div class="k-reiter" role="tablist">
-        <button type="button" role="tab" data-r="anmelden">Anmelden</button>
-        <button type="button" role="tab" data-r="alpha">Alpha-Tester werden</button>
+        <button type="button" role="tab" data-r="anmelden">${t("Anmelden", "Log in")}</button>
+        <button type="button" role="tab" data-r="alpha">${t("Alpha-Tester werden", "Become an alpha tester")}</button>
       </div>
       <form class="k-form" data-f="anmelden" autocomplete="on" novalidate>
-        <label>Spielername<input name="name" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
-        <label>Passwort<input name="passwort" type="password" autocomplete="current-password" required></label>
+        <label>${t("Spielername", "Player name")}<input name="name" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+        <label>${t("Passwort", "Password")}<input name="passwort" type="password" autocomplete="current-password" required></label>
         <div class="k-fehler" role="alert" hidden></div>
-        <div class="k-knoepfe"><button class="k-knopf" type="submit">Anmelden</button>${pflicht ? "" : '<button class="k-knopf sek" type="button" data-zu>Abbrechen</button>'}</div>
-        <p class="k-klein">Passwort vergessen? Schreib an <a href="mailto:kontakt@skaldenfeld.com">kontakt@skaldenfeld.com</a> oder in der <a href="https://discord.gg/DJ2pAPMkG8" target="_blank" rel="noopener">Discord-Community</a> – wir setzen es zurück.</p>
+        <div class="k-knoepfe"><button class="k-knopf" type="submit">${t("Anmelden", "Log in")}</button>${pflicht ? "" : `<button class="k-knopf sek" type="button" data-zu>${t("Abbrechen", "Cancel")}</button>`}</div>
+        <p class="k-klein">${t('Passwort vergessen? Schreib an <a href="mailto:kontakt@skaldenfeld.com">kontakt@skaldenfeld.com</a> oder in der <a href="https://discord.gg/DJ2pAPMkG8" target="_blank" rel="noopener">Discord-Community</a> – wir setzen es zurück.', 'Forgot your password? Write to <a href="mailto:kontakt@skaldenfeld.com">kontakt@skaldenfeld.com</a> or join the <a href="https://discord.gg/DJ2pAPMkG8" target="_blank" rel="noopener">Discord community</a> – we will reset it.')}</p>
       </form>
       <form class="k-form" data-f="alpha" autocomplete="on" novalidate hidden>
-        <p class="k-klein">Kostenlos als Alpha-Tester registrieren – danach kannst du sofort losspielen. Keine Bestätigungs-Mail nötig.</p>
-        <label>Spielername<input name="name" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required><span class="k-hilfe">3–20 Zeichen, Umlaute erlaubt</span></label>
-        <label>E-Mail<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required><span class="k-hilfe">nur für „Passwort vergessen“ – wir zeigen sie niemandem</span></label>
-        <label>Passwort<input name="passwort" type="password" autocomplete="new-password" minlength="${PW_MIN}" required><span class="k-hilfe">mindestens ${PW_MIN} Zeichen</span></label>
+        <p class="k-klein">${t("Kostenlos als Alpha-Tester registrieren – danach kannst du sofort losspielen. Keine Bestätigungs-Mail nötig.", "Sign up for free as an alpha tester – then you can start playing right away. No confirmation email needed.")}</p>
+        <label>${t("Spielername", "Player name")}<input name="name" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required><span class="k-hilfe">${t("3–20 Zeichen, Umlaute erlaubt", "3–20 characters")}</span></label>
+        <label>${t("E-Mail", "Email")}<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required><span class="k-hilfe">${t("nur für „Passwort vergessen“ – wir zeigen sie niemandem", "only for “Forgot password” – we never show it to anyone")}</span></label>
+        <label>${t("Passwort", "Password")}<input name="passwort" type="password" autocomplete="new-password" minlength="${PW_MIN}" required><span class="k-hilfe">${t("mindestens " + PW_MIN + " Zeichen", "at least " + PW_MIN + " characters")}</span></label>
         <div class="k-falle" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
-        <label class="k-haken"><input type="checkbox" name="agb" required><span>Ich akzeptiere die <a href="/web/agb.html" target="_blank" rel="noopener">AGB</a> und habe die <a href="/web/datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen.</span></label>
-        <label class="k-haken"><input type="checkbox" name="neuigkeiten"><span>Ich möchte Neuigkeiten zur Alpha per E-Mail bekommen (freiwillig, jederzeit widerrufbar).</span></label>
-        <p class="k-klein"><a href="/web/impressum.html" target="_blank" rel="noopener">Impressum</a> · <a href="/web/agb.html" target="_blank" rel="noopener">AGB</a> · <a href="/web/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></p>
+        <label class="k-haken"><input type="checkbox" name="agb" required><span>${t(`Ich akzeptiere die <a href="${RECHT.agb}" target="_blank" rel="noopener">AGB</a> und habe die <a href="${RECHT.datenschutz}" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen.`, `I accept the <a href="${RECHT.agb}" target="_blank" rel="noopener">terms and conditions</a> and have read the <a href="${RECHT.datenschutz}" target="_blank" rel="noopener">privacy policy</a>.`)}</span></label>
+        <label class="k-haken"><input type="checkbox" name="neuigkeiten"><span>${t("Ich möchte Neuigkeiten zur Alpha per E-Mail bekommen (freiwillig, jederzeit widerrufbar).", "I would like to receive news about the alpha by email (optional, revocable at any time).")}</span></label>
+        <p class="k-klein"><a href="${RECHT.impressum}" target="_blank" rel="noopener">${t("Impressum", "Legal notice")}</a> · <a href="${RECHT.agb}" target="_blank" rel="noopener">${t("AGB", "Terms")}</a> · <a href="${RECHT.datenschutz}" target="_blank" rel="noopener">${t("Datenschutz", "Privacy")}</a></p>
         <div class="k-fehler" role="alert" hidden></div>
-        <div class="k-knoepfe"><button class="k-knopf" type="submit">Alpha-Tester werden</button>${pflicht ? "" : '<button class="k-knopf sek" type="button" data-zu>Abbrechen</button>'}</div>
+        <div class="k-knoepfe"><button class="k-knopf" type="submit">${t("Alpha-Tester werden", "Become an alpha tester")}</button>${pflicht ? "" : `<button class="k-knopf sek" type="button" data-zu>${t("Abbrechen", "Cancel")}</button>`}</div>
       </form>
     </div>`;
+  box.querySelector(".k-sprachzeile").append(sprachUmschalter());
   const reiter = [...box.querySelectorAll("[data-r]")], formen = [...box.querySelectorAll("form")];
   const zeige = (w) => {
     for (const r of reiter) { const an = r.dataset.r === w; r.classList.toggle("an", an); r.setAttribute("aria-selected", an ? "true" : "false"); }

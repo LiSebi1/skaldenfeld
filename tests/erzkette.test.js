@@ -34,12 +34,12 @@ test("Daten: Schmelze/Schmiede je 3 Stufen (Bronze, Eisen, Stahl), Köhlerei, Es
   gleich(D.gebaeude.schmelze.stufen.map((s) => s.stellt_her), [["bronze"], ["bronze", "eisen"], ["bronze", "eisen", "stahl"]]);
   gleich(D.gebaeude.schmelze.rezepte, { bronze: { kupfererz: 1, zinnerz: 1 }, eisen: { eisenerz: 1 }, stahl: { eisen: 1, kohle: 1 } });
   gleich(D.gebaeude.schmiede.stufen.map((s) => s.schmiedet), [[1], [1, 2], [1, 2, 3]]);
-  gleich(D.gebaeude.schmiede.auftraege["3"], { name: "Stahl-Ausrüstung", kosten: { stahl: 20, holz: 30 }, dauer: 80 });
+  gleich({ ...D.gebaeude.schmiede.auftraege["3"], name_en: undefined }, { name: "Stahl-Ausrüstung", name_en: undefined, kosten: { stahl: 20, holz: 30 }, dauer: 80 });   // name_en = Englisch (19.12.2026)
   gleich(D.gebaeude.koehlerei.rezepte, { kohle: { holz: 2 } });
   wahr(T.ressourcen.kohle && T.ressourcen.stahl, "Namen/Icons für Kohle und Stahl");
   gleich(E.ausruestung.stufen["3"].angriff, 6); gleich(E.ausruestung.stufen["3"].ruestung, 3);
-  gleich(D.gebaeude.schmiede.auftraege["1"], { name: "Bronze-Ausrüstung", kosten: { bronze: 20, holz: 30 }, dauer: 40 });
-  gleich(D.gebaeude.schmiede.auftraege["2"], { name: "Eisen-Ausrüstung", kosten: { eisen: 20, holz: 30 }, dauer: 60 });
+  gleich({ ...D.gebaeude.schmiede.auftraege["1"], name_en: undefined }, { name: "Bronze-Ausrüstung", name_en: undefined, kosten: { bronze: 20, holz: 30 }, dauer: 40 });
+  gleich({ ...D.gebaeude.schmiede.auftraege["2"], name_en: undefined }, { name: "Eisen-Ausrüstung", name_en: undefined, kosten: { eisen: 20, holz: 30 }, dauer: 60 });
   wahr(T.ressourcen.bronze && T.ressourcen.eisen, "Namen/Icons für Bronze und Eisen");
   wahr(!D.regeln.ohne_lagergrenze.includes("bronze") && !D.regeln.ohne_lagergrenze.includes("eisen"), "Lagergrenze wie Holz/Stein");
   gleich([M.freigeschaltet.mine, M.freigeschaltet.schmelze, M.freigeschaltet.schmiede, M.freigeschaltet.koehlerei], [2, 3, 3, 2]);

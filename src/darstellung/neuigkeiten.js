@@ -3,9 +3,10 @@
 // - zeigeNeuigkeiten(): Fenster mit allen Versionen (Neu / Verbessert / Behoben)
 // - nachUpdateZeigen(version): einmal nach einem Update automatisch „Was ist neu“ – nur die Versionen seit dem letzten Besuch
 import { VERSION } from "../version.js";
+import { t, tx, istEnglisch } from "../sprache.js";
 
 const MERKER = "skaldenfeld-gesehene-version";
-const RUBRIKEN = [["neu", "✨ Neu"], ["verbessert", "🔧 Verbessert"], ["behoben", "🐞 Behoben"]];
+const rubriken = () => [["neu", t("✨ Neu", "✨ New")], ["verbessert", t("🔧 Verbessert", "🔧 Improved")], ["behoben", t("🐞 Behoben", "🐞 Fixed")]];
 const teile = (v) => String(v || "0").split(".").map((x) => parseInt(x, 10) || 0);
 // a neuer als b?  (MAJOR.MINOR.PATCH)
 export function neuer(a, b) {
@@ -17,12 +18,13 @@ export function neuer(a, b) {
 export function seit(versionen, gesehen, jetzt = VERSION) {
   return (versionen || []).filter((v) => neuer(v.version, gesehen) && !neuer(v.version, jetzt));
 }
-const datumText = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || "")); return m ? Number(m[3]) + "." + Number(m[2]) + "." + m[1] : ""; };
+const MONATE_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const datumText = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || "")); return !m ? "" : istEnglisch() ? Number(m[3]) + " " + (MONATE_EN[Number(m[2]) - 1] || m[2]) + " " + m[1] : Number(m[3]) + "." + Number(m[2]) + "." + m[1]; };
 // „Version 0.7.112 · 18.12.2026, 17:57 Uhr“ (Uhrzeit = Veröffentlichung, Wunsch 18.12.2026)
 export function kopfText(v) {
   const d = v && v.datum ? datumText(v.datum) : "";
-  const u = v && /^\d{2}:\d{2}$/.test(String(v.uhrzeit || "")) ? v.uhrzeit + " Uhr" : "";
-  return "Version " + (v && v.version) + (d ? " · " + d + (u ? ", " + u : "") : "");
+  const u = v && /^\d{2}:\d{2}$/.test(String(v.uhrzeit || "")) ? v.uhrzeit + t(" Uhr", "") : "";
+  return t("Version ", "Version ") + (v && v.version) + (d ? " · " + d + (u ? ", " + u : "") : "");
 }
 
 let daten = null;
@@ -50,28 +52,29 @@ function stil() {
 }
 
 // nur: Liste von Versionen (z. B. „seit dem letzten Besuch“); ohne = alle
-export async function zeigeNeuigkeiten({ nur = null, titel = "📜 Neuigkeiten" } = {}) {
+export async function zeigeNeuigkeiten({ nur = null, titel = null } = {}) {
   if (document.getElementById("neuigkeiten")) return;
   let liste;
   try { liste = nur || (await laden()).versionen || []; } catch (_) { liste = []; }
   stil();
+  if (titel == null) titel = t("📜 Neuigkeiten", "📜 News");
   const box = document.createElement("div");
-  box.id = "neuigkeiten"; box.className = "k-overlay"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Neuigkeiten");
+  box.id = "neuigkeiten"; box.className = "k-overlay"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", t("Neuigkeiten", "News"));
   const fenster = document.createElement("div"); fenster.className = "k-fenster";
   const h = document.createElement("h2"); h.textContent = titel;
-  const unter = document.createElement("div"); unter.className = "nk-unter"; unter.textContent = "Was sich in Skaldenfeld geändert hat · deine Version " + VERSION;
+  const unter = document.createElement("div"); unter.className = "nk-unter"; unter.textContent = t("Was sich in Skaldenfeld geändert hat · deine Version ", "What has changed in Skaldenfeld · your version ") + VERSION;
   fenster.append(h, unter);
-  if (!liste.length) { const p = document.createElement("p"); p.textContent = "Gerade keine Neuigkeiten."; fenster.append(p); }
+  if (!liste.length) { const p = document.createElement("p"); p.textContent = t("Gerade keine Neuigkeiten.", "No news right now."); fenster.append(p); }
   for (const v of liste) {
     const abschnitt = document.createElement("section"); abschnitt.className = "nk-version";
     const kopf = document.createElement("div"); kopf.className = "nk-kopf";
-    const t = document.createElement("b"); t.textContent = v.titel || "Version " + v.version;
+    const tb = document.createElement("b"); tb.textContent = tx(v, "titel") || "Version " + v.version;
     const s = document.createElement("span"); s.textContent = kopfText(v);
-    kopf.append(t, s);
-    if (v.version === VERSION) { const j = document.createElement("span"); j.className = "nk-jetzt"; j.textContent = "aktuell"; kopf.append(j); }
+    kopf.append(tb, s);
+    if (v.version === VERSION) { const j = document.createElement("span"); j.className = "nk-jetzt"; j.textContent = t("aktuell", "current"); kopf.append(j); }
     abschnitt.append(kopf);
-    for (const [schluessel, name] of RUBRIKEN) {
-      const punkte = v[schluessel];
+    for (const [schluessel, name] of rubriken()) {
+      const punkte = tx(v, schluessel);
       if (!Array.isArray(punkte) || !punkte.length) continue;
       const h4 = document.createElement("h4"); h4.textContent = name;
       const ul = document.createElement("ul");
@@ -81,7 +84,7 @@ export async function zeigeNeuigkeiten({ nur = null, titel = "📜 Neuigkeiten" 
     fenster.append(abschnitt);
   }
   const knoepfe = document.createElement("div"); knoepfe.className = "nk-knoepfe";
-  const zu = document.createElement("button"); zu.type = "button"; zu.className = "k-knopf"; zu.textContent = "Schließen";
+  const zu = document.createElement("button"); zu.type = "button"; zu.className = "k-knopf"; zu.textContent = t("Schließen", "Close");
   zu.onclick = () => box.remove();
   knoepfe.append(zu); fenster.append(knoepfe);
   box.append(fenster);
@@ -98,6 +101,6 @@ export async function nachUpdateZeigen() {
   if (!gesehen || !neuer(VERSION, gesehen)) return;
   try {
     const neu = seit((await laden()).versionen, gesehen);
-    if (neu.length) zeigeNeuigkeiten({ nur: neu, titel: "✨ Was ist neu" });
+    if (neu.length) zeigeNeuigkeiten({ nur: neu, titel: t("✨ Was ist neu", "✨ What's new") });
   } catch (_) { /* ohne Neuigkeiten-Datei: still */ }
 }

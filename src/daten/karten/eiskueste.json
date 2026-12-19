@@ -1,7 +1,7 @@
 {
   "_hinweis": "Heerfahrt 2, Karte 2 „Eisküste“ (Missionen 9–10). 60×44 Kacheln, 14 Gebiete. Start im Kiefernhang (Osten). Silberhafen = Handel/Söldner; Rabenwacht = Vorposten des Rabenclans (ki.raben.heim); Riesengrab = Lager des Eisriesen (Mission 10); Eisfjord = Frost-Nest. Drei Fjorde von Westen, Norden und Süden. freigeschaltet gilt als Vorgabe, die Missionen überschreiben es.",
   "id": "eiskueste",
-  "name": "Eisküste",
+  "name": "Eisküste", "name_en": "Ice Coast",
   "saat": 9195,
   "breite": 60,
   "hoehe": 44,
@@ -115,7 +115,7 @@
   "gebiete": [
     {
       "id": "kiefernhang",
-      "name": "Kiefernhang",
+      "name": "Kiefernhang", "name_en": "Pine Slope",
       "thema": "wald",
       "zentrum": [
         48,
@@ -130,13 +130,13 @@
         "stein": 140
       },
       "bonus": {
-        "text": "Startgebiet – das Lager an der Eisküste"
+        "text": "Startgebiet – das Lager an der Eisküste", "text_en": "Starting territory – the camp on the ice coast"
       },
       "eroberung": null
     },
     {
       "id": "robbenbucht",
-      "name": "Robbenbucht",
+      "name": "Robbenbucht", "name_en": "Seal Bay",
       "thema": "kueste",
       "zentrum": [
         55,
@@ -149,7 +149,7 @@
         "fisch": 350
       },
       "bonus": {
-        "text": "Fischerei möglich"
+        "text": "Fischerei möglich", "text_en": "Fishing possible"
       },
       "eroberung": {
         "art": "besetzen",
@@ -160,7 +160,7 @@
     },
     {
       "id": "birkenweide",
-      "name": "Birkenweide",
+      "name": "Birkenweide", "name_en": "Birch Meadow",
       "thema": "weide",
       "zentrum": [
         41,
@@ -174,7 +174,7 @@
         "holz": 80
       },
       "bonus": {
-        "text": "+20 % Nahrung",
+        "text": "+20 % Nahrung", "text_en": "+20 % food",
         "nahrung": 0.2
       },
       "eroberung": {
@@ -186,7 +186,7 @@
     },
     {
       "id": "silberhafen",
-      "name": "Silberhafen",
+      "name": "Silberhafen", "name_en": "Silberhafen",
       "thema": "kueste",
       "zentrum": [
         37,
@@ -199,7 +199,7 @@
         "fisch": 250
       },
       "bonus": {
-        "text": "Hafen mit Söldnern: Ein Handelsposten hier verkauft 50 % teurer und kauft 25 % billiger",
+        "text": "Hafen mit Söldnern: Ein Handelsposten hier verkauft 50 % teurer und kauft 25 % billiger", "text_en": "Harbour with mercenaries: a Trading Post here sells 50 % higher and buys 25 % cheaper",
         "handel": {
           "verkauf": 1.5,
           "kauf": 0.75
@@ -216,7 +216,7 @@
     },
     {
       "id": "moosmoor",
-      "name": "Moosmoor",
+      "name": "Moosmoor", "name_en": "Moss Fen",
       "thema": "moor",
       "zentrum": [
         45,
@@ -230,7 +230,7 @@
         "nahrung": 100
       },
       "bonus": {
-        "text": "Feinde bewegen sich langsamer"
+        "text": "Feinde bewegen sich langsamer", "text_en": "Enemies move slower"
       },
       "eroberung": {
         "art": "besetzen",
@@ -241,7 +241,7 @@
     },
     {
       "id": "graufels",
-      "name": "Graufels",
+      "name": "Graufels", "name_en": "Greyrock",
       "thema": "steinbruch",
       "zentrum": [
         51,
@@ -254,7 +254,7 @@
         "stein": 450
       },
       "bonus": {
-        "text": "+20 % Stein",
+        "text": "+20 % Stein", "text_en": "+20 % stone",
         "stein": 0.2
       },
       "eroberung": {
@@ -268,7 +268,7 @@
     },
     {
       "id": "schneehain",
-      "name": "Schneehain",
+      "name": "Schneehain", "name_en": "Snow Grove",
       "thema": "hain",
       "zentrum": [
         38,
@@ -281,7 +281,7 @@
         "nahrung": 100
       },
       "bonus": {
-        "text": "+1 Ruhm je Minute",
+        "text": "+1 Ruhm je Minute", "text_en": "+1 Renown per minute",
         "ruhm": 1
       },
       "eroberung": {
@@ -293,7 +293,7 @@
     },
     {
       "id": "frostkueste",
-      "name": "Frostküste",
+      "name": "Frostküste", "name_en": "Frost Coast",
       "thema": "kueste",
       "zentrum": [
         22,
@@ -306,7 +306,7 @@
         "fisch": 300
       },
       "bonus": {
-        "text": "Fischerei möglich"
+        "text": "Fischerei möglich", "text_en": "Fishing possible"
       },
       "eroberung": {
         "art": "besetzen",
@@ -317,7 +317,7 @@
     },
     {
       "id": "rabenwacht",
-      "name": "Rabenwacht",
+      "name": "Rabenwacht", "name_en": "Ravenwatch",
       "thema": "steinbruch",
       "zentrum": [
         27,
@@ -331,7 +331,7 @@
         "eisenerz": 120
       },
       "bonus": {
-        "text": "Vorposten des Rabenclans"
+        "text": "Vorposten des Rabenclans", "text_en": "Outpost of the Raven Clan"
       },
       "eroberung": {
         "art": "angriff",
@@ -346,7 +346,7 @@
     },
     {
       "id": "erzklippe",
-      "name": "Erzklippe",
+      "name": "Erzklippe", "name_en": "Ore Cliff",
       "thema": "erzberg",
       "zentrum": [
         26,
@@ -361,7 +361,7 @@
         "zinnerz": 120
       },
       "bonus": {
-        "text": "Eisen, Kupfer und Zinn"
+        "text": "Eisen, Kupfer und Zinn", "text_en": "Iron, copper and tin"
       },
       "eroberung": {
         "art": "waechter",
@@ -374,7 +374,7 @@
     },
     {
       "id": "kaltwald",
-      "name": "Kaltwald",
+      "name": "Kaltwald", "name_en": "Cold Wood",
       "thema": "wald",
       "zentrum": [
         17,
@@ -388,7 +388,7 @@
         "nahrung": 60
       },
       "bonus": {
-        "text": "Dichter Nadelwald",
+        "text": "Dichter Nadelwald", "text_en": "Dense pine forest",
         "holz": 0.2
       },
       "eroberung": {
@@ -401,7 +401,7 @@
     },
     {
       "id": "eisfjord",
-      "name": "Eisfjord",
+      "name": "Eisfjord", "name_en": "Ice Fjord",
       "thema": "frost",
       "zentrum": [
         13,
@@ -414,7 +414,7 @@
         "stein": 120
       },
       "bonus": {
-        "text": "Nest der Frostkriecher"
+        "text": "Nest der Frostkriecher", "text_en": "Nest of the Frost Crawlers"
       },
       "eroberung": {
         "art": "waechter",
@@ -429,7 +429,7 @@
     },
     {
       "id": "riesengrab",
-      "name": "Riesengrab",
+      "name": "Riesengrab", "name_en": "Giant's Grave",
       "thema": "frost",
       "zentrum": [
         9,
@@ -442,7 +442,7 @@
         "stein": 150
       },
       "bonus": {
-        "text": "Hier wacht der Eisriese des Pakts"
+        "text": "Hier wacht der Eisriese des Pakts", "text_en": "The pact's Ice Giant keeps watch here"
       },
       "eroberung": {
         "art": "waechter",
@@ -455,7 +455,7 @@
     },
     {
       "id": "sturmkap",
-      "name": "Sturmkap",
+      "name": "Sturmkap", "name_en": "Storm Cape",
       "thema": "kueste",
       "zentrum": [
         16,
@@ -468,7 +468,7 @@
         "fisch": 250
       },
       "bonus": {
-        "text": "Fischerei möglich"
+        "text": "Fischerei möglich", "text_en": "Fishing possible"
       },
       "eroberung": {
         "art": "besetzen",

@@ -383,8 +383,45 @@ export function anmeldeBremse(jetzt = () => Date.now(), { je: jeMax = 5, konto: 
     gesperrt(ip) { return this.wartezeit(ip) > 0; },   // wie bisher (Aufrufer ohne Namen)
   };
 }
-const warteText = (sek) => "Zu viele Fehlversuche – bitte in " + (sek >= 90 ? Math.ceil(sek / 60) + " Minuten" : sek >= 60 ? "1 Minute" : "einem Moment") + " noch einmal versuchen.";
+// Fehlertexte für Spieler auf Englisch (Kopf „X-Sprache: en“). Feld-Codes (feld, grund) bleiben unverändert.
+const FEHLER_EN = {
+  "Der Spielername braucht 3 bis 20 Zeichen.": "Your player name needs 3 to 20 characters.",
+  "Im Namen sind Buchstaben, Ziffern, Leerzeichen, Bindestrich und Unterstrich erlaubt (nicht am Anfang oder Ende, nicht doppelt).": "Names may contain letters, digits, spaces, hyphens and underscores (not at the start or end, and not doubled).",
+  "Diesen Namen kannst du leider nicht nehmen.": "Sorry, you cannot use that name.",
+  "Bitte gib eine gültige E-Mail-Adresse ein.": "Please enter a valid email address.",
+  "Bitte nutze eine dauerhafte E-Mail-Adresse.": "Please use a permanent email address.",
+  "Bitte bestätige, dass du die AGB akzeptierst und die Datenschutzerklärung gelesen hast.": "Please confirm that you accept the terms and have read the privacy policy.",
+  "Der Name ist schon vergeben.": "That name is already taken.",
+  "Mit dieser E-Mail gibt es schon ein Konto – melde dich an.": "There is already an account with this email – please log in.",
+  "Name oder Passwort falsch.": "Wrong name or password.",
+  "Zu viele Anfragen – bitte später noch einmal.": "Too many requests – please try again later.",
+  "Von hier wurden gerade sehr viele Konten angelegt – bitte versuch es in einer Stunde noch einmal.": "Many accounts have just been created from here – please try again in an hour.",
+  "Das ging etwas zu schnell – bitte warte einen Moment und sende noch einmal.": "That was a little too fast – please wait a moment and submit again.",
+  "Die Sicherheitsprüfung ist abgelaufen oder fehlgeschlagen – bitte versuch es noch einmal.": "The security check expired or failed – please try again.",
+  "Nicht angemeldet": "Not logged in",
+  "Nicht erlaubt": "Not allowed",
+  "Unbekannt": "Unknown",
+  "Zu groß": "Too large",
+  "Fehlerhafte Anfrage": "Malformed request",
+  "Gerät fehlt": "Device missing",
+  "Unbekannter Schlüssel": "Unknown key",
+  "Wert muss Text sein": "Value must be text",
+  "Spielstand zu groß": "Save too large",
+  "Speicher voll": "Storage full",
+  "Zeit fehlt": "Time missing",
+  "Auf einem anderen Gerät wird gerade gespielt": "The game is currently being played on another device",
+};
+export function fehlerEnglisch(text) {
+  if (Object.hasOwn(FEHLER_EN, text)) return FEHLER_EN[text];
+  let m;
+  if ((m = /^Das Passwort braucht mindestens (\d+) Zeichen\.$/.exec(text))) return "Your password needs at least " + m[1] + " characters.";
+  if ((m = /^Das Passwort ist zu lang \(höchstens (\d+) Zeichen\)\.$/.exec(text))) return "Your password is too long (at most " + m[1] + " characters).";
+  if ((m = /^Zu viele Fehlversuche – bitte in (.+) noch einmal versuchen\.$/.exec(text)))
+    return "Too many failed attempts – please try again in " + (/^(\d+) Minuten$/.test(m[1]) ? m[1].replace(" Minuten", " minutes") : m[1] === "1 Minute" ? "1 minute" : "a moment") + ".";
+  return text;
+}
 
+const warteText = (sek) => "Zu viele Fehlversuche – bitte in " + (sek >= 90 ? Math.ceil(sek / 60) + " Minuten" : sek >= 60 ? "1 Minute" : "einem Moment") + " noch einmal versuchen.";
 // Bearbeitet /api/…; liefert false, wenn die Anfrage keine API-Anfrage ist
 export function apiHandler(ablage, opts = {}) {
   const jetzt = opts.jetzt || (() => Date.now());
@@ -395,83 +432,86 @@ export function apiHandler(ablage, opts = {}) {
   return async function api(req, res) {
     const url = req.url.split("?")[0];
     if (!url.startsWith("/api/")) return false;
+    // Sprache der Fehlertexte: Kopf „X-Sprache: en“ → Englisch, sonst Deutsch (wie bisher)
+    const en = /^en/i.test(String(req.headers["x-sprache"] || ""));
+    const antwort = (r, code, obj, kopf) => sende(r, code, en && obj && typeof obj.fehler === "string" ? { ...obj, fehler: fehlerEnglisch(obj.fehler) } : obj, kopf);
     const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket.remoteAddress || "?";
     try {
       const aendernd = req.method !== "GET";
-      if (aendernd && req.headers["x-skaldenfeld"] !== "1") return sende(res, 403, { fehler: "Nicht erlaubt" }), true;   // gegen fremde Seiten
+      if (aendernd && req.headers["x-skaldenfeld"] !== "1") return antwort(res, 403, { fehler: "Nicht erlaubt" }), true;   // gegen fremde Seiten
       const token = cookieWert(req, COOKIE);
       if (url === "/api/anmelden" && req.method === "POST") {
         const wip = br.wartezeit ? br.wartezeit(ip) : br.gesperrt(ip) ? 900 : 0;
-        if (wip > 0) return sende(res, 429, { fehler: warteText(wip), warten: wip }, { "Retry-After": String(wip) }), true;
+        if (wip > 0) return antwort(res, 429, { fehler: warteText(wip), warten: wip }, { "Retry-After": String(wip) }), true;
         const b = await koerper(req);
         const nm = nameNormal(b.name);
         const wk = br.kontoWartezeit ? br.kontoWartezeit(nm) : 0;   // gleiche Antwort, ob es das Konto gibt oder nicht
-        if (wk > 0) return sende(res, 429, { fehler: warteText(wk), warten: wk }, { "Retry-After": String(wk) }), true;
-        if (!passwortPruefen(ablage, b.name, b.passwort)) { br.fehlversuch(ip, nm); return sende(res, 401, { fehler: "Name oder Passwort falsch." }), true; }
+        if (wk > 0) return antwort(res, 429, { fehler: warteText(wk), warten: wk }, { "Retry-After": String(wk) }), true;
+        if (!passwortPruefen(ablage, b.name, b.passwort)) { br.fehlversuch(ip, nm); return antwort(res, 401, { fehler: "Name oder Passwort falsch." }), true; }
         br.erfolg(ip, nm);
         const name = nm;
-        return sende(res, 200, { name, anzeige: ablage.konten()[name]?.anzeige || name }, { "Set-Cookie": sitzungsCookie(sitzungStarten(ablage, name), { sicher: opts.sicher }) }), true;
+        return antwort(res, 200, { name, anzeige: ablage.konten()[name]?.anzeige || name }, { "Set-Cookie": sitzungsCookie(sitzungStarten(ablage, name), { sicher: opts.sicher }) }), true;
       }
       if (url === "/api/registrieren/raetsel" && req.method === "GET") {
         const t = jetzt(), l = (raetselJe.get(ip) || []).filter((x) => t - x < 3600e3);
-        if (l.length >= 120) { raetselJe.set(ip, l); return sende(res, 429, { fehler: "Zu viele Anfragen – bitte später noch einmal." }), true; }
+        if (l.length >= 120) { raetselJe.set(ip, l); return antwort(res, 429, { fehler: "Zu viele Anfragen – bitte später noch einmal." }), true; }
         l.push(t); raetselJe.set(ip, l);
         if (raetselJe.size > 5000) for (const [k, v] of raetselJe) if (!v.some((x) => t - x < 3600e3)) raetselJe.delete(k);
-        return sende(res, 200, raetsel.ausgeben(t, rb.anzahl ? rb.anzahl() : 0)), true;
+        return antwort(res, 200, raetsel.ausgeben(t, rb.anzahl ? rb.anzahl() : 0)), true;
       }
       if (url === "/api/registrieren" && req.method === "POST") {
-        if (rb.gesperrt(ip)) return sende(res, 429, { fehler: "Von hier wurden gerade sehr viele Konten angelegt – bitte versuch es in einer Stunde noch einmal." }), true;
+        if (rb.gesperrt(ip)) return antwort(res, 429, { fehler: "Von hier wurden gerade sehr viele Konten angelegt – bitte versuch es in einer Stunde noch einmal." }), true;
         const b = await koerper(req, 8 * 1024);
         if (typeof b.website === "string" && b.website !== "" || (b.website != null && typeof b.website !== "string")) {   // Honeypot: Bots füllen das versteckte Feld
           rb.erfolg(ip);
-          return sende(res, 200, { name: nameNormal(b.name), alpha: true }), true;   // sieht erfolgreich aus, legt aber nichts an
+          return antwort(res, 200, { name: nameNormal(b.name), alpha: true }), true;   // sieht erfolgreich aus, legt aber nichts an
         }
         const rr = raetsel.pruefen(b.raetsel, jetzt());
         if (!rr.ok) {
           rb.fehler(ip);
-          if (rr.grund === "zu_schnell") return sende(res, 400, { fehler: "Das ging etwas zu schnell – bitte warte einen Moment und sende noch einmal.", feld: "raetsel", grund: rr.grund, warten: rr.warten }), true;
-          return sende(res, 400, { fehler: "Die Sicherheitsprüfung ist abgelaufen oder fehlgeschlagen – bitte versuch es noch einmal.", feld: "raetsel", grund: rr.grund }), true;
+          if (rr.grund === "zu_schnell") return antwort(res, 400, { fehler: "Das ging etwas zu schnell – bitte warte einen Moment und sende noch einmal.", feld: "raetsel", grund: rr.grund, warten: rr.warten }), true;
+          return antwort(res, 400, { fehler: "Die Sicherheitsprüfung ist abgelaufen oder fehlgeschlagen – bitte versuch es noch einmal.", feld: "raetsel", grund: rr.grund }), true;
         }
         const r = registrieren(ablage, b, jetzt());
-        if (!r.ok) { rb.fehler(ip); return sende(res, r.code, { fehler: r.grund, feld: r.feld }), true; }
+        if (!r.ok) { rb.fehler(ip); return antwort(res, r.code, { fehler: r.grund, feld: r.feld }), true; }
         rb.erfolg(ip);
         // Besucher-Statistik (server/statistik.js): nur Quelle/Kampagne aus dem Tab mitzählen, nichts davon ins Konto
         try { opts.beiRegistriert?.({ ip, ua: String(req.headers["user-agent"] || ""), quelle: typeof b.quelle === "string" ? b.quelle.slice(0, 60) : "", kampagne: typeof b.kampagne === "string" ? b.kampagne.slice(0, 60) : "" }); } catch { /* Statistik darf die Registrierung nie stören */ }
-        return sende(res, 200, { name: r.name, anzeige: r.anzeige, alpha: true }, { "Set-Cookie": sitzungsCookie(sitzungStarten(ablage, r.name), { sicher: opts.sicher }) }), true;
+        return antwort(res, 200, { name: r.name, anzeige: r.anzeige, alpha: true }, { "Set-Cookie": sitzungsCookie(sitzungStarten(ablage, r.name), { sicher: opts.sicher }) }), true;
       }
       if (url === "/api/abmelden" && req.method === "POST") {
         sitzungBeenden(ablage, token);
-        return sende(res, 200, { ok: true }, { "Set-Cookie": sitzungsCookie("", { sicher: opts.sicher, loeschen: true }) }), true;
+        return antwort(res, 200, { ok: true }, { "Set-Cookie": sitzungsCookie("", { sicher: opts.sicher, loeschen: true }) }), true;
       }
       const name = sitzungPruefen(ablage, token);
       if (url === "/api/ich" && req.method === "GET") {
         const ko = name ? ablage.konten()[name] : null;
-        return sende(res, name ? 200 : 401, name ? { name, anzeige: ko?.anzeige || name, test: !!ko?.test, alpha: !!ko?.alpha } : { fehler: "Nicht angemeldet" }), true;
+        return antwort(res, name ? 200 : 401, name ? { name, anzeige: ko?.anzeige || name, test: !!ko?.test, alpha: !!ko?.alpha } : { fehler: "Nicht angemeldet" }), true;
       }
-      if (!name) return sende(res, 401, { fehler: "Nicht angemeldet" }), true;
-      if (url === "/api/stand" && req.method === "GET") return sende(res, 200, ablage.stand(name)), true;
+      if (!name) return antwort(res, 401, { fehler: "Nicht angemeldet" }), true;
+      if (url === "/api/stand" && req.method === "GET") return antwort(res, 200, ablage.stand(name)), true;
       if (url === "/api/aktiv" && req.method === "POST") {
         const b = await koerper(req);
         const r = aktivSetzen(ablage, name, b.geraet);
         if (r.ok) try { opts.beiAktiv?.(name, b.art); } catch { /* Statistik darf das Spiel nie stören */ }
-        return sende(res, r.ok ? 200 : r.code, r.ok ? { ok: true } : { fehler: r.grund }), true;
+        return antwort(res, r.ok ? 200 : r.code, r.ok ? { ok: true } : { fehler: r.grund }), true;
       }
       if (url === "/api/puls" && req.method === "POST") {   // Lebenszeichen (jede Minute, solange das Spiel sichtbar ist) → Spielzeiten im Admin
         const b = await koerper(req, 4 * 1024);
-        if (!GERAET_MUSTER.test(String(b.geraet || ""))) return sende(res, 400, { fehler: "Gerät fehlt" }), true;
+        if (!GERAET_MUSTER.test(String(b.geraet || ""))) return antwort(res, 400, { fehler: "Gerät fehlt" }), true;
         try { opts.beiPuls?.(name, b.art); } catch { /* Statistik darf das Spiel nie stören */ }
-        return sende(res, 200, { ok: true }), true;
+        return antwort(res, 200, { ok: true }), true;
       }
       const m = url.match(/^\/api\/stand\/([^/]+)$/);
       if (m && req.method === "PUT") {
         const b = await koerper(req);
         const r = standSetzen(ablage, name, decodeURIComponent(m[1]), b.wert ?? null, b.zeit, b.geraet);
         if (r.ok) try { opts.beiSpeichern?.(name); } catch { /* Statistik darf das Spiel nie stören */ }
-        return sende(res, r.ok ? 200 : r.code, r.ok ? { uebernommen: r.uebernommen, zeit: r.eintrag.zeit } : { fehler: r.grund }), true;
+        return antwort(res, r.ok ? 200 : r.code, r.ok ? { uebernommen: r.uebernommen, zeit: r.eintrag.zeit } : { fehler: r.grund }), true;
       }
-      return sende(res, 404, { fehler: "Unbekannt" }), true;
+      return antwort(res, 404, { fehler: "Unbekannt" }), true;
     } catch (e) {
-      return sende(res, e.code === 413 ? 413 : 400, { fehler: e.code === 413 ? "Zu groß" : "Fehlerhafte Anfrage" }), true;
+      return antwort(res, e.code === 413 ? 413 : 400, { fehler: e.code === 413 ? "Zu groß" : "Fehlerhafte Anfrage" }), true;
     }
   };
 }

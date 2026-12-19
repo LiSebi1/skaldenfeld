@@ -16,6 +16,7 @@
 import { BODEN, gebietNachId, grenztAnEigenes, hash2 } from "./gebietskarte.js";
 import { findePfadGitter, naechsteBegehbare } from "./wege.js";
 import { stufeDef, freieSiedler, fehlendeKosten, ausruestungsStufe, kannAnheuernWirtschaft, soeldnerBezahlen } from "./wirtschaft.js";
+import { t as tt, tx as txx, istEnglisch } from "../sprache.js";
 
 const SCHRITT = 0.1;
 const NEU_PFAD_S = 0.6;
@@ -166,14 +167,14 @@ function bezahle(z, kosten) { for (const [id, n] of Object.entries(kosten || {})
 
 export function kannAusbilden(z, D, E, gid, nr, typ, namen) {
   const g = z.bebaut[gid]?.[nr], d = einheitDef(E, typ);
-  if (!g || g.typ !== "kriegerhalle") return { ok: false, grund: "Keine Kriegerhalle" };
-  if (!d || !d.kosten) return { ok: false, grund: "Kann hier nicht ausgebildet werden" };
-  if (g.stufe < 1 || g.bau || g.abriss) return { ok: false, grund: "Die Halle ist nicht bereit" };
-  if (d.freischaltung && !((z.freigeschaltet?.[typ] || 0) >= 1)) return { ok: false, grund: "Noch nicht freigeschaltet", gesperrt: true, versteckt: true };   // Speerträger/Berserker: eigene Freischaltung (Heerfahrt 2)
-  if (!(stufeDef(D, g.typ, g.stufe)?.ausbildet || []).includes(typ)) return { ok: false, grund: "Braucht Kriegerhalle Stufe " + (d.halleStufe || 2), gesperrt: true };
-  if (freieSiedler(z) < 1) return { ok: false, grund: "Kein freier Siedler" };
+  if (!g || g.typ !== "kriegerhalle") return { ok: false, grund: tt("Keine Kriegerhalle", "No Warrior Hall") };
+  if (!d || !d.kosten) return { ok: false, grund: tt("Kann hier nicht ausgebildet werden", "Cannot be trained here") };
+  if (g.stufe < 1 || g.bau || g.abriss) return { ok: false, grund: tt("Die Halle ist nicht bereit", "The Hall is not ready") };
+  if (d.freischaltung && !((z.freigeschaltet?.[typ] || 0) >= 1)) return { ok: false, grund: tt("Noch nicht freigeschaltet", "Not unlocked yet"), gesperrt: true, versteckt: true };   // Speerträger/Berserker: eigene Freischaltung (Heerfahrt 2)
+  if (!(stufeDef(D, g.typ, g.stufe)?.ausbildet || []).includes(typ)) return { ok: false, grund: tt("Braucht Kriegerhalle Stufe ", "Needs Warrior Hall level ") + (d.halleStufe || 2), gesperrt: true };
+  if (freieSiedler(z) < 1) return { ok: false, grund: tt("Kein freier Siedler", "No free settler") };
   const fehlt = fehlendeKosten(z, d.kosten);
-  if (Object.keys(fehlt).length) return { ok: false, grund: "Zu wenig " + Object.entries(fehlt).map(([id, n]) => (namen?.ressourcen?.[id]?.name || id) + " (es fehlen " + Math.ceil(n) + ")").join(", "), fehlt };
+  if (Object.keys(fehlt).length) return { ok: false, grund: tt("Zu wenig ", "Not enough ") + Object.entries(fehlt).map(([id, n]) => (txx(namen?.ressourcen?.[id], "name") || id) + tt(" (es fehlen " + Math.ceil(n) + ")", " (" + Math.ceil(n) + " missing)")).join(", "), fehlt };
   return { ok: true, kosten: d.kosten };
 }
 export function ausbilden(z, D, E, gid, nr, typ, namen) {
@@ -189,14 +190,14 @@ export function ausbilden(z, D, E, gid, nr, typ, namen) {
 // ---------- Söldner (Handelsposten, Heerfahrt 2) ----------
 // Sofort ein Krieger/Bogenschütze vor dem Handelsposten – für Silber, ohne Siedler, begrenzt je Mission.
 export function kannAnheuern(z, D, E, gid, nr, typ, namen) {
-  if (!einheitDef(E, typ)) return { ok: false, grund: "Unbekannte Truppe" };
+  if (!einheitDef(E, typ)) return { ok: false, grund: tt("Unbekannte Truppe", "Unknown troop") };
   return kannAnheuernWirtschaft(z, D, gid, nr, typ, namen);
 }
 export function anheuern(karte, z, D, E, themen, gid, nr, typ, namen) {
   const p = kannAnheuern(z, D, E, gid, nr, typ, namen);
   if (!p.ok) return p;
   const platz = gebietNachId(karte, gid)?.bauplaetze[nr];
-  if (!platz) return { ok: false, grund: "Kein Bauplatz" };
+  if (!platz) return { ok: false, grund: tt("Kein Bauplatz", "No building plot") };
   soeldnerBezahlen(z, p.kosten);
   const u = neueEinheit(z.armee, E, typ, vorDemHaus(karte, themen, platz, z), { soeldner: true });
   return { ok: true, id: u.id, typ };
@@ -205,11 +206,11 @@ export function anheuern(karte, z, D, E, themen, gid, nr, typ, namen) {
 // wieder ein Siedler (arbeitet, zählt weiter zur Bevölkerung). Die Ausbildungskosten gibt es nicht zurück.
 // Gewählt wird einer, der gerade nicht kämpft – am liebsten der, der der Halle am nächsten steht.
 export function kannZurueckbilden(z, E, typ) {
-  if (!(E.einheiten[typ]?.kosten) || typ === "jarl") return { ok: false, grund: "Nicht möglich" };
+  if (!(E.einheiten[typ]?.kosten) || typ === "jarl") return { ok: false, grund: tt("Nicht möglich", "Not possible") };
   const alle = spielerEinheiten(z).filter((u) => u.typ === typ && !u.soeldner);   // Söldner waren nie Siedler
-  if (!alle.length) return { ok: false, grund: "Keine " + (E.einheiten[typ]?.name || typ) + " da" + (spielerEinheiten(z).some((u) => u.typ === typ) ? " (Söldner bleiben Söldner)" : "") };
+  if (!alle.length) return { ok: false, grund: istEnglisch() ? "No " + (txx(E.einheiten[typ], "name") || typ) + " available" + (spielerEinheiten(z).some((u) => u.typ === typ) ? " (mercenaries stay mercenaries)" : "") : "Keine " + (E.einheiten[typ]?.name || typ) + " da" + (spielerEinheiten(z).some((u) => u.typ === typ) ? " (Söldner bleiben Söldner)" : "") };
   const frei = alle.filter((u) => !u.zurueck && !(z.armee.zeit - (u.imKampf ?? -99) < 3) && u.ziel?.art !== "angriff");
-  if (!frei.length) return { ok: false, grund: alle.some((u) => !u.zurueck) ? "Alle sind gerade im Kampf" : "Schon alle auf dem Weg zur Halle" };
+  if (!frei.length) return { ok: false, grund: alle.some((u) => !u.zurueck) ? tt("Alle sind gerade im Kampf", "All are in combat right now") : tt("Schon alle auf dem Weg zur Halle", "All already on their way to the Hall") };
   return { ok: true, frei };
 }
 // anzahl (Wunsch 13.12.2026: im Fenster per −/+ wählbar): so viele, wie gerade frei sind – höchstens anzahl
@@ -217,7 +218,7 @@ export function zurueckbilden(karte, z, E, themen, gid, nr, typ, anzahl = 1) {
   const p = kannZurueckbilden(z, E, typ);
   if (!p.ok) return p;
   const g = gebietNachId(karte, gid), platz = g?.bauplaetze[nr];
-  if (!platz || z.bebaut[gid]?.[nr]?.typ !== "kriegerhalle") return { ok: false, grund: "Keine Kriegerhalle" };
+  if (!platz || z.bebaut[gid]?.[nr]?.typ !== "kriegerhalle") return { ok: false, grund: tt("Keine Kriegerhalle", "No Warrior Hall") };
   const tuer = vorDemHaus(karte, themen, platz, z);
   const wahl = p.frei.sort((a, b) => Math.hypot(a.x - tuer.x, a.y - tuer.y) - Math.hypot(b.x - tuer.x, b.y - tuer.y) || a.id - b.id)
     .slice(0, Math.max(1, Math.floor(anzahl)));
@@ -1022,8 +1023,8 @@ function nachDemZiel(karte, z, themen, u, nochVerteidiger) {
 export function faehigkeitRestS(z, f) { const a = z.armee; return Math.max(0, (a?.faehig?.[f.id] ?? 0) - (a?.zeit || 0)); }
 export function faehigkeitNutzen(z, E, f) {
   const a = z.armee, j = a?.einheiten.find((u) => u.typ === "jarl" && u.lp > 0);
-  if (!j) return { ok: false, grund: "Der Jarl ist nicht auf dem Feld" };
-  if (faehigkeitRestS(z, f) > 0) return { ok: false, grund: "Noch nicht wieder bereit (" + Math.ceil(faehigkeitRestS(z, f)) + " s)" };
+  if (!j) return { ok: false, grund: tt("Der Jarl ist nicht auf dem Feld", "The Jarl is not on the field") };
+  if (faehigkeitRestS(z, f) > 0) return { ok: false, grund: tt("Noch nicht wieder bereit (", "Not ready yet (") + Math.ceil(faehigkeitRestS(z, f)) + " s)" };
   (a.faehig || (a.faehig = {}))[f.id] = a.zeit + f.abklingen_s;
   const wer = a.einheiten.filter((u) => u.seite === "spieler" && !istTurm(u) && u.lp > 0 && dist(u, j) <= f.radius);
   for (const u of wer) {

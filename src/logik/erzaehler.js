@@ -4,6 +4,8 @@
 // Katalog (src/ton/erzaehler/erzaehler.json): { stimme, missionen: { <id>: { film: [ {datei,text,dauer}|null, … ], nachher: {datei,text,dauer} } } }
 // Eine Aufnahme gilt NUR, wenn ihr Text genau dem gezeigten Text entspricht – sonst null (Szene bleibt still).
 
+import { t, tx } from "../sprache.js";
+
 export const ERZAEHLER_NACHLAUF_MS = 600;   // Pause nach dem letzten Wort, bevor die Szene weiterläuft
 export const ERZAEHLER_DUCK = 0.4;          // Musik-Faktor, solange die Stimme spricht
 
@@ -31,12 +33,12 @@ export function aufnahmeNachher(katalog, missionId, zeilen) {
 // (gemeldet 16.12.2026: in M1 wurden die Ziele vorgelesen, ab M2 nicht). null = die Mission hat schon eine eigene.
 export function zieleSzene(mission) {
   if (!mission || (mission.film || []).some((sz) => sz.motiv === "karte" && sz.fokus === "ziele")) return null;
-  return { motiv: "karte", fokus: "ziele", text: "Deine Ziele: " + (mission.ziele || []).map((z) => z.text).join(" · ") };
+  return { motiv: "karte", fokus: "ziele", text: t("Deine Ziele: ", "Your objectives: ") + (mission.ziele || []).map((z) => tx(z, "text")).join(" · ") };
 }
 // alle Szenen-Texte eines Missionsfilms in Abspiel-Reihenfolge (ohne Titelbild)
 export function filmTexte(mission) {
   const z = zieleSzene(mission);
-  return [...(mission?.film || []), ...(z ? [z] : [])].map((sz) => sz.text || "");
+  return [...(mission?.film || []), ...(z ? [z] : [])].map((sz) => tx(sz, "text") || "");
 }
 
 // Szenendauer in ms: mindestens die bisherige Dauer, mindestens Stimme + Nachlauf. Ohne Stimme unverändert.
