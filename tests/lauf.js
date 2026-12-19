@@ -59,6 +59,7 @@ await import("./mail-imap.test.js");
 await import("./mail-mime.test.js");
 await import("./postfach-einstellungen.test.js");
 await import("./discord.test.js");
+await import("./aufgaben.test.js");
 await import("./sprache-rahmen.test.js");
 await import("./sprache-mission.test.js");
 await import("./sprache-kampagne.test.js");

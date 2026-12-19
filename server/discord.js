@@ -275,7 +275,8 @@ export async function discordPosten(A, { wurzel, jetzt = Date.now(), sende = sen
 }
 export const MAX_VERSUCHE = 4;   // erster Versuch + höchstens 3 weitere am selben Tag
 // Ein Takt des Planers: ist es Zeit (Wien ≥ Uhrzeit, heute noch nicht gepostet, eingeschaltet, Webhook da), dann posten.
-export async function discordTakt(A, { wurzel, jetzt = () => Date.now(), sende = senden }) {
+// beiLauf(ok, text): optional, protokolliert jeden echten Post und jeden Fehler (Aufgaben-Verlauf im Admin); nie mit der Webhook-Adresse
+export async function discordTakt(A, { wurzel, jetzt = () => Date.now(), sende = senden, beiLauf = null }) {
   const c = A.discord();
   if (c.an !== true) return { aktion: "aus" };
   if (!A.discordWebhookGesetzt()) return { aktion: "kein-webhook" };
@@ -285,15 +286,16 @@ export async function discordTakt(A, { wurzel, jetzt = () => Date.now(), sende =
   if (w.std * 60 + w.min < hh * 60 + mm) return { aktion: "zu-frueh" };
   if (c.versuche && c.versuche.tag === w.datum && c.versuche.n >= MAX_VERSUCHE) return { aktion: "aufgegeben" };
   const r = await discordPosten(A, { wurzel, jetzt: t, sende, tag: w.datum });
+  if (beiLauf) { try { if (!r.ok) beiLauf(false, r.grund); else if (r.gepostet) beiLauf(true, r.versionen.length + (r.versionen.length === 1 ? " Version" : " Versionen") + " gepostet"); } catch { /* Protokoll darf den Planer nie stören */ } }
   return { aktion: r.ok ? (r.gepostet ? "gepostet" : "nichts-neues") : "fehler", ...r };
 }
 // Zeitgeber: jede Minute (unref – hält den Prozess nicht am Leben), auch einmal gleich beim Start (Nachholen nach Neustart)
-export function discordPlanen(A, { wurzel, jetzt = () => Date.now(), intervallMs = 60e3, sende = senden } = {}) {
+export function discordPlanen(A, { wurzel, jetzt = () => Date.now(), intervallMs = 60e3, sende = senden, beiLauf = null } = {}) {
   let laeuft = false;
   const lauf = async () => {
     if (laeuft) return null;
     laeuft = true;
-    try { return await discordTakt(A, { wurzel, jetzt, sende }); } catch (e) { console.error("Discord-Zusammenfassung:", String((e && e.message) || e).replace(/\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+/g, "/api/webhooks/***")); return null; } finally { laeuft = false; }
+    try { return await discordTakt(A, { wurzel, jetzt, sende, beiLauf }); } catch (e) { console.error("Discord-Zusammenfassung:", String((e && e.message) || e).replace(/\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+/g, "/api/webhooks/***")); return null; } finally { laeuft = false; }
   };
   lauf();
   const t = setInterval(lauf, intervallMs); t.unref?.();

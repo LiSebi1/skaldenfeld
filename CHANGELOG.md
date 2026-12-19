@@ -4,6 +4,34 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.142 — 19.12.2026
+Admin: Kasten „⚙️ Aufgaben“ im Dashboard.
+
+### Hinzugefügt
+- **Kasten „⚙️ Aufgaben“** (Design von Sebastian freigegeben):
+  - Normal eine Zeile: „✓ alle N in Ordnung · als Nächstes: …“.
+  - Aufgeklappt je Aufgabe eine Zeile mit „zuletzt → als Nächstes“, dazu ein Verlauf der letzten 20 Läufe.
+  - Bei einem Fehler rot umrandet, der Fehler steht direkt in der Zeile.
+  - Aufgaben:
+    - Spiel aktualisieren und Sicherung (aus den systemd-Zeitplänen am Server)
+    - Discord-Post
+    - Meldungen aufräumen
+    - Ticket-Prüfung (Claude meldet sich über `server/aufgabe-melden.js`; nach 26 h ohne Meldung „überfällig“)
+    - Letztes Release
+- `GET /admin/api/aufgaben`, Ablage `aufgaben.json` (höchstens 200 Läufe).
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Neu 27 Aufgaben-Tests:
+    - systemd-Ausgabe (CET/CEST/UTC), Sicherung ok bzw. fehlgeschlagen, ohne systemctl „nur am Server“.
+    - Discord aus, an und Fehler, ohne Geheimnisse in der Antwort.
+    - Ticket-Prüfung überfällig, Verlauf-Grenzen, Werkzeug als Programm (Exit 1 bei unbekannter Aufgabe).
+    - 401 ohne Anmeldung.
+- Admin im Browser (Wegwerf-Instanz) auf PC, iPad und iPhone: zugeklappt, aufgeklappt, Verlauf und Fehleransicht. Kein seitliches Scrollen, keine Fehler.
+
 ## 0.7.141 — 19.12.2026
 Englische Erzählerstimme.
 

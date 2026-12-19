@@ -20,15 +20,17 @@
 //   mail.json            { benutzer, imapHost, imapPort, smtpHost, smtpPort, von, schalter: { … }, geaendert, geaendertVon }   Postfach-Einstellungen
 //   mail-passwort.json   { passwort, geaendert }   Postfach-Passwort GETRENNT, Dateirechte 0600; wird nie über die Schnittstelle ausgegeben
 //   discord.json         { an, uhrzeit, kanal, letzteVersion, letzterTag, letzterPost: { zeit, versionen[] }, letzterFehler: { zeit, text }, versuche: { tag, n } }
+//   aufgaben.json        { laeufe: [ { zeit, aufgabe, ok, text } ] }   Verlauf für den Dashboard-Kasten „Aufgaben“ (höchstens 200, älteste fallen weg)
 //   discord-webhook.json { url, geaendert }   Discord-Webhook GETRENNT, Dateirechte 0600; wird nie über die Schnittstelle ausgegeben (server/discord.js)
 
 import { createHmac, createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { readFileSync, writeFileSync, renameSync, statSync, readdirSync, mkdirSync, rmSync, chmodSync } from "node:fs";
 import { join } from "node:path";
+import { execFile } from "node:child_process";
 import { imapVerbinden } from "./mail/imap.js";
 import { pruefeAnmeldung, zerlegeAdresse } from "./mail/smtp.js";
 import { externStatus, externErzeugen, externAusschalten } from "./extern.js";
-import { webhookPruefen, uhrzeitPruefen, karteLesen, discordVorschau, discordPosten, senden as discordSenden } from "./discord.js";
+import { webhookPruefen, uhrzeitPruefen, wienZeit, wienZuMs, karteLesen, discordVorschau, discordPosten, senden as discordSenden } from "./discord.js";
 import { nameNormal, NAME_MUSTER, PASSWORT_MIN, kontoAnlegen, alleAbmelden, kontoSperren, geschenkSetzen, testKontoSetzen, alphaSetzen,
   sitzungPruefen, cookieWert, sende, koerper, bremse } from "./konto.js";
 
@@ -79,6 +81,8 @@ export function adminAblage(verzeichnis) {
     // Discord-Zusammenfassung: Einstellungen/Stand und Webhook getrennt; die Adresse liest nur der Server selbst (discordWebhookLesen)
     discord: () => { const d = lies("discord.json", {}); return { ...DISCORD_STANDARD, ...(d && typeof d === "object" && !Array.isArray(d) ? d : {}) }; },
     discordSchreiben: (d) => schreib("discord.json", d),
+    aufgaben: () => { const a = lies("aufgaben.json", {}); return { laeufe: Array.isArray(a && a.laeufe) ? a.laeufe.filter((x) => x && typeof x === "object") : [] }; },
+    aufgabenSchreiben: (a) => schreib("aufgaben.json", a),
     discordWebhookGesetzt: () => { const u = lies("discord-webhook.json", null)?.url; return webhookPruefen(u); },
     discordWebhookLesen: () => { const u = lies("discord-webhook.json", null)?.url; return webhookPruefen(u) ? u : null; },
     discordWebhookSetzen: (url) => {
@@ -357,7 +361,10 @@ export function meldungenAufraeumen(A, jetzt = Date.now()) {
 }
 // Beim Start und danach einmal täglich; der Zeitgeber hält den Prozess nicht am Leben. `jetzt` ist für Tests einspeisbar.
 export function meldungenAufraeumenPlanen(A, { jetzt = () => Date.now(), intervallMs = 864e5 } = {}) {
-  const lauf = () => { try { return meldungenAufraeumen(A, jetzt()); } catch (e) { console.error("Meldungen aufräumen:", e.message); return null; } };
+  const lauf = () => {
+    try { const r = meldungenAufraeumen(A, jetzt()); aufgabeLaufStumm(A, "meldungen-aufraeumen", true, r.geloescht + " gelöscht", jetzt()); return r; }
+    catch (e) { console.error("Meldungen aufräumen:", e.message); aufgabeLaufStumm(A, "meldungen-aufraeumen", false, e.message, jetzt()); return null; }
+  };
   lauf();
   const t = setInterval(lauf, intervallMs); t.unref?.();
   return t;
@@ -402,6 +409,162 @@ export function meldeHandler(kontoAbl, A, opts = {}) {
     } catch (e) {
       return sende(res, e.code === 413 ? 413 : 400, { fehler: e.code === 413 ? "Zu groß" : "Fehlerhafte Anfrage" }), true;
     }
+  };
+}
+
+// ---------- Aufgaben (Dashboard-Kasten „⚙️ Aufgaben“) ----------
+// Zeigt, ob die regelmäßigen Aufgaben laufen: Spiel aktualisieren und Sicherung (systemd, nur am Linux-Server), Discord-Post,
+// Meldungen aufräumen, Ticket-Prüfung (Claude meldet sich per server/aufgabe-melden.js) und das letzte Release.
+// Verlauf in aufgaben.json (höchstens 200 Läufe). Es gibt hier nie Pfade, Adressen oder Geheimnisse – nur kurze Texte.
+export const AUFGABEN_MAX = 200;
+export const AUFGABEN_TEXT_MAX = 200;
+export const AUFGABEN_MELDBAR = ["ticket-pruefung", "release"];   // nur diese IDs darf server/aufgabe-melden.js eintragen
+export const TICKET_UHRZEIT = "08:12";
+export const TICKET_UEBERFAELLIG_MS = 26 * 3600e3;
+export const AKTUALISIEREN_UEBERFAELLIG_MS = 20 * 60e3;
+const AUFGABEN_NAMEN = { aktualisieren: "Spiel aktualisieren", sicherung: "Sicherung", "ticket-pruefung": "Ticket-Prüfung", discord: "Discord-Post",
+  "meldungen-aufraeumen": "Meldungen aufräumen", release: "Letztes Release" };
+const aufgabeText = (t) => String(t == null ? "" : t).replace(/\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+/g, "/api/webhooks/***").replace(/[\u0000-\u001f]+/g, " ").trim().slice(0, AUFGABEN_TEXT_MAX);
+// Einen Lauf eintragen (atomar wie alle Ablagen). Gibt den Eintrag zurück.
+export function aufgabeLauf(A, aufgabe, ok, text, jetzt = Date.now()) {
+  const e = { zeit: new Date(jetzt).toISOString(), aufgabe: String(aufgabe).slice(0, 40), ok: ok === true, text: aufgabeText(text) };
+  A.aufgabenSchreiben({ laeufe: [...A.aufgaben().laeufe, e].slice(-AUFGABEN_MAX) });
+  return e;
+}
+export function aufgabeLaufStumm(A, aufgabe, ok, text, jetzt = Date.now()) {   // für Planer: das Protokoll darf nie etwas stören
+  try { return aufgabeLauf(A, aufgabe, ok, text, jetzt); } catch (e) { console.error("Aufgaben-Verlauf:", e.message); return null; }
+}
+const ZONEN = { UTC: 0, GMT: 0, Z: 0, CET: 60, MEZ: 60, CEST: 120, MESZ: 120 };
+const z2 = (n) => String(n).padStart(2, "0");
+// „Sat 2026-12-19 01:30:00 CET“ (englisch), „Sa 2026-12-19 01:30:00 CET“, „19.12.2026 01:30:00 MEZ“ → Unix-ms; sonst null („n/a“, leer, 0)
+export function systemdZeit(text) {
+  const t = String(text == null ? "" : text).trim();
+  let J, M, T, h, mi, sek, rest;
+  let m = /(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d):(\d\d)(?:\.\d+)?\s*([A-Za-z]{1,5}|[+-]\d\d:?\d\d)?/.exec(t);
+  if (m) { J = +m[1]; M = +m[2]; T = +m[3]; h = +m[4]; mi = +m[5]; sek = +m[6]; rest = m[7]; }
+  else {
+    m = /(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4})[ ,]+(\d\d):(\d\d):(\d\d)\s*([A-Za-z]{1,5}|[+-]\d\d:?\d\d)?/.exec(t);
+    if (!m) return null;
+    J = +m[3]; M = +m[2]; T = +m[1]; h = +m[4]; mi = +m[5]; sek = +m[6]; rest = m[7];
+  }
+  if (J < 2000 || M < 1 || M > 12 || T < 1 || T > 31 || h > 23 || mi > 59 || sek > 60) return null;
+  if (rest && Object.hasOwn(ZONEN, rest.toUpperCase())) return Date.UTC(J, M - 1, T, h, mi, sek) - ZONEN[rest.toUpperCase()] * 60e3;
+  const v = rest && /^([+-])(\d\d):?(\d\d)$/.exec(rest);
+  if (v) return Date.UTC(J, M - 1, T, h, mi, sek) - (v[1] === "-" ? -1 : 1) * (+v[2] * 60 + +v[3]) * 60e3;
+  const w = wienZuMs(J + "-" + z2(M) + "-" + z2(T), z2(h) + ":" + z2(mi));   // keine/unbekannte Zone: Wiener Wanduhr (der Server läuft in Wien)
+  return Number.isNaN(w) ? null : w + sek * 1000;
+}
+// Ausgabe von „systemctl show“ (Zeilen Name=Wert) → Objekt
+export function systemdAuswerten(text) {
+  const o = {};
+  for (const z of String(text == null ? "" : text).split(/\r?\n/)) { const i = z.indexOf("="); if (i > 0) o[z.slice(0, i)] = z.slice(i + 1).trim(); }
+  return o;
+}
+function systemctlStandard(unit, eigenschaften) {
+  return new Promise((fertig) => {
+    if (process.platform !== "linux") return fertig(null);   // Windows/Mac: gibt es nicht
+    try {
+      execFile("systemctl", ["show", "--no-pager", unit, "-p", eigenschaften.join(",")],
+        { timeout: 3000, windowsHide: true, maxBuffer: 64 * 1024, env: { ...process.env, LC_ALL: "C" } }, (e, aus) => fertig(e ? null : String(aus)));
+    } catch { fertig(null); }
+  });
+}
+const DIENST_FELDER = ["LoadState", "ActiveState", "Result", "ExecMainStatus", "ExecMainStartTimestamp", "ExecMainExitTimestamp"];
+const TIMER_FELDER = ["LoadState", "ActiveState", "LastTriggerUSec", "NextElapseUSecRealtime"];
+// Liest die vier Einheiten parallel; `sys(einheit, felder)` liefert den Text von systemctl oder null (nicht vorhanden/Fehler/Zeitlimit)
+export async function systemdLesen(sys = systemctlStandard) {
+  const lies = async (einheit, felder) => { try { const t = await sys(einheit, felder); return typeof t === "string" && t.trim() ? systemdAuswerten(t) : null; } catch { return null; } };
+  const [aD, aT, sD, sT] = await Promise.all([lies("skaldenfeld-aktualisieren.service", DIENST_FELDER), lies("skaldenfeld-aktualisieren.timer", TIMER_FELDER),
+    lies("skaldenfeld-sichern.service", DIENST_FELDER), lies("skaldenfeld-sichern.timer", TIMER_FELDER)]);
+  return { aktualisieren: { dienst: aD, timer: aT }, sicherung: { dienst: sD, timer: sT } };
+}
+// nächster Zeitpunkt „HH:MM“ (Wiener Zeit) nach `jetzt` in ms
+export function naechsteWien(jetzt, uhrzeit) {
+  const heute = wienZeit(jetzt).datum;
+  const t = wienZuMs(heute, uhrzeit);
+  if (t > jetzt) return t;
+  return wienZuMs(wienZeit(wienZuMs(heute, "12:00") + 24 * 3600e3).datum, uhrzeit);
+}
+const groesse = (kb) => (kb >= 1024 ? (Math.round(kb / 102.4) / 10).toString().replace(".", ",") + " MB" : Math.round(kb) + " KB");
+function systemdFehlerText(d) {
+  const r = String(d.Result || "").replace(/[^a-z-]/g, "").slice(0, 30);
+  if (r === "exit-code") return "Exit-Code " + (/^\d{1,3}$/.test(d.ExecMainStatus || "") ? d.ExecMainStatus : "?");
+  if (r === "timeout") return "Zeitüberschreitung";
+  if (r === "signal" || r === "core-dump") return "abgebrochen (Signal)";
+  return "fehlgeschlagen" + (r ? " (" + r + ")" : "");
+}
+// Eine systemd-Aufgabe (Dienst + Timer) → Status. d = Dienst (oder null = nicht lesbar), t = Timer (oder null)
+function systemdAufgabe(basis, d, t, jetzt, { naechste, ueberfaellig = null }) {
+  if (!d) return { ...basis, status: "unbekannt", text: "nur am Server" };
+  if (d.LoadState === "not-found") return { ...basis, status: "aus", text: "nicht eingerichtet" };
+  const start = systemdZeit(d.ExecMainStartTimestamp), ende = systemdZeit(d.ExecMainExitTimestamp), letzt = systemdZeit(t && t.LastTriggerUSec);
+  const zuletzt = ende || start || letzt || null;
+  let next = systemdZeit(t && t.NextElapseUSecRealtime);
+  if (!next || next < jetzt - 60e3) next = naechste(zuletzt, jetzt);
+  const a = { ...basis, zuletzt: zuletzt ? new Date(zuletzt).toISOString() : null, naechste: next ? new Date(next).toISOString() : null, text: "" };
+  if (d.Result && d.Result !== "success") return { ...a, status: "fehler", text: systemdFehlerText(d) };
+  if (!zuletzt) return { ...a, status: "wartet", text: "noch nicht gelaufen" };
+  if (t && t.ActiveState && t.ActiveState !== "active" && t.LoadState !== "not-found") return { ...a, status: "aus", text: "Timer nicht aktiv" };
+  if (ueberfaellig && jetzt - zuletzt > ueberfaellig) return { ...a, status: "wartet", text: "überfällig" };
+  return { ...a, status: "ok" };
+}
+// Die ganze Liste für den Kasten. `sysd` kommt aus systemdLesen (oder null = kein systemd). Wirft nie wegen fehlender Dateien.
+export function aufgabenAnsicht(A, wurzel, opts = {}, jetzt = Date.now(), sysd = null) {
+  const iso = (ms) => (ms ? new Date(ms).toISOString() : null);
+  const laeufe = A.aufgaben().laeufe;
+  const letzter = (id) => { for (let i = laeufe.length - 1; i >= 0; i--) if (laeufe[i].aufgabe === id) return laeufe[i]; return null; };
+  const mk = (id, wer, plan) => ({ id, name: AUFGABEN_NAMEN[id], wer, plan, status: "unbekannt", zuletzt: null, naechste: null, text: "" });
+  let sv = null; try { sv = serverStatus(wurzel, opts); } catch { /* ohne Versionsdatei: keine Angaben */ }
+  const liste = [];
+
+  // 1 + 2: systemd
+  const sa = sysd && sysd.aktualisieren || {}, ss = sysd && sysd.sicherung || {};
+  liste.push(systemdAufgabe(mk("aktualisieren", "server", "alle 2 min"), sa.dienst || null, sa.timer || null, jetzt,
+    { naechste: (z) => (z ? z + 2 * 60e3 : null), ueberfaellig: AKTUALISIEREN_UEBERFAELLIG_MS }));
+  const sich = systemdAufgabe(mk("sicherung", "server", "01:30"), ss.dienst || null, ss.timer || null, jetzt, { naechste: (z, j) => naechsteWien(j, "01:30") });
+  const letzteSicherung = sv && Array.isArray(sv.sicherungen) ? [...sv.sicherungen].sort((x, y) => (Date.parse(y.zeit) || 0) - (Date.parse(x.zeit) || 0))[0] : null;
+  if (sich.status === "ok" && letzteSicherung && Number(letzteSicherung.kb) > 0) sich.text = groesse(Number(letzteSicherung.kb));
+  liste.push(sich);
+
+  // 3: Discord
+  const c = A.discord(), uhr = uhrzeitPruefen(c.uhrzeit) ? c.uhrzeit : "18:00", dc = mk("discord", "server", "täglich " + uhr);
+  const heute = wienZeit(jetzt).datum;
+  const letzterPostMs = Date.parse(c.letzterPost && c.letzterPost.zeit) || 0, tagZeit = c.letzterTag ? wienZuMs(c.letzterTag, uhr) : 0;
+  const dcZuletzt = Math.max(letzterPostMs, Number.isNaN(tagZeit) ? 0 : tagZeit) || null;
+  if (c.an !== true || !A.discordWebhookGesetzt()) liste.push({ ...dc, status: "aus", zuletzt: iso(dcZuletzt), text: c.an === true ? "kein Webhook hinterlegt" : "ausgeschaltet" });
+  else {
+    const naechste = c.letzterTag === heute ? wienZuMs(wienZeit(wienZuMs(heute, "12:00") + 24 * 3600e3).datum, uhr) : wienZuMs(heute, uhr);
+    if (c.letzterFehler && c.letzterFehler.zeit) liste.push({ ...dc, status: "fehler", zuletzt: iso(Date.parse(c.letzterFehler.zeit) || null), naechste: iso(naechste), text: aufgabeText(c.letzterFehler.text) });
+    else if (c.letzterTag === heute) liste.push({ ...dc, status: "ok", zuletzt: iso(dcZuletzt), naechste: iso(naechste), text: letzterPostMs && wienZeit(letzterPostMs).datum === heute ? "gepostet" : "nichts Neues" });
+    else liste.push({ ...dc, status: "wartet", zuletzt: iso(dcZuletzt), naechste: iso(naechste), text: "" });
+  }
+
+  // 4: Meldungen aufräumen (täglich im Server-Prozess)
+  const ma = mk("meldungen-aufraeumen", "server", "täglich"), l4 = letzter("meldungen-aufraeumen"), z4 = l4 ? Date.parse(l4.zeit) : null;
+  liste.push(l4 ? { ...ma, status: l4.ok ? "ok" : "fehler", zuletzt: l4.zeit, naechste: iso(z4 + 864e5), text: l4.text || "" } : { ...ma, text: "noch kein Lauf" });
+
+  // 5: Ticket-Prüfung (Claude meldet sich selbst)
+  const tp = mk("ticket-pruefung", "claude", "täglich " + TICKET_UHRZEIT), l5 = letzter("ticket-pruefung"), z5 = l5 ? Date.parse(l5.zeit) : null;
+  const n5 = iso(naechsteWien(jetzt, TICKET_UHRZEIT));
+  if (!l5) liste.push({ ...tp, status: "wartet", naechste: n5, text: "noch nie gemeldet" });
+  else if (!l5.ok) liste.push({ ...tp, status: "fehler", zuletzt: l5.zeit, naechste: n5, text: l5.text || "Fehler" });
+  else if (jetzt - z5 > TICKET_UEBERFAELLIG_MS) liste.push({ ...tp, status: "wartet", zuletzt: l5.zeit, naechste: n5, text: "überfällig" });
+  else liste.push({ ...tp, status: "ok", zuletzt: l5.zeit, naechste: n5, text: l5.text || "" });
+
+  // 6: letztes Release (kein Zeitplan)
+  const rel = mk("release", "claude", sv && sv.version ? "v" + sv.version : "–"), l6 = letzter("release"), cz = sv && sv.commitZeit ? Date.parse(sv.commitZeit) : NaN;
+  if (l6 && !l6.ok && (!(cz > 0) || Date.parse(l6.zeit) >= cz)) liste.push({ ...rel, status: "fehler", zuletzt: l6.zeit, text: l6.text || "Fehler" });
+  else if (cz > 0) liste.push({ ...rel, status: "ok", zuletzt: iso(cz), text: aufgabeText(sv.commitText) });
+  else if (l6) liste.push({ ...rel, status: "ok", zuletzt: l6.zeit, text: l6.text || "" });   // PC ohne Server-Angaben: die gemeldete Veröffentlichung zählt
+  else liste.push({ ...rel, status: "unbekannt", text: "keine Angaben" });
+
+  const aktiv = liste.filter((x) => x.status !== "aus" && x.status !== "unbekannt"), fehler = liste.filter((x) => x.status === "fehler");
+  const kommend = liste.filter((x) => x.id !== "aktualisieren" && x.naechste && x.status !== "aus" && Date.parse(x.naechste) >= jetzt).sort((x, y) => Date.parse(x.naechste) - Date.parse(y.naechste))[0];
+  return {
+    aufgaben: liste,
+    verlauf: laeufe.slice(-20).reverse().map((x) => ({ zeit: x.zeit, aufgabe: x.aufgabe, name: AUFGABEN_NAMEN[x.aufgabe] || String(x.aufgabe), ok: x.ok === true, text: aufgabeText(x.text) })),
+    naechste: kommend ? { name: kommend.name, zeit: kommend.naechste } : null,
+    zusammenfassung: { ok: fehler.length === 0, anzahl: aktiv.length, aus: liste.length - aktiv.length, fehler: fehler.map((x) => ({ id: x.id, name: x.name, text: x.text, seit: x.zuletzt })) },
   };
 }
 
@@ -663,6 +826,9 @@ export function adminHandler(kontoAbl, A, opts = {}) {
   const dcBremse = opts.discordBremse || discordTestBremse();
   const dcSende = opts.discordSende || discordSenden;   // nur Tests speisen eine eigene Funktion ein
   let dcLaeuft = false;
+  const sysAbfrage = opts.systemctl || systemctlStandard, sysCacheMs = opts.aufgabenCacheMs ?? 30000;   // systemctl höchstens alle 30 s fragen
+  let sysCache = null;
+  const sysd = async (j) => { if (sysCache && j - sysCache.t < sysCacheMs) return sysCache.w; const w = await systemdLesen(sysAbfrage); sysCache = { t: j, w }; return w; };
   const sicher = !!opts.sicher, schluessel = opts.schluessel || "";
   const KOPF = { "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow" };
   const antw = (res, code, obj, kopf = {}) => sende(res, code, obj, { ...KOPF, ...kopf });
@@ -729,6 +895,7 @@ export function adminHandler(kontoAbl, A, opts = {}) {
           if (!Object.hasOwn(kontoAbl.konten(), n)) return antw(res, 404, { fehler: "Spieler nicht gefunden" }), true;
           return antw(res, 200, spielzeiten(A, n, Date.now())), true;
         }
+        if (weg === "aufgaben") { const j = Date.now(); return antw(res, 200, aufgabenAnsicht(A, wurzel, opts, j, await sysd(j))), true; }   // Kasten „Aufgaben“
         if (weg === "discord/karte") {   // Tageskarte als Bild für die Vorschau: nur web/bilder/neu/tag-JJJJ-MM-TT.(jpg|png)
           const k = karteLesen(wurzel, new URL(req.url, "http://x").searchParams.get("tag") || "");
           if (!k) return antw(res, 404, { fehler: "Keine Tageskarte" }), true;

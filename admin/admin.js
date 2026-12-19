@@ -13,7 +13,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   var RSTATUS = ["bezahlt", "fehlgeschlagen", "erstattet"];
 
   // ---------- Zustand ----------
-  var D = { ich: null, uebersicht: null, spieler: [], missionen: null, meldungen: [], rechnungen: [], rechnungenGeladen: false, laeufe: [] };
+  var D = { ich: null, uebersicht: null, aufgaben: null, spieler: [], missionen: null, meldungen: [], rechnungen: [], rechnungenGeladen: false, laeufe: [] };
   var spielerFilter = "alle", rFilter = "alle", mStatus = "offen", mArt = "alle", mQuelle = "alle";
   var anmeldung = { name: "", passwort: "" };
   var timer = null;
@@ -207,7 +207,12 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   function ladeAlles() {
     return Promise.all([ladeUebersicht(), ladeSpieler(), ladeRechnungen(), ladeMeldungen(), ladeLaeufe(), ladeExtern()]).then(function () { if (meldSig === null) meldSig = meldungsSig(); alleZeigen(); titelZaehler(); });
   }
-  function ladeUebersicht() { return api("uebersicht").then(function (r) { if (r.ok) D.uebersicht = r.daten; }); }
+  function ladeUebersicht() {
+    return Promise.all([
+      api("uebersicht").then(function (r) { if (r.ok) D.uebersicht = r.daten; }),
+      api("aufgaben").then(function (r) { if (r.ok) D.aufgaben = r.daten; })   // Kasten „Aufgaben“: bei jedem Auffrischen des Dashboards mitladen
+    ]);
+  }
   function ladeSpieler() {
     return api("spieler").then(function (r) {
       if (r.ok) { D.spieler = Array.isArray(r.daten.spieler) ? r.daten.spieler : []; D.missionen = r.daten.missionen != null ? num(r.daten.missionen) : null; }
@@ -275,6 +280,60 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     var nm = Array.isArray(u.neueMeldungen) ? u.neueMeldungen : [];
     $("d-meldungen").innerHTML = nm.length ? nm.slice(0, 5).map(meldungsZeile).join("") : '<li class="leer-klein" style="display:block">Keine neuen Meldungen. 🎉</li>';
     serverZeigen(sv);
+    aufgabenZeigen();
+  }
+  // ---------- Kasten „⚙️ Aufgaben“ (zugeklappt = eine Zeile; Zustand wird gemerkt) ----------
+  var AU_SCHLUESSEL = "skaldenfeld-admin-aufgaben-offen";
+  var AU = { offen: false, verlauf: false };
+  try { AU.offen = window.localStorage.getItem(AU_SCHLUESSEL) === "1"; } catch (e) { /* ohne Speicher: zugeklappt */ }
+  function auKurz(t) {   // „09:20“ / „gestern 09:20“ / „morgen 08:12“ / „19.12. 09:20“
+    if (t == null) return "";
+    var x = new Date(t), h = String(x.getHours()).padStart(2, "0") + ":" + String(x.getMinutes()).padStart(2, "0");
+    var tag = Math.round((new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime() - new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()).getTime()) / TAG);
+    if (tag === 0) return h;
+    if (tag === 1) return "morgen " + h;
+    if (tag === -1) return "gestern " + h;
+    return x.getDate() + "." + (x.getMonth() + 1) + ". " + h;
+  }
+  function auZeit(a) {
+    var z = zeitMs(a.zuletzt), n = zeitMs(a.naechste);
+    if (z != null && n != null) return auKurz(z) + " → " + auKurz(n);
+    if (z != null) return auKurz(z);
+    if (n != null) return "→ " + auKurz(n);
+    return "–";
+  }
+  var AU_ICON = { ok: "✓", fehler: "✗", wartet: "◷", aus: "–", unbekannt: "–" };
+  function aufgabenZeigen() {
+    var box = $("d-aufgaben"), a = D.aufgaben;
+    if (!a || !Array.isArray(a.aufgaben)) { box.hidden = true; return; }
+    var z = a.zusammenfassung || {}, fehler = Array.isArray(z.fehler) ? z.fehler : [], f = fehler[0];
+    box.hidden = false;
+    box.classList.toggle("fehl", !!f);
+    var kopf = '<div class="au-kopf"><b>⚙️ Aufgaben</b>';
+    if (f) kopf += '<span class="au-st schlecht">✗ ' + esc(f.name) + (f.text ? ": " + esc(f.text) : "") + "</span>" + (f.seit ? '<span class="au-rest">· seit ' + esc(auKurz(zeitMs(f.seit))) + "</span>" : "") + (fehler.length > 1 ? '<span class="au-rest">· +' + (fehler.length - 1) + " weitere</span>" : "");
+    else {
+      kopf += '<span class="au-st gut">✓ alle ' + num(z.anzahl) + " in Ordnung</span>";
+      if (!AU.offen && a.naechste) kopf += '<span class="au-rest">· als Nächstes: ' + esc(a.naechste.name) + " " + esc(auKurz(zeitMs(a.naechste.zeit))) + "</span>";
+      if (!AU.offen && num(z.aus)) kopf += '<span class="au-rest">· ' + num(z.aus) + " nicht aktiv</span>";
+    }
+    kopf += '<button type="button" class="au-auf" data-a="aufgaben-auf" aria-expanded="' + (AU.offen ? "true" : "false") + '">' + (AU.offen ? "Zuklappen ▴" : "Details ▾") + "</button></div>";
+    var h = kopf;
+    if (AU.offen) {
+      h += '<ul class="au-liste">' + a.aufgaben.map(function (x) {
+        var st = AU_ICON[x.status] ? x.status : "unbekannt";
+        var text = x.text && (st !== "ok" || x.id === "release" || x.id === "sicherung" || x.id === "ticket-pruefung") ? x.text : "";
+        return '<li><span class="au-ic ' + esc(st) + '">' + AU_ICON[st] + "</span><span>" + esc(x.name) + (x.plan ? " <small>· " + esc(x.plan) + "</small>" : "") + '</span>' + (st === "aus" || st === "unbekannt" ? "" : '<span class="au-z">' + esc(auZeit(x)) + "</span>") +
+          (text ? '<span class="au-t ' + esc(st) + '">' + esc(text) + "</span>" : "") + "</li>";
+      }).join("") + "</ul>";
+      h += '<button type="button" class="au-verl" data-a="aufgaben-verlauf" aria-expanded="' + (AU.verlauf ? "true" : "false") + '">' + (AU.verlauf ? "Verlauf ausblenden ▴" : "Verlauf anzeigen →") + "</button>";
+      if (AU.verlauf) {
+        var v = Array.isArray(a.verlauf) ? a.verlauf : [];
+        h += '<ul class="au-verlauf">' + (v.length ? v.map(function (x) {
+          return '<li><span class="au-z">' + esc(auKurz(zeitMs(x.zeit))) + '</span><span class="au-ic ' + (x.ok ? "ok" : "fehler") + '">' + (x.ok ? "✓" : "✗") + '</span><span class="au-w">' + esc(x.name) + (x.text ? " <small>– " + esc(x.text) + "</small>" : "") + "</span></li>";
+        }).join("") : '<li class="leer-klein" style="display:block">Noch keine Läufe aufgezeichnet.</li>') + "</ul>";
+      }
+    }
+    box.innerHTML = h;
   }
   function serverZeigen(sv) {
     var h = "", sich = Array.isArray(sv.sicherungen) ? sv.sicherungen : [], akt = Array.isArray(sv.aktualisierungen) ? sv.aktualisierungen : [];
@@ -985,6 +1044,8 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     var d = el.dataset, a = d.a;
     if (el.tagName === "A" && a !== "rechnung-suche" && a !== "spieler-von-rechnung" && a !== "neu-filter") e.preventDefault();
     switch (a) {
+      case "aufgaben-auf": AU.offen = !AU.offen; try { window.localStorage.setItem(AU_SCHLUESSEL, AU.offen ? "1" : "0"); } catch (err) { /* egal */ } aufgabenZeigen(); break;
+      case "aufgaben-verlauf": AU.verlauf = !AU.verlauf; aufgabenZeigen(); break;
       case "spieler-detail": spielerDetail(d.name); break;
       case "rechnung-detail": rechnungDetail(d.nr); break;
       case "meldung-detail": meldungDetail(d.id); break;

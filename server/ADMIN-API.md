@@ -262,3 +262,35 @@ Eine Sitzung endet nach 30 min ohne Lebenszeichen; Pausen über 3 min innerhalb 
 `GET /api/registrieren/raetsel` → signierte Rechenaufgabe `{ token, zufall, bits, teile, ausgestellt, ablauf, minMs }` (gültig 10 min, einmalig, höchstens 120 Abrufe je Adresse und Stunde).
 `POST /api/registrieren` verlangt `raetsel: { token, loesung: [Zahl je Teil] }`; Fehler `feld: "raetsel"` mit `grund`: `ungueltig`, `abgelaufen`, `benutzt`, `falsch`, `zu_schnell` (Absenden früher als 3 s nach dem Holen).
 Wegwerf-E-Mail-Adressen (`server/wegwerf-domains.txt`) → 400, Feld `email`. `POST /api/anmelden`: 429 mit `warten` (Sekunden) und `Retry-After`, wenn die Adresse (5 Fehlversuche / 15 min) oder der Konto-Name (10 / 15 min → 15 min Pause) gesperrt ist.
+
+## Aufgaben (Dashboard-Kasten „⚙️ Aufgaben“, 19.12.2026)
+`GET /admin/api/aufgaben` (nur angemeldete Admins, sonst 401):
+```json
+{ "aufgaben": [ { "id": "sicherung", "name": "Sicherung", "wer": "server", "plan": "01:30", "status": "ok",
+                  "zuletzt": "2026-12-19T00:30:09.000Z", "naechste": "2026-12-20T00:30:00.000Z", "text": "2 MB" }, … 6 Einträge ],
+  "verlauf": [ { "zeit": "…", "aufgabe": "ticket-pruefung", "name": "Ticket-Prüfung", "ok": true, "text": "…" }, … höchstens 20, neueste zuerst ],
+  "naechste": { "name": "Discord-Post", "zeit": "…" },
+  "zusammenfassung": { "ok": true, "anzahl": 5, "aus": 1, "fehler": [ { "id": "…", "name": "…", "text": "…", "seit": "…" } ] } }
+```
+Reihenfolge/IDs: `aktualisieren` (alle 2 min), `sicherung` (01:30), `discord` (Uhrzeit aus `discord.json`), `meldungen-aufraeumen` (täglich, im Server-Prozess),
+`ticket-pruefung` (Claude, täglich 08:12 Wien), `release` (kein Zeitplan; `plan` = „v…“, `zuletzt`/`text` = Commit-Zeit/-Text aus dem Serverstand).
+`wer`: `server` oder `claude`. `status`: `ok`, `fehler`, `wartet` (noch nicht dran oder überfällig – kein Fehler), `aus`, `unbekannt` (z. B. „nur am Server“).
+`naechste` (oben) = früheste kommende Aufgabe, ohne „Spiel aktualisieren“. Die Antwort enthält nie Pfade, Webhook-Adresse oder Geheimnisse.
+
+**Datenquellen**
+- *Spiel aktualisieren*, *Sicherung*: am Linux-Server `systemctl show skaldenfeld-aktualisieren.service|.timer` und `skaldenfeld-sichern.service|.timer`
+  (`execFile`, Zeitlimit 3 s, Ergebnis 30 s zwischengespeichert; läuft als Benutzer `skaldenfeld`, `show` braucht keine Rechte). Gelesen werden `Result`, `ExecMainStatus`,
+  `ExecMainStartTimestamp`, `ExecMainExitTimestamp`, beim Timer `LastTriggerUSec`, `NextElapseUSecRealtime`, `ActiveState`. Zeiten wie `Sat 2026-12-19 01:30:00 CET`
+  (auch deutsch/ohne Zone = Wiener Zeit, CET/CEST/UTC). `Result` ≠ `success` → `fehler` („Exit-Code 2“, „Zeitüberschreitung“ …). Aktualisierung > 20 min her → `wartet` „überfällig“.
+  Ohne `systemctl` (Windows/PC, Test) → `unbekannt` „nur am Server“. Sicherung: Größe der letzten aus `sicherungen.json` (Statusordner).
+- *Discord-Post*: `discord.json` (aus oder kein Webhook → `aus`; `letzterFehler` → `fehler`; heute nicht gepostet → `wartet`).
+- *Meldungen aufräumen*, *Discord-Fehler/-Posts*, *Ticket-Prüfung*, *Release-Meldungen*: Verlauf `aufgaben.json` (`{ "laeufe": [ { "zeit", "aufgabe", "ok", "text" } ] }`, höchstens 200, älteste fallen weg).
+  Der Server trägt „Meldungen aufräumen“ bei jedem Lauf und den Discord-Planer bei jedem echten Post/Fehler selbst ein (`aufgabeLauf` in `server/admin.js`).
+- *Ticket-Prüfung*: meldet sich selbst (siehe unten). Keine Meldung seit > 26 h → `wartet` „überfällig“; letzte Meldung `fehler` → `fehler`.
+
+**Werkzeug für Claude** (`server/aufgabe-melden.js`, auf dem Server als Benutzer `skaldenfeld`, sonst gehört `aufgaben.json` danach root):
+```
+sudo -u skaldenfeld SKALDENFELD_DATEN=/var/lib/skaldenfeld/kontodaten node /opt/skaldenfeld/server/aufgabe-melden.js <aufgabe-id> ok|fehler [text|-]
+```
+Erlaubte IDs: `ticket-pruefung`, `release`. Text höchstens 200 Zeichen (länger wird gekürzt), `-` = Text von der Standardeingabe (Umlaute über SSH).
+Ausgabe: eine JSON-Zeile `{ "ok": true, "lauf": {…} }`; unbekannte ID/falsches Ergebnis → `{ "ok": false, "grund": … }` und Exit-Code 1. Tests: `tests/aufgaben.test.js`.
