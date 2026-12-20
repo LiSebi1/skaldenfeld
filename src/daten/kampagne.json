@@ -1021,84 +1021,14 @@
           "titel_en": "The Ice Giant",
           "karte": "eiskueste",
           "aendern": {
-            "besitz": {
-              "silberhafen": "spieler",
-              "birkenweide": "spieler",
-              "rabenwacht": "spieler"
-            },
             "start": {
               "lager": {
-                "holz": 120,
-                "stein": 80,
-                "nahrung": 120,
+                "holz": 200,
+                "stein": 140,
+                "nahrung": 160,
                 "silber": 120
               },
-              "siedler": 14,
-              "gebaeude": [
-                {
-                  "gebiet": "kiefernhang",
-                  "platz": 0,
-                  "typ": "langhaus",
-                  "stufe": 2,
-                  "arbeiter": 0
-                },
-                {
-                  "gebiet": "kiefernhang",
-                  "platz": 1,
-                  "typ": "holzfaeller",
-                  "stufe": 1,
-                  "arbeiter": 2
-                },
-                {
-                  "gebiet": "kiefernhang",
-                  "platz": 2,
-                  "typ": "holzfaeller",
-                  "stufe": 1,
-                  "arbeiter": 2
-                },
-                {
-                  "gebiet": "kiefernhang",
-                  "platz": 3,
-                  "typ": "steinmetz",
-                  "stufe": 1,
-                  "arbeiter": 2
-                },
-                {
-                  "gebiet": "kiefernhang",
-                  "platz": 4,
-                  "typ": "kriegerhalle",
-                  "stufe": 2,
-                  "arbeiter": 0
-                },
-                {
-                  "gebiet": "silberhafen",
-                  "platz": 3,
-                  "typ": "handelsposten",
-                  "stufe": 2,
-                  "arbeiter": 1
-                },
-                {
-                  "gebiet": "birkenweide",
-                  "platz": 0,
-                  "typ": "hof",
-                  "stufe": 1,
-                  "arbeiter": 2
-                },
-                {
-                  "gebiet": "birkenweide",
-                  "platz": 1,
-                  "typ": "haus",
-                  "stufe": 1,
-                  "arbeiter": 0
-                },
-                {
-                  "gebiet": "birkenweide",
-                  "platz": 2,
-                  "typ": "haus",
-                  "stufe": 1,
-                  "arbeiter": 0
-                }
-              ]
+              "siedler": 10
             },
             "ki": {
               "raben": {

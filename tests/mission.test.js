@@ -374,8 +374,9 @@ test("Mission 9 „Silber für Speere“ und 10 „Der Eisriese“: Söldner-Zie
   const riese = lebend(b.z).find((u) => u.typ === "eisriese");
   wahr(riese && riese.heim === "riesengrab", "Eisriese wacht im Riesengrab");
   wahr(b.z.freigeschaltet.speertraeger >= 1, "Speerträger aus Mission 9");
-  wahr(Object.values(b.z.bebaut).flat().some((x) => x?.typ === "handelsposten" && x.stufe === 2), "Startsiedlung mit Handelsposten 2");
-  wahr(!b.z.ki.raben.aktiv, "Rabenwacht gehört dir – kein Rabenclan");
+  wahr(!Object.values(b.z.bebaut).flat().some((x) => x?.typ === "handelsposten"), "M10 beginnt von 0 (keine Startsiedlung mehr, seit 20.12.2026)");
+  gleich(b.z.freigeschaltet.handelsposten, 2, "Handelsposten Stufe 2 bleibt freigeschaltet");
+  gleich(b.z.besitz.rabenwacht, "gegner", "Rabenwacht gehört wieder dem Rabenclan (kein Startbesitz)");
   const zb = b.m.ziele.find((x) => x.art === "besiegen");
   b.z.mission.besiegt.eisriese = 1;
   gleich(MI.zielStatus(b.karte, b.z, zb).ok, true);

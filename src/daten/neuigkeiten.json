@@ -2,6 +2,19 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.145",
+      "datum": "2026-12-20",
+      "uhrzeit": "18:25",
+      "titel": "Der Eisriese: Aufbau von vorn",
+      "titel_en": "The Ice Giant: build from scratch",
+      "verbessert": [
+        "In Mission 10 „Der Eisriese“ baust du dein Dorf jetzt selbst auf: Du startest mit einem Gebiet und dem Langhaus – dafür mit 10 Siedlern und deutlich mehr Holz, Stein und Nahrung als zu Beginn der Kampagne."
+      ],
+      "verbessert_en": [
+        "In mission 10 “The Ice Giant” you now build your village yourself: you start with one territory and the longhouse – but with 10 settlers and a lot more wood, stone and food than at the start of the campaign."
+      ]
+    },
+    {
       "version": "0.7.144",
       "datum": "2026-12-20",
       "uhrzeit": "18:01",

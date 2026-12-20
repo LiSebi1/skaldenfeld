@@ -51,6 +51,7 @@ await import("./lauf-mitschauen.test.js");
 await import("./mitschauen.test.js");
 await import("./weg-eigenes-land.test.js");
 await import("./bot-sterne.test.js");
+await import("./m10-start.test.js");
 await import("./bot-handel-abklingzeit.test.js");
 await import("./faehigkeit-grafik.test.js");
 await import("./statistik.test.js");

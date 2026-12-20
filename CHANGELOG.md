@@ -4,6 +4,29 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.145 — 20.12.2026
+Mission 10 „Der Eisriese“ beginnt von vorn, mit Vorsprung.
+
+### Hinzugefügt
+- **M10 startet wie die anderen Missionen** mit dem Start-Gebiet und dem Langhaus. Das hat Sebastian entschieden: „von 0, mit Vorsprung“, nur M10.
+  - Vorher: 4 Gebiete, 9 fertige Gebäude (Kriegerhalle 2, Handelsposten 2 …), 14 Siedler.
+  - Jetzt: 1 Gebiet, Langhaus, 10 Siedler, Holz 200, Stein 140, Nahrung 160, Silber 120.
+  - Freischaltungen, Frost-Timing, Eisriese und Stern-Schwellen (90/160 Ruhm) sind unverändert. Rabenwacht gehört wieder dem Rabenclan.
+  - M8 bleibt mit Startsiedlung.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Neu: M10 startet mit 1 Gebiet und nur dem Langhaus, Siedler und Lager wie eingestellt, M8 unverändert.
+  - Ein alter M10-Spielstand mitten in der Mission lädt ohne Verlust.
+- Bot-Durchläufe M10, alle Sieg mit 3 Sternen:
+  - vorsichtig 51:42 (Ruhm 428)
+  - normal 45:31 (309)
+  - schnell 37:49 (271)
+  - Vorher: 54:45 / 52:35 / 33:54.
+
 ## 0.7.144 — 20.12.2026
 Neuer Startbildschirm im Spiel (Variante C).
 
