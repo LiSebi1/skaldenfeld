@@ -89,6 +89,7 @@ export function zeigeKampagne(opts) {
     : el("button", { type: "button", class: "k-konto", title: t("Anmelden: auf jedem Gerät weiterspielen", "Log in: carry on playing on any device"), onclick: () => ko.anmelden(), "aria-label": t("Anmelden", "Log in") }, "👤", el("span", { class: "lang" }, t(" Anmelden", " Log in")))) : null;
   const kopf = el("div", { class: "k-kopf" },
     el("img", { src: "icons/icon-192.png", alt: "", width: 56, height: 56 }),
+    opts.zumStart ? el("button", { type: "button", class: "k-start", title: t("Zum Startbildschirm", "To the start screen"), "aria-label": t("Zum Startbildschirm", "To the start screen"), onclick: () => opts.zumStart() }, "⌂", el("span", { class: "lang" }, t(" Start", " Start"))) : null,
     el("div", { class: "k-titel" }, el("h1", {}, "Skaldenfeld"), el("div", { class: "k-unter" }, tx(h, "untertitel"))), kontoKnopf, opts.melderKnopf || null, opts.vollbildKnopf || null, opts.tonKnopf || null);
   const clan = el("div", { class: "k-clan" },
     el("span", { class: "k-ruhm", title: t("Clan-Ruhm: wächst mit dem Ruhm deiner Missionen und schaltet Fähigkeiten des Jarls frei", "Clan Renown: grows with the Renown from your missions and unlocks abilities of the Jarl") }, t("⭐ Clan-Ruhm ", "⭐ Clan Renown ") + Math.round(kamp.clanRuhm || 0)),
@@ -342,7 +343,7 @@ export function zeigeAbschluss({ m, ende, ruhmLog, neuFrei, clanRuhmVorher, clan
 }
 
 // Konto-Menü (Wunsch 18.12.2026): Neuigkeiten und Abmelden – statt sofort „Abmelden?“ zu fragen
-function kontoMenue(knopf, ko) {
+export function kontoMenue(knopf, ko) {
   const alt = document.getElementById("k-konto-menue"); if (alt) { alt.remove(); return; }
   const r = knopf.getBoundingClientRect();
   const menue = el("div", { id: "k-konto-menue", role: "menu", style: "position:fixed;z-index:46;top:" + Math.round(r.bottom + 6) + "px;right:" + Math.max(8, Math.round(innerWidth - r.right)) + "px;display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:12px;background:rgba(20,15,11,.96);border:2px solid var(--panel-edge,#5a4a3a);box-shadow:0 8px 24px rgba(0,0,0,.5)" },
@@ -352,6 +353,6 @@ function kontoMenue(knopf, ko) {
     sprachUmschalter(),
     el("div", { style: "display:flex;gap:10px;justify-content:center;padding:6px 8px 2px;font:700 12px 'Nunito',sans-serif" },
       ...[[t("Impressum", "Legal notice"), RECHT.impressum], [t("AGB", "Terms"), RECHT.agb], [t("Datenschutz", "Privacy"), RECHT.datenschutz]].map(([txt, h]) => el("a", { href: h, target: "_blank", rel: "noopener", style: "color:var(--text-dim,#a99a82)" }, txt))));
-  (document.getElementById("kampagne") || document.body).appendChild(menue);
+  (document.getElementById("kampagne") || document.getElementById("startseite") || document.body).appendChild(menue);
   setTimeout(() => document.addEventListener("click", function weg(e) { if (!menue.contains(e.target)) { menue.remove(); document.removeEventListener("click", weg); } }), 0);
 }

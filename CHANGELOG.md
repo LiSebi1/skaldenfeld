@@ -4,6 +4,34 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.144 — 20.12.2026
+Neuer Startbildschirm im Spiel (Variante C).
+
+### Hinzugefügt
+- **Startbildschirm nach dem Anmelden** (von Sebastian aus 3 Vorschauen gewählt):
+  - Fjord-Szene, Spruch „Das Herdfeuer ist erloschen. Entfache es neu.“, drei Bildkarten:
+    - **Weiterspielen:** nächste offene Mission, sonst die letzte zum Wiederholen oder „Kampagne abgeschlossen“.
+    - **Kampagne:** die bisherige Weltkarte, zurück über „⌂ Start“.
+    - **Mehrspieler (bald):** Koop gegen Bosse, Gegen KI, Rangliste, Duell, mit Discord-Link.
+  - ⚙️ Einstellungen: Ton, Sprache, Vollbild, Als App. 👤 öffnet das Konto-Menü.
+  - Neuigkeiten mit Punkt, wenn es Neues gibt.
+  - Zweisprachig.
+- Direkte Mission-Links, Bot- und Zuschau-Modus und der Weg nach Missionsende bleiben unverändert. Neu ist `?ansicht=kampagne`, das öffnet direkt die Karte.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Neu 14 Tests: Weiterspielen (neu, nach Sieg, Akt-Wechsel, zu wenig Sterne, alles gewonnen), Sternsumme, Texte DE/EN, Adressregeln.
+  - Quelltext-Prüfung auf vergessene deutsche Texte, auch in den neuen Dateien.
+- Browser (Wegwerf-Instanz) auf PC, iPad und iPhone, Deutsch und Englisch:
+  - Registrierung und Anmeldung, Starten mit Film, Kampagne und zurück.
+  - Konto-Menü, Einstellungen, Mehrspieler, Neuigkeiten, Melder.
+  - Direkte Links und Bot-Modus.
+  - Keine Fehler, kein seitliches Scrollen.
+- **Nicht geprüft:** iPad als installierte App, Weiterspielen mit echtem Spielstand mit Siegen (nur Tests).
+
 ## 0.7.143 — 20.12.2026
 Statistik-Website: echte Besucher, Scrolltiefe, Verweildauer.
 

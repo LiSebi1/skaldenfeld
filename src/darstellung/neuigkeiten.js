@@ -91,8 +91,19 @@ export async function zeigeNeuigkeiten({ nur = null, titel = null } = {}) {
   box.addEventListener("click", (e) => { if (e.target === box) box.remove(); });
   document.addEventListener("keydown", function esc(e) { if (e.key === "Escape") { box.remove(); document.removeEventListener("keydown", esc); } });
   // Auf der Kampagnenkarte blendet die Seite alles direkt im <body> aus – dort ins Kampagnen-Element hängen
-  (document.getElementById("kampagne") || document.body).appendChild(box);
+  (document.getElementById("kampagne") || document.getElementById("startseite") || document.body).appendChild(box);   // auch im Startbildschirm
+
 }
+
+// Startbildschirm: gibt es Neues seit dem letzten Öffnen von „Neuigkeiten“? Beim allerersten Besuch nicht (der Stand wird gemerkt).
+export function neuesSeitLetztemOeffnen() {
+  try {
+    const gesehen = localStorage.getItem(MERKER);
+    if (!gesehen) { localStorage.setItem(MERKER, VERSION); return false; }
+    return neuer(VERSION, gesehen);
+  } catch (_) { return false; }
+}
+export function neuigkeitenGesehen() { try { localStorage.setItem(MERKER, VERSION); } catch (_) { /* privater Modus */ } }
 
 // Einmal nach einem Update: „Was ist neu“ mit den Versionen seit dem letzten Besuch. Beim allerersten Besuch nichts zeigen.
 export async function nachUpdateZeigen() {

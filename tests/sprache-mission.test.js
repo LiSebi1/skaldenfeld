@@ -94,6 +94,15 @@ for (const datei of ["film.js", "weltkarte.js", "gebietskarte.js", "treffer.js",
   });
 }
 
+// Startbildschirm: dort heißt die Übersetzung t(…) (nicht tr)
+for (const pfad of ["darstellung/startseite.js", "logik/startseite.js"]) {
+  test(pfad + ": jeder deutsche Text steht in t(…)", () => {
+    const quelltext = fs.readFileSync(new URL("../src/" + pfad, import.meta.url), "utf8");
+    const rest = deutschOhneUebersetzung(quelltext, "t");
+    gleich(rest.map((h) => h.zeile + ": " + h.text), [], "deutsche Texte ohne t()");
+  });
+}
+
 test("Gegenprobe: die Prüfung findet einen deutschen Text ohne tr() – und lässt tr() zu", () => {
   const schlecht = 'const a = tr("Gebäude", "Building");\nconst b = "Gebäude";\nconst c = `Größe ${x}`;\nconst d = tr("Lager für " + x + " voll", "full");\n// Kommentär\nconst e = /ä/.test(s);';
   const h = deutschOhneUebersetzung(schlecht);

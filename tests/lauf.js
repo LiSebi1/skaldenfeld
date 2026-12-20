@@ -66,5 +66,6 @@ await import("./sprache-mission.test.js");
 await import("./sprache-kampagne.test.js");
 await import("./sprache-daten.test.js");
 await import("./sprache-website.test.js");
+await import("./startseite.test.js");
 
 bericht();

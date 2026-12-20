@@ -16,6 +16,8 @@ import { richteInstallierenEin, ladeEvtlEin } from "./installieren.js";
 import * as MI from "../logik/mission.js";
 import { zieleSzene } from "../logik/erzaehler.js";
 import { speicher, kontoStart, abgleich, allesHochladen, angemeldet, zeigeAnmeldung, abmelden, beanspruchen, istPassiv, beiUeberholt, zeigeUeberholt, neuLaden, vorherigerStand, vorherigenVerwerfen, vorherigenSichern } from "./konto.js";
+import { zeigeStartseite } from "./startseite.js";
+import { startseiteZeigen } from "../logik/startseite.js";
 import { zeigeKampagne, zeigeEinsatz, zeigeAbschluss, neueFreischaltungen, vorherFrei, ruhmChips, sterneEl } from "./kampagne.js";
 import { spieleFilm } from "./film.js";
 import { vollbildKnopf } from "./vollbild.js";
@@ -157,7 +159,7 @@ async function start() {
   const merkeAdresse = () => { try { sessionStorage.setItem(EIGENE, location.search); } catch (_) {} };
   let eigene = null; try { eigene = sessionStorage.getItem(EIGENE); } catch (_) {}
   const umleiten = zuschauLauf ? null : MI.weiterleitungBeimStart(K, kamp, { mission: missionId, karte: kartenParam }, eigene, location.search);
-  if (umleiten) { location.replace(umleiten); return; }
+  if (umleiten) { location.replace(umleiten === "./" ? "./?ansicht=kampagne" : umleiten); return; }   // „Kampagne“ = die Karte, nicht der Startbildschirm
   merkeAdresse();
   tonEinrichten();   // Ton entsteht beim ersten Antippen (Browser-Regel)
   if (!missionId && !kartenParam) {   // Kampagnenkarte
@@ -170,23 +172,37 @@ async function start() {
     // Mission/freies Spiel startet OHNE Seitenwechsel: Der Tipp auf „Weiterspielen“ gibt den Ton frei (Browser-Regel),
     // und er läuft in der Mission einfach weiter – bei einem Seitenwechsel wäre dort erneut ein Antippen nötig.
     const wahl = await new Promise((weiter) => {
-      zeigeKampagne({ K, D, kamp, version: VERSION, ruhmFuer, tonKnopf: tonKnopf("k-konto k-ton"), vollbildKnopf: vollbildKnopf("k-konto k-ton"),
-        melderKnopf: melderKnopfAn(null, { klasse: "k-konto k-ton", id: "k-melder" }),   // 💡 auch auf der Kampagnenkarte
-        gespeichert: (id) => !!speicher.lies(missionSpeicher(id)),
-        onStart: (id, neu) => { if (neu) speicher.loesche(missionSpeicher(id)); allesHochladen(); weiter({ mission: id }); },
-        onFrei: () => { allesHochladen(); weiter({ karte: "espenhain_tal" }); },
-        konto: { name: angemeldetAnzeige(), anmelden: () => zeigeAnmeldung({ onFertig: () => location.reload() }), abmelden: async () => { await abmelden(); location.reload(); } } });
+      const kontoDaten = { name: angemeldetAnzeige(), anmelden: () => zeigeAnmeldung({ onFertig: () => location.reload() }), abmelden: async () => { await abmelden(); location.reload(); } };
+      const starten = (id, neu) => { if (neu) speicher.loesche(missionSpeicher(id)); allesHochladen(); weiter({ mission: id }); };   // gemeinsamer Startweg: Startbildschirm und Kampagnenkarte
+      const zeigeKarte = () => {
+        document.getElementById("startseite")?.remove();
+        zeigeKampagne({ K, D, kamp, version: VERSION, ruhmFuer, tonKnopf: tonKnopf("k-konto k-ton"), vollbildKnopf: vollbildKnopf("k-konto k-ton"),
+          melderKnopf: melderKnopfAn(null, { klasse: "k-konto k-ton", id: "k-melder" }),   // 💡 auch auf der Kampagnenkarte
+          gespeichert: (id) => !!speicher.lies(missionSpeicher(id)),
+          onStart: starten,
+          onFrei: () => { allesHochladen(); weiter({ karte: "espenhain_tal" }); },
+          zumStart: () => zeigeStart(),   // „⌂ Start“: zurück zum Startbildschirm
+          konto: kontoDaten });
+        document.body.dataset.status = "kampagne";
+      };
+      const zeigeStart = () => {
+        document.getElementById("kampagne")?.remove();   // die Weltkarte räumt sich selbst auf
+        zeigeStartseite({ K, kamp, version: VERSION, konto: kontoDaten, tonKnopf: () => tonKnopf("k-konto k-ton"), vollbildKnopf: () => vollbildKnopf("k-konto k-ton"),
+          onWeiter: (id) => starten(id, false), onKampagne: zeigeKarte });
+        document.body.dataset.status = "startseite";
+      };
       abgleichBeiRueckkehr([KAMPAGNE_SPEICHER, ...MI.alleMissionen(K).map((m) => missionSpeicher(m.id))]);
       const vEl = document.getElementById("version"); if (vEl) vEl.textContent = "v" + VERSION;
       document.body.dataset.version = VERSION;
-      document.body.dataset.status = "kampagne";
+      // Nach dem Laden/Anmelden zuerst der Startbildschirm; Direktlinks (?ansicht=kampagne, Bot, Mitschauen) gehen wie bisher zur Karte
+      if (startseiteZeigen(location.search)) zeigeStart(); else zeigeKarte();
       ladeEvtlEin();   // Einladung „Skaldenfeld als App“ (Handy/Tablet, nicht als App, nicht kürzlich weggeklickt)
     });
     missionId = wahl.mission || ""; kartenParam = wahl.karte || "";
     history.pushState(null, "", wahl.mission ? "./?mission=" + wahl.mission : "./?karte=" + wahl.karte);
     merkeAdresse();   // selbst geöffnet: beim Neuladen darf „zuletzt“ von einem anderen Gerät wieder weiterleiten
     window.addEventListener("popstate", () => location.reload());   // „Zurück“ (Browser/Wischgeste) → Kampagnenkarte neu laden
-    for (const e of document.querySelectorAll("#kampagne, #anmeldung, .app-einladung, .app-pfeil, #ton-feld")) e.remove();
+    for (const e of document.querySelectorAll("#kampagne, #startseite, #st-fenster, #anmeldung, .app-einladung, .app-pfeil, #ton-feld")) e.remove();
     document.body.classList.remove("auf-kampagne");
   }
   const mission = missionId ? MI.missionNach(K, missionId) : null;
@@ -194,7 +210,7 @@ async function start() {
   { let vorTempo = 0; melderKnopfAn(document.getElementById("b-neu"), { onOffen: () => { vorTempo = tempoFaktor; setzeTempo(0); }, onZu: () => { if (vorTempo > 0 && tempoFaktor === 0) setzeTempo(vorTempo); } }); }   // 💡 Idee/Fehler melden (Spiel pausiert solange)
   document.getElementById("b-neu")?.before(tonKnopf("neu"));   // 🔊 Ton: stumm, Lautstärken
   { const vb = vollbildKnopf("neu"); if (vb) document.querySelector(".titel .ton-knopf")?.before(vb); }   // Vollbild (PC/Mac/Linux/iPad)
-  if (missionId && (!mission || (!zuschauLauf && !MI.missionOffen(K, kamp, missionId)))) { location.replace("./"); return; }
+  if (missionId && (!mission || (!zuschauLauf && !MI.missionOffen(K, kamp, missionId)))) { location.replace("./?ansicht=kampagne"); return; }
   if (!zuschauLauf && MI.zuletztSetzen(kamp, { mission: missionId, karte: kartenParam })) speichereKampagne(kamp);   // für die anderen Geräte
   const kartenId = mission ? mission.karte : kartenParam;
   const roh = await lade("src/daten/karten/" + kartenId + ".json");
@@ -226,9 +242,9 @@ async function start() {
   const info = document.getElementById("info");
   document.getElementById("missionsname").textContent = mission ? mission.nr + ". " + tx(mission, "titel") : gname(karte);
   if (mission) {   // in der Kampagne: „Zum Spiel“ wird „Kampagne“, Untertitel = Heerfahrt
-    const zur = document.querySelector(".titel a"); if (zur) { zur.replaceChildren("🗺", el("span", { class: "lang" }, tr(" Kampagne", " Campaign"))); zur.href = "./"; }
+    const zur = document.querySelector(".titel a"); if (zur) { zur.replaceChildren("🗺", el("span", { class: "lang" }, tr(" Kampagne", " Campaign"))); zur.href = "./?ansicht=kampagne"; }
     const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = tx(K.heerfahrten.find((h) => h.id === mission.heerfahrt) || K.heerfahrten[0], "name") + " · ";   // Heerfahrt der Mission
-  } else { const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = tr("Freies Spiel · ", "Free Play · "); }
+  } else { const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = tr("Freies Spiel · ", "Free Play · "); const zur = document.querySelector(".titel a"); if (zur) zur.href = "./?ansicht=kampagne"; }
   if (zustand.winter) document.body.classList.add("winter");
 
   const res = (id) => themen.ressourcen?.[id] || { name: id, icon: "▫️" };
@@ -1403,7 +1419,7 @@ async function start() {
     const stimmeStopp = () => { abgeschlossen = true; try { stimme?.stop(); } catch (_) { /* egal */ } stimme = null; };
     if (ende.art === "sieg") erzaehlerKatalog().then((kat) => { if (!abgeschlossen) stimme = erzaehlerNachher(kat, mission.id, tx(mission.story, "nachher")); }).catch(() => {});
     zeigeAbschluss({ m: mission, ende, ruhmLog: mz.ruhmLog, neuFrei, clanRuhmVorher: vor, clanRuhm: nach, neueFaehig,
-      onKampagne: () => { stimmeStopp(); location.href = "./"; },
+      onKampagne: () => { stimmeStopp(); location.href = "./?ansicht=kampagne"; },
       onNochmal: () => { stimmeStopp(); speicher.loesche(SPEICHER); MI.zuletztSetzen(kamp, { mission: mission.id }); speichereKampagne(kamp); allesHochladen(); location.href = "./?mission=" + mission.id; } });
   }
 

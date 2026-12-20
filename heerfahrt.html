@@ -237,7 +237,7 @@
   @keyframes schneefall{from{background-position:0 0,0 0,0 0,0 0,0 0}to{background-position:30px 200px,-20px 200px,15px 200px,-10px 200px,25px 200px}}
 
   /* ---------- Kampagnenkarte, Einsatzbesprechung, Abschluss ---------- */
-  body.auf-kampagne > *:not(.kampagne):not(.app-einladung):not(.app-pfeil):not(.film):not(#fehler):not(#anmeldung):not(#ueberholt):not(#ton-feld):not(#melder-dialog):not(#versionshinweis){display:none !important}
+  body.auf-kampagne > *:not(.kampagne):not(#startseite):not(.app-einladung):not(.app-pfeil):not(.film):not(#fehler):not(#anmeldung):not(#ueberholt):not(#ton-feld):not(#melder-dialog):not(#versionshinweis){display:none !important}
   /* Ton: Knopf (🔊/🔇) und Einstellungsfeld */
   .k-kopf .k-ton{margin-left:8px;min-width:44px;padding:0 10px;font-size:18px}
   .k-kopf > .k-ton:nth-child(3){margin-left:auto}
@@ -266,6 +266,9 @@
   .k-kopf img{border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.5)}
   .k-konto{margin-left:auto;align-self:flex-start;min-height:40px;padding:0 14px;font:800 14px 'Nunito',sans-serif;color:var(--gold);cursor:pointer;background:rgba(20,15,11,.7);border:2px solid var(--panel-edge);border-radius:12px;white-space:nowrap}
   .k-konto.an{color:#93d982;border-color:rgba(104,194,88,.5)}
+  .k-start{align-self:center;flex:none;min-height:40px;padding:0 12px;font:800 14px 'Nunito',sans-serif;color:var(--text-dim);cursor:pointer;background:rgba(20,15,11,.7);border:2px solid var(--panel-edge);border-radius:12px;white-space:nowrap} .k-start:hover,.k-start:focus-visible{color:var(--gold)}
+  .kampagne.welt .k-oben .k-start{pointer-events:auto}
+  @media (max-width:430px){.k-kopf .k-start .lang{display:none} .k-kopf .k-start{padding:0 12px;font-size:18px} .k-kopf:has(.k-start) > img{display:none}}   /* Handy: ⌂ ersetzt das Logo (spart Platz für den Titel) */
   .k-anmeldung{max-width:380px;display:flex;flex-direction:column;gap:10px}
   .k-anmeldung h2{margin:0;font:700 28px/1.1 'Grenze Gotisch',serif;color:var(--gold)}
   .k-anmeldung label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:800;color:var(--text-dim)}

@@ -2,6 +2,26 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.144",
+      "datum": "2026-12-20",
+      "uhrzeit": "18:01",
+      "titel": "Neuer Startbildschirm",
+      "titel_en": "New start screen",
+      "bilder": [
+        "web/bilder/neu/0.7.144-startbildschirm.jpg"
+      ],
+      "neu": [
+        "Nach dem Anmelden begrüßt dich ein neuer Startbildschirm: „Weiterspielen“ startet sofort deine nächste Mission, daneben geht es zur Kampagne.",
+        "Unter „Mehrspieler“ siehst du, was kommt: Koop gegen Bosse, mit Freunden gegen die KI, Rangliste und Duell.",
+        "Einstellungen (⚙️) für Ton, Sprache, Vollbild und „Als App“ an einem Ort."
+      ],
+      "neu_en": [
+        "After logging in, a new start screen greets you: “Continue” starts your next mission right away, and the campaign is one tap away.",
+        "Under “Multiplayer” you can see what's coming: co-op against bosses, with friends against the AI, ranking and duel.",
+        "Settings (⚙️) for sound, language, full screen and “Install as app” in one place."
+      ]
+    },
+    {
       "version": "0.7.141",
       "datum": "2026-12-19",
       "uhrzeit": "15:06",
