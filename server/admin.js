@@ -30,7 +30,8 @@ import { execFile } from "node:child_process";
 import { imapVerbinden } from "./mail/imap.js";
 import { pruefeAnmeldung, zerlegeAdresse } from "./mail/smtp.js";
 import { externStatus, externErzeugen, externAusschalten } from "./extern.js";
-import { webhookPruefen, uhrzeitPruefen, wienZeit, wienZuMs, karteLesen, discordVorschau, discordPosten, senden as discordSenden } from "./discord.js";
+import { webhookPruefen, uhrzeitPruefen, wienZeit, wienZuMs, karteLesen, discordVorschau, discordPosten, wochenpostAnsicht, wochenpostPosten, senden as discordSenden } from "./discord.js";
+import { ranglisteAdminAnsicht, entscheidungSetzen } from "./rangliste.js";
 import { nameNormal, NAME_MUSTER, PASSWORT_MIN, kontoAnlegen, alleAbmelden, kontoSperren, geschenkSetzen, testKontoSetzen, alphaSetzen,
   sitzungPruefen, cookieWert, sende, koerper, bremse } from "./konto.js";
 
@@ -779,11 +780,13 @@ export function mailTestBremse(jetzt = () => Date.now()) {
 // ---------- Discord: tägliche Zusammenfassung (server/discord.js) ----------
 export const DISCORD_TEST_TEXT = "🧪 Testnachricht aus dem Skaldenfeld-Admin – die tägliche Zusammenfassung kommt um 18:00.";
 // Einstellungen + Stand + Vorschau für die Oberfläche: NIE die Webhook-Adresse (nur webhookGesetzt)
-export function discordAnsicht(A, wurzel, jetzt = Date.now()) {
+// rl = { ablage, plan, jetzt? } der Wochen-Rangliste (opts.rangliste); ohne rl gibt es keinen Wochenpost-Teil
+export function discordAnsicht(A, wurzel, jetzt = Date.now(), rl = null) {
   const c = A.discord();
   return { an: c.an === true, uhrzeit: uhrzeitPruefen(c.uhrzeit) ? c.uhrzeit : "18:00", kanal: typeof c.kanal === "string" ? c.kanal : "#neuigkeiten",
     letzteVersion: c.letzteVersion || null, letzterTag: c.letzterTag || null, letzterPost: c.letzterPost || null, letzterFehler: c.letzterFehler || null,
-    webhookGesetzt: A.discordWebhookGesetzt(), vorschau: discordVorschau(A, { wurzel, jetzt }) };
+    webhookGesetzt: A.discordWebhookGesetzt(), vorschau: discordVorschau(A, { wurzel, jetzt }),
+    wochenpost: rl ? wochenpostAnsicht(A, rl, rl.jetzt ? rl.jetzt() : jetzt) : null };
 }
 export function discordEinstellungenSetzen(A, b) {
   if (!b || typeof b !== "object" || Array.isArray(b)) return { ok: false, code: 400, grund: "Fehlerhafte Anfrage" };
@@ -825,6 +828,8 @@ export function adminHandler(kontoAbl, A, opts = {}) {
   const mailBremse = opts.mailBremse || mailTestBremse();
   const dcBremse = opts.discordBremse || discordTestBremse();
   const dcSende = opts.discordSende || discordSenden;   // nur Tests speisen eine eigene Funktion ein
+  const rl = opts.rangliste || null;   // { ablage, plan (Objekt oder Funktion), jetzt? } – Wochen-Rangliste (server/rangliste.js)
+  const rlPlan = () => (rl && typeof rl.plan === "function" ? rl.plan() : rl && rl.plan), rlJetzt = () => (rl && rl.jetzt ? rl.jetzt() : Date.now());
   let dcLaeuft = false;
   const sysAbfrage = opts.systemctl || systemctlStandard, sysCacheMs = opts.aufgabenCacheMs ?? 30000;   // systemctl höchstens alle 30 s fragen
   let sysCache = null;
@@ -902,7 +907,8 @@ export function adminHandler(kontoAbl, A, opts = {}) {
           res.writeHead(200, { "Content-Type": k.typ, "Content-Length": k.daten.length, "Cache-Control": "no-store", ...KOPF }).end(k.daten);
           return true;
         }
-        if (weg === "discord") return antw(res, 200, discordAnsicht(A, wurzel)), true;   // nie die Webhook-Adresse, nur webhookGesetzt
+        if (weg === "discord") return antw(res, 200, discordAnsicht(A, wurzel, Date.now(), rl)), true;   // nie die Webhook-Adresse, nur webhookGesetzt
+        if (weg === "rangliste") return rl ? antw(res, 200, ranglisteAdminAnsicht(rl.ablage, rlPlan(), rlJetzt())) : antw(res, 404, { fehler: "Rangliste nicht aktiv" }), true;
         if (weg === "rechnungen") return antw(res, 200, { rechnungen: [] }), true;
         if (weg === "postfach/einstellungen") return antw(res, 200, mailEinstellungenAnsicht(A)), true;   // nie das Passwort, nur passwortGesetzt
         return antw(res, 404, { fehler: "Unbekannt" }), true;
@@ -953,7 +959,7 @@ export function adminHandler(kontoAbl, A, opts = {}) {
       }
       if (weg === "discord/einstellungen") {
         const r = discordEinstellungenSetzen(A, b);
-        return r.ok ? antw(res, 200, discordAnsicht(A, wurzel)) : antw(res, r.code, { fehler: r.grund }), true;
+        return r.ok ? antw(res, 200, discordAnsicht(A, wurzel, Date.now(), rl)) : antw(res, r.code, { fehler: r.grund }), true;
       }
       if (weg === "discord/webhook") {
         const r = discordWebhookAendern(A, b.url);
@@ -971,8 +977,27 @@ export function adminHandler(kontoAbl, A, opts = {}) {
             return r && r.ok ? antw(res, 200, { ok: true }) : antw(res, 502, { fehler: discordFehler(r, url), retryAfter: (r && r.retryAfter) || 0 }), true;
           }
           const r = await discordPosten(A, { wurzel, sende: dcSende });   // setzt letzteVersion, aber NICHT letzterTag: 18:00 läuft trotzdem
-          return r.ok ? antw(res, 200, { ok: true, gepostet: r.gepostet, versionen: r.versionen || [], ...discordAnsicht(A, wurzel) }) : antw(res, 502, { fehler: discordFehler(r, url), retryAfter: r.retryAfter || 0 }), true;
+          return r.ok ? antw(res, 200, { ok: true, gepostet: r.gepostet, versionen: r.versionen || [], ...discordAnsicht(A, wurzel, Date.now(), rl) }) : antw(res, 502, { fehler: discordFehler(r, url), retryAfter: r.retryAfter || 0 }), true;
         } finally { dcLaeuft = false; }
+      }
+      if (weg === "discord/wochenpost") {   // Wochen-Rangliste jetzt posten (setzt den Merker dieser Woche: der Montags-Lauf postet dann nicht noch einmal)
+        if (!rl) return antw(res, 404, { fehler: "Rangliste nicht aktiv" }), true;
+        const url = A.discordWebhookLesen();
+        if (!url) return antw(res, 400, { fehler: "Kein Webhook hinterlegt" }), true;
+        if (dcLaeuft) return antw(res, 429, { fehler: "Es läuft schon ein Versand – bitte kurz warten." }), true;
+        dcLaeuft = true;
+        try {
+          const r = await wochenpostPosten(A, { quelle: rl, jetzt: rlJetzt(), sende: dcSende });
+          if (!r.ok) { aufgabeLaufStumm(A, "discord", false, "Wochenpost: " + discordFehler(r, url)); return antw(res, 502, { fehler: discordFehler(r, url), retryAfter: r.retryAfter || 0 }), true; }
+          if (!r.gepostet) return antw(res, 409, { fehler: "Die Vorwoche hatte keine Teilnehmer – es gibt nichts zu posten." }), true;
+          aufgabeLaufStumm(A, "discord", true, "Wochenpost KW " + r.kw + " gepostet (von Hand, " + admin + ")");
+          return antw(res, 200, { ok: true, gepostet: true, ...discordAnsicht(A, wurzel, Date.now(), rl) }), true;
+        } finally { dcLaeuft = false; }
+      }
+      if (weg === "rangliste/entscheidung") {   // freigeben | sperren | zuruecksetzen, je Konto und Woche
+        if (!rl) return antw(res, 404, { fehler: "Rangliste nicht aktiv" }), true;
+        const r = entscheidungSetzen(rl.ablage, rlPlan(), b, admin, rlJetzt());
+        return r.ok ? antw(res, 200, { ok: true, entscheidung: r.entscheidung, ...ranglisteAdminAnsicht(rl.ablage, rlPlan(), rlJetzt()) }) : antw(res, r.code, { fehler: r.grund }), true;
       }
       if (weg === "meldungen/status") {
         const r = meldungStatusSetzen(A, b.id, b.status);

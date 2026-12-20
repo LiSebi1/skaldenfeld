@@ -11,6 +11,8 @@ import http from "node:http";
 import { randomBytes } from "node:crypto";
 import { readFileSync, statSync, realpathSync } from "node:fs";
 import { join, resolve, sep, basename, extname } from "node:path";
+import * as HF from "../src/logik/herausforderung.js";
+import { wochenpostDaten } from "./rangliste.js";
 
 export const SPIEL_URL = "https://spiel.skaldenfeld.com";
 export const FARBE = 0xE8B04A;
@@ -290,15 +292,89 @@ export async function discordTakt(A, { wurzel, jetzt = () => Date.now(), sende =
   return { aktion: r.ok ? (r.gepostet ? "gepostet" : "nichts-neues") : "fehler", ...r };
 }
 // Zeitgeber: jede Minute (unref – hält den Prozess nicht am Leben), auch einmal gleich beim Start (Nachholen nach Neustart)
-export function discordPlanen(A, { wurzel, jetzt = () => Date.now(), intervallMs = 60e3, sende = senden, beiLauf = null } = {}) {
+export function discordPlanen(A, { wurzel, jetzt = () => Date.now(), intervallMs = 60e3, sende = senden, beiLauf = null, rangliste = null } = {}) {
   let laeuft = false;
   const lauf = async () => {
     if (laeuft) return null;
     laeuft = true;
-    try { return await discordTakt(A, { wurzel, jetzt, sende, beiLauf }); } catch (e) { console.error("Discord-Zusammenfassung:", String((e && e.message) || e).replace(/\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+/g, "/api/webhooks/***")); return null; } finally { laeuft = false; }
+    try { const r = await discordTakt(A, { wurzel, jetzt, sende, beiLauf }); if (rangliste) { try { await wochenpostTakt(A, { quelle: rangliste, jetzt, sende, beiLauf }); } catch (e) { console.error("Discord-Wochenpost:", String((e && e.message) || e).replace(/\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+/g, "/api/webhooks/***")); } } return r; } catch (e) { console.error("Discord-Zusammenfassung:", String((e && e.message) || e).replace(/\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+/g, "/api/webhooks/***")); return null; } finally { laeuft = false; }
   };
   lauf();
   const t = setInterval(lauf, intervallMs); t.unref?.();
   t.takt = lauf;
   return t;
+}
+
+// ---------- Wochenpost: Wochen-Rangliste (Etappe 2) ----------
+// Montags beim Lauf um die eingestellte Uhrzeit (Standard 18:00, Wien) – zusätzlich zur Tages-Zusammenfassung, als eigene Nachricht:
+// Top 3 der Vorwoche und die Herausforderung dieser Woche. Nur wenn Discord eingeschaltet ist, ein Webhook da ist und die Vorwoche gültige
+// Teilnehmer hatte. Einmal je Woche (Merker `wochenpost { woche, zeit }` in discord.json), höchstens 4 Versuche je Woche bei Fehlern
+// (`wochenpostFehler`). `quelle` = { ablage, plan } der Rangliste (plan: Objekt oder Funktion).
+const MEDAILLEN = ["🥇", "🥈", "🥉"];
+// Spielernamen für Discord unschädlich machen: Markdown-Zeichen mit Rückstrich entschärfen, „@“ mit unsichtbarem Trenner (kein @everyone/@here),
+// „<“ (Erwähnungen/Emojis) und „:“ (https://… wird sonst zum Link) ebenfalls. Zusätzlich verbietet allowed_mentions jede Erwähnung.
+export function discordEscape(t) {
+  return String(t == null ? "" : t).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ").replace(/\s+/g, " ").trim()
+    .replace(/@/g, "@" + String.fromCharCode(0x200b)).replace(/([\\*_~`|>#\[\]()<:!-])/g, "\\$1").slice(0, 80);
+}
+const planVon = (q) => (typeof q.plan === "function" ? q.plan() : q.plan);
+const wertungKurz = (art, limit_s) => (art === "ruhm_in_zeit" ? "der meiste Ruhm in " + Math.round((limit_s || 0) / 60) + " Minuten" : "der schnellste Sieg");
+export function wochenpostNachricht(d) {
+  const zeilen = ["🏆 **Wochen-Rangliste KW " + d.kw + "** · " + discordEscape(d.titel)];
+  zeilen.push(d.top.map((x) => (MEDAILLEN[x.platz - 1] || "🏅") + " " + discordEscape(x.name) + " (" + String(x.text).replace(/[^0-9:.]/g, "") + (d.art === "ruhm_in_zeit" ? " Ruhm" : "") + ")").join(" · "));
+  zeilen.push("👥 " + d.teilnehmer + (d.teilnehmer === 1 ? " Teilnehmer" : " Teilnehmer"));
+  if (d.diese) zeilen.push("", "⚔️ **Diese Woche:** " + discordEscape(d.diese.titel) + " – Es zählt: " + wertungKurz(d.diese.art, d.diese.limit_s) + ".");
+  zeilen.push("▶ Jetzt mitspielen: " + SPIEL_URL);
+  return { content: zeilen.join("\n").slice(0, 1900), allowed_mentions: { parse: [] } };
+}
+// Sonntag/Montag-Rechnung in Wiener Zeit: ist `ms` ein Montag?
+const istMontag = (ms) => { const g = HF.wochenGrenzen(HF.wochenKennung(ms)); return !!g && HF.wienTag(ms) === HF.wienTag(g.beginn + 12 * 3600e3); };
+// Was würde jetzt gepostet? { daten, payload } (beides null, wenn die Vorwoche keine Teilnehmer hatte)
+export function wochenpostZusammenstellen(quelle, jetzt = Date.now()) {
+  const daten = wochenpostDaten(quelle.ablage, planVon(quelle), jetzt);
+  return { daten, payload: daten ? wochenpostNachricht(daten) : null };
+}
+// Für die Admin-Oberfläche: Vorschau, Stand und nächster automatischer Termin (nie die Webhook-Adresse)
+export function wochenpostAnsicht(A, quelle, jetzt = Date.now()) {
+  const c = A.discord(), z = wochenpostZusammenstellen(quelle, jetzt), woche = HF.wochenKennung(jetzt);
+  const uhr = uhrzeitPruefen(c.uhrzeit) ? c.uhrzeit : STANDARD_UHRZEIT;
+  const schon = !!(c.wochenpost && c.wochenpost.woche === woche);
+  const w = wienZeit(jetzt), g = HF.wochenGrenzen(woche);
+  let tag = HF.wienTag(g.ende + 12 * 3600e3);   // nächster Montag
+  if (istMontag(jetzt) && !schon && w.std * 60 + w.min < Number(uhr.slice(0, 2)) * 60 + Number(uhr.slice(3))) tag = HF.wienTag(jetzt);   // heute noch
+  return { content: z.payload ? z.payload.content : "", keineTeilnehmer: !z.payload, vorwoche: HF.vorWoche(woche), woche, schonDieseWoche: schon,
+    letzter: c.wochenpost || null, fehler: c.wochenpostFehler || null, naechster: { tag, uhrzeit: uhr } };
+}
+// Postet den Wochenpost. Wirft nie. Ergebnis: { ok: false, grund } | { ok: true, gepostet: false } (keine Teilnehmer) | { ok: true, gepostet: true, woche, kw }
+export async function wochenpostPosten(A, { quelle, jetzt = Date.now(), sende = senden }) {
+  const url = A.discordWebhookLesen();
+  if (!url) return { ok: false, grund: "Kein Webhook hinterlegt" };
+  const z = wochenpostZusammenstellen(quelle, jetzt);
+  if (!z.payload) return { ok: true, gepostet: false };
+  let r;
+  try { r = await sende(url, z.payload, []); } catch (e) { r = { ok: false, grund: sauber(e && e.message, url) }; }
+  const neu = A.discord(), woche = z.daten.woche;
+  if (!r || !r.ok) {
+    const grund = sauber((r && r.grund) || "Unbekannter Fehler", url);
+    const n = neu.wochenpostVersuche && neu.wochenpostVersuche.woche === woche ? neu.wochenpostVersuche.n : 0;
+    A.discordSchreiben({ ...neu, wochenpostFehler: { zeit: new Date(jetzt).toISOString(), text: grund }, wochenpostVersuche: { woche, n: n + 1 } });
+    return { ok: false, grund, retryAfter: (r && r.retryAfter) || 0 };
+  }
+  A.discordSchreiben({ ...neu, wochenpost: { woche, zeit: new Date(jetzt).toISOString(), vorwoche: z.daten.vorwoche }, wochenpostFehler: null, wochenpostVersuche: null });
+  return { ok: true, gepostet: true, woche, kw: z.daten.kw };
+}
+// Ein Takt des Planers für den Wochenpost (ruft discordPlanen nach der Tages-Zusammenfassung auf)
+export async function wochenpostTakt(A, { quelle, jetzt = () => Date.now(), sende = senden, beiLauf = null }) {
+  const c = A.discord();
+  if (c.an !== true) return { aktion: "aus" };
+  if (!A.discordWebhookGesetzt()) return { aktion: "kein-webhook" };
+  const t = jetzt(), w = wienZeit(t), woche = HF.wochenKennung(t);
+  if (!istMontag(t)) return { aktion: "kein-montag" };
+  if (c.wochenpost && c.wochenpost.woche === woche) return { aktion: "schon-diese-woche" };
+  const [hh, mm] = (uhrzeitPruefen(c.uhrzeit) ? c.uhrzeit : STANDARD_UHRZEIT).split(":").map(Number);
+  if (w.std * 60 + w.min < hh * 60 + mm) return { aktion: "zu-frueh" };
+  if (c.wochenpostVersuche && c.wochenpostVersuche.woche === woche && c.wochenpostVersuche.n >= MAX_VERSUCHE) return { aktion: "aufgegeben" };
+  const r = await wochenpostPosten(A, { quelle, jetzt: t, sende });
+  if (beiLauf) { try { if (!r.ok) beiLauf(false, "Wochenpost: " + r.grund); else if (r.gepostet) beiLauf(true, "Wochenpost KW " + r.kw + " gepostet"); } catch { /* Protokoll darf den Planer nie stören */ } }
+  return { aktion: r.ok ? (r.gepostet ? "gepostet" : "keine-teilnehmer") : "fehler", ...r };
 }

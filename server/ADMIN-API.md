@@ -298,3 +298,18 @@ sudo -u skaldenfeld SKALDENFELD_DATEN=/var/lib/skaldenfeld/kontodaten node /opt/
 ```
 Erlaubte IDs: `ticket-pruefung`, `release`. Text höchstens 200 Zeichen (länger wird gekürzt), `-` = Text von der Standardeingabe (Umlaute über SSH).
 Ausgabe: eine JSON-Zeile `{ "ok": true, "lauf": {…} }`; unbekannte ID/falsches Ergebnis → `{ "ok": false, "grund": … }` und Exit-Code 1. Tests: `tests/aufgaben.test.js`.
+
+## Rangliste und Wochenpost (Wochen-Rangliste Etappe 2)
+Oberfläche: Bereich „🏆 Rangliste“ (eigener Reiter, auch am Handy) mit Wochenplan, Auffälligen und dem dauerhaften Vermerk zur Fälschbarkeit. Logik: `server/rangliste.js` (`ranglisteAdminAnsicht`, `entscheidungSetzen`), Anschluss: `adminHandler(…, { rangliste: { ablage, plan, jetzt? } })` (in `tests/statischer-server.js`). Ohne `rangliste` antworten die Routen 404.
+- `GET /admin/api/rangliste` → `{ jetzt, aktuelleWoche, vermerk, wochen: [ { woche, kw, id, titel, art, wertung, karte, zustand: "beendet"|"laeuft"|"geplant", beginn, ende, restMs, bot: { sieg, gesamt }|null, teilnehmer, versuche, auffaellig, top: [ { platz, name, wert, text } ] } ], auffaellige: [ { woche, kw, titel, name, anzeige, wert, wertText, grund, zeit, anzahl, versuche, entscheidung: { aktion, grund, von, zeit }|null, verlauf } ] }` (offene zuerst). `teilnehmer`/`top` zählen nur gültige Ergebnisse (wie die öffentliche Tabelle).
+- `POST /admin/api/rangliste/entscheidung` `{ woche, name, aktion: "freigeben"|"sperren"|"zuruecksetzen", grund? }` (Konto = `name` wie in `auffaellige[].name`; Grund bis 200 Zeichen) → `{ ok, entscheidung, …wie GET }`. Fehler: 400 (Woche nicht im Plan, Aktion, Grund), 404 (Konto hat in der Woche nichts eingereicht), 409 (nichts freizugeben / nichts zurückzusetzen).
+  - **freigeben**: die bis dahin eingereichten auffälligen Ergebnisse zählen normal (Tabelle, Teilnehmerzahl, Wochenpost); später eingereichte auffällige bleiben „wird geprüft“.
+  - **sperren**: das Konto steht für diese Woche nicht in der Rangliste, alle seine Einträge sind verborgen (auch spätere); der Spieler sieht „wird geprüft“.
+  - **zuruecksetzen**: hebt die Entscheidung auf. Wer/wann/warum steht in `rangliste/<woche>.json` unter `spieler.<name>.entscheidung` (aktuell) und `.entscheidungen` (Verlauf, höchstens 30).
+- Die öffentliche `GET /api/rangliste` berücksichtigt Freigaben und Sperren.
+
+### Discord-Wochenpost (`server/discord.js`: `wochenpostTakt`, `wochenpostPosten`)
+Montags zur eingestellten Uhrzeit (Standard 18:00 Wien), nur wenn Discord an ist, ein Webhook da ist und die Vorwoche gültige Teilnehmer hatte, kommt zusätzlich zur Tages-Zusammenfassung eine eigene Nachricht: Top 3 der Vorwoche, Teilnehmerzahl, „Diese Woche: <Titel> – Es zählt: …“, Link. Namen und Titel werden entschärft (`discordEscape`), `allowed_mentions: { parse: [] }`. Einmal je Woche (Merker `wochenpost { woche, zeit, vorwoche }` in `discord.json`), bei Fehlern höchstens 4 Versuche je Woche (`wochenpostVersuche`, `wochenpostFehler`), Protokoll im Aufgaben-Verlauf („Discord-Post“). Planer: `discordPlanen(…, { rangliste: { ablage, plan } })`.
+- `GET /admin/api/discord` enthält zusätzlich `wochenpost: { content (Vorschau), keineTeilnehmer, vorwoche, woche, schonDieseWoche, letzter, fehler, naechster: { tag, uhrzeit } }` (null ohne Rangliste).
+- `POST /admin/api/discord/wochenpost` → postet jetzt (Vorschau-Inhalt), setzt den Merker dieser Woche (der Montags-Lauf postet dann nicht noch einmal). 400 ohne Webhook, 409 ohne Teilnehmer in der Vorwoche, 502 bei Sendefehler (ohne Webhook-Adresse), sonst `{ ok, gepostet, …Discord-Ansicht }`.
+Tests: `tests/rangliste-admin.test.js` (Discord nur über eine eingespeiste Sende-Funktion, keine echte Verbindung).

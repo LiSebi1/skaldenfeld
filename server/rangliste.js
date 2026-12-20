@@ -10,7 +10,10 @@
 //   - gemessene Spieldauer passt zum Wert, echte Zeit (Wanduhr) passt zur Spielzeit (höchstens Tempo 8×)
 //   - kompakte Ablauf-Spur ([Spielzeit, Siedler, Gebiete, Ruhm, Tempo] alle ~30 s) fehlt nicht, ist lückenlos, Ruhm sinkt nie
 //   Unplausibles wird GESPEICHERT, aber als „auffällig“ markiert und nicht in der öffentlichen Tabelle gezeigt; der Spieler sieht nur
-//   „wird geprüft“. Der Admin (Etappe 2) kann sie ansehen.
+//   „wird geprüft“. Der Admin (Etappe 2, server/admin.js, Bereich „🏆 Rangliste“) sieht sie und entscheidet je Konto und Woche:
+//   „freigeben“ (die bis dahin eingereichten auffälligen Ergebnisse zählen normal; spätere neue bleiben „wird geprüft“),
+//   „sperren“ (das Konto ist für diese Woche aus der Rangliste, alle seine Einträge sind verborgen) oder „zurücksetzen“.
+//   Wer entschieden hat und wann, steht in spieler.<name>.entscheidung (aktuell) und .entscheidungen (Verlauf, höchstens 30).
 // Vor echten Preisen braucht es eine Replay- oder Server-Prüfung (z. B. Spielbefehle aufzeichnen und serverseitig nachrechnen).
 // Belohnung heute: nur 🥇🥈🥉 am Namen in der Tabelle der Folgewoche – keine Preise.
 //
@@ -94,7 +97,16 @@ export function planLader(pfad) {
 }
 
 // ---------- Auswertung (rein) ----------
-const gueltigeSpieler = (art, woche) => HF.sortiere(art, Object.entries(woche.spieler).filter(([, s]) => s.bester).map(([id, s]) => ({ id, name: s.name || id, wert: s.bester.wert, zeit: s.bester.zeit, versuche: s.versuche || 0 })));
+// Das Ergebnis, das für den Spieler in der Tabelle zählt: gesperrt → keines; freigegeben → auch die bis zur Freigabe eingereichten
+// auffälligen Ergebnisse (das beste von allen); sonst der beste unauffällige Versuch
+export function wirksamerBester(art, s) {
+  const e = s && s.entscheidung;
+  if (e && e.aktion === "gesperrt") return null;
+  let b = (s && s.bester) || null;
+  if (e && e.aktion === "freigegeben") for (const x of s.auffaellig || []) if (x.zeit <= e.zeit && HF.besser(art, x.wert, b ? b.wert : null)) b = x;
+  return b;
+}
+const gueltigeSpieler = (art, woche) => HF.sortiere(art, Object.entries(woche.spieler).map(([id, s]) => [id, s, wirksamerBester(art, s)]).filter(([, , b]) => b).map(([id, s, b]) => ({ id, name: s.name || id, wert: b.wert, zeit: b.zeit, versuche: s.versuche || 0 })));
 // Top 3 der Vorwoche: [{ platz, name, id, wert }] (nur gültige Ergebnisse; Gleichstand = gleicher Platz, bei mehr als 3 Gleichplatzierten die ersten drei)
 export function topDrei(art, woche) {
   const liste = gueltigeSpieler(art, woche), out = [];
@@ -108,10 +120,13 @@ export function topDrei(art, woche) {
 }
 // Hat dieser Spieler (noch) nichts Gültiges, aber etwas Auffälliges oder etwas Besseres als sein Bestes → „wird geprüft“
 function wirdGeprueft(art, s) {
-  const a = s?.auffaellig || [];
+  const e = s?.entscheidung;
+  if (e && e.aktion === "gesperrt") return true;
+  const a = (s?.auffaellig || []).filter((x) => !(e && e.aktion === "freigegeben" && x.zeit <= e.zeit));   // Freigegebenes ist erledigt
   if (!a.length) return false;
-  if (!s.bester) return true;
-  return a.some((x) => HF.besser(art, x.wert, s.bester.wert));
+  const b = wirksamerBester(art, s);
+  if (!b) return true;
+  return a.some((x) => HF.besser(art, x.wert, b.wert));
 }
 const MEDAILLE = ["🥇", "🥈", "🥉"];
 
@@ -180,7 +195,8 @@ export function ergebnisAnnehmen(ablage, plan, konto, eingabe, jetzt = Date.now(
   if (!s) s = wo.spieler[konto.name] = { name: konto.anzeige || konto.name, versuche: 0, tage: {}, bester: null, auffaellig: [] };
   s.name = konto.anzeige || s.name || konto.name;
   const liste0 = gueltigeSpieler(art, wo), andere = liste0.filter((x) => x.id !== konto.name).map((x) => x.wert);
-  const vorher = s.bester ? HF.rangVon(art, s.bester.wert, andere) : null, vorherWert = s.bester ? s.bester.wert : null;
+  const bVor = wirksamerBester(art, s);
+  const vorher = bVor ? HF.rangVon(art, bVor.wert, andere) : null, vorherWert = bVor ? bVor.wert : null;
   // Verlauf zuschneiden: nur Zahlen-Tupel, höchstens 400
   const verlauf = Array.isArray(b.verlauf) ? b.verlauf.slice(0, 401).map((p) => (Array.isArray(p) ? p.slice(0, 5).map(Number) : null)) : null;
   const wert = Math.round(b.wert * 10) / 10;
@@ -197,9 +213,99 @@ export function ergebnisAnnehmen(ablage, plan, konto, eingabe, jetzt = Date.now(
   }
   ablage.schreibe(a.woche, wo);
   const liste = gueltigeSpieler(art, wo);
-  const nachher = s.bester ? HF.rangVon(art, s.bester.wert, liste.filter((x) => x.id !== konto.name).map((x) => x.wert)) : null;
-  return { ok: true, wert, neuerBestwert: neuer, bestwert: s.bester ? s.bester.wert : null, vorherWert, platzVorher: vorher, platzNachher: nachher, teilnehmer: liste.length,
+  const bNach = wirksamerBester(art, s);
+  const nachher = bNach ? HF.rangVon(art, bNach.wert, liste.filter((x) => x.id !== konto.name).map((x) => x.wert)) : null;
+  return { ok: true, wert, neuerBestwert: neuer, bestwert: bNach ? bNach.wert : null, vorherWert, platzVorher: vorher, platzNachher: nachher, teilnehmer: liste.length,
     versuche: s.versuche, wirdGeprueft: wirdGeprueft(art, s), auffaellig: !pr.ok };
+}
+
+// ---------- Admin (Etappe 2): Wochenplan, Auffällige, Entscheidungen ----------
+export const VERMERK = "Offen: Ergebnisse sind fälschbar, weil das Spiel im Browser läuft. Für die Alpha nur Plausibilitätsprüfung – vor echten Preisen braucht es eine Replay- oder Server-Prüfung.";
+export const AKTIONEN = ["freigeben", "sperren", "zuruecksetzen"];
+const MAX_ENTSCHEIDUNGEN = 30, MAX_AUFFAELLIGE_ZEILEN = 200, GRUND_MAX = 200;
+export const kwNummer = (woche) => { const m = /^\d{4}-W(\d{2})$/.exec(String(woche || "")); return m ? Number(m[1]) : null; };
+const kurzText = (t, max) => String(t == null ? "" : t).replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, max);
+// Wertungstext für Menschen: „schnellster Sieg“ / „meister Ruhm in 30 Min.“
+export function wertungText(w) {
+  if (!w) return "";
+  if (w.art === "ruhm_in_zeit") return "meister Ruhm in " + Math.round((w.limit_s || 0) / 60) + " Min.";
+  return "schnellster Sieg";
+}
+// Bot-Prüfläufe aus dem Plan: { sieg: Anzahl gelöster, gesamt }
+const botErgebnis = (h) => {
+  const b = h && h.bot && typeof h.bot === "object" ? Object.values(h.bot) : [];
+  return b.length ? { sieg: b.filter((x) => x && x.sieg === true).length, gesamt: b.length } : null;
+};
+const topZeilen = (art, top) => top.map((x) => ({ platz: x.platz, name: x.name, wert: x.wert, text: HF.wertText(art, x.wert) }));
+
+// GET /admin/api/rangliste: Plan mit Ständen und die Liste der Auffälligen (nie Geheimnisse, nur Kontonamen und Ergebnisse)
+export function ranglisteAdminAnsicht(ablage, plan, jetzt = Date.now()) {
+  const wochen = [...HF.planWochen(plan)].filter((h) => h && HF.wochenGrenzen(h.woche)).sort((a, b) => (a.woche < b.woche ? -1 : a.woche > b.woche ? 1 : 0));
+  const out = [], auff = [], aktWoche = HF.wochenKennung(jetzt);
+  for (const h of wochen) {
+    const g = HF.wochenGrenzen(h.woche), art = h.wertung.art;
+    const zustand = jetzt < g.beginn ? "geplant" : jetzt >= g.ende ? "beendet" : "laeuft";
+    const wo = ablage.lies(h.woche), liste = gueltigeSpieler(art, wo);
+    const alle = Object.values(wo.spieler);
+    const z = { woche: h.woche, kw: kwNummer(h.woche), id: h.id, titel: h.titel, art, wertung: wertungText(h.wertung), karte: h.mission?.karte || null,
+      zustand, beginn: g.beginn, ende: g.ende, restMs: zustand === "laeuft" ? g.ende - jetzt : null, bot: botErgebnis(h),
+      teilnehmer: liste.length, versuche: alle.reduce((s, x) => s + (x.versuche || 0), 0),
+      auffaellig: alle.filter((x) => (x.auffaellig || []).length && !(x.entscheidung && x.entscheidung.aktion)).length,
+      top: topZeilen(art, topDrei(art, wo)) };
+    out.push(z);
+    for (const [id, s] of Object.entries(wo.spieler)) {
+      const a = Array.isArray(s.auffaellig) ? s.auffaellig : [];
+      if (!a.length && !s.entscheidung) continue;
+      // das beste auffällige Ergebnis zeigen (das, das am ehesten die Tabelle verändern würde)
+      const beste = a.reduce((b, x) => (b == null || HF.besser(art, x.wert, b.wert) ? x : b), null);
+      const e = s.entscheidung || null;
+      auff.push({ woche: h.woche, kw: z.kw, titel: h.titel, art, name: id, anzeige: s.name || id, wert: beste ? beste.wert : null, wertText: beste ? HF.wertText(art, beste.wert) : null,
+        grund: beste ? String(beste.grund || "") : "", zeit: beste ? beste.zeit : null, anzahl: a.length, versuche: s.versuche || 0,
+        entscheidung: e ? { aktion: e.aktion, grund: e.grund || "", von: e.von || "", zeit: e.zeit || null } : null,
+        verlauf: Array.isArray(s.entscheidungen) ? s.entscheidungen.slice(-5).map((x) => ({ aktion: x.aktion, von: x.von || "", zeit: x.zeit || null, grund: x.grund || "" })) : [] });
+    }
+  }
+  // neueste Woche zuerst, darin offene vor entschiedenen, dann neueste Einreichung
+  auff.sort((x, y) => (x.woche < y.woche ? 1 : x.woche > y.woche ? -1 : 0) || (!!x.entscheidung - !!y.entscheidung) || ((y.zeit || 0) - (x.zeit || 0)));
+  return { jetzt, aktuelleWoche: aktWoche, wochen: out, auffaellige: auff.slice(0, MAX_AUFFAELLIGE_ZEILEN), vermerk: VERMERK };
+}
+
+// POST /admin/api/rangliste/entscheidung { woche, name, aktion, grund? } – je Konto und Woche.
+// Ergebnis: { ok: true, entscheidung } | { ok: false, code, grund }
+export function entscheidungSetzen(ablage, plan, b, admin, jetzt = Date.now()) {
+  b = b && typeof b === "object" && !Array.isArray(b) ? b : {};
+  const woche = typeof b.woche === "string" ? b.woche : "", name = typeof b.name === "string" ? b.name.trim() : "";
+  if (!HF.WOCHE_MUSTER.test(woche) || !HF.herausforderungNach(plan, woche)) return { ok: false, code: 400, grund: "Woche unbekannt" };
+  if (!AKTIONEN.includes(b.aktion)) return { ok: false, code: 400, grund: "Aktion: freigeben, sperren oder zuruecksetzen" };
+  if (b.grund !== undefined && b.grund !== null && typeof b.grund !== "string") return { ok: false, code: 400, grund: "Grund: Text" };
+  const wo = ablage.lies(woche), s = Object.hasOwn(wo.spieler, name) ? wo.spieler[name] : null;
+  if (!s) return { ok: false, code: 404, grund: "Dieses Konto hat in dieser Woche nichts eingereicht" };
+  const grund = kurzText(b.grund, GRUND_MAX);
+  let entscheidung = null;
+  if (b.aktion === "zuruecksetzen") {
+    if (!s.entscheidung) return { ok: false, code: 409, grund: "Es gibt nichts zurückzusetzen" };
+  } else if (b.aktion === "freigeben") {
+    if (!(s.auffaellig || []).length) return { ok: false, code: 409, grund: "Es gibt keine auffälligen Ergebnisse freizugeben" };
+    entscheidung = { aktion: "freigegeben", grund, von: String(admin || ""), zeit: jetzt };
+  } else entscheidung = { aktion: "gesperrt", grund, von: String(admin || ""), zeit: jetzt };
+  const log = Array.isArray(s.entscheidungen) ? s.entscheidungen : [];
+  log.push({ aktion: b.aktion === "zuruecksetzen" ? "zurueckgesetzt" : entscheidung.aktion, grund, von: String(admin || ""), zeit: jetzt });
+  s.entscheidungen = log.slice(-MAX_ENTSCHEIDUNGEN);
+  if (entscheidung) s.entscheidung = entscheidung; else delete s.entscheidung;
+  ablage.schreibe(woche, wo);
+  return { ok: true, entscheidung };
+}
+
+// Daten für den Discord-Wochenpost: die Vorwoche (Top 3) und die laufende Herausforderung. null, wenn die Vorwoche keine Herausforderung
+// oder keine gültigen Teilnehmer hatte.
+export function wochenpostDaten(ablage, plan, jetzt = Date.now()) {
+  const woche = HF.wochenKennung(jetzt), vw = HF.vorWoche(woche), vh = vw ? HF.herausforderungNach(plan, vw) : null;
+  if (!vh) return null;
+  const art = vh.wertung.art, wo = ablage.lies(vw), liste = gueltigeSpieler(art, wo);
+  if (!liste.length) return null;
+  const h = HF.herausforderungNach(plan, woche);
+  return { woche, vorwoche: vw, kw: kwNummer(vw), titel: vh.titel, art, teilnehmer: liste.length, top: topZeilen(art, topDrei(art, wo)),
+    diese: h ? { woche, kw: kwNummer(woche), titel: h.titel, art: h.wertung.art, limit_s: h.wertung.limit_s || null } : null };
 }
 
 // ---------- HTTP ----------

@@ -70,15 +70,17 @@ const uhrStart = !SICHER && process.env.SKALDENFELD_UHR ? Date.parse(process.env
 const ranglisteJetzt = Number.isFinite(uhrStart) ? () => uhrStart + (Date.now() - uhrReal) : () => Date.now();
 const ranglisteAbl = ranglisteAblage(DATEN);
 ranglisteAufraeumenPlanen(ranglisteAbl, { jetzt: ranglisteJetzt });   // Wochen älter als 1 Jahr löschen: beim Start und täglich
-const ranglisteApi = ranglisteHandler(kontoAbl, ranglisteAbl, planLader(join(wurzel, "src", "daten", "herausforderungen.json")), { jetzt: ranglisteJetzt });
+const ranglistePlan = planLader(join(wurzel, "src", "daten", "herausforderungen.json"));
+const ranglisteApi = ranglisteHandler(kontoAbl, ranglisteAbl, ranglistePlan, { jetzt: ranglisteJetzt });
+const ranglisteQuelle = { ablage: ranglisteAbl, plan: ranglistePlan, jetzt: ranglisteJetzt };   // für Admin (Wochenplan, Auffällige) und Discord-Wochenpost
 const laeufe = laufVerwaltung();   // Mitschauen: Läufe nur im Arbeitsspeicher (server/lauf.js)
 const laufApi = laufHandler(kontoAbl, laeufe, { sicher: SICHER });
 const admin = adminHandler(kontoAbl, adminAbl, { wurzel, laeufe, statistik, sicher: SICHER, regWarnSchwelle: Number(process.env.SKALDENFELD_REG_WARNUNG) || undefined, schluessel: process.env.SKALDENFELD_ADMIN_SCHLUESSEL || "",
-  statusOrdner: process.env.SKALDENFELD_STATUS || null });
+  statusOrdner: process.env.SKALDENFELD_STATUS || null, rangliste: ranglisteQuelle });
 const melde = meldeHandler(kontoAbl, adminAbl);
 sitzungenAufraeumenPlanen(adminAbl);   // Spielzeiten (Sitzungen) nach 90 Tagen löschen: beim Start und täglich
 meldungenAufraeumenPlanen(adminAbl);   // Meldungen 12 Monate nach „erledigt/verworfen“ löschen: beim Start und täglich
-discordPlanen(adminAbl, { wurzel, beiLauf: (ok, text) => aufgabeLaufStumm(adminAbl, "discord", ok, text) });   // tägliche Discord-Zusammenfassung der Neuigkeiten um 18:00 (Wien), nur wenn im Admin eingeschaltet
+discordPlanen(adminAbl, { wurzel, rangliste: { ablage: ranglisteAbl, plan: ranglistePlan }, beiLauf: (ok, text) => aufgabeLaufStumm(adminAbl, "discord", ok, text) });   // tägliche Discord-Zusammenfassung der Neuigkeiten um 18:00 (Wien) + montags die Wochen-Rangliste, nur wenn im Admin eingeschaltet
 const extern = externHandler(adminAbl);   // Melden von außen: /melden?k=… und /api/extern/meldung (Schlüssel im Admin)
 // Nie ausliefern: Kontodaten, Git, Archive, Server-Code, Sicherungs-Skripte, Referenz – alles, was mit . oder _ beginnt
 const GESPERRT = /^\/(kontodaten|server|backup|referenz|logs|node_modules|werkzeuge)(\/|$)|\/[._][^/]*|\.(bat|zip|ps1|md|log)$/i;

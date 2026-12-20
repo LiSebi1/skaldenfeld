@@ -205,7 +205,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
 
   // ---------- Daten laden ----------
   function ladeAlles() {
-    return Promise.all([ladeUebersicht(), ladeSpieler(), ladeRechnungen(), ladeMeldungen(), ladeLaeufe(), ladeExtern()]).then(function () { if (meldSig === null) meldSig = meldungsSig(); alleZeigen(); titelZaehler(); });
+    return Promise.all([ladeUebersicht(), ladeSpieler(), ladeRechnungen(), ladeMeldungen(), ladeLaeufe(), ladeExtern(), ladeRangliste()]).then(function () { if (meldSig === null) meldSig = meldungsSig(); alleZeigen(); titelZaehler(); });
   }
   function ladeUebersicht() {
     return Promise.all([
@@ -985,6 +985,39 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     if (e.letzterFehler) z = '<br><span class="pf-fehler">Letzter Fehler (' + esc(datum(zeitMs(e.letzterFehler.zeit))) + "): " + esc(e.letzterFehler.text) + "</span>";
     $("dc-stand").innerHTML = h + z;
     discordVorschauZeigen(e.vorschau);
+    wochenpostZeigen(e);
+  }
+  // Wochenpost (Wochen-Rangliste): Vorschau, Stand, Knopf. Der Text wird wie in Discord gezeigt: Rückstriche vor Satzzeichen verschwinden.
+  function dcWochenText(s) {
+    return esc(s).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/\\&(lt|gt);/g, "&$1;").replace(/\\([\\*_~`|#\[\]():!-])/g, "$1").replace(/​/g, "").replace(/\n/g, "<br>");
+  }
+  function wochenpostZeigen(e) {
+    var box = $("dc-woche"), w = e && e.wochenpost;
+    box.hidden = !w;
+    if (!w) return;
+    var tag = (w.naechster.tag || "").split("-"), s = [];
+    if (w.schonDieseWoche && w.letzter) s.push("Diese Woche schon gepostet: " + datum(zeitMs(w.letzter.zeit)) + ".");
+    else if (w.letzter) s.push("Zuletzt gepostet: " + datum(zeitMs(w.letzter.zeit)) + " (KW " + String((/-W(\d+)$/.exec(w.letzter.woche) || [0, "?"])[1]).replace(/^0/, "") + ").");
+    else s.push("Noch nie gepostet.");
+    s.push((e.an ? "Nächster automatischer Post: " : "Automatik ist aus (Schalter oben). Würde kommen: ") + (tag.length === 3 ? tag[2] + "." + tag[1] + "." + tag[0] : "–") + " um " + w.naechster.uhrzeit + " (Wien).");
+    var h = esc(s.join(" ")), z = "";
+    if (w.fehler) z = '<br><span class="pf-fehler">Letzter Fehler (' + esc(datum(zeitMs(w.fehler.zeit))) + "): " + esc(w.fehler.text) + "</span>";
+    $("dc-woche-stand").innerHTML = h + z;
+    $("dc-woche-jetzt").disabled = !e.webhookGesetzt || DC.laeuft || w.keineTeilnehmer;
+    var v = $("dc-woche-vorschau");
+    v.innerHTML = w.keineTeilnehmer
+      ? '<p class="klein">Die Vorwoche (' + esc(w.vorwoche || "–") + ") hatte keine gültigen Teilnehmer – dann wird nichts gepostet.</p>"
+      : '<p class="klein">So sähe der Post jetzt aus (Vorwoche ' + esc(w.vorwoche) + "):</p>" + '<div class="dc-text">' + dcWochenText(w.content) + "</div>";
+  }
+  function dcWochenpost() {
+    if (DC.laeuft) return;
+    if (!window.confirm("Die Wochen-Rangliste jetzt in Discord posten? Das geht sofort nach außen.")) return;
+    DC.laeuft = true; discordZeigen();
+    api("discord/wochenpost", {}).then(function (r) {
+      DC.laeuft = false;
+      if (r.ok) { DC.e = r.daten; hinweis("Wochenpost gesendet"); discordZeigen(); }
+      else { if (r.status !== 401) hinweis(fehlerText(r), true); discordZeigen(); ladeDiscord(); }
+    });
   }
   function dcSpeichern(body, ok) {
     DC.laeuft = true; discordZeigen();
@@ -1024,11 +1057,96 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     });
   }
 
+  // ---------- Rangliste (Wochenplan, Auffällige, Entscheidungen) ----------
+  var RL = { d: null, fehler: "" };
+  function ladeRangliste() {
+    return api("rangliste").then(function (r) {
+      if (r.ok) { RL.d = r.daten; RL.fehler = ""; } else if (r.status !== 401) { RL.fehler = r.status === 404 ? "Die Wochen-Rangliste ist auf diesem Server nicht aktiv." : fehlerText(r); }
+      ranglisteZeigen();
+    });
+  }
+  var RL_ZUSTAND = { beendet: "beendet", laeuft: "läuft", geplant: "geplant" };
+  function rlRest(ms) {
+    var m = Math.max(0, Math.floor(ms / MIN)), t = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
+    return t > 0 ? t + " T " + h + " h" : h + " h " + (m % 60) + " min";
+  }
+  function rlKarte(k) { return k ? String(k).replace(/_/g, " ") : ""; }
+  function rlAktionText(a) { return { freigegeben: "freigegeben", gesperrt: "gesperrt", zurueckgesetzt: "zurückgesetzt" }[a] || String(a); }
+  function ranglisteZeigen() {
+    var d = RL.d, f = $("rl-fehler");
+    f.textContent = RL.fehler; f.hidden = !RL.fehler;
+    var nav = $("nav-rangliste"), offen = d ? d.auffaellige.filter(function (x) { return !x.entscheidung; }).length : 0;
+    nav.textContent = offen; nav.hidden = !offen;
+    if (!d) return;
+    $("rl-woche").textContent = "aktuell KW " + (/-W(\d+)$/.exec(d.aktuelleWoche) || [0, "?"])[1].replace(/^0/, "");
+    var h = "";
+    d.wochen.forEach(function (w) {
+      var chip = "", detail = [];
+      if (w.zustand === "beendet") chip = '<span class="rl-status ok">beendet</span>';
+      else if (w.zustand === "laeuft") chip = '<span class="rl-status laeuft">läuft · noch ' + esc(rlRest(w.restMs)) + "</span>";
+      else chip = '<span class="rl-status">geplant</span>';
+      if (w.bot) chip += '<span class="rl-status bot' + (w.bot.sieg < w.bot.gesamt ? " warn" : "") + '">Bot: ' + w.bot.sieg + "/" + w.bot.gesamt + " lösbar</span>";
+      detail.push((w.art === "ruhm_in_zeit" ? "⭐ " : "⏱ ") + esc(w.wertung));
+      if (w.karte) detail.push(esc(rlKarte(w.karte)));
+      if (w.zustand !== "geplant") {
+        detail.push(w.teilnehmer + (w.teilnehmer === 1 ? " Teilnehmer" : " Teilnehmer"));
+        detail.push(w.versuche + (w.versuche === 1 ? " Versuch" : " Versuche"));
+        if (w.auffaellig) detail.push('<span class="rl-warn">' + w.auffaellig + " auffällig</span>");
+      }
+      var top = w.zustand !== "geplant" && w.top.length ? '<small class="rl-top">' + w.top.map(function (x) { return ["🥇", "🥈", "🥉"][x.platz - 1] + " " + esc(x.name) + " " + esc(x.text); }).join(" · ") + "</small>" : "";
+      if (w.zustand !== "geplant" && !w.top.length) top = '<small class="rl-top">noch kein gültiges Ergebnis</small>';
+      h += '<li><span class="rl-kw' + (w.zustand === "laeuft" ? " jetzt" : "") + '">KW ' + w.kw + "</span><span class=\"rl-mitte\"><b>" + esc(w.titel) + "</b><small>" + detail.join(" · ") + "</small>" + top + '</span><span class="rl-chips">' + chip + "</span></li>";
+    });
+    $("rl-plan").innerHTML = h || '<li class="klein">Kein Plan vorhanden.</li>';
+    var a = "", woche = null;
+    d.auffaellige.forEach(function (x) {
+      if (x.woche !== woche) { woche = x.woche; a += '<h3 class="rl-woche">KW ' + x.kw + " · " + esc(x.titel) + "</h3>"; }
+      var e = x.entscheidung, knoepfe = "", stand = "";
+      var daten = ' data-woche="' + esc(x.woche) + '" data-name="' + esc(x.name) + '" data-anzeige="' + esc(x.anzeige) + '" data-kw="' + x.kw + '"';
+      if (!e) knoepfe = '<button class="knopf" data-a="rl-freigeben"' + daten + ">Freigeben</button><button class=\"knopf gefahr\" data-a=\"rl-sperren\"" + daten + ">Sperren</button>";
+      else {
+        knoepfe = '<button class="knopf" data-a="rl-zurueck"' + daten + ">Rückgängig</button>";
+        stand = '<small class="rl-stand ' + (e.aktion === "gesperrt" ? "gesperrt" : "frei") + '">' + (e.aktion === "gesperrt" ? "🚫 gesperrt: Konto steht in dieser Woche nicht in der Rangliste" : "✓ freigegeben: zählt normal in der Tabelle") +
+          " · " + esc(e.von || "?") + ", " + esc(datum(e.zeit)) + (e.grund ? " · „" + esc(e.grund) + "“" : "") + "</small>";
+      }
+      a += '<div class="rl-zeile' + (e ? " erledigt" : "") + '"><div class="rl-info"><b>' + esc(x.anzeige) + "</b>" + (x.wertText ? " · " + esc(x.wertText) : "") +
+        (x.grund ? '<small class="rl-grund">' + esc(x.grund) + "</small>" : "") + stand +
+        "<small>" + (x.zeit ? esc(datum(x.zeit)) + " · " : "") + x.anzahl + (x.anzahl === 1 ? " auffälliger Eintrag" : " auffällige Einträge") + " · " + x.versuche + (x.versuche === 1 ? " Versuch" : " Versuche") + " insgesamt</small></div><div class=\"rl-knoepfe\">" + knoepfe + "</div></div>";
+    });
+    $("rl-auff").innerHTML = a || '<p class="klein">Keine auffälligen Ergebnisse. Alles, was die Plausibilitätsprüfung nicht besteht, erscheint hier.</p>';
+  }
+  function rlDialog(aktion, d) {
+    var sperr = aktion === "sperren", f = $("form-rl");
+    f.elements.woche.value = d.woche; f.elements.name.value = d.name; f.elements.aktion.value = aktion;
+    $("rl-dlg-titel").textContent = sperr ? "🚫 Konto sperren" : "✓ Freigeben";
+    $("rl-dlg-wer").textContent = d.anzeige + " · KW " + d.kw;
+    $("rl-dlg-ok").textContent = sperr ? "Sperren" : "Freigeben";
+    $("rl-dlg-text").textContent = sperr ? "Das Konto ist für diese Woche aus der Rangliste, alle seine Einträge sind verborgen. Du kannst es rückgängig machen." : "Die bis jetzt eingereichten auffälligen Ergebnisse dieses Kontos zählen dann normal in der Tabelle. Später eingereichte prüft die Plausibilitätsprüfung wieder.";
+    dialogAuf("dlg-rl");
+  }
+  function rlSenden(ev) {
+    ev.preventDefault();
+    var f = $("form-rl"), b = { woche: f.elements.woche.value, name: f.elements.name.value, aktion: f.elements.aktion.value, grund: f.elements.grund.value.trim() };
+    $("rl-dlg-ok").disabled = true;
+    api("rangliste/entscheidung", b).then(function (r) {
+      $("rl-dlg-ok").disabled = false;
+      if (r.ok) { RL.d = r.daten; RL.fehler = ""; dialogZu(); ranglisteZeigen(); hinweis(b.aktion === "sperren" ? "Konto gesperrt" : b.aktion === "freigeben" ? "Freigegeben" : "Zurückgesetzt"); }
+      else if (r.status !== 401) hinweis(fehlerText(r), true);
+    });
+  }
+  function rlZurueck(d) {
+    if (!window.confirm("Die Entscheidung für " + d.anzeige + " (KW " + d.kw + ") rückgängig machen?")) return;
+    api("rangliste/entscheidung", { woche: d.woche, name: d.name, aktion: "zuruecksetzen" }).then(function (r) {
+      if (r.ok) { RL.d = r.daten; ranglisteZeigen(); hinweis("Zurückgesetzt"); } else if (r.status !== 401) hinweis(fehlerText(r), true);
+    });
+  }
+
   // ---------- Navigation ----------
   function zeige() {
     var ziel = (location.hash || "#dashboard").slice(1);
-    if (["dashboard", "statistik", "spieler", "rechnungen", "meldungen", "postfach", "testlaeufe"].indexOf(ziel) < 0) ziel = "dashboard";
+    if (["dashboard", "statistik", "spieler", "rechnungen", "meldungen", "postfach", "testlaeufe", "rangliste"].indexOf(ziel) < 0) ziel = "dashboard";
     if (ziel === "postfach" && D.ich) { ladePostfach(); ladeDiscord(); }
+    if (ziel === "rangliste" && D.ich) ladeRangliste();
     detailZu();
     document.querySelectorAll("main > section").forEach(function (s) { s.hidden = s.id !== "ansicht-" + ziel; });
     document.querySelectorAll(".nav a").forEach(function (n) { n.classList.toggle("an", n.getAttribute("href") === "#" + ziel); });
@@ -1080,6 +1198,10 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       case "dc-wh-zu": dcWhFeld(false); break;
       case "dc-test": dcSenden("test"); break;
       case "dc-jetzt": dcSenden("jetzt"); break;
+      case "dc-woche-jetzt": dcWochenpost(); break;
+      case "rl-freigeben": rlDialog("freigeben", d); break;
+      case "rl-sperren": rlDialog("sperren", d); break;
+      case "rl-zurueck": rlZurueck(d); break;
       case "csv": csvExport(); break;
       case "abmelden": abmelden(); break;
       case "kopieren-schluessel": kopieren($("ein-schluessel").dataset.roh || "", "Schlüssel kopiert"); break;
@@ -1108,6 +1230,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   $("form-schenken").addEventListener("submit", schenken);
   $("pf-pw-form").addEventListener("submit", pfPwSenden);
   $("dc-wh-form").addEventListener("submit", dcWhSenden);
+  $("form-rl").addEventListener("submit", rlSenden);
   $("form-neupw").addEventListener("submit", function (e) { e.preventDefault(); });
   $("spieler-suche").addEventListener("input", spielerZeigen);
   $("r-suche").addEventListener("input", rechnungenZeigen);

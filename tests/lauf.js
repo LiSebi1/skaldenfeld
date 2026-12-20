@@ -70,5 +70,6 @@ await import("./sprache-website.test.js");
 await import("./startseite.test.js");
 await import("./rangliste.test.js");
 await import("./rangliste-spiel.test.js");
+await import("./rangliste-admin.test.js");
 
 bericht();

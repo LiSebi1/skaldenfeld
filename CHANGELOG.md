@@ -4,6 +4,38 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.147 — 20.12.2026
+Wochen-Rangliste, Etappe 2: Admin und Discord-Wochenpost.
+
+### Hinzugefügt
+- **Admin „🏆 Rangliste“** (8. Reiter, Design von Sebastian freigegeben):
+  - **Wochenplan:** beendet, läuft oder geplant, mit Teilnehmern, Versuchen, Top 3 und dem Bot-Ergebnis.
+  - **Auffällige Ergebnisse** mit Grund im Klartext:
+    - **Freigeben:** Bisherige auffällige Ergebnisse zählen. Spätere werden weiter geprüft.
+    - **Sperren:** Das Konto ist diese Woche nicht in der Tabelle.
+    - **Zurücksetzen.**
+    - Protokoll: wer, wann, warum.
+  - Ein dauerhafter **Vermerk:** Ergebnisse sind fälschbar. Vor Preisen braucht es eine Replay- oder Server-Prüfung.
+  - Zähler-Abzeichen am Reiter für offene Fälle.
+- **Discord-Wochenpost:**
+  - Montags zur Discord-Uhrzeit, wenn Discord an ist und die Vorwoche Teilnehmer hatte: Top 3 mit Wert, Teilnehmerzahl, „Diese Woche: …“ und Link.
+  - Nur einmal pro Woche, Namen entschärft (keine @-Erwähnungen, kein Markdown).
+  - Im Discord-Kasten: Vorschau und „Wochenpost jetzt senden“.
+- Admin am Handy: 8 Reiter, auf 360-px-Handys etwas kleinere Schrift.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Neu 27 Tests:
+    - 401/403.
+    - Freigeben, Sperren und Zurücksetzen mit Wirkung auf Tabelle und Teilnehmer, Protokoll.
+    - Wochenpost: nur montags, nur einmal, nur mit Teilnehmern, entschärfte Namen.
+    - Keine Webhook-Adresse in Antworten.
+- Admin im Browser (Wegwerf-Instanz, Test-Uhr) auf PC, iPad, iPhone und 360-px-Handy: keine Fehler, kein seitliches Scrollen, alle Reiter lesbar.
+- **Nicht geprüft:** echter Discord-Post (nur mit eingespeister Sende-Funktion).
+
 ## 0.7.146 — 20.12.2026
 Wochen-Rangliste, erster Mehrspieler-Modus, Etappe 1: Server und Spiel.
 

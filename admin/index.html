@@ -62,6 +62,7 @@
       <a href="#meldungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>Features/<wbr>Bugs<span class="zahl" id="nav-zahl">0</span></a>
       <a href="#postfach"><span class="emo">✉️</span>Postfach</a>
       <a href="#testlaeufe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4.5"/><circle cx="12" cy="3.6" r="1.2"/><circle cx="9" cy="13" r="1.3"/><circle cx="15" cy="13" r="1.3"/><path d="M9.5 16.5h5"/></svg>Testläufe<span class="zahl" id="nav-laeufe" hidden>0</span></a>
+      <a href="#rangliste"><span class="emo">🏆</span>Rangliste<span class="zahl" id="nav-rangliste" hidden>0</span></a>
     </nav>
     <div class="wer">Angemeldet als <b id="wer-name"></b><br><a href="#" data-a="abmelden">Abmelden</a></div>
   </aside>
@@ -308,6 +309,21 @@
               <div id="dc-vorschau" class="dc-vorschau"><p class="klein">Wird geladen …</p></div>
             </div>
           </div>
+          <div class="dc-woche" id="dc-woche" hidden>
+            <h3 class="dc-vorschau-kopf">🏆 Wochenpost (montags, Wochen-Rangliste)</h3>
+            <div class="dc-raster">
+              <div class="dc-links">
+                <p class="klein dc-stand" id="dc-woche-stand" aria-live="polite"></p>
+                <div class="pf-zeile pf-test-zeile">
+                  <button type="button" class="knopf haupt pf-knopf" id="dc-woche-jetzt" data-a="dc-woche-jetzt" disabled>Wochenpost jetzt senden</button>
+                </div>
+                <p class="klein">Posten zur eingestellten Uhrzeit, nur wenn „täglich posten“ an ist. „Jetzt senden“ zählt als Wochenpost dieser Woche – am Montag kommt dann kein zweiter.</p>
+              </div>
+              <div class="dc-rechts">
+                <div id="dc-woche-vorschau" class="dc-vorschau"><p class="klein">Wird geladen …</p></div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -316,6 +332,21 @@
       <div class="kopf"><h1>Testläufe</h1><span class="datum" id="l-zahl"></span></div>
       <p class="klein l-info">Bot- und Spiel-Läufe, denen man auf anderen Geräten zusehen kann. Gestartet wird im Spiel (🤖 → „📡 Mitschauen“); hier ist nur die Übersicht. Aktualisiert sich alle 5 Sekunden.</p>
       <div class="kasten"><ul class="liste klickbar laeufe" id="laeufe-liste"></ul></div>
+    </section>
+    <section id="ansicht-rangliste" hidden>
+      <div class="kopf"><h1>🏆 Rangliste</h1><span class="datum" id="rl-woche"></span></div>
+      <p class="pf-fehler" id="rl-fehler" role="alert" hidden></p>
+      <div class="rl-raster">
+        <div class="kasten">
+          <h2>Wochenplan <span class="dim">· vorbereitet und vom Bot gegengeprüft</span></h2>
+          <ul class="rl-plan" id="rl-plan"><li class="klein">Wird geladen …</li></ul>
+        </div>
+        <div class="kasten">
+          <h2>Auffällige Ergebnisse <span class="dim">· Plausibilitätsprüfung</span></h2>
+          <div id="rl-auff"><p class="klein">Wird geladen …</p></div>
+          <div class="rl-vermerk" id="rl-vermerk"><b>Offen:</b> Ergebnisse sind fälschbar, weil das Spiel im Browser läuft. Für die Alpha nur Plausibilitätsprüfung – vor echten Preisen braucht es eine Replay- oder Server-Prüfung.</div>
+        </div>
+      </div>
     </section>
   </main>
 </div>
@@ -363,6 +394,16 @@
     <label>Grund (nur für dich)<input name="grund" maxlength="80" placeholder="z. B. Tester, Gewinnspiel, Freund"></label>
     <p class="klein">Der Spieler hat bis zu diesem Tag alles wie mit Abo – ohne Zahlung. Danach endet es von selbst (keine automatische Verlängerung).</p>
     <div class="knoepfe"><button type="button" class="knopf" data-a="dlg-zu">Abbrechen</button><button class="knopf haupt">Schenken</button></div>
+  </form>
+</div>
+<!-- Dialog: Rangliste – Ergebnis freigeben / Konto sperren -->
+<div class="dialog" id="dlg-rl" hidden>
+  <form class="kasten" id="form-rl">
+    <h2><span id="rl-dlg-titel"></span> · <span id="rl-dlg-wer"></span></h2>
+    <input type="hidden" name="woche"><input type="hidden" name="name"><input type="hidden" name="aktion">
+    <label>Grund (nur für dich, wird gespeichert)<input name="grund" maxlength="200" autocomplete="off" placeholder="z. B. Spur fehlt, Bot-Rekord unterboten"></label>
+    <p class="klein" id="rl-dlg-text"></p>
+    <div class="knoepfe"><button type="button" class="knopf" data-a="dlg-zu">Abbrechen</button><button class="knopf haupt" id="rl-dlg-ok">OK</button></div>
   </form>
 </div>
 <div class="hinweis" id="hinweis" role="status"></div>
