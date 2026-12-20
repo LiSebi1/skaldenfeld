@@ -348,6 +348,7 @@ export function kontoMenue(knopf, ko) {
   const r = knopf.getBoundingClientRect();
   const menue = el("div", { id: "k-konto-menue", role: "menu", style: "position:fixed;z-index:46;top:" + Math.round(r.bottom + 6) + "px;right:" + Math.max(8, Math.round(innerWidth - r.right)) + "px;display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:12px;background:rgba(20,15,11,.96);border:2px solid var(--panel-edge,#5a4a3a);box-shadow:0 8px 24px rgba(0,0,0,.5)" },
     el("div", { style: "padding:4px 10px 2px;font:800 13px 'Nunito',sans-serif;color:var(--text-dim,#a99a82)" }, "👤 " + ko.name),
+    ko.abzeichen ? el("div", { style: "padding:0 10px 4px;font:800 12px 'Nunito',sans-serif;color:var(--gold,#e6bc52)", "data-abzeichen": "einfuehrung" }, ko.abzeichen) : null,   // Abzeichen der Einführung („📖 Lehrling des Jarls“)
     el("button", { type: "button", class: "k-knopf sek", role: "menuitem", onclick: () => { menue.remove(); zeigeNeuigkeiten(); } }, t("📜 Neuigkeiten", "📜 News")),
     el("button", { type: "button", class: "k-knopf sek", role: "menuitem", onclick: () => { menue.remove(); if (confirm(t("Auf diesem Gerät abmelden?", "Log out on this device?"))) ko.abmelden(); } }, t("🚪 Abmelden", "🚪 Log out")),
     sprachUmschalter(),

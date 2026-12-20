@@ -71,5 +71,6 @@ await import("./startseite.test.js");
 await import("./rangliste.test.js");
 await import("./rangliste-spiel.test.js");
 await import("./rangliste-admin.test.js");
+await import("./einfuehrung.test.js");
 
 bericht();

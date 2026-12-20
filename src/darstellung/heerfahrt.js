@@ -14,8 +14,10 @@ import { VERSION } from "../version.js";
 import { t as tr, tx, zahl as zahlS } from "../sprache.js";
 import { richteInstallierenEin, ladeEvtlEin } from "./installieren.js";
 import * as MI from "../logik/mission.js";
-import { zieleSzene } from "../logik/erzaehler.js";
-import { speicher, kontoStart, abgleich, allesHochladen, angemeldet, zeigeAnmeldung, abmelden, beanspruchen, istPassiv, beiUeberholt, zeigeUeberholt, neuLaden, vorherigerStand, vorherigenVerwerfen, vorherigenSichern } from "./konto.js";
+import { zieleSzene, aufnahmeEinfuehrung } from "../logik/erzaehler.js";
+import * as EF from "../logik/einfuehrung.js";
+import { einfuehrungAn } from "./einfuehrung.js";
+import { speicher, kontoStart, abgleich, allesHochladen, angemeldet, zeigeAnmeldung, abmelden, neuRegistriertAbholen, beanspruchen, istPassiv, beiUeberholt, zeigeUeberholt, neuLaden, vorherigerStand, vorherigenVerwerfen, vorherigenSichern } from "./konto.js";
 import { zeigeStartseite } from "./startseite.js";
 import * as HF from "../logik/herausforderung.js";
 import { zeigeHfErgebnis, ergebnisSenden, ranglisteHolen, wertungKurz, wertungText } from "./rangliste.js";
@@ -28,7 +30,7 @@ import { spurEintrag, knopfText } from "./spur.js";
 import { zuschauBotAn } from "./zuschaubot.js";
 import { zuschauerAn, kontoPflicht, angemeldetAnzeige } from "./konto.js";
 import { zuschauParam, zuschauerLaden, zuschauerStart } from "./zuschauer.js";
-import { tonEinrichten, tonKnopf, spiele, ui, meldungsTon, ereignisTon, karteHoeren, tonStatistik, erzaehlerKatalog, erzaehlerNachher } from "./ton.js";
+import { tonEinrichten, tonKnopf, spiele, ui, meldungsTon, ereignisTon, karteHoeren, tonStatistik, erzaehlerKatalog, erzaehlerNachher, erzaehlerSpiele } from "./ton.js";
 
 function fehler(text) {
   if (window.__heerfahrtFehler) window.__heerfahrtFehler(text);
@@ -94,7 +96,10 @@ const missionSpeicher = (id) => "skaldenfeld-mission-" + id;
 function ladeKampagne() { try { return MI.kampagneLaden(speicher.lies(KAMPAGNE_SPEICHER) || ""); } catch (_) { return MI.neueKampagne(); } }
 // Wochen-Herausforderung (?herausforderung=<woche>): spielt auf einer eigenen Mini-Kampagne und fasst den echten Kampagnen-Stand nie an
 let hfModus = false;
-function speichereKampagne(k) { if (hfModus) return; speicher.setze(KAMPAGNE_SPEICHER, JSON.stringify(k)); }
+// Geführte Einführung (?einfuehrung=1, nach der Registrierung oder „📖 Einführung“ im Startbildschirm): eigene Mini-Kampagne mit einer Mission,
+// der Kampagnen-Stand bleibt unberührt – nur der Abschluss trägt einmalig Abzeichen und Clan-Ruhm ein (efAbschluss)
+let efModus = false;
+function speichereKampagne(k) { if (hfModus) return; if (efModus) return; speicher.setze(KAMPAGNE_SPEICHER, JSON.stringify(k)); }
 // Kehrt man zur Seite zurück: dieses Gerät wird wieder das aktive; hat ein anderes Gerät inzwischen
 // weitergespielt, neu laden (= dessen Stand). Übernimmt ein anderes Gerät, während diese Seite offen ist:
 // anhalten (anhalten()) und „Hier weiterspielen“ anbieten.
@@ -144,12 +149,14 @@ async function start() {
   let kartenParam = zuschauLauf ? "" : (q.get("karte") || "").replace(/[^a-z0-9_]/g, "");
   // Wochen-Herausforderung: Adresse ?herausforderung=2026-W52 (oder vom Rangliste-Fenster gewählt); ?rangliste=1 öffnet den Startbildschirm mit dem Rangliste-Fenster
   let hfWoche = zuschauLauf ? "" : ((q.get("herausforderung") || "").match(/^\d{4}-W\d{2}$/) || [""])[0];
-  const [, themen, D, E, K0] = await Promise.all([
+  efModus = !zuschauLauf && !hfWoche && q.get("einfuehrung") === "1";
+  const [, themen, D, E, K0, EFD] = await Promise.all([
     kontoStart().then(() => null),   // angemeldet? dann zuerst den neuesten Stand vom Server holen
     lade("src/daten/gebietsthemen.json"),
     lade("src/daten/gebaeude.json"),
     lade("src/daten/einheiten.json"),
     lade("src/daten/kampagne.json"),
+    lade("src/daten/einfuehrung.json"),
   ]);
   // Nur mit Konto spielen (Alpha): ohne Anmeldung zuerst Anmelden / „Alpha-Tester werden“ – weder Kampagnenkarte noch Mission.
   // Ausnahmen: Zuschauen (?zuschauen=CODE) und der Testserver ohne ?konto=pflicht (Browser-Prüfungen, Bot) – siehe kontoPflicht()
@@ -161,12 +168,17 @@ async function start() {
   let K = K0;
   if (hfWoche && !angemeldet()) { document.body.dataset.status = "anmeldung"; zeigeAnmeldung({ pflicht: true, onFertig: () => location.reload() }); return; }   // mitspielen geht nur mit Konto
   let kamp = ladeKampagne();
+  // Direkt nach einer NEUEN Registrierung (nicht beim Anmelden) beginnt die geführte Einführung – einmal, nur ohne Kampagnen-Fortschritt
+  if (!zuschauLauf && !hfWoche && !efModus && EF.startetNachRegistrierung({ neuRegistriert: neuRegistriertAbholen(), angemeldet: !!angemeldet(), kamp })) {
+    speicher.loesche(EF.SPEICHER); location.replace("./?einfuehrung=1"); return;
+  }
+  if (efModus) { K = EF.einfuehrungK(K0, EFD); missionId = EF.MISSION_ID; kartenParam = ""; }
   // Direkt geöffnet (Neuladen, App wieder geöffnet, nach dem Abgleich): zuletzt wurde woanders etwas anderes gespielt → dorthin
   // – aber nur, wenn dieser Tab die Adresse schon selbst geöffnet hatte; ein angeklickter Link gilt so, wie er ist
   const EIGENE = "skaldenfeld-eigene-adresse";
   const merkeAdresse = () => { try { sessionStorage.setItem(EIGENE, location.search); } catch (_) {} };
   let eigene = null; try { eigene = sessionStorage.getItem(EIGENE); } catch (_) {}
-  const umleiten = zuschauLauf || hfWoche ? null : MI.weiterleitungBeimStart(K, kamp, { mission: missionId, karte: kartenParam }, eigene, location.search);
+  const umleiten = zuschauLauf || hfWoche ? null : efModus ? null : MI.weiterleitungBeimStart(K, kamp, { mission: missionId, karte: kartenParam }, eigene, location.search);
   if (umleiten) { location.replace(umleiten === "./" ? "./?ansicht=kampagne" : umleiten); return; }   // „Kampagne“ = die Karte, nicht der Startbildschirm
   merkeAdresse();
   tonEinrichten();   // Ton entsteht beim ersten Antippen (Browser-Regel)
@@ -180,7 +192,7 @@ async function start() {
     // Mission/freies Spiel startet OHNE Seitenwechsel: Der Tipp auf „Weiterspielen“ gibt den Ton frei (Browser-Regel),
     // und er läuft in der Mission einfach weiter – bei einem Seitenwechsel wäre dort erneut ein Antippen nötig.
     const wahl = await new Promise((weiter) => {
-      const kontoDaten = { name: angemeldetAnzeige(), anmelden: () => zeigeAnmeldung({ onFertig: () => location.reload() }), anmeldenRangliste: () => zeigeAnmeldung({ onFertig: () => location.replace("./?rangliste=1") }), abmelden: async () => { await abmelden(); location.reload(); } };
+      const kontoDaten = { name: angemeldetAnzeige(), get abzeichen() { return EF.hatAbzeichen(kamp) ? "📖 " + EF.abzeichen(EFD) : null; }, anmelden: () => zeigeAnmeldung({ onFertig: () => location.reload() }), anmeldenRangliste: () => zeigeAnmeldung({ onFertig: () => location.replace("./?rangliste=1") }), abmelden: async () => { await abmelden(); location.reload(); } };
       const starten = (id, neu) => { if (neu) speicher.loesche(missionSpeicher(id)); allesHochladen(); weiter({ mission: id }); };   // gemeinsamer Startweg: Startbildschirm und Kampagnenkarte
       const zeigeKarte = () => {
         document.getElementById("startseite")?.remove();
@@ -197,7 +209,8 @@ async function start() {
         document.getElementById("kampagne")?.remove();   // die Weltkarte räumt sich selbst auf
         zeigeStartseite({ K, kamp, version: VERSION, konto: kontoDaten, tonKnopf: () => tonKnopf("k-konto k-ton"), vollbildKnopf: () => vollbildKnopf("k-konto k-ton"),
           onWeiter: (id) => starten(id, false), onKampagne: zeigeKarte,
-          onHerausforderung: (woche) => { allesHochladen(); weiter({ herausforderung: woche }); }, ranglisteOffen: q.has("rangliste") });
+          onHerausforderung: (woche) => { allesHochladen(); weiter({ herausforderung: woche }); }, ranglisteOffen: q.has("rangliste"),
+          onEinfuehrung: () => { speicher.loesche(EF.SPEICHER); weiter({ einfuehrung: true }); } });   // Wiederholen: startet immer neu
         document.body.dataset.status = "startseite";
       };
       abgleichBeiRueckkehr([KAMPAGNE_SPEICHER, ...MI.alleMissionen(K).map((m) => missionSpeicher(m.id))]);
@@ -208,7 +221,8 @@ async function start() {
       ladeEvtlEin();   // Einladung „Skaldenfeld als App“ (Handy/Tablet, nicht als App, nicht kürzlich weggeklickt)
     });
     missionId = wahl.mission || ""; kartenParam = wahl.karte || ""; hfWoche = wahl.herausforderung || "";
-    history.pushState(null, "", wahl.herausforderung ? "./?herausforderung=" + wahl.herausforderung : wahl.mission ? "./?mission=" + wahl.mission : "./?karte=" + wahl.karte);
+    if (wahl.einfuehrung) { efModus = true; K = EF.einfuehrungK(K0, EFD); missionId = EF.MISSION_ID; }
+    history.pushState(null, "", wahl.einfuehrung ? "./?einfuehrung=1" : wahl.herausforderung ? "./?herausforderung=" + wahl.herausforderung : wahl.mission ? "./?mission=" + wahl.mission : "./?karte=" + wahl.karte);
     merkeAdresse();   // selbst geöffnet: beim Neuladen darf „zuletzt“ von einem anderen Gerät wieder weiterleiten
     window.addEventListener("popstate", () => location.reload());   // „Zurück“ (Browser/Wischgeste) → Kampagnenkarte neu laden
     for (const e of document.querySelectorAll("#kampagne, #startseite, #st-fenster, #anmeldung, .app-einladung, .app-pfeil, #ton-feld, #rl-fenster")) e.remove();
@@ -229,15 +243,18 @@ async function start() {
   document.getElementById("b-neu")?.before(tonKnopf("neu"));   // 🔊 Ton: stumm, Lautstärken
   { const vb = vollbildKnopf("neu"); if (vb) document.querySelector(".titel .ton-knopf")?.before(vb); }   // Vollbild (PC/Mac/Linux/iPad)
   if (missionId && (!mission || (!zuschauLauf && !MI.missionOffen(K, kamp, missionId)))) { location.replace("./?ansicht=kampagne"); return; }
-  if (!zuschauLauf && !hfEintrag && MI.zuletztSetzen(kamp, { mission: missionId, karte: kartenParam })) speichereKampagne(kamp);   // für die anderen Geräte
+  if (efModus) { /* Einführung: „zuletzt“ bleibt unberührt */ } else if (!zuschauLauf && !hfEintrag && MI.zuletztSetzen(kamp, { mission: missionId, karte: kartenParam })) speichereKampagne(kamp);   // für die anderen Geräte   // für die anderen Geräte
   const kartenId = mission ? mission.karte : kartenParam;
   const roh = await lade("src/daten/karten/" + kartenId + ".json");
   const def = mission ? MI.missionsKarte(K, mission.id, roh) : roh;
   const karte = erzeugeKarte(def, themen);
-  const SPEICHER = hfEintrag ? "skaldenfeld-hf-" + hfEintrag.woche : mission ? missionSpeicher(mission.id) : "skaldenfeld-heerfahrt-" + karte.id;   // Herausforderung: nie gespeichert/hochgeladen (jeder Versuch beginnt neu)
+  const SPEICHER = efModus ? EF.SPEICHER : hfEintrag ? "skaldenfeld-hf-" + hfEintrag.woche : mission ? missionSpeicher(mission.id) : "skaldenfeld-heerfahrt-" + karte.id;   // Herausforderung: nie gespeichert/hochgeladen (jeder Versuch beginnt neu)
   const neuerStand = () => W.neueWirtschaft(karte, def, D);
   const ladeStand = () => { if (hfEintrag) return null; try { const t = zuschauLauf ? zuschauLauf.stand.stand : speicher.lies(SPEICHER); return t ? W.laden(t, karte) : null; } catch (_) { return null; } };
+  let efBeendet = false;   // Einführung abgeschlossen/übersprungen: der Zwischenstand wird nicht mehr geschrieben
+  let ef = null, efKatalog = null, efVorTempo = 0;   // Anzeige der Einführung (einfuehrung.js), Katalog der Erzählerstimme
   const speichere = () => {
+    if (efBeendet) return;
     if (zuschauLauf || hfEintrag || zustand?.mission?.ende) return;   // Zuschauer speichern nie; die Herausforderung auch nicht
     try { if (bew) zustand.anzeige = { bew: bewohnerSichern(bew), raben: bewRaben ? bewohnerSichern(bewRaben) : null }; } catch (_) { /* nur Anzeige */ }
     try { speicher.setze(SPEICHER, W.speichern(zustand)); } catch (_) { /* privater Modus o. ä. */ }
@@ -249,7 +266,10 @@ async function start() {
   A.armeeAnlegen(karte, zustand, E, themen);   // auch für alte Spielstände ohne Armee
   KI.kiAnlegen(karte, zustand, D, E, themen, def);   // Gegner-KI (Etappe 4), ebenfalls für alte Spielstände
   if (mission) MI.missionAnlegen(karte, zustand, K, mission.id, kamp);   // Ziele, Ruhm (Etappe 5)
-  if (mission && !zuschauLauf && !hfEintrag) try { window.skaldenZaehler?.("mission_start", { m: mission.id }); } catch (_) { /* Besucher-Statistik (web/zaehler.js): zählt nur die erste Mission im Trichter */ }
+  // Einführung: Schlachtruf und Heilung stehen von Anfang an bereit (Schritt 11), die Einsatzbesprechung entfällt
+  const efVorbereiten = () => { if (!efModus || !zustand.mission) return; zustand.mission.gesehen = true; zustand.mission.faehigkeiten = (K.faehigkeiten || []).map((f) => f.id); };
+  efVorbereiten();
+  if (mission && !zuschauLauf && !hfEintrag && !efModus) try { window.skaldenZaehler?.("mission_start", { m: mission.id }); } catch (_) { /* Besucher-Statistik (web/zaehler.js): zählt nur die erste Mission im Trichter */ }
   // Sichtbare Bewohner: Darstellung; ihr Stand (wo wer steht, Arbeit, Last, Tiere, Bäume) wird mit dem Spielstand
   // gespeichert (zustand.anzeige) – nach dem Neuladen oder auf einem anderen Gerät machen alle dort weiter
   let bew = neueBewohner(karte, themen, karte.saat);
@@ -258,8 +278,11 @@ async function start() {
   bewohnerLaden(bew, karte, zustand.anzeige?.bew); bewohnerLaden(bewRaben, karte, zustand.anzeige?.raben);
 
   const info = document.getElementById("info");
-  document.getElementById("missionsname").textContent = hfEintrag ? "🏆 " + tx(hfEintrag, "titel") : mission ? mission.nr + ". " + tx(mission, "titel") : gname(karte);
-  if (hfEintrag) {   // Herausforderung: der Link oben führt zurück zur Rangliste, Untertitel = Woche
+  document.getElementById("missionsname").textContent = efModus ? "📖 " + tx(mission, "titel") : hfEintrag ? "🏆 " + tx(hfEintrag, "titel") : mission ? mission.nr + ". " + tx(mission, "titel") : gname(karte);
+  if (efModus) {   // Einführung: der Link oben führt zum Startbildschirm
+    const zur = document.querySelector(".titel a"); if (zur) { zur.replaceChildren("⌂", el("span", { class: "lang" }, tr(" Start", " Start"))); zur.href = "./"; zur.setAttribute("aria-label", tr("Zum Start", "To the start")); zur.title = tr("Zum Start", "To the start"); }
+    const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = tr("Geführte Mission · ", "Guided mission · ");
+  } else if (hfEintrag) {   // Herausforderung: der Link oben führt zurück zur Rangliste, Untertitel = Woche
     const zur = document.querySelector(".titel a"); if (zur) { zur.replaceChildren("🏆", el("span", { class: "lang" }, tr(" Rangliste", " Leaderboard"))); zur.href = "./?rangliste=1"; zur.setAttribute("aria-label", tr("Rangliste", "Leaderboard")); zur.title = tr("Rangliste", "Leaderboard"); }
     const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = tr("Wochen-Herausforderung · KW ", "Weekly challenge · week ") + Number(hfEintrag.woche.split("-W")[1]) + " · ";
   } else if (mission) {   // in der Kampagne: „Zum Spiel“ wird „Kampagne“, Untertitel = Heerfahrt
@@ -1349,6 +1372,7 @@ async function start() {
   if (zieleChip) zieleChip.onclick = zieleUmschalten;
   function zieleAnzeige() {
     if (!zieleBox) return;
+    if (efModus && !(ef && ef.schritt() >= 12)) { zieleBox.hidden = true; if (zieleChip) zieleChip.hidden = true; zieleSig = ""; return; }   // Einführung: Zielliste erst in Schritt 12
     if (!mission || !zustand.mission || (hfEintrag && !mission.ziele.length)) { zieleBox.hidden = true; if (zieleChip) zieleChip.hidden = true; return; }   // Herausforderung „Ruhm in Zeit“ hat keine Ziele
     const mz = zustand.mission, n = mz.erfuellt.filter(Boolean).length;
     const neuErreicht = zieleN >= 0 && (n > zieleN || mz.ruhm - zieleRuhm >= 0.5);
@@ -1403,10 +1427,11 @@ async function start() {
   function faehigAnzeige() {
     if (!faehigBox) return;
     const fs = faehigDefs(), jarlDa = A.lebend(zustand).some((u) => u.typ === "jarl" && u.lp > 0);
-    const sig = JSON.stringify(fs.map((f) => [f.id, Math.ceil(A.faehigkeitRestS(zustand, f))]).concat([jarlDa]));
+    const efFrei = !efModus || !!(ef && ef.schritt() >= 11);   // Einführung: Schlachtruf und Heilung erst ab Schritt 11
+    const sig = JSON.stringify(fs.map((f) => [f.id, Math.ceil(A.faehigkeitRestS(zustand, f))]).concat([jarlDa, efFrei]));
     if (sig === faehigSig) return;
     faehigSig = sig;
-    faehigBox.hidden = !fs.length;
+    faehigBox.hidden = !fs.length || !efFrei;
     faehigBox.replaceChildren(...fs.map((f) => { const rest = Math.ceil(A.faehigkeitRestS(zustand, f));
       return el("button", { type: "button", class: "fk", disabled: rest > 0 || !jarlDa, title: tx(f, "name") + ": " + tx(f, "text"), "aria-label": tx(f, "name"),
         onclick: () => { const r = A.faehigkeitNutzen(zustand, E, f); if (!r.ok) { toast(r.grund, true); return; }
@@ -1418,7 +1443,10 @@ async function start() {
     for (const e of MI.missionTakt(karte, zustand, K, ev, sek)) {
       if (e.art === "zielErfuellt") ui("ziel", 0), toast(tr("✅ Ziel erfüllt: ", "✅ Objective complete: ") + e.text, false, true);
       else if (e.art === "ruhm" && e.n >= 5) toast("⭐ +" + e.n + tr(" Ruhm – ", " Renown – ") + e.grund);
-      else if (e.art === "sieg" || e.art === "niederlage") { hfProbe(true); missionEnde(); }
+      else if (e.art === "sieg" || e.art === "niederlage") {
+        if (efModus) { zustand.mission.ende = null; continue; }   // Einführung: endet erst mit Schritt 12 (efAbschluss), nie durch Sieg/Niederlage
+        hfProbe(true); missionEnde();
+      }
     }
     if (hfEintrag && !zustand.mission?.ende) { hfProbe(false); if (HF.fristPruefen(hfEintrag, zustand)) { hfProbe(true); missionEnde(); } }   // „Ruhm in Zeit“: Zeit um
   }
@@ -1830,7 +1858,7 @@ async function start() {
     ansicht.setzeLaeuft(n > 0);   // Pause: einmal zeichnen, Figuren stehen lassen
   }
   for (const b of tempoKnoepfe) b.onclick = () => setzeTempo(Number(b.dataset.t));
-  setzeTempo(1);
+  setzeTempo(efModus ? EF.TEMPO : 1);   // Einführung: doppelte Geschwindigkeit, damit Bauen und Ausbilden nicht dauern
   window.addEventListener("keydown", (e) => {
     if (e.code !== "Space" || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || "")) return;
     e.preventDefault();
@@ -1845,7 +1873,7 @@ async function start() {
   function neustart() {
     zustand = neuerStand();
     armeeNeu?.();
-    if (mission) { MI.missionAnlegen(karte, zustand, K, mission.id, kamp); zieleSig = ""; zieleN = -1; }
+    if (mission) { MI.missionAnlegen(karte, zustand, K, mission.id, kamp); zieleSig = ""; zieleN = -1; efVorbereiten(); }
     speicher.loesche(SPEICHER);
     ansicht.waehle(null);
     ansicht.setzeZustand(zustand);
@@ -1855,7 +1883,7 @@ async function start() {
     speichere();
     aktualisiere(true);
     toast(tr("Mission neu gestartet", "Mission restarted"));
-    if (mission) einsatzZeigen();
+    if (efModus) { ef?.vonVorn(); setzeTempo(EF.TEMPO); } else if (mission) einsatzZeigen();
   }
   // Film-Szenen der Mission: Lagekarten bekommen die echten Gebiete (Lage wie im Spiel: Norden = oben);
   // fehlt eine Ziel-Karte, wird sie aus den Missionszielen angehängt
@@ -1976,7 +2004,7 @@ async function start() {
       spurEintrag("lage", "Spielzeit " + mm + ":" + ss + ", Bürger " + zustand.siedler + ", Armee " + l.armee + ", Gebiete " + l.gebiete + (top ? ", " + top : "") + (l.tempo === 0 ? ", Pause" : ""));
     } catch (_) { /* nie stören */ }
   }, 30000);
-  abgleichBeiRueckkehr(hfEintrag ? [] : [SPEICHER, KAMPAGNE_SPEICHER], speichere, () => setzeTempo(0));   // beim Verlassen speichern + hochladen, beim Zurückkommen abgleichen
+  abgleichBeiRueckkehr(hfEintrag ? [] : efModus ? [] : [SPEICHER, KAMPAGNE_SPEICHER], speichere, () => setzeTempo(0));   // beim Verlassen speichern + hochladen, beim Zurückkommen abgleichen
 
   window.heerfahrt = {   // für Tests/Konsole
     ton: tonStatistik,
@@ -1994,13 +2022,14 @@ async function start() {
     neu: neustart,
     speichere,
     hf: hfEintrag ? { eintrag: hfEintrag, verlauf: () => hfVerlauf, probe: hfProbe } : null,   // für Tests
+    einfuehrung: () => ef,   // für Tests (null, solange das Spiel nicht in der Einführung ist)
   };
 
   // Mitschauen als Zuschauer (?zuschauen=CODE): rechnet mit dem Tempo des Leiters weiter und übernimmt jeden neuen Schnappschuss
   if (zuschauLauf) window.heerfahrt.zuschauer = zuschauerStart({ karte, ansicht, E, zustand: () => zustand, setzeZustand: (z) => window.heerfahrt.setzeZustand(z), tempo: () => tempoFaktor, setzeTempo, vorspulen: (sek) => window.heerfahrt.vorspulen(sek) }, zuschauLauf);
 
   // Zuschau-Bot (nur Testkonten bzw. Testserver, nur in einer Mission): Knopf 🤖 in der Kopfleiste, Bot-Leiste, sichtbarer Zeiger
-  if (mission && !zuschauLauf && !hfEintrag) zuschauBotAn({ mission, karte, ansicht, D, E, T: themen, K, zustand: () => zustand, nachAktion, speichere, abbild: abbildText, tempo: () => tempoFaktor,
+  if (efModus) { /* Einführung: kein Zuschau-Bot */ } else if (mission && !zuschauLauf && !hfEintrag) zuschauBotAn({ mission, karte, ansicht, D, E, T: themen, K, zustand: () => zustand, nachAktion, speichere, abbild: abbildText, tempo: () => tempoFaktor,
     letztesTempo: () => letztesTempo, setzeTempo, sichtfeld })
     .then((h) => { if (h) window.heerfahrt.zuschaubot = h; }).catch((e) => spurEintrag("fehler", "Zuschau-Bot: " + (e?.message || e)));
 
@@ -2035,7 +2064,35 @@ async function start() {
           el("button", { type: "button", class: "k-knopf sek", onclick: () => { vorherigenVerwerfen(SPEICHER); zu(); } }, tr("Neuen Stand behalten", "Keep new save")))));
     document.body.appendChild(symboleErsetzen(box));
   }
-  if (mission && !zuschauLauf && !zustand.mission?.gesehen) einsatzZeigen();
+  // ---------- Geführte Einführung ----------
+  // Die Anzeige (Lichtkegel, Blase) kommt aus einfuehrung.js, die Bedingungen je Schritt aus logik/einfuehrung.js. Hier: Anbindung ans Spiel.
+  function efStarten() {
+    Promise.race([erzaehlerKatalog(), new Promise((ok) => setTimeout(() => ok(null), 1500))]).catch(() => null).then((kat) => {
+      efKatalog = kat;
+      if (efBeendet) return;
+      ef = einfuehrungAn({ daten: EFD, ansicht, start: EF.aktuellerSchritt(zustand), zustand: () => zustand,
+        befehlsmodus: () => !!modus,
+        zieleOeffnen: () => { if (zieleZu) zieleUmschalten(); },
+        aufnahme: (nr, text) => aufnahmeEinfuehrung(efKatalog, nr, text), spiele: (a) => erzaehlerSpiele(a),
+        pause: (an) => { if (an) { efVorTempo = tempoFaktor || efVorTempo; setzeTempo(0); } else setzeTempo(efVorTempo || EF.TEMPO); },
+        beiSchritt: (nr) => { EF.setzeSchritt(zustand, nr); speichere(); },
+        beiFertig: () => efAbschluss(),
+        beiUeberspringen: () => { efBeendet = true; speicher.loesche(EF.SPEICHER); allesHochladen(); location.href = "./"; } });
+    });
+  }
+  // Abschluss: Belohnung genau einmal im Kampagnen-Stand (Abzeichen + Clan-Ruhm), sonst bleibt der Kampagnen-Fortschritt unberührt
+  function efAbschluss() {
+    const r = EF.belohnungVergeben(kamp, EFD);
+    efBeendet = true; speicher.loesche(EF.SPEICHER);
+    if (r.neu) speicher.setze(KAMPAGNE_SPEICHER, JSON.stringify(kamp));
+    allesHochladen();
+    spiele("sieg", { bus: "ui", hoehe: 1 });
+    const erste = MI.alleMissionen(K0)[0];
+    ef.abschluss({ neu: r.neu, ruhm: r.ruhm, abzeichen: EF.abzeichen(EFD),
+      onMission: () => { location.href = "./?mission=" + erste.id; }, onStart: () => { location.href = "./"; } });
+  }
+  if (efModus) efStarten();
+  else if (mission && !zuschauLauf && !zustand.mission?.gesehen) einsatzZeigen();
   else if (mission) zieleKurzAuf();   // Spielstand geladen: Ziele kurz zeigen
   if (mission && zustand.mission?.ende) missionEnde();   // (sollte nicht vorkommen – Spielstand wird beim Ende gelöscht)
   document.body.dataset.gebiete = String(karte.gebiete.length);

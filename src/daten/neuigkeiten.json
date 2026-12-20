@@ -2,6 +2,24 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.148",
+      "datum": "2026-12-20",
+      "uhrzeit": "21:07",
+      "titel": "Einführung für neue Jarls",
+      "titel_en": "Introduction for new Jarls",
+      "bilder": [
+        "web/bilder/neu/0.7.148-einfuehrung.jpg"
+      ],
+      "neu": [
+        "Neue Spieler lernen das Spiel jetzt in einer geführten Einführung: 12 kurze Schritte vom ersten Holzfäller bis zum ersten Kampf – mit Erzähler und Hinweisen genau auf dem richtigen Knopf.",
+        "Du kannst sie jederzeit im Startbildschirm unter „📖 Einführung“ wiederholen. Wer sie abschließt, bekommt einmalig +10 Clan-Ruhm und das Abzeichen „Lehrling des Jarls“."
+      ],
+      "neu_en": [
+        "New players now learn the game in a guided introduction: 12 short steps from the first woodcutter to the first battle – with narrator and hints right on the right button.",
+        "You can replay it any time from the start screen under “📖 Introduction”. Finish it once to earn +10 Clan Renown and the “Jarl's Apprentice” badge."
+      ]
+    },
+    {
       "version": "0.7.146",
       "datum": "2026-12-20",
       "uhrzeit": "19:18",

@@ -111,7 +111,8 @@ function fenster(wurzel, titel, inhalt) {
 const alsAppSchonInstalliert = () => !!(window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true);
 
 // opts: { K, kamp, version, konto: {name|null, anmelden(), abmelden()}, tonKnopf: () => Knopf|null, vollbildKnopf: () => Knopf|null,
-//         onWeiter(missionId), onKampagne(), onHerausforderung(woche), ranglisteOffen?: true (Rangliste-Fenster gleich öffnen) }
+//         onWeiter(missionId), onKampagne(), onHerausforderung(woche), onEinfuehrung() (Knopf „📖 Einführung“ unten, nur wenn gesetzt),
+//         ranglisteOffen?: true (Rangliste-Fenster gleich öffnen) }
 export function zeigeStartseite(opts) {
   stil();
   document.getElementById("startseite")?.remove();
@@ -139,13 +140,14 @@ export function zeigeStartseite(opts) {
   melder.textContent = t("💡 Melden", "💡 Report");
   const mehrKnopf = el("button", { type: "button", class: "st-ruhig", onclick: () => mehrspieler() }, t("🤝 Mehrspieler", "🤝 Multiplayer"));
   const discord = el("a", { class: "st-ruhig", href: DISCORD_LINK, target: "_blank", rel: "noopener" }, "💬 Discord");
+  const einfKnopf = el("button", { type: "button", class: "st-ruhig", id: "st-einfuehrung", onclick: () => opts.onEinfuehrung?.() }, t("📖 Einführung", "📖 Introduction"));   // Wiederholen der geführten Einführung
 
   const wurzel = el("section", { id: "startseite", class: "startseite", "aria-label": "Skaldenfeld" },
     el("div", { class: "st-bild" }),
     el("div", { class: "st-innen st-oben" }, el("img", { src: "web/logo.svg", alt: "", width: 42, height: 42 }), el("b", {}, "Skaldenfeld"), el("span", { class: "st-alpha" }, "ALPHA"), kontoKnopf, einstKnopf),
     el("div", { class: "st-innen st-spruch" }, el("h1", {}, sp[0], el("em", {}, sp[1]))),
     el("div", { class: "st-innen st-karten" }, hauptKarte, kampagneKarte, rangKarte),
-    el("div", { class: "st-innen st-unten" }, neuKnopf, mehrKnopf, melder, discord, el("span", { class: "st-ver" }, opts.version ? "v" + opts.version : "")));
+    el("div", { class: "st-innen st-unten" }, neuKnopf, mehrKnopf, melder, discord, opts.onEinfuehrung ? einfKnopf : null, el("span", { class: "st-ver" }, opts.version ? "v" + opts.version : "")));
   document.body.appendChild(wurzel);
 
   function einstellungen() {

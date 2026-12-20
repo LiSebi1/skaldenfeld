@@ -28,6 +28,16 @@ export function aufnahmeNachher(katalog, missionId, zeilen) {
   return gueltig(a, zeilen.join(" ")) ? a : null;
 }
 
+// Aufnahme zu Schritt Nr. nr (1-basiert) der geführten Einführung mit dem gezeigten Text, sonst null.
+// Katalog: { einfuehrung: { schritte: [ {datei,text,dauer} | null, … ] } } – Dateien einfuehrung/schritt-<nr>.mp3 (Englisch unter en/)
+export function aufnahmeEinfuehrung(katalog, nr, text) {
+  if (typeof text !== "string" || !text) return null;
+  const liste = katalog?.einfuehrung?.schritte;
+  if (!Array.isArray(liste) || !Number.isInteger(nr) || nr < 1) return null;
+  const a = liste[nr - 1];
+  return gueltig(a, text) ? a : null;
+}
+
 // Ziel-Szene am Ende des Films: Hat die Mission in film[] keine Karte mit fokus „ziele“, hängt das Spiel diese an
 // (Text aus den Missionszielen). Dieselbe Regel nutzt werkzeuge/stimme/erzaehler.py – so wird sie überall vorgelesen
 // (gemeldet 16.12.2026: in M1 wurden die Ziele vorgelesen, ab M2 nicht). null = die Mission hat schon eine eigene.

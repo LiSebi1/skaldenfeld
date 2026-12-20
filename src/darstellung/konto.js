@@ -260,6 +260,11 @@ async function raetselBereit(warte) {
   if (rest > 0) { warte?.(t("Einen Moment …", "One moment …")); await schlafen(rest); }
   return r;
 }
+// Wurde in dieser Sitzung gerade ein Konto angelegt? Liest und löscht den Merker (einmal) – heerfahrt.js startet damit die Einführung
+const NEU_REGISTRIERT = "skaldenfeld-neu-registriert";
+export function neuRegistriertAbholen() {
+  try { const v = sessionStorage.getItem(NEU_REGISTRIERT) === "1"; sessionStorage.removeItem(NEU_REGISTRIERT); return v; } catch (_) { return false; }
+}
 export async function registrieren(d, { warte } = {}) {
   const p = registrierungPruefen(d);
   if (p) return { ok: false, grund: p.text, feld: p.feld };
@@ -280,6 +285,7 @@ export async function registrieren(d, { warte } = {}) {
       // Ein Spiel ohne Konto (localStorage) wandert hier ins neue Konto: der Abgleich lädt Lokales hoch, das der Server noch nicht hat
       name = j.name; anzeigeName = j.anzeige || j.name;
       lsSetze(HAT_KONTO, "1");
+      try { sessionStorage.setItem(NEU_REGISTRIERT, "1"); } catch (_) { /* privater Modus: dann beginnt die Einführung eben nicht von selbst */ }   // nur ein NEUES Konto startet die Einführung
       await beanspruchen();
       await abgleich();
       pulsAn();

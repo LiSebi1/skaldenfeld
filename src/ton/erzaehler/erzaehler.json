@@ -301,5 +301,69 @@
     "dauer": 14.2
    }
   }
+ },
+ "einfuehrung": {
+  "schritte": [
+   {
+    "datei": "einfuehrung/schritt-1.mp3",
+    "text": "Willkommen, Jarl! Ziehe die Karte mit Finger oder Maus und zoome mit Plus und Minus, bis du dich zurechtfindest.",
+    "dauer": 7.23
+   },
+   {
+    "datei": "einfuehrung/schritt-2.mp3",
+    "text": "Das ist die Lichtung – hier steht dein Langhaus. Tippe auf das Gebiet, um zu sehen, was du bauen kannst.",
+    "dauer": 6.37
+   },
+   {
+    "datei": "einfuehrung/schritt-3.mp3",
+    "text": "Holz ist der Anfang von allem. Wähle einen freien Bauplatz und baue eine Holzfällerhütte.",
+    "dauer": 5.43
+   },
+   {
+    "datei": "einfuehrung/schritt-4.mp3",
+    "text": "Neue Gebäude holen sich freie Siedler selbst. Tippe auf die Hütte, nimm mit Minus einen Arbeiter weg und gib ihn mit Plus zurück.",
+    "dauer": 7.65
+   },
+   {
+    "datei": "einfuehrung/schritt-5.mp3",
+    "text": "Oben siehst du, was dein Dorf besitzt und wie viel jede Minute dazukommt. Wirf einen Blick auf das Holz – es wächst.",
+    "dauer": 6.93
+   },
+   {
+    "datei": "einfuehrung/schritt-6.mp3",
+    "text": "Neue Bürger brauchen Wohnraum. Baue ein Wohnhaus – dann wächst dein Dorf, solange Platz und Nahrung da sind.",
+    "dauer": 6.51
+   },
+   {
+    "datei": "einfuehrung/schritt-7.mp3",
+    "text": "Ohne Nahrung hungert das Dorf. Baue eine Jagdhütte – auf Weideland geht auch ein Viehhof – und teile Arbeiter zu.",
+    "dauer": 6.89
+   },
+   {
+    "datei": "einfuehrung/schritt-8.mp3",
+    "text": "Neben dir liegt freies Land. Tippe auf den Wiesenhang und besetze ihn – das kostet etwas Nahrung.",
+    "dauer": 5.99
+   },
+   {
+    "datei": "einfuehrung/schritt-9.mp3",
+    "text": "Baue eine Kriegerhalle und bilde dort einen Axtkrieger aus. Er braucht einen freien Siedler.",
+    "dauer": 5.29
+   },
+   {
+    "datei": "einfuehrung/schritt-10.mp3",
+    "text": "In der Frostmulde hausen Frostkriecher. Tippe auf Armee, wähle dann das Gebiet – deine Krieger ziehen los und kämpfen.",
+    "dauer": 7.57
+   },
+   {
+    "datei": "einfuehrung/schritt-11.mp3",
+    "text": "Der Jarl hilft im Kampf: Der Schlachtruf macht deine Krieger stärker, die Heilung stellt Lebenskraft wieder her. Nutze beide.",
+    "dauer": 12.68
+   },
+   {
+    "datei": "einfuehrung/schritt-12.mp3",
+    "text": "Oben stehen deine Ziele. Für Siege und Eroberungen gibt es Ruhm, daraus werden Sterne, und Clan-Ruhm schaltet neue Fähigkeiten frei. Du bist bereit.",
+    "dauer": 10.01
+   }
+  ]
  }
 }

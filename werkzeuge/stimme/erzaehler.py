@@ -56,7 +56,7 @@ def saetze(text):
 # ganze Wörter (Meldung 17.12.2026: „Weg“ klang wie „weg“ = fort – kurzes e; als „Weeg“ geschrieben spricht sie es lang)
 AUSSPRACHE_WORT = [(r"\bWeg\b", "Weeg"),
                    (r"\bAxtkrieger", "Axt Krieger"), (r"\bStahl-Ausrüstung", "Stahl Ausrüstung"),
-                   (r"\bRabenkrieger", "Raben Krieger")]   # M8 (18.12.2026): „Axtkläger“, „Miete Stalausrüstung“, „Grabenkläger“
+                   (r"\bRabenkrieger", "Raben Krieger"), (r"\bFrostkriecher", "Frost Kriecher")]   # Einführung (20.12.2026): „Frostklicher“; M8 (18.12.2026): „Axtkläger“, „Miete Stalausrüstung“, „Grabenkläger“
 
 
 def feld(o, name):
@@ -194,6 +194,23 @@ if __name__ == "__main__":
             manifest["missionen"][m["id"]] = ein
             liste.parent.mkdir(parents=True, exist_ok=True)
             liste.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
+    # Einführung (src/daten/einfuehrung.json): je Schritt einfuehrung/schritt-<nr>.mp3, Text = feld(schritt, "text")
+    # Aufruf: „einfuehrung“ (alle Schritte) bzw. „einfuehrung/schritt-4“; Katalog: manifest["einfuehrung"]["schritte"][nr-1]
+    if not nur or "einfuehrung" in nur:
+        E = json.loads((SPIEL / "src" / "daten" / "einfuehrung.json").read_text(encoding="utf-8"))
+        print("== einfuehrung", flush=True)
+        alt_e = (manifest.get("einfuehrung") or {}).get("schritte") or []
+        neu_e = []
+        for s in E["schritte"]:
+            nr, text = s["nr"], feld(s, "text")
+            d = ZIEL / "einfuehrung" / f"schritt-{nr}.mp3"
+            vorher = alt_e[nr - 1] if nr - 1 < len(alt_e) else None
+            if not neu_machen("einfuehrung", f"schritt-{nr}") and vorher and vorher.get("text") == text and d.exists():
+                neu_e.append(vorher); continue
+            neu_e.append({"datei": f"{PRAEFIX}einfuehrung/schritt-{nr}.mp3", "text": text, "dauer": stueck(modell, whisper, [vorlesbar(text)], d, log)})
+        manifest["einfuehrung"] = {"schritte": neu_e}
+        liste.parent.mkdir(parents=True, exist_ok=True)
+        liste.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
     (HIER / "proben").mkdir(exist_ok=True)
     (HIER / "proben" / f"erzaehler-pruefung{'-en' if EN else ''}.json").write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8")
     schwach = [l for l in log if l["treffer"] < 0.8]

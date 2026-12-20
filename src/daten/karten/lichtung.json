@@ -1,0 +1,72 @@
+{
+  "_hinweis": "Karte der geführten Einführung „Lichtung am Fjord“ (nur dort gespielt, nicht Teil der Kampagne). 36×26 Kacheln, drei Gebiete: Lichtung (Start, Wald), Wiesenhang (freies Nachbargebiet, wird besetzt), Frostmulde (zwei Frostkriecher als Wächter). Ruhig: kein Rabenclan, der erste Frost-Überfall erst nach einer Stunde (die Einführung dauert 10–15 Minuten). Genug Holz und Nahrung für alle zwölf Schritte.",
+  "id": "lichtung",
+  "name": "Lichtung am Fjord", "name_en": "Glade by the Fjord",
+  "saat": 4711,
+  "breite": 36,
+  "hoehe": 26,
+  "rand": 2,
+  "fjorde": [
+    {
+      "punkte": [[36, 24], [31, 23], [27, 25]],
+      "breite": 3,
+      "breite_ende": 1.2
+    }
+  ],
+  "ki": {
+    "frost": {
+      "erste_s": 3600,
+      "abstand_s": 600,
+      "basis": 2,
+      "zuwachs": 0
+    }
+  },
+  "freigeschaltet": {
+    "langhaus": 1, "haus": 1, "holzfaeller": 1, "jaeger": 1, "hof": 1, "kriegerhalle": 1
+  },
+  "start": {
+    "lager": { "holz": 100, "stein": 0, "nahrung": 100, "silber": 0 },
+    "siedler": 5,
+    "gebaeude": [
+      { "gebiet": "lichtung", "platz": 0, "typ": "langhaus", "stufe": 1, "arbeiter": 0 }
+    ]
+  },
+  "gebiete": [
+    {
+      "id": "lichtung",
+      "name": "Lichtung", "name_en": "Glade",
+      "thema": "wald",
+      "zentrum": [13, 15],
+      "groesse": 1.4,
+      "besitz": "spieler",
+      "bauplaetze": 6,
+      "ressourcen": { "holz": 900, "nahrung": 300 },
+      "bonus": { "text": "Startgebiet – hier steht dein Langhaus", "text_en": "Starting territory – your Longhouse stands here" },
+      "eroberung": null
+    },
+    {
+      "id": "wiesenhang",
+      "name": "Wiesenhang", "name_en": "Meadow Slope",
+      "thema": "weide",
+      "zentrum": [26, 13],
+      "groesse": 1.0,
+      "besitz": "neutral",
+      "bauplaetze": 3,
+      "ressourcen": { "nahrung": 400, "holz": 80 },
+      "bonus": { "text": "Weideland für Höfe", "text_en": "Pasture for farms" },
+      "eroberung": { "art": "besetzen", "kosten": { "nahrung": 30 } }
+    },
+    {
+      "id": "frostmulde",
+      "name": "Frostmulde", "name_en": "Frost Hollow",
+      "thema": "frost",
+      "zentrum": [12, 5],
+      "groesse": 1.0,
+      "besitz": "neutral",
+      "bauplaetze": 2,
+      "ressourcen": { "stein": 150 },
+      "bonus": { "text": "Hier lagern Frostkriecher", "text_en": "Frost Crawlers camp here" },
+      "eroberung": { "art": "waechter", "gegner": ["frostkriecher", "frostkriecher"] }
+    }
+  ]
+}

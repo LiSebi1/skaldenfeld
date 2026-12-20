@@ -98,3 +98,19 @@ test("Englisch: jede Szene (auch die Ziel-Szene) und jeder Abschluss hat eine pa
   } finally { spracheFestlegen("de"); }
   gleich(fehlt, []);
 });
+
+// Einführung (20.12.2026): jeder Schritt hat in beiden Sprachen eine passende Aufnahme (Text exakt gleich)
+const { aufnahmeEinfuehrung } = await import("../src/logik/erzaehler.js");
+test("Einführung: jeder der 12 Schritte hat eine passende Aufnahme auf Deutsch und Englisch", () => {
+  const lies = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
+  const E = lies("../src/daten/einfuehrung.json"), DE = lies("../src/ton/erzaehler/erzaehler.json"), EN = lies("../src/ton/erzaehler/en/erzaehler.json");
+  const fehlt = [];
+  for (const s of E.schritte) {
+    for (const [kat, text, pre] of [[DE, s.text, ""], [EN, s.text_en, "en/"]]) {
+      const a = aufnahmeEinfuehrung(kat, s.nr, text);
+      if (!a || !a.datei.startsWith(pre + "einfuehrung/") || !existsSync(new URL("../src/ton/erzaehler/" + a.datei, import.meta.url))) fehlt.push((pre || "de/") + s.nr);
+    }
+  }
+  gleich(fehlt, []);
+  wahr(!aufnahmeEinfuehrung(EN, 1, E.schritte[0].text), "Gegenprobe: deutscher Text trifft die englische Aufnahme nicht");
+});

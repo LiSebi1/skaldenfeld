@@ -301,5 +301,69 @@
     "dauer": 12.54
    }
   }
+ },
+ "einfuehrung": {
+  "schritte": [
+   {
+    "datei": "en/einfuehrung/schritt-1.mp3",
+    "text": "Welcome, Jarl! Drag the map with your finger or mouse and zoom with plus and minus until you find your way around.",
+    "dauer": 6.25
+   },
+   {
+    "datei": "en/einfuehrung/schritt-2.mp3",
+    "text": "This is the Glade – your Longhouse stands here. Tap the territory to see what you can build.",
+    "dauer": 5.15
+   },
+   {
+    "datei": "en/einfuehrung/schritt-3.mp3",
+    "text": "Wood is where everything begins. Pick a free building plot and build a Woodcutter's Hut.",
+    "dauer": 5.03
+   },
+   {
+    "datei": "en/einfuehrung/schritt-4.mp3",
+    "text": "New buildings pick up free settlers by themselves. Tap the hut, take a worker away with minus and give him back with plus.",
+    "dauer": 6.51
+   },
+   {
+    "datei": "en/einfuehrung/schritt-5.mp3",
+    "text": "At the top you see what your village owns and how much is added each minute. Watch the wood – it is growing.",
+    "dauer": 6.39
+   },
+   {
+    "datei": "en/einfuehrung/schritt-6.mp3",
+    "text": "New citizens need housing. Build a House – then your village grows as long as there is room and food.",
+    "dauer": 5.79
+   },
+   {
+    "datei": "en/einfuehrung/schritt-7.mp3",
+    "text": "Without food the village starves. Build a Hunter's Lodge – on pasture a Cattle Farm works too – and assign workers.",
+    "dauer": 7.61
+   },
+   {
+    "datei": "en/einfuehrung/schritt-8.mp3",
+    "text": "Free land lies next to yours. Tap the Meadow Slope and occupy it – it costs a little food.",
+    "dauer": 5.35
+   },
+   {
+    "datei": "en/einfuehrung/schritt-9.mp3",
+    "text": "Build a Warrior Hall and train an Axe Warrior there. He needs a free settler.",
+    "dauer": 4.49
+   },
+   {
+    "datei": "en/einfuehrung/schritt-10.mp3",
+    "text": "Frost Crawlers lurk in the Frost Hollow. Tap Army, then choose the territory – your warriors march out and fight.",
+    "dauer": 6.59
+   },
+   {
+    "datei": "en/einfuehrung/schritt-11.mp3",
+    "text": "The Jarl helps in battle: Battle Cry makes your warriors hit harder, Healing restores their health. Use both.",
+    "dauer": 6.33
+   },
+   {
+    "datei": "en/einfuehrung/schritt-12.mp3",
+    "text": "Your objectives are listed at the top. Victories and conquests earn Renown, which becomes stars, and Clan Renown unlocks new abilities. You are ready.",
+    "dauer": 13.41
+   }
+  ]
  }
 }

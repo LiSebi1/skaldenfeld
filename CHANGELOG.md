@@ -4,6 +4,45 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.148 — 20.12.2026
+Geführte Einführung für neue Spieler.
+
+### Hinzugefügt
+- **Einführung** (Design von Sebastian freigegeben):
+  - Eine geführte Mission auf der eigenen kleinen Karte „Lichtung am Fjord“, 12 Schritte:
+    - Karte, Gebiet, Holzfäller, Arbeiter, Vorräte
+    - Wohnhaus, Nahrung, Gebiet besetzen
+    - Kriegerhalle und Axtkrieger, Angriff, Schlachtruf und Heilung
+    - Ziele, Sterne, Ruhm
+  - Lichtkegel und Pfeil auf das echte Bedienelement. Weiter erst, wenn der Schritt im Spiel erledigt ist.
+  - Startet direkt nach einer **neuen Registrierung**. Überspringen jederzeit mit Rückfrage, wiederholen über „📖 Einführung“ im Startbildschirm oder `?einfuehrung=1`.
+  - Abschluss: Abzeichen **„Lehrling des Jarls“** und **+10 Clan-Ruhm**, nur einmal, über das Konto auf allen Geräten.
+  - Der Kampagnen-Fortschritt bleibt sonst unberührt.
+- **Erzählerstimme** für alle 12 Schritte, Deutsch und Englisch, Stimme „C“.
+  - `erzaehler.py` vertont jetzt auch `einfuehrung` (bzw. `einfuehrung/schritt-n`).
+  - Aussprache-Hilfe für „Frostkriecher“.
+- Zweisprachig.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Neu 27 Tests: Schrittfolge und Bedingungen mit Gegenproben, Belohnung nur einmal, Kampagnenstand unverändert, Start nur nach Neu-Registrierung, Karte, DE/EN, Aufnahmen für alle Schritte in beiden Sprachen.
+- Browser (Wegwerf-Instanzen):
+  - Alle 12 Schritte mit echten Klicks auf PC, iPad und iPhone, Deutsch und Englisch.
+  - Registrierung → Einführung, Wiederholen ohne zweite Belohnung, Überspringen, Neuladen mitten drin.
+  - Stimme lädt die passende Aufnahme je Sprache.
+  - Keine Fehler, kein seitliches Scrollen.
+- Whisper-Prüfung der Stimme: 46 Sätze, 3 unter 80 %.
+  - Deutsch „Willkommen, Jarl!“ wurde als „Willkommen ja“ erkannt.
+  - „Frostmuldehausen“ ist nur ein fehlendes Leerzeichen.
+  - Englisch „Welcome, Jarl“ als „Jaal“.
+  - Bitte probehören.
+- **Abweichungen vom Plan:**
+  - Schritt 7 baut eine Jagdhütte, weil das Startgebiet Wald ist und dort kein Viehhof möglich ist.
+  - Schritt 4 verlangt − und +, weil neue Gebäude sich Arbeiter selbst holen.
+
 ## 0.7.147 — 20.12.2026
 Wochen-Rangliste, Etappe 2: Admin und Discord-Wochenpost.
 

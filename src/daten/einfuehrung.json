@@ -1,0 +1,64 @@
+{
+ "_hinweis": "Geführte Einführung (Tutorial) – zwölf Schritte auf der Karte „Lichtung am Fjord“ (src/daten/karten/lichtung.json). Logik: src/logik/einfuehrung.js, Anzeige: src/darstellung/einfuehrung.js. „text“/„text_en“ wird angezeigt UND vorgelesen: Die Erzählerstimme (Aufnahmen einfuehrung/schritt-<nr>.mp3, Katalog erzaehler.json → einfuehrung.schritte[nr-1]) gilt nur, wenn ihr Text genau diesem Text entspricht. Die Bedingung je Schritt steht in einfuehrung.js (bedingung).",
+ "mission": {
+  "id": "einfuehrung",
+  "karte": "lichtung",
+  "titel": "Einführung",
+  "titel_en": "Introduction",
+  "ziele": [
+   { "art": "buerger", "anzahl": 6, "text": "Lass dein Dorf auf 6 Bürger wachsen", "text_en": "Grow your village to 6 citizens" },
+   { "art": "besitzen", "gebiet": "wiesenhang", "text": "Besetze den Wiesenhang", "text_en": "Occupy the Meadow Slope" },
+   { "art": "besiegen", "typ": "frostkriecher", "anzahl": 2, "text": "Besiege die Frostkriecher in der Frostmulde", "text_en": "Defeat the Frost Crawlers in the Frost Hollow" }
+  ],
+  "sterne_ruhm": [15, 30]
+ },
+ "belohnung": {
+  "ruhm": 10,
+  "abzeichen": "Lehrling des Jarls",
+  "abzeichen_en": "Jarl's Apprentice"
+ },
+ "teile": [
+  { "id": "bauen", "name": "Bauen", "name_en": "Building" },
+  { "id": "wirtschaft", "name": "Wirtschaft", "name_en": "Economy" },
+  { "id": "armee", "name": "Gebiete & Armee", "name_en": "Territories & Army" },
+  { "id": "ziele", "name": "Ziele & Ruhm", "name_en": "Objectives & Renown" }
+ ],
+ "schritte": [
+  { "id": "karte", "nr": 1, "teil": "bauen", "titel": "Die Karte", "titel_en": "The map",
+    "text": "Willkommen, Jarl! Ziehe die Karte mit Finger oder Maus und zoome mit Plus und Minus, bis du dich zurechtfindest.",
+    "text_en": "Welcome, Jarl! Drag the map with your finger or mouse and zoom with plus and minus until you find your way around." },
+  { "id": "gebiet", "nr": 2, "teil": "bauen", "titel": "Dein erstes Gebiet", "titel_en": "Your first territory",
+    "text": "Das ist die Lichtung – hier steht dein Langhaus. Tippe auf das Gebiet, um zu sehen, was du bauen kannst.",
+    "text_en": "This is the Glade – your Longhouse stands here. Tap the territory to see what you can build." },
+  { "id": "holzfaeller", "nr": 3, "teil": "bauen", "titel": "Holzfällerhütte bauen", "titel_en": "Build a Woodcutter's Hut",
+    "text": "Holz ist der Anfang von allem. Wähle einen freien Bauplatz und baue eine Holzfällerhütte.",
+    "text_en": "Wood is where everything begins. Pick a free building plot and build a Woodcutter's Hut." },
+  { "id": "arbeiter", "nr": 4, "teil": "bauen", "titel": "Arbeiter zuteilen", "titel_en": "Assign workers",
+    "text": "Neue Gebäude holen sich freie Siedler selbst. Tippe auf die Hütte, nimm mit Minus einen Arbeiter weg und gib ihn mit Plus zurück.",
+    "text_en": "New buildings pick up free settlers by themselves. Tap the hut, take a worker away with minus and give him back with plus." },
+  { "id": "vorraete", "nr": 5, "teil": "wirtschaft", "titel": "Deine Vorräte", "titel_en": "Your stock", "weiter": true,
+    "text": "Oben siehst du, was dein Dorf besitzt und wie viel jede Minute dazukommt. Wirf einen Blick auf das Holz – es wächst.",
+    "text_en": "At the top you see what your village owns and how much is added each minute. Watch the wood – it is growing." },
+  { "id": "wohnhaus", "nr": 6, "teil": "wirtschaft", "titel": "Das Dorf wächst", "titel_en": "The village grows",
+    "text": "Neue Bürger brauchen Wohnraum. Baue ein Wohnhaus – dann wächst dein Dorf, solange Platz und Nahrung da sind.",
+    "text_en": "New citizens need housing. Build a House – then your village grows as long as there is room and food." },
+  { "id": "nahrung", "nr": 7, "teil": "wirtschaft", "titel": "Nahrung sichern", "titel_en": "Secure food",
+    "text": "Ohne Nahrung hungert das Dorf. Baue eine Jagdhütte – auf Weideland geht auch ein Viehhof – und teile Arbeiter zu.",
+    "text_en": "Without food the village starves. Build a Hunter's Lodge – on pasture a Cattle Farm works too – and assign workers." },
+  { "id": "besetzen", "nr": 8, "teil": "armee", "titel": "Ein Gebiet besetzen", "titel_en": "Occupy a territory",
+    "text": "Neben dir liegt freies Land. Tippe auf den Wiesenhang und besetze ihn – das kostet etwas Nahrung.",
+    "text_en": "Free land lies next to yours. Tap the Meadow Slope and occupy it – it costs a little food." },
+  { "id": "krieger", "nr": 9, "teil": "armee", "titel": "Krieger ausbilden", "titel_en": "Train warriors",
+    "text": "Baue eine Kriegerhalle und bilde dort einen Axtkrieger aus. Er braucht einen freien Siedler.",
+    "text_en": "Build a Warrior Hall and train an Axe Warrior there. He needs a free settler." },
+  { "id": "angriff", "nr": 10, "teil": "armee", "titel": "Zum Angriff", "titel_en": "To battle",
+    "text": "In der Frostmulde hausen Frostkriecher. Tippe auf Armee, wähle dann das Gebiet – deine Krieger ziehen los und kämpfen.",
+    "text_en": "Frost Crawlers lurk in the Frost Hollow. Tap Army, then choose the territory – your warriors march out and fight." },
+  { "id": "faehigkeiten", "nr": 11, "teil": "armee", "titel": "Schlachtruf und Heilung", "titel_en": "Battle Cry and Healing",
+    "text": "Der Jarl hilft im Kampf: Der Schlachtruf macht deine Krieger stärker, die Heilung stellt Lebenskraft wieder her. Nutze beide.",
+    "text_en": "The Jarl helps in battle: Battle Cry makes your warriors hit harder, Healing restores their health. Use both." },
+  { "id": "ziele", "nr": 12, "teil": "ziele", "titel": "Ziele, Sterne und Ruhm", "titel_en": "Objectives, stars and renown", "weiter": true,
+    "text": "Oben stehen deine Ziele. Für Siege und Eroberungen gibt es Ruhm, daraus werden Sterne, und Clan-Ruhm schaltet neue Fähigkeiten frei. Du bist bereit.",
+    "text_en": "Your objectives are listed at the top. Victories and conquests earn Renown, which becomes stars, and Clan Renown unlocks new abilities. You are ready." }
+ ]
+}

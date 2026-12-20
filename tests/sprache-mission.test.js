@@ -96,7 +96,8 @@ for (const datei of ["film.js", "weltkarte.js", "gebietskarte.js", "treffer.js",
 
 // Startbildschirm: dort heißt die Übersetzung t(…) (nicht tr)
 // (Wochen-Rangliste: Fenster und Texte der Herausforderung; die Logik hat nur Server-Texte auf Deutsch ohne Spieleranzeige, daher nur die Anzeige)
-for (const pfad of ["darstellung/startseite.js", "logik/startseite.js", "darstellung/rangliste.js"]) {
+// Geführte Einführung (Anzeige und Logik): ebenfalls t(…); die Texte der Schritte stehen zweisprachig in src/daten/einfuehrung.json
+for (const pfad of ["darstellung/startseite.js", "logik/startseite.js", "darstellung/rangliste.js", "darstellung/einfuehrung.js", "logik/einfuehrung.js"]) {
   test(pfad + ": jeder deutsche Text steht in t(…)", () => {
     const quelltext = fs.readFileSync(new URL("../src/" + pfad, import.meta.url), "utf8");
     const rest = deutschOhneUebersetzung(quelltext, "t");
