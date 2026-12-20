@@ -115,9 +115,25 @@
         <div class="reiter" id="st-r-bereich" role="group" aria-label="Bereich">
           <button data-v="web">Website</button><button data-v="spiel">Spiel</button><button data-v="beides" class="an">beides</button>
         </div>
+        <div class="reiter" id="st-r-echt" role="group" aria-label="Aufrufe" title="Filtert Geräte, Länder, Seiten und Herkunft (nur Website)">
+          <button data-v="alle" class="an">alle Aufrufe</button><button data-v="echt">nur echte Besucher</button>
+        </div>
       </div>
 
       <div class="st-kacheln" id="st-kacheln"></div>
+
+      <div class="st-raster" id="st-echt-kasten">
+        <div class="kasten">
+          <h2>Wie weit gelesen? <span class="dim">echte Besucher, Scrolltiefe der Website-Seiten</span></h2>
+          <div class="st-hbalken" id="st-tiefe"></div>
+          <p class="st-hinweis-klein">Zeigt, wo die Leute aussteigen – hört fast jeder nach dem Kopf auf, fehlt dort der Reiz. Bezug: echte Seitenaufrufe (ein Besucher, der zwei Seiten liest, zählt zweimal).</p>
+        </div>
+        <div class="kasten">
+          <h2>Verweildauer <span class="dim">echte Besucher</span></h2>
+          <div class="st-hbalken" id="st-dauer"></div>
+          <p class="st-hinweis-klein">Sichtbare Zeit bis zum Verlassen oder Wechsel ins Spiel. Ohne Cookies, nur als Tages-Summe gespeichert.</p>
+        </div>
+      </div>
 
       <div class="st-raster">
         <div class="kasten breit">
@@ -162,12 +178,14 @@
         <div class="kasten">
           <h2>Länder</h2>
           <div class="st-hbalken" id="st-laender"></div>
+          <div class="st-tab-rahmen" id="st-t-laender-kopf" hidden><table class="st-tabelle st-tabelle-schmal"><thead><tr><th>Land</th><th class="r">alle</th><th class="r">echt</th><th class="r">„Play“</th></tr></thead><tbody id="st-t-laender"></tbody></table></div>
           <p class="st-hinweis-klein">Ermittelt aus der Sprach-/Regions-Einstellung des Browsers, ohne IP-Ortung. Das ist eine Schätzung: ein Österreicher mit englischem Browser zählt unter „andere“.</p>
         </div>
 
         <div class="kasten breit">
           <h2>Seiten <span class="dim">Aufrufe im Zeitraum</span></h2>
           <div class="st-hbalken" id="st-seiten"></div>
+          <div class="st-tab-rahmen" id="st-t-seiten-kopf" hidden><table class="st-tabelle st-tabelle-schmal"><thead><tr><th>Seite</th><th class="r">alle</th><th class="r">echt</th></tr></thead><tbody id="st-t-seiten"></tbody></table></div>
         </div>
       </div>
 

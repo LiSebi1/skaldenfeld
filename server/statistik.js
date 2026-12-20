@@ -20,7 +20,12 @@ export const MAX_KOERPER = 2048;            // Byte je Ereignis
 export const MAX_JE_MINUTE = 120;           // Ereignisse je IP und Minute (danach 429)
 export const LIVE_MS = 2 * 60e3;            // „gerade online“ = Ereignis in den letzten 2 Minuten
 export const AUFBEWAHREN_MONATE = 25;
-export const ARTEN = ["seite", "jetzt_spielen", "reg_fenster", "mission_start", "mission_sieg", "online"];
+export const ARTEN = ["seite", "jetzt_spielen", "reg_fenster", "mission_start", "mission_sieg", "online", "aktiv", "tiefe", "dauer"];
+export const ECHT_ARTEN = ["aktiv", "tiefe", "dauer"];   // nur Website: „echte Besucher“ (gescrollt/getippt und ≥ 5 s da), Scrolltiefe, Verweildauer
+export const TIEFEN = [25, 50, 75, 100];
+export const MAX_DAUER = 3600;                          // Sekunden
+// Eimer der Verweildauer: unter 10 s, 10–29 s, 30–119 s, ab 120 s
+export const dauerEimer = (d) => (d < 10 ? "u10" : d < 30 ? "u30" : d < 120 ? "u120" : "ue120");
 export const TRICHTER_SCHRITTE = ["jetzt_spielen", "reg_fenster", "registriert", "mission_start", "mission_sieg"];
 export const TRICHTER_MISSION = "m1_ankunft";   // nur die erste Mission zählt im Trichter
 export const ERLAUBTE_ORIGINS = ["https://skaldenfeld.com", "https://www.skaldenfeld.com"];
@@ -116,7 +121,8 @@ function origin(req) {   // Same-Origin oder erlaubter fremder Origin? → { ok,
 
 // ---------- Tagesdaten ----------
 const leerBereich = () => ({ besucher: 0, aufrufe: 0, seiten: {}, geraete: {}, laender: {}, bildschirme: {}, quellen: {}, kampagnen: {}, stdB: z24(), stdA: z24() });
-const leerTag = (tag) => ({ v: 1, tag, web: leerBereich(), spiel: leerBereich(), alle: leerBereich(), klicks: 0, stdK: z24(), reg: 0, stdR: z24(), regQuellen: {}, regKampagnen: {},
+const leerEcht = () => ({ echt: 0, echtSeiten: {}, echtGeraete: {}, echtLaender: {}, echtQuellen: {}, tiefe: { 25: 0, 50: 0, 75: 0, 100: 0 }, dauer: { u10: 0, u30: 0, u120: 0, ue120: 0 }, klicksEcht: 0, klicksLaender: {} });
+const leerTag = (tag) => ({ v: 1, tag, web: { ...leerBereich(), ...leerEcht() }, spiel: leerBereich(), alle: leerBereich(), klicks: 0, stdK: z24(), reg: 0, stdR: z24(), regQuellen: {}, regKampagnen: {},
   trichter: { jetzt_spielen: 0, reg_fenster: 0, registriert: 0, mission_start: 0, mission_sieg: 0 } });
 const zahlOk = (v) => (Number.isFinite(v) && v >= 0 ? v : 0);
 function zuTag(roh, tag) {   // Datei einlesen: fehlende/kaputte Teile mit Standardwerten auffüllen
@@ -128,6 +134,14 @@ function zuTag(roh, tag) {   // Datei einlesen: fehlende/kaputte Teile mit Stand
     const q = r[b] || {};
     t[b] = { besucher: zahlOk(Number(q.besucher)), aufrufe: zahlOk(Number(q.aufrufe)), seiten: dict(q.seiten), geraete: dict(q.geraete), laender: dict(q.laender), bildschirme: dict(q.bildschirme),
       quellen: dictQ(q.quellen), kampagnen: dictQ(q.kampagnen), stdB: reihe(q.stdB), stdA: reihe(q.stdA) };
+  }
+  {   // „echte Besucher“ – nur im Bereich web; alte Dateien ohne diese Felder → 0
+    const q = r.web || {}, td = q.tiefe && typeof q.tiefe === "object" ? q.tiefe : {}, da = q.dauer && typeof q.dauer === "object" ? q.dauer : {};
+    t.web = { ...t.web, ...leerEcht() };
+    t.web.echt = zahlOk(Number(q.echt)); t.web.echtSeiten = dict(q.echtSeiten); t.web.echtGeraete = dict(q.echtGeraete); t.web.echtLaender = dict(q.echtLaender); t.web.echtQuellen = dict(q.echtQuellen);
+    for (const s of TIEFEN) t.web.tiefe[s] = zahlOk(Number(td[s]));
+    for (const s of ["u10", "u30", "u120", "ue120"]) t.web.dauer[s] = zahlOk(Number(da[s]));
+    t.web.klicksEcht = zahlOk(Number(q.klicksEcht)); t.web.klicksLaender = dict(q.klicksLaender);
   }
   t.klicks = zahlOk(Number(r.klicks)); t.stdK = reihe(r.stdK); t.reg = zahlOk(Number(r.reg)); t.stdR = reihe(r.stdR);
   t.regQuellen = dictQ(r.regQuellen); t.regKampagnen = dictQ(r.regKampagnen);
@@ -168,7 +182,8 @@ export function statistikAblage(verzeichnis, { jetzt = () => Date.now(), autoSpe
     if (heute) { try { speichern(); } catch (_) { /* ignorieren */ } vergangen.set(heute.tag, heute); }
     heute = lies(w.tag) || leerTag(w.tag);   // nach einem Neustart am selben Tag: gespeicherte Zahlen weiterführen
     salz = randomBytes(24).toString("hex");
-    ids = { alle: new Map(), web: new Set(), spiel: new Set(), schritt: Object.fromEntries(TRICHTER_SCHRITTE.map((s) => [s, new Set()])) };
+    // aktiv = Kennungen echter Besucher; aktivSeite/tiefe/dauer/klickEcht verhindern Doppelzählung (alles nur im Arbeitsspeicher, bis Mitternacht)
+    ids = { alle: new Map(), web: new Set(), spiel: new Set(), aktiv: new Set(), aktivSeite: new Set(), tiefe: new Set(), dauer: new Set(), klickEcht: new Set(), schritt: Object.fromEntries(TRICHTER_SCHRITTE.map((s) => [s, new Set()])) };
     live.clear(); schmutzig = false;
     return w;
   }
@@ -197,6 +212,11 @@ export function statistikAblage(verzeichnis, { jetzt = () => Date.now(), autoSpe
       if (!e || typeof e !== "object" || !ARTEN.includes(e.e)) return { ok: false, code: 400, grund: "Unbekanntes Ereignis" };
       const ort = e.o === "spiel" ? "spiel" : e.o === "web" ? "web" : null;
       if (!ort) return { ok: false, code: 400, grund: "Bereich fehlt" };
+      if (ECHT_ARTEN.includes(e.e)) {   // nur Website, Werte streng prüfen
+        if (ort !== "web") return { ok: false, code: 400, grund: "Nur Website" };
+        if (e.e === "tiefe" && !(typeof e.t === "number" && TIEFEN.includes(e.t))) return { ok: false, code: 400, grund: "Ungültige Tiefe" };
+        if (e.e === "dauer" && !(typeof e.d === "number" && Number.isFinite(e.d) && e.d >= 0 && e.d <= MAX_DAUER)) return { ok: false, code: 400, grund: "Ungültige Dauer" };
+      }
       const w = tagWechsel(t), id = kennung(String(ip || "?"), String(ua || ""));
       const ctx = { geraet: geraetVon(ua, Number(e.tp) || 0), land: landVon(e.l), bildschirm: ["klein", "mittel", "gross"].includes(e.b) ? e.b : "unbekannt",
         quelle: quelleErmitteln({ quelle: e.q, ref: e.ref, ua }), kampagne: slug(e.k) };
@@ -206,7 +226,23 @@ export function statistikAblage(verzeichnis, { jetzt = () => Date.now(), autoSpe
       if (neu) { ids[ort].add(id); besucherZaehlen(heute[ort], ctx, w.stunde); }
       const b = heute[ort];
       if (e.e === "seite") { b.aufrufe++; b.stdA[w.stunde]++; mehr(b.seiten, seitenName(ort, e.s)); }
-      else if (e.e === "jetzt_spielen") { heute.klicks++; heute.stdK[w.stunde]++; schritt("jetzt_spielen", id); }
+      else if (e.e === "jetzt_spielen") {
+        heute.klicks++; heute.stdK[w.stunde]++; schritt("jetzt_spielen", id);
+        if (ort === "web" && ids.aktiv.has(id) && !ids.klickEcht.has(id)) { ids.klickEcht.add(id); b.klicksEcht++; mehr(b.klicksLaender, ctx.land); }   // Klick NACH „aktiv“ derselben Kennung
+      }
+      else if (e.e === "aktiv") {
+        const sn = seitenName(ort, e.s);
+        if (!ids.aktiv.has(id)) { ids.aktiv.add(id); b.echt++; mehr(b.echtGeraete, ctx.geraet); mehr(b.echtLaender, ctx.land); mehr(b.echtQuellen, ctx.quelle); }
+        if (!ids.aktivSeite.has(id + "|" + sn)) { ids.aktivSeite.add(id + "|" + sn); mehr(b.echtSeiten, sn); }
+      }
+      else if (e.e === "tiefe") {   // nur für Seiten, auf denen diese Kennung „aktiv“ war; je Kennung, Seite und Schwelle einmal
+        const sn = seitenName(ort, e.s), k = id + "|" + sn + "|" + e.t;
+        if (ids.aktivSeite.has(id + "|" + sn) && !ids.tiefe.has(k)) { ids.tiefe.add(k); b.tiefe[e.t]++; }
+      }
+      else if (e.e === "dauer") {   // einmal je Kennung und Seite
+        const sn = seitenName(ort, e.s), k = id + "|" + sn;
+        if (ids.aktivSeite.has(k) && !ids.dauer.has(k)) { ids.dauer.add(k); b.dauer[dauerEimer(e.d)]++; }
+      }
       else if (e.e === "reg_fenster") schritt("reg_fenster", id);
       else if (e.e === "mission_start" || e.e === "mission_sieg") { if (slug(e.m, 60) === TRICHTER_MISSION) schritt(e.e, id); }
       if (e.e === "seite" || e.e === "online") live.set(ort + id, { t, ort });   // je Bereich getrennt: wer Website und Spiel offen hat, zählt in beiden
@@ -260,13 +296,14 @@ export function statistikAblage(verzeichnis, { jetzt = () => Date.now(), autoSpe
       const aufrufeVon = (d, h) => (bereich === "web" ? (h == null ? d.web.aufrufe : bis(d.web.stdA, h)) : bereich === "spiel" ? (h == null ? d.spiel.aufrufe : bis(d.spiel.stdA, h))
         : (h == null ? d.web.aufrufe + d.spiel.aufrufe : bis(d.web.stdA, h) + bis(d.spiel.stdA, h)));
       const summe = (liste, h) => {   // h: nur bis zu dieser Stunde (für „gestern bis zur gleichen Uhrzeit“)
-        const s = { besucher: 0, aufrufe: 0, klicks: 0, reg: 0 };
+        const s = { besucher: 0, aufrufe: 0, klicks: 0, reg: 0, webBesucher: 0, echt: 0, klicksEcht: 0 };
         for (const tag of liste) {
           const d = api.tagDaten(tag); if (!d) continue;
           s.besucher += h == null ? d[bk].besucher : bis(d[bk].stdB, h);
           s.aufrufe += aufrufeVon(d, h);
           s.klicks += h == null ? d.klicks : bis(d.stdK, h);
           s.reg += h == null ? d.reg : bis(d.stdR, h);
+          if (h == null) { s.webBesucher += d.web.besucher; s.echt += d.web.echt; s.klicksEcht += d.web.klicksEcht; }   // „echt“ gibt es nur je ganzem Tag
         }
         return s;
       };
@@ -289,11 +326,24 @@ export function statistikAblage(verzeichnis, { jetzt = () => Date.now(), autoSpe
         .sort((a, b) => b.besucher - a.besucher || b.reg - a.reg || (a.name < b.name ? -1 : 1));
       const kampagnen = [...new Set([...Object.keys(kamp), ...Object.keys(regK)])].map((k) => { const [kampagne, quelle] = k.split("|"); return { kampagne, quelle: quelle || "", besucher: kamp[k] || 0, reg: regK[k] || 0 }; })
         .sort((a, b) => b.besucher - a.besucher || b.reg - a.reg);
+      // „Echte Besucher“ (nur Website): Summen über den Zeitraum. basisSeiten = Summe der echten Seitenaufrufe (Bezug für die Scrolltiefe)
+      const echt = { besucher: 0, basisSeiten: 0, tiefe: { 25: 0, 50: 0, 75: 0, 100: 0 }, dauer: { u10: 0, u30: 0, u120: 0, ue120: 0 }, klicks: 0 };
+      const eV = { seiten: {}, geraete: {}, laender: {}, quellen: {}, klicksLaender: {} };
+      for (const tag of jetztTage) {
+        const d = api.tagDaten(tag); if (!d) continue;
+        const wb = d.web;
+        echt.besucher += wb.echt; echt.klicks += wb.klicksEcht;
+        for (const x of TIEFEN) echt.tiefe[x] += wb.tiefe[x];
+        for (const x of Object.keys(echt.dauer)) echt.dauer[x] += wb.dauer[x];
+        for (const [k, v] of Object.entries(wb.echtSeiten)) { eV.seiten[k] = (eV.seiten[k] || 0) + v; echt.basisSeiten += v; }
+        for (const [f, q] of [["geraete", wb.echtGeraete], ["laender", wb.echtLaender], ["quellen", wb.echtQuellen], ["klicksLaender", wb.klicksLaender]]) for (const [k, v] of Object.entries(q)) eV[f][k] = (eV[f][k] || 0) + v;
+      }
+      echt.seiten = liste(eV.seiten); echt.geraete = liste(eV.geraete); echt.laender = liste(eV.laender); echt.quellen = liste(eV.quellen); echt.klicksLaender = liste(eV.klicksLaender);
       const aktuell = summe(jetztTage), vor = z === 1 ? summe(vorTage, w.stunde) : summe(vorTage);
       const hatDaten = (tag) => { const d = api.tagDaten(tag); return !!d && (d.alle.besucher > 0 || d.reg > 0 || d.web.aufrufe > 0 || d.spiel.aufrufe > 0); };
       const leer = !jetztTage.some(hatDaten) && !vorTage.some(hatDaten);
       return { stand: t, heute: w.tag, stunde: w.stunde, tage: z, bereich, live: api.liveZahlen(), von: jetztTage[0], bis: w.tag, vorVon: vorTage[0], vorBis: vorTage[vorTage.length - 1],
-        vorName: z === 1 ? "gestern bis zur gleichen Uhrzeit" : "Vorzeitraum", leer, aktuell, vor, reihe, trichter: tri, herkunft, kampagnen,
+        vorName: z === 1 ? "gestern bis zur gleichen Uhrzeit" : "Vorzeitraum", leer, aktuell, vor, echt, reihe, trichter: tri, herkunft, kampagnen,
         geraete: liste(verteil("geraete")), laender: liste(verteil("laender")), seiten: liste(seiten) };
     },
   };

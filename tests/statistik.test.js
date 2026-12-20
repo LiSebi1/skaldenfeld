@@ -374,7 +374,7 @@ test("Admin: Heute (je Stunde, gestern bis zur gleichen Uhrzeit), 30 und 90 Tage
   gleich([kaputtParam.tage, kaputtParam.bereich], [7, "beides"]);
 });
 test("Admin: leere Zustände – keine Daten im Zeitraum ergeben leer:true und Nullen", () => {
-  gleich(leerWoche.leer, true); gleich(leerWoche.aktuell, { besucher: 0, aufrufe: 0, klicks: 0, reg: 0 });
+  gleich(leerWoche.leer, true); gleich(leerWoche.aktuell, { besucher: 0, aufrufe: 0, klicks: 0, reg: 0, webBesucher: 0, echt: 0, klicksEcht: 0 });
   gleich([leerWoche.herkunft, leerWoche.kampagnen, leerWoche.geraete, leerWoche.laender, leerWoche.seiten], [[], [], [], [], []]);
   gleich(leerWoche.reihe.length, 7);
 });

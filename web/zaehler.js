@@ -6,6 +6,26 @@
 (function () {
   "use strict";
   var KEIN = function () {};
+  // Reine Entscheidungen für „echte Besucher“ (ohne Browser-Zugriff, darum einzeln testbar – tests/statistik-echt.test.js)
+  var Logik = {
+    // Anteil der Seite, der unten im Bildschirm schon gesehen wurde (0–100); passt die Seite ganz auf den Bildschirm → 100
+    anteil: function (y, ansichtH, docH) {
+      if (!(docH > 0) || docH <= ansichtH * 1.02) return 100;
+      var a = (y + ansichtH) / docH * 100;
+      return a < 0 ? 0 : a > 100 ? 100 : a;
+    },
+    // Schwellen, die bei diesem Anteil erreicht sind (100 = innerhalb von ~2 % vom Ende)
+    schwellen: function (anteil) {
+      var l = [25, 50, 75].filter(function (t) { return anteil >= t; });
+      if (anteil >= 98) l.push(100);
+      return l;
+    },
+    // „aktiv“ (echter Besucher): mindestens eine echte Interaktion UND insgesamt ≥ 5 s sichtbar; nur einmal je Seitenaufruf
+    bereitAktiv: function (interaktion, sichtbarMs, schonGesendet) { return !!interaktion && !schonGesendet && sichtbarMs >= 5000; },
+    // Sichtbare Zeit in ganzen Sekunden, höchstens 3600
+    dauerSek: function (ms) { var s = Math.round(ms / 1000); return !(s > 0) ? 0 : s > 3600 ? 3600 : s; }
+  };
+  window.skaldenZaehlerLogik = Logik;
   window.skaldenZaehler = KEIN;
   window.skaldenHerkunft = function () { return { quelle: "", kampagne: "" }; };
   try {
@@ -80,11 +100,12 @@
       var l = document.querySelectorAll("a[href]");
       for (var i = 0; i < l.length; i++) if (istSpielLink(l[i])) { try { var u = new URL(l[i].href); u.searchParams.set("von", v); l[i].href = u.toString(); } catch (e) { /* egal */ } }
     }
+    var dauerSenden = function () {};   // wird unten (nur Website) gesetzt; beim Klick auf „Play now“ vor dem Seitenwechsel aufgerufen
     if (ort === "web") {
       if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", linksMarkieren); else linksMarkieren();
       document.addEventListener("click", function (e) {
         var a = e.target && e.target.closest ? e.target.closest("a") : null;
-        if (istSpielLink(a)) { linksMarkieren(); senden("jetzt_spielen"); }
+        if (istSpielLink(a)) { linksMarkieren(); dauerSenden(); senden("jetzt_spielen"); }
       }, true);
     }
 
@@ -94,5 +115,45 @@
     aufruf();
     document.addEventListener("visibilitychange", function () { if (!document.hidden) { if (gemeldet) senden("online"); else aufruf(); } });
     setInterval(function () { if (!document.hidden && gemeldet) senden("online"); }, 45000);
+
+    // „Echte Besucher“ (nur Website): Scrollen/Tippen + ≥ 5 s sichtbar → „aktiv“; danach Scrolltiefe 25/50/75/100 (je einmal) und
+    // beim Verlassen die sichtbare Zeit („dauer“). Gesendet werden nur diese Ereignisse – keine Mausdaten, nichts auf dem Gerät gespeichert.
+    if (ort === "web") {
+      var jetztMs = function () { return Date.now(); };
+      var sichtMs = 0, seit = document.hidden ? 0 : jetztMs(), inter = false, aktivGes = false, aktivT = 0, maxAnteil = 0, tiefeGes = {}, dauerGes = false, lastX = null, lastY = null;
+      var scrollPos = function () { return window.pageYOffset || (document.documentElement && document.documentElement.scrollTop) || 0; };
+      var docHoehe = function () { var d = document.documentElement, b = document.body; return Math.max(d ? d.scrollHeight : 0, b ? b.scrollHeight : 0); };
+      var startY = scrollPos();
+      var sichtbar = function () { return sichtMs + (seit ? jetztMs() - seit : 0); };
+      var messen = function () { var a = Logik.anteil(scrollPos(), window.innerHeight || 0, docHoehe()); if (a > maxAnteil) maxAnteil = a; };
+      var tiefeSenden = function (sofort) {   // erst nach „aktiv“ (und kurz danach, damit die Reihenfolge beim Server stimmt)
+        if (!aktivGes || (!sofort && jetztMs() - aktivT < 700)) return;
+        Logik.schwellen(maxAnteil).forEach(function (t) { if (!tiefeGes[t]) { tiefeGes[t] = true; senden("tiefe", { t: t }); } });
+      };
+      var pruefen = function () {
+        messen();
+        if (!aktivGes && Logik.bereitAktiv(inter, sichtbar(), false)) { aktivGes = true; aktivT = jetztMs(); senden("aktiv"); return; }
+        tiefeSenden(false);
+      };
+      var anhalten = function () { if (seit) { sichtMs += jetztMs() - seit; seit = 0; } };
+      dauerSenden = function () {   // höchstens einmal je Seitenaufruf, nur für echte Besucher
+        if (!aktivGes || dauerGes) return;
+        dauerGes = true; anhalten(); messen();
+        if (jetztMs() - aktivT >= 700) tiefeSenden(true);
+        senden("dauer", { d: Logik.dauerSek(sichtbar()) });
+      };
+      var regung = function () { inter = true; };
+      var ev = function (n, f) { try { window.addEventListener(n, f, { capture: true, passive: true }); } catch (e) { /* alter Browser */ } };
+      ev("scroll", function () { if (scrollPos() !== startY) inter = true; messen(); });
+      ev("wheel", regung); ev("pointerdown", regung); ev("touchstart", regung); ev("keydown", regung);
+      ev("pointermove", function (e) {   // nur echte Bewegung zählt
+        var x = e.clientX, y = e.clientY;
+        if (lastX !== null && Math.abs(x - lastX) + Math.abs(y - lastY) >= 3) inter = true;
+        lastX = x; lastY = y;
+      });
+      document.addEventListener("visibilitychange", function () { if (document.hidden) { anhalten(); dauerSenden(); } else if (!seit) seit = jetztMs(); });
+      ev("pagehide", function () { dauerSenden(); });
+      setInterval(pruefen, 1000);
+    }
   } catch (e) { /* Zählen darf nie etwas kaputt machen */ }
 })();

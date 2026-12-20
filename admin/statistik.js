@@ -8,10 +8,12 @@
   var WTAG = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
   var QNAME = { tiktok: "TikTok", instagram: "Instagram", facebook: "Facebook", discord: "Discord", google: "Google", bing: "Bing", duckduckgo: "DuckDuckGo", ecosia: "Ecosia", yahoo: "Yahoo",
     x: "X (Twitter)", youtube: "YouTube", reddit: "Reddit", whatsapp: "WhatsApp", telegram: "Telegram", direkt: "Direkt", andere: "Andere" };
-  var SNAME = { "/": "Startseite", "/spiel": "Spiel", "/agb.html": "AGB", "/datenschutz.html": "Datenschutz", "/impressum.html": "Impressum", "/sonstige": "Sonstige", andere: "Andere" };
+  var SNAME = { "/": "Startseite DE", "/en.html": "Startseite EN", "/spiel": "Spiel", "/agb.html": "AGB", "/datenschutz.html": "Datenschutz", "/impressum.html": "Impressum", "/agb-en.html": "AGB EN", "/datenschutz-en.html": "Datenschutz EN", "/impressum-en.html": "Impressum EN", "/sonstige": "Sonstige", andere: "Andere" };
+  var TIEFE_NAME = { 25: "25 %", 50: "50 %", 75: "75 %", 100: "bis unten" };
+  var DAUER_NAME = [["u10", "unter 10 s"], ["u30", "10–30 s"], ["u120", "30 s – 2 min"], ["ue120", "über 2 min"]];
   var LEER = "Noch keine Daten für diesen Zeitraum";
 
-  var zustand = { zeit: 7, bereich: "beides" }, R = null, aktiv = false, laeuft = false, nochmal = false, timer = null;
+  var zustand = { zeit: 7, bereich: "beides", echt: false }, R = null, aktiv = false, laeuft = false, nochmal = false, timer = null;
 
   function $(id) { return document.getElementById(id); }
   function zahl(n) { return Math.round(n || 0).toLocaleString("de-AT"); }
@@ -126,15 +128,21 @@
     $("st-datum").textContent = tagDatum(R.heute) + " " + String(R.heute).slice(0, 4);
     $("st-live").textContent = "gerade online: " + R.live.web + " auf der Website, " + R.live.spiel + " im Spiel";
 
+    var e = R.echt || { besucher: 0, basisSeiten: 0, tiefe: {}, dauer: {}, klicks: 0, seiten: [], geraete: [], laender: [], quellen: [], klicksLaender: [] };
+    var web = !spiel, nurWeb = "nur auf der Website";
+    var ohne = Math.max(0, (j.webBesucher || 0) - (j.echt || 0));
     var k = [
       ["Besucher", zahl(j.besucher), delta(j.besucher, v.besucher), "eindeutig, je Tag gezählt"],
+      ["Echte Besucher", web ? zahl(j.echt) : "–", "", web ? pz(proz(j.echt, j.webBesucher), 0) + " · gescrollt/getippt und ≥ 5 s da" : nurWeb, "hervor"],
+      ["Ohne Interaktion", web ? zahl(ohne) : "–", "", web ? "vermutlich Bots, Scanner, Vorschauen" : nurWeb],
       ["Seitenaufrufe", zahl(j.aufrufe), delta(j.aufrufe, v.aufrufe), zeitName],
-      ["„Jetzt spielen“-Klicks", spiel ? "–" : zahl(j.klicks), spiel ? "" : delta(j.klicks, v.klicks), spiel ? "nur auf der Website" : zeitName],
+      ["„Play now“-Klicks", spiel ? "–" : zahl(j.klicks), spiel ? "" : delta(j.klicks, v.klicks), spiel ? nurWeb : zeitName,
+        "", spiel ? "" : "davon echt: " + zahl(j.klicksEcht) + " · " + pz(proz(j.klicksEcht, j.echt), 0) + " der echten Besucher"],
       ["Neue Alpha-Tester", zahl(j.reg), delta(j.reg, v.reg), "Registrierungen"],
       ["Besucher → Registrierung", spiel ? "–" : pz(q), spiel ? "" : delta(q, qv, true), spiel ? "nur auf der Website" : "Anteil der Besucher"]
     ];
     $("st-kacheln").innerHTML = k.map(function (x) {
-      return '<div class="kachel"><div class="was">' + x[0] + '</div><div class="wert">' + x[1] + '</div><div class="neben">' + x[2] + (x[2] ? " zum " + (z === 1 ? "Vortag (bis zur gleichen Uhrzeit)" : "Vorzeitraum") : x[3]) + "</div></div>";
+      return '<div class="kachel' + (x[4] === "hervor" ? " st-hervor" : "") + '"><div class="was">' + x[0] + '</div><div class="wert">' + x[1] + '</div><div class="neben">' + x[2] + (x[2] ? " zum " + (z === 1 ? "Vortag (bis zur gleichen Uhrzeit)" : "Vorzeitraum") : x[3]) + (x[5] ? "<br>" + esc(x[5]) : "") + "</div></div>";
     }).join("");
 
     var leer = R.leer;
@@ -166,7 +174,14 @@
     }));
 
     // Herkunft
-    var hk = R.herkunft.slice(0, 9), rest = R.herkunft.slice(9);
+    var echtAn = zustand.echt && !spiel, herk = R.herkunft;
+    $("st-r-echt").hidden = spiel; $("st-echt-kasten").hidden = spiel;
+    if (echtAn) {   // nur echte Besucher: Besucherzahl je Quelle aus den echten
+      var eq = {}; e.quellen.forEach(function (x) { eq[x.name] = x.n; });
+      herk = herk.map(function (x) { return { name: x.name, besucher: eq[x.name] || 0, reg: x.reg }; }).filter(function (x) { return x.besucher > 0 || x.reg > 0; })
+        .sort(function (a, b) { return b.besucher - a.besucher || b.reg - a.reg; });
+    }
+    var hk = herk.slice(0, 9), rest = herk.slice(9);
     if (rest.length) hk.push({ name: "andere", besucher: rest.reduce(function (s, x) { return s + x.besucher; }, 0), reg: rest.reduce(function (s, x) { return s + x.reg; }, 0) });
     $("st-t-herkunft").innerHTML = hk.length ? hk.map(function (x, i) {
       return '<tr><td class="name"><i class="st-pkt" style="background:' + FARBEN[i % FARBEN.length] + '"></i>' + esc(qLabel(x.name)) + '</td><td class="r">' + zahl(x.besucher) + '</td><td class="r">' + zahl(x.reg) + '</td><td class="r">' + (x.besucher ? pz(proz(x.reg, x.besucher)) : "–") + "</td></tr>";
@@ -185,11 +200,46 @@
         return { name: x.name === "andere" ? "Andere" : x.name, wert: x.n, farbe: FARBEN[i % FARBEN.length], text: zahl(x.n), klein: Math.round(p) + " %", tip: (x.name === "andere" ? "Andere" : x.name) + ": " + zahl(x.n) + " Besucher (" + pz(p) + ")" };
       }));
     }
-    verteilung(R.geraete, $("st-geraete")); verteilung(R.laender, $("st-laender"));
-    var sTot = R.seiten.reduce(function (s, x) { return s + x.n; }, 0);
-    hbalken($("st-seiten"), R.seiten.map(function (x) {
-      return { name: SNAME[x.name] || x.name, wert: x.n, farbe: FARBEN[0], text: zahl(x.n), klein: pz(proz(x.n, sTot), 0), tip: (SNAME[x.name] || x.name) + ": " + zahl(x.n) + " Aufrufe" };
-    }));
+    verteilung(echtAn ? e.geraete : R.geraete, $("st-geraete"));
+    // Länder und Seiten: im Bereich Spiel Balken wie bisher, sonst Tabellen mit den Spalten alle | echt (| „Play“)
+    $("st-laender").hidden = !spiel; $("st-t-laender-kopf").hidden = spiel; $("st-seiten").hidden = !spiel; $("st-t-seiten-kopf").hidden = spiel;
+    if (spiel) {
+      verteilung(R.laender, $("st-laender"));
+      var sTot = R.seiten.reduce(function (s, x) { return s + x.n; }, 0);
+      hbalken($("st-seiten"), R.seiten.map(function (x) {
+        return { name: SNAME[x.name] || x.name, wert: x.n, farbe: FARBEN[0], text: zahl(x.n), klein: pz(proz(x.n, sTot), 0), tip: (SNAME[x.name] || x.name) + ": " + zahl(x.n) + " Aufrufe" };
+      }));
+    } else {
+      var zeilen = function (alle, echtL, play, name) {
+        var m = {}, i;
+        alle.forEach(function (x) { (m[x.name] = m[x.name] || { name: x.name, alle: 0, echt: 0, play: 0 }).alle = x.n; });
+        echtL.forEach(function (x) { (m[x.name] = m[x.name] || { name: x.name, alle: 0, echt: 0, play: 0 }).echt = x.n; });
+        (play || []).forEach(function (x) { (m[x.name] = m[x.name] || { name: x.name, alle: 0, echt: 0, play: 0 }).play = x.n; });
+        var l = Object.keys(m).map(function (k) { return m[k]; });
+        if (echtAn) l = l.filter(function (x) { return x.echt > 0; });
+        return l.sort(function (a, b) { return echtAn ? (b.echt - a.echt || b.alle - a.alle) : (b.alle - a.alle || b.echt - a.echt); });
+      };
+      var ln = zeilen(R.laender, e.laender, e.klicksLaender);
+      $("st-t-laender").innerHTML = ln.length ? ln.map(function (x) {
+        return '<tr><td class="name">' + esc(x.name === "andere" ? "Andere" : x.name) + '</td><td class="r">' + zahl(x.alle) + '</td><td class="r st-echt">' + zahl(x.echt) + '</td><td class="r">' + zahl(x.play) + "</td></tr>";
+      }).join("") : '<tr><td colspan="4" class="leer-klein">' + LEER + "</td></tr>";
+      var sn = zeilen(R.seiten, e.seiten, null);
+      $("st-t-seiten").innerHTML = sn.length ? sn.map(function (x) {
+        return '<tr><td class="name">' + esc(SNAME[x.name] || x.name) + '</td><td class="r">' + zahl(x.alle) + '</td><td class="r st-echt">' + zahl(x.echt) + "</td></tr>";
+      }).join("") : '<tr><td colspan="3" class="leer-klein">' + LEER + "</td></tr>";
+    }
+
+    // Wie weit gelesen? / Verweildauer (nur Website, echte Besucher)
+    var base = e.basisSeiten || 0;
+    var tz = [["Kopf gesehen", base]].concat([25, 50, 75, 100].map(function (t) { return [TIEFE_NAME[t], (e.tiefe && e.tiefe[t]) || 0]; }));
+    hbalken($("st-tiefe"), base ? tz.map(function (x, i) {
+      return { name: x[0], wert: x[1], farbe: "#7fb4d4", text: "<b>" + zahl(x[1]) + "</b>", klein: pz(proz(x[1], base), 0), tip: x[0] + ": " + zahl(x[1]) + " (" + pz(proz(x[1], base)) + " der echten Seitenaufrufe)" };
+    }) : []);
+    var dsum = DAUER_NAME.reduce(function (s, x) { return s + ((e.dauer && e.dauer[x[0]]) || 0); }, 0);
+    hbalken($("st-dauer"), dsum ? DAUER_NAME.map(function (x) {
+      var n = (e.dauer && e.dauer[x[0]]) || 0;
+      return { name: x[1], wert: n, farbe: "#e6bc52", text: "<b>" + zahl(n) + "</b>", klein: pz(proz(n, dsum), 0), tip: x[1] + ": " + zahl(n) + " (" + pz(proz(n, dsum)) + ")" };
+    }) : []);
   }
 
   /* ---------- Laden ---------- */
@@ -222,6 +272,16 @@
     });
   }
   reiter("st-r-zeit", "zeit", true); reiter("st-r-bereich", "bereich", false);
+  // Umschalter „alle Aufrufe | nur echte Besucher“: filtert nur die Anzeige (keine neue Abfrage), Wahl bleibt im Browser erhalten
+  try { zustand.echt = localStorage.getItem("skf-st-echt") === "1"; } catch (x) { /* ohne Speicher: Standard */ }
+  Array.prototype.forEach.call($("st-r-echt").children, function (x) { x.classList.toggle("an", (x.getAttribute("data-v") === "echt") === zustand.echt); });
+  $("st-r-echt").addEventListener("click", function (ev) {
+    var b = ev.target.closest("button"); if (!b) return;
+    zustand.echt = b.getAttribute("data-v") === "echt";
+    Array.prototype.forEach.call($("st-r-echt").children, function (x) { x.classList.toggle("an", x === b); });
+    try { localStorage.setItem("skf-st-echt", zustand.echt ? "1" : "0"); } catch (x) { /* egal */ }
+    tippWeg(); if (R) zeichneAlles();
+  });
 
   function slug(s) { return s.toLowerCase().trim().replace(/[äÄ]/g, "ae").replace(/[öÖ]/g, "oe").replace(/[üÜ]/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); }
   function linkBauen() {

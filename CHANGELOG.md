@@ -4,6 +4,37 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.143 — 20.12.2026
+Statistik-Website: echte Besucher, Scrolltiefe, Verweildauer.
+
+### Hinzugefügt
+- **Echte Besucher:** Ein Besuch zählt als echt, wenn gescrollt, die Maus bewegt oder getippt wurde und die Seite mindestens 5 s sichtbar war. Anlass: täglich 20 bis 30 „USA“-Aufrufe, alle direkt, rund um die Uhr, ohne Klicks, vermutlich Bots.
+  - Kacheln „Echte Besucher“ und „Ohne Interaktion“, „Play now“-Klicks mit Anteil der echten Besucher.
+  - Umschalter „alle Aufrufe | nur echte Besucher“ für Geräte, Länder, Seiten und Herkunft.
+  - Länder und Seiten mit Spalte „echt“, Länder auch mit „Play“.
+- **„Wie weit gelesen?“:** Scrolltiefe 25, 50 und 75 % sowie bis unten.
+- **„Verweildauer“:** unter 10 s, 10 bis 30 s, 30 s bis 2 min, über 2 min.
+- **Zähler** (`web/zaehler.js`): neue Ereignisse `aktiv`, `tiefe`, `dauer`. Weiterhin ohne Cookies, auf der Platte nur Tages-Summen.
+- **Datenschutz** (DE/EN): ein Satz zu Interaktion, Scrolltiefe und Sichtdauer.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Neu 31 Tests:
+    - Werte prüfen.
+    - echt nur mit Interaktion, ein Klick ohne Interaktion zählt nicht.
+    - Tiefe je Seite nur einmal, Dauer-Grenzen.
+    - Alte Tagesdateien bleiben lesbar.
+    - Keine Kennung, IP oder User-Agent in der Datei.
+    - Zähler-Logik mit nachgestellter Zeit.
+- Browser (Wegwerf-Instanz):
+  - Ohne Interaktion wird kein `aktiv` gesendet.
+  - Mit Scrollen kommen `aktiv`, 25/50/75/100 und die Dauer an.
+  - Admin auf PC, iPad und iPhone ohne Fehler und ohne seitliches Scrollen.
+- **Nicht geprüft:** echtes Safari auf iPhone und iPad beim Verlassen der Seite. Die Werte stehen erst nach ein paar Tagen echter Daten fest.
+
 ## 0.7.142 — 19.12.2026
 Admin: Kasten „⚙️ Aufgaben“ im Dashboard.
 
