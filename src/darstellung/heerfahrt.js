@@ -17,6 +17,8 @@ import * as MI from "../logik/mission.js";
 import { zieleSzene } from "../logik/erzaehler.js";
 import { speicher, kontoStart, abgleich, allesHochladen, angemeldet, zeigeAnmeldung, abmelden, beanspruchen, istPassiv, beiUeberholt, zeigeUeberholt, neuLaden, vorherigerStand, vorherigenVerwerfen, vorherigenSichern } from "./konto.js";
 import { zeigeStartseite } from "./startseite.js";
+import * as HF from "../logik/herausforderung.js";
+import { zeigeHfErgebnis, ergebnisSenden, ranglisteHolen, wertungKurz, wertungText } from "./rangliste.js";
 import { startseiteZeigen } from "../logik/startseite.js";
 import { zeigeKampagne, zeigeEinsatz, zeigeAbschluss, neueFreischaltungen, vorherFrei, ruhmChips, sterneEl } from "./kampagne.js";
 import { spieleFilm } from "./film.js";
@@ -90,7 +92,9 @@ const KAMPAGNE_SPEICHER = "skaldenfeld-kampagne";
 const missionSpeicher = (id) => "skaldenfeld-mission-" + id;
 // Speichern über konto.js: im Browser und – wenn angemeldet – auf dem Server (gleicher Stand auf allen Geräten)
 function ladeKampagne() { try { return MI.kampagneLaden(speicher.lies(KAMPAGNE_SPEICHER) || ""); } catch (_) { return MI.neueKampagne(); } }
-function speichereKampagne(k) { speicher.setze(KAMPAGNE_SPEICHER, JSON.stringify(k)); }
+// Wochen-Herausforderung (?herausforderung=<woche>): spielt auf einer eigenen Mini-Kampagne und fasst den echten Kampagnen-Stand nie an
+let hfModus = false;
+function speichereKampagne(k) { if (hfModus) return; speicher.setze(KAMPAGNE_SPEICHER, JSON.stringify(k)); }
 // Kehrt man zur Seite zurück: dieses Gerät wird wieder das aktive; hat ein anderes Gerät inzwischen
 // weitergespielt, neu laden (= dessen Stand). Übernimmt ein anderes Gerät, während diese Seite offen ist:
 // anhalten (anhalten()) und „Hier weiterspielen“ anbieten.
@@ -138,7 +142,9 @@ async function start() {
   if (zuschauParamWert && !zuschauLauf) return;
   let missionId = zuschauLauf ? String(zuschauLauf.mission).replace(/[^a-z0-9_]/g, "") : (q.get("mission") || "").replace(/[^a-z0-9_]/g, "");
   let kartenParam = zuschauLauf ? "" : (q.get("karte") || "").replace(/[^a-z0-9_]/g, "");
-  const [, themen, D, E, K] = await Promise.all([
+  // Wochen-Herausforderung: Adresse ?herausforderung=2026-W52 (oder vom Rangliste-Fenster gewählt); ?rangliste=1 öffnet den Startbildschirm mit dem Rangliste-Fenster
+  let hfWoche = zuschauLauf ? "" : ((q.get("herausforderung") || "").match(/^\d{4}-W\d{2}$/) || [""])[0];
+  const [, themen, D, E, K0] = await Promise.all([
     kontoStart().then(() => null),   // angemeldet? dann zuerst den neuesten Stand vom Server holen
     lade("src/daten/gebietsthemen.json"),
     lade("src/daten/gebaeude.json"),
@@ -152,17 +158,19 @@ async function start() {
     zeigeAnmeldung({ pflicht: true, onFertig: () => location.reload() });
     return;   // nach dem Anmelden lädt die Seite neu und startet normal
   }
-  const kamp = ladeKampagne();
+  let K = K0;
+  if (hfWoche && !angemeldet()) { document.body.dataset.status = "anmeldung"; zeigeAnmeldung({ pflicht: true, onFertig: () => location.reload() }); return; }   // mitspielen geht nur mit Konto
+  let kamp = ladeKampagne();
   // Direkt geöffnet (Neuladen, App wieder geöffnet, nach dem Abgleich): zuletzt wurde woanders etwas anderes gespielt → dorthin
   // – aber nur, wenn dieser Tab die Adresse schon selbst geöffnet hatte; ein angeklickter Link gilt so, wie er ist
   const EIGENE = "skaldenfeld-eigene-adresse";
   const merkeAdresse = () => { try { sessionStorage.setItem(EIGENE, location.search); } catch (_) {} };
   let eigene = null; try { eigene = sessionStorage.getItem(EIGENE); } catch (_) {}
-  const umleiten = zuschauLauf ? null : MI.weiterleitungBeimStart(K, kamp, { mission: missionId, karte: kartenParam }, eigene, location.search);
+  const umleiten = zuschauLauf || hfWoche ? null : MI.weiterleitungBeimStart(K, kamp, { mission: missionId, karte: kartenParam }, eigene, location.search);
   if (umleiten) { location.replace(umleiten === "./" ? "./?ansicht=kampagne" : umleiten); return; }   // „Kampagne“ = die Karte, nicht der Startbildschirm
   merkeAdresse();
   tonEinrichten();   // Ton entsteht beim ersten Antippen (Browser-Regel)
-  if (!missionId && !kartenParam) {   // Kampagnenkarte
+  if (!missionId && !kartenParam && !hfWoche) {   // Kampagnenkarte
     document.body.classList.add("auf-kampagne");
     // Missionskarten laden, damit „Ruhm bekommst du für …“ nur die Gegner nennt, die es in der Mission wirklich gibt
     const karten = {};
@@ -172,7 +180,7 @@ async function start() {
     // Mission/freies Spiel startet OHNE Seitenwechsel: Der Tipp auf „Weiterspielen“ gibt den Ton frei (Browser-Regel),
     // und er läuft in der Mission einfach weiter – bei einem Seitenwechsel wäre dort erneut ein Antippen nötig.
     const wahl = await new Promise((weiter) => {
-      const kontoDaten = { name: angemeldetAnzeige(), anmelden: () => zeigeAnmeldung({ onFertig: () => location.reload() }), abmelden: async () => { await abmelden(); location.reload(); } };
+      const kontoDaten = { name: angemeldetAnzeige(), anmelden: () => zeigeAnmeldung({ onFertig: () => location.reload() }), anmeldenRangliste: () => zeigeAnmeldung({ onFertig: () => location.replace("./?rangliste=1") }), abmelden: async () => { await abmelden(); location.reload(); } };
       const starten = (id, neu) => { if (neu) speicher.loesche(missionSpeicher(id)); allesHochladen(); weiter({ mission: id }); };   // gemeinsamer Startweg: Startbildschirm und Kampagnenkarte
       const zeigeKarte = () => {
         document.getElementById("startseite")?.remove();
@@ -188,7 +196,8 @@ async function start() {
       const zeigeStart = () => {
         document.getElementById("kampagne")?.remove();   // die Weltkarte räumt sich selbst auf
         zeigeStartseite({ K, kamp, version: VERSION, konto: kontoDaten, tonKnopf: () => tonKnopf("k-konto k-ton"), vollbildKnopf: () => vollbildKnopf("k-konto k-ton"),
-          onWeiter: (id) => starten(id, false), onKampagne: zeigeKarte });
+          onWeiter: (id) => starten(id, false), onKampagne: zeigeKarte,
+          onHerausforderung: (woche) => { allesHochladen(); weiter({ herausforderung: woche }); }, ranglisteOffen: q.has("rangliste") });
         document.body.dataset.status = "startseite";
       };
       abgleichBeiRueckkehr([KAMPAGNE_SPEICHER, ...MI.alleMissionen(K).map((m) => missionSpeicher(m.id))]);
@@ -198,12 +207,21 @@ async function start() {
       if (startseiteZeigen(location.search)) zeigeStart(); else zeigeKarte();
       ladeEvtlEin();   // Einladung „Skaldenfeld als App“ (Handy/Tablet, nicht als App, nicht kürzlich weggeklickt)
     });
-    missionId = wahl.mission || ""; kartenParam = wahl.karte || "";
-    history.pushState(null, "", wahl.mission ? "./?mission=" + wahl.mission : "./?karte=" + wahl.karte);
+    missionId = wahl.mission || ""; kartenParam = wahl.karte || ""; hfWoche = wahl.herausforderung || "";
+    history.pushState(null, "", wahl.herausforderung ? "./?herausforderung=" + wahl.herausforderung : wahl.mission ? "./?mission=" + wahl.mission : "./?karte=" + wahl.karte);
     merkeAdresse();   // selbst geöffnet: beim Neuladen darf „zuletzt“ von einem anderen Gerät wieder weiterleiten
     window.addEventListener("popstate", () => location.reload());   // „Zurück“ (Browser/Wischgeste) → Kampagnenkarte neu laden
-    for (const e of document.querySelectorAll("#kampagne, #startseite, #st-fenster, #anmeldung, .app-einladung, .app-pfeil, #ton-feld")) e.remove();
+    for (const e of document.querySelectorAll("#kampagne, #startseite, #st-fenster, #anmeldung, .app-einladung, .app-pfeil, #ton-feld, #rl-fenster")) e.remove();
     document.body.classList.remove("auf-kampagne");
+  }
+  // Herausforderung: nur, wenn sie diese Woche läuft (der Server entscheidet); Kampagnen-Daten und -Stand werden durch Kopien ersetzt
+  let hfEintrag = null;
+  if (hfWoche) {
+    const [rl, plan] = await Promise.all([ranglisteHolen(), lade("src/daten/herausforderungen.json")]);
+    hfEintrag = HF.herausforderungNach(plan, hfWoche);
+    if (!hfEintrag || !rl || rl.zustand !== "laeuft" || rl.woche !== hfWoche) { location.replace("./?rangliste=1"); return; }
+    hfModus = true;
+    K = HF.herausforderungK(K0, hfEintrag); missionId = HF.missionsId(hfEintrag); kamp = MI.neueKampagne();
   }
   const mission = missionId ? MI.missionNach(K, missionId) : null;
   fehlerMelderAn();   // JS-Fehler automatisch an den Server melden (1× je Fehler, max. 5)
@@ -211,16 +229,16 @@ async function start() {
   document.getElementById("b-neu")?.before(tonKnopf("neu"));   // 🔊 Ton: stumm, Lautstärken
   { const vb = vollbildKnopf("neu"); if (vb) document.querySelector(".titel .ton-knopf")?.before(vb); }   // Vollbild (PC/Mac/Linux/iPad)
   if (missionId && (!mission || (!zuschauLauf && !MI.missionOffen(K, kamp, missionId)))) { location.replace("./?ansicht=kampagne"); return; }
-  if (!zuschauLauf && MI.zuletztSetzen(kamp, { mission: missionId, karte: kartenParam })) speichereKampagne(kamp);   // für die anderen Geräte
+  if (!zuschauLauf && !hfEintrag && MI.zuletztSetzen(kamp, { mission: missionId, karte: kartenParam })) speichereKampagne(kamp);   // für die anderen Geräte
   const kartenId = mission ? mission.karte : kartenParam;
   const roh = await lade("src/daten/karten/" + kartenId + ".json");
   const def = mission ? MI.missionsKarte(K, mission.id, roh) : roh;
   const karte = erzeugeKarte(def, themen);
-  const SPEICHER = mission ? missionSpeicher(mission.id) : "skaldenfeld-heerfahrt-" + karte.id;
+  const SPEICHER = hfEintrag ? "skaldenfeld-hf-" + hfEintrag.woche : mission ? missionSpeicher(mission.id) : "skaldenfeld-heerfahrt-" + karte.id;   // Herausforderung: nie gespeichert/hochgeladen (jeder Versuch beginnt neu)
   const neuerStand = () => W.neueWirtschaft(karte, def, D);
-  const ladeStand = () => { try { const t = zuschauLauf ? zuschauLauf.stand.stand : speicher.lies(SPEICHER); return t ? W.laden(t, karte) : null; } catch (_) { return null; } };
+  const ladeStand = () => { if (hfEintrag) return null; try { const t = zuschauLauf ? zuschauLauf.stand.stand : speicher.lies(SPEICHER); return t ? W.laden(t, karte) : null; } catch (_) { return null; } };
   const speichere = () => {
-    if (zuschauLauf || zustand?.mission?.ende) return;   // Zuschauer speichern nie
+    if (zuschauLauf || hfEintrag || zustand?.mission?.ende) return;   // Zuschauer speichern nie; die Herausforderung auch nicht
     try { if (bew) zustand.anzeige = { bew: bewohnerSichern(bew), raben: bewRaben ? bewohnerSichern(bewRaben) : null }; } catch (_) { /* nur Anzeige */ }
     try { speicher.setze(SPEICHER, W.speichern(zustand)); } catch (_) { /* privater Modus o. ä. */ }
   };
@@ -231,7 +249,7 @@ async function start() {
   A.armeeAnlegen(karte, zustand, E, themen);   // auch für alte Spielstände ohne Armee
   KI.kiAnlegen(karte, zustand, D, E, themen, def);   // Gegner-KI (Etappe 4), ebenfalls für alte Spielstände
   if (mission) MI.missionAnlegen(karte, zustand, K, mission.id, kamp);   // Ziele, Ruhm (Etappe 5)
-  if (mission && !zuschauLauf) try { window.skaldenZaehler?.("mission_start", { m: mission.id }); } catch (_) { /* Besucher-Statistik (web/zaehler.js): zählt nur die erste Mission im Trichter */ }
+  if (mission && !zuschauLauf && !hfEintrag) try { window.skaldenZaehler?.("mission_start", { m: mission.id }); } catch (_) { /* Besucher-Statistik (web/zaehler.js): zählt nur die erste Mission im Trichter */ }
   // Sichtbare Bewohner: Darstellung; ihr Stand (wo wer steht, Arbeit, Last, Tiere, Bäume) wird mit dem Spielstand
   // gespeichert (zustand.anzeige) – nach dem Neuladen oder auf einem anderen Gerät machen alle dort weiter
   let bew = neueBewohner(karte, themen, karte.saat);
@@ -240,8 +258,11 @@ async function start() {
   bewohnerLaden(bew, karte, zustand.anzeige?.bew); bewohnerLaden(bewRaben, karte, zustand.anzeige?.raben);
 
   const info = document.getElementById("info");
-  document.getElementById("missionsname").textContent = mission ? mission.nr + ". " + tx(mission, "titel") : gname(karte);
-  if (mission) {   // in der Kampagne: „Zum Spiel“ wird „Kampagne“, Untertitel = Heerfahrt
+  document.getElementById("missionsname").textContent = hfEintrag ? "🏆 " + tx(hfEintrag, "titel") : mission ? mission.nr + ". " + tx(mission, "titel") : gname(karte);
+  if (hfEintrag) {   // Herausforderung: der Link oben führt zurück zur Rangliste, Untertitel = Woche
+    const zur = document.querySelector(".titel a"); if (zur) { zur.replaceChildren("🏆", el("span", { class: "lang" }, tr(" Rangliste", " Leaderboard"))); zur.href = "./?rangliste=1"; zur.setAttribute("aria-label", tr("Rangliste", "Leaderboard")); zur.title = tr("Rangliste", "Leaderboard"); }
+    const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = tr("Wochen-Herausforderung · KW ", "Weekly challenge · week ") + Number(hfEintrag.woche.split("-W")[1]) + " · ";
+  } else if (mission) {   // in der Kampagne: „Zum Spiel“ wird „Kampagne“, Untertitel = Heerfahrt
     const zur = document.querySelector(".titel a"); if (zur) { zur.replaceChildren("🗺", el("span", { class: "lang" }, tr(" Kampagne", " Campaign"))); zur.href = "./?ansicht=kampagne"; }
     const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = tx(K.heerfahrten.find((h) => h.id === mission.heerfahrt) || K.heerfahrten[0], "name") + " · ";   // Heerfahrt der Mission
   } else { const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = tr("Freies Spiel · ", "Free Play · "); const zur = document.querySelector(".titel a"); if (zur) zur.href = "./?ansicht=kampagne"; }
@@ -1328,7 +1349,7 @@ async function start() {
   if (zieleChip) zieleChip.onclick = zieleUmschalten;
   function zieleAnzeige() {
     if (!zieleBox) return;
-    if (!mission || !zustand.mission) { zieleBox.hidden = true; if (zieleChip) zieleChip.hidden = true; return; }
+    if (!mission || !zustand.mission || (hfEintrag && !mission.ziele.length)) { zieleBox.hidden = true; if (zieleChip) zieleChip.hidden = true; return; }   // Herausforderung „Ruhm in Zeit“ hat keine Ziele
     const mz = zustand.mission, n = mz.erfuellt.filter(Boolean).length;
     const neuErreicht = zieleN >= 0 && (n > zieleN || mz.ruhm - zieleRuhm >= 0.5);
     zieleN = n; zieleRuhm = mz.ruhm;
@@ -1364,6 +1385,12 @@ async function start() {
     const fortschritt = (z) => !z.fort || !z.fort.teile.length ? [] : [el("div", { class: "zfl" }, ...z.fort.teile.map(balken),
       z.fort.bereit ? el("div", { class: "zfh bereit" }, tr("✨ Bereit! Tippe auf das Siegel-Gebiet und öffne es.", "✨ Ready! Tap the Seal territory and open it."))
         : z.fort.grund && !/^(Zu wenig Ruhm|Not enough Renown|Es fehlen|Missing)/.test(z.fort.grund) ? el("div", { class: "zfh" }, "➜ " + z.fort.grund) : null)];
+    if (hfEintrag) {   // Herausforderung: nur die Ziele (keine Sterne – gewertet wird oben in der Leiste „🏆 Herausforderung“)
+      if (zieleChip) zieleChip.textContent = "🎯 " + n + "/" + zeilen.length;
+      zieleBox.replaceChildren(el("div", { class: "zk" }, el("span", {}, tr("🎯 Ziele ", "🎯 Objectives ") + n + "/" + zeilen.length), el("span", { class: "zp" }, zieleZu ? "▾" : "▴")),
+        ...(zieleZu ? [] : [el("ul", {}, zeilen.map((z) => el("li", { class: z.ok ? "ok" : "" }, (z.ok ? "✅ " : "☐ ") + z.text + (z.stand && !z.ok && !(z.fort?.teile.length) ? " (" + z.stand + ")" : ""), ...fortschritt(z))))]));
+      return;
+    }
     // zugeklappt: Ruhm im Verhältnis zum Ruhm-Ziel (z. B. „⭐ 89/100“) und ein dünner Balken, damit man es immer sieht
     const ruhmZiel = zeilen.map((z) => z.fort?.teile.find((t) => t.art === "ruhm")).find(Boolean);
     zieleBox.replaceChildren(
@@ -1391,11 +1418,50 @@ async function start() {
     for (const e of MI.missionTakt(karte, zustand, K, ev, sek)) {
       if (e.art === "zielErfuellt") ui("ziel", 0), toast(tr("✅ Ziel erfüllt: ", "✅ Objective complete: ") + e.text, false, true);
       else if (e.art === "ruhm" && e.n >= 5) toast("⭐ +" + e.n + tr(" Ruhm – ", " Renown – ") + e.grund);
-      else if (e.art === "sieg" || e.art === "niederlage") missionEnde();
+      else if (e.art === "sieg" || e.art === "niederlage") { hfProbe(true); missionEnde(); }
     }
+    if (hfEintrag && !zustand.mission?.ende) { hfProbe(false); if (HF.fristPruefen(hfEintrag, zustand)) { hfProbe(true); missionEnde(); } }   // „Ruhm in Zeit“: Zeit um
+  }
+  // ---------- Wochen-Herausforderung: Ablauf-Spur, Leiste, Ende ----------
+  // Spur: alle 30 Spielsekunden [Spielzeit, Siedler, Gebiete, Ruhm, Tempo] (nur diese Zusammenfassung geht an den Server)
+  let hfVerlauf = [], hfWand0 = performance.now(), hfLeisteEl = null, hfLeisteText = "";
+  function hfProbe(ende) {
+    if (!hfEintrag) return;
+    const zeit = Math.round((zustand.zeit || 0) * 10) / 10, letzt = hfVerlauf.length ? hfVerlauf[hfVerlauf.length - 1][0] : -1;
+    if (!(zeit > letzt) || (!ende && hfVerlauf.length && zeit - letzt < HF.VERLAUF_SCHRITT_S)) return;
+    hfVerlauf.push([zeit, zustand.siedler || 0, Object.values(zustand.besitz).filter((b) => b === "spieler").length, Math.floor(zustand.mission?.ruhm || 0), tempoFaktor]);
+  }
+  function hfLeiste() {
+    if (!hfEintrag) return;
+    if (!hfLeisteEl) {
+      hfLeisteEl = el("div", { id: "hf-leiste", class: "hf-leiste", role: "status" });
+      const res = document.getElementById("res"); res?.parentNode?.insertBefore(hfLeisteEl, res);
+    }
+    const l = HF.laufendWert(hfEintrag, zustand), w = hfEintrag.wertung, mm = (s) => HF.wertText("schnellster_sieg", s);
+    const text = "🏆 " + tr("Herausforderung · Es zählt: ", "Challenge · Scored by: ") + wertungKurz(w) + " · " + (w.art === "ruhm_in_zeit" ? "⭐ " + l.wert + " · ⏱ " + mm(l.rest) + tr(" übrig", " left") : "⏱ " + mm(l.wert));
+    if (text !== hfLeisteText) { hfLeisteText = text; hfLeisteEl.textContent = text; }
+  }
+  function hfEinstieg() {   // ohne Film und Einsatzbesprechung: gleich losspielen
+    document.getElementById("rl-fenster")?.remove();
+    zustand.mission.gesehen = true; hfVerlauf = []; hfWand0 = performance.now(); hfLeisteText = "";
+    setzeTempo(1); zieleKurzAuf(); hfLeiste(); hfProbe(false);
+    toast("🏆 " + tx(hfEintrag, "titel") + " · " + tr("Es zählt: ", "Scored by: ") + wertungKurz(hfEintrag.wertung), false, true);
+  }
+  function hfEnde() {
+    const ende = zustand.mission.ende;
+    setzeTempo(0);
+    spiele(ende.art === "niederlage" ? "niederlage" : "sieg", { bus: "ui", hoehe: 1 });
+    const erg = HF.ergebnisWert(hfEintrag, zustand), woche = hfEintrag.woche;
+    const body = erg ? { woche, wert: erg.wert, dauer_s: Math.round((zustand.zeit || 0) * 10) / 10, wand_s: Math.round((performance.now() - hfWand0) / 100) / 10, verlauf: hfVerlauf, v: VERSION } : null;
+    zeigeHfErgebnis({ titel: tx(hfEintrag, "titel"), art: hfEintrag.wertung.art, wert: erg ? erg.wert : null,
+      grund: ende.art === "niederlage" ? ende.grund : null,
+      sendeFn: () => ergebnisSenden(body),
+      onNochmal: () => neustart(),
+      onRangliste: () => { location.href = "./?rangliste=1"; } });
   }
   function missionEnde() {
     if (zuschauLauf) return;   // Zuschauer: kein Abschluss, kein Kampagnenfortschritt (das Band oben zeigt „Mission beendet“)
+    if (hfEintrag) { hfEnde(); return; }   // Herausforderung: eigenes Ergebnis-Fenster, kein Kampagnenfortschritt
     const mz = zustand.mission, ende = mz.ende;
     setzeTempo(0);
     spiele(ende.art === "sieg" ? "sieg" : "niederlage", { bus: "ui", hoehe: 1 });
@@ -1429,6 +1495,7 @@ async function start() {
     warnungen();
     armeeAnzeige?.();
     zieleAnzeige();
+    hfLeiste();
     faehigAnzeige();
     zeigePanel(!!hart);
     const sig = W.alleGebaeude(zustand).map(({ gid, nr, g }) => gid + nr + g.typ + g.stufe + (g.arbeiter > 0 ? "a" : "") + (g.bau ? "b" + g.bau.ziel : "") + (g.abriss ? "x" : "") + (g.schmelz || Object.values(g.linien || {}).some(Boolean) ? "s" : "") + (g.schmieden ? "w" : "")).join("|");
@@ -1809,6 +1876,7 @@ async function start() {
   }
   // Einsatzbesprechung vor dem ersten Start einer Mission (Spiel steht so lange)
   function einsatzZeigen() {
+    if (hfEintrag) { hfEinstieg(); return; }
     setzeTempo(0);
     const besprechung = () => zeigeEinsatz({ m: mission, K, D, ruhm: MI.ruhmQuellen(K, E, karte.gebiete, (g) => zustand.besitz[g.id]), onLos: () => { zustand.mission.gesehen = true; speichere(); setzeTempo(1); zieleKurzAuf(); } });
     // zuerst der Film (Zwischensequenz mit Text), dann die Einsatzbesprechung
@@ -1908,7 +1976,7 @@ async function start() {
       spurEintrag("lage", "Spielzeit " + mm + ":" + ss + ", Bürger " + zustand.siedler + ", Armee " + l.armee + ", Gebiete " + l.gebiete + (top ? ", " + top : "") + (l.tempo === 0 ? ", Pause" : ""));
     } catch (_) { /* nie stören */ }
   }, 30000);
-  abgleichBeiRueckkehr([SPEICHER, KAMPAGNE_SPEICHER], speichere, () => setzeTempo(0));   // beim Verlassen speichern + hochladen, beim Zurückkommen abgleichen
+  abgleichBeiRueckkehr(hfEintrag ? [] : [SPEICHER, KAMPAGNE_SPEICHER], speichere, () => setzeTempo(0));   // beim Verlassen speichern + hochladen, beim Zurückkommen abgleichen
 
   window.heerfahrt = {   // für Tests/Konsole
     ton: tonStatistik,
@@ -1925,13 +1993,14 @@ async function start() {
     schmieden: (gid, nr, stufe) => { const r = W.schmieden(zustand, D, gid, nr, stufe, themen); aktualisiere(true); return r; },
     neu: neustart,
     speichere,
+    hf: hfEintrag ? { eintrag: hfEintrag, verlauf: () => hfVerlauf, probe: hfProbe } : null,   // für Tests
   };
 
   // Mitschauen als Zuschauer (?zuschauen=CODE): rechnet mit dem Tempo des Leiters weiter und übernimmt jeden neuen Schnappschuss
   if (zuschauLauf) window.heerfahrt.zuschauer = zuschauerStart({ karte, ansicht, E, zustand: () => zustand, setzeZustand: (z) => window.heerfahrt.setzeZustand(z), tempo: () => tempoFaktor, setzeTempo, vorspulen: (sek) => window.heerfahrt.vorspulen(sek) }, zuschauLauf);
 
   // Zuschau-Bot (nur Testkonten bzw. Testserver, nur in einer Mission): Knopf 🤖 in der Kopfleiste, Bot-Leiste, sichtbarer Zeiger
-  if (mission && !zuschauLauf) zuschauBotAn({ mission, karte, ansicht, D, E, T: themen, K, zustand: () => zustand, nachAktion, speichere, abbild: abbildText, tempo: () => tempoFaktor,
+  if (mission && !zuschauLauf && !hfEintrag) zuschauBotAn({ mission, karte, ansicht, D, E, T: themen, K, zustand: () => zustand, nachAktion, speichere, abbild: abbildText, tempo: () => tempoFaktor,
     letztesTempo: () => letztesTempo, setzeTempo, sichtfeld })
     .then((h) => { if (h) window.heerfahrt.zuschaubot = h; }).catch((e) => spurEintrag("fehler", "Zuschau-Bot: " + (e?.message || e)));
 

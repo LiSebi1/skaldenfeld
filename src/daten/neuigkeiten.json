@@ -2,6 +2,24 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.146",
+      "datum": "2026-12-20",
+      "uhrzeit": "19:18",
+      "titel": "Wochen-Rangliste",
+      "titel_en": "Weekly leaderboard",
+      "bilder": [
+        "web/bilder/neu/0.7.146-wochen-rangliste.jpg"
+      ],
+      "neu": [
+        "Ab Montag gibt es jede Woche eine neue Herausforderung mit Rangliste – auf dem Startbildschirm unter „Wochen-Rangliste“. Alle spielen dieselbe Karte, du darfst so oft du willst, dein bester Versuch zählt.",
+        "Was zählt, ändert sich jede Woche: mal der schnellste Sieg, mal der meiste Ruhm in fester Zeit. Die Top 3 tragen in der Woche danach ein Abzeichen am Namen."
+      ],
+      "neu_en": [
+        "Starting Monday there's a new challenge with a leaderboard every week – on the start screen under “Weekly leaderboard”. Everyone plays the same map, you can try as often as you like, and your best attempt counts.",
+        "What counts changes every week: sometimes the fastest victory, sometimes the most Renown in a fixed time. The top 3 wear a badge next to their name the following week."
+      ]
+    },
+    {
       "version": "0.7.145",
       "datum": "2026-12-20",
       "uhrzeit": "18:25",

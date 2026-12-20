@@ -10,6 +10,7 @@ import { externHandler } from "../server/extern.js";
 import { discordPlanen } from "../server/discord.js";
 import { laufVerwaltung, laufHandler } from "../server/lauf.js";
 import { statistikAblage, zaehlerHandler, statistikAufraeumenPlanen } from "../server/statistik.js";
+import { ranglisteAblage, ranglisteHandler, ranglisteAufraeumenPlanen, planLader } from "../server/rangliste.js";
 import { readFile, stat, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join, extname, normalize } from "node:path";
@@ -62,6 +63,14 @@ const api = apiHandler(kontoAbl, { sicher: SICHER, raetselOptionen: { bits: Numb
   beiPuls: stumm((name, art) => nutzungMerken(adminAbl, name, art)),   // Lebenszeichen jede Minute → Spielzeiten
   beiSpeichern: stumm((name) => nutzungMerken(adminAbl, name, undefined)) });
 // Admin-Bereich /admin/ (server/admin.js): auf dem Server nur mit Caddy-Kopf (SKALDENFELD_ADMIN_SCHLUESSEL), am PC nur von localhost
+// Wochen-Rangliste (server/rangliste.js): Ablage <Datenordner>/rangliste/<woche>.json, Plan aus src/daten/herausforderungen.json.
+// SKALDENFELD_UHR=<ISO-Zeit> stellt die Uhr der Rangliste NUR FÜR TESTS (Browser-Prüfung einer laufenden Woche) – sie läuft von dort an normal weiter.
+// Auf dem echten Server (Secure-Cookie = SKALDENFELD_COOKIE_SECURE=1) wird die Einstellung ignoriert.
+const uhrStart = !SICHER && process.env.SKALDENFELD_UHR ? Date.parse(process.env.SKALDENFELD_UHR) : NaN, uhrReal = Date.now();
+const ranglisteJetzt = Number.isFinite(uhrStart) ? () => uhrStart + (Date.now() - uhrReal) : () => Date.now();
+const ranglisteAbl = ranglisteAblage(DATEN);
+ranglisteAufraeumenPlanen(ranglisteAbl, { jetzt: ranglisteJetzt });   // Wochen älter als 1 Jahr löschen: beim Start und täglich
+const ranglisteApi = ranglisteHandler(kontoAbl, ranglisteAbl, planLader(join(wurzel, "src", "daten", "herausforderungen.json")), { jetzt: ranglisteJetzt });
 const laeufe = laufVerwaltung();   // Mitschauen: Läufe nur im Arbeitsspeicher (server/lauf.js)
 const laufApi = laufHandler(kontoAbl, laeufe, { sicher: SICHER });
 const admin = adminHandler(kontoAbl, adminAbl, { wurzel, laeufe, statistik, sicher: SICHER, regWarnSchwelle: Number(process.env.SKALDENFELD_REG_WARNUNG) || undefined, schluessel: process.env.SKALDENFELD_ADMIN_SCHLUESSEL || "",
@@ -90,6 +99,7 @@ createServer(async (req, res) => {
     if (await extern(req, res)) return;
     if (await zaehler(req, res)) return;
     if (await laufApi(req, res)) return;
+    if (await ranglisteApi(req, res)) return;
     if (await api(req, res)) return;
     let pfad = decodeURIComponent(req.url.split("?")[0]).replace(/\\/g, "/");
     if (pfad === "/") pfad = "/heerfahrt.html";   // Startseite = Spiel (Adresse ohne Dateinamen: /?mission=…)

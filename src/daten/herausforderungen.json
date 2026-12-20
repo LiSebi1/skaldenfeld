@@ -1,0 +1,291 @@
+{
+ "_hinweis": "Wochen-Herausforderungen (Rangliste). Format und Wertungsarten: src/logik/herausforderung.js. „mission“ hat die Form einer Kampagnen-Mission; alle Freischaltungen der Kampagne gelten für alle Spieler. „bot“ = Ergebnisse von werkzeuge/durchspielen.mjs --hf <woche> in den drei Stilen, „grenzen“ = daraus abgeleitete Plausibilitätsgrenzen für den Server (min/max des Werts). Am_laengsten_halten ist bewusst nicht dabei (siehe herausforderung.js).",
+ "wochen": [
+  {
+   "woche": "2026-W52",
+   "id": "espenhain_schnell",
+   "titel": "Schnellster Sieg in Espenhain",
+   "titel_en": "Fastest Victory in Espenhain",
+   "regel": "Wachse auf 10 Bürger, besetze Weidegrund und Birkenmoor und erobere den Grauen Bruch – wer das am schnellsten schafft, gewinnt.",
+   "regel_en": "Grow to 10 citizens, take the Pasture Ground and Birch Moor and conquer the Grey Quarry – the fastest wins.",
+   "bild": "szene-start-klein-poster.webp",
+   "wertung": {
+    "art": "schnellster_sieg"
+   },
+   "mission": {
+    "karte": "espenhain_tal",
+    "aendern": {
+     "besitz": {
+      "rabenfels": "gesperrt"
+     },
+     "ki": {
+      "frost": {
+       "erste_s": 600
+      }
+     }
+    },
+    "ziele": [
+     {
+      "art": "buerger",
+      "anzahl": 10,
+      "text": "Lass dein Dorf auf 10 Bürger wachsen",
+      "text_en": "Grow your village to 10 citizens"
+     },
+     {
+      "art": "besitzen",
+      "gebiet": "weidegrund",
+      "text": "Besetze den Weidegrund",
+      "text_en": "Take the Pasture Ground"
+     },
+     {
+      "art": "besitzen",
+      "gebiet": "birkenmoor",
+      "text": "Besetze das Birkenmoor",
+      "text_en": "Take the Birch Moor"
+     },
+     {
+      "art": "besitzen",
+      "gebiet": "grauer_bruch",
+      "text": "Erobere den Grauen Bruch",
+      "text_en": "Conquer the Grey Quarry"
+     }
+    ]
+   },
+   "grenzen": {
+    "min": 488,
+    "max": 5168
+   },
+   "bot": {
+    "vorsichtig": {
+     "wert": 1722.8,
+     "spielzeit_s": 1723,
+     "sieg": true
+    },
+    "normal": {
+     "wert": 975.8,
+     "spielzeit_s": 976,
+     "sieg": true
+    },
+    "schnell": {
+     "wert": 1309,
+     "spielzeit_s": 1309,
+     "sieg": true
+    }
+   }
+  },
+  {
+   "woche": "2026-W53",
+   "id": "nebelfjord_ruhm",
+   "titel": "Ruhm in 30 Minuten",
+   "titel_en": "Renown in 30 Minutes",
+   "regel": "Nebelfjord, 30 Minuten Spielzeit: Sammle so viel Ruhm wie möglich – durch Eroberungen, besiegte Gegner und abgewehrte Überfälle.",
+   "regel_en": "Mist Fjord, 30 minutes of game time: gather as much Renown as you can – through conquests, defeated enemies and repelled raids.",
+   "bild": "szene-fjord-klein-poster.webp",
+   "wertung": {
+    "art": "ruhm_in_zeit",
+    "limit_s": 1800
+   },
+   "mission": {
+    "karte": "nebelfjord",
+    "aendern": {
+     "ki": {
+      "raben": {
+       "erster_angriff_s": 999999
+      }
+     }
+    },
+    "ziele": []
+   },
+   "grenzen": {
+    "min": 0,
+    "max": 472
+   },
+   "bot": {
+    "vorsichtig": {
+     "wert": 92,
+     "spielzeit_s": 1800,
+     "sieg": true
+    },
+    "normal": {
+     "wert": 118,
+     "spielzeit_s": 1800,
+     "sieg": true
+    },
+    "schnell": {
+     "wert": 51,
+     "spielzeit_s": 1800,
+     "sieg": true
+    }
+   }
+  },
+  {
+   "woche": "2027-W01",
+   "id": "gluttal_erz",
+   "titel": "Erz für die Esse",
+   "titel_en": "Ore for the Forge",
+   "regel": "Erobere den Erzschlund im Gluttal, schmelze 15 Bronze und lass dein Dorf auf 14 Bürger wachsen – so schnell wie möglich.",
+   "regel_en": "Conquer the Ore Chasm in Ember Vale, smelt 15 Bronze and grow your village to 14 citizens – as fast as you can.",
+   "bild": "glut.webp",
+   "wertung": {
+    "art": "schnellster_sieg"
+   },
+   "mission": {
+    "karte": "gluttal",
+    "aendern": {
+     "ki": {
+      "raben": {
+       "erster_angriff_s": 999999
+      }
+     }
+    },
+    "ziele": [
+     {
+      "art": "besitzen",
+      "gebiet": "erzschlund",
+      "text": "Erobere den Erzschlund",
+      "text_en": "Conquer the Ore Chasm"
+     },
+     {
+      "art": "lager",
+      "ware": "bronze",
+      "menge": 15,
+      "text": "Schmelze 15 Bronze",
+      "text_en": "Smelt 15 Bronze"
+     },
+     {
+      "art": "buerger",
+      "anzahl": 14,
+      "text": "Lass dein Dorf auf 14 Bürger wachsen",
+      "text_en": "Grow your village to 14 citizens"
+     }
+    ]
+   },
+   "grenzen": {
+    "min": 814,
+    "max": 5969
+   },
+   "bot": {
+    "vorsichtig": {
+     "wert": 1704.5,
+     "spielzeit_s": 1705,
+     "sieg": true
+    },
+    "normal": {
+     "wert": 1989.8,
+     "spielzeit_s": 1990,
+     "sieg": true
+    },
+    "schnell": {
+     "wert": 1628.8,
+     "spielzeit_s": 1629,
+     "sieg": true
+    }
+   }
+  },
+  {
+   "woche": "2027-W02",
+   "id": "eiskueste_ruhm",
+   "titel": "Eisküste in 25 Minuten",
+   "titel_en": "Ice Coast in 25 Minutes",
+   "regel": "Eisküste, 25 Minuten Spielzeit: Hol dir so viel Ruhm wie möglich – der Frost lässt sich nicht lange bitten.",
+   "regel_en": "Ice Coast, 25 minutes of game time: earn as much Renown as you can – the Frost won't keep you waiting.",
+   "bild": "hafen.webp",
+   "wertung": {
+    "art": "ruhm_in_zeit",
+    "limit_s": 1500
+   },
+   "mission": {
+    "karte": "eiskueste",
+    "aendern": {
+     "ki": {
+      "raben": {
+       "erster_angriff_s": 999999
+      }
+     }
+    },
+    "ziele": []
+   },
+   "grenzen": {
+    "min": 0,
+    "max": 368
+   },
+   "bot": {
+    "vorsichtig": {
+     "wert": 92,
+     "spielzeit_s": 1500,
+     "sieg": true
+    },
+    "normal": {
+     "wert": 58,
+     "spielzeit_s": 1500,
+     "sieg": true
+    },
+    "schnell": {
+     "wert": 33,
+     "spielzeit_s": 1500,
+     "sieg": true
+    }
+   }
+  },
+  {
+   "woche": "2027-W03",
+   "id": "frostpass_eisen",
+   "titel": "Eisen aus dem Pass",
+   "titel_en": "Iron from the Pass",
+   "regel": "Im Winter am Frostpass: Erobere die Eisengrube, schmiede Eisen-Ausrüstung und besiege die Fjordbestie im Frostherz – wer ist am schnellsten?",
+   "regel_en": "Winter at Frost Pass: conquer the Iron Pit, forge Iron gear and defeat the Fjord Beast in the Frostheart – who is fastest?",
+   "bild": "frost.webp",
+   "wertung": {
+    "art": "schnellster_sieg"
+   },
+   "mission": {
+    "karte": "frostpass",
+    "aendern": {
+     "winter": true
+    },
+    "ziele": [
+     {
+      "art": "besitzen",
+      "gebiet": "eisengrube",
+      "text": "Erobere die Eisengrube",
+      "text_en": "Conquer the Iron Pit"
+     },
+     {
+      "art": "ausruestung",
+      "stufe": 2,
+      "typ": "krieger",
+      "text": "Schmiede Eisen-Ausrüstung für deine Krieger",
+      "text_en": "Forge Iron gear for your warriors"
+     },
+     {
+      "art": "besiegen",
+      "typ": "fjordbestie",
+      "text": "Besiege das Frostherz (Fjordbestie)",
+      "text_en": "Defeat the Frostheart (Fjord Beast)"
+     }
+    ]
+   },
+   "grenzen": {
+    "min": 1242,
+    "max": 8736
+   },
+   "bot": {
+    "vorsichtig": {
+     "wert": 2912,
+     "spielzeit_s": 2912,
+     "sieg": true
+    },
+    "normal": {
+     "wert": 2484,
+     "spielzeit_s": 2484,
+     "sieg": true
+    },
+    "schnell": {
+     "wert": 2646,
+     "spielzeit_s": 2646,
+     "sieg": true
+    }
+   }
+  }
+ ]
+}

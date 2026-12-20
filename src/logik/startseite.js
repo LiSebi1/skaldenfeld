@@ -43,8 +43,19 @@ export function sterneStand(K, kamp) { return { n: sterneSumme(kamp), max: alleM
 
 export const sterneZeichen = (n) => "★".repeat(n) + "☆".repeat(Math.max(0, 3 - n));
 
+// Karte „Wochen-Rangliste“ (ersetzt die frühere „Mehrspieler“-Karte): rl = Antwort von GET /api/rangliste oder null (noch nicht geladen / kein Netz)
+//   „Wochen-Rangliste · <Titel> · noch n Tage“ – vor dem Start „Startet Montag“, ohne Herausforderung ein neutraler Text
+export function ranglisteKarte(rl) {
+  const klein = t("🏆 Wochen-Rangliste", "🏆 Weekly leaderboard");
+  if (!rl || rl.zustand === "keine") return { klein, titel: t("Rangliste", "Leaderboard"), zeile: t("Jede Woche neu", "New every week") };
+  if (rl.zustand === "startet") return { klein, titel: t("Rangliste", "Leaderboard"), zeile: t("Startet Montag", "Starts Monday") };
+  const rest = Math.max(0, Math.ceil((rl.restMs || 0) / 3600e3)), tage = Math.floor(rest / 24);
+  return { klein, titel: tx(rl, "titel") || t("Rangliste", "Leaderboard"),
+    zeile: tage >= 1 ? t("noch " + tage + (tage === 1 ? " Tag" : " Tage"), tage + (tage === 1 ? " day" : " days") + " left") : t("noch " + Math.max(1, rest) + " Std.", Math.max(1, rest) + " h left") };
+}
+
 // Alle Texte der Karten (zur Laufzeit aufrufen, damit die Sprache stimmt)
-export function startTexte(K, kamp) {
+export function startTexte(K, kamp, rl = null) {
   const w = weiterspielen(K, kamp), s = sterneStand(K, kamp);
   const kampagne = { klein: t("Einzelspieler", "Single player"), titel: t("Kampagne", "Campaign"), zeile: t("Weltkarte · " + s.n + " von " + s.max + " ★", "World map · " + s.n + " of " + s.max + " ★") };
   let haupt;
@@ -58,7 +69,7 @@ export function startTexte(K, kamp) {
         + (w.sterneZuletzt != null ? " · " + sterneZeichen(w.sterneZuletzt) + t(" zuletzt", " last played") : ""),
       knopf: t("▶ Starten", "▶ Start") };
   }
-  return { haupt, kampagne,
+  return { haupt, kampagne, rangliste: ranglisteKarte(rl),
     mehrspieler: { klein: t("Mit Freunden", "With friends"), titel: t("Mehrspieler", "Multiplayer"), zeile: t("Koop, Rangliste, Duell", "Co-op, ranking, duel"), bald: t("bald", "soon") } };
 }
 
@@ -70,7 +81,7 @@ export function mehrspielerArten() {
   return [
     { icon: "🤝", name: t("Koop gegen Bosse", "Co-op against bosses"), text: t("Mit Freunden gemeinsam gegen Hrafnkel und den Eisriesen", "Team up with friends against Hrafnkel and the Ice Giant") },
     { icon: "🛡️", name: t("Mit Freunden gegen KI", "With friends against AI"), text: t("Eigenes Tal je Spieler, gemeinsame Gegner, Handel untereinander", "Your own vale each, shared enemies, trading among yourselves") },
-    { icon: "🏆", name: t("Rangliste", "Leaderboard"), text: t("Alle gegen dieselbe KI – wer hält am längsten, wer siegt am schnellsten?", "Everyone against the same AI – who lasts longest, who wins fastest?") },
+    { id: "rangliste", verfuegbar: true, icon: "🏆", name: t("Rangliste", "Leaderboard"), text: t("Jede Woche eine neue Herausforderung – wer siegt am schnellsten, wer sammelt am meisten Ruhm?", "A new challenge every week – who wins fastest, who earns the most Renown?") },
     { icon: "⚔️", name: t("Duell", "Duel"), text: t("Jarl gegen Jarl mit einem zufälligen Gegner", "Jarl against Jarl, with a random opponent") },
   ];
 }

@@ -10,6 +10,8 @@
 //   --dt <s>   Spielschritt (0,25)     --entscheid <s>  Bot-Entscheidung alle … s (2)
 //   --clanruhm <n>   Clan-Ruhm aus früheren Missionen (Standard: Summe der 2-Sterne-Schwellen der Vorgänger)
 //   --stau <s>  Mindestdauer für Stau-Hinweise (180)   --lang  ganze Zeitleiste auf die Konsole   --leise  nur Kurzzeile
+//   --hf <woche>   statt einer Kampagnen-Mission eine Wochen-Herausforderung spielen, z. B. --hf 2026-W52 (Plan: src/daten/herausforderungen.json);
+//                  Ergebnis ist der Wert der Wertung (Zeit bei „schnellster_sieg“, Ruhm bei „ruhm_in_zeit“) – steht auch im JSON-Bericht unter „herausforderung“
 //   --debug <s>  gibt ab dieser Spielsekunde einmal Lage, Wunschliste und Bauplätze auf stderr aus (zum Fehlersuchen des Bots)
 //
 // Der Bot nutzt nur die öffentlichen Spielfunktionen aus src/logik (dieselben, die heerfahrt.js bei einem Knopfdruck
@@ -26,6 +28,7 @@ import { dirname, resolve } from "node:path";
 import * as MI from "../src/logik/mission.js";
 import { STILE, zeitText, missionAufsetzen, erzeugeBot } from "../src/logik/bot.js";
 import * as W from "../src/logik/wirtschaft.js";
+import * as HF from "../src/logik/herausforderung.js";
 
 const HIER = dirname(fileURLToPath(import.meta.url));
 const lies = (p) => JSON.parse(readFileSync(resolve(HIER, p), "utf8"));
@@ -46,20 +49,31 @@ function leseArgs(argv) {
     else if (a === "--debug") o.debug = Number(nimm());
     else if (a === "--debug-platz") o.debugPlatz = nimm();
     else if (a === "--leise") o.leise = true;
+    else if (a === "--hf") o.hf = nimm();
     else if (a.startsWith("--")) { console.error("Unbekannte Option: " + a); process.exit(2); }
     else o.mission = a;
   }
   return o;
 }
 const opt = leseArgs(process.argv.slice(2));
-if (!opt.mission || !STILE[opt.stil]) {
+if ((!opt.mission && !opt.hf) || !STILE[opt.stil]) {
   console.error("Aufruf: node werkzeuge/durchspielen.mjs <mission-id> [--stil vorsichtig|normal|schnell] [--max s] [--json datei]");
   process.exit(2);
 }
 const STIL = STILE[opt.stil];
 
 // ---------------------------------------------------------------- Daten laden und Mission aufsetzen (wie heerfahrt.js start())
-const T = lies("../src/daten/gebietsthemen.json"), D = lies("../src/daten/gebaeude.json"), E = lies("../src/daten/einheiten.json"), K = lies("../src/daten/kampagne.json");
+const T = lies("../src/daten/gebietsthemen.json"), D = lies("../src/daten/gebaeude.json"), E = lies("../src/daten/einheiten.json");
+let K = lies("../src/daten/kampagne.json");
+// Wochen-Herausforderung: eigene Mini-Kampagne mit genau einer Mission (wie im Spiel, siehe src/logik/herausforderung.js)
+let hfEintrag = null;
+if (opt.hf) {
+  hfEintrag = HF.herausforderungNach(lies("../src/daten/herausforderungen.json"), opt.hf);
+  if (!hfEintrag) { console.error("Unbekannte Herausforderung: " + opt.hf); process.exit(2); }
+  K = HF.herausforderungK(K, hfEintrag);
+  opt.mission = HF.missionsId(hfEintrag);
+  if (hfEintrag.wertung.art === "ruhm_in_zeit" && opt.max > hfEintrag.wertung.limit_s) opt.max = hfEintrag.wertung.limit_s;
+}
 if (!MI.missionNach(K, opt.mission)) { console.error("Unbekannte Mission: " + opt.mission + " (gültig: " + MI.alleMissionen(K).map((m) => m.id).join(", ") + ")"); process.exit(2); }
 const { mission, kamp, karte, z } = missionAufsetzen({ T, D, E, K }, opt.mission, (name) => lies("../src/daten/karten/" + name + ".json"), opt.clanruhm);
 const paket = lies("../package.json");
@@ -72,19 +86,21 @@ const DT = opt.dt;
 
 const t0 = Date.now();
 bot.spieleBis(opt.max);
+if (hfEintrag) HF.fristPruefen(hfEintrag, z);   // ruhm_in_zeit: Zeit um → Ende
 bot.abschluss();
 const jetzt = bot.jetzt;
 const laufzeitMs = Date.now() - t0;
 
 // ================================================================ Bericht
 const ende = z.mission.ende;
-const ergebnisArt = ende ? (ende.art === "sieg" ? "Sieg" : "Niederlage") : "Zeitlimit";
+const ergebnisArt = ende ? (ende.art === "sieg" ? "Sieg" : ende.art === "ablauf" ? "Zeit abgelaufen" : "Niederlage") : "Zeitlimit";
 const sternAnz = MI.sterne(mission, z.mission.ruhm);
 const bericht = {
   mission: mission.id, titel: mission.titel, stil: opt.stil, version: paket.version, einstellungen: { max_s: opt.max, dt: DT, entscheid_s: opt.entscheid, clanruhm: kamp.clanRuhm, stil: STIL, jarlFaehigkeiten: z.mission.faehigkeiten },
   ergebnis: { art: ergebnisArt, grund: ende?.grund || (ende ? "" : `nach ${zeitText(opt.max)} nicht beendet`), spielzeit_s: Math.round(jetzt), spielzeit: zeitText(jetzt), ruhm: Math.floor(z.mission.ruhm), sterne: ende?.art === "sieg" ? ende.sterne : (ende ? 0 : sternAnz), sterne_hinweis: ende?.art === "sieg" ? "" : "bei Sieg gäbe es jetzt " + sternAnz, sterne_plan: bot.sterneInfo.aufgegeben ? "★★★ aufgegeben: " + bot.sterneInfo.aufgegeben : (ende?.art === "sieg" && ende.sterne < 3 ? "★★★ nicht erreicht (Plan war nie aktiv)" : ""),
     ziele: mission.ziele.map((zl, i) => ({ text: zl.text, erfuellt: !!z.mission.erfuellt[i], zeit_s: zielZeit[i], zeit: zielZeit[i] != null ? zeitText(zielZeit[i]) : null })) },
   laufzeit_ms: laufzeitMs,
+  herausforderung: hfEintrag ? { woche: hfEintrag.woche, art: hfEintrag.wertung.art, ergebnis: HF.ergebnisWert(hfEintrag, z) } : undefined,
   zeitleiste, verlauf, frostUeberfaelle: frostRaids,
   stauHinweise: stauListe.filter((s) => s.dauer_s >= opt.stau).sort((a, b) => a.von - b.von),
   stauKurz: stauListe.filter((s) => s.dauer_s < opt.stau).sort((a, b) => a.von - b.von),
@@ -94,7 +110,8 @@ const bericht = {
 if (opt.json) writeFileSync(resolve(process.cwd(), opt.json), JSON.stringify(bericht, null, 1), "utf8");
 
 const wichtige = zeitleiste.filter((e) => e.wichtig);
-const kurz = `${mission.id} [${opt.stil}]: ${ergebnisArt}${ende?.art === "sieg" ? ` (${ende.sterne} Sterne)` : ""} nach ${zeitText(jetzt)}, Ruhm ${Math.floor(z.mission.ruhm)}, Ziele ${z.mission.erfuellt.filter(Boolean).length}/${mission.ziele.length}${bericht.ergebnis.sterne_plan ? " [" + bericht.ergebnis.sterne_plan + "]" : ""}, Laufzeit ${(laufzeitMs / 1000).toFixed(1)} s`;
+const hfErg = hfEintrag ? HF.ergebnisWert(hfEintrag, z) : null;
+const kurz = (hfEintrag ? `[Herausforderung ${hfEintrag.woche}, ${hfEintrag.wertung.art}] WERT=${hfErg ? hfErg.wert : "keiner"} ` : "") + `${mission.id} [${opt.stil}]: ${ergebnisArt}${ende?.art === "sieg" ? ` (${ende.sterne} Sterne)` : ""} nach ${zeitText(jetzt)}, Ruhm ${Math.floor(z.mission.ruhm)}, Ziele ${z.mission.erfuellt.filter(Boolean).length}/${mission.ziele.length}${bericht.ergebnis.sterne_plan ? " [" + bericht.ergebnis.sterne_plan + "]" : ""}, Laufzeit ${(laufzeitMs / 1000).toFixed(1)} s`;
 if (opt.leise) { console.log(kurz); process.exit(0); }
 console.log("=".repeat(78));
 console.log(`Skaldenfeld-Durchspiel-Bot v${paket.version} – ${mission.nr}. ${mission.titel} (${mission.id}), Stil: ${opt.stil}`);

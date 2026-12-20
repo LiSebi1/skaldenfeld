@@ -4,6 +4,50 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.146 — 20.12.2026
+Wochen-Rangliste, erster Mehrspieler-Modus, Etappe 1: Server und Spiel.
+
+### Hinzugefügt
+- **Wochen-Rangliste** (Entscheidungen Sebastian):
+  - Jeden Montag 00:00 (Wien) eine neue Herausforderung, Ende Sonntag 23:59.
+  - Wertung je Woche verschieden, beliebig viele Versuche, der beste zählt.
+  - Die Top 3 der Vorwoche tragen 🥇🥈🥉. Keine Preise.
+- **Plan für 5 Wochen** (`src/daten/herausforderungen.json`, jede vom Bot in 3 Stilen gelöst):
+  - KW 52: Schnellster Sieg in Espenhain
+  - KW 53: Ruhm in 30 Minuten (Nebelfjord)
+  - KW 1: Erz für die Esse (Gluttal)
+  - KW 2: Eisküste in 25 Minuten
+  - KW 3: Eisen aus dem Pass
+- **Spiel:**
+  - Die Startbildschirm-Karte „Wochen-Rangliste“ ersetzt „Mehrspieler (bald)“. Das Mehrspieler-Fenster erreicht man über die untere Zeile.
+  - Rangliste-Fenster, Herausforderung mit Anzeige „Es zählt: …“, Ergebnis mit Platz vorher → nachher, „Noch ein Versuch“.
+  - Der Kampagnenstand bleibt unberührt. Spielen nur mit Konto.
+- **Server** (`server/rangliste.js`): `GET /api/rangliste` und `POST /api/rangliste/ergebnis`, Ablage je Woche, Löschung nach 12 Monaten.
+- **Plausibilitätsprüfung** (Vermerk: Ergebnisse sind fälschbar, weil das Spiel im Browser läuft; vor Preisen braucht es eine Replay- oder Server-Prüfung):
+  - Grenzen je Herausforderung aus den Bot-Läufen, Spieldauer passt zum Wert, echte Zeit passt zum Tempo, Ablauf-Spur.
+  - 40 Einreichungen pro Tag.
+  - Unplausibles wird nicht öffentlich gezeigt, der Spieler sieht „wird geprüft“.
+- **Datenschutz** (DE/EN): Absatz „Rangliste“.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Neu 43 Tests:
+    - Wochen-Kennung mit Jahreswechsel und Sommerzeit.
+    - Wertungen, bester Versuch, Gleichstand.
+    - Plausibilität, Bremsen, 401, Vorwoche, Aufräumen.
+    - DE/EN.
+    - Der Kampagnenstand bleibt unberührt.
+- Browser (Wegwerf-Instanz mit Test-Uhr) auf PC, iPad und iPhone, Deutsch und Englisch:
+  - Startkarte, Rangliste.
+  - Herausforderung bis zum Ergebnis, Tabelle.
+  - „Startet Montag“, „Wird geprüft“, „Erneut senden“.
+  - Keine Fehler, kein seitliches Scrollen.
+- Die Test-Uhr ist am Live-Server abgeschaltet.
+- **Nicht geprüft:** Anmeldung aus dem Rangliste-Fenster im Browser, echte iOS-Geräte.
+
 ## 0.7.145 — 20.12.2026
 Mission 10 „Der Eisriese“ beginnt von vorn, mit Vorsprung.
 

@@ -1,0 +1,253 @@
+// Wochen-Rangliste: Fenster „Rangliste“ (Vorlage Ansicht 1), Ergebnis-Fenster nach dem Versuch (Ansicht 2) und das Senden ans
+// Server-API (server/rangliste.js). Reine Anzeige – Wertung, Plausibilität und Zeit stehen in ../logik/herausforderung.js bzw. am Server.
+// Der Server liefert Herausforderung + Tabelle in GET /api/rangliste; Texte kommen zweisprachig (titel/titel_en …) und werden mit tx() gelesen.
+
+import { t, tx, SPRACHE } from "../sprache.js";
+import { wertText, restZerlegt } from "../logik/herausforderung.js";
+
+const KOPF = { "Content-Type": "application/json", "X-Skaldenfeld": "1", "X-Sprache": SPRACHE };
+
+function el(tag, attr = {}, ...kinder) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attr || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kinder.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+  return e;
+}
+
+// ---------- Server ----------
+// Aktuelle Rangliste holen; null bei Netzfehler (die Startkarte zeigt dann einen neutralen Text)
+export async function ranglisteHolen() {
+  try {
+    const r = await fetch("/api/rangliste", { credentials: "same-origin", headers: { "X-Sprache": SPRACHE }, cache: "no-store" });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch (_) { return null; }
+}
+// Ergebnis senden: { ok: true, … Antwort } oder { ok: false, fehler: Text, netz?: true }
+export async function ergebnisSenden(body) {
+  try {
+    const r = await fetch("/api/rangliste/ergebnis", { method: "POST", credentials: "same-origin", headers: KOPF, body: JSON.stringify(body) });
+    let j = null; try { j = await r.json(); } catch (_) { /* kein JSON */ }
+    if (!r.ok) return { ok: false, status: r.status, fehler: (j && j.fehler) || t("Das Ergebnis konnte nicht gesendet werden.", "The result could not be sent.") };
+    return { ok: true, ...j };
+  } catch (_) { return { ok: false, netz: true, fehler: t("Keine Verbindung zum Server.", "No connection to the server.") }; }
+}
+
+// ---------- Texte ----------
+export function wertungText(w) {
+  if (!w) return "";
+  if (w.art === "ruhm_in_zeit") { const min = Math.round((w.limit_s || 0) / 60); return t("⭐ Es zählt: möglichst viel Ruhm nach " + min + " Minuten", "⭐ Scored by: most Renown after " + min + " minutes"); }
+  return t("⏱ Es zählt: schnellster Sieg", "⏱ Scored by: fastest victory");
+}
+// Kurz für die Spielanzeige: „Es zählt: …“ ohne Symbol
+export function wertungKurz(w) {
+  if (w?.art === "ruhm_in_zeit") return t("der meiste Ruhm nach " + Math.round((w.limit_s || 0) / 60) + " Min.", "most Renown after " + Math.round((w.limit_s || 0) / 60) + " min");
+  return t("schnellster Sieg", "fastest victory");
+}
+// „endet So 23:59 · noch 4 T 6 h“
+export function restText(restMs) {
+  const r = restZerlegt(restMs);
+  return r.tage > 0 ? t("noch " + r.tage + " T " + r.stunden + " h", r.tage + " d " + r.stunden + " h left") : t("noch " + r.stunden + " h", r.stunden + " h left");
+}
+// Für die Startkarte: „noch 4 Tage“ / „noch 5 Std.“ / „Startet Montag“
+export function kartenZeile(rl) {
+  if (!rl) return t("Jede Woche neu", "New every week");
+  if (rl.zustand === "startet") return t("Startet Montag", "Starts Monday");
+  if (rl.zustand !== "laeuft") return t("Bald wieder", "Back soon");
+  const r = restZerlegt(rl.restMs);
+  if (r.tage >= 1) return t("noch " + r.tage + (r.tage === 1 ? " Tag" : " Tage"), r.tage + (r.tage === 1 ? " day" : " days") + " left");
+  return t("noch " + Math.max(1, r.stunden) + " Std.", Math.max(1, r.stunden) + " h left");
+}
+const platzZeichen = (p) => (p === 1 ? "🥇" : p === 2 ? "🥈" : p === 3 ? "🥉" : String(p));
+const versucheText = (n) => t(n + (n === 1 ? " Versuch" : " Versuche"), n + (n === 1 ? " attempt" : " attempts"));
+
+// ---------- Stil ----------
+const CSS = `
+#rl-fenster{--holz:#161311;--holz2:#221b17;--holz3:#31261f;--dim:#b3a58d;--gold:#e6bc52;--glut2:#ffb35c;--frost:#8fd3f4;--gut:#7ccf6f;--rot:#f08a76;
+  position:fixed;inset:0;z-index:60;overflow:auto;overflow-x:hidden;isolation:isolate;color:#f0e7d6;font:15px/1.45 'Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;
+  padding:calc(24px + var(--sat,0px)) max(16px,var(--sar,0px)) calc(40px + var(--sab,0px)) max(16px,var(--sal,0px))}
+#rl-fenster *{box-sizing:border-box}
+#rl-fenster::before{content:"";position:fixed;inset:0;z-index:-2;background:#0b1626 url(web/bilder/szene-fjord-poster.webp) center 35%/cover}
+#rl-fenster::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(11,9,8,.72)}
+#rl-fenster .rl-box{max-width:760px;margin:0 auto;background:linear-gradient(180deg,rgba(40,31,25,.97),rgba(22,18,15,.97));border:1px solid rgba(230,188,82,.35);border-radius:20px;box-shadow:0 30px 80px rgba(0,0,0,.6);overflow:hidden}
+#rl-fenster .rl-kopf{height:150px;background:#0b1626 center 40%/cover;position:relative}
+#rl-fenster .rl-kopf::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(22,18,15,0) 30%,rgba(30,23,19,1))}
+#rl-fenster .rl-marken{position:absolute;left:14px;right:60px;top:12px;z-index:1;display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between}
+#rl-fenster .rl-woche{font-size:12px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;background:rgba(11,9,8,.75);border:1px solid rgba(230,188,82,.4);color:var(--gold);border-radius:999px;padding:4px 11px}
+#rl-fenster .rl-frist{font-size:12.5px;font-weight:800;background:rgba(11,9,8,.75);border-radius:999px;padding:4px 11px;color:var(--frost)}
+#rl-fenster .rl-zu{position:absolute;right:12px;top:10px;z-index:2;width:38px;height:38px;border-radius:50%;border:1px solid rgba(240,231,214,.25);background:rgba(11,9,8,.75);color:#f0e7d6;font-size:18px;cursor:pointer;padding:0}
+#rl-fenster .rl-inh{padding:0 20px 20px;margin-top:-34px;position:relative;z-index:1}
+#rl-fenster h1{font:700 clamp(32px,5vw,44px)/1 'Grenze Gotisch',Georgia,serif;margin:0 0 6px;color:#f0e7d6}
+#rl-fenster .rl-regel{color:var(--dim);font-weight:700;margin:0 0 12px;max-width:42em}
+#rl-fenster .rl-wertung{display:inline-flex;gap:8px;align-items:center;background:rgba(240,135,44,.12);border:1px solid rgba(240,135,44,.4);color:var(--glut2);border-radius:10px;padding:6px 11px;font-weight:900;font-size:14px;margin-bottom:14px}
+#rl-fenster .rl-zeile2{display:flex;gap:12px;align-items:stretch;flex-wrap:wrap;margin-bottom:16px}
+#rl-fenster .rl-los{flex:1 1 240px;min-height:52px;border:0;border-radius:14px;padding:14px 18px;font:900 18px 'Nunito',system-ui,sans-serif;color:#2a1606;cursor:pointer;background:linear-gradient(180deg,#f2cf6a,#d99a2b);box-shadow:0 5px 0 #8a5b16,0 12px 30px rgba(240,135,44,.3)}
+#rl-fenster .rl-mein{flex:1 1 200px;background:rgba(11,9,8,.45);border:1px solid var(--holz3);border-radius:14px;padding:10px 14px;min-width:0}
+#rl-fenster .rl-k{font-size:11.5px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+#rl-fenster .rl-w{font-size:22px;font-weight:900;font-variant-numeric:tabular-nums}
+#rl-fenster .rl-w small{font-size:14px;color:var(--dim);font-weight:800}
+#rl-fenster .rl-hinweis{color:var(--dim);font-size:13px;font-weight:700;margin:-8px 0 12px}
+#rl-fenster h3{font-size:12px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:6px 0 8px}
+#rl-fenster table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#rl-fenster td{padding:8px 6px;border-bottom:1px solid var(--holz3)}
+#rl-fenster td.p{width:44px;font-weight:900;color:var(--dim);text-align:center}
+#rl-fenster td.n{font-weight:800;overflow-wrap:anywhere}
+#rl-fenster td.r{text-align:right;font-weight:900;white-space:nowrap}
+#rl-fenster td.v{text-align:right;color:var(--dim);font-size:13px;width:96px}
+#rl-fenster tr.ich td{background:rgba(230,188,82,.1)}
+#rl-fenster tr.ich td.n{color:var(--gold)}
+#rl-fenster tr.luecke td{text-align:center;color:var(--dim);padding:2px}
+#rl-fenster .rl-abz{font-size:12px;margin-left:6px}
+#rl-fenster .rl-leer{color:var(--dim);font-weight:700;padding:14px 0}
+#rl-fenster .rl-fuss{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;color:var(--dim);font-size:13px;font-weight:700;margin-top:12px}
+#rl-fenster .rl-fuss b{color:#f0e7d6}
+#rl-fenster .rl-ergebnis{max-width:520px;margin:6vh auto 0;text-align:center;background:linear-gradient(180deg,rgba(40,31,25,.97),rgba(22,18,15,.97));border:1px solid rgba(230,188,82,.5);border-radius:20px;padding:24px 20px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+#rl-fenster .rl-glanz{font-size:12px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:var(--gut)}
+#rl-fenster .rl-glanz.neutral{color:var(--dim)}#rl-fenster .rl-glanz.rot{color:var(--rot)}
+#rl-fenster h2{font:700 40px/1.05 'Grenze Gotisch',Georgia,serif;margin:6px 0 2px;color:#f0e7d6}
+#rl-fenster .rl-gross{font-size:46px;font-weight:900;font-variant-numeric:tabular-nums;color:var(--gold);line-height:1.1}
+#rl-fenster .rl-vorher{color:var(--dim);font-weight:800;margin-bottom:14px;overflow-wrap:anywhere}
+#rl-fenster .rl-platz{display:inline-flex;align-items:center;gap:8px;background:rgba(124,207,111,.12);border:1px solid rgba(124,207,111,.45);color:var(--gut);border-radius:999px;padding:6px 14px;font-weight:900;margin-bottom:16px}
+#rl-fenster .rl-platz.neutral{background:rgba(179,165,141,.1);border-color:rgba(179,165,141,.4);color:var(--dim)}
+#rl-fenster .rl-knoepfe{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#rl-fenster .rl-knoepfe button{min-height:48px;border-radius:12px;padding:12px;font:900 15px 'Nunito',system-ui,sans-serif;cursor:pointer}
+#rl-fenster .rl-knoepfe .a{border:0;color:#2a1606;background:linear-gradient(180deg,#f2cf6a,#d99a2b)}
+#rl-fenster .rl-knoepfe .b{background:var(--holz2);border:1px solid var(--holz3);color:#f0e7d6}
+#rl-fenster .rl-klein{color:var(--dim);font-size:12.5px;margin-top:12px}
+#rl-fenster .rl-fehler{color:var(--rot);font-weight:800;margin:0 0 14px}
+#rl-fenster button:focus-visible{outline:3px solid var(--frost);outline-offset:3px}
+#rl-fenster .rl-kurz{display:none}
+@media (max-width:520px){#rl-fenster .rl-lang{display:none}#rl-fenster .rl-kurz{display:inline}#rl-fenster .rl-woche{font-size:11px;letter-spacing:.08em}#rl-fenster .rl-frist{font-size:12px}#rl-fenster td.v{display:none}#rl-fenster .rl-knoepfe{grid-template-columns:1fr}#rl-fenster h2{font-size:32px}#rl-fenster .rl-gross{font-size:40px}}`;
+function stil() {
+  if (document.getElementById("rl-css")) return;
+  const s = el("style", { id: "rl-css" }); s.textContent = CSS; document.head.appendChild(s);
+}
+const BILD = /^[a-z0-9_-]+\.(webp|jpg|png)$/i;
+const kopfBild = (rl) => "url(web/bilder/" + (rl.bild && BILD.test(rl.bild) ? rl.bild : "szene-fjord-klein-poster.webp") + ")";
+function schliessbar(wurzel, zu) {
+  const esc = (e) => { if (e.key === "Escape") zu(); };
+  document.addEventListener("keydown", esc);
+  return () => document.removeEventListener("keydown", esc);
+}
+
+// ---------- Fenster 1: Rangliste ----------
+// opts: { rl (Antwort von GET /api/rangliste), angemeldet: bool, onSpielen(), onAnmelden(), onZu() }
+export function zeigeRangliste(opts) {
+  stil();
+  document.getElementById("rl-fenster")?.remove();
+  const rl = opts.rl;
+  let ab = () => {};
+  const zu = () => { ab(); wurzel.remove(); opts.onZu?.(); };
+  const schliess = el("button", { type: "button", class: "rl-zu", "aria-label": t("Schließen", "Close"), onclick: zu }, "✕");
+  let inhalt;
+  if (!rl || rl.zustand === "keine" || rl.zustand === "startet") {
+    const text = !rl ? t("Die Rangliste ist gerade nicht erreichbar. Versuch es gleich noch einmal.", "The leaderboard is not reachable right now. Please try again in a moment.")
+      : rl.zustand === "startet" ? t("Die nächste Herausforderung startet am Montag um 00:00 Uhr (Wiener Zeit). Dann könnt ihr euch eine Woche lang um den ersten Platz streiten.", "The next challenge starts on Monday at 00:00 (Vienna time). Then you have a week to fight for first place.")
+      : t("Gerade läuft keine Herausforderung – bald geht es weiter.", "No challenge is running right now – back soon.");
+    inhalt = el("div", { class: "rl-box" },
+      el("div", { class: "rl-kopf", style: "background-image:" + kopfBild(rl || {}) }, el("div", { class: "rl-marken" }, el("span", { class: "rl-woche" }, t("🏆 Wochen-Rangliste", "🏆 Weekly leaderboard"))), schliess),
+      el("div", { class: "rl-inh" }, el("h1", {}, rl && rl.zustand === "startet" ? t("Startet Montag", "Starts Monday") : t("Wochen-Rangliste", "Weekly leaderboard")), el("p", { class: "rl-regel" }, text),
+        vorwocheFuss(rl)));
+  } else {
+    const ich = rl.ich, w = rl.wertung, art = w.art;
+    const kw = rl.woche.split("-W")[1].replace(/^0/, "");
+    let mein;
+    if (!opts.angemeldet) mein = el("div", { class: "rl-w" }, "–");
+    else if (ich && ich.bestwert != null) mein = el("div", { class: "rl-w" }, wertText(art, ich.bestwert) + " ", el("small", {}, "· " + t("Platz " + ich.platz + " von " + rl.teilnehmer, "Rank " + ich.platz + " of " + rl.teilnehmer)));
+    else if (ich && ich.wirdGeprueft) mein = el("div", { class: "rl-w" }, el("small", {}, t("wird geprüft", "under review")));
+    else mein = el("div", { class: "rl-w" }, el("small", {}, t("noch kein Ergebnis", "no result yet")));
+    const geprueft = opts.angemeldet && ich && ich.bestwert != null && ich.wirdGeprueft ? el("div", { class: "rl-hinweis" }, t("Ein weiteres Ergebnis von dir wird noch geprüft.", "Another result of yours is still under review.")) : null;
+    const zeilen = rl.top.map((z) => {
+      const meins = opts.angemeldet && ich && z.name === ich.name;
+      return el("tr", { class: meins ? "ich" : "" }, el("td", { class: "p" }, platzZeichen(z.platz)), el("td", { class: "n" }, z.name, z.abzeichen ? el("span", { class: "rl-abz", title: t("Top 3 der Vorwoche", "Top 3 last week") }, z.abzeichen) : null),
+        el("td", { class: "v" }, versucheText(z.versuche)), el("td", { class: "r" }, wertText(art, z.wert)));
+    });
+    if (opts.angemeldet && ich && ich.platz != null && ich.platz > rl.top.length) {
+      const dazwischen = ich.platz - rl.top.length - 1;
+      if (dazwischen > 0) zeilen.push(el("tr", { class: "luecke" }, el("td", { colspan: 4 }, "· · · " + t(dazwischen + " weitere", dazwischen + " more"))));
+      zeilen.push(el("tr", { class: "ich" }, el("td", { class: "p" }, String(ich.platz)), el("td", { class: "n" }, ich.name, ich.abzeichen ? el("span", { class: "rl-abz" }, ich.abzeichen) : null),
+        el("td", { class: "v" }, versucheText(ich.versuche)), el("td", { class: "r" }, wertText(art, ich.bestwert))));
+    }
+    inhalt = el("div", { class: "rl-box" },
+      el("div", { class: "rl-kopf", style: "background-image:" + kopfBild(rl) },
+        el("div", { class: "rl-marken" }, el("span", { class: "rl-woche" }, el("span", { class: "rl-lang" }, t("🏆 Wochen-Herausforderung · ", "🏆 Weekly challenge · ")), el("span", { class: "rl-kurz" }, "🏆 "), t("KW " + kw, "Week " + kw)),
+          el("span", { class: "rl-frist" }, t("endet So 23:59 · ", "ends Sun 23:59 · ") + restText(rl.restMs))), schliess),
+      el("div", { class: "rl-inh" },
+        el("h1", {}, tx(rl, "titel")), el("p", { class: "rl-regel" }, tx(rl, "regel")),
+        el("div", { class: "rl-wertung" }, wertungText(w)),
+        el("div", { class: "rl-zeile2" },
+          el("button", { type: "button", class: "rl-los", onclick: () => (opts.angemeldet ? opts.onSpielen?.() : opts.onAnmelden?.()) }, t("▶ Herausforderung spielen", "▶ Play challenge")),
+          el("div", { class: "rl-mein" }, el("div", { class: "rl-k" }, t("Dein Bestes", "Your best")), mein)),
+        !opts.angemeldet ? el("div", { class: "rl-hinweis" }, t("Zum Mitspielen brauchst du ein Konto – melde dich an oder werde Alpha-Tester.", "You need an account to take part – log in or become an alpha tester.")) : null,
+        geprueft,
+        el("h3", {}, t("Rangliste", "Leaderboard") + " · " + t(rl.teilnehmer + (rl.teilnehmer === 1 ? " Teilnehmer" : " Teilnehmer"), rl.teilnehmer + (rl.teilnehmer === 1 ? " player" : " players"))),
+        zeilen.length ? el("table", {}, el("tbody", {}, zeilen)) : el("div", { class: "rl-leer" }, t("Noch niemand dabei – sei der Erste!", "Nobody yet – be the first!")),
+        vorwocheFuss(rl)));
+  }
+  const wurzel = el("div", { id: "rl-fenster", role: "dialog", "aria-modal": "true", "aria-label": t("Wochen-Rangliste", "Weekly leaderboard") }, inhalt);
+  ab = schliessbar(wurzel, zu);
+  document.body.appendChild(wurzel);
+  wurzel.scrollTop = 0;
+  wurzel.querySelector(".rl-los")?.focus?.({ preventScroll: true });
+  return { zu };
+}
+function vorwocheFuss(rl) {
+  const vw = rl && rl.vorwoche;
+  const links = vw && vw.top && vw.top.length ? el("span", { class: "rl-letzte" }, t("Letzte Woche „" + (vw.titel || "") + "“: ", "Last week “" + (tx(vw, "titel") || "") + "”: "),
+    ...vw.top.flatMap((x, i) => [i ? " · " : null, platzZeichen(x.platz) + " ", el("b", {}, x.name)])) : null;
+  return el("div", { class: "rl-fuss" }, links, el("span", {}, t("Beliebig viele Versuche – der beste zählt.", "Unlimited attempts – your best counts.")));
+}
+
+// ---------- Fenster 2: Ergebnis ----------
+// opts: { rl (Herausforderung: titel/art), wert (oder null: kein Ergebnis, z. B. verloren), grund, onNochmal(), onRangliste() }
+// Das Senden läuft hier: bei Fehler „Erneut senden“. sendeFn() → Promise<Antwort von ergebnisSenden>
+export function zeigeHfErgebnis(opts) {
+  stil();
+  document.getElementById("rl-fenster")?.remove();
+  const art = opts.art;
+  const box = el("div", { class: "rl-ergebnis" });
+  const wurzel = el("div", { id: "rl-fenster", role: "dialog", "aria-modal": "true", "aria-label": opts.titel }, box);
+  document.body.appendChild(wurzel);
+  const knoepfe = (erneut) => el("div", { class: "rl-knoepfe" },
+    erneut ? el("button", { type: "button", class: "a", onclick: erneut }, t("↻ Erneut senden", "↻ Send again")) : el("button", { type: "button", class: "a", onclick: opts.onNochmal }, t("↻ Noch ein Versuch", "↻ Try again")),
+    el("button", { type: "button", class: "b", onclick: opts.onRangliste }, t("🏆 Zur Rangliste", "🏆 To the leaderboard")));
+  const hinweis = el("p", { class: "rl-klein" }, t("Die Wertung endet Sonntag 23:59 (Wiener Zeit). Die Top 3 bekommen in der Woche danach ein Abzeichen am Namen.", "Scoring ends Sunday 23:59 (Vienna time). The top 3 get a badge next to their name the week after."));
+  if (opts.wert == null) {   // nichts zu werten (Niederlage)
+    box.replaceChildren(el("div", { class: "rl-glanz rot" }, t("✕ Kein Ergebnis", "✕ No result")), el("h2", {}, opts.titel),
+      el("div", { class: "rl-vorher" }, opts.grund || t("Diesmal hat es nicht gereicht.", "Not quite this time.")), knoepfe(null), hinweis);
+    wurzel.querySelector(".a")?.focus?.();
+    return { zu: () => wurzel.remove() };
+  }
+  const zeichne = (stand) => {
+    if (stand.laeuft) { box.replaceChildren(el("div", { class: "rl-glanz neutral" }, t("Ergebnis wird gesendet …", "Sending your result …")), el("h2", {}, opts.titel), el("div", { class: "rl-gross" }, wertText(art, opts.wert))); return; }
+    if (stand.fehler) {
+      box.replaceChildren(el("div", { class: "rl-glanz rot" }, t("Nicht gesendet", "Not sent")), el("h2", {}, opts.titel), el("div", { class: "rl-gross" }, wertText(art, opts.wert)),
+        el("p", { class: "rl-fehler" }, stand.fehler), knoepfe(sende), el("p", { class: "rl-klein" }, t("Dein Ergebnis geht erst in die Rangliste, wenn es gesendet ist.", "Your result only counts once it has been sent.")));
+      return;
+    }
+    const a = stand.antwort;
+    const glanz = a.wirdGeprueft && !a.neuerBestwert ? el("div", { class: "rl-glanz neutral" }, t("Wird geprüft", "Under review")) : a.neuerBestwert ? el("div", { class: "rl-glanz" }, t("✓ Neuer Bestwert", "✓ New personal best")) : el("div", { class: "rl-glanz neutral" }, t("Kein neuer Bestwert", "No new best"));
+    const vorher = a.neuerBestwert ? (a.platzVorher != null ? t("vorher " + wertText(art, a.vorherWert), "previously " + wertText(art, a.vorherWert)) : t("dein erstes Ergebnis diese Woche", "your first result this week"))
+      : a.bestwert != null ? t("dein Bestes: " + wertText(art, a.bestwert), "your best: " + wertText(art, a.bestwert)) : "";
+    let platz = null;
+    if (a.wirdGeprueft && a.bestwert == null) platz = el("div", { class: "rl-platz neutral" }, t("Dein Ergebnis wird geprüft – danach erscheint es in der Rangliste.", "Your result is being checked – then it appears on the leaderboard."));
+    else if (a.platzNachher != null) {
+      const pfeil = a.platzVorher == null ? "★" : a.platzNachher < a.platzVorher ? "▲" : a.platzNachher > a.platzVorher ? "▼" : "＝";
+      platz = el("div", { class: "rl-platz" + (a.neuerBestwert ? "" : " neutral") }, pfeil + " " + t("Platz " + a.platzNachher + " von " + a.teilnehmer, "Rank " + a.platzNachher + " of " + a.teilnehmer) + (a.platzVorher != null && a.neuerBestwert && a.platzVorher !== a.platzNachher ? t(" (vorher " + a.platzVorher + ")", " (was " + a.platzVorher + ")") : ""));
+    }
+    box.replaceChildren(glanz, el("h2", {}, opts.titel), el("div", { class: "rl-gross" }, wertText(art, opts.wert)), el("div", { class: "rl-vorher" }, vorher), platz, knoepfe(null), hinweis);
+    wurzel.querySelector(".a")?.focus?.();
+  };
+  async function sende() {
+    zeichne({ laeuft: true });
+    const r = await opts.sendeFn();
+    if (!r.ok) { zeichne({ fehler: r.fehler }); return; }
+    zeichne({ antwort: r });
+  }
+  sende();
+  return { zu: () => wurzel.remove() };
+}

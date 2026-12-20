@@ -1,5 +1,6 @@
 // Startbildschirm (Variante C · Bildkarten): erscheint nach dem Laden/Anmelden vor der Kampagnenkarte.
-// Oben Logo + Konto/Einstellungen, der Spruch, drei Bildkarten (Weiterspielen · Kampagne · Mehrspieler „bald“), unten eine leise Zeile.
+// Oben Logo + Konto/Einstellungen, der Spruch, drei Bildkarten (Weiterspielen · Kampagne · Wochen-Rangliste), unten eine leise Zeile
+// (mit „Mehrspieler“: die vier geplanten Arten, die Rangliste ist schon da, die anderen drei „bald“).
 // Nur Darstellung – Auswahl und Texte stehen in ../logik/startseite.js. Wiederverwendet: Konto-Menü (kampagne.js), Neuigkeiten,
 // Melder, Ton, Vollbild, App-Einladung.
 
@@ -10,6 +11,7 @@ import { melderKnopfAn } from "./melder.js";
 import { sprachUmschalter } from "./konto.js";
 import { zeigeEinladung } from "./installieren.js";
 import { t } from "../sprache.js";
+import { ranglisteHolen, zeigeRangliste } from "./rangliste.js";
 
 function el(tag, attr = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -51,6 +53,7 @@ const CSS = `
 #startseite .st-karte.haupt{border-color:rgba(230,188,82,.6);background-image:url(web/bilder/szene-start-klein-poster.webp)}
 #startseite .st-karte.k2{background-image:url(web/bilder/karte.webp)}
 #startseite .st-karte.k3{background-image:url(web/bilder/szene-hafen-klein-poster.webp)}
+#startseite .st-karte.rang b{font-size:26px}
 #startseite .st-los{display:inline-block;margin-top:10px;background:linear-gradient(180deg,#f2cf6a,#d99a2b);color:#2a1606;font-weight:900;border-radius:10px;padding:8px 14px;font-size:15px}
 #startseite .st-bald,#st-fenster .st-bald{font-size:10.5px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:var(--fr,#8fd3f4);background:rgba(11,9,8,.7);border:1px solid rgba(143,211,244,.45);border-radius:999px;padding:3px 9px;white-space:nowrap}
 #startseite .st-karte .st-bald{position:absolute;top:12px;right:12px;z-index:1}
@@ -67,6 +70,8 @@ const CSS = `
 #st-fenster .st-ik{font-size:26px;flex:none;width:34px;text-align:center}
 #st-fenster .st-art b{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:16px}
 #st-fenster .st-art span.st-t{display:block;color:var(--text-dim);font-size:13.5px;margin-top:2px}
+#st-fenster .st-da{font-size:10.5px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:#7ccf6f;background:rgba(11,9,8,.7);border:1px solid rgba(124,207,111,.5);border-radius:999px;padding:3px 9px;white-space:nowrap}
+#st-fenster button.st-art{width:100%;background:none;border:0;border-top:1px solid rgba(255,255,255,.08);color:inherit;font:inherit;text-align:left;cursor:pointer;padding:10px 0}
 #st-fenster .st-zeile{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,.08);font-weight:800}
 #st-fenster .st-zeile:first-of-type{border-top:0}
 #st-fenster .st-zeile .k-konto{margin:0;min-width:44px;align-self:center}
@@ -79,6 +84,7 @@ const CSS = `
   #startseite .st-karte.haupt{grid-column:1 / -1;min-height:200px}
   #startseite .st-karte{min-height:150px}
   #startseite .st-karte b{font-size:24px}
+  #startseite .st-karte.rang b{font-size:22px}
 }
 @media (max-height:520px) and (orientation:landscape){#startseite .st-spruch{padding-top:6px;padding-bottom:10px}#startseite .st-spruch h1{font-size:28px}#startseite .st-karte{min-height:120px}#startseite .st-karte.haupt{min-height:120px}}
 @media (prefers-reduced-motion:reduce){#startseite .st-karte{transition:none}#startseite .st-karte:hover{transform:none}}`;
@@ -105,7 +111,7 @@ function fenster(wurzel, titel, inhalt) {
 const alsAppSchonInstalliert = () => !!(window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true);
 
 // opts: { K, kamp, version, konto: {name|null, anmelden(), abmelden()}, tonKnopf: () => Knopf|null, vollbildKnopf: () => Knopf|null,
-//         onWeiter(missionId), onKampagne() }
+//         onWeiter(missionId), onKampagne(), onHerausforderung(woche), ranglisteOffen?: true (Rangliste-Fenster gleich öffnen) }
 export function zeigeStartseite(opts) {
   stil();
   document.getElementById("startseite")?.remove();
@@ -123,7 +129,7 @@ export function zeigeStartseite(opts) {
   const w = tt.haupt;
   const hauptKarte = karte("haupt k1", w, () => (status.abgeschlossen ? opts.onKampagne() : opts.onWeiter(status.mission.id)));
   const kampagneKarte = karte("k2", tt.kampagne, () => opts.onKampagne());
-  const mehrKarte = karte("k3", tt.mehrspieler, () => mehrspieler(), el("span", { class: "st-bald" }, tt.mehrspieler.bald));
+  const rangKarte = karte("k3 rang", tt.rangliste, () => ranglisteOeffnen());
 
   // unten: leise Zeile
   const neuPunkt = el("span", { class: "st-punkt", role: "img", "aria-label": t("Neues", "New") });
@@ -131,14 +137,15 @@ export function zeigeStartseite(opts) {
   const neuKnopf = el("button", { type: "button", class: "st-ruhig", onclick: () => { neuigkeitenGesehen(); neuPunkt.remove(); zeigeNeuigkeiten(); } }, t("📜 Neuigkeiten", "📜 News"), hatNeues ? neuPunkt : null);
   const melder = melderKnopfAn(null, { klasse: "st-ruhig", id: "st-melder" });
   melder.textContent = t("💡 Melden", "💡 Report");
+  const mehrKnopf = el("button", { type: "button", class: "st-ruhig", onclick: () => mehrspieler() }, t("🤝 Mehrspieler", "🤝 Multiplayer"));
   const discord = el("a", { class: "st-ruhig", href: DISCORD_LINK, target: "_blank", rel: "noopener" }, "💬 Discord");
 
   const wurzel = el("section", { id: "startseite", class: "startseite", "aria-label": "Skaldenfeld" },
     el("div", { class: "st-bild" }),
     el("div", { class: "st-innen st-oben" }, el("img", { src: "web/logo.svg", alt: "", width: 42, height: 42 }), el("b", {}, "Skaldenfeld"), el("span", { class: "st-alpha" }, "ALPHA"), kontoKnopf, einstKnopf),
     el("div", { class: "st-innen st-spruch" }, el("h1", {}, sp[0], el("em", {}, sp[1]))),
-    el("div", { class: "st-innen st-karten" }, hauptKarte, kampagneKarte, mehrKarte),
-    el("div", { class: "st-innen st-unten" }, neuKnopf, melder, discord, el("span", { class: "st-ver" }, opts.version ? "v" + opts.version : "")));
+    el("div", { class: "st-innen st-karten" }, hauptKarte, kampagneKarte, rangKarte),
+    el("div", { class: "st-innen st-unten" }, neuKnopf, mehrKnopf, melder, discord, el("span", { class: "st-ver" }, opts.version ? "v" + opts.version : "")));
   document.body.appendChild(wurzel);
 
   function einstellungen() {
@@ -151,9 +158,27 @@ export function zeigeStartseite(opts) {
       el("button", { type: "button", class: "k-knopf sek", onclick: () => { zu?.(); zeigeEinladung({ auto: false }); } }, t("📲 Anleitung", "📲 How to"))));
     zu = fenster(wurzel, t("⚙️ Einstellungen", "⚙️ Settings"), zeilen);
   }
+  // Wochen-Rangliste: Daten frisch vom Server holen, Karte auffrischen, Fenster zeigen
+  let rlDaten = null;
+  function karteAuffrischen(rl) {
+    rlDaten = rl;
+    const n = startTexte(K, kamp, rl).rangliste;
+    rangKarte.querySelector(".st-klein").textContent = n.klein; rangKarte.querySelector("b").textContent = n.titel; rangKarte.querySelector("small").textContent = n.zeile;
+  }
+  async function ranglisteOeffnen() {
+    document.getElementById("st-fenster")?.remove();
+    const rl = await ranglisteHolen();
+    karteAuffrischen(rl);
+    zeigeRangliste({ rl, angemeldet: !!konto?.name, onSpielen: () => opts.onHerausforderung?.(rl.woche), onAnmelden: () => { document.getElementById("rl-fenster")?.remove(); (konto?.anmeldenRangliste || konto?.anmelden)?.call(konto); } });
+  }
+  ranglisteHolen().then(karteAuffrischen).catch(() => {});   // nur die Karte beschriften; ohne Netz bleibt der neutrale Text
+  if (opts.ranglisteOffen) ranglisteOeffnen();
   function mehrspieler() {
-    const arten = mehrspielerArten().map((a) => el("div", { class: "st-art" }, el("span", { class: "st-ik", "aria-hidden": "true" }, a.icon),
-      el("div", {}, el("b", {}, a.name, el("span", { class: "st-bald" }, tt.mehrspieler.bald)), el("span", { class: "st-t" }, a.text))));
+    const arten = mehrspielerArten().map((a) => {
+      const inh = [el("span", { class: "st-ik", "aria-hidden": "true" }, a.icon),
+        el("div", {}, el("b", {}, a.name, a.verfuegbar ? el("span", { class: "st-da" }, t("verfügbar", "available")) : el("span", { class: "st-bald" }, tt.mehrspieler.bald)), el("span", { class: "st-t" }, a.text))];
+      return a.verfuegbar ? el("button", { type: "button", class: "st-art", onclick: () => ranglisteOeffnen() }, ...inh) : el("div", { class: "st-art" }, ...inh);
+    });
     fenster(wurzel, t("🤝 Mehrspieler", "🤝 Multiplayer"), [...arten,
       el("a", { class: "st-link", href: DISCORD_LINK, target: "_blank", rel: "noopener" }, t("💬 Auf Discord als Erster erfahren", "💬 Be the first to know on Discord"))]);
   }
