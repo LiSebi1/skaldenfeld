@@ -2,6 +2,21 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.155",
+      "datum": "2026-12-21",
+      "uhrzeit": "16:42",
+      "titel": "Gewinne in der Wochen-Rangliste",
+      "titel_en": "Prizes in the weekly leaderboard",
+      "neu": [
+        "Die Top 3 der Wochen-Herausforderung gewinnen jetzt etwas: 🥇 +30 Clan-Ruhm und der Titel „Wochensieger“, 🥈 +20, 🥉 +10 Clan-Ruhm. Den Gewinn bekommst du nach Wochenende beim nächsten Spielstart.",
+        "In der Rangliste steht jetzt vor jedem Namen das Land des Spielers."
+      ],
+      "neu_en": [
+        "The top 3 of the weekly challenge now win prizes: 🥇 +30 Clan Renown and the title “Weekly Champion”, 🥈 +20, 🥉 +10 Clan Renown. You receive your prize the next time you play after the week ends.",
+        "The leaderboard now shows each player's country next to their name."
+      ]
+    },
+    {
       "version": "0.7.153",
       "datum": "2026-12-21",
       "uhrzeit": "15:43",

@@ -12,6 +12,7 @@
 //   --stau <s>  Mindestdauer für Stau-Hinweise (180)   --lang  ganze Zeitleiste auf die Konsole   --leise  nur Kurzzeile
 //   --hf <woche>   statt einer Kampagnen-Mission eine Wochen-Herausforderung spielen, z. B. --hf 2026-W52 (Plan: src/daten/herausforderungen.json);
 //                  Ergebnis ist der Wert der Wertung (Zeit bei „schnellster_sieg“, Ruhm bei „ruhm_in_zeit“) – steht auch im JSON-Bericht unter „herausforderung“
+//   --saat <n> --koennen <0..1>   menschliche Streuung (deterministisch aus der Saat; ohne beide Optionen exakt wie bisher)
 //   --debug <s>  gibt ab dieser Spielsekunde einmal Lage, Wunschliste und Bauplätze auf stderr aus (zum Fehlersuchen des Bots)
 //
 // Der Bot nutzt nur die öffentlichen Spielfunktionen aus src/logik (dieselben, die heerfahrt.js bei einem Knopfdruck
@@ -50,6 +51,8 @@ function leseArgs(argv) {
     else if (a === "--debug-platz") o.debugPlatz = nimm();
     else if (a === "--leise") o.leise = true;
     else if (a === "--hf") o.hf = nimm();
+    else if (a === "--saat") o.saat = Number(nimm());
+    else if (a === "--koennen") o.koennen = Number(nimm());
     else if (a.startsWith("--")) { console.error("Unbekannte Option: " + a); process.exit(2); }
     else o.mission = a;
   }
@@ -80,6 +83,7 @@ const paket = lies("../package.json");
 
 // ---------------------------------------------------------------- Bot erzeugen und spielen
 const bot = erzeugeBot({ karte, z, D, E, T, K, mission, stil: opt.stil, entscheidAlle: opt.entscheid, dt: opt.dt,
+  streuung: (opt.saat != null || opt.koennen != null) ? { saat: opt.saat ?? 1, koennen: opt.koennen ?? 0.5 } : null,
   debug: { ab: opt.debug, platz: opt.debugPlatz, schreibe: (t) => console.error(t) } });
 const { zeitleiste, verlauf, frostRaids, botProbleme, zaehler, zielZeit, stauListe } = bot;
 const DT = opt.dt;

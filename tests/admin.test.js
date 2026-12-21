@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { test, gleich, wahr } from "./pruef.js";
 import { kontoAblage, kontoAnlegen, passwortPruefen, sitzungStarten, sitzungPruefen, kontoSperren, geschenkSetzen, alleAbmelden, testKontoSetzen } from "../server/konto.js";
 import { adminAblage, adminAnlegen, base32, base32Bytes, totpCode, totpPruefen, adminZugang, adminCookie, meldungAufnehmen,
-  meldeBremse, nutzungMerken, spielerListe, geschenkAktiv, uebersicht, anhangAus } from "../server/admin.js";
+  meldeBremse, nutzungMerken, spielerListe, geschenkAktiv, uebersicht, anhangAus, imSpielListe, IM_SPIEL_MS } from "../server/admin.js";
 
 console.log("Admin-Bereich & Melder (Server):");
 const wurzel = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -197,6 +197,20 @@ test("Testkonto: Kennzeichen am Konto, zählt im Dashboard nicht mit, aufhebbar;
   wahr(testKontoSetzen(K, "tester1", false).ok);
   gleich(K.konten().tester1.test, undefined);
   gleich(testKontoSetzen(K, "niemand", true).code, 404);
+});
+
+test("Gerade im Spiel: nur Lebenszeichen der letzten 3 Minuten, mit Gerät und Sitzungsbeginn; Konten mit Merkmal intern nie", () => {
+  const ord = mkdtempSync(join(tmpdir(), "skf-imspiel-")), K2 = kontoAblage(ord), A2 = adminAblage(ord), t0 = Date.parse("2026-12-21T15:00:00Z");
+  kontoAnlegen(K2, "berta", "berta-geheim-1"); kontoAnlegen(K2, "carl", "carl-geheim-12"); kontoAnlegen(K2, "dora", "dora-geheim-12");
+  const k = K2.konten(); k.dora.intern = { gruppe: "x" }; k.berta.land = "AT"; K2.kontenSchreiben(k);
+  nutzungMerken(A2, "berta", "iPad", t0); nutzungMerken(A2, "berta", undefined, t0 + 60e3, { neueSitzung: false });
+  nutzungMerken(A2, "carl", "Desktop", t0 - IM_SPIEL_MS - 120e3);
+  nutzungMerken(A2, "dora", "Handy", t0 + 60e3);
+  const l = imSpielListe(K2, A2, t0 + 90e3);
+  gleich(l.map((s) => s.name), ["berta"], "carl zu lange her, dora hat Merkmal");
+  gleich([l[0].geraet, l[0].land, l[0].seit], ["iPad", "AT", t0]);
+  gleich(imSpielListe(K2, A2, t0 + 60e3 + IM_SPIEL_MS + 1), []);
+  rmSync(ord, { recursive: true, force: true });
 });
 
 rmSync(ordner, { recursive: true, force: true });

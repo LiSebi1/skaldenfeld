@@ -12,6 +12,7 @@ import { discordPlanen } from "../server/discord.js";
 import { laufVerwaltung, laufHandler } from "../server/lauf.js";
 import { statistikAblage, zaehlerHandler, statistikAufraeumenPlanen } from "../server/statistik.js";
 import { ranglisteAblage, ranglisteHandler, ranglisteAufraeumenPlanen, planLader } from "../server/rangliste.js";
+import { erweiterungLaden, erweiterungApi } from "../server/erweiterung.js";
 import { readFile, stat, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join, extname, normalize } from "node:path";
@@ -74,6 +75,8 @@ ranglisteAufraeumenPlanen(ranglisteAbl, { jetzt: ranglisteJetzt });   // Wochen 
 const ranglistePlan = planLader(join(wurzel, "src", "daten", "herausforderungen.json"));
 const ranglisteApi = ranglisteHandler(kontoAbl, ranglisteAbl, ranglistePlan, { jetzt: ranglisteJetzt });
 const ranglisteQuelle = { ablage: ranglisteAbl, plan: ranglistePlan, jetzt: ranglisteJetzt };   // für Admin (Wochenplan, Auffällige) und Discord-Wochenpost
+// Optionale Erweiterung (server/erweiterung.js): SKALDENFELD_ERWEITERUNG oder /var/lib/skaldenfeld/erweiterung/index.js; ohne Datei passiert nichts. Bei gestellter Test-Uhr nicht geladen.
+if (!Number.isFinite(uhrStart)) await erweiterungLaden(erweiterungApi({ kontoAbl, ranglisteAbl, ranglistePlan, jetzt: ranglisteJetzt, wurzel, daten: DATEN }));
 const laeufe = laufVerwaltung();   // Mitschauen: Läufe nur im Arbeitsspeicher (server/lauf.js)
 const laufApi = laufHandler(kontoAbl, laeufe, { sicher: SICHER });
 // Social-Pakete (server/social.js): Ordner SKALDENFELD_SOCIAL, Standard = Geschwister-Ordner „social“ neben dem Datenordner (live /var/lib/skaldenfeld/social)

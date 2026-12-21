@@ -14,7 +14,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
 
   // ---------- Zustand ----------
   var D = { ich: null, uebersicht: null, aufgaben: null, spieler: [], missionen: null, meldungen: [], rechnungen: [], rechnungenGeladen: false, laeufe: [] };
-  var spielerFilter = "alle", rFilter = "alle", mStatus = "offen", mArt = "alle", mQuelle = "alle";
+  var spielerFilter = "alle", spielerArt = "alle", rFilter = "alle", mStatus = "offen", mArt = "alle", mQuelle = "alle";
   var anmeldung = { name: "", passwort: "" };
   var timer = null;
 
@@ -363,10 +363,41 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   function spielerFinden(name) { return D.spieler.filter(function (x) { return x.name === name; })[0]; }
   function istNeu(s) { var t = zeitMs(s.registriert || s.erstellt); return t != null && jetzt() - t < TAG; }
   function sperrbarNeu(s) { return istNeu(s) && s.herkunft === "registrierung" && !s.test && !s.gesperrt; }   // wie auf dem Server (server/admin.js neueSperren)
+  // Land als Flagge (wenn das Gerät Flaggen-Emojis zeigt, Windows nicht) oder als dezentes Kürzel
+  var flaggenOk = null;
+  function flaggenKann() {
+    if (flaggenOk !== null) return flaggenOk;
+    flaggenOk = false;
+    try {
+      var c = document.createElement("canvas"); c.width = 64; c.height = 32; var g = c.getContext("2d");
+      g.textBaseline = "top"; g.font = "24px 'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif"; g.fillStyle = "#000"; g.fillText(String.fromCodePoint(0x1f1e9, 0x1f1ea), 2, 2);
+      var dd = g.getImageData(0, 0, 64, 32).data;
+      for (var i = 0; i < dd.length; i += 4) if (dd[i + 3] > 200 && (Math.abs(dd[i] - dd[i + 1]) > 40 || Math.abs(dd[i + 1] - dd[i + 2]) > 40)) { flaggenOk = true; break; }
+    } catch (e) { /* ohne Canvas: Kürzel */ }
+    return flaggenOk;
+  }
+  function landHtml(code) {
+    if (!/^[A-Z]{2}$/.test(code || "")) return "";
+    var fl = String.fromCodePoint(0x1f1a5 + code.charCodeAt(0), 0x1f1a5 + code.charCodeAt(1));
+    return flaggenKann() ? '<span title="' + esc(code) + '">' + fl + "</span> " : '<span class="marke-s land" title="Land">' + esc(code) + "</span> ";
+  }
+  // Filter nach Gruppe: Alle / Echte / je weitere Gruppe, die es gibt (nur sichtbar, wenn es welche gibt)
+  var gruppenSig = "";
+  function gruppenLeiste() {
+    var g = {}; D.spieler.forEach(function (s) { var k = s.gruppe || "echt"; if (k !== "echt" && !g[k]) g[k] = s.kennzeichen || ""; });
+    var namen = Object.keys(g).sort(), sig = namen.join("|") + "#" + spielerArt, box = $("spieler-art");
+    box.hidden = !namen.length;
+    if (sig === gruppenSig) return;
+    gruppenSig = sig;
+    if (namen.indexOf(spielerArt) < 0 && spielerArt !== "alle" && spielerArt !== "echt") spielerArt = "alle";
+    box.innerHTML = '<button data-f="alle">Alle</button><button data-f="echt">Echte</button>' + namen.map(function (k) { return '<button data-f="' + esc(k) + '">' + esc((g[k] ? g[k] + " " : "") + k) + "</button>"; }).join("");
+    reiterAn("spieler-art", spielerArt);
+  }
   function spielerZeigen() {
     var q = $("spieler-suche").value.trim().toLowerCase(), MI = D.missionen || 0;
     var liste = D.spieler.filter(function (s) {
       if (q && String(s.name).toLowerCase().indexOf(q) < 0) return false;
+      if (spielerArt !== "alle" && (s.gruppe || "echt") !== spielerArt) return false;
       var a = zeitMs(s.zuletztAktiv);
       if (spielerFilter === "heute") return a != null && jetzt() - a < TAG;
       if (spielerFilter === "abo") return !!s.abo || geschenkAktiv(s);
@@ -376,14 +407,16 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       if (spielerFilter === "neu") return istNeu(s);
       return true;
     }).sort(function (a, b) { return (zeitMs(b.zuletztAktiv) || 0) - (zeitMs(a.zuletztAktiv) || 0); });
-    $("spieler-zahl").textContent = D.spieler.length + " Konten";
+    var fremd = D.spieler.filter(function (s) { return (s.gruppe || "echt") !== "echt"; }), kz = fremd.length && fremd[0].kennzeichen ? " " + fremd[0].kennzeichen : "";
+    $("spieler-zahl").textContent = D.spieler.length + " Konten" + (fremd.length ? " (" + fremd.length + kz + ")" : "");
+    gruppenLeiste();
     var nl = $("spieler-neu-leiste"), sperrbar = spielerFilter === "neu" ? liste.filter(sperrbarNeu) : [];
     nl.hidden = spielerFilter !== "neu";
     if (spielerFilter === "neu") nl.innerHTML = "<span>" + liste.length + " neu in den letzten 24 Stunden, davon " + sperrbar.length + " sperrbar (Test- und Admin-Konten sowie bereits gesperrte sind ausgenommen).</span>" +
       '<button class="knopf gefahr" data-a="neue-sperren"' + (sperrbar.length ? "" : " disabled") + ">⛔ Alle in dieser Liste sperren (" + sperrbar.length + ")</button>";
     $("spieler-liste").innerHTML = liste.length ? liste.map(function (s) {
       var f = fort(s), a = zeitMs(s.zuletztAktiv), online = a != null && jetzt() - a < 10 * MIN, u = num(s.umsatz);
-      return '<tr data-a="spieler-detail" data-name="' + esc(s.name) + '"><td class="t-name"><span class="name">' + esc(s.name) + "</span>" +
+      return '<tr data-a="spieler-detail" data-name="' + esc(s.name) + '"><td class="t-name">' + landHtml(s.land) + '<span class="name">' + esc(s.name) + "</span>" + (s.kennzeichen ? ' <span class="marke-s kennzeichen" title="' + esc(s.gruppe || "") + ' (nur im Admin sichtbar)">' + esc(s.kennzeichen) + "</span>" : "") +
         (s.gesperrt ? ' <span class="marke-s gesperrt">gesperrt</span>' : "") + (s.test ? ' <span class="marke-s test">🧪 Test</span>' : "") + (s.alpha ? ' <span class="marke-s alpha" title="Alpha-Tester seit ' + esc(datumKurz(zeitMs(s.registriert || s.alphaSeit))) + '">⚔️ Alpha-Tester</span>' : "") + (online ? ' <span class="marke-s online">online</span>' : "") + "</td>" +
         '<td class="t-fort"><div class="fort"><div class="leiste-m"><i style="width:' + (MI ? Math.min(100, f.g / MI * 100) : 0) + '%"></i></div><span>' + f.g + (MI ? "/" + MI : "") + " · " + f.st + " ★</span></div></td>" +
         '<td class="t-zeit">' + esc(wann(a)) + '</td><td class="t-geraet">' + esc(s.geraet || "–") + '</td><td class="t-mobil">' + esc(wann(a)) + " · " + esc(s.geraet || "–") + (u ? " · " + esc(euro(u)) : "") + "</td>" +
@@ -1266,11 +1299,11 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       detail.push((w.art === "ruhm_in_zeit" ? "⭐ " : "⏱ ") + esc(w.wertung));
       if (w.karte) detail.push(esc(rlKarte(w.karte)));
       if (w.zustand !== "geplant") {
-        detail.push(w.teilnehmer + (w.teilnehmer === 1 ? " Teilnehmer" : " Teilnehmer"));
+        detail.push(w.teilnehmer + " Teilnehmer" + (w.markiert ? " (" + w.markiert.n + (w.markiert.kennzeichen ? " " + esc(w.markiert.kennzeichen) : "") + ")" : ""));
         detail.push(w.versuche + (w.versuche === 1 ? " Versuch" : " Versuche"));
         if (w.auffaellig) detail.push('<span class="rl-warn">' + w.auffaellig + " auffällig</span>");
       }
-      var top = w.zustand !== "geplant" && w.top.length ? '<small class="rl-top">' + w.top.map(function (x) { return ["🥇", "🥈", "🥉"][x.platz - 1] + " " + esc(x.name) + " " + esc(x.text); }).join(" · ") + "</small>" : "";
+      var top = w.zustand !== "geplant" && w.top.length ? '<small class="rl-top">' + w.top.map(function (x) { return ["🥇", "🥈", "🥉"][x.platz - 1] + " " + esc(x.name) + (x.kennzeichen ? " " + esc(x.kennzeichen) : "") + " " + esc(x.text); }).join(" · ") + "</small>" : "";
       if (w.zustand !== "geplant" && !w.top.length) top = '<small class="rl-top">noch kein gültiges Ergebnis</small>';
       h += '<li><span class="rl-kw' + (w.zustand === "laeuft" ? " jetzt" : "") + '">KW ' + w.kw + "</span><span class=\"rl-mitte\"><b>" + esc(w.titel) + "</b><small>" + detail.join(" · ") + "</small>" + top + '</span><span class="rl-chips">' + chip + "</span></li>";
     });
@@ -1427,6 +1460,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   $("form-neupw").addEventListener("submit", function (e) { e.preventDefault(); });
   $("spieler-suche").addEventListener("input", spielerZeigen);
   $("r-suche").addEventListener("input", rechnungenZeigen);
+  $("spieler-art").addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("button"); if (b) { spielerArt = b.dataset.f; reiterAn("spieler-art", spielerArt); spielerZeigen(); } });
   document.querySelectorAll("#spieler-filter button").forEach(function (b) { b.addEventListener("click", function () { spielerFilter = b.dataset.f; reiterAn("spieler-filter", spielerFilter); spielerZeigen(); }); });
   document.querySelectorAll("#r-filter button").forEach(function (b) { b.addEventListener("click", function () { rFilter = b.dataset.f; reiterAn("r-filter", rFilter); rechnungenZeigen(); }); });
   document.querySelectorAll("#m-status button").forEach(function (b) { b.addEventListener("click", function () { mStatus = b.dataset.f; reiterAn("m-status", mStatus); meldungenZeigen(); }); });

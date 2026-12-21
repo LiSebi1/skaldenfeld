@@ -1,5 +1,10 @@
 {
- "_hinweis": "Wochen-Herausforderungen (Rangliste). Format und Wertungsarten: src/logik/herausforderung.js. „mission“ hat die Form einer Kampagnen-Mission; alle Freischaltungen der Kampagne gelten für alle Spieler. „bot“ = Ergebnisse von werkzeuge/durchspielen.mjs --hf <woche> in den drei Stilen, „grenzen“ = daraus abgeleitete Plausibilitätsgrenzen für den Server (min/max des Werts). Am_laengsten_halten ist bewusst nicht dabei (siehe herausforderung.js).",
+ "_hinweis": "„preise“ = Gewinne für Platz 1–3 (ohne Geldwert), gilt für alle Wochen; eine Woche kann es mit eigenem „preise“ überschreiben. Wochen-Herausforderungen (Rangliste). Format und Wertungsarten: src/logik/herausforderung.js. „mission“ hat die Form einer Kampagnen-Mission; alle Freischaltungen der Kampagne gelten für alle Spieler. „bot“ = Ergebnisse von werkzeuge/durchspielen.mjs --hf <woche> in den drei Stilen, „grenzen“ = daraus abgeleitete Plausibilitätsgrenzen für den Server (min/max des Werts). Am_laengsten_halten ist bewusst nicht dabei (siehe herausforderung.js).",
+ "preise": [
+  { "platz": 1, "symbol": "🥇", "ruhm": 30, "titel": "Wochensieger", "titel_en": "Weekly Champion" },
+  { "platz": 2, "symbol": "🥈", "ruhm": 20 },
+  { "platz": 3, "symbol": "🥉", "ruhm": 10 }
+ ],
  "wochen": [
   {
    "woche": "2026-W52",

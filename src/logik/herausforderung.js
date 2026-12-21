@@ -98,6 +98,45 @@ export function restZerlegt(ms) {
   return { tage: Math.floor(std / 24), stunden: std % 24 };
 }
 
+// ---------- Preise (Platz 1–3) ----------
+// Nur Spiel-Belohnungen ohne Geldwert. Standard für alle Wochen: P.preise (oberste Ebene des Plans); eine Woche darf ihn mit
+// h.preise überschreiben. Ein Preis: { platz (1–3), symbol, ruhm (Clan-Ruhm), titel?, titel_en? (Titel am Konto) }.
+export const MAX_GEWINN_WOCHEN = 8;   // so viele abgeschlossene Wochen schaut der Server zurück
+export function preiseFuer(P, woche) {
+  const h = herausforderungNach(P, woche);
+  const roh = h && Array.isArray(h.preise) ? h.preise : P && Array.isArray(P.preise) ? P.preise : [];
+  return roh.filter((p) => p && Number.isInteger(p.platz) && p.platz >= 1 && p.platz <= 3).sort((a, b) => a.platz - b.platz);
+}
+export const preisFuerPlatz = (preise, platz) => (Array.isArray(preise) ? preise : []).find((p) => p.platz === platz) || null;
+
+// Gewinne aus der Rangliste einmalig im Kampagnenstand gutschreiben.
+// meineGewinne: [{ woche, kw, platz, titel, titel_en }] vom Server; preise: Liste oder Funktion woche → Liste.
+// Gutschrift: Clan-Ruhm (kamp.clanRuhm) und kamp.wochenGewinne[woche] = { platz, ruhm, am, titel, titel_en, kw } – eine Woche wird nie zweimal vergeben.
+// Alte Stände ohne wochenGewinne funktionieren. Gibt die NEU vergebenen zurück ([{ woche, kw, platz, ruhm, titel, titel_en }], älteste zuerst).
+export function gewinneEinloesen(kamp, meineGewinne, preise, jetzt = Date.now()) {
+  const neu = [];
+  if (!kamp || !Array.isArray(meineGewinne)) return neu;
+  const fuer = typeof preise === "function" ? preise : () => preise;
+  const sortiert = [...meineGewinne].filter((g) => g && WOCHE_MUSTER.test(String(g.woche)) && g.platz >= 1 && g.platz <= 3).sort((a, b) => (a.woche < b.woche ? -1 : a.woche > b.woche ? 1 : 0));
+  for (const g of sortiert) {
+    if (!kamp.wochenGewinne || typeof kamp.wochenGewinne !== "object") kamp.wochenGewinne = {};
+    if (Object.hasOwn(kamp.wochenGewinne, g.woche)) continue;
+    const p = preisFuerPlatz(fuer(g.woche), g.platz);
+    const ruhm = p && Number.isFinite(p.ruhm) ? p.ruhm : 0;
+    const titel = g.titel || (p && p.titel) || null, titel_en = g.titel_en || (p && p.titel_en) || null;
+    kamp.wochenGewinne[g.woche] = { platz: g.platz, ruhm, am: jetzt, kw: g.kw || null, titel, titel_en };
+    kamp.clanRuhm = (kamp.clanRuhm || 0) + ruhm;
+    neu.push({ woche: g.woche, kw: g.kw || null, platz: g.platz, ruhm, titel, titel_en });
+  }
+  return neu;
+}
+// Neuester Titel aus den Gewinnen (für das Konto-Menü): { woche, kw, titel, titel_en } oder null
+export function neuesterTitel(kamp) {
+  const wg = kamp && kamp.wochenGewinne && typeof kamp.wochenGewinne === "object" ? kamp.wochenGewinne : {};
+  const w = Object.keys(wg).filter((k) => wg[k] && wg[k].titel).sort().pop();
+  return w ? { woche: w, kw: wg[w].kw || Number(w.split("-W")[1]), titel: wg[w].titel, titel_en: wg[w].titel_en } : null;
+}
+
 // ---------- Wertung ----------
 export const kleinerIstBesser = (art) => art === "schnellster_sieg";
 // Ist a besser als b? (b null = noch nichts)

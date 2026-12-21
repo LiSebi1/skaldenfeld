@@ -84,3 +84,16 @@
   .st-trichter .st-hz { grid-template-columns: minmax(84px, 120px) minmax(0, 1fr) auto; }
   .st-kacheln { gap: 10px; }
 }
+
+/* „gerade online“: Liste beim Darüberfahren bzw. Antippen */
+.st-live-chip { position: relative; cursor: default; }
+.st-wer { display: none; position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; width: max-content; min-width: 240px; max-width: min(360px, calc(100vw - 32px)); background: var(--flaeche); border: 1px solid var(--linie); border-radius: 12px; padding: 10px 12px; box-shadow: 0 10px 30px rgba(0,0,0,.45); font-weight: 400; white-space: normal; text-align: left; }
+.st-live-chip:hover .st-wer, .st-live-chip:focus-within .st-wer, .st-live-chip.auf .st-wer { display: block; }
+.st-wer-kopf { font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--dim, #a99a82); margin: 2px 0 4px; }
+.st-wer-kopf + p, .st-wer-liste + p { margin-top: 0; }
+.st-wer-liste { list-style: none; margin: 0 0 8px; padding: 0; font-size: 13.5px; }
+.st-wer-liste li { padding: 3px 0; }
+.st-wer-liste a { color: var(--text, #f0e7d6); font-weight: 700; text-decoration: none; }
+.st-wer-liste a:hover { text-decoration: underline; }
+.st-wer-land { display: inline-block; font-size: 10.5px; font-weight: 800; border: 1px solid var(--linie); border-radius: 4px; padding: 0 4px; margin-right: 2px; color: var(--dim, #a99a82); }
+@media (max-width: 520px) { .st-wer { right: auto; left: 0; } }

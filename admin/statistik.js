@@ -119,6 +119,32 @@
   }
   function diagrammLeer(el) { el.innerHTML = '<div class="leer-klein">' + LEER + "</div>"; }
 
+  /* ---------- „gerade online“: wer ist da (Maus darüber bzw. antippen) ---------- */
+  function verteilung(o) {
+    var l = Object.keys(o || {}).map(function (k) { return [k, o[k]]; }).sort(function (a, b) { return b[1] - a[1]; });
+    return l.map(function (x) { return (x[1] > 1 ? x[1] + " × " : "") + esc(x[0] === "unbekannt" ? "?" : x[0]); }).join(", ");
+  }
+  function werOnline() {
+    var el = $("st-wer"); if (!el) return;
+    var sp = R.imSpiel || [], d = R.liveDetail || { web: {}, spiel: {} }, h = "";
+    h += '<div class="st-wer-kopf">Im Spiel · angemeldet</div>';
+    if (!sp.length) h += '<p class="klein">Gerade niemand angemeldet im Spiel.</p>';
+    else h += '<ul class="st-wer-liste">' + sp.map(function (s) {
+      var min = s.seit ? Math.max(1, Math.round((Date.now() - new Date(s.seit).getTime()) / 60000)) : null;
+      return '<li><a href="#spieler" data-a="spieler-detail" data-name="' + esc(s.name) + '">' + (s.land ? '<span class="st-wer-land">' + esc(s.land) + "</span> " : "") + esc(s.anzeige || s.name) + "</a>" +
+        (s.test ? ' <span class="marke-s test">🧪</span>' : "") + '<span class="klein"> · ' + esc(s.geraet || "?") + (min ? " · seit " + min + " Min." : "") + "</span></li>";
+    }).join("") + "</ul>";
+    if (R.live.spiel > sp.length) h += '<p class="klein">+ ' + (R.live.spiel - sp.length) + " ohne Anmeldung bzw. nicht zuordenbar</p>";
+    h += '<div class="st-wer-kopf">Auf der Website · anonym</div>';
+    h += R.live.web ? '<p class="klein">' + verteilung(d.web && d.web.geraete) + (d.web && d.web.laender ? " · " + verteilung(d.web.laender) : "") + "</p>" : '<p class="klein">Gerade niemand.</p>';
+    el.innerHTML = h;
+  }
+  (function () {
+    var c = $("st-live-chip"); if (!c) return;
+    c.addEventListener("click", function (e) { if (e.target.closest("a")) { c.classList.remove("auf"); return; } c.classList.toggle("auf"); });
+    document.addEventListener("pointerdown", function (e) { if (!e.target.closest("#st-live-chip")) c.classList.remove("auf"); });
+  })();
+
   /* ---------- Zeichnen ---------- */
   function zeichneAlles() {
     if (!R) return;
@@ -126,7 +152,8 @@
     var q = proz(j.reg, j.besucher), qv = proz(v.reg, v.besucher);
     var zeitName = z === 1 ? "heute bis " + R.stunde + " Uhr" : "letzte " + z + " Tage";
     $("st-datum").textContent = tagDatum(R.heute) + " " + String(R.heute).slice(0, 4);
-    $("st-live").textContent = "gerade online: " + R.live.web + " auf der Website, " + R.live.spiel + " im Spiel";
+    $("st-live").textContent = "gerade online: " + R.live.web + " auf der Website, " + Math.max(R.live.spiel, (R.imSpiel || []).length) + " im Spiel";   // angemeldete Spieler (Puls) zählen mit, auch wenn ihr Zähler-Ereignis fehlt
+    werOnline();
 
     var e = R.echt || { besucher: 0, basisSeiten: 0, tiefe: {}, dauer: {}, klicks: 0, seiten: [], geraete: [], laender: [], quellen: [], klicksLaender: [] };
     var web = !spiel, nurWeb = "nur auf der Website";

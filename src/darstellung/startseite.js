@@ -181,7 +181,7 @@ export function zeigeStartseite(opts) {
     karteAuffrischen(rl);
     zeigeRangliste({ rl, angemeldet: !!konto?.name, onSpielen: () => opts.onHerausforderung?.(rl.woche), onAnmelden: () => { document.getElementById("rl-fenster")?.remove(); (konto?.anmeldenRangliste || konto?.anmelden)?.call(konto); } });
   }
-  ranglisteHolen().then(karteAuffrischen).catch(() => {});   // nur die Karte beschriften; ohne Netz bleibt der neutrale Text
+  ranglisteHolen().then((rl) => { karteAuffrischen(rl); opts.onRangliste?.(rl); }).catch(() => {});   // nur die Karte beschriften; ohne Netz bleibt der neutrale Text
   if (opts.ranglisteOffen) ranglisteOeffnen();
   function mehrspieler() {
     const arten = mehrspielerArten().map((a) => {

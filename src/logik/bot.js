@@ -34,6 +34,7 @@
 import { erzeugeKarte, grenztAnEigenes, gebietNachId } from "./gebietskarte.js";
 import * as W from "./wirtschaft.js";
 import * as A from "./armee.js";
+import { zufallMulberry } from "./zufall.js";
 import * as KI from "./ki.js";
 import * as MI from "./mission.js";
 import { bonusFuer, nutzungsVorschlaege, eignung } from "./standort.js";
@@ -70,7 +71,7 @@ export function missionAufsetzen({ T, D, E, K }, missionId, ladeKarte, clanruhm 
 }
 
 // Der Bot. (Der Rumpf ist aus dem früheren Skript übernommen und bewusst nicht eingerückt, damit Vergleiche leicht bleiben.)
-export function erzeugeBot({ karte, z, D, E, T, K, mission, stil = "normal", entscheidAlle = 2, dt = 0.25, debug = null, dreiSterne = true }) {   // dreiSterne: false schaltet den 3-Sterne-Plan ab (nur für Gegenproben/Tests)
+export function erzeugeBot({ karte, z, D, E, T, K, mission, stil = "normal", entscheidAlle = 2, dt = 0.25, debug = null, dreiSterne = true, streuung = null }) {   // dreiSterne: false schaltet den 3-Sterne-Plan ab (nur für Gegenproben/Tests)
 const STIL = STILE[stil];
 if (!STIL) throw new Error("Unbekannter Stil: " + stil);
 const dbgAb = debug?.ab ?? null, dbgPlatz = debug?.platz ?? null, dbgSchreibe = debug?.schreibe || (() => {});
@@ -1158,8 +1159,32 @@ function absichten(t) {
   while (!r.done) { const ok = ausfuehren(r.value); liste.push({ ...r.value, ok }); r = it.next(ok); }
   return liste;
 }
+// Menschliche Streuung (nur wenn `streuung` = { saat, koennen 0..1 } gesetzt ist; sonst bleibt alles exakt wie bisher):
+// schwankendes Entscheidungs-Intervall, Zögerpausen, gelegentlich ausgelassene Entscheidungen – deterministisch aus der Saat.
+const sZufall = streuung ? zufallMulberry(streuung.saat) : null;
+const sKoennen = streuung ? Math.min(1, Math.max(0, Number.isFinite(streuung.koennen) ? streuung.koennen : 0.5)) : 1;
+function streuungEntscheidungFertig() {
+  fertigmeldungen();
+  const r = sZufall, schwach = 1 - sKoennen;
+  let d = entscheidAlle * (0.7 + r() * (0.9 + 2.2 * schwach));          // schwankendes Intervall (schwächer = langsamer, ungleichmäßiger)
+  if (r() < 0.05 + 0.16 * schwach) d += 8 + r() * (20 + 120 * schwach);  // Zögerpause (Handy weg, nachgedacht …)
+  naechsteEntscheidung += d;
+}
 function spieleBis(max) {
   start();
+  if (sZufall) {
+    while (jetzt < max && !z.mission.ende) {
+      weltSchritt();
+      if (z.mission.ende) break;
+      if (entscheidungFaellig()) {
+        if (sZufall() < 0.22 * (1 - sKoennen)) fertigmeldungen();   // diese Entscheidung ausgelassen
+        else entscheide();
+        streuungEntscheidungFertig();
+      }
+      minutenpruefung();
+    }
+    return;
+  }
   while (jetzt < max && !z.mission.ende) {
     weltSchritt();
     if (z.mission.ende) break;

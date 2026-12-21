@@ -6,7 +6,7 @@
 // Das Spiel läuft im Browser, der Server sieht nur das, was der Browser schickt. Ein Spieler kann also ein erfundenes Ergebnis senden.
 // Für die Alpha gibt es deshalb NUR eine Plausibilitätsprüfung (kein Schutz gegen entschlossene Fälscher):
 //   - angemeldetes Konto nötig (Alpha-Konto, Anmelde-Cookie wie überall), höchstens 40 Einreichungen je Konto und Tag (Wiener Tag)
-//   - Wert innerhalb der Grenzen (grenzen.min / grenzen.max der Herausforderung, aus den Prüfläufen des Bots abgeleitet)
+//   - Wert innerhalb der Grenzen (grenzen.min / grenzen.max der Herausforderung, aus den Prüfläufen des Spieler-Bots (werkzeuge/durchspielen.mjs) abgeleitet)
 //   - gemessene Spieldauer passt zum Wert, echte Zeit (Wanduhr) passt zur Spielzeit (höchstens Tempo 8×)
 //   - kompakte Ablauf-Spur ([Spielzeit, Siedler, Gebiete, Ruhm, Tempo] alle ~30 s) fehlt nicht, ist lückenlos, Ruhm sinkt nie
 //   Unplausibles wird GESPEICHERT, aber als „auffällig“ markiert und nicht in der öffentlichen Tabelle gezeigt; der Spieler sieht nur
@@ -15,19 +15,24 @@
 //   „sperren“ (das Konto ist für diese Woche aus der Rangliste, alle seine Einträge sind verborgen) oder „zurücksetzen“.
 //   Wer entschieden hat und wann, steht in spieler.<name>.entscheidung (aktuell) und .entscheidungen (Verlauf, höchstens 30).
 // Vor echten Preisen braucht es eine Replay- oder Server-Prüfung (z. B. Spielbefehle aufzeichnen und serverseitig nachrechnen).
-// Belohnung heute: nur 🥇🥈🥉 am Namen in der Tabelle der Folgewoche – keine Preise.
+// Belohnung heute: 🥇🥈🥉 am Namen in der Tabelle der Folgewoche und Spiel-Belohnungen ohne Geldwert für Platz 1–3 (src/daten/herausforderungen.json „preise“,
+// einmal je Woche beim nächsten Spielstart im Spiel gutgeschrieben, GET /api/rangliste liefert dafür „meineGewinne“).
 //
-// Datenschutz: gespeichert werden Kontoname, Ergebnis, Zeit, Dauer und eine Kurzform der Ablauf-Spur – keine IP, kein Gerät.
+// Datenschutz: gespeichert werden Kontoname, Ergebnis, Zeit, Dauer, eine Kurzform der Ablauf-Spur und das LAND (Zwei-Buchstaben-Code,
+// vom Spiel aus der Spracheinstellung des Browsers abgeleitet, z. B. de-AT → AT; der erste Wert bleibt, gespeichert am Konto: Feld `land` in
+// konten.json, siehe kontoLandSetzen in konto.js) – keine IP, kein Gerät. Das Land wird in der Rangliste als Flagge vor dem Namen gezeigt (öffentlich: land oder null).
 // Ablage: <Datenordner>/rangliste/<woche>.json (atomar geschrieben), Wochen älter als 1 Jahr werden täglich gelöscht.
+// Einträge, die eine Erweiterung direkt einträgt (ergebnisEintragen), tragen das Merkmal `intern` ({ kennzeichen }); öffentlich ist daran nichts
+// erkennbar, nur die Admin-Ansicht zeigt das Kennzeichen.
 //
 // Schnittstelle:
 //   GET  /api/rangliste            aktuelle Woche: Herausforderung, Restzeit, Top 10, eigener Stand (wenn angemeldet), Teilnehmer, Vorwoche (Top 3)
-//   POST /api/rangliste/ergebnis   { woche, wert, dauer_s, wand_s, verlauf } (nur angemeldet, Kopf X-Skaldenfeld: 1)
+//   POST /api/rangliste/ergebnis   { woche, wert, dauer_s, wand_s, verlauf, land? } (nur angemeldet, Kopf X-Skaldenfeld: 1)
 // Fehlertexte: Deutsch, mit Kopf „X-Sprache: en“ Englisch.
 
 import { readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync, unlinkSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { sitzungPruefen, cookieWert, sende, koerper } from "./konto.js";
+import { sitzungPruefen, cookieWert, sende, koerper, kontoLandSetzen } from "./konto.js";
 import * as HF from "../src/logik/herausforderung.js";
 
 export const MAX_KOERPER = 16 * 1024;
@@ -36,6 +41,20 @@ export const BURST_MAX = 6;                       // höchstens 6 Einreichungen 
 export const TOP_ANZAHL = 10;
 export const BEHALTEN_MS = 366 * 864e5;           // 12 Monate (+1 Tag Luft) nach Wochenende
 const MAX_AUFFAELLIG = 20;                        // je Konto und Woche (Speicher schonen)
+
+// ---------- Land ----------
+// Gültige ISO-3166-1-Codes (Alpha-2). Alles andere wird ignoriert (kein Land).
+export const LAENDER = new Set(("AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ " +
+  "DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP " +
+  "KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM " +
+  "PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ " +
+  "UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW").split(" "));
+// Prüft einen vom Spiel geschickten Wert: gültiger Code (Großbuchstaben) oder null
+export function landPruefen(v) {
+  if (typeof v !== "string") return null;
+  const c = v.trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(c) && LAENDER.has(c) ? c : null;
+}
 
 // ---------- Ablage ----------
 export function ranglisteAblage(verzeichnis) {
@@ -106,14 +125,14 @@ export function wirksamerBester(art, s) {
   if (e && e.aktion === "freigegeben") for (const x of s.auffaellig || []) if (x.zeit <= e.zeit && HF.besser(art, x.wert, b ? b.wert : null)) b = x;
   return b;
 }
-const gueltigeSpieler = (art, woche) => HF.sortiere(art, Object.entries(woche.spieler).map(([id, s]) => [id, s, wirksamerBester(art, s)]).filter(([, , b]) => b).map(([id, s, b]) => ({ id, name: s.name || id, wert: b.wert, zeit: b.zeit, versuche: s.versuche || 0 })));
+const gueltigeSpieler = (art, woche) => HF.sortiere(art, Object.entries(woche.spieler).map(([id, s]) => [id, s, wirksamerBester(art, s)]).filter(([, , b]) => b).map(([id, s, b]) => ({ id, name: s.name || id, wert: b.wert, zeit: b.zeit, versuche: s.versuche || 0, intern: s.intern || null, landEintrag: s.land || null })));
 // Top 3 der Vorwoche: [{ platz, name, id, wert }] (nur gültige Ergebnisse; Gleichstand = gleicher Platz, bei mehr als 3 Gleichplatzierten die ersten drei)
 export function topDrei(art, woche) {
   const liste = gueltigeSpieler(art, woche), out = [];
   for (const s of liste) {
     const platz = HF.rangVon(art, s.wert, liste.filter((x) => x !== s).map((x) => x.wert));
     if (platz > 3) break;
-    out.push({ platz, id: s.id, name: s.name, wert: s.wert });
+    out.push({ platz, id: s.id, name: s.name, wert: s.wert, intern: s.intern || null, landEintrag: s.landEintrag });
     if (out.length >= 3) break;
   }
   return out;
@@ -131,12 +150,15 @@ function wirdGeprueft(art, s) {
 const MEDAILLE = ["🥇", "🥈", "🥉"];
 
 // GET /api/rangliste
-export function ranglisteLesen(ablage, plan, name, jetzt = Date.now()) {
+// Land eines Eintrags: festes Land im Eintrag bzw. gemerktes Land des Kontos, sonst null (öffentlich: kein Unterschied zwischen beiden)
+// kontoLand(id) → Land aus dem Konto (Feld `land`) oder null; ohne diese Funktion zählt nur das Land im Eintrag
+const landVon = (kontoLand, id, eintragLand) => { const l = kontoLand ? kontoLand(id) : null; return LAENDER.has(l) ? l : eintragLand && LAENDER.has(eintragLand) ? eintragLand : null; };
+function ranglisteGrundLesen(ablage, plan, name, jetzt, kontoLand) {
   const a = HF.aktuell(plan, jetzt);
   if (a.zustand === "keine") return { zustand: "keine" };
   const h = a.h;
   const grund = { zustand: a.zustand, woche: a.woche, id: h.id, titel: h.titel, titel_en: h.titel_en, regel: h.regel, regel_en: h.regel_en,
-    wertung: { art: h.wertung.art, limit_s: h.wertung.limit_s || null }, bild: h.bild || null };
+    wertung: { art: h.wertung.art, limit_s: h.wertung.limit_s || null }, bild: h.bild || null, preise: HF.preiseFuer(plan, a.woche) };
   if (a.zustand === "startet") return { ...grund, beginn: a.beginn, bisStartMs: a.bisStartMs };
   const art = h.wertung.art, wo = ablage.lies(a.woche), liste = gueltigeSpieler(art, wo);
   // Vorwoche: Top 3 mit Medaillen am Namen
@@ -144,17 +166,42 @@ export function ranglisteLesen(ablage, plan, name, jetzt = Date.now()) {
   let vorwoche = null, medaille = new Map();
   if (vh) {
     const top = topDrei(vh.wertung.art, ablage.lies(vw));
-    vorwoche = { woche: vw, titel: vh.titel, titel_en: vh.titel_en, art: vh.wertung.art, top: top.map((x) => ({ platz: x.platz, name: x.name, wert: x.wert })) };
+    vorwoche = { woche: vw, titel: vh.titel, titel_en: vh.titel_en, art: vh.wertung.art, top: top.map((x) => ({ platz: x.platz, name: x.name, wert: x.wert, land: landVon(kontoLand, x.id, x.landEintrag) })) };
     for (const x of top) medaille.set(x.id, MEDAILLE[x.platz - 1]);
   }
-  const zeile = (s) => ({ platz: HF.rangVon(art, s.wert, liste.filter((x) => x !== s).map((x) => x.wert)), name: s.name, wert: s.wert, versuche: s.versuche, abzeichen: medaille.get(s.id) || null });
+  const zeile = (s) => ({ platz: HF.rangVon(art, s.wert, liste.filter((x) => x !== s).map((x) => x.wert)), name: s.name, wert: s.wert, versuche: s.versuche, abzeichen: medaille.get(s.id) || null, land: landVon(kontoLand, s.id, s.landEintrag) });
   const top = liste.slice(0, TOP_ANZAHL).map(zeile);
   let ich = null;
   if (name) {
     const s = wo.spieler[name], m = liste.find((x) => x.id === name);
-    ich = { name: s?.name || name, bestwert: m ? m.wert : null, platz: m ? zeile(m).platz : null, versuche: s?.versuche || 0, wirdGeprueft: wirdGeprueft(art, s), abzeichen: medaille.get(name) || null };
+    ich = { name: s?.name || name, bestwert: m ? m.wert : null, platz: m ? zeile(m).platz : null, versuche: s?.versuche || 0, wirdGeprueft: wirdGeprueft(art, s), abzeichen: medaille.get(name) || null, land: landVon(kontoLand, name, s?.land) };
   }
   return { ...grund, beginn: a.beginn, ende: a.ende, restMs: a.restMs, teilnehmer: liste.length, top, ich, vorwoche };
+}
+
+// Platzierungen 1–3 dieses Spielers in den letzten 8 abgeschlossenen Wochen (dieselbe Top-3-Regel wie Abzeichen und Vorwoche: auffällige
+// und gesperrte Ergebnisse zählen nicht): [{ woche, kw, platz, titel, titel_en }]. titel = Titel des Preises (null bei Platz 2/3).
+export function meineGewinneLesen(ablage, plan, name, jetzt = Date.now()) {
+  const out = [];
+  if (!name) return out;
+  let w = HF.wochenKennung(jetzt);
+  for (let i = 0; i < HF.MAX_GEWINN_WOCHEN; i++) {
+    w = HF.vorWoche(w);
+    if (!w) break;
+    const h = HF.herausforderungNach(plan, w);
+    if (!h) continue;
+    const x = topDrei(h.wertung.art, ablage.lies(w)).find((t) => t.id === name);
+    if (!x) continue;
+    const p = HF.preisFuerPlatz(HF.preiseFuer(plan, w), x.platz);
+    out.push({ woche: w, kw: kwNummer(w), platz: x.platz, titel: (p && p.titel) || null, titel_en: (p && p.titel_en) || null });
+  }
+  return out;
+}
+// GET /api/rangliste: Herausforderung/Tabelle + (nur angemeldet) meineGewinne
+export function ranglisteLesen(ablage, plan, name, jetzt = Date.now(), kontoLand = null) {
+  const r = ranglisteGrundLesen(ablage, plan, name, jetzt, kontoLand);
+  if (name) r.meineGewinne = meineGewinneLesen(ablage, plan, name, jetzt);
+  return r;
 }
 
 // Burst-Bremse im Arbeitsspeicher (nur Kontoname, keine Adresse)
@@ -201,6 +248,7 @@ export function ergebnisAnnehmen(ablage, plan, konto, eingabe, jetzt = Date.now(
   const verlauf = Array.isArray(b.verlauf) ? b.verlauf.slice(0, 401).map((p) => (Array.isArray(p) ? p.slice(0, 5).map(Number) : null)) : null;
   const wert = Math.round(b.wert * 10) / 10;
   const pr = HF.plausibel(h, { wert, dauer_s: b.dauer_s, wand_s: b.wand_s, verlauf: verlauf && verlauf.every(Boolean) ? verlauf : null });
+  if (konto.landSetzen) { try { const c = landPruefen(b.land); if (c) konto.landSetzen(c); } catch (e) { console.error("Rangliste: Land nicht gespeichert:", e.message); } }   // der erste Wert bleibt (am Konto)
   s.versuche = (s.versuche || 0) + 1;
   s.tage = s.tage || {}; s.tage[heute] = (s.tage[heute] || 0) + 1;
   const eintrag = { wert, zeit: jetzt, dauer_s: Math.round(b.dauer_s * 10) / 10, wand_s: Math.round(b.wand_s), spur: spurKurz(verlauf && verlauf.every(Boolean) ? verlauf : [], b.v) };
@@ -231,15 +279,16 @@ export function wertungText(w) {
   if (w.art === "ruhm_in_zeit") return "meister Ruhm in " + Math.round((w.limit_s || 0) / 60) + " Min.";
   return "schnellster Sieg";
 }
-// Bot-Prüfläufe aus dem Plan: { sieg: Anzahl gelöster, gesamt }
+// Prüfläufe des Spieler-Bots aus dem Plan: { sieg: Anzahl gelöster, gesamt }
 const botErgebnis = (h) => {
   const b = h && h.bot && typeof h.bot === "object" ? Object.values(h.bot) : [];
   return b.length ? { sieg: b.filter((x) => x && x.sieg === true).length, gesamt: b.length } : null;
 };
-const topZeilen = (art, top) => top.map((x) => ({ platz: x.platz, name: x.name, wert: x.wert, text: HF.wertText(art, x.wert) }));
+const kennz = (x) => (x && x.intern && x.intern.kennzeichen ? String(x.intern.kennzeichen).slice(0, 8) : null);
+const topZeilen = (art, top) => top.map((x) => ({ platz: x.platz, name: x.name, wert: x.wert, text: HF.wertText(art, x.wert), kennzeichen: kennz(x) }));   // kennzeichen: nur für den Admin
 
 // GET /admin/api/rangliste: Plan mit Ständen und die Liste der Auffälligen (nie Geheimnisse, nur Kontonamen und Ergebnisse)
-export function ranglisteAdminAnsicht(ablage, plan, jetzt = Date.now()) {
+export function ranglisteAdminAnsicht(ablage, plan, jetzt = Date.now(), kontoLand = null) {
   const wochen = [...HF.planWochen(plan)].filter((h) => h && HF.wochenGrenzen(h.woche)).sort((a, b) => (a.woche < b.woche ? -1 : a.woche > b.woche ? 1 : 0));
   const out = [], auff = [], aktWoche = HF.wochenKennung(jetzt);
   for (const h of wochen) {
@@ -251,7 +300,9 @@ export function ranglisteAdminAnsicht(ablage, plan, jetzt = Date.now()) {
       zustand, beginn: g.beginn, ende: g.ende, restMs: zustand === "laeuft" ? g.ende - jetzt : null, bot: botErgebnis(h),
       teilnehmer: liste.length, versuche: alle.reduce((s, x) => s + (x.versuche || 0), 0),
       auffaellig: alle.filter((x) => (x.auffaellig || []).length && !(x.entscheidung && x.entscheidung.aktion)).length,
-      top: topZeilen(art, topDrei(art, wo)) };
+      top: topZeilen(art, topDrei(art, wo)),
+      markiert: (() => { const m = liste.filter((x) => x.intern); return m.length ? { n: m.length, kennzeichen: kennz(m[0]) } : null; })(),   // nur Admin: Teilnehmer mit Merkmal
+      liste: zustand === "geplant" ? [] : liste.slice(0, 100).map((x) => ({ platz: HF.rangVon(art, x.wert, liste.filter((y) => y !== x).map((y) => y.wert)), name: x.name, wert: x.wert, text: HF.wertText(art, x.wert), versuche: x.versuche, land: landVon(kontoLand, x.id, x.landEintrag), kennzeichen: kennz(x) })) };
     out.push(z);
     for (const [id, s] of Object.entries(wo.spieler)) {
       const a = Array.isArray(s.auffaellig) ? s.auffaellig : [];
@@ -323,14 +374,15 @@ export function ranglisteHandler(kontoAbl, ablage, plan, opts = {}) {
       const name = sitzungPruefen(kontoAbl, cookieWert(req, "skaldenfeld_sitzung"));   // Sitzung gegen die echte Uhr (die Test-Uhr betrifft nur die Wochen)
       if (url === "/api/rangliste") {
         if (req.method !== "GET") return fehler(405, ["Nur GET", "GET only"]), true;
-        return sende(res, 200, ranglisteLesen(ablage, holePlan(), name, jetzt())), true;
+        const konten = kontoAbl.konten();   // einmal lesen: Land je Eintrag aus dem Konto
+        return sende(res, 200, ranglisteLesen(ablage, holePlan(), name, jetzt(), (id) => (Object.hasOwn(konten, id) ? konten[id].land : null))), true;
       }
       if (req.method !== "POST") return fehler(405, ["Nur POST", "POST only"]), true;
       if (req.headers["x-skaldenfeld"] !== "1") return fehler(403, ["Nicht erlaubt", "Not allowed"]), true;   // gegen fremde Seiten
       if (!name) return fehler(401, ["Nicht angemeldet", "Not logged in"]), true;
       if (!bremse.erlaubt(name)) return fehler(429, ["Zu viele Ergebnisse auf einmal – bitte kurz warten.", "Too many results at once – please wait a moment."]), true;
       const b = await koerper(req, MAX_KOERPER);
-      const konto = { name, anzeige: kontoAbl.konten()[name]?.anzeige || name };
+      const konto = { name, anzeige: kontoAbl.konten()[name]?.anzeige || name, landSetzen: (c) => kontoLandSetzen(kontoAbl, name, c) };
       const r = ergebnisAnnehmen(ablage, holePlan(), konto, b, jetzt());
       if (!r.ok) return fehler(r.code, r.grund), true;
       const { ok, auffaellig, ...rest } = r;   // „auffaellig“ bleibt intern (der Spieler sieht nur „wird geprüft“)
@@ -339,4 +391,18 @@ export function ranglisteHandler(kontoAbl, ablage, plan, opts = {}) {
       return fehler(e.code === 413 ? 413 : 400, e.code === 413 ? ["Zu groß", "Too large"] : ["Fehlerhafte Anfrage", "Bad request"]), true;
     }
   };
+}
+
+// Ergebnis direkt in die Ablage eintragen, ohne Plausibilitätsprüfung (für Erweiterungen, die selbst gerechnete Läufe eintragen).
+// spieler = { id (Schlüssel, normalisierter Name), name (Anzeige), land?, intern? ({ kennzeichen }) }. Der Eintrag zählt ganz normal (Tabelle, Abzeichen);
+// Versuchszähler steigt, das beste Ergebnis zählt. Gehört der Schlüssel einem Eintrag ohne `intern`, wird nichts verändert (false).
+export function ergebnisEintragen(ablage, woche, art, spieler, wert, zeit = Date.now()) {
+  const wo = ablage.lies(woche), heute = HF.wienTag(zeit), w = Math.round(wert * 10) / 10;
+  const s = wo.spieler[spieler.id] ||= { name: spieler.name, versuche: 0, tage: {}, bester: null, auffaellig: [], intern: spieler.intern || { kennzeichen: null }, land: spieler.land || null };
+  if (!s.intern) return false;
+  const dauer = art === "ruhm_in_zeit" ? 0 : w;
+  s.versuche = (s.versuche || 0) + 1; s.tage = s.tage || {}; s.tage[heute] = (s.tage[heute] || 0) + 1;
+  if (HF.besser(art, w, s.bester ? s.bester.wert : null)) s.bester = { wert: w, zeit, dauer_s: dauer, wand_s: Math.round(dauer / 3), spur: { n: 0, letzter: null, tempo: 0, v: null } };
+  ablage.schreibe(woche, wo);
+  return true;
 }

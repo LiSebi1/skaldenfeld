@@ -20,7 +20,7 @@ import { einfuehrungAn } from "./einfuehrung.js";
 import { speicher, kontoStart, abgleich, allesHochladen, angemeldet, zeigeAnmeldung, abmelden, neuRegistriertAbholen, beanspruchen, istPassiv, beiUeberholt, zeigeUeberholt, neuLaden, vorherigerStand, vorherigenVerwerfen, vorherigenSichern } from "./konto.js";
 import { zeigeStartseite } from "./startseite.js";
 import * as HF from "../logik/herausforderung.js";
-import { zeigeHfErgebnis, ergebnisSenden, ranglisteHolen, wertungKurz, wertungText } from "./rangliste.js";
+import { zeigeHfErgebnis, ergebnisSenden, ranglisteHolen, wertungKurz, wertungText, zeigeGewinne, titelAbzeichen } from "./rangliste.js";
 import { startseiteZeigen } from "../logik/startseite.js";
 import { zeigeKampagne, zeigeEinsatz, zeigeAbschluss, neueFreischaltungen, vorherFrei, ruhmChips, sterneEl } from "./kampagne.js";
 import { spieleFilm } from "./film.js";
@@ -192,8 +192,22 @@ async function start() {
     // Mission/freies Spiel startet OHNE Seitenwechsel: Der Tipp auf „Weiterspielen“ gibt den Ton frei (Browser-Regel),
     // und er läuft in der Mission einfach weiter – bei einem Seitenwechsel wäre dort erneut ein Antippen nötig.
     const wahl = await new Promise((weiter) => {
-      const kontoDaten = { name: angemeldetAnzeige(), get abzeichen() { return EF.hatAbzeichen(kamp) ? "📖 " + EF.abzeichen(EFD) : null; }, anmelden: () => zeigeAnmeldung({ onFertig: () => location.reload() }), anmeldenRangliste: () => zeigeAnmeldung({ onFertig: () => location.replace("./?rangliste=1") }), abmelden: async () => { await abmelden(); location.reload(); } };
+      const kontoDaten = { name: angemeldetAnzeige(), get abzeichen() { return EF.hatAbzeichen(kamp) ? "📖 " + EF.abzeichen(EFD) : null; }, get titel() { return titelAbzeichen(HF.neuesterTitel(kamp)); }, anmelden: () => zeigeAnmeldung({ onFertig: () => location.reload() }), anmeldenRangliste: () => zeigeAnmeldung({ onFertig: () => location.replace("./?rangliste=1") }), abmelden: async () => { await abmelden(); location.reload(); } };
       const starten = (id, neu) => { if (neu) speicher.loesche(missionSpeicher(id)); allesHochladen(); weiter({ mission: id }); };   // gemeinsamer Startweg: Startbildschirm und Kampagnenkarte
+      // Gewinne der Wochen-Herausforderung (Platz 1–3): einmal je Woche im Kampagnen-Stand gutschreiben (Clan-Ruhm + kamp.wochenGewinne[woche]),
+      // gespeichert wie die Belohnung der Einführung (speicher.setze + allesHochladen), danach ein kleines Fenster
+      const gewinneEinloesen = async (rl) => {
+        try {
+          if (!rl || !Array.isArray(rl.meineGewinne) || !rl.meineGewinne.length || istPassiv()) return;
+          const plan = await lade("src/daten/herausforderungen.json");
+          const neu = HF.gewinneEinloesen(kamp, rl.meineGewinne, (w) => HF.preiseFuer(plan, w));
+          if (!neu.length) return;
+          speicher.setze(KAMPAGNE_SPEICHER, JSON.stringify(kamp));
+          allesHochladen();
+          spiele("sieg", { bus: "ui", hoehe: 1 });
+          zeigeGewinne(neu);
+        } catch (_) { /* ohne Netz oder Plan: beim nächsten Start wieder */ }
+      };
       const zeigeKarte = () => {
         document.getElementById("startseite")?.remove();
         zeigeKampagne({ K, D, kamp, version: VERSION, ruhmFuer, tonKnopf: tonKnopf("k-konto k-ton"), vollbildKnopf: vollbildKnopf("k-konto k-ton"),
@@ -209,7 +223,7 @@ async function start() {
         document.getElementById("kampagne")?.remove();   // die Weltkarte räumt sich selbst auf
         zeigeStartseite({ K, kamp, version: VERSION, konto: kontoDaten, tonKnopf: () => tonKnopf("k-konto k-ton"), vollbildKnopf: () => vollbildKnopf("k-konto k-ton"),
           onWeiter: (id) => starten(id, false), onKampagne: zeigeKarte,
-          onHerausforderung: (woche) => { allesHochladen(); weiter({ herausforderung: woche }); }, ranglisteOffen: q.has("rangliste"),
+          onHerausforderung: (woche) => { allesHochladen(); weiter({ herausforderung: woche }); }, ranglisteOffen: q.has("rangliste"), onRangliste: gewinneEinloesen,
           onEinfuehrung: () => { speicher.loesche(EF.SPEICHER); weiter({ einfuehrung: true }); } });   // Wiederholen: startet immer neu
         document.body.dataset.status = "startseite";
       };

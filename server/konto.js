@@ -134,6 +134,9 @@ export function kontoAblage(verzeichnis) {
 }
 
 // ---------- Konten ----------
+// Neutrales Konto-Merkmal `intern` (Objekt, wird von optionalen Erweiterungen gesetzt, siehe server/erweiterung.js): { ohneAnmeldung?, gruppe?, kennzeichen? }.
+// Öffentliche Schnittstellen geben es nie aus; der Admin zeigt `kennzeichen` und filtert nach `gruppe`; Statistik und Umsatz zählen solche Konten nicht.
+export const ohneAnmeldung = (k) => !!(k && k.intern && k.intern.ohneAnmeldung === true);
 export function kontoAnlegen(ablage, name, passwort) {
   name = nameNormal(name);
   // Bestehende Konten (auch Alpha-Konten mit Umlauten/Leerzeichen im Namen): nur das Passwort ändern, Namensmuster nicht erneut prüfen
@@ -142,6 +145,7 @@ export function kontoAnlegen(ablage, name, passwort) {
   const k = ablage.konten();
   const salz = randomBytes(16).toString("hex");
   const hash = scryptSync(String(passwort), salz, 64, SCRYPT).toString("hex");
+  if (ohneAnmeldung(k[name])) return { ok: false, grund: "Dieses Konto hat kein Passwort." };   // Konten mit Merkmal „ohneAnmeldung“ bleiben ohne Zugang
   const neu = !Object.hasOwn(k, name);
   k[name] = { ...k[name], salz, hash, erstellt: k[name]?.erstellt || new Date().toISOString() };
   ablage.kontenSchreiben(k);
@@ -157,7 +161,7 @@ export function passwortPruefen(ablage, name, passwort) {
   // Auch bei unbekanntem Namen einen Hash rechnen – gleiche Antwortzeit, man erfährt nicht, ob es den Namen gibt
   const salz = k?.salz || "0".repeat(32), soll = Buffer.from(k?.hash || "0".repeat(128), "hex");
   const ist = scryptSync(String(passwort || ""), salz, 64, SCRYPT);
-  return !!k && !k.gesperrt && soll.length === ist.length && timingSafeEqual(soll, ist);
+  return !!k && !k.gesperrt && !ohneAnmeldung(k) && soll.length === ist.length && timingSafeEqual(soll, ist);
 }
 
 // ---------- Selbst-Registrierung (Alpha-Tester) ----------
@@ -215,13 +219,26 @@ export function sitzungPruefen(ablage, token, jetzt = Date.now()) {
   if (!token) return null;
   const s = ablage.sitzungen(), h = sha256(token), e = s[h];
   const konto = e && ablage.konten()[e.name];
-  if (!e || e.bis < jetzt || !konto || konto.gesperrt) return null;
+  if (!e || e.bis < jetzt || !konto || konto.gesperrt || ohneAnmeldung(konto)) return null;   // Konten mit dem Merkmal haben nie eine gültige Sitzung
   if (e.bis - jetzt < (SITZUNG_TAGE - 1) * 864e5) { e.bis = jetzt + SITZUNG_TAGE * 864e5; ablage.sitzungenSchreiben(s); }   // höchstens 1× am Tag schreiben
   return e.name;
 }
 export function sitzungBeenden(ablage, token) {
   const s = ablage.sitzungen(), h = sha256(token || "");
   if (s[h]) { delete s[h]; ablage.sitzungenSchreiben(s); }
+}
+
+// ---------- Land (Rangliste) ----------
+// Land des Spielers als Zwei-Buchstaben-Code am Konto (Feld `land`). Der erste gültige Wert bleibt. Gibt true zurück, wenn gespeichert wurde.
+export function kontoLandSetzen(ablage, name, code) {
+  const c = typeof code === "string" ? code.trim().toUpperCase() : "";
+  if (!/^[A-Z]{2}$/.test(c)) return false;
+  name = nameNormal(name);
+  const k = ablage.konten();
+  if (!Object.hasOwn(k, name) || k[name].land) return false;
+  k[name].land = c;
+  ablage.kontenSchreiben(k);
+  return true;
 }
 
 // ---------- Verwaltung (Admin) ----------

@@ -34,3 +34,6 @@ werkzeuge/stimme/__pycache__/
 
 # Social-Pakete (Instagram/TikTok), vom Werkzeug werkzeuge/social/paket.py erzeugt – nur lokal
 social-pakete/
+
+# Privater Teil (nicht im öffentlichen Repo)
+privat/

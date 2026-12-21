@@ -245,7 +245,7 @@ export function statistikAblage(verzeichnis, { jetzt = () => Date.now(), autoSpe
       }
       else if (e.e === "reg_fenster") schritt("reg_fenster", id);
       else if (e.e === "mission_start" || e.e === "mission_sieg") { if (slug(e.m, 60) === TRICHTER_MISSION) schritt(e.e, id); }
-      if (e.e === "seite" || e.e === "online") live.set(ort + id, { t, ort });   // je Bereich getrennt: wer Website und Spiel offen hat, zählt in beiden
+      if (e.e === "seite" || e.e === "online") live.set(ort + id, { t, ort, geraet: ctx.geraet, land: ctx.land });   // Gerät/Land nur im Arbeitsspeicher, für „gerade online“ im Admin   // je Bereich getrennt: wer Website und Spiel offen hat, zählt in beiden
       if (live.size > 5000) for (const [k, v] of live) if (t - v.t > LIVE_MS) live.delete(k);
       vormerken();
       return { ok: true, gezaehlt: true };
@@ -264,6 +264,12 @@ export function statistikAblage(verzeichnis, { jetzt = () => Date.now(), autoSpe
       const n = { web: 0, spiel: 0 };
       for (const [k, v] of live) { if (t - v.t > LIVE_MS) live.delete(k); else n[v.ort]++; }
       return n;
+    },
+    // Wer gerade online ist, grob: je Bereich Anzahl nach Gerät und Land (anonym, keine Kennungen)
+    liveDetail() {
+      const t = jetzt(), d = { web: { geraete: {}, laender: {} }, spiel: { geraete: {}, laender: {} } };
+      for (const v of live.values()) if (t - v.t <= LIVE_MS) { mehr(d[v.ort].geraete, v.geraet || "unbekannt"); mehr(d[v.ort].laender, v.land || "unbekannt"); }
+      return d;
     },
     flush() { if (zeitgeber) { clearTimeout(zeitgeber); zeitgeber = null; } speichern(); },
     // Tagesdateien älter als 25 Monate löschen. Liefert die gelöschten Namen.
@@ -342,7 +348,7 @@ export function statistikAblage(verzeichnis, { jetzt = () => Date.now(), autoSpe
       const aktuell = summe(jetztTage), vor = z === 1 ? summe(vorTage, w.stunde) : summe(vorTage);
       const hatDaten = (tag) => { const d = api.tagDaten(tag); return !!d && (d.alle.besucher > 0 || d.reg > 0 || d.web.aufrufe > 0 || d.spiel.aufrufe > 0); };
       const leer = !jetztTage.some(hatDaten) && !vorTage.some(hatDaten);
-      return { stand: t, heute: w.tag, stunde: w.stunde, tage: z, bereich, live: api.liveZahlen(), von: jetztTage[0], bis: w.tag, vorVon: vorTage[0], vorBis: vorTage[vorTage.length - 1],
+      return { stand: t, heute: w.tag, stunde: w.stunde, tage: z, bereich, live: api.liveZahlen(), liveDetail: api.liveDetail(), von: jetztTage[0], bis: w.tag, vorVon: vorTage[0], vorBis: vorTage[vorTage.length - 1],
         vorName: z === 1 ? "gestern bis zur gleichen Uhrzeit" : "Vorzeitraum", leer, aktuell, vor, echt, reihe, trichter: tri, herkunft, kampagnen,
         geraete: liste(verteil("geraete")), laender: liste(verteil("laender")), seiten: liste(seiten) };
     },

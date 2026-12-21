@@ -4,6 +4,32 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.155 — 21.12.2026
+Wochen-Rangliste mit Gewinnen und Ländern, Admin zeigt, wer gerade online ist.
+
+### Hinzugefügt
+- **Gewinne für Platz 1–3** der Wochen-Herausforderung, nur Spiel-Belohnungen ohne Geldwert (Wunsch Sebastian):
+  - 🥇 +30 Clan-Ruhm und Titel „Wochensieger“, 🥈 +20, 🥉 +10 Clan-Ruhm, dazu wie bisher das Abzeichen am Namen.
+  - Im Ranglisten-Fenster als Podest-Leiste unter „Es zählt“.
+  - Preise stehen in `src/daten/herausforderungen.json` (`preise`, je Woche überschreibbar).
+  - Einlösen einmalig beim nächsten Spielstart nach Wochenende (`meineGewinne` der letzten 8 Wochen, `kamp.wochenGewinne`), mit Gewinn-Fenster. Der Titel steht im Konto-Menü.
+- **Land in der Rangliste:** Flagge bzw. Länderkürzel vor jedem Namen, abgeleitet aus der Spracheinstellung des Browsers, fest am Konto gespeichert. Datenschutzerklärung DE/EN ergänzt.
+- **Admin „gerade online“:** Beim Darüberfahren bzw. Antippen erscheint eine Liste.
+  - Angemeldete Spieler im Spiel mit Land, Gerät und Sitzungsdauer, per Klick zum Spieler.
+  - Website-Besucher nur anonym nach Gerät und Land.
+- **Admin Spielerliste:** Land, Kennzeichen und Gruppen-Filter.
+- Server: optionaler Lader für Erweiterungen (`server/erweiterung.js`).
+- Balance-Werkzeug `werkzeuge/durchspielen.mjs`: `--saat` und `--koennen` für gestreute Prüfläufe.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+- Ranglisten-Fenster mit Gewinn-Leiste bei 1200, 375 und 360 px ohne seitliches Scrollen.
+- Gewinn-Fenster: einmalig, nach dem Neuladen nicht erneut.
+- Admin-Online-Liste auf Desktop und Handy.
+
 ## 0.7.154 — 21.12.2026
 Admin: Bereich „Kanäle“ kompakt, mit Verlauf aller Posts.
 

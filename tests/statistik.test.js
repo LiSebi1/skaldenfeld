@@ -77,9 +77,9 @@ const tag1Nach = await auswertung("tage=1&bereich=web");
 zeit = vienna("2026-12-09T12:00:00+01:00");
 await melde("10.0.0.1", UA_IPHONE, seite({ q: "TikTok", k: "Alpha-Start" }));
 const spielOnline = await melde("10.0.0.1", UA_IPHONE, { e: "online", o: "spiel", s: "/", l: "de-AT", b: "klein" });
-const live1 = (await auswertung("tage=1")).live;
+const aw1 = await auswertung("tage=1"), live1 = aw1.live, liveD1 = aw1.liveDetail;
 zeit += 3 * 60e3;
-const live2 = (await auswertung("tage=1")).live;
+const aw2 = await auswertung("tage=1"), live2 = aw2.live, liveD2 = aw2.liveDetail;
 zeit = vienna("2026-12-09T23:59:00+01:00");
 await melde("10.0.0.7", UA_ANDROID, seite({ l: "de-CH" }));
 const vorMitternacht = await auswertung("tage=1&bereich=web");
@@ -259,6 +259,13 @@ test("Live: 2 Minuten, getrennt nach Website und Spiel", () => {
   gleich(spielOnline.status, 204);
   gleich(live1, { web: 1, spiel: 1 }, "A war gerade auf der Website und im Spiel");
   gleich(live2, { web: 0, spiel: 0 }, "nach 3 Minuten niemand mehr");
+});
+test("Live-Detail: anonym je Bereich nach Gerät und Land, ohne Kennungen; nach 3 Minuten leer", () => {
+  const summe = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+  gleich([summe(liveD1.web.geraete), summe(liveD1.spiel.geraete)], [1, 1]);
+  gleich(liveD1.spiel.laender, { "Österreich": 1 }, "de-AT → Österreich");
+  wahr(!JSON.stringify(liveD1).includes("10.0.0.1"), "keine IP");
+  gleich(liveD2, { web: { geraete: {}, laender: {} }, spiel: { geraete: {}, laender: {} } });
 });
 test("Bot, leerer User-Agent und Headless-Browser werden nicht gezählt (aber still angenommen)", () => {
   gleich([botAntwort.status, headlessAntwort.status, ohneUa.status], [204, 204, 204]);

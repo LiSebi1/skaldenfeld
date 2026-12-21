@@ -18,6 +18,44 @@ function el(tag, attr = {}, ...kinder) {
   return e;
 }
 
+// ---------- Land und Flagge ----------
+// Land des Spielers aus der Spracheinstellung des Browsers: das erste Element mit Region (de-AT → AT); ohne Region: de → DE, en → GB; sonst null
+export function landAusSprachen(liste) {
+  const l = (Array.isArray(liste) ? liste : []).map((x) => String(x || "").trim().replace(/_/g, "-"));
+  for (const x of l) { const m = /^[A-Za-z]{2,3}(?:-[A-Za-z]{4})?-([A-Za-z]{2})$/.exec(x); if (m) return m[1].toUpperCase(); }
+  const erste = (l[0] || "").slice(0, 2).toLowerCase();
+  return erste === "de" ? "DE" : erste === "en" ? "GB" : null;
+}
+export function browserLand() {
+  try { return landAusSprachen(typeof navigator !== "undefined" ? (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]) : []); } catch (_) { return null; }
+}
+// Flaggen-Emoji aus dem Zwei-Buchstaben-Code (Regionalanzeiger); null bei ungültigem Code
+export const flaggeEmoji = (code) => (/^[A-Z]{2}$/.test(String(code || "")) ? String.fromCodePoint(...[...code].map((c) => 0x1f1a5 + c.charCodeAt(0))) : null);
+// Ländername in der Sprache des Spiels (Intl.DisplayNames), sonst der Code
+export function landName(code) {
+  try { return new Intl.DisplayNames([SPRACHE], { type: "region" }).of(code) || code; } catch (_) { return code; }
+}
+// Zeigt dieses Gerät Flaggen-Emojis? Windows zeigt sie nur als Buchstaben (graue Zeichen) – per Canvas geprüft: eine echte Flagge hat Farbe.
+let flaggenOk = null;
+export function flaggenUnterstuetzt() {
+  if (flaggenOk != null) return flaggenOk;
+  flaggenOk = false;
+  try {
+    const c = document.createElement("canvas"); c.width = 64; c.height = 32;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    g.textBaseline = "top"; g.font = "24px 'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif"; g.fillStyle = "#000";
+    g.fillText(flaggeEmoji("DE"), 2, 2);
+    const d = g.getImageData(0, 0, 64, 32).data;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && (Math.abs(d[i] - d[i + 1]) > 40 || Math.abs(d[i + 1] - d[i + 2]) > 40)) { flaggenOk = true; break; }
+  } catch (_) { /* ohne Canvas: Kürzel */ }
+  return flaggenOk;
+}
+// Das kleine Land-Zeichen vor dem Namen: Flagge (title = Ländername) oder dezentes Kürzel-Abzeichen; ohne Land nichts
+export function landZeichen(code, ok = flaggenUnterstuetzt()) {
+  if (!flaggeEmoji(code)) return null;
+  return el("span", { class: ok ? "rl-flagge" : "rl-land", title: landName(code), "aria-label": landName(code) }, ok ? flaggeEmoji(code) : code);
+}
+
 // ---------- Server ----------
 // Aktuelle Rangliste holen; null bei Netzfehler (die Startkarte zeigt dann einen neutralen Text)
 export async function ranglisteHolen() {
@@ -30,7 +68,7 @@ export async function ranglisteHolen() {
 // Ergebnis senden: { ok: true, … Antwort } oder { ok: false, fehler: Text, netz?: true }
 export async function ergebnisSenden(body) {
   try {
-    const r = await fetch("/api/rangliste/ergebnis", { method: "POST", credentials: "same-origin", headers: KOPF, body: JSON.stringify(body) });
+    const r = await fetch("/api/rangliste/ergebnis", { method: "POST", credentials: "same-origin", headers: KOPF, body: JSON.stringify({ ...body, land: browserLand() }) });
     let j = null; try { j = await r.json(); } catch (_) { /* kein JSON */ }
     if (!r.ok) return { ok: false, status: r.status, fehler: (j && j.fehler) || t("Das Ergebnis konnte nicht gesendet werden.", "The result could not be sent.") };
     return { ok: true, ...j };
@@ -65,6 +103,46 @@ export function kartenZeile(rl) {
 const platzZeichen = (p) => (p === 1 ? "🥇" : p === 2 ? "🥈" : p === 3 ? "🥉" : String(p));
 const versucheText = (n) => t(n + (n === 1 ? " Versuch" : " Versuche"), n + (n === 1 ? " attempt" : " attempts"));
 
+// ---------- Preise (Platz 1–3, nur Spiel-Belohnungen) ----------
+const ruhmText = (n) => t("+" + n + " Clan-Ruhm", "+" + n + " Clan Renown");
+// Eine Zeile je Preis: „+30 Clan-Ruhm · Titel „Wochensieger““ (Titel nur, wenn es einen gibt)
+export function preisText(p) {
+  if (!p) return "";
+  const titel = tx(p, "titel");
+  return ruhmText(p.ruhm || 0) + (titel ? " · " + t("Titel „" + titel + "“", "Title “" + titel + "”") : "");
+}
+// Podest-Leiste „Zu gewinnen“ mit drei Feldern; null, wenn der Plan keine Preise hat
+export function podestLeiste(preise) {
+  const liste = (Array.isArray(preise) ? preise : []).slice(0, 3);
+  if (!liste.length) return null;
+  return el("div", { class: "rl-preise", "data-podest": "" },
+    el("div", { class: "rl-k" }, t("Zu gewinnen", "Prizes")),
+    el("div", { class: "rl-podest" }, ...liste.map((p) => el("div", { class: "rl-pr p" + p.platz, title: preisText(p) },
+      el("span", { class: "s" }, p.symbol || platzZeichen(p.platz)), el("span", { class: "r" }, ruhmText(p.ruhm || 0)),
+      tx(p, "titel") ? el("span", { class: "tt" }, t("Titel ", "Title ") + tx(p, "titel")) : null))));
+}
+// Zeile im Gewinn-Fenster: „🥇 Platz 1 in KW 52! +30 Clan-Ruhm · Titel „Wochensieger““
+export const gewinnZeile = (g) => platzZeichen(g.platz) + " " + t("Platz " + g.platz + " in KW " + g.kw + "! ", "Rank " + g.platz + " in week " + g.kw + "! ") + preisText(g);
+// Konto-Menü: „🏆 Wochensieger KW 52“ (neuester Titel) oder null
+export function titelAbzeichen(titel) { return titel ? "🏆 " + tx(titel, "titel") + t(" KW ", " wk ") + titel.kw : null; }
+// Kleines Fenster nach dem Einlösen; neu = Liste aus gewinneEinloesen(); opts.onZu() beim Schließen
+export function zeigeGewinne(neu, opts = {}) {
+  stil();
+  document.getElementById("gw-fenster")?.remove();
+  if (!Array.isArray(neu) || !neu.length) return null;
+  const zu = () => { document.removeEventListener("keydown", esc); wurzel.remove(); opts.onZu?.(); };
+  const esc = (e) => { if (e.key === "Escape") zu(); };
+  const ok = el("button", { type: "button", class: "gw-ok", onclick: zu }, t("Weiter", "Continue"));
+  const wurzel = el("div", { id: "gw-fenster", role: "dialog", "aria-modal": "true", "aria-label": t("Dein Gewinn", "Your prize") },
+    el("div", { class: "gw-box" }, el("div", { class: "gw-schild" }, platzZeichen(Math.min(...neu.map((g) => g.platz)))),
+      el("h2", {}, neu.length === 1 ? t("Gewinn der Wochen-Herausforderung", "Weekly challenge prize") : t("Deine Gewinne", "Your prizes")),
+      el("ul", { class: "gw-liste" }, ...neu.map((g) => el("li", { class: "p" + g.platz }, gewinnZeile(g)))), ok));
+  document.addEventListener("keydown", esc);
+  document.body.appendChild(wurzel);
+  ok.focus?.({ preventScroll: true });
+  return { zu };
+}
+
 // ---------- Stil ----------
 const CSS = `
 #rl-fenster{--holz:#161311;--holz2:#221b17;--holz3:#31261f;--dim:#b3a58d;--gold:#e6bc52;--glut2:#ffb35c;--frost:#8fd3f4;--gut:#7ccf6f;--rot:#f08a76;
@@ -94,6 +172,8 @@ const CSS = `
 #rl-fenster h3{font-size:12px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:6px 0 8px}
 #rl-fenster table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 #rl-fenster td{padding:8px 6px;border-bottom:1px solid var(--holz3)}
+#rl-fenster .rl-flagge{margin-right:7px;font-size:1.05em}
+#rl-fenster .rl-land{display:inline-block;margin-right:7px;padding:0 5px;border:1px solid var(--holz3);border-radius:5px;color:var(--dim);font-size:10.5px;font-weight:900;letter-spacing:.06em;line-height:16px;vertical-align:1px}
 #rl-fenster td.p{width:44px;font-weight:900;color:var(--dim);text-align:center}
 #rl-fenster td.n{font-weight:800;overflow-wrap:anywhere}
 #rl-fenster td.r{text-align:right;font-weight:900;white-space:nowrap}
@@ -120,8 +200,32 @@ const CSS = `
 #rl-fenster .rl-klein{color:var(--dim);font-size:12.5px;margin-top:12px}
 #rl-fenster .rl-fehler{color:var(--rot);font-weight:800;margin:0 0 14px}
 #rl-fenster button:focus-visible{outline:3px solid var(--frost);outline-offset:3px}
+#rl-fenster .rl-preise{margin:0 0 14px}
+#rl-fenster .rl-preise .rl-k{font-size:10.5px;margin:0 0 5px}
+#rl-fenster .rl-podest{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-items:end}
+#rl-fenster .rl-pr{min-width:0;text-align:center;background:rgba(11,9,8,.45);border:1px solid var(--holz3);border-radius:11px;padding:6px 4px 7px}
+#rl-fenster .rl-pr .s{display:block;font-size:20px;line-height:1.15}
+#rl-fenster .rl-pr .r{display:block;font-size:12.5px;font-weight:900;color:#f0e7d6;overflow-wrap:anywhere}
+#rl-fenster .rl-pr .tt{display:block;font-size:11.5px;font-weight:800;color:var(--dim);overflow-wrap:anywhere}
+#rl-fenster .rl-pr.p1{background:linear-gradient(180deg,rgba(230,188,82,.2),rgba(230,188,82,.07));border-color:rgba(230,188,82,.7);padding-top:9px;padding-bottom:9px;box-shadow:0 0 18px rgba(230,188,82,.18)}
+#rl-fenster .rl-pr.p1 .s{font-size:26px}
+#rl-fenster .rl-pr.p1 .r{color:var(--gold);font-size:13.5px}
+#rl-fenster .rl-pr.p1 .tt{color:var(--glut2)}
 #rl-fenster .rl-kurz{display:none}
-@media (max-width:520px){#rl-fenster .rl-lang{display:none}#rl-fenster .rl-kurz{display:inline}#rl-fenster .rl-woche{font-size:11px;letter-spacing:.08em}#rl-fenster .rl-frist{font-size:12px}#rl-fenster td.v{display:none}#rl-fenster .rl-knoepfe{grid-template-columns:1fr}#rl-fenster h2{font-size:32px}#rl-fenster .rl-gross{font-size:40px}}`;
+@media (max-width:520px){#rl-fenster .rl-lang{display:none}#rl-fenster .rl-kurz{display:inline}#rl-fenster .rl-woche{font-size:11px;letter-spacing:.08em}#rl-fenster .rl-frist{font-size:12px}#rl-fenster td.v{display:none}#rl-fenster .rl-knoepfe{grid-template-columns:1fr}#rl-fenster h2{font-size:32px}#rl-fenster .rl-gross{font-size:40px}#rl-fenster .rl-inh{padding:0 12px 16px}#rl-fenster .rl-podest{gap:4px;align-items:stretch}#rl-fenster .rl-pr{display:flex;flex-direction:column;justify-content:center}#rl-fenster .rl-pr{padding:5px 2px 6px;border-radius:9px}#rl-fenster .rl-pr .s{font-size:18px}#rl-fenster .rl-pr.p1 .s{font-size:22px}#rl-fenster .rl-pr .r{font-size:11.5px}#rl-fenster .rl-pr.p1 .r{font-size:12px}#rl-fenster .rl-pr .tt{font-size:10.5px}}
+
+/* Fenster Gewinne */
+#gw-fenster{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:16px;overflow:auto;background:rgba(11,9,8,.72);font:15px/1.45 'Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;color:#f0e7d6}
+#gw-fenster *{box-sizing:border-box}
+#gw-fenster .gw-box{width:min(440px,100%);background:linear-gradient(180deg,rgba(43,33,26,.98),rgba(24,19,16,.98));border:1px solid rgba(230,188,82,.55);border-radius:18px;padding:20px;text-align:center;box-shadow:0 24px 70px rgba(0,0,0,.7)}
+#gw-fenster .gw-schild{width:72px;height:82px;margin:2px auto 10px;display:grid;place-items:center;font-size:34px;background:linear-gradient(180deg,#f6dc8e,#d9a43a);clip-path:polygon(50% 0,100% 14%,100% 62%,50% 100%,0 62%,0 14%)}
+#gw-fenster h2{font:700 30px/1.1 'Grenze Gotisch',Georgia,serif;margin:0 0 12px}
+#gw-fenster .gw-liste{display:grid;gap:8px;margin:0 0 16px;padding:0;list-style:none}
+#gw-fenster .gw-liste li{background:rgba(124,207,111,.1);border:1px solid rgba(124,207,111,.4);border-radius:12px;padding:9px 12px;font-weight:800;text-align:left;overflow-wrap:anywhere}
+#gw-fenster .gw-liste li.p1{background:rgba(230,188,82,.12);border-color:rgba(230,188,82,.6)}
+#gw-fenster .gw-liste b{color:#e6bc52}
+#gw-fenster .gw-ok{width:100%;min-height:48px;border:0;border-radius:12px;padding:12px;font:900 16px 'Nunito',system-ui,sans-serif;color:#2a1606;background:linear-gradient(180deg,#f2cf6a,#d99a2b);cursor:pointer}
+#gw-fenster button:focus-visible{outline:3px solid #8fd3f4;outline-offset:3px}`;
 function stil() {
   if (document.getElementById("rl-css")) return;
   const s = el("style", { id: "rl-css" }); s.textContent = CSS; document.head.appendChild(s);
@@ -163,13 +267,13 @@ export function zeigeRangliste(opts) {
     const geprueft = opts.angemeldet && ich && ich.bestwert != null && ich.wirdGeprueft ? el("div", { class: "rl-hinweis" }, t("Ein weiteres Ergebnis von dir wird noch geprüft.", "Another result of yours is still under review.")) : null;
     const zeilen = rl.top.map((z) => {
       const meins = opts.angemeldet && ich && z.name === ich.name;
-      return el("tr", { class: meins ? "ich" : "" }, el("td", { class: "p" }, platzZeichen(z.platz)), el("td", { class: "n" }, z.name, z.abzeichen ? el("span", { class: "rl-abz", title: t("Top 3 der Vorwoche", "Top 3 last week") }, z.abzeichen) : null),
+      return el("tr", { class: meins ? "ich" : "" }, el("td", { class: "p" }, platzZeichen(z.platz)), el("td", { class: "n" }, landZeichen(z.land), z.name, z.abzeichen ? el("span", { class: "rl-abz", title: t("Top 3 der Vorwoche", "Top 3 last week") }, z.abzeichen) : null),
         el("td", { class: "v" }, versucheText(z.versuche)), el("td", { class: "r" }, wertText(art, z.wert)));
     });
     if (opts.angemeldet && ich && ich.platz != null && ich.platz > rl.top.length) {
       const dazwischen = ich.platz - rl.top.length - 1;
       if (dazwischen > 0) zeilen.push(el("tr", { class: "luecke" }, el("td", { colspan: 4 }, "· · · " + t(dazwischen + " weitere", dazwischen + " more"))));
-      zeilen.push(el("tr", { class: "ich" }, el("td", { class: "p" }, String(ich.platz)), el("td", { class: "n" }, ich.name, ich.abzeichen ? el("span", { class: "rl-abz" }, ich.abzeichen) : null),
+      zeilen.push(el("tr", { class: "ich" }, el("td", { class: "p" }, String(ich.platz)), el("td", { class: "n" }, landZeichen(ich.land), ich.name, ich.abzeichen ? el("span", { class: "rl-abz" }, ich.abzeichen) : null),
         el("td", { class: "v" }, versucheText(ich.versuche)), el("td", { class: "r" }, wertText(art, ich.bestwert))));
     }
     inhalt = el("div", { class: "rl-box" },
@@ -179,6 +283,7 @@ export function zeigeRangliste(opts) {
       el("div", { class: "rl-inh" },
         el("h1", {}, tx(rl, "titel")), el("p", { class: "rl-regel" }, tx(rl, "regel")),
         el("div", { class: "rl-wertung" }, wertungText(w)),
+        podestLeiste(rl.preise),
         el("div", { class: "rl-zeile2" },
           el("button", { type: "button", class: "rl-los", onclick: () => (opts.angemeldet ? opts.onSpielen?.() : opts.onAnmelden?.()) }, t("▶ Herausforderung spielen", "▶ Play challenge")),
           el("div", { class: "rl-mein" }, el("div", { class: "rl-k" }, t("Dein Bestes", "Your best")), mein)),
@@ -198,7 +303,7 @@ export function zeigeRangliste(opts) {
 function vorwocheFuss(rl) {
   const vw = rl && rl.vorwoche;
   const links = vw && vw.top && vw.top.length ? el("span", { class: "rl-letzte" }, t("Letzte Woche „" + (vw.titel || "") + "“: ", "Last week “" + (tx(vw, "titel") || "") + "”: "),
-    ...vw.top.flatMap((x, i) => [i ? " · " : null, platzZeichen(x.platz) + " ", el("b", {}, x.name)])) : null;
+    ...vw.top.flatMap((x, i) => [i ? " · " : null, platzZeichen(x.platz) + " ", landZeichen(x.land), el("b", {}, x.name)])) : null;
   return el("div", { class: "rl-fuss" }, links, el("span", {}, t("Beliebig viele Versuche – der beste zählt.", "Unlimited attempts – your best counts.")));
 }
 
@@ -215,7 +320,7 @@ export function zeigeHfErgebnis(opts) {
   const knoepfe = (erneut) => el("div", { class: "rl-knoepfe" },
     erneut ? el("button", { type: "button", class: "a", onclick: erneut }, t("↻ Erneut senden", "↻ Send again")) : el("button", { type: "button", class: "a", onclick: opts.onNochmal }, t("↻ Noch ein Versuch", "↻ Try again")),
     el("button", { type: "button", class: "b", onclick: opts.onRangliste }, t("🏆 Zur Rangliste", "🏆 To the leaderboard")));
-  const hinweis = el("p", { class: "rl-klein" }, t("Die Wertung endet Sonntag 23:59 (Wiener Zeit). Die Top 3 bekommen in der Woche danach ein Abzeichen am Namen.", "Scoring ends Sunday 23:59 (Vienna time). The top 3 get a badge next to their name the week after."));
+  const hinweis = el("p", { class: "rl-klein" }, t("Die Wertung endet Sonntag 23:59 (Wiener Zeit). Die Top 3 bekommen nach Wochenende ihren Gewinn beim nächsten Spielstart – und ein Abzeichen am Namen.", "Scoring ends Sunday 23:59 (Vienna time). After the weekend, the top 3 receive their prize the next time they start the game – plus a badge next to their name."));
   if (opts.wert == null) {   // nichts zu werten (Niederlage)
     box.replaceChildren(el("div", { class: "rl-glanz rot" }, t("✕ Kein Ergebnis", "✕ No result")), el("h2", {}, opts.titel),
       el("div", { class: "rl-vorher" }, opts.grund || t("Diesmal hat es nicht gereicht.", "Not quite this time.")), knoepfe(null), hinweis);

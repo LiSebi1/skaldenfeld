@@ -281,14 +281,14 @@ test("Tabelle: Top 10 mit Versuchen, Teilnehmer, eigener Stand mit Platz; Gast s
   const j = sichtEiswolf.json;
   gleich(j.teilnehmer, 4, "Eiswolf, Runa, BjornAT, Halvard (Freya hat nur Auffälliges)");
   gleich(j.top.map((z) => z.name), ["Eiswolf", "BjornAT", "Runa", "Halvard"]); gleich(j.top[0].versuche, 3);
-  gleich(j.ich, { name: "Eiswolf", bestwert: 1200, platz: 1, versuche: 3, wirdGeprueft: false, abzeichen: null });
+  gleich(j.ich, { name: "Eiswolf", bestwert: 1200, platz: 1, versuche: 3, wirdGeprueft: false, abzeichen: null, land: null });
   gleich(sichtGast.json.ich, null); gleich(sichtGast.json.top.length, 4);
 });
 test("Unplausibel (zu schnell / ohne Spur): gespeichert, aber nicht in der Tabelle; der Spieler sieht „wird geprüft“", () => {
   gleich(zuSchnell.status, 200); gleich(zuSchnell.json.neuerBestwert, false); gleich(zuSchnell.json.wirdGeprueft, true); gleich(zuSchnell.json.platzNachher, null); gleich("auffaellig" in zuSchnell.json, false, "Antwort verrät nicht, warum");
   gleich(ohneSpur.status, 200); gleich(ohneSpur.json.wirdGeprueft, true);
   wahr(!sichtGast.json.top.some((z) => z.name === "Freya"), "Freya nicht öffentlich"); gleich(sichtGast.json.teilnehmer, 4);
-  gleich(sichtFreya.json.ich, { name: "Freya", bestwert: null, platz: null, versuche: 2, wirdGeprueft: true, abzeichen: null });
+  gleich(sichtFreya.json.ich, { name: "Freya", bestwert: null, platz: null, versuche: 2, wirdGeprueft: true, abzeichen: null, land: null });
   const f = dateiVorBurst.spieler.freya;
   gleich(f.auffaellig.length, 2); wahr(/Untergrenze/.test(f.auffaellig[0].grund) && /Spur fehlt/.test(f.auffaellig[1].grund)); gleich(f.bester, null, "kein gültiger Bestwert");
   wahr(f.auffaellig[0].spur && f.auffaellig[0].spur.n > 0, "Spur-Kurzform gespeichert");

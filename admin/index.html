@@ -104,7 +104,7 @@
     <section id="ansicht-statistik" hidden>
       <div class="kopf">
         <h1>Statistik-Website</h1><span class="datum" id="st-datum"></span>
-        <span class="chip"><span class="punkt st-puls"></span><span id="st-live">gerade online: – auf der Website, – im Spiel</span></span>
+        <div class="chip st-live-chip" id="st-live-chip" tabindex="0" role="button" aria-haspopup="true"><span class="punkt st-puls"></span><span id="st-live">gerade online: – auf der Website, – im Spiel</span><div class="st-wer" id="st-wer" role="tooltip"><p class="klein">Wird geladen …</p></div></div>
       </div>
       <p class="st-hinweis st-warn" id="st-fehler" hidden>Die Statistik konnte nicht geladen werden. Es wird alle 30 Sekunden erneut versucht.</p>
       <p class="st-hinweis" id="st-leer" hidden>Noch keine Daten für diesen Zeitraum. Sobald Besucher die Website oder das Spiel öffnen, erscheinen hier die Zahlen (Aktualisierung alle 30 Sekunden).</p>
@@ -198,6 +198,7 @@
         <button class="knopf haupt rechts" data-a="dlg-auf" data-dlg="dlg-anlegen">+ Konto anlegen</button></div>
       <div class="werkzeug">
         <input type="search" id="spieler-suche" placeholder="Name suchen …" autocomplete="off">
+        <div class="reiter" id="spieler-art" hidden></div>
         <div class="reiter" id="spieler-filter">
           <button data-f="alle" class="an">Alle</button><button data-f="heute">Heute aktiv</button><button data-f="abo">Mit Abo</button><button data-f="gesperrt">Gesperrt</button><button data-f="test">🧪 Test</button><button data-f="alpha">Alpha-Tester</button><button data-f="neu">Neu (24 h)</button>
         </div>

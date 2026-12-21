@@ -574,11 +574,23 @@ export function aufgabenAnsicht(A, wurzel, opts = {}, jetzt = Date.now(), sysd =
   };
 }
 
+// Land eines Kontos (Feld `land` in konten.json) für die Rangliste; liest die Konten einmal
+const kontoLandFunktion = (K) => { const k = K.konten(); return (id) => (Object.hasOwn(k, id) ? k[id].land || null : null); };
+
 // ---------- Daten für die Oberfläche ----------
 function lesJson(p, std) { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return std; } }
 function missionsListe(wurzel) {
   const K = lesJson(join(wurzel, "src", "daten", "kampagne.json"), { heerfahrten: [] });
   return (K.heerfahrten || []).flatMap((h) => (h.missionen || []).map((m) => m.id));
+}
+// „Gerade im Spiel“ für den Admin: angemeldete Spieler mit Lebenszeichen (Puls jede Minute) in den letzten 3 Minuten; Konten mit Merkmal `intern` nicht
+export const IM_SPIEL_MS = 3 * 60e3;
+export function imSpielListe(K, A, jetzt = Date.now()) {
+  const konten = K.konten(), nutz = A.nutzung();
+  return Object.entries(nutz).filter(([name, n]) => n && jetzt - (n.zuletzt || 0) <= IM_SPIEL_MS && konten[name] && !konten[name].intern)
+    .map(([name, n]) => { const k = konten[name], s = Array.isArray(n.sitz) && n.sitz.length ? n.sitz[n.sitz.length - 1] : null;
+      return { name, anzeige: k.anzeige || name, geraet: n.letzteArt || null, land: /^[A-Z]{2}$/.test(k.land || "") ? k.land : null, test: !!k.test, seit: s && Number.isFinite(s.b) ? s.b : null }; })
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 export function spielerListe(K, A, wurzel, jetzt = Date.now()) {
   const konten = K.konten(), sitz = K.sitzungen(), nutz = A.nutzung(), ids = missionsListe(wurzel);
@@ -594,7 +606,7 @@ export function spielerListe(K, A, wurzel, jetzt = Date.now()) {
     const n = nutz[name] || {};
     const zuletzt = Math.max(n.zuletzt || 0, st.aktiv?.seit || 0) || null;
     return {
-      name, erstellt: k.erstellt || null, gesperrt: !!k.gesperrt, test: !!k.test,
+      name, erstellt: k.erstellt || null, gesperrt: !!k.gesperrt, test: !!k.test, gruppe: k.intern ? String(k.intern.gruppe || "intern").slice(0, 30) : "echt", kennzeichen: k.intern && k.intern.kennzeichen ? String(k.intern.kennzeichen).slice(0, 8) : null, land: /^[A-Z]{2}$/.test(k.land || "") ? k.land : null,
       anzeige: k.anzeige || name, alpha: !!k.alpha, registriert: k.registriert || null, alphaSeit: k.alphaSeit || null, email: k.email || null, neuigkeiten: !!k.neuigkeiten, herkunft: k.herkunft || null,
       zuletztAktiv: zuletzt, geraet: n.letzteArt || null, angemeldeteGeraete: geraeteJe[name] || 0,
       fortschritt: { geschafft, sterne: Object.values(ms).reduce((a, e) => a + e.sterne, 0), clanRuhm: Math.round(kamp?.clanRuhm || 0),
@@ -638,10 +650,10 @@ export function serverStatus(wurzel, opts = {}) {
   };
 }
 export function uebersicht(K, A, wurzel, opts = {}, jetzt = Date.now()) {
-  // Testkonten zählen in der Statistik nicht mit (Spieler, aktive Spieler, Abos)
-  const alle = spielerListe(K, A, wurzel, jetzt).spieler, spieler = alle.filter((s) => !s.test);
-  const test = new Set(alle.filter((s) => s.test).map((s) => s.name));
-  const nutz = Object.fromEntries(Object.entries(A.nutzung()).filter(([n]) => !test.has(n))), meld = A.meldungen();
+  // Testkonten und Konten mit Merkmal `intern` zählen in der Statistik nicht mit (Spieler, aktive Spieler, Abos, Registrierungen)
+  const voll = spielerListe(K, A, wurzel, jetzt).spieler, alle = voll.filter((s) => !s.kennzeichen && s.gruppe === "echt"), spieler = alle.filter((s) => !s.test);
+  const test = new Set(alle.filter((s) => s.test).map((s) => s.name)), ohneZaehlung = new Set(voll.filter((s) => s.test || s.gruppe !== "echt").map((s) => s.name));
+  const nutz = Object.fromEntries(Object.entries(A.nutzung()).filter(([n]) => !ohneZaehlung.has(n))), meld = A.meldungen();
   const tage = [];
   for (let i = 13; i >= 0; i--) {
     const tag = tagWien(jetzt - i * 864e5);
@@ -910,7 +922,7 @@ export function adminHandler(kontoAbl, A, opts = {}) {
         if (weg === "laeufe") return antw(res, 200, { laeufe: opts.laeufe ? opts.laeufe.liste() : [] }), true;   // Testläufe zum Mitschauen (server/lauf.js)
         if (weg === "statistik") {   // Besucher-Statistik (server/statistik.js), Beschreibung in ADMIN-API.md
           const q = new URL(req.url, "http://x").searchParams;
-          return antw(res, 200, opts.statistik ? opts.statistik.auswertung({ tage: q.get("tage"), bereich: q.get("bereich") }) : { leer: true, fehler: "Statistik nicht aktiv" }), true;
+          return antw(res, 200, opts.statistik ? { ...opts.statistik.auswertung({ tage: q.get("tage"), bereich: q.get("bereich") }), imSpiel: imSpielListe(kontoAbl, A) } : { leer: true, fehler: "Statistik nicht aktiv" }), true;
         }
         if (weg === "spielzeiten") {   // Spielzeiten eines Spielers (Wärmekarte, Tage, Sitzungen), siehe ADMIN-API.md
           const q = new URL(req.url, "http://x").searchParams, n = nameNormal(q.get("name"));
@@ -925,7 +937,7 @@ export function adminHandler(kontoAbl, A, opts = {}) {
           return true;
         }
         if (weg === "discord") return antw(res, 200, discordAnsicht(A, wurzel, Date.now(), rl)), true;   // nie die Webhook-Adresse, nur webhookGesetzt
-        if (weg === "rangliste") return rl ? antw(res, 200, ranglisteAdminAnsicht(rl.ablage, rlPlan(), rlJetzt())) : antw(res, 404, { fehler: "Rangliste nicht aktiv" }), true;
+        if (weg === "rangliste") return rl ? antw(res, 200, ranglisteAdminAnsicht(rl.ablage, rlPlan(), rlJetzt(), kontoLandFunktion(kontoAbl))) : antw(res, 404, { fehler: "Rangliste nicht aktiv" }), true;
         if (weg === "rechnungen") return antw(res, 200, { rechnungen: [] }), true;
         if (weg === "postfach/einstellungen") return antw(res, 200, mailEinstellungenAnsicht(A)), true;   // nie das Passwort, nur passwortGesetzt
         return antw(res, 404, { fehler: "Unbekannt" }), true;
@@ -1015,7 +1027,7 @@ export function adminHandler(kontoAbl, A, opts = {}) {
       if (weg === "rangliste/entscheidung") {   // freigeben | sperren | zuruecksetzen, je Konto und Woche
         if (!rl) return antw(res, 404, { fehler: "Rangliste nicht aktiv" }), true;
         const r = entscheidungSetzen(rl.ablage, rlPlan(), b, admin, rlJetzt());
-        return r.ok ? antw(res, 200, { ok: true, entscheidung: r.entscheidung, ...ranglisteAdminAnsicht(rl.ablage, rlPlan(), rlJetzt()) }) : antw(res, r.code, { fehler: r.grund }), true;
+        return r.ok ? antw(res, 200, { ok: true, entscheidung: r.entscheidung, ...ranglisteAdminAnsicht(rl.ablage, rlPlan(), rlJetzt(), kontoLandFunktion(kontoAbl)) }) : antw(res, r.code, { fehler: r.grund }), true;
       }
       if (weg === "meldungen/status") {
         const r = meldungStatusSetzen(A, b.id, b.status);
