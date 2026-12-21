@@ -2,6 +2,21 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.162",
+      "datum": "2026-12-21",
+      "uhrzeit": "20:09",
+      "titel": "Mehr Zeit zum Lesen",
+      "titel_en": "More time to read",
+      "verbessert": [
+        "In der Filmszene von Mission 1 bleiben die Worte des Jarls jetzt deutlich länger stehen – genug Zeit, um alles in Ruhe zu lesen.",
+        "Nach einem Update öffnet sich „Was ist neu“ nicht mehr von selbst. Ein Punkt an „📜 Neuigkeiten“ im Startbildschirm zeigt dir, dass es Neues gibt."
+      ],
+      "verbessert_en": [
+        "In the Mission 1 cutscene, the Jarl's words now stay on screen much longer – enough time to read everything calmly.",
+        "After an update, “What's new” no longer opens by itself. A dot on “📜 News” on the start screen tells you there is something new."
+      ]
+    },
+    {
       "version": "0.7.161",
       "datum": "2026-12-21",
       "uhrzeit": "20:01",

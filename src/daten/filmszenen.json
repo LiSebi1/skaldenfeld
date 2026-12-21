@@ -10,9 +10,9 @@
           { "figuren": { "art": "jarl", "anzahl": 1, "von": { "punkt": [31, 27] }, "nach": { "echt": "jarl" }, "dauer": 6.5 }, "ab": 6 },
           { "figuren": { "art": "siedler", "anzahl": 5, "von": { "punkt": [31, 27] }, "nach": { "punkt": [21.5, 21.8] }, "dauer": 5.5, "versatz": 0.45, "streuung": 1.4 }, "ab": 6.8 },
           { "kamera": { "echt": "jarl", "zoom": 2.6, "dauer": 3 }, "ab": 10 },
-          { "sprechblase": { "wer": "jarl", "text": "Hier, an der Lichtung, bauen wir unser Dorf. Holz zuerst – der Frost wartet nicht.", "text_en": "Here, in this clearing, we raise our village. Timber first – the Frost will not wait.", "dauer": 3.8, "stimme": null }, "ab": 12.8 },
-          { "sprechblase": { "wer": "jarl", "text": "Seht ihr den Bruch im Norden? Dort hausen Frostkriecher. Sind wir acht Bürger, holen wir uns Weide und Stein.", "text_en": "See the quarry to the north? Frost Crawlers nest there. Once we are eight strong, we take the pasture and the stone.", "dauer": 4, "stimme": null }, "ab": 16.6 },
-          { "sprechblase": { "wer": "jarl", "text": "An die Äxte, Leute – für die Ahnen und das Feuer!", "text_en": "To your axes, folk – for the ancestors and the fire!", "dauer": 3, "stimme": null }, "ab": 20.6 }
+          { "sprechblase": { "wer": "jarl", "text": "Hier, an der Lichtung, bauen wir unser Dorf. Holz zuerst – der Frost wartet nicht.", "text_en": "Here, in this clearing, we raise our village. Timber first – the Frost will not wait.", "dauer": 9.0, "stimme": null }, "ab": 12.8 },
+          { "sprechblase": { "wer": "jarl", "text": "Seht ihr den Bruch im Norden? Dort hausen Frostkriecher. Sind wir acht Bürger, holen wir uns Weide und Stein.", "text_en": "See the quarry to the north? Frost Crawlers nest there. Once we are eight strong, we take the pasture and the stone.", "dauer": 11.5, "stimme": null }, "ab": 22.0 },
+          { "sprechblase": { "wer": "jarl", "text": "An die Äxte, Leute – für die Ahnen und das Feuer!", "text_en": "To your axes, folk – for the ancestors and the fire!", "dauer": 6.0, "stimme": null }, "ab": 33.7 }
         ]
       },
       "ende": {
@@ -22,8 +22,8 @@
           { "gegner": { "verhalten": "flieht", "gebiet": "grauer_bruch", "nach": { "punkt": [4, 3] }, "art": "frostkriecher", "anzahl": 5, "zoegern": 1.4, "dauer": 5.5 }, "ab": 0.3 },
           { "kamera": { "punkt": [15.5, 13], "zoom": 2.55, "dauer": 5 }, "ab": 1.4 },
           { "kamera": { "echt": "jarl", "zoom": 2.6, "dauer": 2.6 }, "ab": 7.2 },
-          { "sprechblase": { "wer": "jarl", "text": "Seht, sie fliehen! Dieses Tal gehört jetzt uns.", "text_en": "Look, they flee! This valley is ours now.", "dauer": 3.2, "stimme": null }, "ab": 8.4 },
-          { "sprechblase": { "wer": "jarl", "text": "Im Bruch glänzt Kupfer. Nun fehlt uns nur noch eine Esse.", "text_en": "Copper gleams in the quarry. Now we only need a forge.", "dauer": 2.8, "stimme": null }, "ab": 11.6 }
+          { "sprechblase": { "wer": "jarl", "text": "Seht, sie fliehen! Dieses Tal gehört jetzt uns.", "text_en": "Look, they flee! This valley is ours now.", "dauer": 5.5, "stimme": null }, "ab": 8.4 },
+          { "sprechblase": { "wer": "jarl", "text": "Im Bruch glänzt Kupfer. Nun fehlt uns nur noch eine Esse.", "text_en": "Copper gleams in the quarry. Now we only need a forge.", "dauer": 6.5, "stimme": null }, "ab": 14.1 }
         ]
       }
     }

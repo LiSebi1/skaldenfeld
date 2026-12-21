@@ -35,10 +35,10 @@ test("Drehbuch: nur bekannte Missionen, Szenen verweisen nur auf Gebiete der Kar
   for (const g of gebiete) wahr(ids.includes(g), "Gebiet " + g);
 });
 
-test("Länge: Anfang 15–25 s, Ende 10–15 s", () => {
+test("Länge: Anfang 15–40 s, Ende 10–25 s", () => {
   const a = F.zeitplan(DREH.szenen.m1_ankunft.anfang), e = F.zeitplan(DREH.szenen.m1_ankunft.ende);
-  wahr(a.dauer >= 15 && a.dauer <= 25, "Anfang " + a.dauer);
-  wahr(e.dauer >= 10 && e.dauer <= 15, "Ende " + e.dauer);
+  wahr(a.dauer >= 15 && a.dauer <= 40, "Anfang " + a.dauer);
+  wahr(e.dauer >= 10 && e.dauer <= 25, "Ende " + e.dauer);
 });
 
 test("Texte: 2–3 Sätze am Anfang, 1–2 am Ende, jede Sprechblase zweisprachig und mit Feld stimme", () => {
@@ -186,4 +186,20 @@ test("Reihenfolge: gezeichneter Film → Filmszene → Einsatzbesprechung → Lo
   const teil = q.slice(i, i + 600);
   wahr(teil.indexOf('await filmszeneSpielen("anfang")') >= 0 && teil.indexOf('await filmszeneSpielen("anfang")') < teil.indexOf("zeigeEinsatz("), "Filmszene vor zeigeEinsatz");
   wahr(!/onLos: async/.test(teil), "Los startet direkt das Spiel");
+});
+
+test("Sprechblasen bleiben lange genug stehen: Eintippen + Lesezeit (ca. 18 Zeichen/s) + 1,5 s, in DE und EN (Sebastian: Texte zu schnell weg)", () => {
+  const D = JSON.parse(readFileSync(new URL("../src/daten/filmszenen.json", import.meta.url), "utf8"));
+  for (const [mid, szenen] of Object.entries(D.szenen)) for (const [w, sz] of Object.entries(szenen)) {
+    const plan = F.zeitplan(sz);
+    const blasen = plan.schritte.filter((s) => s.schritt && s.schritt.sprechblase || s.sprechblase);
+    for (const s of sz.schritte.filter((x) => x.sprechblase)) {
+      const b = s.sprechblase, n = Math.max((b.text || "").length, (b.text_en || "").length);
+      const noetig = n * 0.028 + n / 18 + 1.5;
+      wahr(b.dauer >= noetig, mid + " " + w + ": „" + b.text.slice(0, 30) + "…“ steht " + b.dauer + " s, braucht " + noetig.toFixed(1) + " s");
+    }
+    // Blasen überlappen sich nicht
+    const z = sz.schritte.filter((x) => x.sprechblase && typeof x.ab === "number").map((x) => [x.ab, x.ab + x.sprechblase.dauer]).sort((a, b) => a[0] - b[0]);
+    for (let i = 1; i < z.length; i++) wahr(z[i][0] >= z[i - 1][1], mid + " " + w + ": Blase " + (i + 1) + " beginnt vor dem Ende der vorigen");
+  }
 });

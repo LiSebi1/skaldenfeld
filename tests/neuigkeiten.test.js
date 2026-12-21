@@ -41,3 +41,9 @@ test("Neuigkeiten-Fenster: festes ✕ oben (sticky) und Abstand zur Statusleiste
   wahr(/oben\.append\(h, unter, x\)/.test(q), "✕ sitzt im festen Kopf");
   wahr(/#neuigkeiten\.k-overlay\{padding:calc\(12px \+ var\(--sat/.test(q), "Abstand oben für Statusleiste/iPad-App");
 });
+
+test("Nach einem Update öffnet sich kein Fenster von selbst (nur der Punkt an „📜 Neuigkeiten“ im Startbildschirm)", () => {
+  const k = readFileSync(new URL("../src/darstellung/kampagne.js", import.meta.url), "utf8"), s = readFileSync(new URL("../src/darstellung/startseite.js", import.meta.url), "utf8");
+  for (const [n, q] of [["kampagne.js", k], ["startseite.js", s]]) wahr(!/nachUpdateZeigen\s*\(/.test(q), n + " ruft nachUpdateZeigen nicht auf");
+  wahr(/neuesSeitLetztemOeffnen\(\)/.test(s), "Startbildschirm zeigt weiter den Hinweis-Punkt");
+});

@@ -4,6 +4,24 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.162 — 21.12.2026
+Sprechblasen der Filmszene länger lesbar, kein automatisches „Was ist neu“.
+
+### Hinzugefügt
+- **Kein automatisches „Was ist neu“-Fenster** nach Updates mehr (Wunsch Sebastian). `kampagne.js` ruft `nachUpdateZeigen` nicht mehr auf, der Punkt an „📜 Neuigkeiten“ im Startbildschirm bleibt. Mit Test.
+- Neue Testregel: Jede Sprechblase steht mindestens so lange wie Eintippen + Lesezeit (ca. 18 Zeichen/s) + 1,5 s, gerechnet mit dem längeren Text (DE/EN). Blasen dürfen sich nicht überlappen.
+
+### Bugs
+- **Texte des Jarls zu schnell weg** (Meldung Sebastian):
+  - Die Blasen standen nur 2,8–4 s, davon ging ein Teil fürs Eintippen drauf.
+  - Jetzt 5,5–11,5 s je nach Länge. Mission 1 dauert am Anfang 39,7 s statt 23,6 s, am Ende 20,6 s statt 14,4 s.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+
+### Danke
+- Sebastian
+
 ## 0.7.161 — 21.12.2026
 Filmszene vor der Einsatzbesprechung.
 

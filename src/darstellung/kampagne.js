@@ -2,7 +2,7 @@
 // Nur Darstellung – die Regeln stehen in ../logik/mission.js.
 
 import { alleMissionen, missionOffen, freigeschaltetFuer, faehigkeitenFrei, weltStand } from "../logik/mission.js";
-import { zeigeNeuigkeiten, nachUpdateZeigen } from "./neuigkeiten.js";
+import { zeigeNeuigkeiten } from "./neuigkeiten.js";
 import { sprachUmschalter, RECHT } from "./konto.js";
 import { t, tx, istEnglisch } from "../sprache.js";
 
@@ -239,7 +239,7 @@ export function zeigeKampagne(opts) {
     onclick: () => zeigeNeuigkeiten() }, "v" + opts.version) : null;
   const box = el("div", { id: "kampagne", class: "kampagne welt" }, leinwand, versionsEcke, oben, weltKnoepfe, details);   // Ecke weicht dem Missionsfenster aus (randNeu)
   document.body.appendChild(box);
-  setTimeout(() => nachUpdateZeigen(), 1500);   // nach einem Update einmal „Was ist neu“
+  // Kein automatisches „Was ist neu“ nach Updates (Sebastian 21.12.2026) – im Startbildschirm zeigt ein Punkt an 📜 Neuigkeiten, dass es Neues gibt.
   import("./weltkarte.js").then(({ Weltkarte }) => {
     if (!box.isConnected) return;
     welt = new Weltkarte(leinwand, K.welt, {
