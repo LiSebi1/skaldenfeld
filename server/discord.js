@@ -221,6 +221,36 @@ export function karteNachricht(eintraege) {
 }
 export const KARTE_MAX_ANHAENGE = 3;   // Tageskarte + höchstens 2 weitere Bilder
 
+// ---------- Verlauf (Admin „Kanäle“ → Vergangen) ----------
+// discord.json → verlauf: Array, neueste zuerst, höchstens VERLAUF_MAX Einträge (der älteste fällt weg). Nie mit Webhook-Adresse; Fehlertexte kommen aus sauber().
+//   { zeit, art: "tag", ok: true, versionen: [..], titel: [..], karte: "tag-JJJJ-MM-TT.jpg" | null, text }
+//   { zeit, art: "tag", ok: false, fehler, versuche, zuletzt }      mehrere Fehlversuche desselben Tages = ein Eintrag
+//   { zeit, art: "tag", ok: null, uebersprungen: true }              „nichts Neues“, höchstens einmal je Tag
+//   { zeit, art: "woche", ok, kw, woche, text | fehler, versuche, zuletzt }
+// Testnachrichten gehören nicht hinein (sie laufen gar nicht durch discordPosten).
+export const VERLAUF_MAX = 60;
+export const VERLAUF_TEXT_MAX = 1500;
+const textKurz = (t, max = VERLAUF_TEXT_MAX) => { t = String(t == null ? "" : t).replace(/\r/g, "").replace(/\n{3,}/g, "\n\n").trim(); return t.length > max ? t.slice(0, max - 1).trimEnd() + "…" : t; };
+// Der Text, den Discord zeigt: Textzeile (mit Tageskarte) bzw. Titel + Beschreibung der Embeds
+export const payloadText = (p) => textKurz(p && p.content ? p.content : ((p && p.embeds) || []).map((e) => [e.title, e.description].filter(Boolean).join("\n")).join("\n\n"));
+// Fehlertext für den Verlauf: auch der Rest „/api/webhooks/***“ entfällt, damit in discord.json nie ein Webhook-Pfad steht
+const fehlerVerlauf = (g) => String(g).replace(/\/api\/webhooks\/\*\*\*/g, "(Webhook-Adresse)");
+const verlaufTag = (iso) => { const ms = Date.parse(iso); return Number.isFinite(ms) ? wienZeit(ms).datum : ""; };
+// Reine Funktion: liefert die neue Liste (ändert die alte nicht)
+export function verlaufNeu(liste, eintrag) {
+  const alt = Array.isArray(liste) ? liste.slice() : [], tag = verlaufTag(eintrag.zeit);
+  const gleiche = (e) => e && e.art === eintrag.art && verlaufTag(e.zeit) === tag && (eintrag.art !== "woche" || e.woche === eintrag.woche);
+  if (eintrag.ok === false) {
+    const i = alt.findIndex((e) => gleiche(e) && e.ok === false);
+    if (i >= 0) { alt[i] = { ...alt[i], fehler: eintrag.fehler, versuche: (Number(alt[i].versuche) || 1) + 1, zuletzt: eintrag.zeit }; return alt; }
+    eintrag = { ...eintrag, versuche: 1 };
+  } else if (eintrag.uebersprungen) {
+    if (alt.some((e) => gleiche(e) && e.uebersprungen)) return alt;
+  }
+  return [eintrag, ...alt].slice(0, VERLAUF_MAX);
+}
+const mitVerlauf = (c, eintrag) => ({ ...c, verlauf: verlaufNeu(c.verlauf, eintrag) });
+
 // ---------- Zusammenstellen, Vorschau, Posten ----------
 // Alles, was jetzt gepostet würde (ohne zu senden): { eintraege, payload, bilder, karte, tag }
 export function zusammenstellen(A, { wurzel, jetzt = Date.now() }) {
@@ -259,7 +289,7 @@ export async function discordPosten(A, { wurzel, jetzt = Date.now(), sende = sen
   if (!url) return { ok: false, grund: "Kein Webhook hinterlegt" };
   const z = zusammenstellen(A, { wurzel, jetzt });
   if (!z.payload) {
-    if (tag) A.discordSchreiben({ ...c, letzterTag: tag, letzterFehler: null, versuche: null });
+    if (tag) A.discordSchreiben(mitVerlauf({ ...c, letzterTag: tag, letzterFehler: null, versuche: null }, { zeit: new Date(jetzt).toISOString(), art: "tag", ok: null, uebersprungen: true }));
     return { ok: true, gepostet: false };
   }
   let r;
@@ -268,11 +298,13 @@ export async function discordPosten(A, { wurzel, jetzt = Date.now(), sende = sen
   if (!r || !r.ok) {
     const grund = sauber((r && r.grund) || "Unbekannter Fehler", url);
     const v = neu.versuche && neu.versuche.tag === (tag || wienZeit(jetzt).datum) ? neu.versuche.n : 0;
-    A.discordSchreiben({ ...neu, letzterFehler: { zeit: new Date(jetzt).toISOString(), text: grund }, versuche: { tag: tag || wienZeit(jetzt).datum, n: v + 1 } });
+    A.discordSchreiben(mitVerlauf({ ...neu, letzterFehler: { zeit: new Date(jetzt).toISOString(), text: grund }, versuche: { tag: tag || wienZeit(jetzt).datum, n: v + 1 } },
+      { zeit: new Date(jetzt).toISOString(), art: "tag", ok: false, fehler: fehlerVerlauf(grund) }));
     return { ok: false, grund, retryAfter: (r && r.retryAfter) || 0 };
   }
   const versionen = z.eintraege.map((e) => e.version);
-  A.discordSchreiben({ ...neu, letzteVersion: versionen[0], ...(tag ? { letzterTag: tag } : {}), letzterPost: { zeit: new Date(jetzt).toISOString(), versionen }, letzterFehler: null, versuche: null });
+  A.discordSchreiben(mitVerlauf({ ...neu, letzteVersion: versionen[0], ...(tag ? { letzterTag: tag } : {}), letzterPost: { zeit: new Date(jetzt).toISOString(), versionen }, letzterFehler: null, versuche: null },
+    { zeit: new Date(jetzt).toISOString(), art: "tag", ok: true, versionen, titel: z.eintraege.map((e) => String(e.titel || "")), karte: z.karte === true && z.bilder[0] ? z.bilder[0].name : null, text: payloadText(z.payload) }));
   return { ok: true, gepostet: true, versionen };
 }
 export const MAX_VERSUCHE = 4;   // erster Versuch + höchstens 3 weitere am selben Tag
@@ -357,10 +389,12 @@ export async function wochenpostPosten(A, { quelle, jetzt = Date.now(), sende = 
   if (!r || !r.ok) {
     const grund = sauber((r && r.grund) || "Unbekannter Fehler", url);
     const n = neu.wochenpostVersuche && neu.wochenpostVersuche.woche === woche ? neu.wochenpostVersuche.n : 0;
-    A.discordSchreiben({ ...neu, wochenpostFehler: { zeit: new Date(jetzt).toISOString(), text: grund }, wochenpostVersuche: { woche, n: n + 1 } });
+    A.discordSchreiben(mitVerlauf({ ...neu, wochenpostFehler: { zeit: new Date(jetzt).toISOString(), text: grund }, wochenpostVersuche: { woche, n: n + 1 } },
+      { zeit: new Date(jetzt).toISOString(), art: "woche", ok: false, kw: z.daten.kw, woche, fehler: fehlerVerlauf(grund) }));
     return { ok: false, grund, retryAfter: (r && r.retryAfter) || 0 };
   }
-  A.discordSchreiben({ ...neu, wochenpost: { woche, zeit: new Date(jetzt).toISOString(), vorwoche: z.daten.vorwoche }, wochenpostFehler: null, wochenpostVersuche: null });
+  A.discordSchreiben(mitVerlauf({ ...neu, wochenpost: { woche, zeit: new Date(jetzt).toISOString(), vorwoche: z.daten.vorwoche }, wochenpostFehler: null, wochenpostVersuche: null },
+    { zeit: new Date(jetzt).toISOString(), art: "woche", ok: true, kw: z.daten.kw, woche, text: payloadText(z.payload) }));
   return { ok: true, gepostet: true, woche, kw: z.daten.kw };
 }
 // Ein Takt des Planers für den Wochenpost (ruft discordPlanen nach der Tages-Zusammenfassung auf)

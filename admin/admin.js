@@ -862,7 +862,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     f.textContent = SO.fehler; f.hidden = !SO.fehler;
     var nav = $("nav-social"), neu = d ? num(d.neu) : 0;
     nav.textContent = neu; nav.hidden = !neu;
-    if (!d) return;
+    if (!d) { kanaeleKopf(); return; }
     var sig = JSON.stringify([d, SO.link]);
     if (sig === SO.sig) return;   // nichts geändert: nicht neu zeichnen (Auswahl/Scrollen bleibt)
     SO.sig = sig;
@@ -873,29 +873,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     $("so-aus").hidden = !an;
     $("so-link-hinweis").textContent = SO.link && an ? "Link kopieren und Muse schicken. Er wird nur jetzt angezeigt (gespeichert ist nur eine Prüfsumme) – bei Verlust einfach neu erzeugen. Neu erzeugen macht den alten Link sofort ungültig."
       : "Mit diesem Link sieht Muse nur die Pakete, kann herunterladen und „gepostet“ abhaken – sonst nichts. Neu erzeugen macht den alten Link sofort ungültig.";
-    var h = "";
-    d.pakete.forEach(function (p) {
-      var sp = p.status === "neu" ? '<span class="so-marke neu">neu</span>' : p.status === "halb" ? '<span class="so-marke halb">' + (d.kanaele || []).filter(function (k) { return p.stand[k]; }).length + " von " + (d.kanaele || []).length + "</span>" : '<span class="so-marke fertig">gepostet</span>';
-      var vor = {}, medien = "", clips = 0, bilder = 0;
-      p.dateien.forEach(function (x) { if (x.art === "vorschau" && x.zu) vor[x.zu] = x.name; });
-      p.dateien.forEach(function (x) {
-        if (x.art === "clip") { clips++; medien += '<button type="button" class="so-clip" data-a="so-clip" data-id="' + esc(p.id) + '" data-name="' + esc(x.name) + '" aria-label="Clip abspielen: ' + esc(x.beschriftung || x.name) + '"' + (vor[x.name] ? ' style="background-image:url(\'' + esc(soDatei(p.id, vor[x.name])) + '\')"' : "") + "><span>" + (x.dauer_s ? Math.round(x.dauer_s) + " s · " : "") + esc(x.beschriftung || x.name) + "</span></button>"; }
-        else if (x.art === "bild") { bilder++; medien += '<div class="so-bild" style="background-image:url(\'' + esc(soDatei(p.id, x.name)) + '\')"><span>' + esc(x.beschriftung || x.name) + "</span></div>"; }
-      });
-      var gross = p.dateien.filter(function (x) { return x.art !== "vorschau" && x.breite && x.hoehe; }).map(function (x) { return x.breite + "×" + x.hoehe; });
-      gross = gross.filter(function (x, i) { return gross.indexOf(x) === i; });
-      h += '<div class="so-paket' + (p.status === "neu" ? " neu" : "") + '"><div class="so-pk">' + sp + "<b>" + esc(p.titel) + '</b><span class="dim">· ' + (p.anlass === "release" ? "Release" + (p.version ? " v" + esc(p.version) : "") : "Wochen-Rangliste") + " · " + esc(soZeit(p.zeit)) + "</span></div>" +
-        (medien ? '<div class="so-medien">' + medien + "</div>" : "") +
-        '<div class="so-texte"><div class="so-text"><div class="so-k">Deutsch <button type="button" class="knopf" data-a="so-text-kopieren" data-id="' + esc(p.id) + '" data-sp="de">Kopieren</button></div><p>' + soText(p.texte.de) + '</p></div>' +
-        '<div class="so-text"><div class="so-k">English <button type="button" class="knopf" data-a="so-text-kopieren" data-id="' + esc(p.id) + '" data-sp="en">Copy</button></div><p>' + soText(p.texte.en) + "</p></div></div>" +
-        '<div class="so-aktionen"><a class="knopf haupt" href="' + BASE + "social/zip?id=" + encodeURIComponent(p.id) + '" download="skaldenfeld-' + esc(p.id) + '.zip">⬇ Paket herunterladen (ZIP)</a>';
-      (d.kanaele || ["instagram"]).forEach(function (k) {   // nur aktive Kanäle (TikTok vorerst aus)
-        var s = p.stand[k];
-        h += '<label class="so-haken' + (s ? " ok" : "") + '"><input type="checkbox" data-a="so-haken" data-id="' + esc(p.id) + '" data-kanal="' + k + '"' + (s ? " checked" : "") + "> " + SO_KANAL[k] + " gepostet" + (s ? " · " + esc(soZeit(s.zeit)) + (s.von && s.von !== D.ich ? " (" + esc(s.von) + ")" : "") : "") + "</label>";
-      });
-      h += '<span class="so-ziel">' + (clips ? "Clips " + clips : "") + (clips && bilder ? " · " : "") + (bilder ? "Bilder " + bilder : "") + (gross.length ? " · " + esc(gross.join(" / ")) : "") + "</span></div></div>";
-    });
-    $("so-pakete").innerHTML = h || '<p class="klein">Noch keine Pakete. Die Pakete erzeugt das Werkzeug am PC und legt sie in den Social-Ordner des Servers.</p>';
+    kanaeleZeigen();
     var u = $("so-uebersprungen"), ue = d.uebersprungen || [];
     u.hidden = !ue.length;
     if (ue.length) u.textContent = "Übersprungen (kaputte Pakete): " + ue.map(function (x) { return x.id + " – " + x.grund; }).join("; ");
@@ -920,6 +898,163 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     var p = v.play && v.play(); if (p && p.catch) p.catch(function () { /* Wiedergabe braucht evtl. einen Tipp auf Play */ });
   }
   function soVideoZu() { var v = $("so-video"); if (!v) return; try { v.pause(); } catch (e) { /* egal */ } v.removeAttribute("src"); v.load(); $("so-fenster").hidden = true; }
+
+  // ---------- Kanäle: Kopf-Chips, „Als Nächstes“ und „Vergangen“ (Discord + Instagram in einer Ansicht) ----------
+  // Jede Zeile ist ein <details> (data-k = fester Schlüssel): beim Neuzeichnen bleiben geöffnete Zeilen offen.
+  var KA = { filter: "alle", mehr: false, sig: "" };
+  var KA_ZEILEN = 8;
+  var WOCHENTAG = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+  function wienTagJetzt() {
+    try {
+      var t = {}; new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).forEach(function (p) { t[p.type] = p.value; });
+      return t.year + "-" + t.month + "-" + t.day;
+    } catch (err) { return isoTag(jetzt()); }
+  }
+  function kaChip(id, text, warte) { var c = $(id); c.className = "ka-chip" + (warte ? " warte" : ""); c.lastChild.textContent = text; }
+  function kanaeleKopf() {
+    var p = PF.e, e = DC.e, d = SO.d;
+    kaChip("ka-chip-pf", p ? (p.passwortGesetzt ? "✉️ Postfach verbunden" : "✉️ Postfach · Passwort fehlt") : "✉️ Postfach …", !p || !p.passwortGesetzt);
+    kaChip("ka-chip-dc", e ? (!e.webhookGesetzt ? "Discord · kein Webhook" : e.an ? "Discord · täglich " + e.uhrzeit : "Discord · aus") : "Discord …", !e || !e.webhookGesetzt || !e.an);
+    var offen = d ? d.pakete.filter(function (x) { return x.status !== "fertig"; }).length : -1;
+    kaChip("ka-chip-ig", offen < 0 ? "Instagram …" : offen ? "Instagram · " + offen + " offen" : "Instagram · alles gepostet", offen !== 0);
+    var k = [];
+    k.push(p ? "Postfach " + (p.benutzer || "–") : "Postfach …");
+    k.push(e ? (e.webhookGesetzt ? "Discord-Webhook ✓" : "kein Discord-Webhook") : "Discord …");
+    k.push(d && d.muse ? (d.muse.an ? "Muse-Link aktiv" : "Muse-Link aus") : "Muse …");
+    $("ka-einst-kurz").textContent = "· " + k.join(" · ");
+  }
+  function kaZeile(schluessel, kanal, titel, sub, st, stKlasse, inhalt, breit) {
+    return '<details class="ka-zeile" data-k="' + esc(schluessel) + '"><summary><span class="ka-pfeil">▶</span><span class="ka-ka ' + (kanal === "dc" ? "dc" : "ig") + '">' + (kanal === "dc" ? "Discord" : "Instagram") + '</span>' +
+      '<span class="ka-titel"><b>' + esc(titel) + "</b> <span>" + esc(sub) + '</span></span><span class="ka-st ' + stKlasse + '">' + esc(st) + "</span></summary>" +
+      '<div class="ka-inhalt' + (breit ? " breit" : "") + '">' + inhalt + "</div></details>";
+  }
+  function kaSetzen(box, html) {
+    var offen = {};
+    box.querySelectorAll("details[open]").forEach(function (x) { offen[x.dataset.k] = 1; });
+    box.innerHTML = html;
+    box.querySelectorAll("details").forEach(function (x) { if (offen[x.dataset.k]) x.open = true; });
+  }
+  function kaTagKarte(name) { var m = /^tag-(\d{4}-\d{2}-\d{2})\./.exec(String(name || "")); return m ? m[1] : ""; }
+  function kaKurzdatum(tag) { var t = String(tag || "").split("-"); return t.length === 3 ? t[2] + "." + t[1] + "." : "–"; }
+  // Social-Paket: Medien, (Texte), ZIP, Haken. Gleiche Knöpfe und data-a wie bisher (so-clip, so-text-kopieren, so-haken).
+  function soPaket(p, d, mitTexte) {
+    var vor = {}, medien = "", clips = 0, bilder = 0;
+    p.dateien.forEach(function (x) { if (x.art === "vorschau" && x.zu) vor[x.zu] = x.name; });
+    p.dateien.forEach(function (x) {
+      if (x.art === "clip") { clips++; medien += '<button type="button" class="so-clip" data-a="so-clip" data-id="' + esc(p.id) + '" data-name="' + esc(x.name) + '" aria-label="Clip abspielen: ' + esc(x.beschriftung || x.name) + '"' + (vor[x.name] ? ' style="background-image:url(\'' + esc(soDatei(p.id, vor[x.name])) + '\')"' : "") + "><span>" + (x.dauer_s ? Math.round(x.dauer_s) + " s · " : "") + esc(x.beschriftung || x.name) + "</span></button>"; }
+      else if (x.art === "bild") { bilder++; medien += '<div class="so-bild" style="background-image:url(\'' + esc(soDatei(p.id, x.name)) + '\')"><span>' + esc(x.beschriftung || x.name) + "</span></div>"; }
+    });
+    var h = medien ? '<div class="so-medien">' + medien + "</div>" : "";
+    if (mitTexte) h += '<div class="so-texte"><div class="so-text"><div class="so-k">Deutsch <button type="button" class="knopf" data-a="so-text-kopieren" data-id="' + esc(p.id) + '" data-sp="de">Kopieren</button></div><p>' + soText(p.texte.de) + '</p></div>' +
+      '<div class="so-text"><div class="so-k">English <button type="button" class="knopf" data-a="so-text-kopieren" data-id="' + esc(p.id) + '" data-sp="en">Copy</button></div><p>' + soText(p.texte.en) + "</p></div></div>";
+    h += '<div class="so-aktionen"><a class="knopf haupt" href="' + BASE + "social/zip?id=" + encodeURIComponent(p.id) + '" download="skaldenfeld-' + esc(p.id) + '.zip">⬇ Paket (ZIP)</a>';
+    (d.kanaele || ["instagram"]).forEach(function (k) {   // nur aktive Kanäle (TikTok vorerst aus)
+      var s = p.stand[k];
+      h += '<label class="so-haken' + (s ? " ok" : "") + '"><input type="checkbox" data-a="so-haken" data-id="' + esc(p.id) + '" data-kanal="' + k + '"' + (s ? " checked" : "") + "> " + SO_KANAL[k] + " gepostet" + (s ? " · " + esc(soZeit(s.zeit)) + (s.von && s.von !== D.ich ? " (" + esc(s.von) + ")" : "") : "") + "</label>";
+    });
+    return { html: h + "</div>", clips: clips, bilder: bilder };
+  }
+  function kaMedienText(x) { return (x.clips ? x.clips + (x.clips === 1 ? " Clip" : " Clips") : "") + (x.clips && x.bilder ? " · " : "") + (x.bilder ? x.bilder + (x.bilder === 1 ? " Bild" : " Bilder") : ""); }
+  function dcStandHtml(e) {
+    var s = e.letzterPost ? "Zuletzt gepostet: " + datum(zeitMs(e.letzterPost.zeit)) + " (" + (e.letzterPost.versionen || []).map(function (v) { return "v" + v; }).join(", ") + ")" : "Noch nie gepostet.";
+    return esc(s) + (e.letzterFehler ? '<br><span class="pf-fehler">Letzter Fehler (' + esc(datum(zeitMs(e.letzterFehler.zeit))) + "): " + esc(e.letzterFehler.text) + "</span>" : "");
+  }
+  // Discord-Tageszusammenfassung (heute / nächster Termin)
+  function kaDiscordTag(e) {
+    var v = e.vorschau || {}, k = v.karte || {}, sperre = !e.webhookGesetzt || DC.laeuft ? " disabled" : "";
+    var st = !e.webhookGesetzt ? "kein Webhook" : !e.an ? "aus" : (e.letzterTag === wienTagJetzt() ? "morgen " : "heute ") + e.uhrzeit;
+    var sub = v.anzahl ? "· " + v.anzahl + (v.anzahl === 1 ? " Version" : " Versionen") + (k.da ? " · Tageskarte ✓" : " · ohne Tageskarte") : "· nichts Neues";
+    var karte = v.anzahl && k.da && v.content, h = "";
+    if (karte) h += '<div class="ka-karte"><img alt="Tageskarte ' + esc(k.tag) + '" src="' + BASE + "discord/karte?tag=" + encodeURIComponent(k.tag) + '"></div>';
+    h += '<div class="ka-post dc-vorschau">';
+    if (!v.anzahl) h += '<p class="klein">Nichts Neues – ohne neue Einträge in den Neuigkeiten wird nichts gepostet.</p>';
+    else {
+      h += '<p class="klein dc-karte-status ' + (k.da ? "ja" : "nein") + '">' + (k.da ? "Tageskarte für heute vorhanden ✓ " : "Keine Tageskarte für heute – Rückfall auf die Textkarte. ") + "<code>" + esc(k.name || "") + "</code></p>";
+      h += '<p class="klein dc-versionen">' + esc(v.anzahl) + (v.anzahl === 1 ? " neue Version: " : " neue Versionen: ") + esc(v.versionen.map(function (a) { return "v" + a.version; }).join(", ")) + "</p>";
+      if (v.content) h += '<div class="dc-text">' + dcText(v.content) + "</div>";
+      (v.embeds || []).forEach(function (em, i) {
+        h += '<div class="dc-embed"><div class="dc-embed-titel">' + esc(em.title) + '</div><div class="dc-embed-text">' + dcText(em.description) + "</div>" +
+          (i === 0 && em.image ? '<div class="dc-bild">🖼️ ' + esc(String(em.image.url).replace("attachment://", "")) + "</div>" : "") + "</div>";
+      });
+      if (v.bilder && v.bilder.length) h += '<p class="klein dc-bilder">Weitere Anhänge (' + v.bilder.length + "): " + esc(v.bilder.map(function (p) { return p.split("/").pop(); }).join(", ")) + "</p>";
+      if (v.bilderFehlen) h += '<p class="klein pf-fehler">' + esc(v.bilderFehlen) + " Bild(er) fehlen oder sind ungültig und werden übersprungen.</p>";
+    }
+    h += '<div class="ka-aktionen"><button type="button" class="knopf haupt" id="dc-jetzt" data-a="dc-jetzt"' + sperre + '>Jetzt posten</button><button type="button" class="knopf" id="dc-test" data-a="dc-test"' + sperre + ">Testnachricht</button></div>" +
+      '<p class="klein dc-stand" id="dc-stand" aria-live="polite">' + dcStandHtml(e) + "</p></div>";
+    return kaZeile("n-dc-tag", "dc", "Tageszusammenfassung", sub, st, "offen", h, !karte);
+  }
+  // Discord-Wochenpost (nächster Montag): Text über dcWochenText (siehe unten)
+  function kaDiscordWoche(e) {
+    var w = e.wochenpost; if (!w) return "";
+    var tag = (w.naechster.tag || "").split("-"), s = [], kw = (/-W(\d+)$/.exec(w.vorwoche || "") || [0, ""])[1].replace(/^0/, "");
+    var wann = tag.length === 3 ? WOCHENTAG[new Date(+tag[0], +tag[1] - 1, +tag[2]).getDay()] + " " + (+tag[2]) + "." + (+tag[1]) + ". " + w.naechster.uhrzeit : "–";
+    if (w.schonDieseWoche && w.letzter) s.push("Diese Woche schon gepostet: " + datum(zeitMs(w.letzter.zeit)) + ".");
+    else if (w.letzter) s.push("Zuletzt gepostet: " + datum(zeitMs(w.letzter.zeit)) + " (KW " + String((/-W(\d+)$/.exec(w.letzter.woche) || [0, "?"])[1]).replace(/^0/, "") + ").");
+    else s.push("Noch nie gepostet.");
+    s.push((e.an ? "Nächster automatischer Post: " : "Automatik ist aus (Schalter bei den Einstellungen). Würde kommen: ") + wann + " (Wien).");
+    var h = '<div class="ka-post dc-vorschau">' + (w.keineTeilnehmer
+      ? '<p class="klein">Die Vorwoche (' + esc(w.vorwoche || "–") + ") hatte keine gültigen Teilnehmer – dann wird nichts gepostet.</p>"
+      : '<p class="klein">So sähe der Post jetzt aus (Vorwoche ' + esc(w.vorwoche) + "):</p>" + '<div class="dc-text">' + dcWochenText(w.content) + "</div>") +
+      '<div class="ka-aktionen"><button type="button" class="knopf haupt" id="dc-woche-jetzt" data-a="dc-woche-jetzt"' + (!e.webhookGesetzt || DC.laeuft || w.keineTeilnehmer ? " disabled" : "") + ">Wochenpost jetzt senden</button></div>" +
+      '<p class="klein dc-stand" id="dc-woche-stand" aria-live="polite">' + esc(s.join(" ")) + (w.fehler ? '<br><span class="pf-fehler">Letzter Fehler (' + esc(datum(zeitMs(w.fehler.zeit))) + "): " + esc(w.fehler.text) + "</span>" : "") + "</p>" +
+      '<p class="klein">„Jetzt senden“ zählt als Wochenpost dieser Woche – am Montag kommt dann kein zweiter.</p></div>';
+    return kaZeile("n-dc-woche", "dc", "Wochenpost Rangliste", "· " + (w.schonDieseWoche ? "nächste Woche" : kw ? "KW " + kw : "Wochen-Rangliste"), wann, "", h, true);
+  }
+  // Vergangene Discord-Posts (Verlauf aus discord.json)
+  function kaVerlaufZeile(x) {
+    var woche = x.art === "woche", titel = woche ? "Wochenpost Rangliste" : "Tageszusammenfassung", schluessel = "v-" + x.art + "-" + x.zeit, h, sub = "", st, kl = "";
+    if (x.uebersprungen) {
+      return kaZeile(schluessel, "dc", titel, "· nichts Neues", "– " + soZeit(x.zeit, false) + " übersprungen", "", '<p class="klein" style="margin:0">An diesem Tag gab es nichts Neues, daher wurde nichts gepostet.</p>', true);
+    }
+    if (x.ok === false) {
+      var n = num(x.versuche) || 1;
+      sub = "· " + (woche ? "KW " + x.kw : "Fehler") + (n > 1 ? " · " + n + " Versuche" : "");
+      h = '<div class="ka-post dc-vorschau"><p class="pf-fehler" style="margin:0 0 6px">' + esc(x.fehler || "Unbekannter Fehler") + '</p><div class="klein">' + (n > 1 ? n + " Versuche, der letzte " + esc(soZeit(x.zuletzt || x.zeit)) + "." : "Gesendet wurde nichts.") + "</div></div>";
+      return kaZeile(schluessel, "dc", titel, sub, "✗ " + soZeit(x.zeit, false) + " Fehler", "fehler", h, true);
+    }
+    var tag = kaTagKarte(x.karte), karte = !woche && tag;
+    if (woche) sub = "· KW " + x.kw;
+    else { var vs = x.versionen || []; sub = "· " + (vs.length > 1 ? "v" + vs[vs.length - 1] + " – v" + vs[0] + " · " + vs.length + " Versionen" : vs.length ? "v" + vs[0] : "gepostet"); }
+    h = karte ? '<div class="ka-karte"><img alt="Tageskarte ' + esc(tag) + '" src="' + BASE + "discord/karte?tag=" + encodeURIComponent(tag) + '"></div>' : "";
+    h += '<div class="ka-post dc-vorschau"><div class="dc-text">' + (woche ? dcWochenText(x.text) : dcText(x.text)) + "</div>";
+    if (karte && x.titel && x.titel.length) h += '<ul class="ka-titelliste">' + (x.versionen || []).map(function (v, i) { return "<li>v" + esc(v) + (x.titel[i] ? " · " + esc(x.titel[i]) : "") + "</li>"; }).join("") + "</ul>";
+    h += '<div class="klein">Gesendet ' + esc(soZeit(x.zeit)) + "</div></div>";
+    return kaZeile(schluessel, "dc", titel, sub, "✓ " + soZeit(x.zeit), "ok", h, !karte);
+  }
+  function kaPaketZeit(p) {
+    var t = 0; Object.keys(p.stand || {}).forEach(function (k) { var m = Date.parse(p.stand[k].zeit); if (m > t) t = m; });
+    return t || Date.parse(p.zeit) || 0;
+  }
+  function kanaeleZeigen() {
+    kanaeleKopf();
+    var e = DC.e, d = SO.d;
+    var sig = JSON.stringify([e, DC.laeuft, d, KA.filter, KA.mehr]);
+    if (sig === KA.sig) return;
+    KA.sig = sig;
+    // Als Nächstes: Discord-Tag, offene Social-Pakete, Wochenpost
+    var n = "";
+    if (e) n += kaDiscordTag(e);
+    if (d) d.pakete.filter(function (p) { return p.status !== "fertig"; }).forEach(function (p) {
+      var x = soPaket(p, d, true), halb = p.status === "halb";
+      n += kaZeile("n-so-" + p.id, "ig", p.titel, "· " + (p.anlass === "release" ? "Release" + (p.version ? " v" + p.version : "") : "Wochen-Rangliste") + (kaMedienText(x) ? " · " + kaMedienText(x) : ""),
+        halb ? (d.kanaele || []).filter(function (k) { return p.stand[k]; }).length + " von " + (d.kanaele || []).length : "offen", "offen", x.html, true);
+    });
+    if (e) n += kaDiscordWoche(e);
+    kaSetzen($("ka-naechst"), n || '<p class="klein ka-leer">Nichts offen.</p>');
+    // Vergangen: Discord-Verlauf + fertig gepostete Pakete, neueste zuerst
+    var l = [];
+    if (e) (e.verlauf || []).forEach(function (x) { l.push({ ms: Date.parse(x.zeit) || 0, kanal: "discord", z: x }); });
+    if (d) d.pakete.filter(function (p) { return p.status === "fertig"; }).forEach(function (p) { l.push({ ms: kaPaketZeit(p), kanal: "instagram", z: p }); });
+    l = l.filter(function (x) { return KA.filter === "alle" || x.kanal === KA.filter; }).sort(function (a, b) { return b.ms - a.ms; });
+    var zeigen = KA.mehr ? l : l.slice(0, KA_ZEILEN), v = "";
+    zeigen.forEach(function (x) {
+      if (x.kanal === "discord") { v += kaVerlaufZeile(x.z); return; }
+      var p = x.z, s = soPaket(p, d, false);
+      v += kaZeile("v-so-" + p.id, "ig", p.titel, "· " + (p.anlass === "release" ? (p.version ? "v" + p.version : "Release") : "Wochen-Rangliste") + (kaMedienText(s) ? " · " + kaMedienText(s) : ""), "✓ " + soZeit(new Date(x.ms).toISOString()), "ok", s.html, true);
+    });
+    if (l.length > KA_ZEILEN) v += '<button type="button" class="ka-mehr" data-a="ka-mehr">' + (KA.mehr ? "Weniger anzeigen" : "Ältere anzeigen (" + (l.length - KA_ZEILEN) + ")") + "</button>";
+    kaSetzen($("ka-vergangen"), v || '<p class="klein ka-leer">Noch nichts Vergangenes.</p>');
+  }
 
   // ---------- Dialoge, Hilfen ----------
   function dialogAuf(id) { var d = $(id); d.hidden = false; var i = d.querySelector("input:not([type=hidden])"); if (i) i.focus(); }
@@ -954,7 +1089,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     $("pf-benutzer").textContent = e ? e.benutzer : "–";
     $("pf-imap").textContent = e ? e.imapHost + " · Port " + e.imapPort : "–";
     $("pf-smtp").textContent = e ? e.smtpHost + " · Port " + e.smtpPort : "–";
-    $("pf-konto").textContent = e ? e.benutzer : "";
+    kanaeleKopf();
     var st = $("pf-pw-status"), knopf = $("pf-pw-auf");
     knopf.hidden = !e;
     $("pf-test").disabled = !e || !e.passwortGesetzt || PF.testLaeuft;
@@ -1034,28 +1169,10 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   }
   // Markdown-Light wie in Discord: erst escapen, dann **fett** und Zeilenumbrüche
   function dcText(s) { return esc(s).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>"); }
-  function discordVorschauZeigen(v) {
-    var x = $("dc-vorschau"), kurz = $("dc-vorschau-kurz");
-    if (!v) { x.innerHTML = '<p class="klein">Wird geladen …</p>'; if (kurz) kurz.textContent = ""; return; }
-    var k = v.karte || {}, h = "";
-    if (kurz) kurz.textContent = v.anzahl ? "· " + v.anzahl + (v.anzahl === 1 ? " Version" : " Versionen") + (k.da ? " · Tageskarte ✓" : " · ohne Tageskarte") : "· nichts Neues";   // Kurzfassung im zugeklappten Kopf
-    h += '<p class="klein dc-karte-status ' + (k.da ? "ja" : "nein") + '">' + (k.da ? "Tageskarte für heute vorhanden ✓ " : "Keine Tageskarte für heute – Rückfall auf die Textkarte. ") + "<code>" + esc(k.name || "") + "</code></p>";
-    if (!v.anzahl) { x.innerHTML = h + '<p class="klein">Nichts Neues – ohne neue Einträge in den Neuigkeiten wird nichts gepostet.</p>'; return; }
-    h += '<p class="klein dc-versionen">' + esc(v.anzahl) + (v.anzahl === 1 ? " neue Version: " : " neue Versionen: ") + esc(v.versionen.map(function (a) { return "v" + a.version; }).join(", ")) + "</p>";
-    if (v.content) h += '<div class="dc-text">' + dcText(v.content) + "</div>";
-    if (k.da && v.content) h += '<img class="dc-karte" alt="Tageskarte ' + esc(k.tag) + '" src="' + BASE + "discord/karte?tag=" + encodeURIComponent(k.tag) + '">';
-    (v.embeds || []).forEach(function (em, i) {
-      h += '<div class="dc-embed"><div class="dc-embed-titel">' + esc(em.title) + "</div><div class=\"dc-embed-text\">" + dcText(em.description) + "</div>" +
-        (i === 0 && em.image ? '<div class="dc-bild">🖼️ ' + esc(String(em.image.url).replace("attachment://", "")) + "</div>" : "") + "</div>";
-    });
-    if (v.bilder && v.bilder.length) h += '<p class="klein dc-bilder">Weitere Anhänge (' + v.bilder.length + "): " + esc(v.bilder.map(function (p) { return p.split("/").pop(); }).join(", ")) + "</p>";
-    if (v.bilderFehlen) h += '<p class="klein pf-fehler">' + esc(v.bilderFehlen) + " Bild(er) fehlen oder sind ungültig und werden übersprungen.</p>";
-    x.innerHTML = h;
-  }
   function discordZeigen() {
     var e = DC.e, st = $("dc-wh-status"), knopf = $("dc-wh-auf");
     knopf.hidden = !e;
-    if (!e) { st.textContent = "Wird geladen …"; st.className = "pf-pw"; return; }
+    if (!e) { st.textContent = "Wird geladen …"; st.className = "pf-pw"; kanaeleKopf(); return; }
     $("dc-kanal").textContent = e.kanal;
     $("dc-uhr-text").textContent = e.uhrzeit;
     var an = $("dc-an"); an.checked = !!e.an; an.disabled = DC.laeuft;
@@ -1063,37 +1180,11 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     st.textContent = e.webhookGesetzt ? "Webhook ist hinterlegt ✓" : "Kein Webhook hinterlegt – eingeben";
     st.className = "pf-pw " + (e.webhookGesetzt ? "ja" : "nein");
     knopf.textContent = e.webhookGesetzt ? "ändern" : "eingeben";
-    $("dc-test").disabled = !e.webhookGesetzt || DC.laeuft; $("dc-jetzt").disabled = !e.webhookGesetzt || DC.laeuft;
-    var s = [];
-    if (e.letzterPost) s.push("Zuletzt gepostet: " + datum(zeitMs(e.letzterPost.zeit)) + " (" + (e.letzterPost.versionen || []).map(function (v) { return "v" + v; }).join(", ") + ")");
-    else s.push("Noch nie gepostet.");
-    var h = esc(s.join(" ")), z = "";
-    if (e.letzterFehler) z = '<br><span class="pf-fehler">Letzter Fehler (' + esc(datum(zeitMs(e.letzterFehler.zeit))) + "): " + esc(e.letzterFehler.text) + "</span>";
-    $("dc-stand").innerHTML = h + z;
-    discordVorschauZeigen(e.vorschau);
-    wochenpostZeigen(e);
+    kanaeleZeigen();
   }
-  // Wochenpost (Wochen-Rangliste): Vorschau, Stand, Knopf. Der Text wird wie in Discord gezeigt: Rückstriche vor Satzzeichen verschwinden.
+  // Wochenpost (Wochen-Rangliste): Der Text wird wie in Discord gezeigt: Rückstriche vor Satzzeichen verschwinden.
   function dcWochenText(s) {
     return esc(s).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/\\&(lt|gt);/g, "&$1;").replace(/\\([\\*_~`|#\[\]():!-])/g, "$1").replace(/​/g, "").replace(/\n/g, "<br>");
-  }
-  function wochenpostZeigen(e) {
-    var box = $("dc-woche"), w = e && e.wochenpost;
-    box.hidden = !w;
-    if (!w) return;
-    var tag = (w.naechster.tag || "").split("-"), s = [];
-    if (w.schonDieseWoche && w.letzter) s.push("Diese Woche schon gepostet: " + datum(zeitMs(w.letzter.zeit)) + ".");
-    else if (w.letzter) s.push("Zuletzt gepostet: " + datum(zeitMs(w.letzter.zeit)) + " (KW " + String((/-W(\d+)$/.exec(w.letzter.woche) || [0, "?"])[1]).replace(/^0/, "") + ").");
-    else s.push("Noch nie gepostet.");
-    s.push((e.an ? "Nächster automatischer Post: " : "Automatik ist aus (Schalter oben). Würde kommen: ") + (tag.length === 3 ? tag[2] + "." + tag[1] + "." + tag[0] : "–") + " um " + w.naechster.uhrzeit + " (Wien).");
-    var h = esc(s.join(" ")), z = "";
-    if (w.fehler) z = '<br><span class="pf-fehler">Letzter Fehler (' + esc(datum(zeitMs(w.fehler.zeit))) + "): " + esc(w.fehler.text) + "</span>";
-    $("dc-woche-stand").innerHTML = h + z;
-    $("dc-woche-jetzt").disabled = !e.webhookGesetzt || DC.laeuft || w.keineTeilnehmer;
-    var v = $("dc-woche-vorschau");
-    v.innerHTML = w.keineTeilnehmer
-      ? '<p class="klein">Die Vorwoche (' + esc(w.vorwoche || "–") + ") hatte keine gültigen Teilnehmer – dann wird nichts gepostet.</p>"
-      : '<p class="klein">So sähe der Post jetzt aus (Vorwoche ' + esc(w.vorwoche) + "):</p>" + '<div class="dc-text">' + dcWochenText(w.content) + "</div>";
   }
   function dcWochenpost() {
     if (DC.laeuft) return;
@@ -1231,7 +1322,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   function zeige() {
     var ziel = (location.hash || "#dashboard").slice(1);
     var springe = null;
-    if (ziel === "social") { ziel = "postfach"; springe = "social-bereich"; }   // #social = Postfach/Kanäle-Ansicht, gleich beim Social-Bereich
+    if (ziel === "social") { ziel = "postfach"; springe = "ka-naechst"; }   // #social = Postfach/Kanäle-Ansicht, gleich beim Social-Bereich
     if (["dashboard", "statistik", "spieler", "rechnungen", "meldungen", "postfach", "testlaeufe", "rangliste"].indexOf(ziel) < 0) ziel = "dashboard";
     var geladen = null;
     if (ziel === "postfach" && D.ich) geladen = Promise.all([ladePostfach(), ladeDiscord(), ladeSocial()]);
@@ -1286,7 +1377,8 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       case "so-clip": soClip(d.id, d.name); break;
       case "so-video-zu": soVideoZu(); break;
       case "so-text-kopieren": { var sp = SO.d && SO.d.pakete.filter(function (x) { return x.id === d.id; })[0]; if (sp) kopieren(sp.texte[d.sp] || "", d.sp === "en" ? "Text kopiert (English)" : "Text kopiert (Deutsch)"); break; }
-      case "so-sprung": { var zs = $(d.ziel); if (zs && zs.scrollIntoView) zs.scrollIntoView({ behavior: "smooth", block: "start" }); break; }
+      case "ka-filter": KA.filter = d.f; reiterAn("ka-filter", d.f); KA.mehr = false; kanaeleZeigen(); break;
+      case "ka-mehr": KA.mehr = !KA.mehr; kanaeleZeigen(); break;
       case "status": statusSetzen(d.id, d.st); break;
       case "kommentar": kommentarSenden(d.id); break;
       case "pf-pw-auf": pfPwFeld($("pf-pw-form").hidden); break;

@@ -219,7 +219,7 @@ const L = {};
   L.erster = await lauf(mo("18:00")); L.erstAufrufe = s.aufrufe.length;
   L.zweiter = await lauf(mo("18:01")); L.zweitAufrufe = s.aufrufe.length;
   L.spaeter = await lauf(mo("23:30")); L.dienstag = await lauf(W("2026-12-29", "18:30")); L.sonntagDavor = await lauf(W("2026-12-27", "18:30"));
-  L.aufrufe = s.aufrufe; L.log = log; L.merker = a.discord().wochenpost;
+  L.aufrufe = s.aufrufe; L.log = log; L.merker = a.discord().wochenpost; L.verlauf = a.discord().verlauf;
   // aus / ohne Webhook / Merker pro Woche
   const aus = dcAblage(false), s2 = fakeSende(); L.aus = await lauf(mo("18:30"), aus, s2); L.ausAufrufe = s2.aufrufe.length;
   const ohne = dcAblage(true); ohne.discordWebhookSetzen(null); L.ohneWh = await lauf(mo("18:30"), ohne, s2); L.ohneAufrufe = s2.aufrufe.length;
@@ -231,7 +231,7 @@ const L = {};
   const f = dcAblage(true), sf = fakeSende(Array.from({ length: 10 }, () => ({ ok: false, grund: "Discord hat abgelehnt (500) " + WEBHOOK }))), logF = [];
   const lf = (ms) => wochenpostTakt(f, { quelle, jetzt: () => ms, sende: sf, beiLauf: (ok, t) => logF.push([ok, t]) });
   L.fehler = []; for (let i = 0; i < 6; i++) L.fehler.push((await lf(mo("18:10") + i * 60e3)).aktion);
-  L.fehlerAufrufe = sf.aufrufe.length; L.fehlerLog = logF; L.fehlerStand = f.discord();
+  L.fehlerAufrufe = sf.aufrufe.length; L.fehlerLog = logF; L.fehlerStand = f.discord(); L.fehlerVerlauf = f.discord().verlauf;
   // Danach klappt es wieder (neue Woche mit eigener Zählung): KW 53 hat keine Teilnehmer, deshalb prüfen wir nur den Zähler pro Woche
   L.versucheWoche = f.discord().wochenpostVersuche;
   // Sende-Funktion wirft
@@ -245,6 +245,12 @@ test("Wochenpost: montags ab 18:00, nur einmal – zu früh, Dienstag und Sonnta
   gleich([L.spaeter.aktion, L.dienstag.aktion, L.sonntagDavor.aktion], ["schon-diese-woche", "kein-montag", "kein-montag"]);
   gleich(L.aufrufe.length, 1);
   gleich(L.merker.woche, "2026-W53", "Merker steht für die Woche des Posts");
+});
+test("Wochenpost: Verlauf – ein ok-Eintrag mit KW und Text; Fehlversuche einer Woche als ein Eintrag mit Zähler, ohne Webhook-Adresse", () => {
+  gleich(L.verlauf.length, 1); gleich([L.verlauf[0].art, L.verlauf[0].ok, L.verlauf[0].kw, L.verlauf[0].woche], ["woche", true, 52, "2026-W53"]);
+  wahr(L.verlauf[0].text.includes("Wochen-Rangliste KW 52"), L.verlauf[0].text);
+  gleich(L.fehlerVerlauf.length, 1); gleich([L.fehlerVerlauf[0].art, L.fehlerVerlauf[0].ok, L.fehlerVerlauf[0].versuche], ["woche", false, MAX_VERSUCHE]);
+  wahr(!JSON.stringify(L.fehlerVerlauf).includes(WEBHOOK) && !JSON.stringify(L.fehlerVerlauf).includes("/webhooks/"), "keine Adresse");
 });
 test("Wochenpost: Inhalt – KW der Vorwoche, Top 3 mit Medaillen und Werten, diese Woche mit „Es zählt“, Link", () => {
   const c = post.content;

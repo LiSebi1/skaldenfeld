@@ -385,7 +385,6 @@ button { font-family: inherit; }
 .detail .kommentar-neu textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: var(--text); background: var(--grund); border: 1px solid var(--linie); border-radius: 8px; padding: 8px 10px; resize: vertical; }
 
 /* Postfach (Einstellungen + Verbindungstest) */
-.pf-raster { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; align-items: start; }
 .pf-werte { margin-bottom: 14px; }
 .pf-werte dd { overflow-wrap: anywhere; }
 .pf-zeile { display: flex; gap: 8px 10px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
@@ -423,20 +422,11 @@ p.pf-fehler { margin: 0 0 12px; }
 .pf-ordner .pf-fl { color: var(--dim); font-size: 12px; text-align: right; overflow-wrap: anywhere; }
 .pf-dauer { margin: 8px 0 0; }
 /* Discord-Zusammenfassung (unter dem Postfach) */
-.dc-kasten { grid-column: 1 / -1; min-width: 0; }
-.dc-raster { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 18px; align-items: start; }
-.dc-links, .dc-rechts { min-width: 0; }
 .dc-schalter { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; cursor: pointer; }
 .dc-schalter input { width: 22px; height: 22px; flex: none; accent-color: var(--gold); }
 .dc-uhrfeld input { width: 9em; max-width: 100%; }
 .dc-stand { margin: 6px 0 0; overflow-wrap: anywhere; }
 .dc-vorschau-kopf { margin: 0 0 8px; font-size: 14px; color: var(--dim); }
-.dc-zu > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; padding: 8px 0; min-height: 36px; }   /* Vorschau zugeklappt (Wunsch Sebastian 21.12.2026) */
-.dc-zu > summary::-webkit-details-marker { display: none; }
-.dc-zu > summary::before { content: "▸"; color: var(--gold); font-weight: 800; }
-.dc-zu[open] > summary::before { content: "▾"; }
-.dc-zu > summary .dc-kurz { color: var(--text); font-weight: 700; }
-.dc-zu > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 6px; }
 .dc-vorschau { background: #2b2d31; color: #dbdee1; border-radius: 8px; padding: 12px; min-width: 0; overflow-wrap: anywhere; }
 .dc-vorschau .klein { color: #b5bac1; }
 .dc-embed { border-left: 4px solid #e8b04a; background: #1e1f22; border-radius: 4px; padding: 10px 12px; margin: 8px 0; min-width: 0; }
@@ -449,7 +439,6 @@ p.pf-fehler { margin: 0 0 12px; }
 .dc-karte-status.nein { color: #e8b04a; }
 .dc-vorschau code { font-size: 12px; overflow-wrap: anywhere; }
 .dc-versionen, .dc-bilder { margin: 0 0 4px; }
-@media (max-width: 1000px) { .pf-raster, .dc-raster { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) {
   .pf-zeile .knopf { flex: 1 1 auto; }
   .pf-einzug { margin-left: 0; }
@@ -464,26 +453,8 @@ p.pf-fehler { margin: 0 0 12px; }
 }
 
 /* Social (Pakete, Zugang für Muse) – im Bereich „Kanäle“ unter Postfach und Discord */
-.so-sprung { display: inline-flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
-.so-sprung .knopf { min-height: 36px; }
-.so-bereich { margin-top: 14px; }
-.so-bereich h3 { font-size: 15px; margin: 0 0 8px; }
-.so-bereich h3 .dim { color: var(--dim); font-weight: 600; font-size: 13px; }
-.so-kopfraster { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; margin-bottom: 16px; }
-.so-kasten { background: var(--grund); border: 1px solid var(--linie); border-radius: 12px; padding: 12px 14px; min-width: 0; }
 .so-linkzeile { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .so-link { flex: 1 1 220px; min-width: 0; font: 13px ui-monospace, Consolas, monospace; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; padding: 8px 10px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.so-plan { list-style: none; margin: 0; padding: 0; font-size: 14px; }
-.so-plan li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--linie); }
-.so-plan li:last-child { border: 0; }
-.so-ka { font-weight: 800; }
-.so-ka.i { color: #e1306c; }
-.so-ka.t { color: #69c9d0; }
-.so-paket { background: var(--grund); border: 1px solid var(--linie); border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; min-width: 0; }
-.so-paket.neu { border-color: rgba(230, 188, 82, .55); }
-.so-pk { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 10px; }
-.so-pk b { font-size: 17px; overflow-wrap: anywhere; }
-.so-pk .dim { color: var(--dim); font-size: 13px; }
 .so-marke { font-size: 11px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; border-radius: 999px; padding: 2px 9px; }
 .so-marke.neu { background: var(--gold); color: #1a0f05; }
 .so-marke.halb { border: 1px solid var(--frost); color: var(--frost); }
@@ -504,12 +475,11 @@ p.pf-fehler { margin: 0 0 12px; }
 .so-haken { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; border: 1px solid var(--linie); border-radius: 9px; padding: 6px 10px; min-height: 40px; }
 .so-haken.ok { border-color: rgba(111, 191, 115, .55); color: var(--gut); }
 .so-haken input { accent-color: var(--gut); width: 18px; height: 18px; }
-.so-ziel { color: var(--dim); font-size: 12.5px; margin-left: auto; }
 .so-fenster { position: fixed; inset: 0; background: rgba(0, 0, 0, .85); display: grid; place-items: center; z-index: 30; padding: 12px; }
 .so-fenster[hidden] { display: none; }
 .so-fenster video { max-height: 86vh; max-width: 100%; border-radius: 10px; background: #000; }
 .so-fenster .knopf { position: absolute; top: max(10px, env(safe-area-inset-top, 0px)); right: 10px; z-index: 1; }
-@media (max-width: 820px) { .so-kopfraster, .so-texte { grid-template-columns: minmax(0, 1fr); } .so-ziel { margin-left: 0; } .so-sprung { margin-left: 0; } }
+@media (max-width: 820px) { .so-texte { grid-template-columns: minmax(0, 1fr); } }
 
 /* Rangliste (Wochenplan, Auffällige) und Wochenpost-Vorschau */
 .rl-raster { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; align-items: start; }
@@ -540,7 +510,6 @@ p.pf-fehler { margin: 0 0 12px; }
 .rl-knoepfe .knopf { padding: 6px 10px; font-size: 13px; min-height: 36px; }
 .rl-vermerk { margin-top: 14px; border: 1px dashed rgba(240,138,118,.5); border-radius: 12px; padding: 10px 12px; color: var(--dim); font-size: 13.5px; }
 .rl-vermerk b { color: #f08a76; }
-.dc-woche { border-top: 1px solid var(--linie); margin-top: 16px; padding-top: 12px; }
 @media (max-width: 1000px) { .rl-raster { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 520px) {
   .rl-plan li { grid-template-columns: 48px minmax(0, 1fr); }
@@ -548,4 +517,69 @@ p.pf-fehler { margin: 0 0 12px; }
   .rl-zeile { grid-template-columns: minmax(0, 1fr); }
   .rl-knoepfe { justify-content: flex-start; }
   .rl-knoepfe .knopf { flex: 1 1 auto; min-height: 44px; }
+}
+
+/* ---------- Kanäle (kompakt): Chips, Als Nächstes, Vergangen, Einstellungen ---------- */
+.ka-kopf { gap: 10px 10px; align-items: center; }
+.ka-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.ka-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; border: 1px solid var(--linie); background: var(--flaeche); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+.ka-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--gut); display: inline-block; flex: none; }
+.ka-chip.warte i { background: var(--gold); }
+.ka-h { font-size: 12px; letter-spacing: .09em; text-transform: uppercase; color: var(--dim); margin: 18px 0 6px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 700; }
+.ka-filter { margin-left: auto; display: flex; gap: 4px; text-transform: none; letter-spacing: 0; }
+.ka-filter button { font: 700 12px system-ui, sans-serif; font-family: inherit; color: var(--dim); background: none; border: 1px solid var(--linie); border-radius: 999px; padding: 3px 10px; cursor: pointer; min-height: 28px; }
+.ka-filter button.an { color: var(--text); background: var(--flaeche2); border-color: #4a3d30; }
+.ka-liste { border: 1px solid var(--linie); border-radius: 12px; background: var(--flaeche); overflow: hidden; }
+.ka-leer { margin: 0; padding: 10px 12px; }
+details.ka-zeile { border-top: 1px solid var(--linie); }
+details.ka-zeile:first-child { border-top: 0; }
+details.ka-zeile > summary { list-style: none; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer; min-height: 44px; }
+details.ka-zeile > summary::-webkit-details-marker { display: none; }
+details.ka-zeile > summary:hover { background: var(--flaeche2); }
+details.ka-zeile > summary:focus-visible, .ka-einst > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.ka-pfeil { color: var(--dim); font-size: 11px; transition: transform .15s; width: 10px; display: inline-block; }
+details[open] > summary .ka-pfeil { transform: rotate(90deg); }
+.ka-ka { font-size: 11px; font-weight: 900; letter-spacing: .04em; border-radius: 6px; padding: 2px 7px; white-space: nowrap; }
+.ka-ka.dc { background: rgba(140, 155, 242, .15); color: #8c9bf2; }
+.ka-ka.ig { background: rgba(225, 48, 108, .15); color: #e1306c; }
+.ka-titel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ka-titel span { color: var(--dim); font-size: 13px; }
+.ka-st { font-size: 12.5px; font-weight: 700; white-space: nowrap; color: var(--dim); }
+.ka-st.ok { color: var(--gut); }
+.ka-st.offen { color: var(--gold); }
+.ka-st.fehler { color: #f08a76; }
+.ka-inhalt { padding: 4px 12px 14px 34px; display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 14px; }
+.ka-inhalt.breit { grid-template-columns: minmax(0, 1fr); }
+.ka-karte img { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--linie); display: block; }
+.ka-post { min-width: 0; border-left: 4px solid var(--gold); font-size: 13.5px; }
+.ka-post .dc-text { margin: 0 0 6px; }
+.ka-titelliste { margin: 4px 0 6px; padding-left: 18px; }
+.ka-aktionen { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.ka-inhalt .so-medien, .ka-inhalt .so-texte, .ka-inhalt .so-aktionen { grid-column: 1; }
+.ka-mehr { display: block; width: 100%; text-align: center; border: 0; border-top: 1px solid var(--linie); background: none; color: var(--dim); font: inherit; font-weight: 700; font-size: 13px; padding: 10px; cursor: pointer; min-height: 44px; }
+.ka-mehr:hover { background: var(--flaeche2); }
+.ka-inhalt.breit > * { min-width: 0; }
+.ka-einst > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--linie); border-radius: 12px; background: var(--flaeche); font-weight: 700; min-height: 44px; }
+.ka-einst > summary::-webkit-details-marker { display: none; }
+.ka-einst > summary .dim { color: var(--dim); font-weight: 500; font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ka-einst[open] > summary { border-radius: 12px 12px 0 0; }
+.ka-einst-raster { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--linie); border-top: 0; border-radius: 0 0 12px 12px; background: var(--flaeche); }
+.ka-einst-raster > div { padding: 12px 14px; border-left: 1px solid var(--linie); min-width: 0; }
+.ka-einst-raster > div:first-child { border-left: 0; }
+.ka-einst-raster h4 { margin: 0 0 8px; font-size: 14px; }
+.ka-einst-raster h4 .dim { color: var(--dim); font-weight: 500; font-size: 12.5px; }
+.ka-einst-raster .so-link { margin-bottom: 8px; flex: none; }
+.ka-rhythmus { font-size: 13px; color: var(--dim); margin: 10px 0 0; }
+.ka-rhythmus b { color: var(--text); }
+@media (max-width: 1000px) { .ka-einst-raster { grid-template-columns: minmax(0, 1fr); } .ka-einst-raster > div { border-left: 0; border-top: 1px solid var(--linie); } .ka-einst-raster > div:first-child { border-top: 0; } }
+@media (max-width: 720px) {
+  .ka-inhalt { grid-template-columns: minmax(0, 1fr); padding-left: 12px; }
+  .ka-karte { max-width: 340px; }
+  details.ka-zeile > summary { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 2px; }
+  details.ka-zeile > summary .ka-ka { grid-column: 2; justify-self: start; }
+  details.ka-zeile > summary .ka-titel { grid-column: 2; }
+  details.ka-zeile > summary .ka-st { grid-column: 3; grid-row: 1 / span 2; }
+  details.ka-zeile > summary .ka-pfeil { grid-row: 1 / span 2; }
+  .ka-filter { margin-left: 0; }
+  .ka-aktionen .knopf, .ka-aktionen button { flex: 1 1 auto; min-height: 44px; }
 }

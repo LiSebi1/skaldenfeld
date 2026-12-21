@@ -21,18 +21,19 @@
 //                        sitz = Spielsitzungen (90 Tage): s = Abschnitte echter Aktivität (Lücke > 3 min = nicht gespielt), Sitzung endet nach 30 min Pause
 //   mail.json            { benutzer, imapHost, imapPort, smtpHost, smtpPort, von, schalter: { … }, geaendert, geaendertVon }   Postfach-Einstellungen
 //   mail-passwort.json   { passwort, geaendert }   Postfach-Passwort GETRENNT, Dateirechte 0600; wird nie über die Schnittstelle ausgegeben
-//   discord.json         { an, uhrzeit, kanal, letzteVersion, letzterTag, letzterPost: { zeit, versionen[] }, letzterFehler: { zeit, text }, versuche: { tag, n } }
+//   discord.json         { an, uhrzeit, kanal, letzteVersion, letzterTag, letzterPost: { zeit, versionen[] }, letzterFehler: { zeit, text }, versuche: { tag, n }, verlauf: [ … ] }
+//                        verlauf = Discord-Verlauf (neueste zuerst, höchstens 60 Einträge), Aufbau siehe server/discord.js
 //   aufgaben.json        { laeufe: [ { zeit, aufgabe, ok, text } ] }   Verlauf für den Dashboard-Kasten „Aufgaben“ (höchstens 200, älteste fallen weg)
 //   discord-webhook.json { url, geaendert }   Discord-Webhook GETRENNT, Dateirechte 0600; wird nie über die Schnittstelle ausgegeben (server/discord.js)
 
 import { createHmac, createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { readFileSync, writeFileSync, renameSync, statSync, readdirSync, mkdirSync, rmSync, chmodSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync, statSync, readdirSync, mkdirSync, rmSync, chmodSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { imapVerbinden } from "./mail/imap.js";
 import { pruefeAnmeldung, zerlegeAdresse } from "./mail/smtp.js";
 import { externStatus, externErzeugen, externAusschalten } from "./extern.js";
-import { webhookPruefen, uhrzeitPruefen, wienZeit, wienZuMs, karteLesen, discordVorschau, discordPosten, wochenpostAnsicht, wochenpostPosten, senden as discordSenden } from "./discord.js";
+import { webhookPruefen, uhrzeitPruefen, wienZeit, wienZuMs, karteLesen, KARTE_MUSTER, discordVorschau, discordPosten, wochenpostAnsicht, wochenpostPosten, senden as discordSenden } from "./discord.js";
 import { ranglisteAdminAnsicht, entscheidungSetzen } from "./rangliste.js";
 import { nameNormal, NAME_MUSTER, PASSWORT_MIN, kontoAnlegen, alleAbmelden, kontoSperren, geschenkSetzen, testKontoSetzen, alphaSetzen,
   sitzungPruefen, cookieWert, sende, koerper, bremse } from "./konto.js";
@@ -57,7 +58,7 @@ const MAX_ABBILD = 1.6e6;              // Zeichen (Base64 von ~1,2 MB gzip bzw. 
 const MAIL_STANDARD = { benutzer: "kontakt@skaldenfeld.com", imapHost: "mx9849.netcup.net", imapPort: 993, smtpHost: "mx9849.netcup.net", smtpPort: 465,
   von: "Skaldenfeld <kontakt@skaldenfeld.com>", geaendert: null, geaendertVon: null };
 const MAIL_SCHALTER = { eingangsbestaetigung: false, passwortVergessen: false, spamAussortieren: false };   // alles aus, bis es ausdrücklich eingeschaltet wird
-const DISCORD_STANDARD = { an: false, uhrzeit: "18:00", kanal: "#neuigkeiten", letzteVersion: null, letzterTag: null, letzterPost: null, letzterFehler: null, versuche: null };
+const DISCORD_STANDARD = { an: false, uhrzeit: "18:00", kanal: "#neuigkeiten", letzteVersion: null, letzterTag: null, letzterPost: null, letzterFehler: null, versuche: null, verlauf: [] };
 export function adminAblage(verzeichnis) {
   mkdirSync(verzeichnis, { recursive: true });
   const pfad = (n) => join(verzeichnis, n);
@@ -785,11 +786,22 @@ export function mailTestBremse(jetzt = () => Date.now()) {
 export const DISCORD_TEST_TEXT = "🧪 Testnachricht aus dem Skaldenfeld-Admin – die tägliche Zusammenfassung kommt um 18:00.";
 // Einstellungen + Stand + Vorschau für die Oberfläche: NIE die Webhook-Adresse (nur webhookGesetzt)
 // rl = { ablage, plan, jetzt? } der Wochen-Rangliste (opts.rangliste); ohne rl gibt es keinen Wochenpost-Teil
+// Verlauf für die Oberfläche: wie gespeichert, nur die Tageskarte bleibt nur, wenn die Bilddatei noch da ist (sonst entfällt das Bild).
+// Angezeigt wird sie über denselben Weg wie die heutige Karte: GET discord/karte?tag=JJJJ-MM-TT
+export function discordVerlaufAnsicht(A, wurzel) {
+  const v = A.discord().verlauf;
+  return (Array.isArray(v) ? v : []).filter((e) => e && typeof e === "object" && !Array.isArray(e)).map((e) => {
+    if (e.art !== "tag" || e.ok !== true) return e;
+    const da = typeof e.karte === "string" && KARTE_MUSTER.test(e.karte) && existsSync(join(wurzel, "web", "bilder", "neu", e.karte));
+    return { ...e, karte: da ? e.karte : null };
+  });
+}
 export function discordAnsicht(A, wurzel, jetzt = Date.now(), rl = null) {
   const c = A.discord();
   return { an: c.an === true, uhrzeit: uhrzeitPruefen(c.uhrzeit) ? c.uhrzeit : "18:00", kanal: typeof c.kanal === "string" ? c.kanal : "#neuigkeiten",
     letzteVersion: c.letzteVersion || null, letzterTag: c.letzterTag || null, letzterPost: c.letzterPost || null, letzterFehler: c.letzterFehler || null,
     webhookGesetzt: A.discordWebhookGesetzt(), vorschau: discordVorschau(A, { wurzel, jetzt }),
+    verlauf: discordVerlaufAnsicht(A, wurzel),
     wochenpost: rl ? wochenpostAnsicht(A, rl, rl.jetzt ? rl.jetzt() : jetzt) : null };
 }
 export function discordEinstellungenSetzen(A, b) {

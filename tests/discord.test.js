@@ -11,7 +11,7 @@ import { kontoAblage } from "../server/konto.js";
 import { adminAblage, adminAnlegen, adminHandler, DISCORD_TEST_TEXT } from "../server/admin.js";
 import {
   webhookPruefen, uhrzeitPruefen, wienZeit, wienZuMs, versionVergleich, auswahl, nachrichtBauen, nachrichtGroesse, bilderSammeln,
-  multipartBauen, senden, karteLesen, karteNachricht, anzahlNeuerungen, discordTakt, discordPlanen, discordPosten, discordVorschau, SPIEL_URL, MAX_VERSUCHE,
+  multipartBauen, senden, karteLesen, karteNachricht, anzahlNeuerungen, discordTakt, discordPlanen, discordPosten, discordVorschau, SPIEL_URL, MAX_VERSUCHE, verlaufNeu, VERLAUF_MAX,
 } from "../server/discord.js";
 
 console.log("Discord-Zusammenfassung:");
@@ -453,6 +453,7 @@ H.nachEinSchlecht = AA.discord();
 H.einOk = await post("discord/einstellungen", { an: true, uhrzeit: "19:30", kanal: "#news" });
 H.einTeil = await post("discord/einstellungen", { an: false });
 H.test1 = await post("discord/test", {});
+H.verlaufNachTest = AA.discord().verlauf;
 H.testAufrufe = fake.aufrufe.slice();
 const testFehlerFake = fakeSende([{ ok: false, grund: "Discord hat abgelehnt: " + WH, retryAfter: 2 }, { ok: false, grund: "nochmal " + WH }]);
 fake.aufrufe.length = 0;
@@ -470,6 +471,7 @@ const anfrage2 = (pfad, body) => new Promise((ok, nein) => {
 H.testFehler = await anfrage2("discord/test", {});
 H.jetztFehler = await anfrage2("discord/jetzt", {});
 H.nachJetztFehler = AA.discord();
+H.verlaufFehler = AA.discord().verlauf;
 srv2.close();
 H.jetzt1 = await post("discord/jetzt", {});
 H.jetztAufrufe = fake.aufrufe.slice(); H.nachJetzt = AA.discord();
@@ -485,6 +487,16 @@ H.karteRoh = await new Promise((ok, nein) => { const r = request({ host: "127.0.
 H.karteSchlecht = []; for (const t of ["../x", "geheim", "2026-12-19.jpg", "", "..%2F..%2Fkontodaten", "2020-01-01"]) H.karteSchlecht.push((await get("discord/karte?tag=" + t)).code);
 H.karteOhne = (await get("discord/karte?tag=" + heuteTag, { mitCookie: false })).code;
 H.g3 = await get("discord");
+{ // Verlauf in der Ansicht: Tageskarte nur, wenn die Bilddatei noch da ist
+  const alt = AA.discord(), karteDa = "tag-" + heuteTag + ".jpg", karteWeg = "tag-2020-01-01.jpg";
+  AA.discordSchreiben({ ...alt, verlauf: [
+    { zeit: "2026-12-19T17:00:00.000Z", art: "tag", ok: true, versionen: ["1.0.1"], titel: ["A"], karte: karteDa, text: "mit Karte" },
+    { zeit: "2026-12-18T17:00:00.000Z", art: "tag", ok: true, versionen: ["1.0.0"], titel: ["B"], karte: karteWeg, text: "Karte fehlt" },
+    { zeit: "2026-12-17T17:00:00.000Z", art: "tag", ok: true, versionen: ["0.9.9"], titel: [""], karte: "../../geheim.jpg", text: "Pfad-Trick" },
+    { zeit: "2026-12-16T17:00:00.000Z", art: "tag", ok: null, uebersprungen: true }, ...(alt.verlauf || []) ] });
+  H.ansichtVerlauf = (await get("discord")).daten.verlauf; H.karteDaName = karteDa;
+  AA.discordSchreiben({ ...AA.discord(), verlauf: alt.verlauf || [] });
+}
 // Bremse: bisher 1 Test (test1) über srv; bis zu 5 erlaubt, der 6. gibt 429
 H.bremse = []; for (let i = 0; i < 6; i++) H.bremse.push((await post("discord/test", {})).code);
 H.entfernt = await post("discord/webhook", { url: "" });
@@ -552,6 +564,87 @@ test("Gegenprobe: die Leck-Prüfung schlägt an, wenn eine Antwort die Adresse e
 test("Gegenprobe: Auswahl nach Textvergleich würde 0.7.10 falsch einsortieren – die Versionsprüfung nicht", () => {
   wahr("0.7.10" < "0.7.9", "Textvergleich ist falsch herum");
   gleich(versionVergleich("0.7.10", "0.7.9"), 1);
+});
+// ---------- Verlauf (Admin „Kanäle“ → Vergangen) ----------
+const V = {};
+{ // ok (ohne Tageskarte), automatisch
+  const A = ablage(true), s = fakeSende(); await discordTakt(A, { wurzel: wP, jetzt: () => W("2026-12-19", "18:00"), sende: s });
+  V.ok = A.discord().verlauf;
+  // mit Tageskarte
+  const wk = projekt(PL); writeFileSync(join(wk, "web", "bilder", "neu", "tag-2026-12-19.jpg"), KARTEBYTES);
+  const B = ablage(true); await discordTakt(B, { wurzel: wk, jetzt: () => W("2026-12-19", "18:00"), sende: fakeSende() }); V.karte = B.discord().verlauf;
+}
+{ // „Jetzt posten“ (ohne tag) kommt auch in den Verlauf; nichts Neues dabei nicht
+  const A = ablage(true), s = fakeSende(); await discordPosten(A, { wurzel: wP, jetzt: W("2026-12-19", "12:00"), sende: s });
+  V.jetzt1 = A.discord().verlauf; await discordPosten(A, { wurzel: wP, jetzt: W("2026-12-19", "12:05"), sende: s }); V.jetzt2 = A.discord().verlauf;
+}
+{ // Fehler am selben Tag = ein Eintrag; später klappt es: Fehler bleibt stehen, ok kommt dazu
+  const A = ablage(true), s = fakeSende([{ ok: false, grund: "kaputt bei " + URL_OK }, { ok: false, grund: "kaputt 2" }, { ok: false, grund: "kaputt 3 " + GEHEIM }]);
+  for (let i = 0; i < 4; i++) await discordTakt(A, { wurzel: wP, jetzt: () => W("2026-12-19", "18:0" + i), sende: s });
+  V.fehler = A.discord().verlauf;
+  // Folgetag: neuer Fehler = neuer Eintrag
+  schreibeNeuigkeiten(wP, [E("0.7.150", "2026-12-20", "12:00", "Morgen", { neu: ["x"] }), ...PL]);
+  const s2 = fakeSende([{ ok: false, grund: "wieder kaputt" }]); await discordTakt(A, { wurzel: wP, jetzt: () => W("2026-12-20", "18:00"), sende: s2 }); V.fehlerTag2 = A.discord().verlauf; schreibeNeuigkeiten(wP, PL);
+}
+{ // übersprungen: nur einmal pro Tag
+  const A = ablage(true, { letzteVersion: "0.7.132" }), s = fakeSende();
+  await discordTakt(A, { wurzel: wP, jetzt: () => W("2026-12-19", "18:00"), sende: s }); await discordTakt(A, { wurzel: wP, jetzt: () => W("2026-12-19", "18:05"), sende: s });
+  V.skip = A.discord().verlauf; V.skipAufrufe = s.aufrufe.length;
+  await discordTakt(A, { wurzel: wP, jetzt: () => W("2026-12-20", "18:00"), sende: s }); V.skipTag2 = A.discord().verlauf;
+  await discordPosten(A, { wurzel: wP, jetzt: W("2026-12-21", "12:00"), sende: s }); V.skipOhneTag = A.discord().verlauf;   // „Jetzt“ ohne Neues: kein Eintrag
+}
+{ // Begrenzung, Webhook-Adresse nie in discord.json
+  let l = []; for (let i = 0; i < 75; i++) l = verlaufNeu(l, { zeit: new Date(UTC(2026, 11, 1, 12, 0) + i * 86400e3).toISOString(), art: "tag", ok: true, versionen: ["1." + i], titel: [""], karte: null, text: "t" + i });
+  V.grenze = l;
+  const dir = wegwerf("verl"), A = adminAblage(dir); A.discordSchreiben({ ...A.discord(), an: true, verlauf: l }); A.discordWebhookSetzen(URL_OK);
+  await discordPosten(A, { wurzel: wP, jetzt: W("2026-12-19", "12:00"), sende: fakeSende([{ ok: false, grund: "Fehler " + URL_OK }]) });   // Fehler mit Adresse im Text
+  await discordPosten(A, { wurzel: wP, jetzt: W("2026-12-19", "12:10"), sende: fakeSende() });
+  V.begrenztNachPost = A.discord().verlauf; V.discordJson = readFileSync(join(dir, "discord.json"), "utf8");
+}
+test("Verlauf: erfolgreicher Post (automatisch) – Zeit, Versionen, Titel, Text; ohne Tageskarte karte = null", () => {
+  gleich(V.ok.length, 1); const e = V.ok[0];
+  gleich([e.art, e.ok, e.versionen, e.titel, e.karte], ["tag", true, ["0.7.132", "0.7.131"], ["Neu heute", "Gestern"], null]);
+  gleich(e.zeit, new Date(W("2026-12-19", "18:00")).toISOString());
+  wahr(/Heute neu/.test(e.text) && /Gestern behoben/.test(e.text), "Text enthält die Einträge: " + e.text);
+});
+test("Verlauf: mit Tageskarte – Dateiname der Karte und Textzeile (nicht das ganze Embed)", () => {
+  gleich(V.karte[0].karte, "tag-2026-12-19.jpg"); wahr(/Neu im Tal/.test(V.karte[0].text), V.karte[0].text); wahr(V.karte[0].text.length < 300);
+});
+test("Verlauf: auch „Jetzt posten“ steht drin; ‚nichts Neues‘ bei „Jetzt“ erzeugt keinen Eintrag", () => {
+  gleich(V.jetzt1.length, 1); gleich(V.jetzt1[0].ok, true); gleich(V.jetzt2.length, 1);
+});
+test("Verlauf: Fehlversuche desselben Tages sind ein Eintrag (Zähler, letzter Text); danach ok → Fehler bleibt, ok kommt oben dazu", () => {
+  gleich(V.fehler.length, 2); const [ok, f] = V.fehler;
+  gleich(ok.ok, true); gleich(f.ok, false); gleich(f.art, "tag"); gleich(f.versuche, 3, "3 Fehlversuche, 4. klappt"); wahr(/kaputt 3/.test(f.fehler), f.fehler);
+  wahr(!f.fehler.includes(GEHEIM) && !JSON.stringify(V.fehler).includes(GEHEIM) && !JSON.stringify(V.fehler).includes("123456789"), "keine Webhook-Adresse im Verlauf");
+  wahr(Date.parse(ok.zeit) > Date.parse(f.zeit), "neueste zuerst");
+});
+test("Verlauf: Fehler am nächsten Tag ist ein neuer Eintrag", () => {
+  gleich(V.fehlerTag2.length, 3); gleich([V.fehlerTag2[0].ok, V.fehlerTag2[0].versuche, V.fehlerTag2[1].ok, V.fehlerTag2[2].ok], [false, 1, true, false]);
+});
+test("Verlauf: ‚nichts Neues‘ wird je Tag nur einmal eingetragen (Takt und reine Funktion), am nächsten Tag wieder", () => {
+  gleich(V.skip.length, 1); gleich([V.skip[0].art, V.skip[0].ok, V.skip[0].uebersprungen], ["tag", null, true]); gleich(V.skipAufrufe, 0);
+  gleich(V.skipTag2.length, 2); gleich(V.skipOhneTag.length, 2);
+  const z = new Date(W("2026-12-19", "09:00")).toISOString(), z2 = new Date(W("2026-12-19", "18:00")).toISOString();
+  const l1 = verlaufNeu([], { zeit: z, art: "tag", ok: null, uebersprungen: true }), l2 = verlaufNeu(l1, { zeit: z2, art: "tag", ok: null, uebersprungen: true });
+  gleich(l2.length, 1, "zweiter Eintrag am selben Tag wird verworfen");
+});
+test("Verlauf: höchstens 60 Einträge, neueste zuerst, der älteste fällt weg (auch beim echten Post)", () => {
+  gleich(VERLAUF_MAX, 60); gleich(V.grenze.length, 60); gleich(V.grenze[0].versionen, ["1.74"]); gleich(V.grenze[59].versionen, ["1.15"]);
+  gleich(V.begrenztNachPost.length, 60, "Fehler-Eintrag + ok-Eintrag, aber nicht über 60"); gleich(V.begrenztNachPost[0].ok, true);
+});
+test("Verlauf: discord.json enthält nie die Webhook-Adresse oder den Token, auch nicht nach Fehlern mit Adresse im Text", () => {
+  wahr(!V.discordJson.includes(GEHEIM) && !V.discordJson.includes("123456789") && !V.discordJson.includes("webhooks"), "Adresse in discord.json");
+  wahr(V.begrenztNachPost.some((e) => e.ok === false && /Fehler/.test(e.fehler)), "Fehlertext ist da, nur ohne Adresse");
+});
+test("Verlauf: Testnachrichten kommen nicht in den Verlauf (Admin „Testnachricht“), Jetzt-Fehler schon", () => {
+  gleich(H.testAufrufe.length, 1, "es wurde wirklich eine Testnachricht gesendet"); wahr(!H.verlaufNachTest || H.verlaufNachTest.length === 0, "Verlauf nach Test leer");
+  gleich(H.verlaufFehler.length, 1); gleich([H.verlaufFehler[0].ok, H.verlaufFehler[0].versuche], [false, 1]); wahr(!JSON.stringify(H.verlaufFehler).includes(GEHEIM));
+});
+test("Admin: GET discord liefert den Verlauf; die Tageskarte nur, wenn die Datei da ist (sonst null, Pfad-Tricks ebenfalls)", () => {
+  const v = H.ansichtVerlauf.slice(0, 4); gleich(v.map((e) => e.karte === undefined ? "-" : e.karte), [H.karteDaName, null, null, "-"]);
+  gleich(v[3].uebersprungen, true); wahr(Array.isArray(H.g3.daten.verlauf) && H.g3.daten.verlauf.length >= 1, "Verlauf in der Ansicht");
+  wahr(!JSON.stringify(v).includes("geheim.jpg"));
 });
 test("Aufräumen: Wegwerf-Ordner liegen im Temp-Ordner, nicht in kontodaten/", () => {
   wahr(ordner.startsWith(tmpdir()) && wP.startsWith(tmpdir()) && !ordner.includes("kontodaten"));

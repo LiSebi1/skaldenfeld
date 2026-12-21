@@ -4,6 +4,24 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.154 — 21.12.2026
+Admin: Bereich „Kanäle“ kompakt, mit Verlauf aller Posts.
+
+### Hinzugefügt
+- **Kanäle kompakt** (Wunsch Sebastian):
+  - Oben Status-Anzeigen für Postfach, Discord und Instagram.
+  - **Als Nächstes**: kommende Posts als zugeklappte Zeilen (Discord-Tageszusammenfassung, offene Instagram-Pakete, Wochenpost); ein Klick zeigt den Post.
+  - **Vergangen**: alle früheren Posts, neueste zuerst, mit Filter Alle/Discord/Instagram und „Ältere anzeigen“.
+  - **Einstellungen**: Postfach, Discord und Muse-Zugang in einer zugeklappten Zeile.
+- **Discord-Verlauf** in `discord.json` (`verlauf`, höchstens 60 Einträge). Gespeichert werden gesendete Posts mit Text und Tageskarte, Fehler (je Tag zusammengefasst, mit Zahl der Versuche), übersprungene Tage („nichts Neues“, einmal pro Tag) und der Wochenpost. Testnachrichten und die Webhook-Adresse werden nie gespeichert.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release), dazu 10 neue Tests für den Verlauf.
+- Admin bei 1200 und 375 px Breite angesehen: kein seitliches Scrollen, Aufklappen, Filter und „Ältere anzeigen“ funktionieren.
+
 ## 0.7.153 — 21.12.2026
 Einführung: Erzähler in Schritt 10 deutlicher.
 
