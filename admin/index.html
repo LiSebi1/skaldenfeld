@@ -264,6 +264,10 @@
       <div class="ka-liste" id="ka-naechst"><p class="klein ka-leer">Wird geladen …</p></div>
       <p class="klein" id="so-uebersprungen" hidden></p>
 
+      <h2 class="ka-h">Instagram-Tagesstand <span class="dim ss-hinweis">von Muse gemeldet</span></h2>
+      <p class="pf-fehler" id="ss-fehler" role="alert" hidden></p>
+      <div class="ka-liste" id="ka-status"><p class="klein ka-leer">Wird geladen …</p></div>
+
       <h2 class="ka-h">Vergangen <span class="ka-filter" id="ka-filter"><button type="button" class="an" data-a="ka-filter" data-f="alle">Alle</button><button type="button" data-a="ka-filter" data-f="discord">Discord</button><button type="button" data-a="ka-filter" data-f="instagram">Instagram</button></span></h2>
       <div class="ka-liste" id="ka-vergangen"><p class="klein ka-leer">Wird geladen …</p></div>
 
@@ -319,6 +323,12 @@
             <div class="pf-zeile"><button type="button" class="knopf pf-knopf" id="so-kopieren" data-a="so-link-kopieren" disabled>Link kopieren</button><button type="button" class="knopf pf-knopf" id="so-neu" data-a="so-schluessel-neu">Neu erzeugen</button><button type="button" class="knopf gefahr pf-knopf" id="so-aus" data-a="so-schluessel-aus" hidden>Ausschalten</button></div>
             <p class="klein" id="so-link-hinweis">Mit diesem Link sieht Muse nur die Pakete, kann herunterladen und „gepostet“ abhaken – sonst nichts. Neu erzeugen macht den alten Link sofort ungültig.</p>
             <p class="ka-rhythmus"><b>Rhythmus</b> · Instagram Reel Di · So, 18:30 · Instagram Bild Do, 19:00 · Wochen-Rangliste Mo, Bild mit Siegern</p>
+            <div class="ss-schluessel" id="ss-zugang">
+              <h4>📸 Social-Status <span class="dim">· Schlüssel nur dafür</span></h4>
+              <div class="so-link" id="ss-schluessel" aria-live="polite">–</div>
+              <div class="pf-zeile"><button type="button" class="knopf pf-knopf" id="ss-kopieren" data-a="ss-kopieren" hidden>Schlüssel kopieren</button><button type="button" class="knopf pf-knopf" id="ss-neu" data-a="ss-neu">Schlüssel erzeugen</button><button type="button" class="knopf gefahr pf-knopf" id="ss-aus" data-a="ss-aus" hidden>Ausschalten</button></div>
+              <p class="klein" id="ss-hinweis">Damit meldet Muse täglich Follower, Kommentare und Nachrichten (POST /api/extern/social-status). Der Schlüssel erscheint nur einmal, direkt nach dem Erzeugen.</p>
+            </div>
           </div>
         </div>
       </details>

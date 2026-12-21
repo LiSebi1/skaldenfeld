@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import { kontoAblage, apiHandler } from "../server/konto.js";
 import { adminAblage, adminHandler, meldeHandler, nutzungMerken, meldungenAufraeumenPlanen, sitzungenAufraeumenPlanen, aufgabeLaufStumm } from "../server/admin.js";
 import { externHandler } from "../server/extern.js";
+import { statusHandler, statusAufraeumenPlanen } from "../server/social-status.js";
 import { socialHandler } from "../server/social.js";
 import { discordPlanen } from "../server/discord.js";
 import { laufVerwaltung, laufHandler } from "../server/lauf.js";
@@ -88,6 +89,8 @@ const melde = meldeHandler(kontoAbl, adminAbl);
 sitzungenAufraeumenPlanen(adminAbl);   // Spielzeiten (Sitzungen) nach 90 Tagen löschen: beim Start und täglich
 meldungenAufraeumenPlanen(adminAbl);   // Meldungen 12 Monate nach „erledigt/verworfen“ löschen: beim Start und täglich
 discordPlanen(adminAbl, { wurzel, rangliste: { ablage: ranglisteAbl, plan: ranglistePlan }, beiLauf: (ok, text) => aufgabeLaufStumm(adminAbl, "discord", ok, text) });   // tägliche Discord-Zusammenfassung der Neuigkeiten um 18:00 (Wien) + montags die Wochen-Rangliste, nur wenn im Admin eingeschaltet
+const socialStatus = statusHandler(adminAbl);   // Social-Status von Muse: POST /api/extern/social-status (eigener Schlüssel im Admin)
+statusAufraeumenPlanen(adminAbl);   // Namen/Texte nach 90 Tagen löschen: beim Start und täglich
 const extern = externHandler(adminAbl);   // Melden von außen: /melden?k=… und /api/extern/meldung (Schlüssel im Admin)
 // Nie ausliefern: Kontodaten, Git, Archive, Server-Code, Sicherungs-Skripte, Referenz – alles, was mit . oder _ beginnt
 const GESPERRT = /^\/(kontodaten|server|backup|referenz|logs|node_modules|werkzeuge|privat|social-pakete)(\/|$)|\/[._][^/]*|\.(bat|zip|ps1|md|log)$/i;
@@ -105,6 +108,7 @@ createServer(async (req, res) => {
   try {
     if (await admin(req, res)) return;
     if (await melde(req, res)) return;
+    if (await socialStatus(req, res)) return;
     if (await extern(req, res)) return;
     if (await social.muse(req, res)) return;   // Zugang für Muse: /social/?k=… und /api/social… (nur mit gültigem Schlüssel, sonst 404)
     if (await zaehler(req, res)) return;

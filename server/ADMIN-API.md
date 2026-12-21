@@ -77,6 +77,28 @@ Die Seite braucht kein JavaScript, setzt `Content-Security-Policy`, `Referrer-Po
 - Eine externe Meldung steht in `GET /admin/api/meldungen` wie die anderen, zusätzlich mit `"titel": "…"|null` und `"extern": { "weg": "api"|"formular", "quelle": "Discord", "melder": "…"|null, "link": "https://…"|null }`;
   `name` ist `null`, `anhang` `null`. Die Oberfläche zeigt ein Abzeichen der Quelle, den Melder, den Link (neuer Tab) und den Filter „Quelle: alle | Spiel | extern“. Text wird überall nur als Text angezeigt.
 
+## C2) Social-Status von Muse (Instagram-Tagesstand) – server/social-status.js
+
+Eigener Schlüssel, getrennt vom Melde-Schlüssel (C) und vom Muse-Link der Social-Pakete; einzeln widerrufbar. Gespeichert wird **nur die SHA-256-Prüfsumme** (`social-status-schluessel.json`, Rechte 0600);
+der Klartext steht genau einmal in der Antwort von „erzeugen“. Vergleich zeitkonstant (`timingSafeEqual`). Tageswerte in `social-status.json` (atomar geschrieben).
+
+**Speicherdauer (Datenschutz):** Namen, Kommentare und Nachrichten sind personenbezogen. Die Tageseinträge werden nach **90 Tagen** gelöscht (täglich beim Planer, außerdem bei jedem Schreiben und beim Lesen im Admin).
+Nur die Followerzahl je Tag (ohne Namen und Texte) bleibt **2 Jahre** für die Kurve.
+
+Admin (angemeldet; POST mit Kopf `X-Skaldenfeld: 1`):
+- `GET /admin/api/social-status` → `{ schluessel: { gesetzt, an, erstellt }, kanaele: { instagram: { tage: [Eintrag, …] (neueste zuerst), kurve: [{ datum, follower }] (30 Tage) } }, tageAufbewahren: 90 }` – nie Schlüssel oder Prüfsumme
+- `POST /admin/api/social-status/schluessel` → `{ gesetzt, an, erstellt, schluessel }` (Klartext nur hier, der alte ist sofort ungültig); `POST …/schluessel/aus` → ausschalten
+
+**API** `POST https://spiel.skaldenfeld.com/api/extern/social-status`, Kopf `Authorization: Bearer SCHLUESSEL`, `Content-Type: application/json` (wie bei C):
+```json
+{ "datum": "2026-12-21", "kanal": "instagram", "follower": 1234, "neueFollower": [ { "name": "…" } ],
+  "kommentare": [ { "name": "…", "text": "…", "link": "https://www.instagram.com/p/…" } ], "nachrichten": [ { "name": "…", "text": "…" } ] }
+```
+- `datum` echtes JJJJ-MM-TT, höchstens 2 Tage in der Zukunft (und höchstens 2 Jahre alt); `kanal` nur `instagram` (Standard); `follower` ganze Zahl 0 bis 10 Mio.; Listen höchstens 500 Einträge;
+  `name` ≤ 80, `text` ≤ 2000 Zeichen; `link` (nur Kommentare, freiwillig) nur `https://` auf `instagram.com`/`www.instagram.com`; Körper ≤ 256 KB; Steuerzeichen werden entfernt.
+- Gleiches `datum` + `kanal` noch einmal: der Eintrag wird ersetzt. Antwort `200 { "ok": true, "datum", "kanal", "ersetzt": true|false }`.
+- `400` (deutscher Grund in `fehler`), `401` Schlüssel fehlt/falsch, `403` ausgeschaltet, `405` nicht POST, `413` über 256 KB, `429` mehr als 60 Meldungen je Stunde oder mehr als 30 falsche Schlüssel je Stunde und Adresse.
+
 ## B) Admin-Bereich (nur über admin.skaldenfeld.com; Oberfläche unter `/admin/`)
 
 Anmeldung mit Passwort **und** 6-stelligem Code aus Google Authenticator. Sitzung über das Cookie `skaldenfeld_admin` (12 h).

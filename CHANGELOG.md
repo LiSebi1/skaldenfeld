@@ -4,6 +4,31 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.158 — 21.12.2026
+Admin: Instagram-Tagesstand von Muse.
+
+### Hinzugefügt
+- **Schnittstelle `POST /api/extern/social-status`** (Wunsch von Muse) mit eigenem Schlüssel.
+  - Der Klartext ist im Admin nur einmal sichtbar, gespeichert wird nur der Hash.
+  - Der Schlüssel ist neu erzeugbar und abschaltbar, getrennt vom Melde-Schlüssel.
+  - Muse schickt täglich Datum, Followerzahl, neue Follower, Kommentare (mit Beitragslink) und Nachrichten.
+  - Gleicher Tag = ersetzen.
+  - Strenge Prüfung, Bremse gegen Fehlversuche.
+  - Beschreibung in `server/MELDEN-FUER-MUSE.md`.
+- **Admin → Kanäle → Instagram-Tagesstand:**
+  - zugeklappte Zeile mit Followern und Tageszuwachs
+  - aufgeklappt 30-Tage-Kurve, Kommentare und Nachrichten, ältere Tage
+  - Der Instagram-Chip zeigt die Followerzahl.
+- **Datenschutz:** Namen und Texte werden nach 90 Tagen gelöscht, die Followerzahl allein bleibt 2 Jahre.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release), 22 neue Tests.
+  - abgedeckt: Schlüssel, 401/403/429, Feldprüfung, Ersetzen, Aufräumen, XSS
+- Admin bei 1200 und 375 px angesehen.
+
 ## 0.7.157 — 21.12.2026
 Website: Fahrplan nach Phasen.
 

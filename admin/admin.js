@@ -205,7 +205,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
 
   // ---------- Daten laden ----------
   function ladeAlles() {
-    return Promise.all([ladeUebersicht(), ladeSpieler(), ladeRechnungen(), ladeMeldungen(), ladeLaeufe(), ladeExtern(), ladeRangliste(), ladeSocial()]).then(function () { if (meldSig === null) meldSig = meldungsSig(); alleZeigen(); titelZaehler(); });
+    return Promise.all([ladeUebersicht(), ladeSpieler(), ladeRechnungen(), ladeMeldungen(), ladeLaeufe(), ladeExtern(), ladeRangliste(), ladeSocial(), ladeStatus()]).then(function () { if (meldSig === null) meldSig = meldungsSig(); alleZeigen(); titelZaehler(); });
   }
   function ladeUebersicht() {
     return Promise.all([
@@ -949,7 +949,8 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     kaChip("ka-chip-pf", p ? (p.passwortGesetzt ? "✉️ Postfach verbunden" : "✉️ Postfach · Passwort fehlt") : "✉️ Postfach …", !p || !p.passwortGesetzt);
     kaChip("ka-chip-dc", e ? (!e.webhookGesetzt ? "Discord · kein Webhook" : e.an ? "Discord · täglich " + e.uhrzeit : "Discord · aus") : "Discord …", !e || !e.webhookGesetzt || !e.an);
     var offen = d ? d.pakete.filter(function (x) { return x.status !== "fertig"; }).length : -1;
-    kaChip("ka-chip-ig", offen < 0 ? "Instagram …" : offen ? "Instagram · " + offen + " offen" : "Instagram · alles gepostet", offen !== 0);
+    var ig = ssNeuester(), fol = ig ? " · " + ssZahl(ig.follower) + " Follower" : "";
+    kaChip("ka-chip-ig", offen < 0 ? "Instagram …" + fol : (offen ? "Instagram · " + offen + " offen" : "Instagram · alles gepostet") + fol, offen !== 0);
     var k = [];
     k.push(p ? "Postfach " + (p.benutzer || "–") : "Postfach …");
     k.push(e ? (e.webhookGesetzt ? "Discord-Webhook ✓" : "kein Discord-Webhook") : "Discord …");
@@ -1061,7 +1062,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   function kanaeleZeigen() {
     kanaeleKopf();
     var e = DC.e, d = SO.d;
-    var sig = JSON.stringify([e, DC.laeuft, d, KA.filter, KA.mehr]);
+    var sig = JSON.stringify([e, DC.laeuft, d, KA.filter, KA.mehr, SS.d]);
     if (sig === KA.sig) return;
     KA.sig = sig;
     // Als Nächstes: Discord-Tag, offene Social-Pakete, Wochenpost
@@ -1087,6 +1088,94 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     });
     if (l.length > KA_ZEILEN) v += '<button type="button" class="ka-mehr" data-a="ka-mehr">' + (KA.mehr ? "Weniger anzeigen" : "Ältere anzeigen (" + (l.length - KA_ZEILEN) + ")") + "</button>";
     kaSetzen($("ka-vergangen"), v || '<p class="klein ka-leer">Noch nichts Vergangenes.</p>');
+  }
+
+  // ---------- Social-Status von Muse (Instagram-Tagesstand; server/social-status.js) ----------
+  // Alle Texte stammen von fremden Instagram-Nutzern: nur über esc() einfügen, Links nur https://(www.)instagram.com
+  var SS = { d: null, key: null, fehler: "" };
+  function ssZahl(n) { return num(n).toLocaleString("de-AT"); }
+  function ssLink(u) {
+    var m = /^https:\/\/(?:www\.)?instagram\.com\/[^\s"'<>]*$/i.exec(String(u || ""));
+    return m ? m[0] : "";
+  }
+  function ssTage() { var k = SS.d && SS.d.kanaele && SS.d.kanaele.instagram; return k && k.tage ? k.tage : []; }
+  function ssNeuester() { var t = ssTage(); return t.length ? t[0] : null; }
+  function ladeStatus() {
+    return api("social-status").then(function (r) {
+      if (r.ok) { SS.d = r.daten; SS.fehler = ""; } else if (r.status !== 401) SS.fehler = r.status === 404 ? "" : fehlerText(r);
+      statusZeigen();
+    });
+  }
+  function ssKurve(kurve) {
+    var p = (kurve || []).filter(function (x) { return x && isFinite(Number(x.follower)); });
+    if (!p.length) return '<p class="klein ss-leer">Noch keine Kurve.</p>';
+    var w = 600, h = 90, pad = 8, min = Infinity, max = -Infinity, i;
+    p.forEach(function (x) { min = Math.min(min, x.follower); max = Math.max(max, x.follower); });
+    var t0 = Date.parse(p[0].datum + "T00:00:00Z"), t1 = Date.parse(p[p.length - 1].datum + "T00:00:00Z"), span = Math.max(t1 - t0, 1);
+    function px(x) { return p.length === 1 ? w / 2 : pad + (Date.parse(x.datum + "T00:00:00Z") - t0) / span * (w - 2 * pad); }
+    function py(x) { return max === min ? h / 2 : h - pad - (x.follower - min) / (max - min) * (h - 2 * pad); }
+    var pts = p.map(function (x) { return px(x).toFixed(1) + "," + py(x).toFixed(1); }).join(" ");
+    var punkte = p.map(function (x) { return '<circle cx="' + px(x).toFixed(1) + '" cy="' + py(x).toFixed(1) + '" r="3"><title>' + esc(kaKurzdatum(x.datum) + ": " + ssZahl(x.follower)) + "</title></circle>"; }).join("");
+    return '<div class="ss-kurve"><svg viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none" role="img" aria-label="Follower-Kurve der letzten 30 Tage">' +
+      '<polyline points="' + pts + '"/>' + punkte + "</svg>" +
+      '<div class="ss-achse"><span>' + esc(kaKurzdatum(p[0].datum)) + "</span><span>Letzte 30 Tage · " + esc(ssZahl(min)) + " bis " + esc(ssZahl(max)) + "</span><span>" + esc(kaKurzdatum(p[p.length - 1].datum)) + "</span></div></div>";
+  }
+  function ssListe(titel, liste, zeile) {
+    if (!liste || !liste.length) return "";
+    return '<div class="ss-block"><h5>' + esc(titel) + " (" + liste.length + ")</h5>" + zeile + "</div>";
+  }
+  function ssTagHtml(e) {
+    var h = "";
+    var nf = (e.neueFollower || []).map(function (x) { return '<span class="ss-name">' + esc(x.name) + "</span>"; }).join("");
+    if (nf) h += '<div class="ss-block"><h5>Neue Follower (' + e.neueFollower.length + ')</h5><div class="ss-namen">' + nf + "</div></div>";
+    var ko = (e.kommentare || []).map(function (x) {
+      var l = ssLink(x.link);
+      return '<li><b>' + esc(x.name) + "</b> " + (l ? '<a href="' + esc(l) + '" target="_blank" rel="noopener noreferrer">Beitrag öffnen</a>' : "") + '<p class="ss-text">' + esc(x.text) + "</p></li>";
+    }).join("");
+    if (ko) h += '<div class="ss-block"><h5>Neue Kommentare (' + e.kommentare.length + ')</h5><ul class="ss-liste">' + ko + "</ul></div>";
+    var na = (e.nachrichten || []).map(function (x) { return "<li><b>" + esc(x.name) + '</b><p class="ss-text">' + esc(x.text) + "</p></li>"; }).join("");
+    if (na) h += '<div class="ss-block"><h5>Neue Nachrichten (' + e.nachrichten.length + ')</h5><ul class="ss-liste">' + na + "</ul></div>";
+    return h || '<p class="klein ss-leer">An diesem Tag nichts Neues gemeldet.</p>';
+  }
+  function ssKurz(e) {
+    var tag = e.datum === wienTagJetzt() ? "heute" : "am " + kaKurzdatum(e.datum), k = (e.kommentare || []).length, n = (e.nachrichten || []).length;
+    return "· +" + (e.neueFollower || []).length + " " + tag + " · " + (k ? k + (k === 1 ? " neuer Kommentar" : " neue Kommentare") : "keine Kommentare") + " · " + (n ? n + (n === 1 ? " Nachricht" : " Nachrichten") : "keine Nachrichten");
+  }
+  function statusHtml() {
+    var tage = ssTage(); if (!tage.length) return '<p class="klein ka-leer">' + (SS.d && SS.d.schluessel && SS.d.schluessel.gesetzt ? "Noch kein Tagesstand von Muse eingegangen." : "Noch nichts – zuerst unter „Einstellungen“ einen Schlüssel für den Social-Status erzeugen.") + "</p>";
+    var e = tage[0], kurve = SS.d.kanaele.instagram.kurve;
+    var inhalt = ssKurve(kurve) + ssTagHtml(e);
+    if (tage.length > 1) inhalt += '<details class="ss-aelter" data-k="ss-aelter"><summary>Ältere Tage (' + (tage.length - 1) + ")</summary>" + tage.slice(1).map(function (x) {
+      return '<details class="ss-tag" data-k="ss-tag-' + esc(x.datum) + '"><summary><b>' + esc(kaKurzdatum(x.datum)) + "</b> " + esc(ssZahl(x.follower)) + " Follower <span>" + esc(ssKurz(x)) + "</span></summary>" + ssTagHtml(x) + "</details>";
+    }).join("") + "</details>";
+    inhalt += '<p class="klein ss-datenschutz">Namen und Texte werden nach ' + num(SS.d.tageAufbewahren) + " Tagen automatisch gelöscht, die Followerzahl bleibt 2 Jahre.</p>";
+    return '<details class="ka-zeile" data-k="ss-ig"><summary><span class="ka-pfeil">▶</span><span class="ka-ka ig">📸 Instagram</span><span class="ka-titel"><b>' + esc(ssZahl(e.follower)) + " Follower</b> <span>" + esc(ssKurz(e)) +
+      '</span></span><span class="ka-st ok">Stand ' + esc(kaKurzdatum(e.datum)) + '</span></summary><div class="ka-inhalt breit">' + inhalt + "</div></details>";
+  }
+  function statusZeigen() {
+    var f = $("ss-fehler"); f.textContent = SS.fehler; f.hidden = !SS.fehler;
+    var sig = JSON.stringify([SS.d, SS.key, SS.fehler]);
+    if (SS.sig === sig) return;
+    SS.sig = sig;
+    kanaeleKopf();
+    kaSetzen($("ka-status"), statusHtml());
+    var m = SS.d && SS.d.schluessel || {}, an = !!m.an, box = $("ss-schluessel");
+    box.textContent = SS.key && an ? SS.key : an ? "Schlüssel aktiv seit " + datum(zeitMs(m.erstellt)) : m.gesetzt ? "Ausgeschaltet" : SS.d ? "Noch kein Schlüssel erzeugt" : "–";
+    $("ss-kopieren").hidden = !(SS.key && an);
+    $("ss-neu").textContent = m.gesetzt ? "Neu erzeugen" : "Schlüssel erzeugen";
+    $("ss-aus").hidden = !an;
+    $("ss-hinweis").textContent = SS.key && an ? "Jetzt kopieren und Muse schicken – er wird nur dieses eine Mal angezeigt (gespeichert ist nur eine Prüfsumme). Bei Verlust neu erzeugen; der alte ist dann sofort ungültig."
+      : "Damit meldet Muse täglich Follower, Kommentare und Nachrichten (POST " + spielBasis() + "/api/extern/social-status). Der Schlüssel erscheint nur einmal, direkt nach dem Erzeugen.";
+  }
+  function ssNeu() {
+    if (SS.d && SS.d.schluessel && SS.d.schluessel.gesetzt && !window.confirm("Neuen Schlüssel für den Social-Status erzeugen? Der alte wird sofort ungültig.")) return;
+    aktion("social-status/schluessel", {}, "Neuer Schlüssel erzeugt").then(function (r) {
+      if (r) { SS.key = r.daten.schluessel; if (SS.d) SS.d.schluessel = { gesetzt: true, an: true, erstellt: r.daten.erstellt }; statusZeigen(); }
+    });
+  }
+  function ssAus() {
+    if (!window.confirm("Social-Status ausschalten? Muse kann dann nichts mehr melden.")) return;
+    aktion("social-status/schluessel/aus", {}, "Social-Status ausgeschaltet").then(function (r) { if (r) { SS.key = null; if (SS.d) SS.d.schluessel = r.daten; statusZeigen(); } });
   }
 
   // ---------- Dialoge, Hilfen ----------
@@ -1358,7 +1447,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     if (ziel === "social") { ziel = "postfach"; springe = "ka-naechst"; }   // #social = Postfach/Kanäle-Ansicht, gleich beim Social-Bereich
     if (["dashboard", "statistik", "spieler", "rechnungen", "meldungen", "postfach", "testlaeufe", "rangliste"].indexOf(ziel) < 0) ziel = "dashboard";
     var geladen = null;
-    if (ziel === "postfach" && D.ich) geladen = Promise.all([ladePostfach(), ladeDiscord(), ladeSocial()]);
+    if (ziel === "postfach" && D.ich) geladen = Promise.all([ladePostfach(), ladeDiscord(), ladeSocial(), ladeStatus()]);
     if (ziel === "rangliste" && D.ich) ladeRangliste();
     detailZu();
     document.querySelectorAll("main > section").forEach(function (s) { s.hidden = s.id !== "ansicht-" + ziel; });
@@ -1406,6 +1495,9 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       case "so-link-kopieren": if (SO.link) kopieren(spielBasis() + "/social/?k=" + SO.link, "Link für Muse kopiert"); break;
       case "so-schluessel-neu": soLinkNeu(); break;
       case "so-schluessel-aus": soLinkAus(); break;
+      case "ss-neu": ssNeu(); break;
+      case "ss-aus": ssAus(); break;
+      case "ss-kopieren": if (SS.key) kopieren(SS.key, "Schlüssel kopiert"); break;
       case "so-haken": soHaken(el); break;
       case "so-clip": soClip(d.id, d.name); break;
       case "so-video-zu": soVideoZu(); break;
