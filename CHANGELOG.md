@@ -4,6 +4,22 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.161 — 21.12.2026
+Filmszene vor der Einsatzbesprechung.
+
+### Hinzugefügt
+- Neue Reihenfolge beim Missionsstart (Wunsch Sebastian): gezeichneter Film → Filmszene im Spiel → Einsatzbesprechung → „Los“ startet direkt das Spiel.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release), dazu ein neuer Test für die Reihenfolge.
+- Im Browser ist die Mission 1 durchgespielt: Film, Filmszene, Besprechung, Los. Danach läuft das Spiel ohne weitere Szene.
+
+### Danke
+- Sebastian
+
 ## 0.7.160 — 21.12.2026
 Filmszenen im Spiel, zuerst für Mission 1.
 

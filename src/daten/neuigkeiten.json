@@ -2,6 +2,19 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.161",
+      "datum": "2026-12-21",
+      "uhrzeit": "20:01",
+      "titel": "Erst die Szene, dann der Einsatz",
+      "titel_en": "Scene first, then the briefing",
+      "verbessert": [
+        "In Mission 1 läuft die Filmszene jetzt vor der Einsatzbesprechung. Du siehst erst das Land und den Jarl, dann liest du deine Ziele und startest mit „Los“."
+      ],
+      "verbessert_en": [
+        "In Mission 1 the cutscene now plays before the briefing: first you see the land and the Jarl, then you read your objectives and start with “Go”."
+      ]
+    },
+    {
       "version": "0.7.160",
       "datum": "2026-12-21",
       "uhrzeit": "19:27",

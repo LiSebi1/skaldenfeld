@@ -179,3 +179,11 @@ test("Quelltext: Filmszene standardmäßig an, abschaltbar mit ?filmszene=0 bzw.
   wahr(/if \(filmszeneModus === "0"\) filmszeneModus = "";/.test(q), "0 schaltet ab");
   wahr(/g === "0" \|\| g === "1"/.test(q), "gemerkte Wahl im Browser wird beachtet");
 });
+test("Reihenfolge: gezeichneter Film → Filmszene → Einsatzbesprechung → Los (Filmszene vor der Besprechung)", () => {
+  const q = readFileSync(new URL("../src/darstellung/heerfahrt.js", import.meta.url), "utf8");
+  const i = q.indexOf("const besprechung = async () => {");
+  wahr(i > 0, "besprechung ist async");
+  const teil = q.slice(i, i + 600);
+  wahr(teil.indexOf('await filmszeneSpielen("anfang")') >= 0 && teil.indexOf('await filmszeneSpielen("anfang")') < teil.indexOf("zeigeEinsatz("), "Filmszene vor zeigeEinsatz");
+  wahr(!/onLos: async/.test(teil), "Los startet direkt das Spiel");
+});

@@ -1957,8 +1957,12 @@ async function start() {
   function einsatzZeigen() {
     if (hfEintrag) { hfEinstieg(); return; }
     setzeTempo(0);
-    const besprechung = () => zeigeEinsatz({ m: mission, K, D, ruhm: MI.ruhmQuellen(K, E, karte.gebiete, (g) => zustand.besitz[g.id]), onLos: async () => { zustand.mission.gesehen = true; speichere(); await filmszeneSpielen("anfang"); setzeTempo(1); zieleKurzAuf(); } });
-    // zuerst der Film (Zwischensequenz mit Text), dann die Einsatzbesprechung
+    // Reihenfolge (Sebastian 21.12.2026): gezeichneter Film → Filmszene im Spiel → Einsatzbesprechung → „Los“
+    const besprechung = async () => {
+      await filmszeneSpielen("anfang");
+      zeigeEinsatz({ m: mission, K, D, ruhm: MI.ruhmQuellen(K, E, karte.gebiete, (g) => zustand.besitz[g.id]), onLos: () => { zustand.mission.gesehen = true; speichere(); setzeTempo(1); zieleKurzAuf(); } });
+    };
+    // zuerst der Film (Zwischensequenz mit Text), dann die Filmszene, dann die Einsatzbesprechung
     if (mission.film?.length && !zustand.mission.filmGesehen) {
       // Katalog der Erzählerstimme vorab laden (höchstens 1,5 s warten; fehlt er, läuft der Film still wie bisher)
       Promise.race([erzaehlerKatalog(), new Promise((ok) => setTimeout(() => ok(null), 1500))]).catch(() => null)
