@@ -431,6 +431,12 @@ p.pf-fehler { margin: 0 0 12px; }
 .dc-uhrfeld input { width: 9em; max-width: 100%; }
 .dc-stand { margin: 6px 0 0; overflow-wrap: anywhere; }
 .dc-vorschau-kopf { margin: 0 0 8px; font-size: 14px; color: var(--dim); }
+.dc-zu > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; padding: 8px 0; min-height: 36px; }   /* Vorschau zugeklappt (Wunsch Sebastian 21.12.2026) */
+.dc-zu > summary::-webkit-details-marker { display: none; }
+.dc-zu > summary::before { content: "▸"; color: var(--gold); font-weight: 800; }
+.dc-zu[open] > summary::before { content: "▾"; }
+.dc-zu > summary .dc-kurz { color: var(--text); font-weight: 700; }
+.dc-zu > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 6px; }
 .dc-vorschau { background: #2b2d31; color: #dbdee1; border-radius: 8px; padding: 12px; min-width: 0; overflow-wrap: anywhere; }
 .dc-vorschau .klein { color: #b5bac1; }
 .dc-embed { border-left: 4px solid #e8b04a; background: #1e1f22; border-radius: 4px; padding: 10px 12px; margin: 8px 0; min-width: 0; }

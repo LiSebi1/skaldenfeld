@@ -305,8 +305,9 @@
               <p class="klein dc-stand" id="dc-stand" aria-live="polite"></p>
             </div>
             <div class="dc-rechts">
-              <h3 class="dc-vorschau-kopf">Vorschau der nächsten Zusammenfassung</h3>
-              <div id="dc-vorschau" class="dc-vorschau"><p class="klein">Wird geladen …</p></div>
+              <details class="dc-zu"><summary class="dc-vorschau-kopf">Vorschau der nächsten Zusammenfassung <span class="dc-kurz" id="dc-vorschau-kurz"></span></summary>
+                <div id="dc-vorschau" class="dc-vorschau"><p class="klein">Wird geladen …</p></div>
+              </details>
             </div>
           </div>
           <div class="dc-woche" id="dc-woche" hidden>
@@ -320,7 +321,9 @@
                 <p class="klein">Posten zur eingestellten Uhrzeit, nur wenn „täglich posten“ an ist. „Jetzt senden“ zählt als Wochenpost dieser Woche – am Montag kommt dann kein zweiter.</p>
               </div>
               <div class="dc-rechts">
-                <div id="dc-woche-vorschau" class="dc-vorschau"><p class="klein">Wird geladen …</p></div>
+                <details class="dc-zu"><summary class="dc-vorschau-kopf">Vorschau des Wochenposts</summary>
+                  <div id="dc-woche-vorschau" class="dc-vorschau"><p class="klein">Wird geladen …</p></div>
+                </details>
               </div>
             </div>
           </div>

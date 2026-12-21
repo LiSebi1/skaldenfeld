@@ -1035,9 +1035,10 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   // Markdown-Light wie in Discord: erst escapen, dann **fett** und Zeilenumbrüche
   function dcText(s) { return esc(s).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>"); }
   function discordVorschauZeigen(v) {
-    var x = $("dc-vorschau");
-    if (!v) { x.innerHTML = '<p class="klein">Wird geladen …</p>'; return; }
+    var x = $("dc-vorschau"), kurz = $("dc-vorschau-kurz");
+    if (!v) { x.innerHTML = '<p class="klein">Wird geladen …</p>'; if (kurz) kurz.textContent = ""; return; }
     var k = v.karte || {}, h = "";
+    if (kurz) kurz.textContent = v.anzahl ? "· " + v.anzahl + (v.anzahl === 1 ? " Version" : " Versionen") + (k.da ? " · Tageskarte ✓" : " · ohne Tageskarte") : "· nichts Neues";   // Kurzfassung im zugeklappten Kopf
     h += '<p class="klein dc-karte-status ' + (k.da ? "ja" : "nein") + '">' + (k.da ? "Tageskarte für heute vorhanden ✓ " : "Keine Tageskarte für heute – Rückfall auf die Textkarte. ") + "<code>" + esc(k.name || "") + "</code></p>";
     if (!v.anzahl) { x.innerHTML = h + '<p class="klein">Nichts Neues – ohne neue Einträge in den Neuigkeiten wird nichts gepostet.</p>'; return; }
     h += '<p class="klein dc-versionen">' + esc(v.anzahl) + (v.anzahl === 1 ? " neue Version: " : " neue Versionen: ") + esc(v.versionen.map(function (a) { return "v" + a.version; }).join(", ")) + "</p>";

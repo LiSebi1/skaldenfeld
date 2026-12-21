@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.152 — 21.12.2026
+Admin: Discord-Vorschauen zugeklappt.
+
+### Hinzugefügt
+- **Admin „📣 Kanäle“ → Discord** (Wunsch Sebastian):
+  - Die Vorschau der nächsten Zusammenfassung ist standardmäßig zugeklappt. Im Kopf steht nur die Kurzfassung, z. B. „· 5 Versionen · Tageskarte ✓“ bzw. „· nichts Neues“.
+  - Ein Klick zeigt die Details. Die Vorschau des Wochenposts ist ebenso zugeklappt.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+- Admin auf PC und iPhone (Wegwerf-Instanz): beim Laden zu, Kurzfassung stimmt, Klick öffnet, keine Fehler, kein seitliches Scrollen.
+
 ## 0.7.151 — 21.12.2026
 Social: TikTok vorerst aus, nur Instagram.
 
