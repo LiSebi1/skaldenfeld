@@ -173,3 +173,11 @@ test("Quelltext: Land wird gesendet, Flagge steht in Tabelle, eigener Zeile und 
   wahr(/Land/.test(quelle("../web/datenschutz.html")) && /country/.test(quelle("../web/datenschutz-en.html")), "Datenschutz");
   wahr(/LAND/.test(quelle("../server/rangliste.js").split("Schnittstelle")[0]), "Datenschutz-Kommentar im Server");
 });
+
+test("Spiel-Server liefert privat/ und social-pakete/ nie aus (Sperrliste)", () => {
+  const q = quelle("../tests/statischer-server.js"), m = q.match(/const GESPERRT = (\/.*\/i);/);
+  wahr(m, "GESPERRT gefunden");
+  const G = eval(m[1]);
+  for (const p of ["/privat/a/index.js", "/privat/b.js", "/privat", "/social-pakete/x/clip-1.mp4", "/server/konto.js"]) wahr(G.test(p), p);
+  for (const p of ["/src/logik/bot.js", "/web/bilder/neu/tag-2026-12-21.jpg", "/heerfahrt.html"]) wahr(!G.test(p), p);
+});

@@ -90,7 +90,7 @@ meldungenAufraeumenPlanen(adminAbl);   // Meldungen 12 Monate nach „erledigt/v
 discordPlanen(adminAbl, { wurzel, rangliste: { ablage: ranglisteAbl, plan: ranglistePlan }, beiLauf: (ok, text) => aufgabeLaufStumm(adminAbl, "discord", ok, text) });   // tägliche Discord-Zusammenfassung der Neuigkeiten um 18:00 (Wien) + montags die Wochen-Rangliste, nur wenn im Admin eingeschaltet
 const extern = externHandler(adminAbl);   // Melden von außen: /melden?k=… und /api/extern/meldung (Schlüssel im Admin)
 // Nie ausliefern: Kontodaten, Git, Archive, Server-Code, Sicherungs-Skripte, Referenz – alles, was mit . oder _ beginnt
-const GESPERRT = /^\/(kontodaten|server|backup|referenz|logs|node_modules|werkzeuge)(\/|$)|\/[._][^/]*|\.(bat|zip|ps1|md|log)$/i;
+const GESPERRT = /^\/(kontodaten|server|backup|referenz|logs|node_modules|werkzeuge|privat|social-pakete)(\/|$)|\/[._][^/]*|\.(bat|zip|ps1|md|log)$/i;
 const typen = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",

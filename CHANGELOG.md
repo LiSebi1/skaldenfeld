@@ -4,6 +4,18 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.156 — 21.12.2026
+Spiel-Server sperrt weitere Ordner, Updates per Nur-Lese-Schlüssel.
+
+### Hinzugefügt
+- Der Server holt Updates von GitHub jetzt mit einem eigenen Nur-Lese-Schlüssel (Deploy-Key) statt anonym.
+
+### Bugs
+- **Lokale Ordner hätten ausgeliefert werden können:** Am PC-Testserver lieferte der Spiel-Server `privat/` und `social-pakete/` aus, live waren sie nie vorhanden. Beide stehen jetzt in der Sperrliste in `tests/statischer-server.js`, mit Test.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+
 ## 0.7.155 — 21.12.2026
 Wochen-Rangliste mit Gewinnen und Ländern, Admin zeigt, wer gerade online ist.
 
