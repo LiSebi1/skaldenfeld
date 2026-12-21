@@ -47,7 +47,13 @@ function stil() {
     #neuigkeiten .nk-jetzt{font-size:11px;font-weight:800;color:#1b130b;background:var(--gold,#e6bc52);border-radius:6px;padding:1px 6px}
     #neuigkeiten h4{margin:8px 0 2px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dim,#a99a82)}
     #neuigkeiten ul{margin:0;padding-left:20px} #neuigkeiten li{margin:3px 0;line-height:1.45}
-    #neuigkeiten .nk-knoepfe{display:flex;justify-content:flex-end;margin-top:12px}`;
+    #neuigkeiten .nk-knoepfe{display:flex;justify-content:flex-end;margin-top:12px}
+    #neuigkeiten.k-overlay{padding:calc(12px + var(--sat,0px)) 12px calc(12px + var(--sab,0px))}
+    #neuigkeiten .k-fenster{max-height:calc(100dvh - 24px - var(--sat,0px) - var(--sab,0px));padding-top:0}
+    #neuigkeiten .nk-oben{position:sticky;top:0;z-index:2;margin:0 -18px 6px;padding:14px 58px 8px 18px;background:var(--wood-light,#3a2c1f);border-bottom:1px solid rgba(255,255,255,.08)}
+    #neuigkeiten .nk-oben .nk-unter{margin-bottom:0}
+    #neuigkeiten .nk-x{position:absolute;right:10px;top:10px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(240,231,214,.25);background:rgba(11,9,8,.75);color:#f0e7d6;font-size:18px;line-height:1;cursor:pointer;padding:0}
+    #neuigkeiten .nk-x:focus-visible{outline:3px solid var(--frost,#7fb4d4);outline-offset:2px}`;
   document.head.appendChild(st);
 }
 
@@ -63,7 +69,11 @@ export async function zeigeNeuigkeiten({ nur = null, titel = null } = {}) {
   const fenster = document.createElement("div"); fenster.className = "k-fenster";
   const h = document.createElement("h2"); h.textContent = titel;
   const unter = document.createElement("div"); unter.className = "nk-unter"; unter.textContent = t("Was sich in Skaldenfeld geändert hat · deine Version ", "What has changed in Skaldenfeld · your version ") + VERSION;
-  fenster.append(h, unter);
+  const x = document.createElement("button"); x.type = "button"; x.className = "nk-x"; x.textContent = "✕"; x.setAttribute("aria-label", t("Schließen", "Close"));
+  x.onclick = () => box.remove();
+  const oben = document.createElement("div"); oben.className = "nk-oben";   // bleibt beim Scrollen oben stehen – am Handy ist „Schließen“ unten sonst weit weg
+  oben.append(h, unter, x);
+  fenster.append(oben);
   if (!liste.length) { const p = document.createElement("p"); p.textContent = t("Gerade keine Neuigkeiten.", "No news right now."); fenster.append(p); }
   for (const v of liste) {
     const abschnitt = document.createElement("section"); abschnitt.className = "nk-version";

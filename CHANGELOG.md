@@ -4,6 +4,24 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.159 — 21.12.2026
+Neuigkeiten am Handy schließbar.
+
+### Hinzugefügt
+- Neuigkeiten-Fenster:
+  - Fester Kopf mit ✕ (sticky), bleibt beim Scrollen sichtbar.
+  - Das Fenster hält Abstand zu Statusleiste und Home-Balken (`--sat`/`--sab`, auch in der iPad-App).
+
+### Bugs
+- **Neuigkeiten ließen sich am Handy nicht schließen** (Meldung Sebastian, iPhone). Der einzige „Schließen“-Knopf stand ganz unten nach allen Versionen. Das Fenster füllte den Bildschirm, daneben tippen ging nicht.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release), dazu ein neuer Test.
+- iPhone-13-Emulation mit Statusleiste: ✕ nach dem Scrollen sichtbar und schließt das Fenster.
+
+### Danke
+- Sebastian
+
 ## 0.7.158 — 21.12.2026
 Admin: Instagram-Tagesstand von Muse.
 

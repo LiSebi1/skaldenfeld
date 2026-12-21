@@ -34,3 +34,10 @@ test("Neuigkeiten-Datei: gültig, neueste zuerst, nicht neuer als das Spiel, nur
   for (let i = 1; i < l.length; i++) wahr(neuer(l[i - 1].version, l[i].version), "absteigend bei " + l[i].version);
   wahr(!neuer(l[0].version, VERSION), "neueste Neuigkeit nicht neuer als das Spiel");
 });
+test("Neuigkeiten-Fenster: festes ✕ oben (sticky) und Abstand zur Statusleiste – am Handy schließbar ohne bis ans Ende zu scrollen", () => {
+  const q = readFileSync(new URL("../src/darstellung/neuigkeiten.js", import.meta.url), "utf8");
+  wahr(/\.nk-oben\{position:sticky;top:0/.test(q), "Kopf bleibt oben");
+  wahr(/className = "nk-x"/.test(q) && /x\.onclick = \(\) => box\.remove\(\)/.test(q), "✕ schließt");
+  wahr(/oben\.append\(h, unter, x\)/.test(q), "✕ sitzt im festen Kopf");
+  wahr(/#neuigkeiten\.k-overlay\{padding:calc\(12px \+ var\(--sat/.test(q), "Abstand oben für Statusleiste/iPad-App");
+});

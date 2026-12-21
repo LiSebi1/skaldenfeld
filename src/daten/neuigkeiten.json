@@ -2,6 +2,19 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.159",
+      "datum": "2026-12-21",
+      "uhrzeit": "19:23",
+      "titel": "Neuigkeiten am Handy schließen",
+      "titel_en": "Close the news on your phone",
+      "behoben": [
+        "Das Neuigkeiten-Fenster hat jetzt oben ein ✕, das beim Scrollen stehen bleibt. Am Handy musstest du bisher bis ganz nach unten scrollen, um es zu schließen."
+      ],
+      "behoben_en": [
+        "The news window now has a ✕ at the top that stays visible while you scroll. On phones you previously had to scroll all the way down to close it."
+      ]
+    },
+    {
       "version": "0.7.155",
       "datum": "2026-12-21",
       "uhrzeit": "16:42",
