@@ -15,6 +15,7 @@ referenz/Skaldenfeld.zip
 # Datensicherung
 backup/backup.log
 
+
 # Laufzeit-Protokolle (Fehler-Waechter, Tester-Feedback) – enthalten Tester-Daten
 logs/
 # Archiv des alten Rollenspiels (nur lokal, Stand v0.6.2 – auch als Git-Tag)
@@ -30,3 +31,6 @@ werkzeuge/stimme/.venv-cb/
 werkzeuge/stimme/referenz/*
 !werkzeuge/stimme/referenz/deutsch-b.wav
 werkzeuge/stimme/__pycache__/
+
+# Social-Pakete (Instagram/TikTok), vom Werkzeug werkzeuge/social/paket.py erzeugt – nur lokal
+social-pakete/

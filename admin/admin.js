@@ -205,7 +205,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
 
   // ---------- Daten laden ----------
   function ladeAlles() {
-    return Promise.all([ladeUebersicht(), ladeSpieler(), ladeRechnungen(), ladeMeldungen(), ladeLaeufe(), ladeExtern(), ladeRangliste()]).then(function () { if (meldSig === null) meldSig = meldungsSig(); alleZeigen(); titelZaehler(); });
+    return Promise.all([ladeUebersicht(), ladeSpieler(), ladeRechnungen(), ladeMeldungen(), ladeLaeufe(), ladeExtern(), ladeRangliste(), ladeSocial()]).then(function () { if (meldSig === null) meldSig = meldungsSig(); alleZeigen(); titelZaehler(); });
   }
   function ladeUebersicht() {
     return Promise.all([
@@ -836,6 +836,91 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     aktion("extern/aus", {}, "Melden von außen ausgeschaltet").then(function (r) { if (r) { EX = r.daten; externZeigen(); } });
   }
 
+
+  // ---------- Social (Pakete für TikTok/Instagram, Zugang für Muse; server/social.js) ----------
+  var SO = { d: null, link: null, sig: "", fehler: "" };
+  var SO_KANAL = { tiktok: "TikTok", instagram: "Instagram" };
+  function soZeit(iso, mitUhr) {
+    var d = new Date(iso); if (isNaN(d.getTime())) return "";
+    var t = d.getDate() + "." + (d.getMonth() + 1) + ".";
+    return mitUhr === false ? t : t + " " + ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+  }
+  function soDatei(id, name) { return BASE + "social/datei?id=" + encodeURIComponent(id) + "&name=" + encodeURIComponent(name); }
+  function soText(t) {   // Hashtag-Zeilen farbig, alles andere nur als Text
+    return String(t || "").split("\n").map(function (z) {
+      return /^\s*(#\S+\s*)+$/.test(z) ? '<span class="so-tags">' + esc(z) + "</span>" : esc(z);
+    }).join("\n");
+  }
+  function ladeSocial() {
+    return api("social").then(function (r) {
+      if (r.ok) { SO.d = r.daten; SO.fehler = ""; } else if (r.status !== 401) SO.fehler = r.status === 404 ? "Social ist auf diesem Server nicht aktiv." : fehlerText(r);
+      socialZeigen();
+    });
+  }
+  function socialZeigen() {
+    var d = SO.d, f = $("so-fehler");
+    f.textContent = SO.fehler; f.hidden = !SO.fehler;
+    var nav = $("nav-social"), neu = d ? num(d.neu) : 0;
+    nav.textContent = neu; nav.hidden = !neu;
+    if (!d) return;
+    var sig = JSON.stringify([d, SO.link]);
+    if (sig === SO.sig) return;   // nichts geändert: nicht neu zeichnen (Auswahl/Scrollen bleibt)
+    SO.sig = sig;
+    var m = d.muse || {}, an = !!m.an;
+    $("so-link").textContent = SO.link && an ? spielBasis() + "/social/?k=" + SO.link : (an ? spielBasis() + "/social/?k=••••••••••••" : m.gesetzt ? "Ausgeschaltet" : "Noch kein Link erzeugt");
+    $("so-kopieren").disabled = !(SO.link && an);
+    $("so-neu").textContent = m.gesetzt ? "Neu erzeugen" : "Link erzeugen";
+    $("so-aus").hidden = !an;
+    $("so-link-hinweis").textContent = SO.link && an ? "Link kopieren und Muse schicken. Er wird nur jetzt angezeigt (gespeichert ist nur eine Prüfsumme) – bei Verlust einfach neu erzeugen. Neu erzeugen macht den alten Link sofort ungültig."
+      : "Mit diesem Link sieht Muse nur die Pakete, kann herunterladen und „gepostet“ abhaken – sonst nichts. Neu erzeugen macht den alten Link sofort ungültig.";
+    var h = "";
+    d.pakete.forEach(function (p) {
+      var sp = p.status === "neu" ? '<span class="so-marke neu">neu</span>' : p.status === "halb" ? '<span class="so-marke halb">' + Object.keys(p.stand).length + " von 2</span>" : '<span class="so-marke fertig">gepostet</span>';
+      var vor = {}, medien = "", clips = 0, bilder = 0;
+      p.dateien.forEach(function (x) { if (x.art === "vorschau" && x.zu) vor[x.zu] = x.name; });
+      p.dateien.forEach(function (x) {
+        if (x.art === "clip") { clips++; medien += '<button type="button" class="so-clip" data-a="so-clip" data-id="' + esc(p.id) + '" data-name="' + esc(x.name) + '" aria-label="Clip abspielen: ' + esc(x.beschriftung || x.name) + '"' + (vor[x.name] ? ' style="background-image:url(\'' + esc(soDatei(p.id, vor[x.name])) + '\')"' : "") + "><span>" + (x.dauer_s ? Math.round(x.dauer_s) + " s · " : "") + esc(x.beschriftung || x.name) + "</span></button>"; }
+        else if (x.art === "bild") { bilder++; medien += '<div class="so-bild" style="background-image:url(\'' + esc(soDatei(p.id, x.name)) + '\')"><span>' + esc(x.beschriftung || x.name) + "</span></div>"; }
+      });
+      var gross = p.dateien.filter(function (x) { return x.art !== "vorschau" && x.breite && x.hoehe; }).map(function (x) { return x.breite + "×" + x.hoehe; });
+      gross = gross.filter(function (x, i) { return gross.indexOf(x) === i; });
+      h += '<div class="so-paket' + (p.status === "neu" ? " neu" : "") + '"><div class="so-pk">' + sp + "<b>" + esc(p.titel) + '</b><span class="dim">· ' + (p.anlass === "release" ? "Release" + (p.version ? " v" + esc(p.version) : "") : "Wochen-Rangliste") + " · " + esc(soZeit(p.zeit)) + "</span></div>" +
+        (medien ? '<div class="so-medien">' + medien + "</div>" : "") +
+        '<div class="so-texte"><div class="so-text"><div class="so-k">Deutsch <button type="button" class="knopf" data-a="so-text-kopieren" data-id="' + esc(p.id) + '" data-sp="de">Kopieren</button></div><p>' + soText(p.texte.de) + '</p></div>' +
+        '<div class="so-text"><div class="so-k">English <button type="button" class="knopf" data-a="so-text-kopieren" data-id="' + esc(p.id) + '" data-sp="en">Copy</button></div><p>' + soText(p.texte.en) + "</p></div></div>" +
+        '<div class="so-aktionen"><a class="knopf haupt" href="' + BASE + "social/zip?id=" + encodeURIComponent(p.id) + '" download="skaldenfeld-' + esc(p.id) + '.zip">⬇ Paket herunterladen (ZIP)</a>';
+      ["tiktok", "instagram"].forEach(function (k) {
+        var s = p.stand[k];
+        h += '<label class="so-haken' + (s ? " ok" : "") + '"><input type="checkbox" data-a="so-haken" data-id="' + esc(p.id) + '" data-kanal="' + k + '"' + (s ? " checked" : "") + "> " + SO_KANAL[k] + " gepostet" + (s ? " · " + esc(soZeit(s.zeit)) + (s.von && s.von !== D.ich ? " (" + esc(s.von) + ")" : "") : "") + "</label>";
+      });
+      h += '<span class="so-ziel">' + (clips ? "Clips " + clips : "") + (clips && bilder ? " · " : "") + (bilder ? "Bilder " + bilder : "") + (gross.length ? " · " + esc(gross.join(" / ")) : "") + "</span></div></div>";
+    });
+    $("so-pakete").innerHTML = h || '<p class="klein">Noch keine Pakete. Die Pakete erzeugt das Werkzeug am PC und legt sie in den Social-Ordner des Servers.</p>';
+    var u = $("so-uebersprungen"), ue = d.uebersprungen || [];
+    u.hidden = !ue.length;
+    if (ue.length) u.textContent = "Übersprungen (kaputte Pakete): " + ue.map(function (x) { return x.id + " – " + x.grund; }).join("; ");
+  }
+  function soLinkNeu() {
+    if (SO.d && SO.d.muse && SO.d.muse.gesetzt && !window.confirm("Neuen Link für Muse erzeugen? Der alte Link wird sofort ungültig.")) return;
+    aktion("social/schluessel", {}, "Neuer Link erzeugt").then(function (r) { if (r) { SO.link = r.daten.schluessel; if (SO.d) SO.d.muse = { gesetzt: true, an: true, erstellt: r.daten.erstellt }; SO.sig = ""; socialZeigen(); } });
+  }
+  function soLinkAus() {
+    if (!window.confirm("Zugang für Muse ausschalten? Der Link antwortet dann nicht mehr.")) return;
+    aktion("social/schluessel/aus", {}, "Zugang für Muse ausgeschaltet").then(function (r) { if (r) { SO.link = null; if (SO.d) SO.d.muse = r.daten; SO.sig = ""; socialZeigen(); } });
+  }
+  function soHaken(el) {
+    var neu = el.checked;
+    api("social/gepostet", { id: el.dataset.id, kanal: el.dataset.kanal, gepostet: neu }).then(function (r) {
+      if (r.ok) { var m = SO.d && SO.d.muse; SO.d = r.daten; SO.d.muse = SO.d.muse || m; SO.sig = ""; socialZeigen(); hinweis(neu ? SO_KANAL[el.dataset.kanal] + ": als gepostet markiert" : "Haken entfernt"); }
+      else { el.checked = !neu; if (r.status !== 401) hinweis(fehlerText(r), true); }
+    });
+  }
+  function soClip(id, name) {
+    var v = $("so-video"); v.src = soDatei(id, name); $("so-fenster").hidden = false;
+    var p = v.play && v.play(); if (p && p.catch) p.catch(function () { /* Wiedergabe braucht evtl. einen Tipp auf Play */ });
+  }
+  function soVideoZu() { var v = $("so-video"); if (!v) return; try { v.pause(); } catch (e) { /* egal */ } v.removeAttribute("src"); v.load(); $("so-fenster").hidden = true; }
+
   // ---------- Dialoge, Hilfen ----------
   function dialogAuf(id) { var d = $(id); d.hidden = false; var i = d.querySelector("input:not([type=hidden])"); if (i) i.focus(); }
   function dialogZu() { document.querySelectorAll(".dialog").forEach(function (d) { d.hidden = true; var f = d.querySelector("form"); if (f) f.reset(); }); $("neupw-wert").value = ""; }
@@ -1144,12 +1229,19 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   // ---------- Navigation ----------
   function zeige() {
     var ziel = (location.hash || "#dashboard").slice(1);
+    var springe = null;
+    if (ziel === "social") { ziel = "postfach"; springe = "social-bereich"; }   // #social = Postfach/Kanäle-Ansicht, gleich beim Social-Bereich
     if (["dashboard", "statistik", "spieler", "rechnungen", "meldungen", "postfach", "testlaeufe", "rangliste"].indexOf(ziel) < 0) ziel = "dashboard";
-    if (ziel === "postfach" && D.ich) { ladePostfach(); ladeDiscord(); }
+    var geladen = null;
+    if (ziel === "postfach" && D.ich) geladen = Promise.all([ladePostfach(), ladeDiscord(), ladeSocial()]);
     if (ziel === "rangliste" && D.ich) ladeRangliste();
     detailZu();
     document.querySelectorAll("main > section").forEach(function (s) { s.hidden = s.id !== "ansicht-" + ziel; });
     document.querySelectorAll(".nav a").forEach(function (n) { n.classList.toggle("an", n.getAttribute("href") === "#" + ziel); });
+    if (springe) {   // erst springen, wenn Postfach/Discord/Social geladen sind (sonst verschiebt sich das Ziel); nach dem Nachladen der Discord-Karte noch einmal
+      var hin = function () { if (location.hash === "#social") { var s = $(springe); if (s && s.scrollIntoView) s.scrollIntoView(); } };
+      setTimeout(hin, 30); if (geladen) geladen.then(function () { hin(); setTimeout(hin, 700); });
+    }
     if (window.statistikAn) window.statistikAn(ziel === "statistik");   // Seite „Statistik-Website“ (admin/statistik.js) lädt/aktualisiert sich selbst
   }
   window.addEventListener("hashchange", zeige);
@@ -1186,6 +1278,14 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       case "extern-erzeugen": externErzeugen(); break;
       case "extern-aus": externAus(); break;
       case "kopieren-extern": kopieren(d.wert || "", d.ok || "Kopiert"); break;
+      case "so-link-kopieren": if (SO.link) kopieren(spielBasis() + "/social/?k=" + SO.link, "Link für Muse kopiert"); break;
+      case "so-schluessel-neu": soLinkNeu(); break;
+      case "so-schluessel-aus": soLinkAus(); break;
+      case "so-haken": soHaken(el); break;
+      case "so-clip": soClip(d.id, d.name); break;
+      case "so-video-zu": soVideoZu(); break;
+      case "so-text-kopieren": { var sp = SO.d && SO.d.pakete.filter(function (x) { return x.id === d.id; })[0]; if (sp) kopieren(sp.texte[d.sp] || "", d.sp === "en" ? "Text kopiert (English)" : "Text kopiert (Deutsch)"); break; }
+      case "so-sprung": { var zs = $(d.ziel); if (zs && zs.scrollIntoView) zs.scrollIntoView({ behavior: "smooth", block: "start" }); break; }
       case "status": statusSetzen(d.id, d.st); break;
       case "kommentar": kommentarSenden(d.id); break;
       case "pf-pw-auf": pfPwFeld($("pf-pw-form").hidden); break;
@@ -1220,7 +1320,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   }
   document.addEventListener("mousemove", tippEreignis);
   document.addEventListener("click", tippEreignis);
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") { detailZu(); dialogZu(); } });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") { detailZu(); dialogZu(); soVideoZu(); } });
   // Klick auf den dunklen Hintergrund eines Dialogs schliesst ihn nicht (versehentliche Eingabeverluste vermeiden)
 
   $("form-anmelden").addEventListener("submit", anmelden);

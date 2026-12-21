@@ -30,6 +30,7 @@ await import("./schutz.test.js");
 await import("./spielzeiten.test.js");
 await import("./alpha-setzen.test.js");
 await import("./extern.test.js");
+await import("./social.test.js");
 await import("./admin.test.js");
 await import("./meldungen-loeschen.test.js");
 await import("./meldungen-kommentar.test.js");

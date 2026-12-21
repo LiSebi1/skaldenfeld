@@ -14,6 +14,8 @@
 //   meldungen.json       [ { id, zeit, zuletzt, anzahl, art, status, statusZeit, text, stapel, name, version, seite, mission, geraet,
 //                          kommentare: [ { zeit, von, text } ] } ]   Kommentare aus dem Admin oder per server/meldung-werkzeug.js
 //   extern.json          { schluessel, an, erstellt }   Schlüssel für „Melden von außen“ (Muse/Discord), siehe server/extern.js
+//   social-stand.json    { "<paket-id>": { tiktok: { zeit, von }, instagram: { zeit, von } } }   Gepostet-Stand der Social-Pakete (server/social.js)
+//   social-muse.json     { hash, an, erstellt }   Zugang für Muse zur Social-Seite: nur die SHA-256-Prüfsumme, nie der Schlüssel selbst
 //   nutzung.json         { name: { geraete: { art: n }, tage: { JJJJ-MM-TT: n }, zuletzt, letzteArt, zuletztJe: { art: ms },
 //                          sitz: [ { b: Beginn, e: letztes Lebenszeichen, a: Geräteart, s: [[von, bis], …] } ] } }
 //                        sitz = Spielsitzungen (90 Tage): s = Abschnitte echter Aktivität (Lücke > 3 min = nicht gespielt), Sitzung endet nach 30 min Pause
@@ -65,6 +67,8 @@ export function adminAblage(verzeichnis) {
     admins: () => lies("admins.json", {}), adminsSchreiben: (a) => schreib("admins.json", a),
     sitzungen: () => lies("admin-sitzungen.json", {}), sitzungenSchreiben: (s) => schreib("admin-sitzungen.json", s),
     meldungen: () => lies("meldungen.json", []), meldungenSchreiben: (m) => schreib("meldungen.json", m),
+    socialStand: () => { const s = lies("social-stand.json", {}); return s && typeof s === "object" && !Array.isArray(s) ? s : {}; }, socialStandSchreiben: (s) => schreib("social-stand.json", s),   // Gepostet-Stand der Social-Pakete (server/social.js)
+    socialMuse: () => { const m = lies("social-muse.json", {}); return m && typeof m === "object" && !Array.isArray(m) ? m : {}; }, socialMuseSchreiben: (m) => schreib("social-muse.json", m),   // Zugang für Muse: nur die SHA-256-Prüfsumme des Schlüssels
     extern: () => lies("extern.json", {}), externSchreiben: (e) => schreib("extern.json", e),   // Schlüssel „Melden von außen“ (server/extern.js)
     nutzung: () => lies("nutzung.json", {}), nutzungSchreiben: (n) => schreib("nutzung.json", n),
     // Postfach: Einstellungen (ohne Passwort) und Passwort getrennt; das Passwort liest nur der Server selbst (mailPasswortLesen)
@@ -889,6 +893,7 @@ export function adminHandler(kontoAbl, A, opts = {}) {
           return antw(res, 200, a.abbild, { "Content-Disposition": 'attachment; filename="skaldenfeld-abbild-' + id + '.json"' }), true;
         }
         if (weg === "extern") return antw(res, 200, externStatus(A)), true;   // Schlüssel nur für angemeldete Admins
+        if (weg.startsWith("social") && opts.social) { if (await opts.social.admin(req, res, weg, admin, null, KOPF)) return true; }   // Social-Pakete (server/social.js)
         if (weg === "server") return antw(res, 200, serverStatus(wurzel, opts)), true;
         if (weg === "laeufe") return antw(res, 200, { laeufe: opts.laeufe ? opts.laeufe.liste() : [] }), true;   // Testläufe zum Mitschauen (server/lauf.js)
         if (weg === "statistik") {   // Besucher-Statistik (server/statistik.js), Beschreibung in ADMIN-API.md
@@ -938,6 +943,7 @@ export function adminHandler(kontoAbl, A, opts = {}) {
       if (weg === "spieler/test") return ergebnis(testKontoSetzen(kontoAbl, b.name, !!b.test)), true;
       if (weg === "spieler/alpha") return ergebnis(alphaSetzen(kontoAbl, b.name, !!b.alpha)), true;
       if (weg === "spieler/schenken") return ergebnis(geschenkSetzen(kontoAbl, b.name, b.bis === null ? null : b.bis, b.grund, admin)), true;
+      if (weg.startsWith("social/") && opts.social) { if (await opts.social.admin(req, res, weg, admin, b, KOPF)) return true; }   // Social-Pakete (server/social.js)
       if (weg === "extern/erzeugen") return antw(res, 200, externErzeugen(A)), true;   // neuer Schlüssel, der alte ist sofort ungültig
       if (weg === "extern/aus") return antw(res, 200, externAusschalten(A)), true;
       if (weg === "postfach/einstellungen") {

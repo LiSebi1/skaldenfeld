@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import { kontoAblage, apiHandler } from "../server/konto.js";
 import { adminAblage, adminHandler, meldeHandler, nutzungMerken, meldungenAufraeumenPlanen, sitzungenAufraeumenPlanen, aufgabeLaufStumm } from "../server/admin.js";
 import { externHandler } from "../server/extern.js";
+import { socialHandler } from "../server/social.js";
 import { discordPlanen } from "../server/discord.js";
 import { laufVerwaltung, laufHandler } from "../server/lauf.js";
 import { statistikAblage, zaehlerHandler, statistikAufraeumenPlanen } from "../server/statistik.js";
@@ -75,7 +76,10 @@ const ranglisteApi = ranglisteHandler(kontoAbl, ranglisteAbl, ranglistePlan, { j
 const ranglisteQuelle = { ablage: ranglisteAbl, plan: ranglistePlan, jetzt: ranglisteJetzt };   // für Admin (Wochenplan, Auffällige) und Discord-Wochenpost
 const laeufe = laufVerwaltung();   // Mitschauen: Läufe nur im Arbeitsspeicher (server/lauf.js)
 const laufApi = laufHandler(kontoAbl, laeufe, { sicher: SICHER });
-const admin = adminHandler(kontoAbl, adminAbl, { wurzel, laeufe, statistik, sicher: SICHER, regWarnSchwelle: Number(process.env.SKALDENFELD_REG_WARNUNG) || undefined, schluessel: process.env.SKALDENFELD_ADMIN_SCHLUESSEL || "",
+// Social-Pakete (server/social.js): Ordner SKALDENFELD_SOCIAL, Standard = Geschwister-Ordner „social“ neben dem Datenordner (live /var/lib/skaldenfeld/social)
+const SOCIAL = process.env.SKALDENFELD_SOCIAL || join(DATEN, "..", "social");
+const social = socialHandler(adminAbl, { ordner: SOCIAL });
+const admin = adminHandler(kontoAbl, adminAbl, { wurzel, social, laeufe, statistik, sicher: SICHER, regWarnSchwelle: Number(process.env.SKALDENFELD_REG_WARNUNG) || undefined, schluessel: process.env.SKALDENFELD_ADMIN_SCHLUESSEL || "",
   statusOrdner: process.env.SKALDENFELD_STATUS || null, rangliste: ranglisteQuelle });
 const melde = meldeHandler(kontoAbl, adminAbl);
 sitzungenAufraeumenPlanen(adminAbl);   // Spielzeiten (Sitzungen) nach 90 Tagen löschen: beim Start und täglich
@@ -99,6 +103,7 @@ createServer(async (req, res) => {
     if (await admin(req, res)) return;
     if (await melde(req, res)) return;
     if (await extern(req, res)) return;
+    if (await social.muse(req, res)) return;   // Zugang für Muse: /social/?k=… und /api/social… (nur mit gültigem Schlüssel, sonst 404)
     if (await zaehler(req, res)) return;
     if (await laufApi(req, res)) return;
     if (await ranglisteApi(req, res)) return;

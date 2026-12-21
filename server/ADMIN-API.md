@@ -313,3 +313,15 @@ Montags zur eingestellten Uhrzeit (Standard 18:00 Wien), nur wenn Discord an ist
 - `GET /admin/api/discord` enthält zusätzlich `wochenpost: { content (Vorschau), keineTeilnehmer, vorwoche, woche, schonDieseWoche, letzter, fehler, naechster: { tag, uhrzeit } }` (null ohne Rangliste).
 - `POST /admin/api/discord/wochenpost` → postet jetzt (Vorschau-Inhalt), setzt den Merker dieser Woche (der Montags-Lauf postet dann nicht noch einmal). 400 ohne Webhook, 409 ohne Teilnehmer in der Vorwoche, 502 bei Sendefehler (ohne Webhook-Adresse), sonst `{ ok, gepostet, …Discord-Ansicht }`.
 Tests: `tests/rangliste-admin.test.js` (Discord nur über eine eingespeiste Sende-Funktion, keine echte Verbindung).
+
+## Social-Pakete (📣 Kanäle → Social, Zugang für Muse) – server/social.js
+
+Pakete liegen als Ordner `<id>/` mit `paket.json` im Social-Ordner (`SKALDENFELD_SOCIAL`, Standard: Geschwister-Ordner `social` neben dem Datenordner; live `/var/lib/skaldenfeld/social`). Der Server liest nur; kaputte Pakete werden übersprungen (Log + Liste `uebersprungen`). Gepostet-Stand: `social-stand.json` im Datenordner. Muse-Zugang: `social-muse.json` (nur SHA-256 des Schlüssels).
+
+Admin (angemeldet):
+- `GET /admin/api/social` -> `{ pakete[], neu, uebersprungen[], muse: { gesetzt, an, erstellt } }`; je Paket `stand: { tiktok: { zeit, von }, instagram: {...} }`, `status` neu | halb | fertig
+- `POST /admin/api/social/gepostet` `{ id, kanal: "tiktok"|"instagram", gepostet: true|false }` -> neue Ansicht
+- `POST /admin/api/social/schluessel` -> `{ gesetzt, an, erstellt, schluessel, pfad: "/social/?k=…" }` (Link nur in dieser Antwort; alter Schlüssel sofort ungültig); `POST .../schluessel/aus`
+- `GET /admin/api/social/datei?id=&name=[&dl=1]` (Range/206), `GET /admin/api/social/zip?id=` (gespeichert ohne Kompression: Clips, Bilder, text-de.txt, text-en.txt)
+
+Muse (öffentlich, nur mit `?k=<Schlüssel>`, sonst 404; 20 Fehlversuche je Adresse und Stunde -> 429): Seite `/social/`, `GET /api/social`, `/api/social/datei`, `/api/social/zip`, `POST /api/social/gepostet` (Kopf `X-Skaldenfeld: 1`, von = „Muse“).

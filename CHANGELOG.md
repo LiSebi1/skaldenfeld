@@ -4,6 +4,42 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.150 — 21.12.2026
+Social-Pakete für Instagram und TikTok, Zugang für Muse.
+
+### Hinzugefügt
+- **Admin „📣 Kanäle“** (bisher „Postfach“): Postfach, Discord und neu **Social**, wie in der freigegebenen Vorschau.
+  - Pakete, neueste zuerst: Clips 9:16 zum Abspielen, Bilder, Texte DE/EN mit „Kopieren“, „⬇ Paket herunterladen (ZIP)“.
+  - Haken für TikTok und Instagram mit Zeit und Name. Markierung neu, „1 von 2“ oder gepostet.
+  - Vorgeschlagener Rhythmus. Zähler für neue Pakete am Reiter.
+  - `#social` springt direkt hin, `#postfach` geht weiter.
+- **Zugang für Muse:**
+  - Ein eigener Link `spiel.skaldenfeld.com/social/?k=…`, nur für die Pakete: ansehen, herunterladen, abhaken.
+  - Der Schlüssel wird nur gehasht gespeichert. Neu erzeugen macht den alten ungültig, ausschalten ist möglich.
+  - Falscher Schlüssel ergibt 404, nach 20 Fehlversuchen pro Stunde 429. Die Seite ist `noindex`.
+- **Werkzeug `werkzeuge/social/paket.py`** (am PC):
+  - `release <version>` bzw. `rangliste <woche>` erzeugt Clips aus dem echten Spiel (1080×1920, H.264, 15–30 s, mit Titelbalken und Logo), Bilder (1080×1350 / 1080×1080) und Texte DE/EN mit Hashtags.
+  - `pruefe <ordner>` prüft ein Paket.
+  - Ohne Bot-, Admin- oder Testinhalte, ohne Namen.
+- Server: `server/social.js` (ZIP ohne Bibliothek, Range-Anfragen für Videos, Paketprüfung).
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Neu 25 Tests:
+    - Paketprüfung inklusive `..` und fremder Dateien.
+    - ZIP mit eigenem Leser und CRC, Range 206/416.
+    - Gepostet-Stand, Muse-Schlüssel (falsch 404, neu erzeugen, gehasht, Bremse).
+    - Muse kommt nicht an Admin-Wege, 401.
+- Admin und Muse-Seite im Browser (Wegwerf-Instanz) auf PC, iPad, iPhone und 360 px: keine Fehler, kein seitliches Scrollen.
+- Zwei echte Pakete erzeugt, mit dem Werkzeug und mit der Server-Prüfung kontrolliert:
+  - „Einführung für neue Jarls“: 2 Clips, 19,7 s und 24 s.
+  - „Wochen-Rangliste KW 52“: 1 Clip, 20,9 s.
+  - Einzelbilder angesehen.
+- **Nicht geprüft:** Hochladen bei Instagram und TikTok, echtes Safari.
+
 ## 0.7.149 — 21.12.2026
 Einführung oben im Startbildschirm.
 
