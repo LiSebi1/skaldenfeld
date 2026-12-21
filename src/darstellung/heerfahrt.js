@@ -24,6 +24,7 @@ import { zeigeHfErgebnis, ergebnisSenden, ranglisteHolen, wertungKurz, wertungTe
 import { startseiteZeigen } from "../logik/startseite.js";
 import { zeigeKampagne, zeigeEinsatz, zeigeAbschluss, neueFreischaltungen, vorherFrei, ruhmChips, sterneEl } from "./kampagne.js";
 import { spieleFilm } from "./film.js";
+import { spieleFilmszene } from "./filmszene.js";
 import { vollbildKnopf } from "./vollbild.js";
 import { melderKnopfAn, fehlerMelderAn, melderKontext, versionsHinweisAn } from "./melder.js";
 import { spurEintrag, knopfText } from "./spur.js";
@@ -1506,6 +1507,11 @@ async function start() {
     if (hfEintrag) { hfEnde(); return; }   // Herausforderung: eigenes Ergebnis-Fenster, kein Kampagnenfortschritt
     const mz = zustand.mission, ende = mz.ende;
     setzeTempo(0);
+    if (ende.art === "sieg" && filmszeneModus && !endeSzeneGezeigt) {   // Filmszene: der Gegner flieht, der Jarl spricht – dann erst das Siegfenster
+      endeSzeneGezeigt = true;
+      filmszeneSpielen("ende").then(() => missionEnde());
+      return;
+    }
     spiele(ende.art === "sieg" ? "sieg" : "niederlage", { bus: "ui", hoehe: 1 });
     speicher.loesche(SPEICHER);
     MI.zuletztSetzen(kamp, { kampagne: true });   // beendet: die anderen Geräte öffnen die Kampagnenkarte statt dieser Mission
@@ -1916,11 +1922,42 @@ async function start() {
     if (zs) szenen.push({ ...zs, karte: { gebiete } });
     return szenen;
   }
+  // ---------- Filmszene im Spiel (seit v0.7.160 für alle an; Szenen gibt es bisher nur für Mission 1) ----------
+  // Anfang nach der Einsatzbesprechung, Ende vor dem Siegfenster; jederzeit überspringbar.
+  // Abschalten: Adresse ?filmszene=0 oder im Browser localStorage „skaldenfeld-filmszene“ = 0.
+  // ?filmszene=anfang / ?filmszene=ende spielt die Szene sofort ab (zum Ansehen). Drehbuch: src/daten/filmszenen.json, Abspieler: filmszene.js.
+  let filmszeneModus = ((q.get("filmszene") || "").replace(/[^a-z0-9]/g, "")) || "";
+  if (!filmszeneModus) { try { const g = localStorage.getItem("skaldenfeld-filmszene"); if (g === "0" || g === "1") filmszeneModus = g; } catch (_) { /* privater Modus */ } }
+  if (!filmszeneModus) filmszeneModus = "1";   // Standard: an
+  if (filmszeneModus === "0") filmszeneModus = "";
+  let filmszeneDaten = null, endeSzeneGezeigt = false;
+  async function filmszeneSpielen(welche) {
+    if (!filmszeneModus || !mission || zuschauLauf || hfEintrag || efModus) return false;
+    try {
+      if (!filmszeneDaten) filmszeneDaten = await lade("src/daten/filmszenen.json");
+      const sz = filmszeneDaten.szenen?.[mission.id]?.[welche];
+      if (!sz) return false;
+      setzeTempo(0);
+      const jarl = () => { const u = zustand.armee?.einheiten?.find((e) => e.typ === "jarl" && e.seite === "spieler" && e.lp > 0); return u ? { x: u.x, y: u.y } : null; };
+      await spieleFilmszene({ ansicht, karte, szene: sz, titel: mission.nr + ". " + tx(mission, "titel"), jarl });
+      if (welche === "anfang") ansicht.startansicht(true);   // zurück zur normalen Spielansicht
+      return true;
+    } catch (e) { spurEintrag("fehler", "Filmszene: " + (e?.message || e)); document.body.classList.remove("filmszene-an"); document.getElementById("filmszene")?.remove(); ansicht.szeneAus?.(); return false; }
+  }
+  // Nur Vorschau (?filmszene=ende): so tun, als wären die Ziel-Gebiete schon erobert (Wächter weg, Jarl dort) – es wird nichts gespeichert
+  function filmszeneEndeVorbereiten() {
+    efBeendet = true;   // sperrt speichere(): die Vorschau verändert keinen Spielstand
+    const gebiete = mission.ziele.filter((z) => z.art === "besitzen" && z.gebiet).map((z) => karte.gebiete.find((g) => g.id === z.gebiet)).filter(Boolean);
+    for (const g of gebiete) { zustand.besitz[g.id] = "spieler"; zustand.armee.einheiten = zustand.armee.einheiten.filter((u) => u.heim !== g.id); }
+    const jarl = zustand.armee.einheiten.find((u) => u.typ === "jarl" && u.seite === "spieler"), ziel = gebiete[gebiete.length - 1];
+    if (jarl && ziel) { jarl.x = ziel.mitte.x + 1.5; jarl.y = ziel.mitte.y + 2; }
+    ansicht.setzeZustand(zustand); ansicht.setzeArmee?.(zustand.armee, E);
+  }
   // Einsatzbesprechung vor dem ersten Start einer Mission (Spiel steht so lange)
   function einsatzZeigen() {
     if (hfEintrag) { hfEinstieg(); return; }
     setzeTempo(0);
-    const besprechung = () => zeigeEinsatz({ m: mission, K, D, ruhm: MI.ruhmQuellen(K, E, karte.gebiete, (g) => zustand.besitz[g.id]), onLos: () => { zustand.mission.gesehen = true; speichere(); setzeTempo(1); zieleKurzAuf(); } });
+    const besprechung = () => zeigeEinsatz({ m: mission, K, D, ruhm: MI.ruhmQuellen(K, E, karte.gebiete, (g) => zustand.besitz[g.id]), onLos: async () => { zustand.mission.gesehen = true; speichere(); await filmszeneSpielen("anfang"); setzeTempo(1); zieleKurzAuf(); } });
     // zuerst der Film (Zwischensequenz mit Text), dann die Einsatzbesprechung
     if (mission.film?.length && !zustand.mission.filmGesehen) {
       // Katalog der Erzählerstimme vorab laden (höchstens 1,5 s warten; fehlt er, läuft der Film still wie bisher)
@@ -2106,6 +2143,7 @@ async function start() {
       onMission: () => { location.href = "./?mission=" + erste.id; }, onStart: () => { location.href = "./"; } });
   }
   if (efModus) efStarten();
+  else if (mission && !zuschauLauf && (filmszeneModus === "anfang" || filmszeneModus === "ende")) { if (filmszeneModus === "ende") filmszeneEndeVorbereiten(); filmszeneSpielen(filmszeneModus); }   // Vorschau: sofort abspielen (Film und Besprechung entfallen)
   else if (mission && !zuschauLauf && !zustand.mission?.gesehen) einsatzZeigen();
   else if (mission) zieleKurzAuf();   // Spielstand geladen: Ziele kurz zeigen
   if (mission && zustand.mission?.ende) missionEnde();   // (sollte nicht vorkommen – Spielstand wird beim Ende gelöscht)

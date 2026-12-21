@@ -4,6 +4,29 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.160 — 21.12.2026
+Filmszenen im Spiel, zuerst für Mission 1.
+
+### Hinzugefügt
+- **Filmszene direkt in der Spielkarte** (Wunsch Sebastian, „wie bei Northgard“), mit Letterbox, Sprechblase mit Schreibmaschinen-Text und Überspringen (✕, Antippen, Esc).
+  - **Anfang** (ca. 24 s), nach der Einsatzbesprechung: Kameraflug über Frostsenke und Grauen Bruch zum Langhaus, der Jarl kommt mit Siedlern an und spricht drei Sätze.
+  - **Ende** (ca. 14 s), vor dem Siegfenster: Die Frostkriecher fliehen, der Jarl spricht.
+- Drehbuch-Format `src/daten/filmszenen.json`.
+  - Schritte: kamera / figuren / sprechblase / gegner / warte, mit „mit“ und „ab“.
+  - Logik in `src/logik/filmszene.js`, Abspieler in `src/darstellung/filmszene.js`, Haken in `gebietskarte.js`.
+  - Feld `stimme` ist vorbereitet, die Vertonung folgt.
+- Standardmäßig an. Abschalten mit `?filmszene=0` bzw. localStorage `skaldenfeld-filmszene` = 0. Zum Ansehen: `?filmszene=anfang` bzw. `ende`.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release), dazu 18 neue Tests.
+- Im Browser: Mission 1 ohne Schalter: Film, Besprechung, „Los“, Szene, Überspringen, Spiel läuft. Mission 2 ohne Szene.
+- Sieg mit Endszene, danach Siegfenster.
+- Handy 390 px: Sprechblase im Bild.
+- Der Spielstand bleibt unverändert, es gibt kein neues Feld.
+
 ## 0.7.159 — 21.12.2026
 Neuigkeiten am Handy schließbar.
 

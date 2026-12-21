@@ -86,7 +86,7 @@ test("heerfahrt.js: jeder deutsche Text steht in tr(…) (Ausnahmen begründet)"
   gleich(rest.map((h) => h.zeile + ": " + h.text), [], "deutsche Texte ohne tr()");
 });
 
-for (const datei of ["film.js", "weltkarte.js", "gebietskarte.js", "treffer.js", "ton.js"]) {
+for (const datei of ["film.js", "filmszene.js", "weltkarte.js", "gebietskarte.js", "treffer.js", "ton.js"]) {
   test(datei + ": jeder deutsche Text steht in tr(…)", () => {
     const quelltext = fs.readFileSync(new URL("../src/darstellung/" + datei, import.meta.url), "utf8");
     const rest = deutschOhneUebersetzung(quelltext);

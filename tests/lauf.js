@@ -77,5 +77,6 @@ await import("./rangliste-admin.test.js");
 await import("./erweiterung.test.js");
 await import("./bot-streuung.test.js");
 await import("./einfuehrung.test.js");
+await import("./filmszene.test.js");
 
 bericht();

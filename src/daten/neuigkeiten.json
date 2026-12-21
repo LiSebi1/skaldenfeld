@@ -2,6 +2,22 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.160",
+      "datum": "2026-12-21",
+      "uhrzeit": "19:27",
+      "titel": "Filmszenen in Mission 1",
+      "titel_en": "Cutscenes in Mission 1",
+      "bilder": [
+        "web/bilder/neu/0.7.160-filmszene.jpg"
+      ],
+      "neu": [
+        "Mission 1 beginnt jetzt mit einer Filmszene direkt im Spiel: Die Kamera zieht über das Land, der Jarl kommt mit seinen Leuten an und sagt, was zu tun ist. Am Ende fliehen die Frostkriecher. Jederzeit überspringbar."
+      ],
+      "neu_en": [
+        "Mission 1 now opens with a cutscene right in the game: the camera sweeps across the land, the Jarl arrives with his people and tells them what to do. At the end, the Frost Crawlers flee. Skippable at any time."
+      ]
+    },
+    {
       "version": "0.7.159",
       "datum": "2026-12-21",
       "uhrzeit": "19:23",

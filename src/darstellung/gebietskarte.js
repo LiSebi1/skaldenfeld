@@ -154,6 +154,7 @@ export class GebietskarteAnsicht {
     this._brListe = null;
     const k = this.karte;
     this.sicht = k.gebiete.map((g) => sichtbarkeit(k, zustand, g.id));
+    if (this._szene?.offen) this.sicht = this.sicht.map((s) => (s === "nebel" ? "erkundet" : s));   // Filmszene: der Nebel ist weg, die Kamera zeigt das ganze Land
     this.besitzDe = k.gebiete.map((g) => zustand.besitz[g.id]);
     // in dieser Mission gewinnbare Rohstoffe (Erz-Felsen ohne nutzbares Erz werden als gewöhnliche Felsen gezeichnet)
     this._nutzbar = this.daten ? nutzbareRohstoffe(zustand, this.daten) : null;
@@ -196,6 +197,33 @@ export class GebietskarteAnsicht {
   _bewListe() { return this.bewRaben ? (this.bew ? [this.bew, this.bewRaben] : [this.bewRaben]) : this.bew ? [this.bew] : []; }
   _dynVersion() { let v = 0; for (const B of this._bewListe()) v += B.dynVersion; return this._bewListe().length ? v : -1; }
   setzeLaeuft(an) { this._laeuft = !!an; this.zeichneNeu(); }
+
+  // ---------- Filmszene (Prototyp, src/darstellung/filmszene.js) ----------
+  // Während der Szene: Kamera wird von außen gesetzt, zusätzliche Figuren (Jarl, Siedler, Gegner) kommen aus dem Drehbuch,
+  // der Nebel ist weg (offen) und der echte Jarl wird nicht gezeichnet (verberge – die Szene zeichnet ihn selbst).
+  szeneAn(o = {}) {
+    this._szene = { figuren: [], offen: !!o.offen, verberge: !!o.verberge };
+    this.tw = null;
+    this.setzeZustand(this.zustand);   // Nebel/Grenzen neu, Chunks neu backen
+  }
+  szeneAus() {
+    if (!this._szene) return;
+    this._szene = null;
+    this.setzeZustand(this.zustand);
+  }
+  setzeSzene(figuren) { if (this._szene) { this._szene.figuren = figuren || []; this.zeichneNeu(); } }
+  // Kamera auf eine Kachel-Koordinate; zoom = Vielfaches der Basis (wie bei hinzoomen: 2.4 = nah), ohne Fahrt
+  kameraSetzen(x, y, zoom) {
+    const k = this.kamera, [wx, wy] = iso(x, y), z = klammer(zoom * Math.max(k.fit, ZOOM_BASIS_MIN), k.min, k.max);
+    this.tw = null;
+    this.kamera = zentriereAuf(k, wx, wy, this.vw, this.vh, this.rahmen, z);
+    this.zeichneNeu();
+  }
+  // aktuelle Kamera als { x, y (Kachel-Koordinate), zoom (Vielfaches der Basis) }
+  kameraKachel() {
+    const k = this.kamera, p = kachelAus(k.x, k.y);
+    return { x: p.x, y: p.y, zoom: k.zoom / Math.max(k.fit, ZOOM_BASIS_MIN) };
+  }
 
   // ---------- Armee (Etappe 3: Kampf) ----------
   setzeArmee(armee, E) {
@@ -976,6 +1004,13 @@ export class GebietskarteAnsicht {
     this._figRects = [];   // Umrisse von Figuren/Tieren dieses Bildes (für durchsichtige Bäume davor)
     const lebt = this._sammleBewohner(items, wx0, wx1, wy0, wy1, zoom, stufe);
     const arm = this._sammleArmee(items, wx0, wx1, wy0, wy1, zoom, t);
+    if (this._szene?.figuren.length) {   // Filmszene: Figuren aus dem Drehbuch (immer als volle Figur, Animation mit echter Zeit)
+      for (const f of this._szene.figuren) {
+        const [mx, my] = iso(f.x, f.y);
+        if (mx > wx0 - 40 && mx < wx1 + 40 && my > wy0 - 30 && my < wy1 + 70) items.push({ y: my, x: mx, a: 18, f, mx, my });
+      }
+      arm.leben = true;
+    }
     if (arm.leben) lebt.leben = true;
     if (this._hafen && this._sammleHafen(items, wx0, wx1, wy0, wy1, zoom, t) && this._laeuft) this._hatAnim = true;   // Handelsschiffe fahren
     items.sort((u, v) => u.y - v.y || u.x - v.x);
@@ -1146,6 +1181,7 @@ export class GebietskarteAnsicht {
   }
 
   _zeichneItem(ctx, it, t, nae) {
+    const echtT = this._echtT;   // echte Zeit (Filmszene läuft auch bei Pause)
     switch (it.a) {
       case 5: {
         const e = it.e, durch = this._verdecktFigur(e.cx, e.cy, 9 * e.s0 * it.sk + 2, it.hoch);
@@ -1185,6 +1221,14 @@ export class GebietskarteAnsicht {
       case 14: { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * (it.alpha ?? 1);
         zeichneHandelsschiff(ctx, it.mx, it.my, { kurs: it.z.kurs, var: it.v, stil: it.stil, t, fahrt: it.z.phase !== "liegt", einfach: it.einfach, eigen: it.eigen, merk: it.merk });
         ctx.globalAlpha = ga; break; }
+      case 18: {   // Figur der Filmszene
+        const f = it.f, ta = echtT + f.id * 173;
+        ctx.globalAlpha = Math.max(0, Math.min(1, f.alpha));
+        if (f.art === "siedler") zeichneSiedler(ctx, it.mx, it.my, { pose: f.pose, blick: f.blick, kleid: f.kleid, t: ta });
+        else zeichneEinheit(ctx, it.mx, it.my, { typ: f.art, pose: f.pose, blick: f.blick, t: f.flucht ? ta * 1.6 : ta, getroffen: 0, seite: f.art === "jarl" || f.art === "krieger" ? "spieler" : "gegner" });
+        ctx.globalAlpha = 1;
+        break;
+      }
       case 15: zeichneSiedler(ctx, it.mx, it.my, { pose: it.pose, blick: it.blick, hinten: it.hinten, kleid: it.kleid, traegt: it.traegt, clan: it.clan, t: t + it.id * 173 }); break;
       case 8: {   // Leiche, verblasst in der letzten Sekunde
         const f = it.f, alter = performance.now() - f.t0, al = alter < f.dauer - 1000 ? 1 : Math.max(0, 1 - (alter - (f.dauer - 1000)) / 1000);
@@ -1359,6 +1403,7 @@ export class GebietskarteAnsicht {
       const lager = new Map();
       let jarl = null, ruf0 = -1, heil0 = -1;   // Jarl + jüngster Einsatz (Alter in Armee-Sekunden) für die Welle
       for (const u of a.einheiten) {
+        if (this._szene?.verberge && u.typ === "jarl" && u.seite === "spieler") continue;   // Filmszene zeichnet den Jarl selbst
         if (u.seite === "gegner" && u.heim) {   // Verteidiger-Lager: Fahne im Mittel der Wachpunkte
           let l = lager.get(u.heim);
           if (!l) lager.set(u.heim, (l = { x: 0, y: 0, n: 0, seite: u.typ.indexOf("gegner_") === 0 ? "gegner" : "monster" }));
