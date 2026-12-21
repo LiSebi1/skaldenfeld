@@ -263,6 +263,22 @@ def treiber_einfuehrung(bis_schritt, nachlauf_s, min_s, max_s, tempo4=False):
     return lauf
 
 
+def treiber_filmszene(max_s=45, nachlauf_s=3.5):
+    """Wartet, bis die Filmszene (#filmszene) erscheint und wieder verschwindet – nichts anklicken, die Szene läuft von selbst."""
+    def lauf(pg, marke):
+        # für Social: Überspringen-Knopf und Pause-Schild nicht mit aufnehmen
+        pg.add_style_tag(content=".fs-skip,#pause-schild{display:none!important}")
+        t0 = time.time()
+        while time.time() - t0 < 15 and not pg.locator("#filmszene").count():
+            pg.wait_for_timeout(200)
+        marke("start")
+        while time.time() - t0 < max_s and pg.locator("#filmszene").count():
+            pg.wait_for_timeout(250)
+        marke("ende")
+        pg.wait_for_timeout(int(nachlauf_s * 1000))   # danach kurz die Karte stehen lassen (Reels mindestens 15 s)
+    return lauf
+
+
 def treiber_herausforderung(pg, marke):
     """Scripted: Hütten bauen, Spiel mit 4-fachem Tempo laufen lassen (die Herausforderung hat keinen Bot)."""
     pg.locator("#tempo button", has_text="4×").first.click(timeout=5000)
@@ -430,7 +446,7 @@ def starte_playwright():
     return sync_playwright()
 
 
-def bauen_release(version, server_url):
+def bauen_release(version, server_url, filmszene=None):
     e = next((x for x in lade_json("src/daten/neuigkeiten.json")["versionen"] if x["version"] == version), None)
     if not e:
         raise SystemExit("Version nicht in neuigkeiten.json: " + version)
@@ -450,6 +466,11 @@ def bauen_release(version, server_url):
                 ("clip-1.mp4", "Einführung: die ersten Schritte", "?einfuehrung=1", treiber_einfuehrung(5, 3, 19, 70), 24.0, 2.0, None),
                 ("clip-2.mp4", "Vom Holzfäller bis zum ersten Kampf", "?einfuehrung=1", treiber_einfuehrung(11, 8, 30, 170, tempo4=True), 24.0, 4.5, 29.5),
             ]
+            if filmszene:   # --filmszene <mission-id>: die Filmszenen (Anfang/Ende) dieser Mission statt der Einführung, in Echtzeit
+                clips = [
+                    ("clip-1.mp4", "Filmszene: Ankunft des Jarls", "?mission=%s&filmszene=anfang" % filmszene, treiber_filmszene(), 30.0, 1.0, None),
+                    ("clip-2.mp4", "Filmszene: der Gegner flieht", "?mission=%s&filmszene=ende" % filmszene, treiber_filmszene(), 30.0, 1.0, None),
+                ]
             for name, beschr, query, treiber, zd, mt, fm in clips:
                 melde("Clip", name, "…")
                 sub = tmp / name; sub.mkdir()
@@ -645,6 +666,7 @@ def main():
     ap = argparse.ArgumentParser(description="Social-Pakete erzeugen und prüfen")
     ap.add_argument("befehl", choices=["release", "rangliste", "pruefe"])
     ap.add_argument("ziel", help="Version (0.7.148), Woche (2026-W52) bzw. Paketordner")
+    ap.add_argument("--filmszene", help="nur bei release: Mission-ID, deren Filmszenen als Clips aufgenommen werden (z. B. m1_ankunft)")
     ap.add_argument("--server", help="fertiger Wegwerf-Server, z. B. http://localhost:8282 (sonst startet das Werkzeug einen eigenen)")
     o = ap.parse_args(a)
     if o.befehl == "pruefe":
@@ -654,7 +676,7 @@ def main():
         print("grün:", o.ziel); return 0
     AUSGABE.mkdir(exist_ok=True)
     if o.befehl == "release":
-        bauen_release(o.ziel, o.server)
+        bauen_release(o.ziel, o.server, o.filmszene)
     else:
         bauen_rangliste(o.ziel, o.server)
     return 0
