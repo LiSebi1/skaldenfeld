@@ -2,6 +2,19 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.149",
+      "datum": "2026-12-21",
+      "uhrzeit": "12:15",
+      "titel": "Einführung schneller finden",
+      "titel_en": "Introduction easier to find",
+      "verbessert": [
+        "Die Einführung findest du jetzt oben im Startbildschirm neben deinem Konto (📖)."
+      ],
+      "verbessert_en": [
+        "You'll now find the introduction at the top of the start screen next to your account (📖)."
+      ]
+    },
+    {
       "version": "0.7.148",
       "datum": "2026-12-20",
       "uhrzeit": "21:07",

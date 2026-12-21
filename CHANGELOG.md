@@ -4,6 +4,20 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.149 — 21.12.2026
+Einführung oben im Startbildschirm.
+
+### Hinzugefügt
+- **„📖 Einführung“ als runder Knopf oben neben 👤 und ⚙️** statt in der unteren Zeile (Wunsch Sebastian: „unten zu unübersichtlich“).
+- Am Handy sind Logo und Knöpfe etwas kleiner, damit „Skaldenfeld“ auch auf 360-px-Geräten ganz lesbar bleibt.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+- Browser (PC-Testserver) auf PC, iPhone und 360-px-Handy, Deutsch und Englisch: Knopf oben, Name nicht abgeschnitten, kein seitliches Scrollen, keine Fehler.
+
 ## 0.7.148 — 20.12.2026
 Geführte Einführung für neue Spieler.
 

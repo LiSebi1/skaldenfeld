@@ -77,6 +77,14 @@ const CSS = `
 #st-fenster .st-zeile .k-konto{margin:0;min-width:44px;align-self:center}
 #st-fenster .st-link{display:inline-block;margin-top:8px;color:var(--gold);font-weight:800}
 #st-fenster .k-knoepfe{display:flex;justify-content:flex-end;margin-top:12px}
+@media (max-width:520px){   /* Handy: 3 runde Buttons (📖 👤 ⚙️) kleiner, damit der Name ganz sichtbar bleibt */
+  #startseite .st-oben{gap:6px}
+  #startseite .st-oben img{width:36px;height:36px;border-radius:9px}
+  #startseite .st-rund{width:36px;height:36px;font-size:16px}
+  #startseite .st-alpha{font-size:9px;padding:2px 6px;letter-spacing:.08em}
+}
+@media (max-width:400px){#startseite .st-oben b{font-size:21px !important}}
+@media (max-width:370px){#startseite .st-oben{gap:4px}#startseite .st-oben b{font-size:18px !important;letter-spacing:0}#startseite .st-rund{width:34px;height:34px}}
 @media (max-width:760px){
   #startseite .st-oben b{font-size:24px}
   #startseite .st-bild{background-image:url(web/bilder/szene-fjord-klein-poster.webp)}
@@ -111,7 +119,7 @@ function fenster(wurzel, titel, inhalt) {
 const alsAppSchonInstalliert = () => !!(window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true);
 
 // opts: { K, kamp, version, konto: {name|null, anmelden(), abmelden()}, tonKnopf: () => Knopf|null, vollbildKnopf: () => Knopf|null,
-//         onWeiter(missionId), onKampagne(), onHerausforderung(woche), onEinfuehrung() (Knopf „📖 Einführung“ unten, nur wenn gesetzt),
+//         onWeiter(missionId), onKampagne(), onHerausforderung(woche), onEinfuehrung() (runder Knopf „📖“ oben neben dem Konto, nur wenn gesetzt),
 //         ranglisteOffen?: true (Rangliste-Fenster gleich öffnen) }
 export function zeigeStartseite(opts) {
   stil();
@@ -140,14 +148,14 @@ export function zeigeStartseite(opts) {
   melder.textContent = t("💡 Melden", "💡 Report");
   const mehrKnopf = el("button", { type: "button", class: "st-ruhig", onclick: () => mehrspieler() }, t("🤝 Mehrspieler", "🤝 Multiplayer"));
   const discord = el("a", { class: "st-ruhig", href: DISCORD_LINK, target: "_blank", rel: "noopener" }, "💬 Discord");
-  const einfKnopf = el("button", { type: "button", class: "st-ruhig", id: "st-einfuehrung", onclick: () => opts.onEinfuehrung?.() }, t("📖 Einführung", "📖 Introduction"));   // Wiederholen der geführten Einführung
+  const einfKnopf = el("button", { type: "button", class: "st-rund", id: "st-einfuehrung", "aria-label": t("Einführung", "Introduction"), title: t("Einführung wiederholen", "Replay the introduction"), onclick: () => opts.onEinfuehrung?.() }, "📖");   // Wiederholen der geführten Einführung – oben neben Konto (Wunsch Sebastian 21.12.2026)
 
   const wurzel = el("section", { id: "startseite", class: "startseite", "aria-label": "Skaldenfeld" },
     el("div", { class: "st-bild" }),
-    el("div", { class: "st-innen st-oben" }, el("img", { src: "web/logo.svg", alt: "", width: 42, height: 42 }), el("b", {}, "Skaldenfeld"), el("span", { class: "st-alpha" }, "ALPHA"), kontoKnopf, einstKnopf),
+    el("div", { class: "st-innen st-oben" }, el("img", { src: "web/logo.svg", alt: "", width: 42, height: 42 }), el("b", {}, "Skaldenfeld"), el("span", { class: "st-alpha" }, "ALPHA"), opts.onEinfuehrung ? einfKnopf : null, kontoKnopf, einstKnopf),
     el("div", { class: "st-innen st-spruch" }, el("h1", {}, sp[0], el("em", {}, sp[1]))),
     el("div", { class: "st-innen st-karten" }, hauptKarte, kampagneKarte, rangKarte),
-    el("div", { class: "st-innen st-unten" }, neuKnopf, mehrKnopf, melder, discord, opts.onEinfuehrung ? einfKnopf : null, el("span", { class: "st-ver" }, opts.version ? "v" + opts.version : "")));
+    el("div", { class: "st-innen st-unten" }, neuKnopf, mehrKnopf, melder, discord, el("span", { class: "st-ver" }, opts.version ? "v" + opts.version : "")));
   document.body.appendChild(wurzel);
 
   function einstellungen() {
