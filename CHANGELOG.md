@@ -4,6 +4,23 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.157 — 21.12.2026
+Website: Fahrplan nach Phasen.
+
+### Hinzugefügt
+- **Fahrplan auf skaldenfeld.com** (DE/EN, Wunsch Sebastian): ersetzt „Was noch kommt“.
+  - Vier Phasen statt Daten: Alpha-Test (Du bist hier) → Gemeinsam → Beta → Offizieller Start.
+  - Je Phase: Punkte mit Stand (im Spiel / in Arbeit / geplant) und „Weiter, wenn: …“.
+  - Auf dem Handy als senkrechte Zeitleiste.
+  - Menüpunkt „Fahrplan“ / „Roadmap“.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+- DE/EN bei 1280, 1010–1100 und 390 px: kein seitliches Scrollen, Menü einzeilig.
+
 ## 0.7.156 — 21.12.2026
 Spiel-Server sperrt weitere Ordner, Updates per Nur-Lese-Schlüssel.
 
