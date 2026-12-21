@@ -7,6 +7,9 @@
       "uhrzeit": "16:42",
       "titel": "Gewinne in der Wochen-Rangliste",
       "titel_en": "Prizes in the weekly leaderboard",
+      "bilder": [
+        "web/bilder/neu/0.7.155-gewinne.jpg"
+      ],
       "neu": [
         "Die Top 3 der Wochen-Herausforderung gewinnen jetzt etwas: 🥇 +30 Clan-Ruhm und der Titel „Wochensieger“, 🥈 +20, 🥉 +10 Clan-Ruhm. Den Gewinn bekommst du nach Wochenende beim nächsten Spielstart.",
         "In der Rangliste steht jetzt vor jedem Namen das Land des Spielers."
