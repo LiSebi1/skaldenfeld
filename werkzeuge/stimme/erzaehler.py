@@ -56,7 +56,9 @@ def saetze(text):
 # ganze Wörter (Meldung 17.12.2026: „Weg“ klang wie „weg“ = fort – kurzes e; als „Weeg“ geschrieben spricht sie es lang)
 AUSSPRACHE_WORT = [(r"\bWeg\b", "Weeg"),
                    (r"\bAxtkrieger", "Axt Krieger"), (r"\bStahl-Ausrüstung", "Stahl Ausrüstung"),
-                   (r"\bRabenkrieger", "Raben Krieger"), (r"\bFrostkriecher", "Frost Kriecher")]   # Einführung (20.12.2026): „Frostklicher“; M8 (18.12.2026): „Axtkläger“, „Miete Stalausrüstung“, „Grabenkläger“
+                   (r"\bRabenkrieger", "Raben Krieger"),
+                   (r"\bFrostmulde hausen\b", "Frost Mulde ... hausen"), (r"\bFrostmulde\b", "Frost Mulde"),   # Einführung 21.12.2026: „Frostmulde hausen Frostkriecher“ klang zusammengezogen
+                   (r"\bFrostkriecher", "Frost Kriecher")]   # Einführung (20.12.2026): „Frostklicher“; M8 (18.12.2026): „Axtkläger“, „Miete Stalausrüstung“, „Grabenkläger“
 
 
 def feld(o, name):

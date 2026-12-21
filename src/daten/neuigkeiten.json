@@ -2,6 +2,19 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.153",
+      "datum": "2026-12-21",
+      "uhrzeit": "15:43",
+      "titel": "Erzähler deutlicher",
+      "titel_en": "Clearer narrator",
+      "behoben": [
+        "In der Einführung spricht der Erzähler „In der Frostmulde hausen Frostkriecher“ jetzt deutlich getrennt statt in einem Zug."
+      ],
+      "behoben_en": [
+        "In the German introduction, the narrator now speaks the sentence about the Frost Hollow clearly instead of running the words together."
+      ]
+    },
+    {
       "version": "0.7.149",
       "datum": "2026-12-21",
       "uhrzeit": "12:15",

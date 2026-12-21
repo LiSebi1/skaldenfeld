@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.153 — 21.12.2026
+Einführung: Erzähler in Schritt 10 deutlicher.
+
+### Hinzugefügt
+- Aussprache-Hilfe in `werkzeuge/stimme/erzaehler.py`: „Frostmulde hausen“ wird mit kurzer Pause gesprochen, „Frostmulde“ als „Frost Mulde“.
+
+### Bugs
+- **„In der Frostmulde hausen Frostkriecher“ klang zusammengezogen** (Meldung Sebastian). Schritt 10 ist auf Deutsch neu vertont. Whisper erkennt jetzt Pausen: „in der Frostmulde, Hausen, …“.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release). Der Erzähler-Test bestätigt, dass Schritt 10 eine passende Aufnahme hat.
+
+### Danke
+- Sebastian
+
 ## 0.7.152 — 21.12.2026
 Admin: Discord-Vorschauen zugeklappt.
 
