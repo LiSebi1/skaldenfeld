@@ -875,7 +875,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       : "Mit diesem Link sieht Muse nur die Pakete, kann herunterladen und „gepostet“ abhaken – sonst nichts. Neu erzeugen macht den alten Link sofort ungültig.";
     var h = "";
     d.pakete.forEach(function (p) {
-      var sp = p.status === "neu" ? '<span class="so-marke neu">neu</span>' : p.status === "halb" ? '<span class="so-marke halb">' + Object.keys(p.stand).length + " von 2</span>" : '<span class="so-marke fertig">gepostet</span>';
+      var sp = p.status === "neu" ? '<span class="so-marke neu">neu</span>' : p.status === "halb" ? '<span class="so-marke halb">' + (d.kanaele || []).filter(function (k) { return p.stand[k]; }).length + " von " + (d.kanaele || []).length + "</span>" : '<span class="so-marke fertig">gepostet</span>';
       var vor = {}, medien = "", clips = 0, bilder = 0;
       p.dateien.forEach(function (x) { if (x.art === "vorschau" && x.zu) vor[x.zu] = x.name; });
       p.dateien.forEach(function (x) {
@@ -889,7 +889,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
         '<div class="so-texte"><div class="so-text"><div class="so-k">Deutsch <button type="button" class="knopf" data-a="so-text-kopieren" data-id="' + esc(p.id) + '" data-sp="de">Kopieren</button></div><p>' + soText(p.texte.de) + '</p></div>' +
         '<div class="so-text"><div class="so-k">English <button type="button" class="knopf" data-a="so-text-kopieren" data-id="' + esc(p.id) + '" data-sp="en">Copy</button></div><p>' + soText(p.texte.en) + "</p></div></div>" +
         '<div class="so-aktionen"><a class="knopf haupt" href="' + BASE + "social/zip?id=" + encodeURIComponent(p.id) + '" download="skaldenfeld-' + esc(p.id) + '.zip">⬇ Paket herunterladen (ZIP)</a>';
-      ["tiktok", "instagram"].forEach(function (k) {
+      (d.kanaele || ["instagram"]).forEach(function (k) {   // nur aktive Kanäle (TikTok vorerst aus)
         var s = p.stand[k];
         h += '<label class="so-haken' + (s ? " ok" : "") + '"><input type="checkbox" data-a="so-haken" data-id="' + esc(p.id) + '" data-kanal="' + k + '"' + (s ? " checked" : "") + "> " + SO_KANAL[k] + " gepostet" + (s ? " · " + esc(soZeit(s.zeit)) + (s.von && s.von !== D.ich ? " (" + esc(s.von) + ")" : "") : "") + "</label>";
       });

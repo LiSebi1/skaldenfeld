@@ -4,6 +4,24 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.151 — 21.12.2026
+Social: TikTok vorerst aus, nur Instagram.
+
+### Hinzugefügt
+- **Nur Instagram aktiv** (Sebastian: „TikTok lass ich weg vorerst“):
+  - Im Admin und auf der Muse-Seite gibt es nur noch den Haken „Instagram gepostet“. Ein Paket gilt als gepostet, sobald Instagram abgehakt ist.
+  - Rhythmus: Instagram Reel Di und So 18:30, Bild Do 19:00, Rangliste Mo.
+  - TikTok lässt sich später mit einer Zeile wieder einschalten (`AKTIVE_KANAELE` in `server/social.js`). Ein schon gespeicherter TikTok-Haken bleibt erhalten.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+  - Social-Tests angepasst: nur Instagram aktiv, ein TikTok-Haken zählt nicht.
+  - Gegenprobe: Mit beiden Kanälen gibt es wieder „1 von 2“.
+- Admin am iPhone mit den zwei echten Paketen: nur der Instagram-Haken, keine Fehler, kein seitliches Scrollen.
+
 ## 0.7.150 — 21.12.2026
 Social-Pakete für Instagram und TikTok, Zugang für Muse.
 

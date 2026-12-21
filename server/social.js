@@ -20,7 +20,8 @@ import { join } from "node:path";
 import { sende, koerper } from "./konto.js";
 
 export const SOCIAL_GRENZEN = { datei: 60 * 1024 * 1024, paket: 80 * 1024 * 1024, dateien: 30, text: 4000, titel: 120, json: 64 * 1024 };
-export const KANAELE = ["tiktok", "instagram"];
+export const KANAELE = ["tiktok", "instagram"];   // bekannte Kanäle (Stand bleibt gespeichert)
+export const AKTIVE_KANAELE = ["instagram"];   // TikTok vorerst aus (Sebastian 21.12.2026) – zum Einschalten hier ergänzen
 export const MUSE_FEHLVERSUCHE_PRO_STUNDE = 20;
 const ID_MUSTER = /^[a-z0-9][a-z0-9.-]{0,63}$/, NAME_MUSTER = /^[a-z0-9][a-z0-9.-]{0,79}$/;
 const TYPEN = { mp4: "video/mp4", jpg: "image/jpeg" };
@@ -101,7 +102,7 @@ export function paketeLesen(ordner, grenzen = SOCIAL_GRENZEN) {
   return { pakete, uebersprungen };
 }
 
-export const paketStatus = (stand) => { const n = KANAELE.filter((k) => stand && stand[k]).length; return n === 0 ? "neu" : n === KANAELE.length ? "fertig" : "halb"; };
+export const paketStatus = (stand, aktiv = AKTIVE_KANAELE) => { const n = aktiv.filter((k) => stand && stand[k]).length; return n === 0 ? "neu" : n === aktiv.length ? "fertig" : "halb"; };
 
 // Ansicht für Admin und Muse (Muse bekommt keine „uebersprungen“-Liste und keine Schlüssel-Angaben)
 export function socialAnsicht(A, ordner, { admin = false } = {}) {
@@ -110,7 +111,7 @@ export function socialAnsicht(A, ordner, { admin = false } = {}) {
     const st = ist(stand[p.id]) ? stand[p.id] : {};
     return { ...p, stand: Object.fromEntries(KANAELE.filter((k) => ist(st[k])).map((k) => [k, { zeit: String(st[k].zeit || ""), von: String(st[k].von || "") }])), status: paketStatus(st) };
   });
-  const r = { pakete: liste, neu: liste.filter((p) => p.status === "neu").length };
+  const r = { pakete: liste, neu: liste.filter((p) => p.status === "neu").length, kanaele: AKTIVE_KANAELE.slice() };
   if (admin) { r.uebersprungen = uebersprungen; r.muse = museStatus(A); }
   return r;
 }
@@ -283,11 +284,11 @@ function laden(){fetch(url("",{}),{cache:"no-store"}).then(function(r){if(!r.ok)
 function zeigen(){var h="";D.pakete.forEach(function(p){
  var vor={};p.dateien.forEach(function(d){if(d.art==="vorschau"&&d.zu)vor[d.zu]=d.name});
  var m="";p.dateien.forEach(function(d){if(d.art==="clip")m+='<button type="button" class="clip" data-clip="'+esc(d.name)+'" data-p="'+esc(p.id)+'" aria-label="Clip abspielen"'+(vor[d.name]?' style="background-image:url(\\''+url("/datei",{id:p.id,name:vor[d.name]})+'\\')"':"")+'><span>'+(d.dauer_s?Math.round(d.dauer_s)+" s · ":"")+esc(d.beschriftung||d.name)+'</span></button>';else if(d.art==="bild")m+='<div class="bild" style="background-image:url(\\''+url("/datei",{id:p.id,name:d.name})+'\\')"><span>'+esc(d.beschriftung||d.name)+'</span></div>'});
- var st=p.status,mk=st==="neu"?'<span class="marke neu">neu</span>':st==="halb"?'<span class="marke halb">'+Object.keys(p.stand).length+" von 2</span>":'<span class="marke fertig">gepostet</span>';
+ var st=p.status,mk=st==="neu"?'<span class="marke neu">neu</span>':st==="halb"?'<span class="marke halb">'+(D.kanaele||[]).filter(function(k){return p.stand[k]}).length+" von "+(D.kanaele||[]).length+"</span>":'<span class="marke fertig">gepostet</span>';
  h+='<div class="paket'+(st==="neu"?" neu":"")+'"><div class="pk">'+mk+"<b>"+esc(p.titel)+'</b><span class="dim">· '+(p.anlass==="release"?"Release"+(p.version?" v"+esc(p.version):""):"Rangliste")+" · "+esc(tag(p.zeit))+"</span></div>"+(m?'<div class="medien">'+m+"</div>":"")+
  '<div class="texte"><div class="text"><div class="k">Deutsch <button type="button" class="knopf" data-kop="de" data-p="'+esc(p.id)+'">Kopieren</button></div><p>'+esc(p.texte.de)+'</p></div><div class="text"><div class="k">English <button type="button" class="knopf" data-kop="en" data-p="'+esc(p.id)+'">Copy</button></div><p>'+esc(p.texte.en)+"</p></div></div>"+
  '<div class="aktionen"><a class="knopf gold" href="'+url("/zip",{id:p.id})+'" download>⬇ Paket herunterladen (ZIP)</a>';
- ["tiktok","instagram"].forEach(function(k){var s=p.stand[k];h+='<label class="haken'+(s?" ok":"")+'"><input type="checkbox" data-k="'+k+'" data-p="'+esc(p.id)+'"'+(s?" checked":"")+"> "+KA[k]+" gepostet"+(s?" · "+esc(zeit(s.zeit)):"")+"</label>"});
+ (D.kanaele||["instagram"]).forEach(function(k){var s=p.stand[k];h+='<label class="haken'+(s?" ok":"")+'"><input type="checkbox" data-k="'+k+'" data-p="'+esc(p.id)+'"'+(s?" checked":"")+"> "+KA[k]+" gepostet"+(s?" · "+esc(zeit(s.zeit)):"")+"</label>"});
  h+="</div></div>"});
  $("liste").innerHTML=h||'<p class="unter">Noch keine Pakete.</p>'}
 function kopieren(t,knopf){var alt=knopf.textContent;function ok(){knopf.textContent="✓";setTimeout(function(){knopf.textContent=alt},1500)}

@@ -9,7 +9,7 @@ import { createServer, request } from "node:http";
 import { test, gleich, wahr } from "./pruef.js";
 import { kontoAblage } from "../server/konto.js";
 import { adminAblage, adminAnlegen, adminHandler } from "../server/admin.js";
-import { socialHandler, paketeLesen, paketPruefen, zipBauen, zipAusEintraegen, crc32, rangeLesen, museBremse, SOCIAL_GRENZEN, MUSE_FEHLVERSUCHE_PRO_STUNDE } from "../server/social.js";
+import { socialHandler, paketeLesen, paketPruefen, zipBauen, zipAusEintraegen, crc32, rangeLesen, museBremse, SOCIAL_GRENZEN, MUSE_FEHLVERSUCHE_PRO_STUNDE, paketStatus } from "../server/social.js";
 
 console.log("Social (Pakete, ZIP, Muse-Zugang):");
 const wurzel = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -217,13 +217,15 @@ const gBad = [await adm("/gepostet", { methode: "POST", body: { id: ID1, kanal: 
   await adm("/gepostet", { methode: "POST", body: { id: "__proto__", kanal: "tiktok", gepostet: true } })];
 const gOhne = await hole("/admin/api/social/gepostet", { methode: "POST", body: { id: ID1, kanal: "tiktok", gepostet: true } });
 const standDatei = () => JSON.parse(readFileSync(join(daten, "social-stand.json"), "utf8"));
-test("Gepostet (Admin): Haken mit Zeit und Name des Admins, Status halb/fertig/neu, Zähler, Abhaken wieder wegnehmbar", () => {
+test("Gepostet (Admin): Haken mit Zeit und Name des Admins, Status nur nach aktiven Kanälen (TikTok vorerst aus), Zähler, Abhaken wieder wegnehmbar", () => {
   gleich(g1.code, 200);
+  gleich(g1.daten.kanaele, ["instagram"], "nur Instagram ist aktiv");
   const p = g1.daten.pakete.find((x) => x.id === ID1);
-  gleich([p.status, Object.keys(p.stand), p.stand.tiktok.von, g1.daten.neu], ["halb", ["tiktok"], "chef", 3]);
+  gleich([p.status, Object.keys(p.stand), p.stand.tiktok.von, g1.daten.neu], ["neu", ["tiktok"], "chef", 4], "TikTok-Haken wird gespeichert, zählt aber nicht");
   wahr(Math.abs(Date.parse(p.stand.tiktok.zeit) - Date.now()) < 60e3, "Zeit ist jetzt");
   gleich(g2.daten.pakete.find((x) => x.id === ID1).status, "fertig");
-  gleich([g3.daten.pakete.find((x) => x.id === ID1).status, Object.keys(g3.daten.pakete.find((x) => x.id === ID1).stand)], ["halb", ["tiktok"]], "Instagram wieder weg");
+  gleich([g3.daten.pakete.find((x) => x.id === ID1).status, Object.keys(g3.daten.pakete.find((x) => x.id === ID1).stand)], ["neu", ["tiktok"]], "Instagram wieder weg");
+  gleich([paketStatus({ tiktok: {}, instagram: {} }, ["tiktok", "instagram"]), paketStatus({ tiktok: {} }, ["tiktok", "instagram"])], ["fertig", "halb"], "Gegenprobe: mit beiden Kanälen aktiv gibt es wieder „halb“");
   gleich(Object.keys(standDatei()[ID1]), ["tiktok"], "in social-stand.json");
 });
 test("Gepostet: ungültige Kanäle/Pakete/Werte, kaputtes Paket und __proto__ werden abgewiesen; ohne Anmeldung 401", () => {
