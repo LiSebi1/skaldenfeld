@@ -62,18 +62,18 @@
    },
    "bot": {
     "vorsichtig": {
-     "wert": 1722.8,
+     "wert": 1723,
      "spielzeit_s": 1723,
      "sieg": true
     },
     "normal": {
-     "wert": 975.8,
+     "wert": 976.5,
      "spielzeit_s": 976,
      "sieg": true
     },
     "schnell": {
-     "wert": 1309,
-     "spielzeit_s": 1309,
+     "wert": 1310.8,
+     "spielzeit_s": 1311,
      "sieg": true
     }
    }
@@ -107,12 +107,12 @@
    },
    "bot": {
     "vorsichtig": {
-     "wert": 92,
+     "wert": 109,
      "spielzeit_s": 1800,
      "sieg": true
     },
     "normal": {
-     "wert": 118,
+     "wert": 120,
      "spielzeit_s": 1800,
      "sieg": true
     },
@@ -171,18 +171,18 @@
    },
    "bot": {
     "vorsichtig": {
-     "wert": 1704.5,
-     "spielzeit_s": 1705,
+     "wert": 1815.8,
+     "spielzeit_s": 1816,
      "sieg": true
     },
     "normal": {
-     "wert": 1989.8,
-     "spielzeit_s": 1990,
+     "wert": 2363.5,
+     "spielzeit_s": 2364,
      "sieg": true
     },
     "schnell": {
-     "wert": 1628.8,
-     "spielzeit_s": 1629,
+     "wert": 1691.5,
+     "spielzeit_s": 1692,
      "sieg": true
     }
    }
@@ -216,7 +216,7 @@
    },
    "bot": {
     "vorsichtig": {
-     "wert": 92,
+     "wert": 58,
      "spielzeit_s": 1500,
      "sieg": true
     },
@@ -276,18 +276,18 @@
    },
    "bot": {
     "vorsichtig": {
-     "wert": 2912,
-     "spielzeit_s": 2912,
+     "wert": 3308.8,
+     "spielzeit_s": 3309,
      "sieg": true
     },
     "normal": {
-     "wert": 2484,
-     "spielzeit_s": 2484,
+     "wert": 2512,
+     "spielzeit_s": 2512,
      "sieg": true
     },
     "schnell": {
-     "wert": 2646,
-     "spielzeit_s": 2646,
+     "wert": 2754,
+     "spielzeit_s": 2754,
      "sieg": true
     }
    }

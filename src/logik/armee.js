@@ -105,11 +105,25 @@ function langhausPlatz(karte, z) {
 // (x+1,y+1 = Lagerfeuer der Siedler) und nicht die Türen (x+1,y / x,y+1) – sonst verdeckt der Jarl
 // das Feuer und die Siedler, die dort sitzen.
 function vorDemHaus(karte, themen, p, z) {
-  const ok = begehbarFn(karte, themen, z);
+  const ok = begehbarFn(karte, themen, z), B = karte.breite;
+  // Fix 21.12.2026: Der Sammelplatz liegt IM Gebiet des Hauses (nicht im Nachbarland, z. B. Rabenfels neben der Halle in
+  // Weidegrund) und jede neue Einheit bekommt einen eigenen Platz mit Mindestabstand (vorher standen alle Rekruten aufeinander).
+  const gi = karte.gebietVon[Math.floor(p.y) * B + Math.floor(p.x)];
+  const eigene = (z?.armee?.einheiten || []).filter((u) => u.seite === "spieler" && u.lp > 0);
   const frei = (x, y) => ok(x, y) && !((x === p.x + 1 && y === p.y + 1) || (x === p.x + 1 && y === p.y) || (x === p.x && y === p.y + 1));
-  for (const [dx, dy] of [[2, 1], [1, 2], [2, 0], [0, 2], [2, 2], [2, -1], [-1, 2], [3, 1], [1, 3]]) if (frei(p.x + dx, p.y + dy)) return { x: p.x + dx + 0.5, y: p.y + dy + 0.5 };
+  const imGebiet = (x, y) => frei(x, y) && karte.gebietVon[y * B + x] === gi;
+  const luft = (x, y) => eigene.every((u) => Math.hypot(u.x - (x + 0.5), u.y - (y + 0.5)) >= SAMMEL_ABSTAND);
+  const kand = [[2, 1], [1, 2], [2, 0], [0, 2], [2, 2], [2, -1], [-1, 2], [3, 1], [1, 3], [3, 2], [2, 3], [3, 0], [0, 3], [3, 3], [-1, 3], [3, -1]];
+  for (const pruef of [(x, y) => imGebiet(x, y) && luft(x, y), (x, y) => frei(x, y) && luft(x, y), imGebiet, frei])
+    for (const [dx, dy] of kand) if (pruef(p.x + dx, p.y + dy)) return { x: p.x + dx + 0.5, y: p.y + dy + 0.5 };
+  // Ringsuche um das Haus: im Gebiet, mit Abstand
+  for (const pruef of [(x, y) => imGebiet(x, y) && luft(x, y), (x, y) => frei(x, y) && luft(x, y)]) {
+    const t = naechsteBegehbare(karte.breite, karte.hoehe, pruef, p.x + 2.5, p.y + 1.5, 8);
+    if (t) return t;
+  }
   return naechsteBegehbare(karte.breite, karte.hoehe, frei, p.x + 2.5, p.y + 1.5, 4) || { x: p.x + 0.5, y: p.y + 1.5 };
 }
+const SAMMEL_ABSTAND = 0.8;   // Mindestabstand neuer Einheiten am Sammelplatz (Kachel)
 
 function neueEinheit(a, E, typ, pos, extra = {}) {
   const d = einheitDef(E, typ);
@@ -258,11 +272,15 @@ export function befehlFuer(karte, z, E, themen, auswahl, ziel) {
     if (ziel.ankunft) { mx = ziel.ankunft.x; my = ziel.ankunft.y; } }   // gewählter Weg: dort ankommen, wo er ins Gebiet führt
   // Formation: Ringe um den Zielpunkt, Jarl in die Mitte
   const sortiert = [...auswahl].sort((p, q) => (p.typ === "jarl" ? -1 : q.typ === "jarl" ? 1 : p.id - q.id));
+  const belegt = new Set();   // Fix 21.12.2026: jede Einheit bekommt ein eigenes Feld (die Ringpunkte rasteten vorher oft auf dasselbe Feld ein)
+  const frei = (f) => (x, y) => f(x, y) && !belegt.has(y * karte.breite + x);
   sortiert.forEach((u, i) => {
     let px = mx, py = my;
     if (i > 0) { const ring = 1 + Math.floor((i - 1) / 6), k = (i - 1) % 6, w = (k / 6) * Math.PI * 2 + ring * 0.5; px += Math.cos(w) * ring * 0.75; py += Math.sin(w) * ring * 0.75; }
     const zg = ziel.art === "gebiet" ? gebietNachId(karte, ziel.gid) : null;
-    const t = (zg ? wachPlatz(karte, ok, zg, px, py) : naechsteBegehbare(karte.breite, karte.hoehe, ok, px, py, 3)) || { x: mx, y: my };   // Gebiet: Feld IM Gebiet
+    const okF = frei(ok);
+    const t = (zg ? wachPlatz(karte, okF, zg, px, py) : naechsteBegehbare(karte.breite, karte.hoehe, okF, px, py, 3)) || { x: mx, y: my };   // Gebiet: Feld IM Gebiet
+    belegt.add(Math.floor(t.y) * karte.breite + Math.floor(t.x));
     u.ziel = { art: ziel.art, x: t.x, y: t.y, gid: ziel.gid }; u.posten = null;
     u.korridor = ziel.ueber?.length ? [...ziel.ueber] : null;   // gewählter Weg durch fremdes Land
     u.pfad = marschPfad(karte, z, ok, u, t, 3000) || [];

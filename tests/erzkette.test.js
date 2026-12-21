@@ -257,8 +257,9 @@ function kampf(stufe) {
   const k = einheitErzeugen(z, E, "krieger", { x: j.x, y: j.y });
   const f = einheitErzeugen(z, E, "frostkriecher", { x: j.x + 0.6, y: j.y }, { clan: "wild" });
   const ev = [];
-  for (let t = 0; t < 4; t += 0.1) ev.push(...armeeTakt(K, z, D, E, T, 0.1));
-  const aus = ev.find((e) => e.art === "treffer" && e.vonId === k.id), ein = ev.find((e) => e.art === "treffer" && e.vonId === f.id);
+  // nur Krieger gegen Frostkriecher: Landwehr, die am Sammelplatz entsteht, wird jeden Takt entfernt (reiner Schadenstest)
+  for (let t = 0; t < 4; t += 0.1) { ev.push(...armeeTakt(K, z, D, E, T, 0.1)); z.armee.einheiten = z.armee.einheiten.filter((u) => u === k || u === f); }
+  const aus = ev.find((e) => e.art === "treffer" && e.vonId === k.id && e.zielId === f.id), ein = ev.find((e) => e.art === "treffer" && e.vonId === f.id && e.zielId === k.id);   // gezielt Krieger ↔ Frostkriecher (Landwehr am Sammelplatz kann zuerst getroffen werden)
   return [aus?.schaden, ein?.schaden];
 }
 

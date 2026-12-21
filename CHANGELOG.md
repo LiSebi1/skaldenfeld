@@ -4,6 +4,35 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.163 — 21.12.2026
+Krieger stehen nicht mehr aufeinander und nicht im fremden Gebiet.
+
+### Hinzugefügt
+- Sammelplatz an Kriegerhalle bzw. Langhaus:
+  - im Gebiet des Hauses
+  - jede neue Einheit auf eigenem Platz mit mindestens 0,8 Kachel Abstand
+  - gilt für Krieger, Söldner und Jarl
+- Marschbefehl: Jede Einheit bekommt ein eigenes Zielfeld in der Ring-Formation.
+- Neuer Test `tests/sammelplatz.test.js`: Rekruten im Gebiet mit Abstand, eigene Zielfelder; Mission 1 mit Bot bis 1000 s nie in fremdem Gebiet oder aufeinander.
+
+### Bugs
+- **Armee stand aufeinander im fremden Gebiet** (Meldung Sebastian, Mission 1, iPad).
+  - Ursache: `vorDemHaus()` nahm immer dieselbe feste Kachel. Bei der Kriegerhalle auf Weidegrund (31,22) lag sie schon im gesperrten Rabenfels (33,23).
+  - Die Filmszene und der Bot waren nicht beteiligt.
+- `tests/erzkette.test.js`, Kampf-Schadenstest: misst jetzt gezielt Krieger gegen Frostkriecher, weil Landwehr am neuen Sammelplatz sonst zuerst getroffen wurde.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release), dazu die Tests der Erweiterung.
+- Bot-Prüfwerte der Wochen-Herausforderungen neu berechnet. Alle 15 Läufe gewonnen bzw. Frist erreicht, alle in den unveränderten Grenzen.
+  - W52 normal 975,8 → 976,5
+  - W53 vorsichtig 92 → 109
+  - W01 normal 1989,8 → 2363,5
+  - W03 vorsichtig 2912 → 3308,8
+- Browser, Mission 1 mit Bot „schnell“: Die Armee steht verteilt neben der Halle im eigenen Gebiet.
+
+### Danke
+- Sebastian
+
 ## 0.7.162 — 21.12.2026
 Sprechblasen der Filmszene länger lesbar, kein automatisches „Was ist neu“.
 

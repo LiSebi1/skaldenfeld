@@ -2,6 +2,21 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.163",
+      "datum": "2026-12-21",
+      "uhrzeit": "20:34",
+      "titel": "Krieger stehen ordentlich",
+      "titel_en": "Warriors line up properly",
+      "behoben": [
+        "Neue Krieger stellen sich jetzt verteilt neben ihrer Halle im eigenen Gebiet auf. Bisher standen alle auf einem Fleck – und manchmal sogar schon im fremden Gebiet.",
+        "Auch beim Marschieren bekommt jeder Krieger seinen eigenen Platz in der Formation."
+      ],
+      "behoben_en": [
+        "New warriors now gather spread out next to their hall, inside your own territory. Previously they all stood on one spot – sometimes even in enemy territory.",
+        "When marching, every warrior now gets their own place in the formation."
+      ]
+    },
+    {
       "version": "0.7.162",
       "datum": "2026-12-21",
       "uhrzeit": "20:09",
