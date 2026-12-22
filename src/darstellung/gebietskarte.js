@@ -15,7 +15,7 @@ import { kannBesetzen, nutzbareRohstoffe, ausruestungsStufe } from "../logik/wir
 import { dynamischeBaumSchluessel } from "../logik/bewohner.js";
 import { zeichneEinheit, zeichneLebensbalken, einheitHoehe, zeichneAuswahlring, zeichneBefehlsmarker, zeichneTreffer, zeichneSchaden, zeichneFahne, zeichneWarnpfeil, zeichnePluendern, zeichneAusruestungsZeichen, zeichneFrostschlag, zeichneEispanzerBlitz, zeichneEisausbruch, zeichneFaehigkeitBoden, zeichneFaehigkeitOben, zeichneFaehigkeitWelle, faehigStaerke, faehigBlitz, FAEHIG_DAUER, WELLE_S } from "./einheitengrafik.js";
 import { istTurm } from "../logik/armee.js";
-import { zeichneFrostherz, zeichneSplitter, zeichneGlitzer } from "./frostherz.js";
+import { zeichneFrostherz, zeichneFrostNest, zeichneEisriese, zeichneKeule, zeichneStaub, zeichneTruemmerHaufen, zeichneRieseStueck, zeichneSplitter, zeichneGlitzer } from "./frostherz.js";
 import { zeichneErzBrocken, bodenSchatten, bodenFuss, schneeSchatten, schneeStein, schneeKappe, schneeFuss, KALT_STEIN } from "./erzgrafik.js";
 import { zeichneFelsKachel, FELS_RGB } from "./felsgrafik.js";
 import { gebaeudeUnter } from "./treffer.js";
@@ -203,7 +203,7 @@ export class GebietskarteAnsicht {
   // Während der Szene: Kamera wird von außen gesetzt, zusätzliche Figuren (Jarl, Siedler, Gegner) kommen aus dem Drehbuch,
   // der Nebel ist weg (offen) und der echte Jarl wird nicht gezeichnet (verberge – die Szene zeichnet ihn selbst).
   szeneAn(o = {}) {
-    this._szene = { figuren: [], offen: !!o.offen, verberge: !!o.verberge, verbergeTypen: o.verbergeTypen || [], kameraMax: this.kamera.max };
+    this._szene = { figuren: [], offen: !!o.offen, verberge: !!o.verberge, verbergeTypen: o.verbergeTypen || [], verbergeLager: o.verbergeLager || [], kameraMax: this.kamera.max };
     this.kamera = { ...this.kamera, max: Math.max(this.kamera.max, 7) };   // Filmszene darf näher heranfahren als der Spieler (z. B. Frostherz)
     this.tw = null;
     this.setzeZustand(this.zustand);   // Nebel/Grenzen neu, Chunks neu backen
@@ -988,6 +988,7 @@ export class GebietskarteAnsicht {
         let geb = this.zustand.bebaut[g.id]?.[p.nr] || null;
         const kb = !geb && ki ? ki.bebaut?.[g.id]?.[p.nr] : null;
         if (kb) geb = { ...kb, clan: kb.clan || "raben", bau: kb.bau ? { rest: kb.bau.rest, dauer: kb.bau.dauer, ziel: kb.stufe } : null };
+        if (this._szene?.verbergeLager?.some((v) => v.gebiet === g.id && v.nr === p.nr)) continue;   // Filmszene: das Lager ist das Frost-Nest bzw. Frostherz der Szene – nicht doppelt zeichnen
         sichtbar.push({ g, p, cx, cy, geb });
       }
     }
@@ -1010,7 +1011,7 @@ export class GebietskarteAnsicht {
     if (this._szene?.figuren.length) {   // Filmszene: Figuren aus dem Drehbuch (immer als volle Figur, Animation mit echter Zeit)
       for (const f of this._szene.figuren) {
         const [mx, my] = iso(f.x, f.y);
-        if (mx > wx0 - 40 && mx < wx1 + 40 && my > wy0 - 30 && my < wy1 + 70) items.push({ y: my + (f.groesse ? 24 * f.groesse : 0), x: mx, a: 18, f, mx, my });   // große Figuren (Frostherz) und ihre Splitter vor das Lager zeichnen
+        if (mx > wx0 - 40 && mx < wx1 + 40 && my > wy0 - 30 && my < wy1 + 70) items.push({ y: my + (f.groesse ? (f.bruch || f.art === "splitter" || f.art === "glitzer" ? 24 * f.groesse : (f.groesse - 1) * 10) : 0), x: mx, a: 18, f, mx, my });   // große Figuren (Frostherz, Eisriese) und ihre Splitter vor das Lager zeichnen
       }
       arm.leben = true;
     }
@@ -1228,16 +1229,53 @@ export class GebietskarteAnsicht {
         const f = it.f, ta = echtT + f.id * 173;
         ctx.globalAlpha = Math.max(0, Math.min(1, f.alpha));
         const grp = f.groesse || 1;
+        const SPIELER = ["jarl", "krieger", "speertraeger", "berserker"];
+        const einheit = (c, x, y) => c === null ? null : zeichneEinheit(ctx, x, y, { typ: f.art, pose: f.pose, blick: f.blick, t: f.flucht ? ta * 1.6 : ta, getroffen: 0, seite: SPIELER.includes(f.art) ? "spieler" : "gegner", ausruestung: f.ausruestung || 0 });
         if (f.art === "splitter") zeichneSplitter(ctx, it.mx, it.my, (f.z || 0) * grp, { gr: f.gr, drehung: f.drehung, skala: grp * 0.5 });
         else if (f.art === "glitzer") zeichneGlitzer(ctx, it.mx, it.my, (f.z || 0) * grp, { gr: f.gr, skala: grp * 0.5 });
+        else if (f.art === "staub") zeichneStaub(ctx, it.mx, it.my - (f.z || 0) * grp, (f.gr || 1) * grp, f.alpha);   // Schnee- und Eisstaub beim Aufschlag
+        else if (f.art === "keule") zeichneKeule(ctx, it.mx, it.my - (f.z || 0) * grp, einheitHoehe("eisriese") * grp, f.drehung || 0);
+        else if (f.art === "stueck") zeichneRieseStueck(ctx, it.mx, it.my - (f.z || 0) * grp, einheitHoehe("eisriese") * grp, f.stueck, f.saat, f.drehung || 0, f.skala || 1);   // Bruchstück des Riesen (aus seinem eigenen Bild geschnitten)
+        else if (f.art === "truemmer") zeichneTruemmerHaufen(ctx, it.mx, it.my, einheitHoehe(f.art2 === "frostnest" ? "frostnest" : "fjordbestie") * grp, f.saat, f.art2);
+        else if (f.art === "eisriese") {   // Eisriese aus Körperteilen: im Fall mit Wanken, Knien, Rissen – sonst stehend (Augen flackern leicht), nie gestaucht
+          const b = f.bruch || {}, flim = 0.75 + 0.25 * Math.sin(ta / 90) * Math.sin(ta / 280);
+          zeichneEisriese(ctx, it.mx, it.my, einheitHoehe(f.art) * grp, f.bruch ? { ...b, t: ta / 1000 } : { wank: Math.sin(ta / 1600) * 0.012, augen: flim, ring: true, t: ta / 1000 });
+        }
+        else if (f.bruch && f.art === "frostnest") zeichneFrostNest(ctx, it.mx, it.my, einheitHoehe(f.art) * grp, f.bruch);   // Frost-Nest der Filmszene (Eisstachel-Hügel, bricht wie das Frostherz)
         else if (f.bruch) zeichneFrostherz(ctx, it.mx, it.my, einheitHoehe(f.art) * grp, f.bruch);   // Frostherz der Filmszene (groß, pulsierend, zerbricht)
-        else if (f.schatten) {   // abgedunkelte Figur (Hrafnkel im Schatten): Helligkeit runter, wo der Canvas es kann
-          const alt = ctx.filter; try { if ("filter" in ctx) ctx.filter = "brightness(0.38)"; } catch (_) { /* ältere WebKit-Canvas */ }
-          ctx.globalAlpha *= 0.85;
-          zeichneEinheit(ctx, it.mx, it.my, { typ: f.art, pose: f.pose, blick: f.blick, t: ta, getroffen: 0, seite: "gegner" });
-          try { if ("filter" in ctx) ctx.filter = alt || "none"; } catch (_) { /* nichts */ }
-        } else if (f.art === "siedler") zeichneSiedler(ctx, it.mx, it.my, { pose: f.pose, blick: f.blick, kleid: f.kleid, t: ta });
-        else zeichneEinheit(ctx, it.mx, it.my, { typ: f.art, pose: f.pose, blick: f.blick, t: f.flucht ? ta * 1.6 : ta, getroffen: 0, seite: f.art === "jarl" || f.art === "krieger" ? "spieler" : "gegner" });
+        else if (f.art === "rabenschiff") {   // Feindschiff des Rabenclans: schlankes Kriegsschiff, schwarz-rotes Segel mit Rabe, dunkle Schilde
+          const mk = ((this._szeneMerk ||= {})[f.id] ||= {});
+          ctx.save(); ctx.translate(it.mx, it.my); ctx.scale(grp, grp);   // größer gezeichnet, damit man es gut sieht
+          zeichneHandelsschiff(ctx, 0, 0, { kurs: f.kurs || 0, var: 0, stil: "raben", krieg: true, t: ta, fahrt: !!f.fahrt, einfach: false, eigen: false, merk: mk }); ctx.restore();
+        }
+        else if (f.art === "haendlerschiff") {   // gecharterter Händler (neutrale Segel, nie ein eigenes Kriegsschiff)
+          const mk = ((this._szeneMerk ||= {})[f.id] ||= {});
+          zeichneHandelsschiff(ctx, it.mx, it.my, { kurs: f.kurs || 0, var: 1, stil: "frei", t: ta, fahrt: !!f.fahrt, einfach: false, eigen: false, merk: mk });
+        } else {
+          const gross = grp !== 1;   // vergrößerte Figur (Eisriese im Grab): um den Fußpunkt skalieren
+          if (gross) { ctx.save(); ctx.translate(it.mx, it.my); ctx.scale(grp, grp); }
+          const x0 = gross ? 0 : it.mx, y0 = gross ? 0 : it.my;
+          if (f.schatten) {   // abgedunkelte Figur (Hrafnkel im Schatten): Helligkeit runter, wo der Canvas es kann
+            const alt = ctx.filter; try { if ("filter" in ctx) ctx.filter = "brightness(0.38)"; } catch (_) { /* ältere WebKit-Canvas */ }
+            ctx.globalAlpha *= 0.85;
+            zeichneEinheit(ctx, x0, y0, { typ: f.art, pose: f.pose, blick: f.blick, t: ta, getroffen: 0, seite: "gegner" });
+            try { if ("filter" in ctx) ctx.filter = alt || "none"; } catch (_) { /* nichts */ }
+          } else if (f.art === "siedler") zeichneSiedler(ctx, x0, y0, { pose: f.pose, blick: f.blick, kleid: f.kleid, t: ta });
+          else einheit(true, x0, y0);
+          if (f.glanz) {   // Stahlglanz: heller blau-weißer Lichtstreif zieht einmal schräg über die Figur, dazu Funkel-Sterne an Helm und Klinge
+            const hh = einheitHoehe(f.art) * 1.1, ga = ctx.globalAlpha;
+            if (f.glanz.streif != null) {
+              const cx = -9 + 18 * f.glanz.streif, brt = 2.6, vorher = ctx.globalCompositeOperation;
+              ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = ga * 0.75;
+              ctx.fillStyle = "rgba(170,215,255,0.8)"; ctx.beginPath(); ctx.moveTo(x0 + cx - brt, y0); ctx.lineTo(x0 + cx + brt, y0); ctx.lineTo(x0 + cx + brt + 5, y0 - hh); ctx.lineTo(x0 + cx - brt + 5, y0 - hh); ctx.closePath(); ctx.fill();
+              ctx.fillStyle = "rgba(255,255,255,0.9)"; ctx.beginPath(); ctx.moveTo(x0 + cx - 0.7, y0); ctx.lineTo(x0 + cx + 0.7, y0); ctx.lineTo(x0 + cx + 5.7, y0 - hh); ctx.lineTo(x0 + cx + 4.3, y0 - hh); ctx.closePath(); ctx.fill();
+              ctx.globalCompositeOperation = vorher; ctx.globalAlpha = ga;
+            }
+            for (const q of f.glanz.sterne) { ctx.globalAlpha = ga * q.alpha; zeichneGlitzer(ctx, x0 + q.dx * 3, y0, hh * q.hoehe, { gr: q.gr * 1.8, skala: 1 }); }
+            ctx.globalAlpha = ga;
+          }
+          if (gross) ctx.restore();
+        }
         ctx.globalAlpha = 1;
         break;
       }
@@ -1334,7 +1372,8 @@ export class GebietskarteAnsicht {
         const alpha = 1 - Math.max(0, Math.min(1, draussen / 6));   // Verblassen ab dem Kartenrand, nach 6 Kacheln unsichtbar
         bewegt = true;   // läuft weiter, auch wenn das Schiff gerade unsichtbar auf See ist (sonst bliebe das Bild stehen)
         if (alpha <= 0.02) continue;
-        items.push({ y: my + 2, x: mx, a: 14, mx, my, z, v: sh.variante, stil, einfach: zoom < 0.45, merk: mk.get(key), alpha, eigen: tag === "/kai" });
+        const haendlerKai = tag === "/kai" && !!this.kaiSchiffAlsHaendler;   // Akt 2: das Kai-Schiff ist ein gecharterter Händler (Knarr, erdige Segel, keine Schilde), erst ab Akt 3 ein eigenes Schiff
+        items.push({ y: my + 2, x: mx, a: 14, mx, my, z, v: sh.variante, stil: haendlerKai ? "frei" : stil, einfach: zoom < 0.45, merk: mk.get(key), alpha, eigen: tag === "/kai" && !haendlerKai });
         bewegt = true;
       }
       // Hafenarbeiter (Wunsch 16.12.2026): Händler-Arbeiter immer, Kai-Arbeiter (zumKai) nur bei fertigem Handelsposten

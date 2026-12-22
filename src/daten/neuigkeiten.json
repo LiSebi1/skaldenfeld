@@ -2,6 +2,40 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.166",
+      "datum": "2026-12-22",
+      "uhrzeit": "17:25",
+      "titel": "Filmszenen für Akt 2 – und Nebel im Fjord",
+      "titel_en": "Cutscenes for Act 2 – and mist over the fjord",
+      "bilder": [
+        "web/bilder/neu/0.7.166-eisriese.jpg",
+        "web/bilder/neu/0.7.166-rabenschiff.jpg",
+        "web/bilder/neu/0.7.166-nebel.jpg"
+      ],
+      "neu": [
+        "Auch Akt 2 „Hrafnkels Rache“ hat jetzt Filmszenen am Anfang und Ende jeder Mission. Hrafnkel und der Frost sprechen jetzt gemeinsam – und nicht immer einer Meinung.",
+        "Am Ende von Mission 10 fällt der Eisriese: Er wankt, geht in die Knie und zerspringt in Trümmer.",
+        "Mission 6: Über dem Nebelfjord ziehen Nebelschleier – sie lichten sich, sobald dir der Hafenmarkt gehört."
+      ],
+      "verbessert": [
+        "Am Ende von Mission 5 flieht Hrafnkel jetzt mit seinem Rabenschiff übers Meer in den Nebel.",
+        "Hrafnkel ist größer und trägt einen roten Umhang – du erkennst ihn sofort.",
+        "Händlerschiffe sehen jetzt wie Handelsschiffe aus: bauchig, gestreiftes Segel, Kisten an Deck.",
+        "Die Stimme des Frosts steht ruhig oben im Bild, und das Frostherz hinterlässt Trümmer."
+      ],
+      "neu_en": [
+        "Act 2 “Hrafnkel's Revenge” now has cutscenes at the start and end of every mission too. Hrafnkel and the Frost now speak together – and don't always agree.",
+        "At the end of Mission 10 the Ice Giant falls: he staggers, drops to his knees and shatters into rubble.",
+        "Mission 6: mist drifts over the fog fjord – it lifts once the harbour market is yours."
+      ],
+      "verbessert_en": [
+        "At the end of Mission 5, Hrafnkel now flees across the sea into the mist aboard his raven ship.",
+        "Hrafnkel is bigger and wears a red cloak – you'll recognise him at once.",
+        "Merchant ships now look like trading ships: broad hull, striped sail, crates on deck.",
+        "The Frost's voice now stays calmly at the top of the screen, and the Frostheart leaves rubble behind."
+      ]
+    },
+    {
       "version": "0.7.164",
       "datum": "2026-12-22",
       "uhrzeit": "13:05",

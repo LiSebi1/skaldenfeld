@@ -4,6 +4,40 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.166 — 22.12.2026
+Filmszenen für Akt 2, Nebel in Mission 6, Verbesserungen an Akt 1.
+
+### Hinzugefügt
+- **Filmszenen Akt 2** (M6–M10, Anfang und Ende), Hrafnkel und der Frost als Paar.
+  - Neue Szenenfiguren: Speerträger, Berserker, Eisriese, Händlerschiff, Rabenschiff.
+  - Neue Schritte: `nebel`, `glanz` (Stahlglanz), `beben`.
+- **Eisriese-Fall** (M10 Ende), Zeichnung aus Körperteilen:
+  - Ablauf: Wanken (Drehung um den Fuß), Einknicken, Keule fällt, leuchtende Risse, Blitz, Zeitlupe, Bruch in 24 eigene Stücke (Voronoi, feste Saat), Staub, Trümmerhaufen.
+  - Nie gestaucht, der rote Ring verschwindet beim Fall.
+  - Steht neben der Höhle, nicht darauf. Neuer Test für alle großen Szenenfiguren.
+- **Nebel im Spiel (M6)** über `atmosphaere.nebel` in `kampagne.json` (`src/logik/atmosphaere.js`, `src/darstellung/nebel.js`).
+  - Nur Stimmung (Overlay, nicht anklickbar), dünner sobald der Hafenmarkt dem Spieler gehört.
+  - Höchstens ca. 20 fps, ruht bei reduced-motion.
+- **Frost-Nest (M7)** zerbricht sichtbar, **Stahlglanz (M8)** über Jarl und Kriegern.
+- **M5 Ende:** Hrafnkel flieht per Rabenschiff (1,7-fach) von der Aschenküste in den Nebel vom Meer. Neuer Test: Keine Flucht in einer Szene führt durch Spielerland oder auf den Spieler zu.
+- **Hrafnkel** größer (×1,25 im Spiel, ×1,4 in Szenen), mit rotem Umhang und Rabenbanner. Nur Optik.
+- **Händlerschiffe** als Knarr: bauchig, gestreiftes Segel, Kisten, keine Schilde. Eigene Schiffe bleiben Langschiffe.
+- **Frost-Blase** fest oben im Bild, ohne Mitwandern. Jarl- und Hrafnkel-Blasen folgen gedämpft und pixelgenau.
+- Frost-Sätze an Hrafnkel nennen ihn beim Namen (M7, M10).
+- Frostherz und Frost-Nest ersetzen in der Szene das echte Lager (kein Doppel) und lassen Trümmer liegen.
+- Aufnahme-Hilfe `?probe=bilder` nur auf localhost (`src/logik/probe.js`), mit Test.
+
+### Bugs
+- **Akt 2 zeigte „7 Missionen“** (Mission 6 von 7), es sind 5. Die Zahl wird jetzt aus den Missionsdaten berechnet.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+- Alle 20 Szenen im Browser aufgenommen und als Vorschau angesehen.
+- Spielregeln, Balance und Bot-Werte unverändert.
+
+### Danke
+- Sebastian
+
 ## 0.7.165 — 22.12.2026
 Frost-Satz in Mission 1 neu formuliert.
 

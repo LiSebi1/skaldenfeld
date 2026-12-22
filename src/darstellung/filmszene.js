@@ -1,10 +1,11 @@
-// Filmszene im Spiel (Prototyp): spielt ein Drehbuch (src/daten/filmszenen.json) direkt in der echten Spielkarte ab.
+// Filmszene im Spiel (Akt 1 und 2): spielt ein Drehbuch (src/daten/filmszenen.json) direkt in der echten Spielkarte ab.
 // Kamerafahrt, laufende Figuren, Sprechblase über dem Jarl, Letterbox-Balken, warmes Licht. Das Spiel steht währenddessen (der Aufrufer
 // stellt das Tempo auf 0). Überspringen: Knopf, Antippen oder Esc. Die Logik (Zeitplan, Interpolation) steht in
 // ../logik/filmszene.js; hier ist nur die Anzeige.
 
-import { zeitplan, kameraBei, figurenBei, sprechblaseBei, letterboxBei, lichtBei, blitzBei, wackelBei, ort as ortAufloesen, istFertig, SPRECHER_ART } from "../logik/filmszene.js";
+import { zeitplan, kameraBei, figurenBei, sprechblaseBei, letterboxBei, lichtBei, blitzBei, wackelBei, nebelBei, festePosition, tempoBei, ort as ortAufloesen, istFertig, SPRECHER_ART } from "../logik/filmszene.js";
 import { t as tr, tx } from "../sprache.js";
+import { zeichneNebel } from "./nebel.js";
 
 const STIL_ID = "filmszene-stil";
 // Stil im Spielstil (Farben wie die Fenster: --gold, --text, Holzbraun; Schriften Grenze Gotisch + Nunito).
@@ -14,6 +15,7 @@ const STIL = `
   #filmszene { position:fixed; inset:0; z-index:80; overflow:hidden; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; cursor:pointer;
     --fs-balken:calc(var(--fs-h, 0px) * var(--fs-an, 0)); }
   #filmszene .fs-licht { position:absolute; inset:0; z-index:1; pointer-events:none; opacity:0; background:radial-gradient(ellipse at 50% 58%, rgba(255,214,130,.92) 0%, rgba(255,160,70,.55) 38%, rgba(255,110,40,.18) 72%, rgba(255,110,40,0) 100%) }
+  #filmszene .fs-nebel { position:absolute; inset:0; width:100%; height:100%; z-index:0; pointer-events:none }
   #filmszene .fs-balken { position:absolute; left:0; right:0; background:#07060a; pointer-events:none; }
   #filmszene .fs-oben { top:0; height:calc(var(--sat, 0px) + var(--fs-balken)); box-shadow:0 6px 18px rgba(0,0,0,.55) }
   #filmszene .fs-unten { bottom:0; height:calc(var(--sab, 0px) + var(--fs-balken)); box-shadow:0 -6px 18px rgba(0,0,0,.55) }
@@ -39,9 +41,10 @@ const STIL = `
   #filmszene .fs-blase.frost .fs-runen { display:block }
   #filmszene .fs-blase.frost .fs-ueb { display:block; font-style:italic; font-weight:600; font-size:13px; color:#9ec8e2 }
   @keyframes fs-frost { 0%,100% { box-shadow:0 0 18px rgba(120,195,255,.35), inset 0 0 12px rgba(150,215,255,.12) } 50% { box-shadow:0 0 30px rgba(150,220,255,.7), inset 0 0 18px rgba(170,225,255,.28) } 40% { box-shadow:0 0 14px rgba(120,195,255,.3), inset 0 0 10px rgba(150,215,255,.1) } }
+  #filmszene .fs-blase.fest::after { display:none }
   #filmszene .fs-blase.unten::after { bottom:-9px; border-top:0; border-left:0 }
   #filmszene .fs-blase.oben::after { top:-9px; border-bottom:0; border-right:0 }
-  @media (max-width:599px) { #filmszene .fs-blase { font-size:14px; padding:9px 12px 10px } #filmszene .fs-titel { font-size:11px } }
+  @media (max-width:599px) { #filmszene .fs-blase.frost { width:calc(100vw - 24px); max-width:calc(100vw - 24px); box-sizing:border-box } #filmszene .fs-blase { font-size:14px; padding:9px 12px 10px } #filmszene .fs-titel { font-size:11px } }
   @media (prefers-reduced-motion: reduce) { #filmszene .fs-blase.frost { animation:none } body.filmszene-an > *:not(#karte):not(#filmszene):not(#fehler):not(.statusband) { transition:none } }
 `;
 
@@ -78,7 +81,9 @@ export function spieleFilmszene(opt) {
     const blase = el("div", "fs-blase unten"), blaseName = el("b"), blaseText = el("span", "fs-ueb"), blaseRunen = el("div", "fs-runen");
     blase.append(blaseName, blaseRunen, blaseText);
     const licht = el("div", "fs-licht"), blitz = el("div", "fs-blitz");
-    wurzel.append(licht, blitz, oben, unten, titel, blase, skip);
+    const nebelCv = szene.schritte.some((st) => st.nebel) ? el("canvas", "fs-nebel") : null;   // Nebelschwaden: ein Canvas in halber Auflösung, nur wenn die Szene Nebel hat
+    const nebelCtx = nebelCv ? nebelCv.getContext("2d") : null, ruhig = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+    wurzel.append(licht, ...(nebelCv ? [nebelCv] : []), blitz, oben, unten, titel, blase, skip);
     document.body.appendChild(wurzel);
     document.body.classList.add("filmszene-an");
     document.body.dataset.filmszene = "laeuft";
@@ -91,14 +96,18 @@ export function spieleFilmszene(opt) {
     };
     messen();
     window.addEventListener("resize", messen);
+    if (nebelCv) { nebelCv.width = Math.max(2, Math.ceil(window.innerWidth / 2)); nebelCv.height = Math.max(2, Math.ceil(window.innerHeight / 2)); }
 
     ansicht.waehle?.(null);
     // Feindliche Figuren, die die Szene selbst hinstellt (z. B. Hrafnkel), werden als echte Einheit nicht noch einmal gezeichnet
-    const eigene = new Set(); for (const st of szene.schritte) { if (st.figuren && /^gegner_/.test(st.figuren.art)) eigene.add(st.figuren.art); if (st.gegner && st.gegner.art === "gegner_jarl") eigene.add("gegner_jarl"); }
-    ansicht.szeneAn({ offen: true, verberge: true, verbergeTypen: [...eigene] });
+    const eigene = new Set(); for (const st of szene.schritte) { if (st.figuren && (/^gegner_/.test(st.figuren.art) || st.figuren.art === "eisriese")) eigene.add(st.figuren.art); if (st.gegner && (st.gegner.art === "gegner_jarl" || (st.gegner.art === "eisriese" && st.gegner.verhalten === "faellt"))) eigene.add(st.gegner.art); }   // Hrafnkel und der Eisriese stellt die Szene selbst hin (die echten bleiben verborgen)
+    // Frostherz und Frost-Nest stehen an der Stelle des echten Lagers: das Lager (Bauplatz bis 1,5 Kacheln vom Boss) wird in der Szene nicht gezeichnet, sonst stünde alles doppelt
+    const verbergeLager = [];
+    for (const st of szene.schritte) if (st.gegner && st.gegner.verhalten === "zerbricht") { const m = ortAufloesen({ gebiet: st.gegner.gebiet, versatz: st.gegner.versatz }, { mitte: (id) => { const q = karte.gebiete.find((z) => z.id === id); return q ? { x: q.mitte.x + 0.5, y: q.mitte.y + 0.5 } : null; } }), g = karte.gebiete.find((z) => z.id === st.gegner.gebiet); if (m && g) for (const p of g.bauplaetze) if (Math.hypot(p.x + 0.5 - m.x, p.y + 0.5 - m.y) < 1.5) verbergeLager.push({ gebiet: g.id, nr: p.nr }); }
+    ansicht.szeneAn({ offen: true, verberge: true, verbergeTypen: [...eigene], verbergeLager });
     const t0 = performance.now();
     const beginn = t0;   // Eingaben in den ersten 0,5 s ignorieren (das Antippen, das die Szene gestartet hat)
-    let plan_id = 0, aus = false, letzteBlase = -1;
+    let plan_id = 0, aus = false, letzteBlase = -1, glatt = null, ts = 0, letzteZeit = performance.now();
 
     const beenden = (uebersprungen) => {
       if (aus) return;
@@ -130,7 +139,8 @@ export function spieleFilmszene(opt) {
     skip.focus({ preventScroll: true });
 
     const rahmen = () => {
-      const t = (performance.now() - t0) / 1000;
+      const jetzt = performance.now(); ts += Math.min(0.25, (jetzt - letzteZeit) / 1000) * tempoBei(plan, ts); letzteZeit = jetzt;   // Szenenzeit: beim Bruch des Riesen kurz in Zeitlupe (Rate 0,4)
+      const t = ts;
       if (istFertig(plan, t)) { beenden(false); return; }
       const k = kameraBei(plan, t, start, hilfen);
       const wk = wackelBei(plan, t);
@@ -139,6 +149,7 @@ export function spieleFilmszene(opt) {
       ansicht.setzeSzene(figuren);
       licht.style.opacity = String(lichtBei(plan, t));
       blitz.style.opacity = String(blitzBei(plan, t) * 0.9);
+      if (nebelCtx) { const nb = nebelBei(plan, t); zeichneNebel(nebelCtx, nebelCv.width, nebelCv.height, t, { ...nb, reduziert: ruhig }); wurzel.dataset.nebel = nb.dichte.toFixed(2); }
       const lb = letterboxBei(plan, t);
       wurzel.style.setProperty("--fs-an", String(lb));
       if (lb > 0.5) titel.style.visibility = "visible"; else titel.style.visibility = "hidden";
@@ -161,15 +172,22 @@ export function spieleFilmszene(opt) {
         if (f) {
           const r = ansicht.cv.getBoundingClientRect(), p = ansicht.pixelVonKachel(f.x, f.y), z = ansicht.kamera.zoom;
           ax = r.left + p.x; ay = r.top + p.y - 34 * z * 0.9 - 6;   // über dem Kopf (Jarl ist etwa 34 Welteinheiten hoch)
-        } else if (frost && b.ort) {   // Stimme des Frosts: schwebt über einem Ort im Frost (nicht an einer Figur)
-          const o = ortAufloesen(b.ort, hilfen);
-          if (o) { const r = ansicht.cv.getBoundingClientRect(), p = ansicht.pixelVonKachel(o.x, o.y), z = ansicht.kamera.zoom; ax = r.left + p.x; ay = r.top + p.y - 20 * z * 0.9; }
         }
         const minOben = sat + balkenH + 10, maxUnten = vh - balkenH - 10;
-        const links = Math.max(10, Math.min(vw - bw - 10, ax - bw / 2));
-        let y = ay - bh - 12, lage = "unten";   // Blase über der Figur, Pfeil unten
-        if (y < minOben) { y = Math.min(maxUnten - bh, ay + 34 * ansicht.kamera.zoom * 0.9 + 18); lage = "oben"; }   // kein Platz oben: unter die Figur
-        y = Math.max(minOben, Math.min(maxUnten - bh, y));
+        let links, y, lage = "unten";
+        if (frost) {   // Stimme des Frosts: steht fest im Bild (oben mittig unter dem Balken), unabhängig von der Kamera – keine Bewegung, nur Ein-/Ausblenden
+          const pos = festePosition(vw, bw, sat, balkenH); links = pos.x; y = pos.y; lage = "fest";
+        } else {
+          links = Math.max(10, Math.min(vw - bw - 10, ax - bw / 2));
+          y = ay - bh - 12;   // Blase über der Figur, Pfeil unten
+          if (y < minOben) { y = Math.min(maxUnten - bh, ay + 34 * ansicht.kamera.zoom * 0.9 + 18); lage = "oben"; }   // kein Platz oben: unter die Figur
+          y = Math.max(minOben, Math.min(maxUnten - bh, y));
+          // Dämpfung: die Blase folgt ihrer Figur weich (Kamerafahrt und Wackeln lassen sie nicht zittern), Position in ganzen Pixeln
+          const jetzt = performance.now();
+          if (!glatt || glatt.nr !== b.nr) glatt = { nr: b.nr, x: links, y, t: jetzt };
+          else { const k = 1 - Math.exp(-Math.min(0.1, (jetzt - glatt.t) / 1000) * 14); glatt.x += (links - glatt.x) * k; glatt.y += (y - glatt.y) * k; glatt.t = jetzt; }
+          links = glatt.x; y = glatt.y;
+        }
         blase.className = "fs-blase " + lage + (b.wer === "hrafnkel" ? " feind" : b.wer === "frost" ? " frost" : "");
         blase.style.transform = "translate(" + Math.round(links) + "px," + Math.round(y) + "px)";
         blase.style.setProperty("--fs-pfeil", Math.round(Math.max(18, Math.min(bw - 18, ax - links))) + "px");

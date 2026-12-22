@@ -495,6 +495,9 @@
           "titel": "Spuren im Nebel",
           "titel_en": "Tracks in the Mist",
           "karte": "nebelfjord",
+          "atmosphaere": {
+            "nebel": { "dichte": 0.42, "duenn": 0.14, "duenn_bei": "hafenmarkt", "richtung": "ost", "tempo": 1 }
+          },
           "aendern": {
             "ki": {
               "raben": {
@@ -1171,7 +1174,7 @@
         "vorschau": {
           "text": "Hrafnkel ist entkommen und hat einen Pakt mit dem Frost geschlossen. Wo der Pakt hinzieht, wird Land zu Eis. Folge ihm über das Wasser nach Westen – bis in seine Festung, den Schwarzen Horst. Diesmal entkommt er nicht.",
           "text_en": "Hrafnkel has escaped and made a pact with the Frost. Wherever the pact spreads, land turns to ice. Follow him across the water to the west – all the way to his fortress, the Schwarzer Horst. This time he will not escape.",
-          "missionen": 7,
+          "missionen": 5,
           "neu": [
             {
               "icon": "❄️",

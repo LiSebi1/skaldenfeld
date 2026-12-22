@@ -244,6 +244,10 @@ export function zeichneKram(ctx, sx, sy, art, stil) {
 // o: { kurs (Winkel in Kachelkoordinaten), var, stil, t (ms), fahrt (true = in Fahrt), einfach, eigen }
 // o.eigen: das eigene Schiff des Spielers (Kai-Hafen): tiefblaues Segel mit Goldrand und Goldring, langer Wimpel, Schilde an der Bordwand
 const N_RUMPF = 10;
+// Händlerschiff (Knarr): kürzer, bauchiger, höhere Bordwand, KEINE Schilde, Segel mit Streifen in Erdtönen (braun-beige / rot-weiß), Kisten und Fässer an Deck.
+// Eigene Schiffe (o.eigen: blau-golden mit Schilden, Langschiff) behalten ihre Optik. Gezeichnet wird ein Händlerschiff überall dort, wo o.eigen nicht gesetzt ist.
+const ERDE = [["#b8402e", "#efe3c4"], ["#8a5a32", "#e6d3a8"], ["#a8452e", "#e8dcc0"]], ERDE_BAND = ["#b8402e", "#8a5a32", "#d19a2e"];
+const L_KNARR = 21, B_KNARR = 7.8;
 const L_RUMPF = 25, B_RUMPF = 5.6;   // Länge und halbe Breite in Pixeln (kleiner als ein Kriegs-Langschiff)
 // o.merk: je Schiff ein dauerhaftes Objekt – Entscheidungen, die an einem Grenzwinkel kippen (was liegt vorn/hinten),
 // wechseln erst mit Abstand zur Grenze (Hysterese). Ohne das flackerten Mast/Segel/Bordwand beim Schaukeln am Steg
@@ -263,9 +267,10 @@ export function zeichneHandelsschiff(ctx, sx, sy, o) {
   const bob = Math.sin(t / 640 + v * 2.1) * 0.7;
   RO = Math.sin(t / 830 + v * 1.3) * 0.045 + (o.fahrt ? 0.015 : 0);   // leichtes Schaukeln (Krängung)
   const A = (a, b, z) => [fx * a + nx * b, fy * a + ny * b, z + bob];
-  const hl = L_RUMPF / 2;
-  const ws = (q) => B_RUMPF * Math.pow(Math.max(0.0001, 1 - q * q), 0.62) * (1 - 0.1 * q) + 0.5;     // Breite (bauchig, hinten etwas voller)
-  const zs = (q) => 5.4 + 3.4 * q * q + (q > 0 ? 1.6 * q * q * q : 0);                                // Höhe der Reling (Bug und Heck steigen auf)
+  const knarr = !o.eigen && !o.krieg, erde = knarr && (o.stil === "frei" || o.stil === "spieler");
+  const hl = (knarr ? L_KNARR : L_RUMPF) / 2;
+  const ws = (q) => (knarr ? B_KNARR : B_RUMPF) * Math.pow(Math.max(0.0001, 1 - q * q), knarr ? 0.46 : 0.62) * (1 - 0.1 * q) + 0.5;     // Breite (bauchig, hinten etwas voller)
+  const zs = (q) => (knarr ? 5.0 + 2.6 * q * q + (q > 0 ? 1.1 * q * q * q : 0) : 5.4 + 3.4 * q * q + (q > 0 ? 1.6 * q * q * q : 0));                                // Höhe der Reling (Bug und Heck steigen auf)
   const pts = [];
   for (let i = 0; i <= N_RUMPF; i++) { const q = -1 + 2 * i / N_RUMPF; pts.push({ q, a: q * hl, w: ws(q), z: zs(q) }); }
   const wdt = (p) => p.w * 0.74;
@@ -303,8 +308,10 @@ export function zeichneHandelsschiff(ctx, sx, sy, o) {
   const kistenM = o.stil === "raben" ? { l: "#4a3a34", r: "#2f2420", t: "#5a463c" } : { l: "#b58650", r: "#8a6238", t: "#c79a5e" };
   const hinten = kippe(o.merk, "hinten", fx + fy);   // Schiff schaut zum Betrachter: Heck liegt hinten
   const lad = [[-0.55 * hl, 0.9, 3.4], [-0.3 * hl, -1.2, 3.4]];
+  const faesser = knarr ? [[0.5 * hl, 1.6, 3.0], [0.62 * hl, -1.5, 3.0], [-0.78 * hl, -0.4, 2.8]] : [];   // Fässer vorn und achtern (Knarr)
   if (!hinten) lad.reverse();
   for (const [a, b, h] of lad) kiste(a, b, h, kistenM);
+  for (const [a, b, h] of faesser) kiste(a, b, h, { l: "#7a5230", r: "#5a3a20", t: "#94683c" });
   // nahe Bordwand (die dem Betrachter zugewandte Seite)
   const sv = kippe(o.merk, "seite", nx + ny) ? 1 : -1;
   const links = kippe(o.merk, "links", ny - nx), hell = sv > 0 ? links : !links;   // Außenseite zeigt nach links -> hell
@@ -314,18 +321,18 @@ export function zeichneHandelsschiff(ctx, sx, sy, o) {
     poly([A(p.a, sv * p.w, p.z), A(q.a, sv * q.w, q.z), A(q.a, sv * wdt(q), 0), A(p.a, sv * wdt(p), 0)], wand, "rgba(28,18,10,0.5)", 0.5);
   }
   // Bordgang (Farbband) und Reling-Kante
-  const band = S.band[v % S.band.length];
+  const band = erde ? ERDE_BAND[v % ERDE_BAND.length] : S.band[v % S.band.length];
   C.beginPath(); for (let i = 0; i < pts.length; i++) { const p = pts[i], z = Math.max(1.2, p.z - 2.6), pp = px(...A(p.a, sv * (p.w * 0.95 + 0.05), z)); if (i) C.lineTo(pp[0], pp[1]); else C.moveTo(pp[0], pp[1]); }
   C.strokeStyle = band; C.lineWidth = 1.5; C.stroke();
   C.beginPath(); for (let i = 0; i < pts.length; i++) { const p = pts[i], pp = px(...A(p.a, sv * p.w, p.z)); if (i) C.lineTo(pp[0], pp[1]); else C.moveTo(pp[0], pp[1]); }
   C.strokeStyle = S.rand; C.lineWidth = 1; C.stroke();
   C.beginPath(); for (let i = 0; i < pts.length; i++) { const p = pts[i], pp = px(...A(p.a, -sv * p.w, p.z)); if (i) C.lineTo(pp[0], pp[1]); else C.moveTo(pp[0], pp[1]); }
   C.strokeStyle = "rgba(28,18,10,0.7)"; C.lineWidth = 0.7; C.stroke();
-  if (o.eigen) for (let i = 1; i < pts.length - 1; i += 2) {   // runde Schilde an der Bordwand (blau/gold im Wechsel)
+  if (o.eigen || o.krieg) for (let i = 1; i < pts.length - 1; i += 2) {   // runde Schilde an der Bordwand (eigen: blau/gold im Wechsel, Rabenschiff: rot/schwarz)
     const p = pts[i], q = px(...A(p.a, sv * (p.w * 0.97 + 0.1), Math.max(2.2, p.z - 2)));
-    C.fillStyle = (i >> 1) % 2 ? GOLD : SPIELERBLAU; C.strokeStyle = LIN; C.lineWidth = 0.5;
+    C.fillStyle = o.krieg ? ((i >> 1) % 2 ? "#b3261e" : "#1c1a1e") : (i >> 1) % 2 ? GOLD : SPIELERBLAU; C.strokeStyle = LIN; C.lineWidth = 0.5;
     C.beginPath(); C.arc(q[0], q[1], 1.9, 0, 7); C.fill(); C.stroke();
-    C.fillStyle = (i >> 1) % 2 ? SPIELERBLAU : GOLD; C.beginPath(); C.arc(q[0], q[1], 0.7, 0, 7); C.fill();
+    C.fillStyle = o.krieg ? ((i >> 1) % 2 ? "#1c1a1e" : "#b3261e") : (i >> 1) % 2 ? SPIELERBLAU : GOLD; C.beginPath(); C.arc(q[0], q[1], 0.7, 0, 7); C.fill();
   }
   // Vor-/Achtersteven
   sl([[...A(hl - 0.2, 0, zs(1)), ...A(hl + 2.4, 0, zs(1) + 4.6)]], S.rand, 1.5);
@@ -347,7 +354,7 @@ export function zeichneHandelsschiff(ctx, sx, sy, o) {
   let px_ = -yy, py_ = yx; if (px_ * fx + py_ * fy < 0) { px_ = -px_; py_ = -py_; }   // Bauchrichtung = nach vorn
   const mu = fx * am, mv = fy * am;
   const segelHinter = kippe(o.merk, "segel", fx + fy);   // Segelbauch zeigt zum Betrachter: Segel liegt vor dem Mast
-  const sg = S.segel[v % S.segel.length], NS = 8;
+  const sg = erde ? ERDE[v % ERDE.length] : S.segel[v % S.segel.length], NS = 8;
   const mast = () => sl([[mu, mv, zs(am / hl) + bob - 1, mu, mv, zy + 3.4 + bob]], o.stil === "raben" ? "#241a16" : "#4b3220", 1.7);
   const segel = () => {
     const bauch = (s, z) => 2.6 * (1 - s * s) * (0.35 + 0.65 * (zy - z) / (zy - zf));
@@ -355,7 +362,7 @@ export function zeichneHandelsschiff(ctx, sx, sy, o) {
       const s0 = -1 + 2 * i / NS, s1 = -1 + 2 * (i + 1) / NS;
       const pt = (s, z, br) => [mu + yx * sw * s * br + px_ * bauch(s, z), mv + yy * sw * s * br + py_ * bauch(s, z), z + bob];
       let f = i % 2 ? sg[1] : sg[0];
-      if (o.stil === "spieler") f = (i === 3 || i === 4) ? (i === 3 ? "#3f6aa0" : GOLD) : sg[0];
+      if (o.stil === "spieler" && !knarr) f = (i === 3 || i === 4) ? (i === 3 ? "#3f6aa0" : GOLD) : sg[0];
       if (o.eigen) f = (i === 0 || i === NS - 1 || i === 3 || i === 4) ? GOLD : SPIELERBLAU;   // blaues Segel, Goldrand und Goldstreifen mittig
       if (o.stil === "raben") f = (i === 3 || i === 4) ? "#b3261e" : "#1c1a1e";
       if (o.stil === "frost") f = i % 2 ? sg[1] : sg[0];

@@ -1,5 +1,5 @@
 {
-  "_hinweis": "Drehbuch der Filmszenen im Spiel (Prototyp, Akt 1: Mission 1 bis 5, standardmäßig an (abschaltbar mit ?filmszene=0)). Format und Erklärung: src/logik/filmszene.js (Kopfkommentar). Je Mission: anfang (nach der Einsatzbesprechung, vor dem Spielstart) und ende (nach dem Sieg, vor dem Siegfenster). Zeiten in Sekunden, Orte in Kachel-Koordinaten. stimme: später die Kennung der Erzähler-Aufnahme (werkzeuge/stimme/erzaehler.py), heute null.",
+  "_hinweis": "Drehbuch der Filmszenen im Spiel (Prototyp, Akt 1 und 2: Mission 1 bis 10, standardmäßig an (abschaltbar mit ?filmszene=0)). Format und Erklärung: src/logik/filmszene.js (Kopfkommentar). Je Mission: anfang (nach der Einsatzbesprechung, vor dem Spielstart) und ende (nach dem Sieg, vor dem Siegfenster). Zeiten in Sekunden, Orte in Kachel-Koordinaten. stimme: später die Kennung der Erzähler-Aufnahme (werkzeuge/stimme/erzaehler.py), heute null.",
   "szenen": {
     "m1_ankunft": {
       "anfang": {
@@ -141,14 +141,180 @@
           {"kamera": {"gebiet": "glutspalte", "zoom": 2.2, "dauer": 0}, "ab": 0},
           {"figuren": {"art": "jarl", "anzahl": 1, "von": {"echt": "jarl"}, "nach": {"echt": "jarl"}, "dauer": 0.1}, "ab": 0},
           {"licht": {"dauer": 5.6, "staerke": 0.8}, "ab": 0.4},
-          {"kamera": {"gebiet": "glutspalte", "zoom": 3.2, "dauer": 4.4}, "ab": 0.4},
-          {"kamera": {"echt": "jarl", "zoom": 2.6, "dauer": 1.2}, "ab": 4.2},
-          {"sprechblase": {"wer": "jarl", "text": "Das Siegel bricht! Die Urglut lebt.", "text_en": "The seal breaks! The Primal Ember lives.", "dauer": 5.2, "stimme": null}, "ab": 4.6},
-          {"kamera": {"gebiet": "schwarzwacht", "zoom": 2.4, "dauer": 2.2}, "ab": 9.6},
-          {"gegner": {"verhalten": "flieht", "gebiet": "schwarzwacht", "nach": {"punkt": [32.5, 18.5]}, "art": "gegner_jarl", "anzahl": 1, "zoegern": 6.2, "dauer": 3.4}, "ab": 10.4},
-          {"sprechblase": {"wer": "hrafnkel", "text": "Behaltet euer Feuer! Im Westen erstickt jede Glut.", "text_en": "Keep your fire! In the west every ember is smothered.", "dauer": 6.3, "stimme": null}, "ab": 10.8},
-          {"kamera": {"echt": "jarl", "zoom": 2.6, "dauer": 1.8}, "ab": 18.0},
-          {"sprechblase": {"wer": "jarl", "text": "Nach Westen also. Wir folgen ihm!", "text_en": "West, then. We follow him!", "dauer": 4.7, "stimme": null}, "ab": 19.4}
+          {"kamera": {"gebiet": "glutspalte", "zoom": 3.2, "dauer": 3.0}, "ab": 0.4},
+          {"kamera": {"echt": "jarl", "zoom": 2.6, "dauer": 1.2}, "ab": 3.4},
+          {"sprechblase": {"wer": "jarl", "text": "Das Siegel bricht! Die Urglut lebt.", "text_en": "The seal breaks! The Primal Ember lives.", "dauer": 5.2, "stimme": null}, "ab": 2.0},
+          {"kamera": {"punkt": [46.0, 27.0], "zoom": 2.8, "dauer": 2.4}, "ab": 6.2},
+          {"figuren": {"art": "rabenschiff", "anzahl": 1, "von": {"punkt": [49.0, 21.0]}, "nach": {"punkt": [49.0, 28.6]}, "dauer": 3.8, "streuung": 0, "groesse": 1.7, "bleibt": false, "zeigen": 6.6}, "ab": 6.5},
+          {"figuren": {"art": "gegner_jarl", "anzahl": 1, "von": {"punkt": [41.0, 20.5]}, "nach": {"punkt": [46.2, 28.2]}, "dauer": 3.8, "streuung": 0, "bleibt": false, "zeigen": 6.4, "ausblenden": 0.6}, "ab": 6.5},
+          {"sprechblase": {"wer": "hrafnkel", "text": "Behaltet euer Feuer! Im Westen erstickt jede Glut.", "text_en": "Keep your fire! In the west every ember is smothered.", "dauer": 6.3, "stimme": null}, "ab": 10.4},
+          {"figuren": {"art": "rabenschiff", "anzahl": 1, "von": {"punkt": [49.0, 28.6]}, "nach": {"punkt": [48.4, 36.2]}, "dauer": 5.4, "streuung": 0, "groesse": 1.7, "bleibt": false, "zeigen": 0.2, "ausblenden": 1.8}, "ab": 16.4},
+          {"nebel": {"dauer": 15.3, "dichte": 0.45, "richtung": "west", "rand": "ost"}, "ab": 9.0},
+          {"kamera": {"echt": "jarl", "zoom": 2.6, "dauer": 2.2}, "ab": 16.0},
+          {"sprechblase": {"wer": "jarl", "text": "Übers Meer nach Westen, zum Nebelfjord. Wir folgen ihm!", "text_en": "Across the sea, west to the Nebelfjord. We follow him!", "dauer": 6.3, "stimme": null}, "ab": 18.2}
+        ]
+      }
+    },
+    "m6_nebelfjord": {
+      "anfang": {
+        "schritte": [
+          {"kamera": {"punkt": [26.5, 30.0], "zoom": 2.0, "dauer": 0}, "ab": 0},
+          {"kamera": {"punkt": [27.0, 31.4], "zoom": 2.7, "dauer": 5.0}, "ab": 0.2},
+          {"figuren": {"art": "haendlerschiff", "anzahl": 1, "von": {"punkt": [28.6, 43.6]}, "nach": {"punkt": [28.2, 34.0]}, "dauer": 7.0, "bleibt": false, "zeigen": 7.0, "ausblenden": 1.2}, "ab": 0.2},
+          {"sprechblase": {"wer": "frost", "runen": "ᚦᛟᚲᚨ ᚺᚢᛚᚱ ᛊᛚᛟᛞᛁᚾᚨ ᚠᚢᛚᚷᛁᛞ ᚹᛖᚱ ᛒᛁᛞᚢᛗ", "altnordisch": "Þoka hylr slóðina. Fylgið – vér bíðum.", "ort": {"punkt": [29.5, 29.5]}, "text": "Der Nebel birgt die Spur. Folgt ihr nur – wir warten.", "text_en": "The mist hides the trail. Follow it – we will wait.", "dauer": 7.2, "stimme": null}, "ab": 0.8},
+          {"kamera": {"gebiet": "rabenschanze", "zoom": 2.1, "dauer": 3.4}, "ab": 7.6},
+          {"figuren": {"art": "gegner_jarl", "anzahl": 1, "von": {"punkt": [52.5, 18.0]}, "nach": {"punkt": [52.5, 18.0]}, "dauer": 0.1, "blick": "links", "bleibt": false, "zeigen": 8.7, "ausblenden": 0.9, "schatten": true, "streuung": 0}, "ab": 9.6},
+          {"sprechblase": {"wer": "hrafnkel", "text": "Folgt meiner Spur, Jarl. Der Nebel zählt jeden eurer Schritte.", "text_en": "Follow my trail, Jarl. The mist counts your every step.", "dauer": 7.0, "stimme": null}, "ab": 11.0},
+          {"kamera": {"echt": "jarl", "zoom": 2.5, "dauer": 3.2}, "ab": 15.6},
+          {"figuren": {"art": "jarl", "anzahl": 1, "von": {"punkt": [17.5, 38.0]}, "nach": {"echt": "jarl"}, "dauer": 6}, "ab": 13.4},
+          {"figuren": {"art": "krieger", "anzahl": 3, "von": {"punkt": [17.5, 38.0]}, "nach": {"echt": "jarl", "versatz": [1.2, -1.2]}, "dauer": 5.6, "versatz": 0.5, "streuung": 0.9}, "ab": 13.8},
+          {"figuren": {"art": "siedler", "anzahl": 3, "von": {"punkt": [17.5, 38.0]}, "nach": {"echt": "jarl", "versatz": [-1, -1.7]}, "dauer": 5.5, "versatz": 0.45, "streuung": 1.4}, "ab": 14.5},
+          {"sprechblase": {"wer": "jarl", "text": "Der Nebelfjord. Hier hat Hrafnkel seine Spur gelegt.", "text_en": "The Nebelfjord. Hrafnkel laid his trail here.", "dauer": 6.1, "stimme": null}, "ab": 18.6},
+          {"sprechblase": {"wer": "jarl", "text": "Der Hafenmarkt zuerst – dort laufen alle Wege zusammen.", "text_en": "The Harbour Market first – all roads meet there.", "dauer": 6.4, "stimme": null}, "ab": 25.0},
+          {"sprechblase": {"wer": "jarl", "text": "Baut einen Handelsposten. Wer hier handelt, hört alles.", "text_en": "Build a Trading Post. Whoever trades here hears everything.", "dauer": 6.7, "stimme": null}, "ab": 31.7},
+          {"nebel": {"dauer": 38.2, "dichte": 0.62, "richtung": "ost", "wogen": 3}, "ab": 0.2}
+        ]
+      },
+      "ende": {
+        "schritte": [
+          {"kamera": {"gebiet": "hafenmarkt", "zoom": 2.5, "dauer": 0}, "ab": 0},
+          {"figuren": {"art": "jarl", "anzahl": 1, "von": {"echt": "jarl"}, "nach": {"echt": "jarl"}, "dauer": 0.1}, "ab": 0},
+          {"sprechblase": {"wer": "jarl", "text": "Die Händler flüstern: Hrafnkel hat einen Pakt geschlossen.", "text_en": "The merchants whisper: Hrafnkel has made a pact.", "dauer": 6.6, "stimme": null}, "ab": 0.6},
+          {"kamera": {"gebiet": "rabenschanze", "zoom": 2.1, "dauer": 3.0}, "ab": 6.2},
+          {"figuren": {"art": "gegner_jarl", "anzahl": 1, "von": {"punkt": [52.5, 18.0]}, "nach": {"punkt": [52.5, 18.0]}, "dauer": 0.1, "blick": "links", "bleibt": false, "zeigen": 14.6, "ausblenden": 0.9, "schatten": true, "streuung": 0}, "ab": 8.0},
+          {"sprechblase": {"wer": "hrafnkel", "text": "Flüstert nur. Wo mein Freund geht, friert das Land.", "text_en": "Whisper on. Where my friend walks, the land freezes.", "dauer": 6.1, "stimme": null}, "ab": 9.4},
+          {"nebel": {"dauer": 22.0, "dichte": 0.55, "richtung": "ost", "wogen": 2}, "ab": 0.2},
+          {"sprechblase": {"wer": "frost", "runen": "ᚹᛖᚱ ᚠᚱᛃᛟᛊᚢᛗ ᛚᚨᚾᛞᛁᛏ", "altnordisch": "Vér frjósum landit.", "ort": {"punkt": [52.5, 18.0], "versatz": [-1.6, -1.6]}, "text": "Wir frieren das Land ein – Stück für Stück.", "text_en": "We freeze the land – piece by piece.", "dauer": 6.4, "stimme": null}, "ab": 15.9}
+        ]
+      }
+    },
+    "m7_eis": {
+      "anfang": {
+        "schritte": [
+          {"kamera": {"gebiet": "nebelsenke", "versatz": [0, 3.5], "zoom": 2.1, "dauer": 0}, "ab": 0},
+          {"kamera": {"punkt": [20.0, 13.0], "zoom": 2.5, "dauer": 7.0}, "ab": 0.2},
+          {"figuren": {"art": "frostkriecher", "anzahl": 4, "von": {"punkt": [20.5, 9.5]}, "nach": {"punkt": [19.5, 15.5]}, "dauer": 5.5, "versatz": 0.7, "streuung": 1.6, "bleibt": false, "zeigen": 3.0, "ausblenden": 1.0}, "ab": 0.8},
+          {"sprechblase": {"wer": "frost", "runen": "ᛁᛊᛁᚾᚾ ᚹᛖ ᚺᚹᛖᚱᛃᚨ ᚾᛟᛏᛏ ᛗᛖᛁᚱᚨ", "altnordisch": "Ísinn vex. Hverja nótt meira.", "ort": {"punkt": [20.5, 9.0]}, "text": "Das Eis wächst. Jede Nacht ein Stück mehr von eurem Land.", "text_en": "The ice grows. Every night a little more of your land.", "dauer": 7.6, "stimme": null}, "ab": 0.8},
+          {"kamera": {"punkt": [51.5, 16.5], "zoom": 2.3, "dauer": 3.6}, "ab": 8.0},
+          {"figuren": {"art": "gegner_jarl", "anzahl": 1, "von": {"punkt": [51.5, 15.5]}, "nach": {"punkt": [51.5, 15.5]}, "dauer": 0.1, "blick": "links", "bleibt": false, "zeigen": 15.3, "ausblenden": 0.9, "streuung": 0}, "ab": 9.6},
+          {"sprechblase": {"wer": "hrafnkel", "text": "Seht ihr, Jarl? Ich muss nicht einmal die Axt heben.", "text_en": "See, Jarl? I do not even have to lift my axe.", "dauer": 6.1, "stimme": null}, "ab": 11.600000000000001},
+          {"sprechblase": {"wer": "frost", "runen": "ᚺᚱᚨᚠᚾᚲᛖᛚᛚ ᚦᚨᚱᚠ ᛖᛁᚷᛁ ᚹᛖᚱ ᚷᛖᚱᚢᛗ", "altnordisch": "Hrafnkell þarf eigi. Vér gerum.", "ort": {"punkt": [51.5, 15.5], "versatz": [-1.6, -1.6]}, "text": "Hrafnkel muss nicht. Wir tun es für ihn.", "text_en": "Hrafnkel does not need to. We do it for him.", "dauer": 6.5, "stimme": null}, "ab": 18.099999999999998},
+          {"kamera": {"echt": "jarl", "zoom": 2.5, "dauer": 3.2}, "ab": 21.400000000000002},
+          {"figuren": {"art": "jarl", "anzahl": 1, "von": {"punkt": [17.5, 38.0]}, "nach": {"echt": "jarl"}, "dauer": 6}, "ab": 19.0},
+          {"figuren": {"art": "krieger", "anzahl": 3, "von": {"punkt": [17.5, 38.0]}, "nach": {"echt": "jarl", "versatz": [1.2, -1.2]}, "dauer": 5.6, "versatz": 0.5, "streuung": 0.9}, "ab": 19.400000000000002},
+          {"figuren": {"art": "siedler", "anzahl": 4, "von": {"punkt": [17.5, 38.0]}, "nach": {"echt": "jarl", "versatz": [-1, -1.7]}, "dauer": 5.5, "versatz": 0.45, "streuung": 1.4}, "ab": 20.1},
+          {"sprechblase": {"wer": "jarl", "text": "Das Frostland kriecht an unsere Tür. Dort frieren Gebäude ein.", "text_en": "The Frostland creeps up to our door. Buildings there freeze over.", "dauer": 7.2, "stimme": null}, "ab": 24.900000000000002},
+          {"sprechblase": {"wer": "jarl", "text": "Holt das Land zurück und brecht das Frost-Nest in der Nebelsenke.", "text_en": "Win the land back and break the Frost Nest in the Mist Hollow.", "dauer": 7.2, "stimme": null}, "ab": 32.4}
+        ]
+      },
+      "ende": {
+        "schritte": [
+          {"kamera": {"gebiet": "nebelsenke", "zoom": 3.3, "dauer": 0}, "ab": 0},
+          {"figuren": {"art": "jarl", "anzahl": 1, "von": {"echt": "jarl"}, "nach": {"echt": "jarl"}, "dauer": 0.1}, "ab": 0},
+          {"gegner": {"verhalten": "zerbricht", "gebiet": "nebelsenke", "art": "frostnest", "anzahl": 1, "zoegern": 0.3, "dauer": 5.0, "groesse": 3.4}, "ab": 0.0},
+          {"gegner": {"verhalten": "flieht", "gebiet": "nebelsenke", "nach": {"punkt": [8.5, 4.5]}, "art": "frostkriecher", "anzahl": 4, "zoegern": 3.4, "dauer": 3.2}, "ab": 0.3},
+          {"licht": {"dauer": 6.0, "staerke": 0.55}, "ab": 3.0},
+          {"sprechblase": {"wer": "jarl", "text": "Das Nest ist zerschlagen. Wo wir stehen, taut der Boden.", "text_en": "The nest is shattered. Where we stand, the ground thaws.", "dauer": 6.5, "stimme": null}, "ab": 3.6},
+          {"kamera": {"punkt": [51.5, 16.5], "zoom": 2.3, "dauer": 3.0}, "ab": 9.1},
+          {"figuren": {"art": "gegner_jarl", "anzahl": 1, "von": {"punkt": [51.5, 15.5]}, "nach": {"punkt": [51.5, 15.5]}, "dauer": 0.1, "blick": "links", "bleibt": false, "zeigen": 13.5, "ausblenden": 0.9, "streuung": 0}, "ab": 10.7},
+          {"sprechblase": {"wer": "hrafnkel", "text": "Ein Nest, Jarl? Der Frost hat Tausend davon.", "text_en": "One nest, Jarl? The Frost has a thousand more.", "dauer": 5.6, "stimme": null}, "ab": 12.3},
+          {"sprechblase": {"wer": "frost", "runen": "ᚹᛖᚱ ᛖᚱᚢᛗ ᚠᛃᛟᛚᛗᛖᚾᚾ ᚹᛖᚱ ᛒᛁᛞᚢᛗ", "altnordisch": "Vér erum fjolmenn. Vér bíðum.", "ort": {"punkt": [51.5, 15.5], "versatz": [-1.6, -1.6]}, "text": "Wir sind viele. Wir sind geduldig.", "text_en": "We are many. We are patient.", "dauer": 5.6, "stimme": null}, "ab": 18.299999999999997}
+        ]
+      }
+    },
+    "m8_stahl": {
+      "anfang": {
+        "schritte": [
+          {"kamera": {"gebiet": "kupferkuppe", "zoom": 2.1, "dauer": 0}, "ab": 0},
+          {"kamera": {"gebiet": "kupferkuppe", "zoom": 2.7, "dauer": 8.0}, "ab": 0.2},
+          {"figuren": {"art": "gegner_jarl", "anzahl": 1, "von": {"punkt": [19.5, 17.5]}, "nach": {"punkt": [19.5, 17.5]}, "dauer": 0.1, "blick": "links", "bleibt": false, "zeigen": 15.1, "ausblenden": 0.9, "streuung": 0}, "ab": 0},
+          {"sprechblase": {"wer": "hrafnkel", "text": "Stahl, Jarl! Ich schmiede, mein Freund kühlt – so wird er hart wie Eis.", "text_en": "Steel, Jarl! I forge, my friend cools – and so it grows hard as ice.", "dauer": 7.7, "stimme": null}, "ab": 0.7},
+          {"sprechblase": {"wer": "frost", "runen": "ᚲᚨᛚᛞᚱ ᚺᛖᚱᛞᛁᚱ ᚺᛁᛏᛏ ᛒᚱᛟᛏᚾᚨᚱ", "altnordisch": "Kaldr herðir. Hitt brotnar.", "ort": {"punkt": [19.5, 17.5], "versatz": [-1.6, -1.6]}, "text": "Kälte härtet. Alles Warme bricht.", "text_en": "Cold hardens. All that is warm breaks.", "dauer": 6.0, "stimme": null}, "ab": 8.8},
+          {"kamera": {"echt": "jarl", "zoom": 2.5, "dauer": 3.2}, "ab": 12.200000000000001},
+          {"figuren": {"art": "jarl", "anzahl": 1, "von": {"punkt": [21.5, 30.5]}, "nach": {"echt": "jarl"}, "dauer": 6}, "ab": 9.8},
+          {"figuren": {"art": "krieger", "anzahl": 3, "von": {"punkt": [21.5, 30.5]}, "nach": {"echt": "jarl", "versatz": [1.2, -1.2]}, "dauer": 5.6, "versatz": 0.5, "streuung": 0.9}, "ab": 10.200000000000001},
+          {"figuren": {"art": "siedler", "anzahl": 3, "von": {"punkt": [21.5, 30.5]}, "nach": {"echt": "jarl", "versatz": [-1, -1.7]}, "dauer": 5.5, "versatz": 0.45, "streuung": 1.4}, "ab": 10.9},
+          {"sprechblase": {"wer": "jarl", "text": "Kupferkuppe, Nebelsenke, Eisenrinne – alles in Rabenhand. Wir brauchen Stahl.", "text_en": "Copper Knoll, Mist Hollow, Iron Gully – all in Raven hands. We need Steel.", "dauer": 8.2, "stimme": null}, "ab": 15.4},
+          {"sprechblase": {"wer": "jarl", "text": "Holz wird Kohle, Eisen und Kohle werden Stahl. Baut die Köhlerei!", "text_en": "Wood becomes Charcoal, Iron and Charcoal become Steel. Build the Charcoal Kiln!", "dauer": 8.4, "stimme": null}, "ab": 23.900000000000002}
+        ]
+      },
+      "ende": {
+        "schritte": [
+          {"kamera": {"echt": "jarl", "zoom": 4.6, "dauer": 0}, "ab": 0},
+          {"figuren": {"art": "jarl", "anzahl": 1, "von": {"echt": "jarl"}, "nach": {"echt": "jarl"}, "dauer": 0.1}, "ab": 0},
+          {"figuren": {"art": "krieger", "anzahl": 3, "von": {"echt": "jarl"}, "nach": {"echt": "jarl", "versatz": [1.0, 0.9]}, "dauer": 0.1, "streuung": 0.9, "ausruestung": 3}, "ab": 0},
+          {"glanz": {"dauer": 3.6, "arten": ["krieger", "jarl"], "heben": true}, "ab": 0.8},
+          {"gegner": {"verhalten": "flieht", "gebiet": "kupferkuppe", "nach": {"punkt": [33.5, 5.5]}, "art": "gegner_krieger", "anzahl": 3, "zoegern": 1.3, "dauer": 4.0}, "ab": 0.3},
+          {"sprechblase": {"wer": "jarl", "text": "Seht, wie der Stahl blau glänzt! Jetzt sind wir ihnen ebenbürtig.", "text_en": "See how the Steel gleams blue! Now we are their equals.", "dauer": 7.2, "stimme": null}, "ab": 0.8},
+          {"kamera": {"punkt": [51.5, 16.5], "zoom": 2.3, "dauer": 3.0}, "ab": 7.4},
+          {"figuren": {"art": "gegner_jarl", "anzahl": 1, "von": {"punkt": [51.5, 15.5]}, "nach": {"punkt": [51.5, 15.5]}, "dauer": 0.1, "blick": "links", "bleibt": false, "zeigen": 15.6, "ausblenden": 0.9, "streuung": 0}, "ab": 8.8},
+          {"sprechblase": {"wer": "hrafnkel", "text": "Gleich stark? Träumt weiter. Ich schmiede die Waffe, die euren Stahl zerbricht.", "text_en": "Equals? Keep dreaming. I forge the weapon that breaks your Steel.", "dauer": 8.4, "stimme": null}, "ab": 10.4},
+          {"sprechblase": {"wer": "frost", "runen": "ᛊᛏᚨᛚ ᚱᚢᛞᚷᚨᚱ ᛁᛊᛁᚾᚾ ᛒᛁᛞᚱ", "altnordisch": "Stál ryðgar. Ísinn bíðr.", "ort": {"punkt": [51.5, 15.5], "versatz": [-1.6, -1.6]}, "text": "Stahl rostet. Eis bleibt.", "text_en": "Steel rusts. Ice remains.", "dauer": 4.9, "stimme": null}, "ab": 19.2}
+        ]
+      }
+    },
+    "m9_silber": {
+      "anfang": {
+        "schritte": [
+          {"kamera": {"gebiet": "rabenwacht", "versatz": [4.5, 3.0], "zoom": 2.0, "dauer": 0}, "ab": 0},
+          {"kamera": {"gebiet": "rabenwacht", "versatz": [4.0, 2.5], "zoom": 2.4, "dauer": 8.0}, "ab": 0.2},
+          {"figuren": {"art": "gegner_jarl", "anzahl": 1, "von": {"punkt": [26.5, 22.5]}, "nach": {"punkt": [26.5, 22.5]}, "dauer": 0.1, "blick": "rechts", "bleibt": false, "zeigen": 12.9, "ausblenden": 0.9, "streuung": 0}, "ab": 0},
+          {"sprechblase": {"wer": "hrafnkel", "text": "Söldner, Jarl? Silber kauft Äxte, aber keine Treue.", "text_en": "Mercenaries, Jarl? Silver buys axes, but not loyalty.", "dauer": 6.2, "stimme": null}, "ab": 0.7},
+          {"sprechblase": {"wer": "frost", "runen": "ᚹᛖᚱ ᚲᚨᚢᛈᚢᛗ ᛖᚲᚲᛁ ᚹᛖᚱ ᛏᛟᚲᚢᛗ", "altnordisch": "Vér kaupum ekki. Vér tökum.", "ort": {"punkt": [26.5, 22.5], "versatz": [-1.6, -1.6]}, "text": "Wir kaufen nichts. Wir nehmen.", "text_en": "We buy nothing. We take.", "dauer": 5.3, "stimme": null}, "ab": 7.300000000000001},
+          {"kamera": {"echt": "jarl", "zoom": 2.5, "dauer": 3.2}, "ab": 10.2},
+          {"figuren": {"art": "jarl", "anzahl": 1, "von": {"punkt": [55.5, 39.0]}, "nach": {"echt": "jarl"}, "dauer": 6}, "ab": 7.3999999999999995},
+          {"figuren": {"art": "speertraeger", "anzahl": 3, "von": {"punkt": [55.5, 39.0]}, "nach": {"echt": "jarl", "versatz": [1.2, -1.2]}, "dauer": 5.6, "versatz": 0.5, "streuung": 0.9}, "ab": 7.8},
+          {"figuren": {"art": "siedler", "anzahl": 3, "von": {"punkt": [55.5, 39.0]}, "nach": {"echt": "jarl", "versatz": [-1, -1.7]}, "dauer": 5.5, "versatz": 0.45, "streuung": 1.4}, "ab": 8.6},
+          {"sprechblase": {"wer": "jarl", "text": "Der Silberhafen: Hier verkaufen Söldner ihre Äxte an den besten Zahler.", "text_en": "Silberhafen: here mercenaries sell their axes to the highest bidder.", "dauer": 7.7, "stimme": null}, "ab": 13.2},
+          {"sprechblase": {"wer": "jarl", "text": "Wir bauen den Handelsposten aus, heuern Söldner an und holen uns die Rabenwacht.", "text_en": "We upgrade the Trading Post, hire mercenaries and take Ravenwatch.", "dauer": 8.5, "stimme": null}, "ab": 21.2},
+          {"sprechblase": {"wer": "jarl", "text": "Und seht diese Speerträger: gebaut für große Bestien.", "text_en": "And look at these Spearmen: made for great beasts.", "dauer": 6.2, "stimme": null}, "ab": 30.0}
+        ]
+      },
+      "ende": {
+        "schritte": [
+          {"kamera": {"gebiet": "rabenwacht", "zoom": 2.4, "dauer": 0}, "ab": 0},
+          {"figuren": {"art": "jarl", "anzahl": 1, "von": {"echt": "jarl"}, "nach": {"echt": "jarl"}, "dauer": 0.1}, "ab": 0},
+          {"gegner": {"verhalten": "flieht", "gebiet": "rabenwacht", "nach": {"punkt": [10.5, 24.5]}, "art": "gegner_krieger", "anzahl": 5, "zoegern": 6.4, "dauer": 4.0}, "ab": 0.3},
+          {"sprechblase": {"wer": "hrafnkel", "text": "Behaltet die Wacht, Jarl. Mein Riese wartet im Westen auf euch!", "text_en": "Keep the watch, Jarl. My giant waits for you in the west!", "dauer": 7.1, "stimme": null}, "ab": 0.7},
+          {"gegner": {"verhalten": "flieht", "gebiet": "rabenwacht", "nach": {"punkt": [8.5, 24.5]}, "art": "gegner_jarl", "anzahl": 1, "zoegern": 7.7, "dauer": 4.2}, "ab": 0.3},
+          {"sprechblase": {"wer": "jarl", "text": "Die Rabenwacht ist unser. Ein Gefangener spricht vom Riesengrab im Westen.", "text_en": "Ravenwatch is ours. A prisoner speaks of the Giant's Grave in the west.", "dauer": 8.0, "stimme": null}, "ab": 8.6},
+          {"kamera": {"gebiet": "riesengrab", "zoom": 2.5, "dauer": 3.0}, "ab": 16.200000000000003},
+          {"beben": {"dauer": 5.0, "staerke": 0.7}, "ab": 18.6},
+          {"figuren": {"art": "eisriese", "anzahl": 1, "von": {"punkt": [16.5, 32.5]}, "nach": {"punkt": [16.5, 32.5]}, "dauer": 0.1, "streuung": 0, "blick": "rechts", "groesse": 2.6, "bleibt": false, "zeigen": 3.8, "ausblenden": 1.0, "schatten": true}, "ab": 18.8},
+          {"sprechblase": {"wer": "frost", "runen": "ᚺᚨᚾᚾ ᛊᛖᚠᚱ ᛖᛁᚷᛁ ᛚᛖᚾᚷᚱ", "altnordisch": "Hann sefr eigi lengr.", "ort": {"punkt": [16.5, 32.5], "versatz": [-3.9, -3.9]}, "text": "Er schläft nicht mehr.", "text_en": "He sleeps no more.", "dauer": 4.6, "stimme": null}, "ab": 19.200000000000003}
+        ]
+      }
+    },
+    "m10_eisriese": {
+      "anfang": {
+        "schritte": [
+          {"kamera": {"gebiet": "riesengrab", "versatz": [5.3, -1.2], "zoom": 2.1, "dauer": 0}, "ab": 0},
+          {"kamera": {"gebiet": "riesengrab", "versatz": [5.3, -1.2], "zoom": 2.6, "dauer": 8.0}, "ab": 0.2},
+          {"beben": {"dauer": 6.0, "staerke": 0.7}, "ab": 0.5},
+          {"figuren": {"art": "eisriese", "anzahl": 1, "von": {"punkt": [16.5, 32.5]}, "nach": {"punkt": [16.5, 32.5]}, "dauer": 0.1, "streuung": 0, "blick": "rechts", "groesse": 2.6, "bleibt": false, "zeigen": 21.0, "ausblenden": 1.0}, "ab": 0.2},
+          {"figuren": {"art": "gegner_jarl", "anzahl": 1, "von": {"punkt": [20.5, 31.0]}, "nach": {"punkt": [20.5, 31.0]}, "dauer": 0.1, "blick": "links", "bleibt": false, "zeigen": 23.8, "ausblenden": 0.9, "streuung": 0}, "ab": 0},
+          {"sprechblase": {"wer": "frost", "runen": "ᚹᚨᚲᛁ ᚷᚨᛗᛚᛁ ᚹᛖᛏᚱ ᚲᚨᛚᛚᚨᚱ", "altnordisch": "Vaki, gamli. Vetr kallar.", "ort": {"punkt": [16.5, 32.5], "versatz": [-3.9, -3.9]}, "text": "Erwache, Alter. Dein Winter ruft dich.", "text_en": "Awake, old one. Your winter calls.", "dauer": 6.0, "stimme": null}, "ab": 0.8},
+          {"sprechblase": {"wer": "hrafnkel", "text": "Seht ihn euch an, Jarl – meinen Riesen. Eure Äxte sind ihm Zahnstocher!", "text_en": "Behold him, Jarl – my giant. Your axes are toothpicks to him!", "dauer": 7.7, "stimme": null}, "ab": 7.2},
+          {"sprechblase": {"wer": "frost", "runen": "ᚦᛁᚾᚾ ᛃᛟᛏᚢᚾᚾ ᚺᚱᚨᚠᚾᚲᛖᛚᛚ ᚺᚨᚾᚾ ᛖᚱ ᚹᛖᛏᚱᚨᚱ ᛒᚱᚨᛏᛏ ᚦᚢ", "altnordisch": "Þinn jotunn, Hrafnkell? Hann er vetrar. Brátt þú.", "ort": {"punkt": [20.5, 31.0], "versatz": [-1.6, -1.6]}, "text": "Dein Riese, Hrafnkel? Er gehört dem Winter. Bald auch du.", "text_en": "Your giant, Hrafnkel? He belongs to the winter. Soon so will you.", "dauer": 8.2, "stimme": null}, "ab": 15.3},
+          {"kamera": {"echt": "jarl", "zoom": 2.5, "dauer": 3.2}, "ab": 21.1},
+          {"figuren": {"art": "jarl", "anzahl": 1, "von": {"punkt": [55.5, 39.0]}, "nach": {"echt": "jarl"}, "dauer": 6}, "ab": 17.9},
+          {"figuren": {"art": "speertraeger", "anzahl": 3, "von": {"punkt": [55.5, 39.0]}, "nach": {"echt": "jarl", "versatz": [1.2, -1.2]}, "dauer": 5.6, "versatz": 0.5, "streuung": 0.9}, "ab": 18.3},
+          {"figuren": {"art": "berserker", "anzahl": 2, "von": {"punkt": [55.5, 39.0]}, "nach": {"echt": "jarl", "versatz": [1.4, 0.4]}, "dauer": 5.4, "versatz": 0.5, "streuung": 0.9}, "ab": 18.9},
+          {"figuren": {"art": "siedler", "anzahl": 2, "von": {"punkt": [55.5, 39.0]}, "nach": {"echt": "jarl", "versatz": [-1, -1.7]}, "dauer": 5.5, "versatz": 0.45, "streuung": 1.4}, "ab": 19.6},
+          {"sprechblase": {"wer": "jarl", "text": "Ein Riese aus Eis – dagegen helfen keine Äxte, nur Speere und Mut.", "text_en": "A giant of ice – axes are no use against him, only spears and courage.", "dauer": 7.6, "stimme": null}, "ab": 24.1},
+          {"sprechblase": {"wer": "jarl", "text": "Bildet Speerträger aus und stürzt ihn im Riesengrab.", "text_en": "Train Spearmen and bring him down in the Giant's Grave.", "dauer": 6.4, "stimme": null}, "ab": 32.0}
+        ]
+      },
+      "ende": {
+        "schritte": [
+          {"kamera": {"punkt": [13.5, 31.5], "zoom": 4.3, "dauer": 0}, "ab": 0},
+          {"gegner": {"verhalten": "faellt", "gebiet": "riesengrab", "art": "eisriese", "anzahl": 1, "zoegern": 0.6, "dauer": 6.8, "groesse": 3.6, "versatz": [7, 0]}, "ab": 0.3},
+          {"figuren": {"art": "jarl", "anzahl": 1, "von": {"echt": "jarl"}, "nach": {"echt": "jarl"}, "dauer": 0.1}, "ab": 0},
+          {"sprechblase": {"wer": "frost", "runen": "ᛃᛟᛏᚢᚾᚾ ᛒᚱᛟᛏᚾᚨᚱ ᚹᛖᛏᚱ ᛖᛁᚷᛁ", "altnordisch": "Jotunn brotnar. Vetr eigi.", "ort": {"punkt": [16.5, 32.5], "versatz": [-4.3, -4.3]}, "text": "Der Riese zerbricht. Der Winter nicht.", "text_en": "The giant breaks. The winter does not.", "dauer": 6.0, "stimme": null}, "ab": 0.8},
+          {"sprechblase": {"wer": "hrafnkel", "text": "Nein! Mein Riese! Im Schwarzen Horst bezahlt ihr dafür!", "text_en": "No! My giant! In the Schwarzer Horst you will pay for this!", "dauer": 6.7, "stimme": null}, "ab": 7.2},
+          {"gegner": {"verhalten": "flieht", "gebiet": "kaltwald", "nach": {"punkt": [4.5, 30.0]}, "art": "gegner_jarl", "anzahl": 1, "zoegern": 12.6, "dauer": 4.2}, "ab": 0.3},
+          {"kamera": {"echt": "jarl", "zoom": 2.6, "dauer": 3.0}, "ab": 12.9},
+          {"sprechblase": {"wer": "jarl", "text": "Der Eisriese ist gefallen. Hrafnkel flieht in den Schwarzen Horst.", "text_en": "The Ice Giant has fallen. Hrafnkel flees to the Schwarzer Horst.", "dauer": 7.3, "stimme": null}, "ab": 15.9}
         ]
       }
     }

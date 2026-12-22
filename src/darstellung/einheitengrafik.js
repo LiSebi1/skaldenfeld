@@ -45,6 +45,9 @@ const METALL = [null,
   { helm: "#c4843a", hell: "#f0c27a", klinge: "#e2a95c", axt: "#d0904a", buckel: "#e2a95c" },
   { helm: "#5d6670", hell: "#e4eaf0", klinge: "#eef3f8", axt: "#cfd6de", buckel: "#c4ccd5", kamm: "#8f98a3" },
   { helm: "#3a5068", hell: "#bfe0ff", klinge: "#b4cbe2", axt: "#8fa9c4", buckel: "#7f9cbc", kamm: "#2c3f55" }];
+// Hrafnkel (gegner_jarl) ist etwas größer als der Jarl (nur Optik: Treffer, Reichweite, Auswahl hängen an den Daten, nicht an der Zeichnung) und trägt
+// roten Umhang und ein kleines Rabenbanner im Rücken, damit er zwischen den dunklen Rabenkriegern sofort auffällt.
+export const HRAFNKEL_GROESSE = 1.25;
 const MIT_AUSRUESTUNG = ["jarl", "krieger", "speertraeger", "berserker", "bogenschuetze"];
 let _M = null, _stufe = 0;
 // Hrafnkel (Frostpakt): _Z = { wut, eis } nur während seines Aufrufs gesetzt (wut = unter 50 % LP, eis = Eispanzer aktiv)
@@ -155,7 +158,7 @@ const MENSCH = {
   speertraeger: { s: 1.1, tunika: "#3f6aa0", hose: "#4d3d2c", haar: "#5a3520", bart: 1, helm: "spangen", waffe: "speer", schild: "holz", rand: GOLD, schuh: "#2c2118", ring: [5.6, 2.1] },
   berserker: { s: 1.12, tunika: "#d9a47c", hose: "#5a4630", haar: "#9a4a1e", bart: 3, helm: "wild", waffe: "doppelaxt", schild: null, rand: "#c8503c", pelz: true, schuh: "#3a2a1a", ring: [5.8, 2.2] },
   bogenschuetze: { s: 1.06, tunika: "#587f3a", hose: "#5e4a32", haar: "#6a4226", bart: 0, helm: "kapuze", bogen: true, schuh: "#3a2a1a", ring: [5.2, 2.0] },
-  gegner_jarl: { s: 1.22, tunika: "#26222a", hose: "#2a2024", haar: "#1c1a1e", bart: 2, helm: "raben", cape: "#1d1a20", capeD: "#b8402e", waffe: "schwert", schild: "rabe", rand: "#17141a", kragen: "#3a3236", schuh: "#17141a", ring: [6.8, 2.6] },
+  gegner_jarl: { s: 1.22 * HRAFNKEL_GROESSE, hrafnkel: true, tunika: "#26222a", hose: "#2a2024", haar: "#1c1a1e", bart: 2, helm: "raben", cape: "#c4281c", capeD: "#6a120c", banner: true, waffe: "schwert", schild: "rabe", rand: "#17141a", kragen: "#3a3236", schuh: "#17141a", ring: [8.0, 3.0] },
   // Hrafnkel, der Frostgebundene (Akt 2): Rabenclan-Schwarzrot, vom Frost durchdrungen, deutlich größer als Hrafnkel aus Akt 1
   gegner_hrafnkel: { s: 1.75, frost: true, tunika: "#2a1f2a", hose: "#241a22", haar: "#9bb0c2", bart: 2, helm: "frostkrone", cape: "#17141a", capeD: "#c0402e", waffe: "schwert", schild: "rabe", rand: "#17141a", kragen: "#cfe6f2", schuh: "#17141a", ring: [11, 4.0] },
   gegner_krieger: { s: 1.1, tunika: "#8e2a24", hose: "#2a2024", haar: "#1c1a1e", bart: 1, helm: "schwarz", waffe: "axt", schild: "rotschwarz", rand: "#17141a", kragen: null, schuh: "#17141a", ring: [5.6, 2.1] },
@@ -166,7 +169,7 @@ const MONSTER = {
   fjordbestie: { ring: [9.4, 3.2] },
   eisriese: { ring: [12.6, 4.2] },
 };
-const HOEHE = { jarl: 18, krieger: 15, speertraeger: 15, berserker: 16, bogenschuetze: 14, landwehr: 14, landwehr_bogen: 14, gegner_jarl: 18, gegner_hrafnkel: 30, gegner_krieger: 15, frostkriecher: 9, hoehlenwicht: 13, fjordbestie: 14, eisriese: 22 };
+const HOEHE = { jarl: 18, krieger: 15, speertraeger: 15, berserker: 16, bogenschuetze: 14, landwehr: 14, landwehr_bogen: 14, gegner_jarl: 22, gegner_hrafnkel: 30, gegner_krieger: 15, frostkriecher: 9, hoehlenwicht: 13, fjordbestie: 14, eisriese: 22, frostnest: 16 };
 
 export function einheitHoehe(typ) { return HOEHE[typ] || HOEHE.krieger; }
 
@@ -403,6 +406,13 @@ function mensch(c, D, pose, t) {
   c.translate(lunge, 0);
   if (D.frost && !tot) eisKristalle(c, t, true);
 
+  // Rabenbanner im Rücken (Hrafnkel): Stange mit roter Fahne und schwarzem Raben
+  if (D.banner && !tot) {
+    const wehe = Math.sin(t / 420) * 0.5;
+    c.strokeStyle = "#3a2a1c"; c.lineWidth = 0.7; c.beginPath(); c.moveTo(-5.2, 0); c.lineTo(-5.2, -21.5); c.stroke();
+    poly(c, [[-5.0, -21.0], [1.4, -20.2 + wehe], [-0.4, -18.2 + wehe], [1.6, -16.4 + wehe], [-5.0, -16.6]], "#c4281c", 0.5);
+    punkt(c, -2.4, -18.9, 1.25, "#17141a"); poly(c, [[-3.6, -19.2], [-1.0, -19.8], [-2.2, -18.0]], "#17141a", 0.3);
+  }
   // Umhang (hinter dem Körper)
   if (D.cape) {
     const sw = pose === "gehen" ? Math.abs(armSw) * 1.3 + 0.8 : 0.4 + (pose === "angriff" ? 1.2 : 0);

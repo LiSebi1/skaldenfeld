@@ -25,6 +25,9 @@ import { startseiteZeigen } from "../logik/startseite.js";
 import { zeigeKampagne, zeigeEinsatz, zeigeAbschluss, neueFreischaltungen, vorherFrei, ruhmChips, sterneEl } from "./kampagne.js";
 import { spieleFilm } from "./film.js";
 import { spieleFilmszene } from "./filmszene.js";
+import { zeichneNebel, nebelOverlay } from "./nebel.js";
+import { probeErlaubt } from "../logik/probe.js";
+import { nebelEinstellung, nebelZiel, nebelAngleichen } from "../logik/atmosphaere.js";
 import { vollbildKnopf } from "./vollbild.js";
 import { melderKnopfAn, fehlerMelderAn, melderKontext, versionsHinweisAn } from "./melder.js";
 import { spurEintrag, knopfText } from "./spur.js";
@@ -1567,8 +1570,33 @@ async function start() {
     }
   }
   const ansicht = new GebietskarteAnsicht(document.getElementById("karte"), karte, zustand, themen, { onAuswahl: zeigeInfo, sichtfeld, daten: D, vorBild: (t) => { bewohnerSchritt(performance.now(), 0.1); karteHoeren(ansicht); } });
+  ansicht.kaiSchiffAlsHaendler = mission?.heerfahrt === "hrafnkels_rache";   // Akt 2: keine eigenen Schiffe – das Kai-Schiff ist ein gecharterter Händler
   ansicht.setzeBewohner(bew);
   ansicht.setzeRabenBewohner?.(bewRaben);
+  if (probeErlaubt(location.hostname, location.search)) window.__probe = { ansicht, get zustand() { return zustand; } };   // nur zum Aufnehmen von Standbildern (?probe=bilder): Kamera und Zustand von außen setzen
+  // Atmosphäre der Mission (rein optisch): ziehender Nebel über Wasser und Küste, dünner, sobald der Spieler das Gebiet duenn_bei besitzt.
+  // Nur Overlay (nicht anklickbar, unter den Bedienelementen) – keine Sicht-Mechanik, keine Spielregel. Halbe Auflösung, höchstens ~20 Bilder/s,
+  // pausiert im Hintergrund-Tab; prefers-reduced-motion: Nebel steht still und wird nur bei Änderung der Dichte neu gezeichnet.
+  {
+    const cfg = nebelEinstellung(mission);
+    if (cfg && !zuschauLauf) {
+      const cv = nebelOverlay(), cx = cv.getContext("2d"), ruhig = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+      document.getElementById("karte").after(cv);
+      let dichte = nebelZiel(cfg, zustand), vor = performance.now(), letzte = 0, gezeichnet = -1;
+      const groesse = () => { const w = Math.max(2, Math.ceil(window.innerWidth / 2)), h = Math.max(2, Math.ceil(window.innerHeight / 2)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gezeichnet = -1; } };
+      const bild = (jetzt) => {
+        requestAnimationFrame(bild);
+        if (document.hidden || jetzt - letzte < 48) return;
+        letzte = jetzt; const dt = Math.min(0.2, (jetzt - vor) / 1000); vor = jetzt;
+        groesse();
+        const ziel = nebelZiel(cfg, zustand); dichte = nebelAngleichen(dichte, ziel, dt, 6);
+        if (ruhig && Math.abs(dichte - gezeichnet) < 0.004) return;
+        zeichneNebel(cx, cv.width, cv.height, jetzt / 1000, { dichte, front: 1, rand: null, richtung: cfg.richtung, tempo: cfg.tempo, reduziert: ruhig });
+        gezeichnet = dichte; cv.dataset.dichte = dichte.toFixed(3); document.body.dataset.nebel = dichte.toFixed(2);
+      };
+      requestAnimationFrame(bild);
+    }
+  }
   const neueBew = () => {
     bew = neueBewohner(karte, themen, karte.saat); bewRaben = neueBewohner(karte, themen, karte.saat, { clan: "raben" });
     bewohnerLaden(bew, karte, zustand.anzeige?.bew); bewohnerLaden(bewRaben, karte, zustand.anzeige?.raben);
@@ -1922,7 +1950,7 @@ async function start() {
     if (zs) szenen.push({ ...zs, karte: { gebiete } });
     return szenen;
   }
-  // ---------- Filmszene im Spiel (seit v0.7.160 für alle an; Szenen gibt es für Akt 1, Mission 1 bis 5) ----------
+  // ---------- Filmszene im Spiel (seit v0.7.160 für alle an; Szenen gibt es für Akt 1 und 2, Mission 1 bis 10) ----------
   // Anfang nach der Einsatzbesprechung, Ende vor dem Siegfenster; jederzeit überspringbar.
   // Abschalten: Adresse ?filmszene=0 oder im Browser localStorage „skaldenfeld-filmszene“ = 0.
   // ?filmszene=anfang / ?filmszene=ende spielt die Szene sofort ab (zum Ansehen). Drehbuch: src/daten/filmszenen.json, Abspieler: filmszene.js.
@@ -1953,6 +1981,14 @@ async function start() {
     for (const z of mission.ziele.filter((q) => q.art === "besiegen" && q.typ)) {
       const heim = new Set(zustand.armee.einheiten.filter((u) => u.seite === "gegner" && u.typ === z.typ).map((u) => u.heim));
       zustand.armee.einheiten = zustand.armee.einheiten.filter((u) => !(u.seite === "gegner" && (u.typ === z.typ || (u.heim && heim.has(u.heim)))));
+    }
+    // Ziel „baue …“ (Akt 2: Handelsposten, Köhlerei): so tun, als stünde es schon – der Handelsposten auf dem Kai des Hafens, sonst auf dem ersten freien Bauplatz
+    for (const z of mission.ziele.filter((q) => q.art === "gebaeude" && q.typ)) {
+      const eigene = karte.gebiete.filter((g) => zustand.besitz[g.id] === "spieler" && Array.isArray(zustand.bebaut?.[g.id]));
+      const kaiG = z.typ === "handelsposten" ? eigene.find((g) => g.bauplaetze?.some((p) => p.kai)) : null;
+      let platz = kaiG ? { gid: kaiG.id, nr: kaiG.bauplaetze.find((p) => p.kai).nr } : null;
+      if (!platz) for (const g of eigene) { const nr = zustand.bebaut[g.id].findIndex((b) => !b); if (nr >= 0) { platz = { gid: g.id, nr }; break; } }
+      if (platz && !zustand.bebaut[platz.gid][platz.nr]) zustand.bebaut[platz.gid][platz.nr] = { typ: z.typ, stufe: z.stufe || 1, arbeiter: 0, bezahlt: {}, bau: null };
     }
     const jarl = zustand.armee.einheiten.find((u) => u.typ === "jarl" && u.seite === "spieler"), ziel = gebiete[gebiete.length - 1];
     if (jarl && ziel) { jarl.x = ziel.mitte.x + 1.5; jarl.y = ziel.mitte.y + 2; }

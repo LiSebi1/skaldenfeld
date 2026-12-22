@@ -118,7 +118,7 @@ export function zeigeKampagne(opts) {
     details.replaceChildren(...[
       el("div", { class: "k-dkopf", onclick: umschalten },
         el("span", { class: "k-nr gross" }, String(m.nr)),
-        el("div", { class: "k-dtitel" }, el("h2", {}, tx(m, "titel")), el("div", { class: "k-unter" }, akt ? t("Akt ", "Act ") + akt.nr + " · " + tx(akt, "name") + " · Mission " + (hm.missionen.findIndex((x) => x.id === m.id) + 1) + t(" von ", " of ") + Math.max(hm.missionen.length, akt.vorschau?.missionen || 0) : tx(hm, "name"))),
+        el("div", { class: "k-dtitel" }, el("h2", {}, tx(m, "titel")), el("div", { class: "k-unter" }, akt ? t("Akt ", "Act ") + akt.nr + " · " + tx(akt, "name") + " · Mission " + (hm.missionen.findIndex((x) => x.id === m.id) + 1) + t(" von ", " of ") + hm.missionen.length : tx(hm, "name"))),
         el("span", { class: "k-auf", "aria-hidden": "true" }, "▴")),
       storyKurz(tx(m.story, "vorher")),
       el("h3", {}, t("Ziele", "Objectives")), zieleListe(m),
@@ -149,7 +149,7 @@ export function zeigeKampagne(opts) {
     details.replaceChildren(...[
       el("div", { class: "k-dkopf", onclick: umschalten },
         el("span", { class: "k-nr gross k-schloss" }, "🔒"),
-        el("div", { class: "k-dtitel" }, el("h2", {}, t("Akt ", "Act ") + a.nr + " · " + tx(a, "name")), el("div", { class: "k-unter" }, tx(a, "untertitel") + (v.missionen ? " · " + v.missionen + t(" Missionen", " missions") : ""))),
+        el("div", { class: "k-dtitel" }, el("h2", {}, t("Akt ", "Act ") + a.nr + " · " + tx(a, "name")), el("div", { class: "k-unter" }, tx(a, "untertitel") + ((a.heerfahrt ? ms.filter((m) => m.heerfahrt === a.heerfahrt).length : v.missionen) ? " · " + (a.heerfahrt ? ms.filter((m) => m.heerfahrt === a.heerfahrt).length : v.missionen) + t(" Missionen", " missions") : ""))),
         el("span", { class: "k-auf", "aria-hidden": "true" }, "▴")),
       v.text ? el("div", { class: "k-story" }, el("p", {}, tx(v, "text"))) : null,
       bedingungen(a),
