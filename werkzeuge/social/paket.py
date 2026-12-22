@@ -213,6 +213,10 @@ def aufnehmen(browser, server, query, titel, treiber, ordner, zustand=None):
     if zustand:
         opt["storage_state"] = zustand
     ctx = browser.new_context(**opt)
+    if "filmszene=" in query:   # Filmszenen späterer Missionen: Kampagne im Test-Browser als geschafft eintragen, sonst ist die Mission gesperrt
+        ids = [m["id"] for h in lade_json("src/daten/kampagne.json")["heerfahrten"] for m in h.get("missionen", [])]
+        stand = {"version": 1, "clanRuhm": 0, "missionen": {i: {"sterne": 3, "ruhm": 60} for i in ids}}
+        ctx.add_init_script("try{localStorage.setItem('skaldenfeld-kampagne'," + json.dumps(json.dumps(stand)) + ")}catch(e){}")
     t0 = time.time()
     pg = ctx.new_page()
     pg.on("pageerror", lambda e: melde("  Seitenfehler:", e))
@@ -468,8 +472,8 @@ def bauen_release(version, server_url, filmszene=None):
             ]
             if filmszene:   # --filmszene <mission-id>: die Filmszenen (Anfang/Ende) dieser Mission statt der Einführung, in Echtzeit
                 clips = [
-                    ("clip-1.mp4", "Filmszene: Ankunft des Jarls", "?mission=%s&filmszene=anfang" % filmszene, treiber_filmszene(), 30.0, 1.0, None),
-                    ("clip-2.mp4", "Filmszene: der Gegner flieht", "?mission=%s&filmszene=ende" % filmszene, treiber_filmszene(), 30.0, 1.0, None),
+                    ("clip-1.mp4", "Filmszene: Anfang der Mission", "?mission=%s&filmszene=anfang" % filmszene, treiber_filmszene(), 28.0, 1.35, None),   # Szenen bis 40 s → für Reels (≤ 30 s) leicht beschleunigt
+                    ("clip-2.mp4", "Filmszene: Ende der Mission", "?mission=%s&filmszene=ende" % filmszene, treiber_filmszene(), 28.0, 1.35, None),
                 ]
             for name, beschr, query, treiber, zd, mt, fm in clips:
                 melde("Clip", name, "…")
