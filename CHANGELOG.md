@@ -4,6 +4,22 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.165 — 22.12.2026
+Frost-Satz in Mission 1 neu formuliert.
+
+### Hinzugefügt
+- Mission 1, Frost-Blase (Wunsch Sebastian):
+  - DE: „Die Kälte kommt. Kinder der Glut – bald seid ihr erloschen.“
+  - EN: „The cold is coming. Children of the embers – soon you will be snuffed out.“
+  - Runen bzw. Altnordisch passend dazu: „Kuldi kemr. Glóðar börn, brátt eruð þér sloknuð.“
+  - Anzeigedauer 7,8 → 9,0 s (Lesezeit-Regel), die Szene bleibt 39,7 s.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+
 ## 0.7.164 — 22.12.2026
 Filmszenen für ganz Akt 1, Hrafnkel und der Frost sprechen.
 

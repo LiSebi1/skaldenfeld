@@ -6,7 +6,7 @@
         "schritte": [
           {"kamera": {"gebiet": "frostsenke", "zoom": 1.9, "dauer": 0}, "ab": 0},
           {"kamera": {"gebiet": "grauer_bruch", "zoom": 2.5, "dauer": 4.5, "halte": 0.5}, "ab": 0},
-          {"sprechblase": {"wer": "frost", "runen": "ᚲᚢᛚᛞᛁ ᚲᛖᛗᚱ ᚷᛚᛟᛞᛒᛟᚱᚾ ᛊᚲᚢᛚᚢ ᛊᛚᛟᚲᚾᚨ", "altnordisch": "Kuldi kemr. Glóðbörn skulu slokna.", "ort": {"gebiet": "frostsenke"}, "text": "Die Kälte kommt. Ihr Glutkinder werdet erlöschen.", "text_en": "The cold is coming. You children of the embers will perish.", "dauer": 7.8, "stimme": null}, "ab": 0.6},
+          {"sprechblase": {"wer": "frost", "runen": "ᚲᚢᛚᛞᛁ ᚲᛖᛗᚱ ᚷᛚᛟᛞᚨᚱ ᛒᛟᚱᚾ ᛒᚱᚨᛏᛏ ᛖᚱᚢᛞ ᚦᛖᚱ ᛊᛚᛟᚲᚾᚢᛞ", "altnordisch": "Kuldi kemr. Glóðar börn, brátt eruð þér sloknuð.", "ort": {"gebiet": "frostsenke"}, "text": "Die Kälte kommt. Kinder der Glut – bald seid ihr erloschen.", "text_en": "The cold is coming. Children of the embers – soon you will be snuffed out.", "dauer": 9.0, "stimme": null}, "ab": 0.6},
           {"kamera": {"punkt": [27, 24], "zoom": 1.9, "dauer": 4.5}, "ab": 5},
           {"figuren": {"art": "gegner_jarl", "anzahl": 1, "von": {"punkt": [33.5, 27.5]}, "nach": {"punkt": [33.5, 27.5]}, "dauer": 0.1, "streuung": 0, "blick": "links", "bleibt": false, "zeigen": 3.2, "schatten": true}, "ab": 5.4},
           {"figuren": {"art": "jarl", "anzahl": 1, "von": {"punkt": [31, 27]}, "nach": {"echt": "jarl"}, "dauer": 6.5}, "ab": 6},
