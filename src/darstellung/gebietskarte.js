@@ -15,6 +15,7 @@ import { kannBesetzen, nutzbareRohstoffe, ausruestungsStufe } from "../logik/wir
 import { dynamischeBaumSchluessel } from "../logik/bewohner.js";
 import { zeichneEinheit, zeichneLebensbalken, einheitHoehe, zeichneAuswahlring, zeichneBefehlsmarker, zeichneTreffer, zeichneSchaden, zeichneFahne, zeichneWarnpfeil, zeichnePluendern, zeichneAusruestungsZeichen, zeichneFrostschlag, zeichneEispanzerBlitz, zeichneEisausbruch, zeichneFaehigkeitBoden, zeichneFaehigkeitOben, zeichneFaehigkeitWelle, faehigStaerke, faehigBlitz, FAEHIG_DAUER, WELLE_S } from "./einheitengrafik.js";
 import { istTurm } from "../logik/armee.js";
+import { zeichneFrostherz, zeichneSplitter, zeichneGlitzer } from "./frostherz.js";
 import { zeichneErzBrocken, bodenSchatten, bodenFuss, schneeSchatten, schneeStein, schneeKappe, schneeFuss, KALT_STEIN } from "./erzgrafik.js";
 import { zeichneFelsKachel, FELS_RGB } from "./felsgrafik.js";
 import { gebaeudeUnter } from "./treffer.js";
@@ -202,12 +203,14 @@ export class GebietskarteAnsicht {
   // Während der Szene: Kamera wird von außen gesetzt, zusätzliche Figuren (Jarl, Siedler, Gegner) kommen aus dem Drehbuch,
   // der Nebel ist weg (offen) und der echte Jarl wird nicht gezeichnet (verberge – die Szene zeichnet ihn selbst).
   szeneAn(o = {}) {
-    this._szene = { figuren: [], offen: !!o.offen, verberge: !!o.verberge };
+    this._szene = { figuren: [], offen: !!o.offen, verberge: !!o.verberge, verbergeTypen: o.verbergeTypen || [], kameraMax: this.kamera.max };
+    this.kamera = { ...this.kamera, max: Math.max(this.kamera.max, 7) };   // Filmszene darf näher heranfahren als der Spieler (z. B. Frostherz)
     this.tw = null;
     this.setzeZustand(this.zustand);   // Nebel/Grenzen neu, Chunks neu backen
   }
   szeneAus() {
     if (!this._szene) return;
+    if (this._szene.kameraMax) this.kamera = { ...this.kamera, max: this._szene.kameraMax };
     this._szene = null;
     this.setzeZustand(this.zustand);
   }
@@ -1007,7 +1010,7 @@ export class GebietskarteAnsicht {
     if (this._szene?.figuren.length) {   // Filmszene: Figuren aus dem Drehbuch (immer als volle Figur, Animation mit echter Zeit)
       for (const f of this._szene.figuren) {
         const [mx, my] = iso(f.x, f.y);
-        if (mx > wx0 - 40 && mx < wx1 + 40 && my > wy0 - 30 && my < wy1 + 70) items.push({ y: my, x: mx, a: 18, f, mx, my });
+        if (mx > wx0 - 40 && mx < wx1 + 40 && my > wy0 - 30 && my < wy1 + 70) items.push({ y: my + (f.groesse ? 24 * f.groesse : 0), x: mx, a: 18, f, mx, my });   // große Figuren (Frostherz) und ihre Splitter vor das Lager zeichnen
       }
       arm.leben = true;
     }
@@ -1151,7 +1154,7 @@ export class GebietskarteAnsicht {
       const sk = 0.35 + 0.65 * Math.sqrt(Math.max(0, Math.min(1, b.rest / Math.max(1e-9, b.max))));
       const hoch = (b.art === "erz" ? 13 : 12 + 2) * e.s0 * sk;
       items.push({ y: e.cy, x: e.cx, a: 5, e, sk, hoch, mx: e.cx, my: e.cy });
-      if (detail) this._plaketten.push({ e, sk, hoch, rest: b.rest });
+      if (detail && !this._szene) this._plaketten.push({ e, sk, hoch, rest: b.rest });   // Filmszene: keine Zahlen an Erz/Stein
     }
   }
 
@@ -1224,7 +1227,16 @@ export class GebietskarteAnsicht {
       case 18: {   // Figur der Filmszene
         const f = it.f, ta = echtT + f.id * 173;
         ctx.globalAlpha = Math.max(0, Math.min(1, f.alpha));
-        if (f.art === "siedler") zeichneSiedler(ctx, it.mx, it.my, { pose: f.pose, blick: f.blick, kleid: f.kleid, t: ta });
+        const grp = f.groesse || 1;
+        if (f.art === "splitter") zeichneSplitter(ctx, it.mx, it.my, (f.z || 0) * grp, { gr: f.gr, drehung: f.drehung, skala: grp * 0.5 });
+        else if (f.art === "glitzer") zeichneGlitzer(ctx, it.mx, it.my, (f.z || 0) * grp, { gr: f.gr, skala: grp * 0.5 });
+        else if (f.bruch) zeichneFrostherz(ctx, it.mx, it.my, einheitHoehe(f.art) * grp, f.bruch);   // Frostherz der Filmszene (groß, pulsierend, zerbricht)
+        else if (f.schatten) {   // abgedunkelte Figur (Hrafnkel im Schatten): Helligkeit runter, wo der Canvas es kann
+          const alt = ctx.filter; try { if ("filter" in ctx) ctx.filter = "brightness(0.38)"; } catch (_) { /* ältere WebKit-Canvas */ }
+          ctx.globalAlpha *= 0.85;
+          zeichneEinheit(ctx, it.mx, it.my, { typ: f.art, pose: f.pose, blick: f.blick, t: ta, getroffen: 0, seite: "gegner" });
+          try { if ("filter" in ctx) ctx.filter = alt || "none"; } catch (_) { /* nichts */ }
+        } else if (f.art === "siedler") zeichneSiedler(ctx, it.mx, it.my, { pose: f.pose, blick: f.blick, kleid: f.kleid, t: ta });
         else zeichneEinheit(ctx, it.mx, it.my, { typ: f.art, pose: f.pose, blick: f.blick, t: f.flucht ? ta * 1.6 : ta, getroffen: 0, seite: f.art === "jarl" || f.art === "krieger" ? "spieler" : "gegner" });
         ctx.globalAlpha = 1;
         break;
@@ -1404,6 +1416,7 @@ export class GebietskarteAnsicht {
       let jarl = null, ruf0 = -1, heil0 = -1;   // Jarl + jüngster Einsatz (Alter in Armee-Sekunden) für die Welle
       for (const u of a.einheiten) {
         if (this._szene?.verberge && u.typ === "jarl" && u.seite === "spieler") continue;   // Filmszene zeichnet den Jarl selbst
+        if (this._szene?.verbergeTypen.length && u.seite === "gegner" && this._szene.verbergeTypen.includes(u.typ)) continue;   // … und z. B. Hrafnkel
         if (u.seite === "gegner" && u.heim) {   // Verteidiger-Lager: Fahne im Mittel der Wachpunkte
           let l = lager.get(u.heim);
           if (!l) lager.set(u.heim, (l = { x: 0, y: 0, n: 0, seite: u.typ.indexOf("gegner_") === 0 ? "gegner" : "monster" }));

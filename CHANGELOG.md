@@ -4,6 +4,42 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.164 — 22.12.2026
+Filmszenen für ganz Akt 1, Hrafnkel und der Frost sprechen.
+
+### Hinzugefügt
+- **Filmszenen Mission 2–5** (Anfang und Ende), dazu Mission 1 ergänzt.
+  - Anfang 36–40 s, Ende 23–25 s.
+  - Unsere Leute laufen nie aus oder durch Feindgebiet ein, mit Test über alle Einläufe.
+- **Hrafnkel spricht** (`wer: "hrafnkel"`, rote Blase an der Figur `gegner_jarl`), sich steigernd:
+  - M1 stumm im Schatten
+  - M2 Anfang und Ende
+  - M3 Anfang und Ende (Fluch beim Fliehen)
+  - M5 Anfang und Ende
+  - Die echte Hrafnkel-Einheit wird während der Szene verborgen.
+- **Der Frost spricht** (`wer: "frost"`, ohne Figur), in M1 Anfang, M2 Anfang und M3 Ende.
+  - Eisblaue Blase mit Runen (Elder Futhark) und kursiver Übersetzung DE/EN.
+  - Schriftkette Segoe UI Historic / Noto Sans Runic / Apple Symbols.
+  - Feld `stimme` für das spätere Flüstern vorbereitet.
+- **Frostherz zerbricht** (M4 Ende), neues Verhalten `zerbricht`:
+  - groß im Bild (Größe 3), mit pulsierendem Herz
+  - Risse, Blitz, Kamerawackeln, 28 Eissplitter mit fester Saat, danach leer
+  - Zeichnung in `src/darstellung/frostherz.js`
+- **M5 Ende:** warmes Licht (`licht`) beim Bruch des Siegels.
+- In Filmszenen:
+  - keine Zahlen an Erz- und Steinvorkommen
+  - näherer Zoom erlaubt (bis 7)
+  - Szenenfiguren mit Größe und Schatten
+- Tests generisch über alle Szenen in `filmszenen.json`, 35 Filmszenen-Tests.
+
+### Bugs
+- Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+- Alle 10 Szenen im Browser aufgenommen und angesehen (Videoseite für Sebastian).
+- Runen unter Windows/Chromium ohne Kästchen. iPad/Android sind noch nicht geprüft.
+
 ## 0.7.163 — 21.12.2026
 Krieger stehen nicht mehr aufeinander und nicht im fremden Gebiet.
 

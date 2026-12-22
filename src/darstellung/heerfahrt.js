@@ -1922,7 +1922,7 @@ async function start() {
     if (zs) szenen.push({ ...zs, karte: { gebiete } });
     return szenen;
   }
-  // ---------- Filmszene im Spiel (seit v0.7.160 für alle an; Szenen gibt es bisher nur für Mission 1) ----------
+  // ---------- Filmszene im Spiel (seit v0.7.160 für alle an; Szenen gibt es für Akt 1, Mission 1 bis 5) ----------
   // Anfang nach der Einsatzbesprechung, Ende vor dem Siegfenster; jederzeit überspringbar.
   // Abschalten: Adresse ?filmszene=0 oder im Browser localStorage „skaldenfeld-filmszene“ = 0.
   // ?filmszene=anfang / ?filmszene=ende spielt die Szene sofort ab (zum Ansehen). Drehbuch: src/daten/filmszenen.json, Abspieler: filmszene.js.
@@ -1947,8 +1947,13 @@ async function start() {
   // Nur Vorschau (?filmszene=ende): so tun, als wären die Ziel-Gebiete schon erobert (Wächter weg, Jarl dort) – es wird nichts gespeichert
   function filmszeneEndeVorbereiten() {
     efBeendet = true;   // sperrt speichere(): die Vorschau verändert keinen Spielstand
-    const gebiete = mission.ziele.filter((z) => z.art === "besitzen" && z.gebiet).map((z) => karte.gebiete.find((g) => g.id === z.gebiet)).filter(Boolean);
+    const gebiete = mission.ziele.filter((z) => (z.art === "besitzen" || z.art === "siegel") && z.gebiet).map((z) => karte.gebiete.find((g) => g.id === z.gebiet)).filter(Boolean);
     for (const g of gebiete) { zustand.besitz[g.id] = "spieler"; zustand.armee.einheiten = zustand.armee.einheiten.filter((u) => u.heim !== g.id); }
+    // Ziel „besiege …“ (z. B. Frostherz in Mission 4): Gegner dieser Art samt Wachen in ihrem Gebiet sind weg (das Gebiet bleibt, wie es ist)
+    for (const z of mission.ziele.filter((q) => q.art === "besiegen" && q.typ)) {
+      const heim = new Set(zustand.armee.einheiten.filter((u) => u.seite === "gegner" && u.typ === z.typ).map((u) => u.heim));
+      zustand.armee.einheiten = zustand.armee.einheiten.filter((u) => !(u.seite === "gegner" && (u.typ === z.typ || (u.heim && heim.has(u.heim)))));
+    }
     const jarl = zustand.armee.einheiten.find((u) => u.typ === "jarl" && u.seite === "spieler"), ziel = gebiete[gebiete.length - 1];
     if (jarl && ziel) { jarl.x = ziel.mitte.x + 1.5; jarl.y = ziel.mitte.y + 2; }
     ansicht.setzeZustand(zustand); ansicht.setzeArmee?.(zustand.armee, E);

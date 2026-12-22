@@ -1,9 +1,9 @@
 // Filmszene im Spiel (Prototyp): spielt ein Drehbuch (src/daten/filmszenen.json) direkt in der echten Spielkarte ab.
-// Kamerafahrt, laufende Figuren, Sprechblase über dem Jarl, Letterbox-Balken. Das Spiel steht währenddessen (der Aufrufer
+// Kamerafahrt, laufende Figuren, Sprechblase über dem Jarl, Letterbox-Balken, warmes Licht. Das Spiel steht währenddessen (der Aufrufer
 // stellt das Tempo auf 0). Überspringen: Knopf, Antippen oder Esc. Die Logik (Zeitplan, Interpolation) steht in
 // ../logik/filmszene.js; hier ist nur die Anzeige.
 
-import { zeitplan, kameraBei, figurenBei, sprechblaseBei, letterboxBei, istFertig } from "../logik/filmszene.js";
+import { zeitplan, kameraBei, figurenBei, sprechblaseBei, letterboxBei, lichtBei, blitzBei, wackelBei, ort as ortAufloesen, istFertig, SPRECHER_ART } from "../logik/filmszene.js";
 import { t as tr, tx } from "../sprache.js";
 
 const STIL_ID = "filmszene-stil";
@@ -13,6 +13,7 @@ const STIL = `
   body.filmszene-an > *:not(#karte):not(#filmszene):not(#fehler):not(.statusband) { opacity:0 !important; pointer-events:none !important; transition:opacity .35s ease }
   #filmszene { position:fixed; inset:0; z-index:80; overflow:hidden; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; cursor:pointer;
     --fs-balken:calc(var(--fs-h, 0px) * var(--fs-an, 0)); }
+  #filmszene .fs-licht { position:absolute; inset:0; z-index:1; pointer-events:none; opacity:0; background:radial-gradient(ellipse at 50% 58%, rgba(255,214,130,.92) 0%, rgba(255,160,70,.55) 38%, rgba(255,110,40,.18) 72%, rgba(255,110,40,0) 100%) }
   #filmszene .fs-balken { position:absolute; left:0; right:0; background:#07060a; pointer-events:none; }
   #filmszene .fs-oben { top:0; height:calc(var(--sat, 0px) + var(--fs-balken)); box-shadow:0 6px 18px rgba(0,0,0,.55) }
   #filmszene .fs-unten { bottom:0; height:calc(var(--sab, 0px) + var(--fs-balken)); box-shadow:0 -6px 18px rgba(0,0,0,.55) }
@@ -26,10 +27,22 @@ const STIL = `
     color:var(--text, #f0e7d6); font:700 15px/1.35 'Nunito', sans-serif; opacity:0; transition:none }
   #filmszene .fs-blase b { display:block; margin-bottom:3px; font:700 17px/1 'Grenze Gotisch', serif; color:var(--gold, #e6bc52); text-shadow:0 2px 0 #12100b; letter-spacing:.5px }
   #filmszene .fs-blase::after { content:""; position:absolute; left:var(--fs-pfeil, 50%); width:14px; height:14px; margin-left:-7px; background:#1d1713; border:2px solid #7a5d33; transform:rotate(45deg) }
+  #filmszene .fs-blase.feind { background:linear-gradient(180deg, #2f1a1a, #1c1010); border-color:#9a3a30 }
+  #filmszene .fs-blase.feind b { color:#e2584a }
+  #filmszene .fs-blase.feind::after { background:#1c1010; border-color:#9a3a30 }
+  #filmszene .fs-blitz { position:absolute; inset:0; z-index:1; pointer-events:none; opacity:0; background:radial-gradient(ellipse at 50% 50%, rgba(255,255,255,1) 0%, rgba(205,235,255,.85) 55%, rgba(170,215,255,.5) 100%) }
+  #filmszene .fs-blase.frost { max-width:min(470px, calc(100vw - 24px)); background:linear-gradient(180deg, rgba(20,44,66,.78), rgba(10,26,42,.78)); border-color:rgba(150,215,255,.75); text-align:center; color:#d6ecfb;
+    box-shadow:0 0 22px rgba(120,195,255,.45), inset 0 0 14px rgba(150,215,255,.18); animation:fs-frost 2.6s ease-in-out infinite }
+  #filmszene .fs-blase.frost b { color:#bfe4ff; font:700 18px/1 'Nunito', sans-serif; text-shadow:0 0 8px rgba(150,215,255,.8); margin-bottom:4px }
+  #filmszene .fs-blase.frost::after { background:rgb(14,34,52); border-color:rgba(150,215,255,.75) }
+  #filmszene .fs-runen { display:none; font:400 22px/1.3 "Segoe UI Historic","Noto Sans Runic","Apple Symbols","Segoe UI Symbol","Noto Sans Symbols","Noto Sans Symbols 2","Arial Unicode MS",serif; letter-spacing:2px; color:#e4f4ff; text-shadow:0 0 10px rgba(150,215,255,.9); margin-bottom:6px }
+  #filmszene .fs-blase.frost .fs-runen { display:block }
+  #filmszene .fs-blase.frost .fs-ueb { display:block; font-style:italic; font-weight:600; font-size:13px; color:#9ec8e2 }
+  @keyframes fs-frost { 0%,100% { box-shadow:0 0 18px rgba(120,195,255,.35), inset 0 0 12px rgba(150,215,255,.12) } 50% { box-shadow:0 0 30px rgba(150,220,255,.7), inset 0 0 18px rgba(170,225,255,.28) } 40% { box-shadow:0 0 14px rgba(120,195,255,.3), inset 0 0 10px rgba(150,215,255,.1) } }
   #filmszene .fs-blase.unten::after { bottom:-9px; border-top:0; border-left:0 }
   #filmszene .fs-blase.oben::after { top:-9px; border-bottom:0; border-right:0 }
   @media (max-width:599px) { #filmszene .fs-blase { font-size:14px; padding:9px 12px 10px } #filmszene .fs-titel { font-size:11px } }
-  @media (prefers-reduced-motion: reduce) { body.filmszene-an > *:not(#karte):not(#filmszene):not(#fehler):not(.statusband) { transition:none } }
+  @media (prefers-reduced-motion: reduce) { #filmszene .fs-blase.frost { animation:none } body.filmszene-an > *:not(#karte):not(#filmszene):not(#fehler):not(.statusband) { transition:none } }
 `;
 
 function stilEinfuegen() {
@@ -62,9 +75,10 @@ export function spieleFilmszene(opt) {
     const skip = el("button", "fs-skip", tr("Überspringen ✕", "Skip ✕")); skip.type = "button";
     skip.setAttribute("aria-label", tr("Szene überspringen", "Skip scene"));
     const titel = el("div", "fs-titel", opt.titel || "");
-    const blase = el("div", "fs-blase unten"), blaseName = el("b"), blaseText = el("span");
-    blase.append(blaseName, blaseText);
-    wurzel.append(oben, unten, titel, blase, skip);
+    const blase = el("div", "fs-blase unten"), blaseName = el("b"), blaseText = el("span", "fs-ueb"), blaseRunen = el("div", "fs-runen");
+    blase.append(blaseName, blaseRunen, blaseText);
+    const licht = el("div", "fs-licht"), blitz = el("div", "fs-blitz");
+    wurzel.append(licht, blitz, oben, unten, titel, blase, skip);
     document.body.appendChild(wurzel);
     document.body.classList.add("filmszene-an");
     document.body.dataset.filmszene = "laeuft";
@@ -79,7 +93,9 @@ export function spieleFilmszene(opt) {
     window.addEventListener("resize", messen);
 
     ansicht.waehle?.(null);
-    ansicht.szeneAn({ offen: true, verberge: true });
+    // Feindliche Figuren, die die Szene selbst hinstellt (z. B. Hrafnkel), werden als echte Einheit nicht noch einmal gezeichnet
+    const eigene = new Set(); for (const st of szene.schritte) { if (st.figuren && /^gegner_/.test(st.figuren.art)) eigene.add(st.figuren.art); if (st.gegner && st.gegner.art === "gegner_jarl") eigene.add("gegner_jarl"); }
+    ansicht.szeneAn({ offen: true, verberge: true, verbergeTypen: [...eigene] });
     const t0 = performance.now();
     const beginn = t0;   // Eingaben in den ersten 0,5 s ignorieren (das Antippen, das die Szene gestartet hat)
     let plan_id = 0, aus = false, letzteBlase = -1;
@@ -117,9 +133,12 @@ export function spieleFilmszene(opt) {
       const t = (performance.now() - t0) / 1000;
       if (istFertig(plan, t)) { beenden(false); return; }
       const k = kameraBei(plan, t, start, hilfen);
-      ansicht.kameraSetzen(k.x, k.y, k.zoom);
+      const wk = wackelBei(plan, t);
+      ansicht.kameraSetzen(k.x + wk.x, k.y + wk.y, k.zoom);
       const figuren = figurenBei(plan, t, hilfen);
       ansicht.setzeSzene(figuren);
+      licht.style.opacity = String(lichtBei(plan, t));
+      blitz.style.opacity = String(blitzBei(plan, t) * 0.9);
       const lb = letterboxBei(plan, t);
       wurzel.style.setProperty("--fs-an", String(lb));
       if (lb > 0.5) titel.style.visibility = "visible"; else titel.style.visibility = "hidden";
@@ -127,8 +146,9 @@ export function spieleFilmszene(opt) {
       const b = sprechblaseBei(plan, t);
       if (!b) { blase.style.opacity = "0"; letzteBlase = -1; }
       else {
-        const f = figuren.find((q) => q.art === b.wer);
-        if (b.nr !== letzteBlase) { letzteBlase = b.nr; blaseName.textContent = b.wer === "jarl" ? tr("Jarl", "Jarl") : b.wer; }
+        const frost = b.wer === "frost";
+        const f = frost ? null : figuren.find((q) => q.art === (SPRECHER_ART[b.wer] || b.wer));
+        if (b.nr !== letzteBlase) { letzteBlase = b.nr; blaseName.textContent = frost ? "❄" : b.wer === "jarl" ? tr("Jarl", "Jarl") : b.wer === "hrafnkel" ? "Hrafnkel" : b.wer; blaseRunen.textContent = frost ? (b.runen || "") : ""; }
         const text = tx(b, "text") || "";
         const n = Math.max(1, Math.ceil(text.length * b.anteil));
         blaseText.textContent = text.slice(0, n);
@@ -141,13 +161,16 @@ export function spieleFilmszene(opt) {
         if (f) {
           const r = ansicht.cv.getBoundingClientRect(), p = ansicht.pixelVonKachel(f.x, f.y), z = ansicht.kamera.zoom;
           ax = r.left + p.x; ay = r.top + p.y - 34 * z * 0.9 - 6;   // über dem Kopf (Jarl ist etwa 34 Welteinheiten hoch)
+        } else if (frost && b.ort) {   // Stimme des Frosts: schwebt über einem Ort im Frost (nicht an einer Figur)
+          const o = ortAufloesen(b.ort, hilfen);
+          if (o) { const r = ansicht.cv.getBoundingClientRect(), p = ansicht.pixelVonKachel(o.x, o.y), z = ansicht.kamera.zoom; ax = r.left + p.x; ay = r.top + p.y - 20 * z * 0.9; }
         }
         const minOben = sat + balkenH + 10, maxUnten = vh - balkenH - 10;
         const links = Math.max(10, Math.min(vw - bw - 10, ax - bw / 2));
         let y = ay - bh - 12, lage = "unten";   // Blase über der Figur, Pfeil unten
         if (y < minOben) { y = Math.min(maxUnten - bh, ay + 34 * ansicht.kamera.zoom * 0.9 + 18); lage = "oben"; }   // kein Platz oben: unter die Figur
         y = Math.max(minOben, Math.min(maxUnten - bh, y));
-        blase.className = "fs-blase " + lage;
+        blase.className = "fs-blase " + lage + (b.wer === "hrafnkel" ? " feind" : b.wer === "frost" ? " frost" : "");
         blase.style.transform = "translate(" + Math.round(links) + "px," + Math.round(y) + "px)";
         blase.style.setProperty("--fs-pfeil", Math.round(Math.max(18, Math.min(bw - 18, ax - links))) + "px");
         blase.style.opacity = String(b.alpha);

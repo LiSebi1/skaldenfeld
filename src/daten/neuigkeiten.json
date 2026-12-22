@@ -2,6 +2,29 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.164",
+      "datum": "2026-12-22",
+      "uhrzeit": "13:05",
+      "titel": "Filmszenen für ganz Akt 1",
+      "titel_en": "Cutscenes for all of Act 1",
+      "bilder": [
+        "web/bilder/neu/0.7.164-hrafnkel.jpg",
+        "web/bilder/neu/0.7.164-frostherz.jpg"
+      ],
+      "neu": [
+        "Alle Missionen von Akt 1 beginnen und enden jetzt mit einer Filmszene direkt im Spiel – mit Kameraflug über das Land und den Worten deines Jarls.",
+        "Hrafnkel, der Jarl der Raben, meldet sich zu Wort: erst beobachtet er dich, dann droht er – und am Ende verflucht er dich auf der Flucht.",
+        "Der Frost spricht: In Runen flüstert er aus dem Eis – mit Übersetzung darunter.",
+        "Am Ende von Mission 4 zerspringt das Frostherz in tausend Splitter."
+      ],
+      "neu_en": [
+        "Every mission of Act 1 now opens and closes with a cutscene right in the game – with a camera sweep over the land and the words of your Jarl.",
+        "Hrafnkel, Jarl of the Ravens, speaks up: first he watches you, then he threatens you – and in the end he curses you as he flees.",
+        "The Frost speaks: it whispers from the ice in runes – with a translation beneath.",
+        "At the end of Mission 4, the Frostheart shatters into a thousand shards."
+      ]
+    },
+    {
       "version": "0.7.163",
       "datum": "2026-12-21",
       "uhrzeit": "20:34",
