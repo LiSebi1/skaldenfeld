@@ -392,7 +392,7 @@ def tageskarte_bild(png_pfad, h=1350):
 # ====================================================================== Teil E: Texte, Paketdaten
 def erster_satz(s, maxlen=220):
     s = s.strip()
-    m = re.match(r"(.+?[.!?])(\s|$)", s)
+    m = re.match(r"(.+?(?<!\d)[.!?])(\s|$)", s)   # kein Satzende nach Zahl („6. Jänner“, „1. Akt“)
     satz = m.group(1) if m else s
     if len(satz) > maxlen:
         satz = satz[:maxlen].rsplit(" ", 1)[0].rstrip(",;:–- ") + " …"
