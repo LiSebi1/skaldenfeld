@@ -2,6 +2,19 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.168",
+      "datum": "2026-12-23",
+      "uhrzeit": "17:10",
+      "titel": "Neue Kampfmusik",
+      "titel_en": "New battle music",
+      "neu": [
+        "Neue Kampfmusik: nordische Saiten, Drehleier und Trommeln begleiten jetzt deine Schlachten."
+      ],
+      "neu_en": [
+        "New battle music: Nordic strings, hurdy-gurdy and drums now accompany your battles."
+      ]
+    },
+    {
       "version": "0.7.167",
       "datum": "2026-12-23",
       "uhrzeit": "12:51",

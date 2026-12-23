@@ -4,6 +4,22 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.168 — 23.12.2026
+Neue Kampfmusik.
+
+### Hinzugefügt
+- **Kampfmusik** ersetzt den Platzhalter: nordischer Folk mit Tagelharpa, Nyckelharpa, Drehleier und Rahmentrommeln, mittleres Tempo (Variante 322, lokal KI-erzeugt mit ACE-Step, Apache 2.0). Lautheit wie die anderen Stücke, 2,5 s Rand-Blenden.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+- Pegel gemessen (RMS 0,14, Spitze 0,61, 45 s). Gegenprobe: Die Datei stammt aus Variante 322.
+
+### Danke
+- Sebastian
+
 ## 0.7.167 — 23.12.2026
 Echte Musik im Spiel.
 
