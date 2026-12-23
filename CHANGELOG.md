@@ -4,6 +4,22 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.170 — 23.12.2026
+Schnee auch auf dem Anmeldebildschirm.
+
+### Hinzugefügt
+- **Julschnee auf dem Anmeldebildschirm** (`schneeAnmeldung()` in `src/darstellung/schnee.js`): Das Schnee-Canvas liegt im Anmelde-Overlay, über dem Hintergrund und unter dem Anmeldefenster. Alle Felder bleiben bedienbar.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+- Browser (Chromium) mit `?konto=pflicht`, Desktop und iPhone-Größe: Schnee läuft, das Anmeldefenster liegt oben, keine Seitenfehler.
+
+### Danke
+- Sebastian
+
 ## 0.7.169 — 23.12.2026
 Julzeit: Weihnachtsschmuck vom 20.12. bis 6.1.
 

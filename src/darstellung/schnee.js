@@ -65,6 +65,13 @@ function starten() {
   schleife = requestAnimationFrame(bild);
 }
 // Schalter wurde geändert (oder erstmals aufgerufen): Schnee je nach julAktiv() ein- oder ausblenden
+// Anmeldebildschirm: Schnee IN das Anmelde-Overlay legen (über dem Hintergrund, unter dem Anmeldefenster)
+export function schneeAnmeldung() {
+  if (typeof document === "undefined") return;
+  schneeEinrichten();
+  const a = document.getElementById("anmeldung");
+  if (cv && a) a.prepend(cv);
+}
 export function schneeNeuPruefen() { if (typeof document === "undefined") return; if (julAktiv()) starten(); else if (laeuft) stoppen(); }
 // Einmal beim Start der Seite aufrufen; ein einziges Canvas für Startseite, Kampagnenkarte und Mission
 export function schneeEinrichten() {

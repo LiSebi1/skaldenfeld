@@ -26,7 +26,7 @@ import { zeigeKampagne, zeigeEinsatz, zeigeAbschluss, neueFreischaltungen, vorhe
 import { spieleFilm } from "./film.js";
 import { spieleFilmszene } from "./filmszene.js";
 import { zeichneNebel, nebelOverlay } from "./nebel.js";
-import { schneeEinrichten } from "./schnee.js";
+import { schneeEinrichten, schneeAnmeldung } from "./schnee.js";
 import { probeErlaubt } from "../logik/probe.js";
 import { nebelEinstellung, nebelZiel, nebelAngleichen } from "../logik/atmosphaere.js";
 import { vollbildKnopf } from "./vollbild.js";
@@ -168,10 +168,11 @@ async function start() {
   if (!zuschauLauf && !angemeldet() && kontoPflicht(location.hostname, location.search)) {
     document.body.dataset.status = "anmeldung";
     zeigeAnmeldung({ pflicht: true, onFertig: () => location.reload() });
+    schneeAnmeldung();   // Julzeit: Schnee auch auf dem Anmeldebildschirm
     return;   // nach dem Anmelden lädt die Seite neu und startet normal
   }
   let K = K0;
-  if (hfWoche && !angemeldet()) { document.body.dataset.status = "anmeldung"; zeigeAnmeldung({ pflicht: true, onFertig: () => location.reload() }); return; }   // mitspielen geht nur mit Konto
+  if (hfWoche && !angemeldet()) { document.body.dataset.status = "anmeldung"; zeigeAnmeldung({ pflicht: true, onFertig: () => location.reload() }); schneeAnmeldung(); return; }   // mitspielen geht nur mit Konto
   let kamp = ladeKampagne();
   // Direkt nach einer NEUEN Registrierung (nicht beim Anmelden) beginnt die geführte Einführung – einmal, nur ohne Kampagnen-Fortschritt
   if (!zuschauLauf && !hfWoche && !efModus && EF.startetNachRegistrierung({ neuRegistriert: neuRegistriertAbholen(), angemeldet: !!angemeldet(), kamp })) {

@@ -235,7 +235,7 @@
     background-size:200px 200px;animation:schneefall 9s linear infinite;mix-blend-mode:screen}
   body.winter .schnee{display:block}
   body.winter #karte{filter:saturate(.85) brightness(1.03)}
-  #schnee-jul{z-index:0;transition:opacity .3s} body.auf-kampagne #schnee-jul{z-index:41} body.auf-kampagne:has([role="dialog"]) #schnee-jul{opacity:0}   /* Julschnee: in der Mission unter Kopfzeile, Knoepfen und Fenstern; auf Start/Kampagne ueber der Szene, bei offenem Fenster ausgeblendet */
+  #schnee-jul{z-index:0;transition:opacity .3s} body.auf-kampagne #schnee-jul{z-index:41} body.auf-kampagne:has([role="dialog"]) #schnee-jul{opacity:0} #anmeldung > #schnee-jul{z-index:0} #anmeldung > .k-fenster{position:relative;z-index:1}   /* Julschnee: in der Mission unter Kopfzeile, Knoepfen und Fenstern; auf Start/Kampagne ueber der Szene, bei offenem Fenster ausgeblendet */
   body[data-tempo="0"] .schnee{animation-play-state:paused}
   @keyframes schneefall{from{background-position:0 0,0 0,0 0,0 0,0 0}to{background-position:30px 200px,-20px 200px,15px 200px,-10px 200px,25px 200px}}
 
