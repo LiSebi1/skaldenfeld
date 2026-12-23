@@ -155,3 +155,11 @@ export function musikTakt(nr, saat = 1, stimmung = "ruhe") {
   return ev.sort((a, b) => a.schritt - b.schritt);
 }
 export const midiHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+// ---------- Musikstücke (MP3) ----------
+// Welches Stück passt zum Ort? ort: "start" | "kampagne" | "mission"; stimmung: "ruhe" | "kampf"; frostAnteil: 0..1 im Bild.
+export function musikStueck({ ort, stimmung, frostAnteil } = {}) {
+  if (ort === "start" || ort === "kampagne") return "titel";
+  if (stimmung === "kampf") return "kampf";
+  return frostAnteil >= 0.5 ? "frost" : "dorf";
+}

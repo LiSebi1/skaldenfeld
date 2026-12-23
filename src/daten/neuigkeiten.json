@@ -2,6 +2,25 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.167",
+      "datum": "2026-12-23",
+      "uhrzeit": "12:51",
+      "titel": "Musik für Skaldenfeld",
+      "titel_en": "Music for Skaldenfeld",
+      "neu": [
+        "Skaldenfeld hat jetzt echte Musik: eine Titelmelodie auf der Startseite und der Kampagnenkarte, ruhige Dorfmusik beim Aufbau, kalte Klänge, wenn der Frost nah ist, und Trommeln, sobald gekämpft wird."
+      ],
+      "verbessert": [
+        "Die Musik wechselt weich zwischen den Stücken und folgt deinem Musikregler im Ton-Menü."
+      ],
+      "neu_en": [
+        "Skaldenfeld now has real music: a title theme on the start screen and campaign map, calm village music while you build, cold tones when the Frost is near, and drums as soon as fighting starts."
+      ],
+      "verbessert_en": [
+        "The music crossfades smoothly between pieces and follows your music slider in the sound menu."
+      ]
+    },
+    {
       "version": "0.7.166",
       "datum": "2026-12-22",
       "uhrzeit": "17:25",
@@ -299,7 +318,9 @@
       "uhrzeit": "21:15",
       "titel": "Handel auf einen Blick",
       "titel_en": "Trade at a glance",
-      "bilder": ["web/bilder/neu/0.7.130-handel-zeilen.jpg"],
+      "bilder": [
+        "web/bilder/neu/0.7.130-handel-zeilen.jpg"
+      ],
       "verbessert": [
         "Am Handelsposten steht jede Ware in einer Zeile mit den Knöpfen „Verkaufen“ und „Kaufen“ – die Söldner erreichst du ohne langes Scrollen."
       ],
@@ -313,7 +334,9 @@
       "uhrzeit": "20:41",
       "titel": "AGB und Datenschutz",
       "titel_en": "Terms and privacy",
-      "bilder": ["web/bilder/neu/0.7.125-konto-menue.jpg"],
+      "bilder": [
+        "web/bilder/neu/0.7.125-konto-menue.jpg"
+      ],
       "neu": [
         "Skaldenfeld hat jetzt AGB. Sie stehen zusammen mit Datenschutz und Impressum in deinem Konto-Menü auf der Weltkarte."
       ],

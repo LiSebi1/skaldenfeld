@@ -4,6 +4,28 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.167 — 23.12.2026
+Echte Musik im Spiel.
+
+### Hinzugefügt
+- **Musikstücke statt Klangschleife:** Titel, Dorf, Frost und Kampf als MP3 (`src/ton/musik/`, je 45 s), lokal KI-erzeugt mit ACE-Step (Apache 2.0), nur Instrumente.
+  - Startseite und Kampagnenkarte spielen die Titelmelodie. In der Mission kommt Kampfmusik bei Kampfstimmung, Frostmusik ab 50 % Frost im Bild, sonst Dorfmusik (`musikStueck()` in `src/logik/tonplan.js`).
+  - Abspieler in `src/darstellung/ton.js`: lädt erst bei Bedarf, höchstens 2 Stücke im Speicher, 2,5 s Überblendung, höchstens ein Wechsel alle 8 s (Kampf sofort).
+  - Nahtlose Runden: Jede neue Runde beginnt 2,5 s vor dem Ende der alten, kein Loch an der Schleifenstelle.
+  - Folgt dem Musikregler und „stumm“. Die alte Klangschleife bleibt als Rückfall, falls ein Stück nicht lädt.
+- Neuer Test `tests/musik.test.js`.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+- Browser (Chromium): Startseite lädt `titel.mp3`, die Einführung `dorf.mp3`. Die zweite Runde startet bei 42,8 s überlappend, keine Seitenfehler.
+- Nicht selbst geprüft: Abspielen auf iPad/iPhone.
+
+### Danke
+- Sebastian
+
 ## 0.7.166 — 22.12.2026
 Filmszenen für Akt 2, Nebel in Mission 6, Verbesserungen an Akt 1.
 
