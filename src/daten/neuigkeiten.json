@@ -2,6 +2,26 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.169",
+      "datum": "2026-12-23",
+      "uhrzeit": "18:42",
+      "titel": "Gleðileg jól – Julzeit in Skaldenfeld",
+      "titel_en": "Gleðileg jól – Yuletide in Skaldenfeld",
+      "bilder": [
+        "web/bilder/neu/0.7.169-julbaum.jpg",
+        "web/bilder/neu/0.7.169-startseite.jpg",
+        "web/bilder/neu/0.7.169-mission.jpg"
+      ],
+      "neu": [
+        "Bis zum 6. Jänner ist Julzeit: Es schneit leise, dein Jarl und die Bewohner tragen Zipfelmützen, und neben der Halle stehen ein geschmückter Julbaum und ein Strohbock.",
+        "Wer es lieber schlicht mag: Unter ⚙️ Einstellungen lässt sich der Weihnachtsschmuck ausschalten."
+      ],
+      "neu_en": [
+        "It's Yuletide until 6 January: snow falls softly, your Jarl and villagers wear Santa hats, and a decorated Yule tree and a straw Yule goat stand beside the hall.",
+        "Prefer it plain? You can switch the Christmas decorations off under ⚙️ Settings."
+      ]
+    },
+    {
       "version": "0.7.168",
       "datum": "2026-12-23",
       "uhrzeit": "17:10",

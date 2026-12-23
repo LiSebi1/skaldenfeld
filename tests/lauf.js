@@ -39,6 +39,7 @@ await import("./meldungen-kommentar.test.js");
 await import("./ton.test.js");
 await import("./erzaehler.test.js");
 await import("./musik.test.js");
+await import("./weihnachten.test.js");
 await import("./treffer.test.js");
 await import("./zugang.test.js");
 await import("./grenze.test.js");

@@ -26,6 +26,7 @@ import { zeigeKampagne, zeigeEinsatz, zeigeAbschluss, neueFreischaltungen, vorhe
 import { spieleFilm } from "./film.js";
 import { spieleFilmszene } from "./filmszene.js";
 import { zeichneNebel, nebelOverlay } from "./nebel.js";
+import { schneeEinrichten } from "./schnee.js";
 import { probeErlaubt } from "../logik/probe.js";
 import { nebelEinstellung, nebelZiel, nebelAngleichen } from "../logik/atmosphaere.js";
 import { vollbildKnopf } from "./vollbild.js";
@@ -185,6 +186,7 @@ async function start() {
   const umleiten = zuschauLauf || hfWoche ? null : efModus ? null : MI.weiterleitungBeimStart(K, kamp, { mission: missionId, karte: kartenParam }, eigene, location.search);
   if (umleiten) { location.replace(umleiten === "./" ? "./?ansicht=kampagne" : umleiten); return; }   // „Kampagne“ = die Karte, nicht der Startbildschirm
   merkeAdresse();
+  schneeEinrichten();   // Schneefall in der Julzeit (ein Canvas, abschaltbar in den Einstellungen)
   tonEinrichten();   // Ton entsteht beim ersten Antippen (Browser-Regel)
   if (!missionId && !kartenParam && !hfWoche) {   // Kampagnenkarte
     document.body.classList.add("auf-kampagne");

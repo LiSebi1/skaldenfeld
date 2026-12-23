@@ -3,6 +3,9 @@
 // (sx, sy) = Bodenpunkt unter den Füßen. Keine Bilder, kein shadowBlur, kein getImageData, keine Verläufe.
 // Der Canvas-Zustand bleibt unverändert (save/restore).
 
+import { julSchmuck, zeichneMuetze } from "./julschmuck.js";
+import { julMuetzeFuer } from "../logik/weihnachten.js";
+
 const KONTUR = "rgba(30,18,10,0.85)";
 const HAUT = "#e8b98c";
 const GOLD = "#e6bc52";
@@ -307,6 +310,8 @@ function kopf(c, D, hx, hy, t) {
     helmGlanz(c, hx, hy);
     c.fillStyle = fc(_M ? _M.klinge : "#8a9098"); c.fillRect(hx + 1.5, hy - 0.2, 0.55, 2.0);
     c.fillRect(hx - 2.0, hy - 0.3, 0.9, 2.0);
+  } else if (h === "horn" && julSchmuck() && julMuetzeFuer("jarl")) {
+    zeichneMuetze(c, hx, hy, Math.sin(t / 140) * 0.3, fc);   // Julzeit: der Jarl trägt statt des Hörnerhelms eine rote Zipfelmütze
   } else if (h === "horn") {
     // Hörner (hinter der Kappe) in Elfenbein, vorn und hinten ausschwingend
     strich(c, () => { c.moveTo(hx - 1.8, hy - 1.6); c.quadraticCurveTo(hx - 4.4, hy - 2.0, hx - 4.0, hy - 5.0); }, "#efe6cf", 1.15);

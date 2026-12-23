@@ -4,6 +4,32 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.169 — 23.12.2026
+Julzeit: Weihnachtsschmuck vom 20.12. bis 6.1.
+
+### Hinzugefügt
+- **Julzeit** (`src/logik/weihnachten.js`): automatisch vom 20.12. bis einschließlich 6.1. nach Gerätedatum, abschaltbar pro Gerät (localStorage `skaldenfeld-jul`).
+- **Schneefall** (`src/darstellung/schnee.js`, Logik `src/logik/schneefall.js`):
+  - Ein Overlay-Canvas für Startseite, Kampagnenkarte und Mission, nicht anklickbar.
+  - Höchstens ca. 20 fps, Flockenzahl nach Fläche (24–110). Ruht im Hintergrund, Standbild bei „weniger Bewegung“.
+  - In der Mission unter Kopfzeile, Knöpfen und Fenstern. Auf Start und Kampagne blendet er aus, solange ein Fenster offen ist.
+- **Gruß** auf der Startseite: „❄️ Gleðileg jól – Frohe Weihnachten“ bzw. „Merry Christmas“.
+- **Schalter** „❄️ Weihnachtsschmuck“ in den Einstellungen der Startseite, wirkt sofort.
+- **Julmützen** (`src/darstellung/julschmuck.js`): rote Zipfelmütze für Jarl und Bewohner. Krieger, Speerträger, Berserker, Bogenschützen, Hrafnkel und Gegner bleiben unverändert.
+- **Julbaum, Julbock und Laternen** an der Halle (Laternen auch am Wohnhaus). Reine Deko innerhalb des Hallenfelds, kein Spielobjekt; Karten, Bauplätze und Spielstände unverändert.
+- Neue Tests in `tests/weihnachten.test.js`: Zeitraum und Schalter, Flockenzahl und -bewegung, Mützenregel, Baum und Bock im Feld und nicht auf der Halle, Laternen.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+- Browser (Chromium), Desktop und iPhone-Größe: Startseite, Einstellungen, Mission 1, jeweils mit und ohne Schmuck, keine Seitenfehler.
+- Nicht selbst gesehen: echtes iPad/iPhone, Halle Stufe 2 und 3.
+
+### Danke
+- Sebastian
+
 ## 0.7.168 — 23.12.2026
 Neue Kampfmusik.
 

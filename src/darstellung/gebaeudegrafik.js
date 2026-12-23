@@ -5,6 +5,9 @@
 // Zeichenhilfe: Gebäude werden in "u/v/z"-Koordinaten gebaut (u = Richtung rechts-unten,
 // v = Richtung links-unten, z = Höhe), umgerechnet auf den Bildschirm: x = u - v, y = (u + v) / 2 - z.
 
+import { julSchmuck, zeichneJulbaum, zeichneJulbock, zeichneLaterne } from "./julschmuck.js";
+import { LANGHAUS_MASSE, julDekoOrte, julLaternen } from "../logik/weihnachten.js";
+
 export const GEBAEUDE_TYPEN = ["langhaus", "haus", "holzfaeller", "jaeger", "hof", "fischer", "steinmetz", "mine", "schmelze", "schmiede", "lager", "kriegerhalle", "getreidefarm", "wachturm", "koehlerei", "handelsposten"];
 // Bauten der Frostwesen in ihren Lagern (nur eine Stufe, nicht baubar)
 export const LAGER_TYPEN = ["eishoehle", "eishuette", "eiszacke", "felshoehle"];
@@ -26,6 +29,7 @@ const GOLD = "#e6bc52";
 
 // aktueller Zeichenzustand (ein Aufruf = ein Gebäude, kein Neueintritt)
 let C = null, T = 0, ANIM = false, FAHNE = false, AKTIV = false, CLAN = false, SCHUSS = 0;
+let JUL = false;   // Julzeit: Schmuck an deinen fertigen, nicht eingefrorenen Gebäuden
 let BODEN = true;   // false: Schneefleck der Frost-Lager weglassen (die Karte zeichnet ihn vorab als Boden, unter den Figuren)
 
 // Rabenclan: eigener, düsterer Baustil. Alle Farben (Holz, Stein, Stroh, Gras ...) laufen im Rabenmodus durch
@@ -441,7 +445,7 @@ function drachenkopf(vz, u, rz, gold) {
 
 // ---------- Langhaus ----------
 function langhaus(s) {
-  const a = [11, 12.5, 15.5][s], b = [4.6, 5.4, 6.4][s], sh = [0, 2.5, 4][s], wh = [6, 7, 9][s], rh = [5, 6, 8.5][s], ku = [1.2, 2, 3][s];
+  const a = LANGHAUS_MASSE[s].a, b = LANGHAUS_MASSE[s].b, sh = [0, 2.5, 4][s], wh = [6, 7, 9][s], rh = [5, 6, 8.5][s], ku = [1.2, 2, 3][s];
   schatten(a, b);
   const h = halle({ a, b, sh, wh, rh, kurve: ku, ov: 1.6, tu: a * 0.3, tw: 1.9, th: 5.2, first: s === 2 ? GOLD : "#a98150", tuerRahmen: s ? "#3a281a" : null });
   if (s >= 1) {
@@ -468,6 +472,17 @@ function langhaus(s) {
   const [rx, ry] = P(-a * 0.35, 0, h.rz(-a * 0.35));
   rauch(rx, ry - 1, AKTIV ? 3 : 2);
   if (FAHNE) fahne(a * 0.45, 0, h.rz(a * 0.45), 11);
+  if (JUL) {   // Julzeit: Baum und Bock vor der Halle (innerhalb des eigenen Felds), Laternen an der Vorderwand
+    const o = julDekoOrte(s);
+    const [bx, by] = P(o.baum.u, o.baum.v, 0), [kx, ky] = P(o.bock.u, o.bock.v, 0);
+    zeichneJulbaum(C, bx, by, T); zeichneJulbock(C, kx, ky);
+    laternen(a, b, sh + wh * 0.72, 2);
+  }
+}
+
+// Julzeit: warme Laternen an der Vorderwand (höchstens 3 pro Haus)
+function laternen(a, b, z, n) {
+  julLaternen(a, b, n).forEach((l, i) => { const [x, y] = P(l.u, l.v, z); zeichneLaterne(C, x, y, T, i + a); });
 }
 
 // ---------- Wohnhaus ----------
@@ -496,6 +511,7 @@ function haus(s) {
     rauch(x, y, AKTIV ? 3 : 1);
   } else if (AKTIV) { const [x, y] = P(0, 0, h.rz(0)); rauch(x, y, 2); }
   if (FAHNE) fahne(a * 0.5, 0, h.rz(a * 0.5), 10);
+  if (JUL) laternen(a, b, sh + wh * 0.72, 1);
 }
 
 // ---------- Holzfällerhütte ----------
@@ -1854,6 +1870,7 @@ export function zeichneGebaeude(ctx, typ, stufe, cx, cy, opts = {}) {
   const leicht = bau == null && CLAN && !opts.eingefroren && !!opts.rabenfrost;
   const eis = bau == null && opts.eingefroren ? Math.max(0.25, Math.min(1, opts.eingefroren === true ? 1 : +opts.eingefroren || 1)) : leicht ? 0.3 : 0;
   const glitzer = ANIM, tt = T;
+  JUL = bau == null && !CLAN && !eis && julSchmuck();
   if (eis && !leicht) { ANIM = false; AKTIV = false; SCHUSS = 0; }   // eingefroren: steht still
   try {
     if (eis) { FK = new FrostKontext(CLAN ? rabenKontext(ctx) : ctx, Math.round(eis * 4) / 4); C = ctx; frostBoden(leicht ? 0.5 : eis); C = FK; }
@@ -1865,6 +1882,7 @@ export function zeichneGebaeude(ctx, typ, stufe, cx, cy, opts = {}) {
   } finally {
     ctx.restore();
     C = null; FK = null; BODEN = true;
+    JUL = false;
   }
 }
 

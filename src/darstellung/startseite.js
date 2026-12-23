@@ -12,6 +12,8 @@ import { sprachUmschalter } from "./konto.js";
 import { zeigeEinladung } from "./installieren.js";
 import { t } from "../sprache.js";
 import { ranglisteHolen, zeigeRangliste } from "./rangliste.js";
+import { julAktiv, julWert, julSetzen } from "./schnee.js";
+import { julZeit } from "../logik/weihnachten.js";
 
 function el(tag, attr = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -39,7 +41,9 @@ const CSS = `
 #startseite .st-rund{flex:none;width:42px;height:42px;border-radius:50%;border:1px solid rgba(240,231,214,.2);background:rgba(22,19,17,.7);color:var(--text);font-size:18px;cursor:pointer;display:grid;place-items:center;padding:0}
 #startseite .st-rund.an{border-color:rgba(104,194,88,.6)}
 #startseite .st-rund:hover{border-color:var(--gold)}
-#startseite .st-spruch{flex:1 0 auto;display:flex;align-items:flex-end;padding-top:24px;padding-bottom:18px}
+#startseite .st-spruch{flex:1 0 auto;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding-top:24px;padding-bottom:18px}
+#startseite .st-jul{margin:12px 0 0;font:700 clamp(17px,2.2vw,22px)/1.2 'Grenze Gotisch',Georgia,serif;letter-spacing:.03em;color:#e9f4fb;text-shadow:0 2px 14px rgba(0,0,0,.9),0 0 3px rgba(0,0,0,.7)}
+#startseite .st-jul[hidden]{display:none}
 #startseite .st-spruch h1{font:800 clamp(34px,5vw,58px)/1 'Grenze Gotisch',Georgia,serif;margin:0;text-shadow:0 4px 30px rgba(0,0,0,.8);max-width:12em;text-wrap:balance}
 #startseite .st-spruch h1 em{font-style:normal;color:var(--glut2)}
 #startseite .st-karten{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:14px;padding-bottom:18px}
@@ -150,10 +154,12 @@ export function zeigeStartseite(opts) {
   const discord = el("a", { class: "st-ruhig", href: DISCORD_LINK, target: "_blank", rel: "noopener" }, "💬 Discord");
   const einfKnopf = el("button", { type: "button", class: "st-rund", id: "st-einfuehrung", "aria-label": t("Einführung", "Introduction"), title: t("Einführung wiederholen", "Replay the introduction"), onclick: () => opts.onEinfuehrung?.() }, "📖");   // Wiederholen der geführten Einführung – oben neben Konto (Wunsch Sebastian 21.12.2026)
 
+  const julGruss = el("p", { class: "st-jul", id: "st-jul" }, t("❄️ Gleðileg jól – Frohe Weihnachten", "❄️ Gleðileg jól – Merry Christmas"));   // nur in der Julzeit und solange der Schmuck an ist
+  julGruss.hidden = !julAktiv();
   const wurzel = el("section", { id: "startseite", class: "startseite", "aria-label": "Skaldenfeld" },
     el("div", { class: "st-bild" }),
     el("div", { class: "st-innen st-oben" }, el("img", { src: "web/logo.svg", alt: "", width: 42, height: 42 }), el("b", {}, "Skaldenfeld"), el("span", { class: "st-alpha" }, "ALPHA"), opts.onEinfuehrung ? einfKnopf : null, kontoKnopf, einstKnopf),
-    el("div", { class: "st-innen st-spruch" }, el("h1", {}, sp[0], el("em", {}, sp[1]))),
+    el("div", { class: "st-innen st-spruch" }, el("h1", {}, sp[0], el("em", {}, sp[1])), julGruss),
     el("div", { class: "st-innen st-karten" }, hauptKarte, kampagneKarte, rangKarte),
     el("div", { class: "st-innen st-unten" }, neuKnopf, mehrKnopf, melder, discord, el("span", { class: "st-ver" }, opts.version ? "v" + opts.version : "")));
   document.body.appendChild(wurzel);
@@ -166,6 +172,13 @@ export function zeigeStartseite(opts) {
     let zu = null;
     if (!alsAppSchonInstalliert()) zeilen.push(el("div", { class: "st-zeile" }, el("span", {}, t("Als App installieren", "Install as an app")),
       el("button", { type: "button", class: "k-knopf sek", onclick: () => { zu?.(); zeigeEinladung({ auto: false }); } }, t("📲 Anleitung", "📲 How to"))));
+    if (julZeit()) {   // Weihnachtsschmuck (Schnee, Gruß, Mützen, Baum): nur in der Julzeit zeigen, wirkt sofort
+      const jul = el("button", { type: "button", class: "k-knopf sek", id: "st-jul-schalter", role: "switch" });
+      const zeige = () => { const an = julAktiv(); jul.setAttribute("aria-checked", an ? "true" : "false"); jul.textContent = an ? t("An", "On") : t("Aus", "Off"); julGruss.hidden = !an; };
+      jul.onclick = () => { julSetzen(julAktiv() ? "0" : null); zeige(); };   // aus = "0", an = Wert entfernen (dann gilt das Datum)
+      zeige();
+      zeilen.push(el("div", { class: "st-zeile" }, el("span", {}, t("❄️ Weihnachtsschmuck", "❄️ Christmas decorations")), jul));
+    }
     zu = fenster(wurzel, t("⚙️ Einstellungen", "⚙️ Settings"), zeilen);
   }
   // Wochen-Rangliste: Daten frisch vom Server holen, Karte auffrischen, Fenster zeigen

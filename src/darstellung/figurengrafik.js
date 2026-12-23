@@ -3,6 +3,9 @@
 // (sx, sy) = Bodenpunkt unter den Füßen bzw. Mitte des Objekts am Boden.
 // Keine Bilder, keine Schatten-Blur, keine Verläufe, kein getImageData. Der Canvas-Zustand bleibt unverändert.
 
+import { julSchmuck, zeichneMuetze } from "./julschmuck.js";
+import { julMuetzeFuer } from "../logik/weihnachten.js";
+
 const KONTUR = "rgba(30,18,10,0.85)";
 const HAUT = "#e8b98c";
 
@@ -340,6 +343,8 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
   if ((o.kleid | 0) % 4 === 3) { // Eisenhelm bei einigen
     c.fillStyle = "#9aa0a8"; c.strokeStyle = KONTUR; c.lineWidth = 0.5;
     c.beginPath(); c.arc(hx, hy - 0.2, 2.25, Math.PI, Math.PI * 2); c.closePath(); c.fill(); c.stroke();
+  } else if (julSchmuck() && julMuetzeFuer("siedler", { clan: o.clan })) {   // Julzeit: rote Zipfelmütze (Siedler ohne Helm, keine Gegner/Händler)
+    zeichneMuetze(c, hx, hy, pose === "gehen" ? armSw * 0.6 : 0);
   }
 
   // --- Arme + Werkzeug
