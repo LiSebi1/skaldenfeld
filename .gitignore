@@ -30,7 +30,7 @@ stimmen-test.html
 werkzeuge/stimme/.venv-cb/
 werkzeuge/stimme/referenz/*
 !werkzeuge/stimme/referenz/deutsch-b.wav
-werkzeuge/stimme/__pycache__/
+__pycache__/
 
 # Social-Pakete (Instagram/TikTok), vom Werkzeug werkzeuge/social/paket.py erzeugt – nur lokal
 social-pakete/
