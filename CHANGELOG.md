@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.178 — 24.12.2026
+Website: Der Text zum Eisriesen stimmt jetzt mit dem Spiel überein.
+
+### Hinzugefügt
+- Nichts Neues im Spiel.
+
+### Bugs
+- **Text zum Eisriesen auf der Website (DE/EN):** Dort stand, nur Speere könnten ihn aufhalten. Alle Truppen können ihn verletzen, Speere treffen ihn am härtesten.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`).
+
+### Danke
+- Sebastian
+
 ## 0.7.177 — 24.12.2026
 Der Eisriese wird ein richtiger Endgegner.
 
