@@ -4,6 +4,25 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.173 — 24.12.2026
+Flagge in der Rangliste für alle, Land im Konto wählbar.
+
+### Hinzugefügt
+- **Land wählen:** Im Konto-Menü gibt es „🌍 Land“ mit allen Ländern und „Kein Land zeigen“. Eine Wahl hält immer und wird nie durch einen erratenen Wert überschrieben (Feld `landWahl` am Konto, alte Konten bleiben gültig).
+- Neuer Endpunkt `POST /api/rangliste/land` (nur angemeldet, Kopf `X-Skaldenfeld`, höchstens 512 Byte, eigene Bremse, feste Länderliste in `src/logik/laender.js`).
+- Datenschutzseite (DE/EN) um das frühere Speichern und die Wahlmöglichkeit ergänzt.
+
+### Bugs
+- **Eigene Zeile ohne Flagge:** Das Land wurde erst beim Einsenden eines Ergebnisses gespeichert. Wer vor v0.7.155 gespielt hatte, hatte deshalb keine Flagge. Jetzt merkt es sich das Spiel schon beim Öffnen der Rangliste.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release). 4 neue Tests; Gegenprobe ohne den Endpunkt: rot.
+- Browser (Chromium), Desktop und iPhone-Größe: Flagge erscheint beim Öffnen, Land ändern und ausblenden.
+- Nicht selbst geprüft: echtes iPad/iPhone.
+
+### Danke
+- Sebastian
+
 ## 0.7.172 — 24.12.2026
 Julschmuck: Mützen für alle, Julbaum und Julbock neben der Halle.
 

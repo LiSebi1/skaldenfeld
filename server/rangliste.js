@@ -28,14 +28,19 @@
 // Schnittstelle:
 //   GET  /api/rangliste            aktuelle Woche: Herausforderung, Restzeit, Top 10, eigener Stand (wenn angemeldet), Teilnehmer, Vorwoche (Top 3)
 //   POST /api/rangliste/ergebnis   { woche, wert, dauer_s, wand_s, verlauf, land? } (nur angemeldet, Kopf X-Skaldenfeld: 1)
+//   POST /api/rangliste/land       { art: "raten", land } (erratenes Land beim Öffnen; nur wenn das Konto noch keins hat) oder
+//                                  { art: "wahl", land } (ausdrücklich gewählt; land null/"" = „Kein Land zeigen“, hält und wird nie wieder überraten)
+//                                  gleiche Schutzprüfungen wie das Ergebnis (angemeldet, Kopf X-Skaldenfeld: 1, Größe, eigene Bremse); Antwort { ok, land, kein }
 // Fehlertexte: Deutsch, mit Kopf „X-Sprache: en“ Englisch.
 
 import { readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync, unlinkSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { sitzungPruefen, cookieWert, sende, koerper, kontoLandSetzen } from "./konto.js";
+import { sitzungPruefen, cookieWert, sende, koerper, kontoLandSetzen, kontoLandWaehlen, kontoLandWert, KEIN_LAND } from "./konto.js";
 import * as HF from "../src/logik/herausforderung.js";
+import { LAENDER } from "../src/logik/laender.js";
 
 export const MAX_KOERPER = 16 * 1024;
+const MAX_KOERPER_LAND = 512;
 export const MAX_JE_TAG = HF.MAX_VERSUCHE_TAG;   // 40 je Konto und Tag
 export const BURST_MAX = 6;                       // höchstens 6 Einreichungen je Konto in 60 s (Bremse gegen Dauerfeuer)
 export const TOP_ANZAHL = 10;
@@ -43,12 +48,7 @@ export const BEHALTEN_MS = 366 * 864e5;           // 12 Monate (+1 Tag Luft) nac
 const MAX_AUFFAELLIG = 20;                        // je Konto und Woche (Speicher schonen)
 
 // ---------- Land ----------
-// Gültige ISO-3166-1-Codes (Alpha-2). Alles andere wird ignoriert (kein Land).
-export const LAENDER = new Set(("AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ " +
-  "DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP " +
-  "KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM " +
-  "PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ " +
-  "UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW").split(" "));
+export { LAENDER };
 // Prüft einen vom Spiel geschickten Wert: gültiger Code (Großbuchstaben) oder null
 export function landPruefen(v) {
   if (typeof v !== "string") return null;
@@ -152,7 +152,8 @@ const MEDAILLE = ["🥇", "🥈", "🥉"];
 // GET /api/rangliste
 // Land eines Eintrags: festes Land im Eintrag bzw. gemerktes Land des Kontos, sonst null (öffentlich: kein Unterschied zwischen beiden)
 // kontoLand(id) → Land aus dem Konto (Feld `land`) oder null; ohne diese Funktion zählt nur das Land im Eintrag
-const landVon = (kontoLand, id, eintragLand) => { const l = kontoLand ? kontoLand(id) : null; return LAENDER.has(l) ? l : eintragLand && LAENDER.has(eintragLand) ? eintragLand : null; };
+// „Kein Land zeigen“ (KEIN_LAND) am Konto: auch der Eintrag in der Woche springt dann nicht ein
+const landVon = (kontoLand, id, eintragLand) => { const l = kontoLand ? kontoLand(id) : null; if (l === KEIN_LAND) return null; return LAENDER.has(l) ? l : eintragLand && LAENDER.has(eintragLand) ? eintragLand : null; };
 function ranglisteGrundLesen(ablage, plan, name, jetzt, kontoLand) {
   const a = HF.aktuell(plan, jetzt);
   if (a.zustand === "keine") return { zustand: "keine" };
@@ -174,7 +175,7 @@ function ranglisteGrundLesen(ablage, plan, name, jetzt, kontoLand) {
   let ich = null;
   if (name) {
     const s = wo.spieler[name], m = liste.find((x) => x.id === name);
-    ich = { name: s?.name || name, bestwert: m ? m.wert : null, platz: m ? zeile(m).platz : null, versuche: s?.versuche || 0, wirdGeprueft: wirdGeprueft(art, s), abzeichen: medaille.get(name) || null, land: landVon(kontoLand, name, s?.land) };
+    ich = { name: s?.name || name, bestwert: m ? m.wert : null, platz: m ? zeile(m).platz : null, versuche: s?.versuche || 0, wirdGeprueft: wirdGeprueft(art, s), abzeichen: medaille.get(name) || null, land: landVon(kontoLand, name, s?.land), ...(kontoLand && kontoLand(name) === KEIN_LAND ? { landKein: true } : {}) };
   }
   return { ...grund, beginn: a.beginn, ende: a.ende, restMs: a.restMs, teilnehmer: liste.length, top, ich, vorwoche };
 }
@@ -364,10 +365,11 @@ export function wochenpostDaten(ablage, plan, jetzt = Date.now()) {
 export function ranglisteHandler(kontoAbl, ablage, plan, opts = {}) {
   const jetzt = opts.jetzt || (() => Date.now());
   const bremse = opts.bremse || einreichBremse(jetzt);
+  const landBremse = opts.landBremse || einreichBremse(jetzt, { max: 20 });
   const holePlan = typeof plan === "function" ? plan : () => plan;
   return async function rangliste(req, res) {
     const url = req.url.split("?")[0];
-    if (url !== "/api/rangliste" && url !== "/api/rangliste/ergebnis") return false;
+    if (url !== "/api/rangliste" && url !== "/api/rangliste/ergebnis" && url !== "/api/rangliste/land") return false;
     const en = /^en/i.test(String(req.headers["x-sprache"] || ""));
     const fehler = (code, grund) => sende(res, code, { fehler: en ? grund[1] : grund[0] });
     try {
@@ -375,11 +377,24 @@ export function ranglisteHandler(kontoAbl, ablage, plan, opts = {}) {
       if (url === "/api/rangliste") {
         if (req.method !== "GET") return fehler(405, ["Nur GET", "GET only"]), true;
         const konten = kontoAbl.konten();   // einmal lesen: Land je Eintrag aus dem Konto
-        return sende(res, 200, ranglisteLesen(ablage, holePlan(), name, jetzt(), (id) => (Object.hasOwn(konten, id) ? konten[id].land : null))), true;
+        return sende(res, 200, ranglisteLesen(ablage, holePlan(), name, jetzt(), (id) => (Object.hasOwn(konten, id) ? kontoLandWert(konten[id]) : null))), true;
       }
       if (req.method !== "POST") return fehler(405, ["Nur POST", "POST only"]), true;
       if (req.headers["x-skaldenfeld"] !== "1") return fehler(403, ["Nicht erlaubt", "Not allowed"]), true;   // gegen fremde Seiten
       if (!name) return fehler(401, ["Nicht angemeldet", "Not logged in"]), true;
+      if (url === "/api/rangliste/land") {   // Land merken (erratener Wert beim Öffnen) oder ausdrücklich wählen; gleiche Schutzprüfungen, eigene Bremse
+        if (!landBremse.erlaubt(name)) return fehler(429, ["Zu viele Anfragen – bitte kurz warten.", "Too many requests – please wait a moment."]), true;
+        const b = await koerper(req, MAX_KOERPER_LAND);
+        const kinder = b && typeof b === "object" && !Array.isArray(b) ? b : {};
+        if (kinder.art !== "raten" && kinder.art !== "wahl") return fehler(400, ["Fehlerhafte Anfrage", "Bad request"]), true;
+        if (kinder.art === "wahl" && (kinder.land === null || kinder.land === "")) { kontoLandWaehlen(kontoAbl, name, null); return sende(res, 200, { ok: true, land: null, kein: true }), true; }
+        const c = landPruefen(kinder.land);
+        if (!c) return fehler(400, ["Ungültiges Land", "Invalid country"]), true;
+        if (kinder.art === "wahl") { kontoLandWaehlen(kontoAbl, name, c); return sende(res, 200, { ok: true, land: c, kein: false }), true; }
+        const neu = kontoLandSetzen(kontoAbl, name, c);   // der erste Wert bleibt, eine Wahl bleibt immer
+        const jetztWert = kontoLandWert(kontoAbl.konten()[name]);
+        return sende(res, 200, { ok: true, gespeichert: neu, land: jetztWert === KEIN_LAND ? null : jetztWert, kein: jetztWert === KEIN_LAND }), true;
+      }
       if (!bremse.erlaubt(name)) return fehler(429, ["Zu viele Ergebnisse auf einmal – bitte kurz warten.", "Too many results at once – please wait a moment."]), true;
       const b = await koerper(req, MAX_KOERPER);
       const konto = { name, anzeige: kontoAbl.konten()[name]?.anzeige || name, landSetzen: (c) => kontoLandSetzen(kontoAbl, name, c) };

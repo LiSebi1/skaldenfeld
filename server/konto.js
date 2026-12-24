@@ -229,14 +229,36 @@ export function sitzungBeenden(ablage, token) {
 }
 
 // ---------- Land (Rangliste) ----------
-// Land des Spielers als Zwei-Buchstaben-Code am Konto (Feld `land`). Der erste gültige Wert bleibt. Gibt true zurück, wenn gespeichert wurde.
+// Land des Spielers als Zwei-Buchstaben-Code am Konto. Felder: `land` (der Code, der gezeigt wird) und `landWahl` (nur bei ausdrücklicher Wahl:
+// derselbe Code oder "-" für „Kein Land zeigen“). Ein erratener Wert (aus der Browsersprache) wird nur gespeichert, solange das Konto weder
+// ein Land noch eine Wahl hat – der erste bleibt. Eine Wahl überschreibt alles, auch „kein Land“; ein erratener Wert nie eine Wahl.
+// Alte Konten haben nur `land` und bleiben unverändert gültig. Die Prüfung auf echte Ländercodes macht der Aufrufer (server/rangliste.js).
+export const KEIN_LAND = "-";
+// Wirksamer Wert eines Kontos: Ländercode, KEIN_LAND ("-") oder null (noch nichts)
+export function kontoLandWert(k) {
+  if (!k || typeof k !== "object") return null;
+  if (k.landWahl === KEIN_LAND) return KEIN_LAND;
+  return /^[A-Z]{2}$/.test(k.land || "") ? k.land : null;
+}
+// Erratenen Wert merken (Gibt true zurück, wenn gespeichert wurde)
 export function kontoLandSetzen(ablage, name, code) {
   const c = typeof code === "string" ? code.trim().toUpperCase() : "";
   if (!/^[A-Z]{2}$/.test(c)) return false;
   name = nameNormal(name);
   const k = ablage.konten();
-  if (!Object.hasOwn(k, name) || k[name].land) return false;
+  if (!Object.hasOwn(k, name) || k[name].land || k[name].landWahl) return false;
   k[name].land = c;
+  ablage.kontenSchreiben(k);
+  return true;
+}
+// Ausdrückliche Wahl: Code oder null (= „Kein Land zeigen“); überschreibt jeden früheren Wert. Gibt true zurück, wenn das Konto existiert.
+export function kontoLandWaehlen(ablage, name, code) {
+  const c = code == null ? null : typeof code === "string" ? code.trim().toUpperCase() : "";
+  if (c !== null && !/^[A-Z]{2}$/.test(c)) return false;
+  name = nameNormal(name);
+  const k = ablage.konten();
+  if (!Object.hasOwn(k, name)) return false;
+  if (c === null) k[name].landWahl = KEIN_LAND; else { k[name].land = c; k[name].landWahl = c; }
   ablage.kontenSchreiben(k);
   return true;
 }

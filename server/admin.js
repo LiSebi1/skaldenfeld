@@ -39,7 +39,7 @@ import { externStatus, externErzeugen, externAusschalten } from "./extern.js";
 import { webhookPruefen, uhrzeitPruefen, wienZeit, wienZuMs, karteLesen, KARTE_MUSTER, discordVorschau, discordPosten, wochenpostAnsicht, wochenpostPosten, senden as discordSenden } from "./discord.js";
 import { ranglisteAdminAnsicht, entscheidungSetzen } from "./rangliste.js";
 import { nameNormal, NAME_MUSTER, PASSWORT_MIN, kontoAnlegen, alleAbmelden, kontoSperren, geschenkSetzen, testKontoSetzen, alphaSetzen,
-  sitzungPruefen, cookieWert, sende, koerper, bremse } from "./konto.js";
+  sitzungPruefen, cookieWert, sende, koerper, bremse, kontoLandWert, KEIN_LAND } from "./konto.js";
 
 const SCRYPT = { N: 16384, r: 8, p: 1 };
 const ADMIN_STUNDEN = 12;
@@ -586,7 +586,9 @@ export function aufgabenAnsicht(A, wurzel, opts = {}, jetzt = Date.now(), sysd =
 }
 
 // Land eines Kontos (Feld `land` in konten.json) für die Rangliste; liest die Konten einmal
-const kontoLandFunktion = (K) => { const k = K.konten(); return (id) => (Object.hasOwn(k, id) ? k[id].land || null : null); };
+// Land eines Kontos für die Admin-Listen: Code oder null (auch bei „Kein Land zeigen“)
+const landAnzeige = (k) => { const l = kontoLandWert(k); return l === KEIN_LAND ? null : l; };
+const kontoLandFunktion = (K) => { const k = K.konten(); return (id) => (Object.hasOwn(k, id) ? kontoLandWert(k[id]) : null); };
 
 // ---------- Daten für die Oberfläche ----------
 function lesJson(p, std) { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return std; } }
@@ -600,7 +602,7 @@ export function imSpielListe(K, A, jetzt = Date.now()) {
   const konten = K.konten(), nutz = A.nutzung();
   return Object.entries(nutz).filter(([name, n]) => n && jetzt - (n.zuletzt || 0) <= IM_SPIEL_MS && konten[name] && !konten[name].intern)
     .map(([name, n]) => { const k = konten[name], s = Array.isArray(n.sitz) && n.sitz.length ? n.sitz[n.sitz.length - 1] : null;
-      return { name, anzeige: k.anzeige || name, geraet: n.letzteArt || null, land: /^[A-Z]{2}$/.test(k.land || "") ? k.land : null, test: !!k.test, seit: s && Number.isFinite(s.b) ? s.b : null }; })
+      return { name, anzeige: k.anzeige || name, geraet: n.letzteArt || null, land: landAnzeige(k), test: !!k.test, seit: s && Number.isFinite(s.b) ? s.b : null }; })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 export function spielerListe(K, A, wurzel, jetzt = Date.now()) {
@@ -617,7 +619,7 @@ export function spielerListe(K, A, wurzel, jetzt = Date.now()) {
     const n = nutz[name] || {};
     const zuletzt = Math.max(n.zuletzt || 0, st.aktiv?.seit || 0) || null;
     return {
-      name, erstellt: k.erstellt || null, gesperrt: !!k.gesperrt, test: !!k.test, gruppe: k.intern ? String(k.intern.gruppe || "intern").slice(0, 30) : "echt", kennzeichen: k.intern && k.intern.kennzeichen ? String(k.intern.kennzeichen).slice(0, 8) : null, land: /^[A-Z]{2}$/.test(k.land || "") ? k.land : null,
+      name, erstellt: k.erstellt || null, gesperrt: !!k.gesperrt, test: !!k.test, gruppe: k.intern ? String(k.intern.gruppe || "intern").slice(0, 30) : "echt", kennzeichen: k.intern && k.intern.kennzeichen ? String(k.intern.kennzeichen).slice(0, 8) : null, land: landAnzeige(k),
       anzeige: k.anzeige || name, alpha: !!k.alpha, registriert: k.registriert || null, alphaSeit: k.alphaSeit || null, email: k.email || null, neuigkeiten: !!k.neuigkeiten, herkunft: k.herkunft || null,
       zuletztAktiv: zuletzt, geraet: n.letzteArt || null, angemeldeteGeraete: geraeteJe[name] || 0,
       fortschritt: { geschafft, sterne: Object.values(ms).reduce((a, e) => a + e.sterne, 0), clanRuhm: Math.round(kamp?.clanRuhm || 0),

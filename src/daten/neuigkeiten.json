@@ -2,6 +2,25 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.173",
+      "datum": "2026-12-24",
+      "uhrzeit": "11:55",
+      "titel": "Zeig deine Flagge",
+      "titel_en": "Show your flag",
+      "neu": [
+        "Im Konto-Menü kannst du unter „🌍 Land“ wählen, welche Flagge in der Rangliste vor deinem Namen steht – oder sie ausblenden."
+      ],
+      "neu_en": [
+        "In the account menu under “🌍 Country” you can choose which flag appears before your name on the leaderboard – or hide it."
+      ],
+      "behoben": [
+        "In der Rangliste fehlte bei manchen Spielern die Flagge. Sie erscheint jetzt, sobald du die Rangliste öffnest."
+      ],
+      "behoben_en": [
+        "Some players had no flag on the leaderboard. It now appears as soon as you open the leaderboard."
+      ]
+    },
+    {
       "version": "0.7.172",
       "datum": "2026-12-24",
       "uhrzeit": "11:51",

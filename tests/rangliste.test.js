@@ -8,7 +8,7 @@ import { test, gleich, wahr } from "./pruef.js";
 import * as HF from "../src/logik/herausforderung.js";
 import * as MI from "../src/logik/mission.js";
 import { ranglisteAblage, ranglisteHandler, ranglisteLesen, ergebnisAnnehmen, ranglisteAufraeumen, einreichBremse, topDrei, MAX_JE_TAG } from "../server/rangliste.js";
-import { kontoAblage, registrieren, sitzungStarten } from "../server/konto.js";
+import { kontoAblage, registrieren, sitzungStarten, kontoLandWert, kontoLandSetzen, kontoLandWaehlen } from "../server/konto.js";
 
 console.log("Wochen-Rangliste (Server + Logik):");
 
@@ -360,6 +360,80 @@ test("Ablage: kaputte oder fehlende Wochen-Datei gibt eine leere Woche (kein Abs
   gleich(abl.lies("2026-W52").spieler, {}); writeFileSync(join(abl.ordner, "2026-W53.json"), "kein json"); gleich(abl.lies("2026-W53").spieler, {});
   let fehler = null; try { abl.schreibe("../boese", {}); } catch (e) { fehler = e; } wahr(fehler, "ungültiger Name wird abgelehnt");
   gleich(abl.lies("../x").spieler, {});
+});
+
+// ---------- Land: beim Öffnen merken, wählen, „Kein Land zeigen“ ----------
+for (const n of ["Landa", "Landb", "Landc"]) {
+  const r = registrieren(KA, { name: n, passwort: "geheim-" + n + "-1", email: n.toLowerCase() + "@beispiel.test", agb: true, datenschutz: true });
+  if (!r.ok) throw new Error("Konto: " + r.grund);
+  COOKIE[n] = "skaldenfeld_sitzung=" + sitzungStarten(KA, r.name);
+}
+const landPost = (n, body, kopf = {}) => http("POST", "/api/rangliste/land", { kopf: { ...X, ...(n ? { Cookie: COOKIE[n] } : {}), ...kopf }, body });
+const landKonto = (n) => KA.konten()[n.toLowerCase()];
+const ichLand = async (n) => (await lesen(n)).json.ich;
+// Landa: Öffnen → geraten; der erste Wert bleibt; Wahl überschreibt; geratener Wert überschreibt die Wahl nicht
+const l1 = await landPost("Landa", { art: "raten", land: "AT" });
+const l1ich = await ichLand("Landa");
+const l2 = await landPost("Landa", { art: "raten", land: "DE" });
+const l2k = landKonto("Landa").land;
+const l3 = await landPost("Landa", { art: "wahl", land: "NO" });
+const l4 = await landPost("Landa", { art: "raten", land: "AT" });
+const l4ich = await ichLand("Landa");
+// Landa sendet danach ein Ergebnis mit anderem Land: die Wahl bleibt
+await senden("Landa", wertBody(1000, { land: "FR" }));
+const l5ich = await ichLand("Landa");
+// Landb: „Kein Land zeigen“ hält, auch gegen Raten und gegen ein Ergebnis mit Land
+const k0 = await landPost("Landb", { art: "wahl", land: null });
+const k1 = await landPost("Landb", { art: "raten", land: "AT" });
+await senden("Landb", wertBody(1100, { land: "AT" }));
+const k2 = await lesen("Landb"), kT = (await lesen(null)).json.top.find((z) => z.name === "Landb");
+// danach wieder ein Land wählen: wirkt
+const k3 = await landPost("Landb", { art: "wahl", land: "se" });
+// Fehlerfälle
+const f1 = await landPost("Landc", { art: "raten", land: "ZZ" }), f2 = await landPost("Landc", { art: "wahl", land: "Deutschland" }), f3 = await landPost("Landc", { art: "wahl", land: 12 });
+const f4 = await landPost("Landc", { art: "x", land: "AT" }), f5 = await landPost("Landc", [1, 2]);
+const fOhneSitzung = await landPost(null, { art: "raten", land: "AT" });
+const fOhneKopf = await landPost("Landc", { art: "raten", land: "AT" }, { "X-Skaldenfeld": "0" });
+const fFremd = await landPost("Landc", { art: "raten", land: "AT" }, { Origin: "https://boese.example", "X-Skaldenfeld": "" });
+const fGross = await http("POST", "/api/rangliste/land", { kopf: { ...X, Cookie: COOKIE.Landc }, roh: JSON.stringify({ art: "raten", land: "AT", x: "a".repeat(2000) }) });
+const fGet = await http("GET", "/api/rangliste/land", { kopf: { Cookie: COOKIE.Landc } });
+const fEn = await landPost("Landc", { art: "raten", land: "ZZ" }, { "X-Sprache": "en" });
+const landcOhne = landKonto("Landc");
+test("Land: beim Öffnen gemerkt, der erste bleibt, Wahl überschreibt, Raten überschreibt Wahl nie", () => {
+  gleich(l1.status, 200); gleich(l1.json.gespeichert, true); gleich(l1.json.land, "AT");
+  gleich(l1ich.land, "AT", "die Zeile zeigt sofort das Land");
+  gleich(l2.json.gespeichert, false); gleich(l2k, "AT", "der erste erratene Wert bleibt");
+  gleich(l3.json, { ok: true, land: "NO", kein: false }); gleich(landKonto("Landa").land, "NO"); gleich(landKonto("Landa").landWahl, "NO");
+  gleich(l4.json.gespeichert, false); gleich(l4ich.land, "NO", "Raten überschreibt die Wahl nicht");
+  gleich(l5ich.land, "NO", "ein Ergebnis mit anderem Land überschreibt die Wahl nicht");
+});
+test("Land: „Kein Land zeigen“ hält (auch gegen Raten, Ergebnis und Ersatz aus dem Wocheneintrag)", () => {
+  gleich(k0.json, { ok: true, land: null, kein: true }); gleich(k1.json.gespeichert, false); gleich(k1.json.kein, true);
+  gleich(k2.json.ich.land, null); gleich(k2.json.ich.landKein, true); gleich(kT?.land, null, "auch in der Tabelle keine Flagge");
+  // Ersatz aus dem Wocheneintrag darf bei „kein Land“ nicht einspringen; ohne Wahl springt er ein (Gegenprobe)
+  const abl = ranglisteAblage(mkdtempSync(join(tmpdir(), "skf-rl-landkein-")));
+  abl.schreibe("2026-W52", { woche: "2026-W52", spieler: { a: { name: "A", versuche: 1, bester: { wert: 100, zeit: 1 }, land: "DE" }, b: { name: "B", versuche: 1, bester: { wert: 200, zeit: 1 }, land: "DE" } } });
+  const kl = (id) => (id === "a" ? "-" : null);
+  const r = ranglisteLesen(abl, PLAN, "a", W52, kl);
+  gleich(r.top.find((z) => z.name === "A").land, null, "kein Land: kein Ersatz"); gleich(r.top.find((z) => z.name === "B").land, "DE", "ohne Wahl springt der Eintrag ein");
+  gleich(r.ich.land, null); gleich(r.ich.landKein, true);
+  gleich(k3.json, { ok: true, land: "SE", kein: false }); gleich(landKonto("Landb").land, "SE");
+});
+test("Land: ungültiger Code, fehlende Sitzung, fehlender Kopf (fremde Herkunft), zu groß, falsche Methode werden abgelehnt", () => {
+  gleich([f1.status, f2.status, f3.status, f4.status, f5.status], [400, 400, 400, 400, 400]);
+  gleich(fOhneSitzung.status, 401); gleich(fOhneKopf.status, 403); gleich(fFremd.status, 403); gleich(fGross.status, 413); gleich(fGet.status, 405);
+  gleich(fEn.json.fehler, "Invalid country"); gleich(f1.json.fehler, "Ungültiges Land");
+  wahr(landcOhne.land === undefined && landcOhne.landWahl === undefined, "nichts gespeichert");
+});
+test("Land: altes Konto nur mit `land` bleibt gültig; Wahl und Raten am Konto (Logik, Gegenprobe)", () => {
+  const ord = mkdtempSync(join(tmpdir(), "skf-rl-landkonto-")), ka = kontoAblage(ord);
+  const r = registrieren(ka, { name: "Altkonto", passwort: "geheim-alt-1", email: "alt@beispiel.test", agb: true, datenschutz: true });
+  const k = ka.konten(); k[r.name].land = "IT"; ka.kontenSchreiben(k);   // altes Format: nur `land`
+  gleich(kontoLandWert(ka.konten()[r.name]), "IT"); gleich(kontoLandSetzen(ka, r.name, "FR"), false); gleich(ka.konten()[r.name].land, "IT");
+  gleich(kontoLandWaehlen(ka, r.name, "FR"), true); gleich(kontoLandWert(ka.konten()[r.name]), "FR");
+  gleich(kontoLandWaehlen(ka, r.name, null), true); gleich(kontoLandWert(ka.konten()[r.name]), "-"); gleich(kontoLandSetzen(ka, r.name, "DE"), false);
+  gleich(kontoLandWaehlen(ka, r.name, "x1"), false); gleich(kontoLandWaehlen(ka, "gibtesnicht", "DE"), false);
+  gleich(kontoLandWert(null), null); gleich(kontoLandWert({}), null); gleich(kontoLandWert({ land: "xx" }), null);
 });
 
 server.close();

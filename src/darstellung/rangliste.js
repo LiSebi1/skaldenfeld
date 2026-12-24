@@ -4,6 +4,7 @@
 
 import { t, tx, SPRACHE } from "../sprache.js";
 import { wertText, restZerlegt } from "../logik/herausforderung.js";
+import { LAENDER } from "../logik/laender.js";
 
 const KOPF = { "Content-Type": "application/json", "X-Skaldenfeld": "1", "X-Sprache": SPRACHE };
 
@@ -54,6 +55,29 @@ export function flaggenUnterstuetzt() {
 export function landZeichen(code, ok = flaggenUnterstuetzt()) {
   if (!flaggeEmoji(code)) return null;
   return el("span", { class: ok ? "rl-flagge" : "rl-land", title: landName(code), "aria-label": landName(code) }, ok ? flaggeEmoji(code) : code);
+}
+
+// Alle wählbaren Länder in der Spielsprache, nach Name sortiert: [{ code, name }]
+export function landListe() {
+  const lk = SPRACHE === "en" ? "en" : "de";
+  return [...LAENDER].map((code) => ({ code, name: landName(code) })).sort((a, b) => a.name.localeCompare(b.name, lk));
+}
+// POST /api/rangliste/land: { art: "raten" | "wahl", land }; Antwort { ok, land, kein, gespeichert? } oder null (Fehler werden still geschluckt)
+async function landSenden(art, land) {
+  try {
+    const r = await fetch("/api/rangliste/land", { method: "POST", credentials: "same-origin", headers: KOPF, body: JSON.stringify({ art, land }) });
+    return r.ok ? await r.json() : null;
+  } catch (_) { return null; }
+}
+// Erratenes Land beim Öffnen der Rangliste merken – höchstens einmal je Seitenaufruf; hat das Konto schon ein Land oder „Kein Land“, geschieht nichts
+let landVersucht = false;
+export async function landMerken(ich) {
+  if (landVersucht || !ich || ich.land || ich.landKein) return null;
+  const c = browserLand();
+  if (!c) return null;
+  landVersucht = true;
+  const j = await landSenden("raten", c);
+  return j && j.land ? j.land : null;
 }
 
 // ---------- Server ----------
@@ -143,6 +167,38 @@ export function zeigeGewinne(neu, opts = {}) {
   return { zu };
 }
 
+// ---------- Fenster: Land wählen (im Konto-Menü) ----------
+// Auswahl „Land“ mit allen Ländern in der Spielsprache und „Kein Land zeigen“; jede Auswahl wird sofort gespeichert und hält.
+export async function zeigeLandWahl() {
+  stil();
+  document.getElementById("lw-fenster")?.remove();
+  const zu = () => { document.removeEventListener("keydown", esc); wurzel.remove(); };
+  const esc = (e) => { if (e.key === "Escape") zu(); };
+  const meldung = el("p", { class: "lw-meldung", role: "status", "aria-live": "polite" }, "");
+  const wahl = el("select", { id: "lw-wahl", class: "lw-wahl", "aria-label": t("Land", "Country"), disabled: true },
+    el("option", { value: "-" }, t("Kein Land zeigen", "Don't show a country")),
+    ...landListe().map((l) => el("option", { value: l.code }, l.name)));
+  const wurzel = el("div", { id: "lw-fenster", role: "dialog", "aria-modal": "true", "aria-label": t("Land", "Country"), onclick: (e) => { if (e.target === wurzel) zu(); } },
+    el("div", { class: "gw-box lw-box" }, el("h2", {}, t("🌍 Land", "🌍 Country")),
+      el("p", { class: "lw-text" }, t("Dein Land erscheint als Flagge vor deinem Namen in der Rangliste. Du kannst es hier ändern oder ausblenden.", "Your country shows as a flag before your name on the leaderboard. You can change or hide it here.")),
+      el("label", { for: "lw-wahl", class: "lw-label" }, t("Land", "Country")), wahl, meldung,
+      el("button", { type: "button", class: "gw-ok", onclick: zu }, t("Fertig", "Done"))));
+  document.addEventListener("keydown", esc);
+  document.body.appendChild(wurzel);
+  const rl = await ranglisteHolen();
+  if (!rl || !rl.ich) { meldung.textContent = t("Die Rangliste ist gerade nicht erreichbar. Versuch es gleich noch einmal.", "The leaderboard is not reachable right now. Please try again in a moment."); return { zu }; }
+  wahl.value = rl.ich.landKein ? "-" : rl.ich.land && LAENDER.has(rl.ich.land) ? rl.ich.land : (browserLand() && LAENDER.has(browserLand()) ? browserLand() : "-");
+  wahl.disabled = false;
+  wahl.addEventListener("change", async () => {
+    const v = wahl.value; wahl.disabled = true; meldung.textContent = "";
+    const j = await landSenden("wahl", v === "-" ? null : v);
+    wahl.disabled = false;
+    meldung.textContent = j ? (v === "-" ? t("Gespeichert: kein Land.", "Saved: no country.") : t("Gespeichert.", "Saved.")) : t("Das hat nicht geklappt – versuch es noch einmal.", "That did not work – please try again.");
+  });
+  wahl.focus?.({ preventScroll: true });
+  return { zu };
+}
+
 // ---------- Stil ----------
 const CSS = `
 #rl-fenster{--holz:#161311;--holz2:#221b17;--holz3:#31261f;--dim:#b3a58d;--gold:#e6bc52;--glut2:#ffb35c;--frost:#8fd3f4;--gut:#7ccf6f;--rot:#f08a76;
@@ -225,7 +281,17 @@ const CSS = `
 #gw-fenster .gw-liste li.p1{background:rgba(230,188,82,.12);border-color:rgba(230,188,82,.6)}
 #gw-fenster .gw-liste b{color:#e6bc52}
 #gw-fenster .gw-ok{width:100%;min-height:48px;border:0;border-radius:12px;padding:12px;font:900 16px 'Nunito',system-ui,sans-serif;color:#2a1606;background:linear-gradient(180deg,#f2cf6a,#d99a2b);cursor:pointer}
-#gw-fenster button:focus-visible{outline:3px solid #8fd3f4;outline-offset:3px}`;
+#gw-fenster button:focus-visible{outline:3px solid #8fd3f4;outline-offset:3px}
+#lw-fenster{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:calc(16px + var(--sat,0px)) 16px 16px;overflow:auto;background:rgba(11,9,8,.72);font:15px/1.45 'Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;color:#f0e7d6}
+#lw-fenster *{box-sizing:border-box}
+#lw-fenster .gw-box{width:min(440px,100%);background:linear-gradient(180deg,rgba(43,33,26,.98),rgba(24,19,16,.98));border:1px solid rgba(230,188,82,.55);border-radius:18px;padding:20px;text-align:center;box-shadow:0 24px 70px rgba(0,0,0,.7)}
+#lw-fenster h2{font:700 30px/1.1 'Grenze Gotisch',Georgia,serif;margin:0 0 10px}
+#lw-fenster .lw-text{color:#b3a58d;font-weight:700;margin:0 0 14px}
+#lw-fenster .lw-label{display:block;text-align:left;font-size:12px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#b3a58d;margin-bottom:6px}
+#lw-fenster .lw-wahl{width:100%;min-height:48px;border-radius:12px;padding:10px 12px;font:800 16px 'Nunito',system-ui,sans-serif;color:#f0e7d6;background:#221b17;border:1px solid #31261f}
+#lw-fenster .lw-meldung{min-height:22px;margin:8px 0 12px;color:#7ccf6f;font-weight:800;font-size:14px}
+#lw-fenster .gw-ok{width:100%;min-height:48px;border:0;border-radius:12px;padding:12px;font:900 16px 'Nunito',system-ui,sans-serif;color:#2a1606;background:linear-gradient(180deg,#f2cf6a,#d99a2b);cursor:pointer}
+#lw-fenster select:focus-visible,#lw-fenster button:focus-visible{outline:3px solid #8fd3f4;outline-offset:3px}`;
 function stil() {
   if (document.getElementById("rl-css")) return;
   const s = el("style", { id: "rl-css" }); s.textContent = CSS; document.head.appendChild(s);
@@ -298,6 +364,12 @@ export function zeigeRangliste(opts) {
   document.body.appendChild(wurzel);
   wurzel.scrollTop = 0;
   wurzel.querySelector(".rl-los")?.focus?.({ preventScroll: true });
+  // Konto ohne Land: das erratene Land merken, die eigene Zeile zeigt sofort die Flagge
+  if (opts.angemeldet && rl && rl.ich) landMerken(rl.ich).then((c) => {
+    if (!c) return;
+    rl.ich.land = c;
+    for (const n of wurzel.querySelectorAll("tr.ich td.n")) if (!n.querySelector(".rl-flagge,.rl-land")) { const z = landZeichen(c); if (z) n.prepend(z); }
+  }).catch(() => {});
   return { zu };
 }
 function vorwocheFuss(rl) {

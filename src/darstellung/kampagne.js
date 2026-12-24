@@ -4,6 +4,7 @@
 import { alleMissionen, missionOffen, freigeschaltetFuer, faehigkeitenFrei, weltStand } from "../logik/mission.js";
 import { zeigeNeuigkeiten } from "./neuigkeiten.js";
 import { sprachUmschalter, RECHT } from "./konto.js";
+import { zeigeLandWahl } from "./rangliste.js";
 import { t, tx, istEnglisch } from "../sprache.js";
 
 function el(tag, attr = {}, ...kinder) {
@@ -351,6 +352,7 @@ export function kontoMenue(knopf, ko) {
     ko.abzeichen ? el("div", { style: "padding:0 10px 4px;font:800 12px 'Nunito',sans-serif;color:var(--gold,#e6bc52)", "data-abzeichen": "einfuehrung" }, ko.abzeichen) : null,   // Abzeichen der Einführung („📖 Lehrling des Jarls“)
     ko.titel ? el("div", { style: "padding:0 10px 4px;font:800 12px 'Nunito',sans-serif;color:var(--gold,#e6bc52)", "data-abzeichen": "wochensieger" }, ko.titel) : null,   // Titel aus der Wochen-Herausforderung („🏆 Wochensieger KW 52“)
     el("button", { type: "button", class: "k-knopf sek", role: "menuitem", onclick: () => { menue.remove(); zeigeNeuigkeiten(); } }, t("📜 Neuigkeiten", "📜 News")),
+    el("button", { type: "button", class: "k-knopf sek", role: "menuitem", "data-land": "1", onclick: () => { menue.remove(); zeigeLandWahl(); } }, t("🌍 Land", "🌍 Country")),
     el("button", { type: "button", class: "k-knopf sek", role: "menuitem", onclick: () => { menue.remove(); if (confirm(t("Auf diesem Gerät abmelden?", "Log out on this device?"))) ko.abmelden(); } }, t("🚪 Abmelden", "🚪 Log out")),
     sprachUmschalter(),
     el("div", { style: "display:flex;gap:10px;justify-content:center;padding:6px 8px 2px;font:700 12px 'Nunito',sans-serif" },
