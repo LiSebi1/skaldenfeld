@@ -340,11 +340,11 @@ export function zeichneSiedler(ctx, sx, sy, o = {}) {
     c.strokeStyle = "rgba(0,0,0,0.25)"; c.lineWidth = 0.4;
     c.beginPath(); c.moveTo(hx - 1, hy - 1.2); c.lineTo(hx + 1, hy + 0.8); c.stroke();
   }
-  if ((o.kleid | 0) % 4 === 3) { // Eisenhelm bei einigen
+  if (julSchmuck() && julMuetzeFuer("siedler", { clan: o.clan })) {   // Julzeit: rote Zipfelmütze für alle Bewohner, auch statt Eisenhelm (keine Gegner/Händler)
+    zeichneMuetze(c, hx, hy, pose === "gehen" ? armSw * 0.6 : 0);
+  } else if ((o.kleid | 0) % 4 === 3) { // Eisenhelm bei einigen
     c.fillStyle = "#9aa0a8"; c.strokeStyle = KONTUR; c.lineWidth = 0.5;
     c.beginPath(); c.arc(hx, hy - 0.2, 2.25, Math.PI, Math.PI * 2); c.closePath(); c.fill(); c.stroke();
-  } else if (julSchmuck() && julMuetzeFuer("siedler", { clan: o.clan })) {   // Julzeit: rote Zipfelmütze (Siedler ohne Helm, keine Gegner/Händler)
-    zeichneMuetze(c, hx, hy, pose === "gehen" ? armSw * 0.6 : 0);
   }
 
   // --- Arme + Werkzeug

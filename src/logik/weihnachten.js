@@ -18,31 +18,24 @@ export function julAn(d = new Date(), wert = null) {
 
 // Julmütze: nur für den Jarl und friedliche Siedler (kein Krieger/Speerträger/Berserker/Bogenschütze mit Helm,
 // keine Gegner, kein Hrafnkel). art = Einheitenart (einheitengrafik) bzw. "siedler" (figurengrafik).
-// opts.clan: Clan des Siedlers ("raben" = Gegner, "haendler" = fremder Händler: keine Mütze). opts.helm: Siedler mit Eisenhelm behalten ihn.
+// opts.clan: Clan des Siedlers ("raben" = Gegner, "haendler" = fremder Händler: keine Mütze). Bewohner mit Eisenhelm tragen in der Julzeit auch die Mütze.
 export function julMuetzeFuer(art, opts = {}) {
   if (art === "jarl") return true;
-  if (art === "siedler") return !opts.clan && !opts.helm;
+  if (art === "siedler") return !opts.clan;
   return false;
 }
 
 // Maße des Langhauses (Halbachsen in u/v je Ausbaustufe 0..2); gebaeudegrafik.js zeichnet damit die Halle
 export const LANGHAUS_MASSE = [{ a: 11, b: 4.6 }, { a: 12.5, b: 5.4 }, { a: 15.5, b: 6.4 }];
 
-// Das eigene Feld (Bauplatz-Raute: Halbbreite 16, Halbhöhe 8) ist in u/v ein Quadrat |u| <= 8, |v| <= 8 (x = u - v, y = (u + v) / 2)
-export const FELD_HALB = 8;
-
-// Julbaum und Julbock stehen VOR der Halle (v > b, auf der Vorderseite), innerhalb des eigenen Felds. r = Platzbedarf am Boden.
+// Julbaum links und Julbock rechts NEBEN der Halle (Meldung 24.12.: vor der Halle verdeckten sie Wand und Dach und wirkten wie mitten im Haus).
+// Angaben in Bildpunkten zum Fußpunkt der Halle (x = u - v, y = (u + v) / 2); links/rechts = Breite der Zeichnung ab x.
+export const JUL_BAUM = { links: 4.9, rechts: 4.9 }, JUL_BOCK = { links: 4.7, rechts: 7 };
+const UEBER = [1.6, 6.4, 7], LUFT = 1;   // Dachüberstand bzw. Steinsockel je Ausbaustufe, freier Abstand zur Halle
+export const julHallenRand = (s) => LANGHAUS_MASSE[s].a + LANGHAUS_MASSE[s].b + UEBER[s];   // äußerster Bildpunkt der Halle links und rechts
 export function julDekoOrte(stufe = 0) {
-  const m = LANGHAUS_MASSE[Math.max(0, Math.min(2, stufe | 0))];
-  const v = Math.min(FELD_HALB - 0.7, m.b + 1.15);
-  return { baum: { u: -m.a * 0.45, v, r: 0.7 }, bock: { u: m.a * 0.45, v, r: 0.7 }, halle: m };
-}
-
-// liegt der Fußabdruck (u, v, r) im eigenen Feld und nicht auf dem Hallenkörper?
-export function julImFeld(o, halle) {
-  const imFeld = Math.abs(o.u) + o.r <= FELD_HALB && Math.abs(o.v) + o.r <= FELD_HALB;
-  const aufHalle = Math.abs(o.u) - o.r < halle.a && Math.abs(o.v) - o.r < halle.b;
-  return imFeld && !aufHalle;
+  const s = Math.max(0, Math.min(2, stufe | 0)), m = LANGHAUS_MASSE[s], rand = julHallenRand(s) + LUFT;
+  return { baum: { x: -(rand + JUL_BAUM.rechts), y: (m.b - m.a) / 2 + 4 }, bock: { x: rand + JUL_BOCK.links, y: (m.a - m.b) / 2 - 2.5 }, halle: m };
 }
 
 // Laternen: höchstens drei pro Haus, an der Vorderwand (v = b + 0.3); u-Anteile der Wandbreite, z in Wandhöhen

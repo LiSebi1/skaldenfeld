@@ -2,6 +2,21 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.172",
+      "datum": "2026-12-24",
+      "uhrzeit": "11:51",
+      "titel": "Julschmuck an seinem Platz",
+      "titel_en": "Yule decorations in their place",
+      "behoben": [
+        "Jetzt tragen wirklich alle Bewohner eine Zipfelmütze.",
+        "Julbaum und Strohbock stehen neben der Halle statt mitten darin."
+      ],
+      "behoben_en": [
+        "Now every villager really does wear a Santa hat.",
+        "The Yule tree and straw goat stand beside the hall instead of inside it."
+      ]
+    },
+    {
       "version": "0.7.171",
       "datum": "2026-12-24",
       "uhrzeit": "11:25",

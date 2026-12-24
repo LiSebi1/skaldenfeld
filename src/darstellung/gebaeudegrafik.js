@@ -472,10 +472,10 @@ function langhaus(s) {
   const [rx, ry] = P(-a * 0.35, 0, h.rz(-a * 0.35));
   rauch(rx, ry - 1, AKTIV ? 3 : 2);
   if (FAHNE) fahne(a * 0.45, 0, h.rz(a * 0.45), 11);
-  if (JUL) {   // Julzeit: Baum und Bock vor der Halle (innerhalb des eigenen Felds), Laternen an der Vorderwand
+  if (JUL) {   // Julzeit: Baum links und Bock rechts neben der Halle, Laternen an der Vorderwand
     const o = julDekoOrte(s);
-    const [bx, by] = P(o.baum.u, o.baum.v, 0), [kx, ky] = P(o.bock.u, o.bock.v, 0);
-    zeichneJulbaum(C, bx, by, T); zeichneJulbock(C, kx, ky);
+    const [mx, my] = P(0, 0, 0);
+    zeichneJulbaum(C, mx + o.baum.x, my + o.baum.y, T); zeichneJulbock(C, mx + o.bock.x, my + o.bock.y);
     laternen(a, b, sh + wh * 0.72, 2);
   }
 }

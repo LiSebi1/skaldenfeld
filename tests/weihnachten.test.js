@@ -1,6 +1,7 @@
 // Julzeit: Weihnachtsschmuck nur vom 20.12. bis 6.1., abschaltbar
-import { test, gleich } from "./pruef.js";
-import { julZeit, julAn, julMuetzeFuer, LANGHAUS_MASSE, FELD_HALB, julDekoOrte, julImFeld, julLaternen } from "../src/logik/weihnachten.js";
+import { readFileSync } from "node:fs";
+import { test, gleich, wahr } from "./pruef.js";
+import { julZeit, julAn, julMuetzeFuer, LANGHAUS_MASSE, JUL_BAUM, JUL_BOCK, julHallenRand, julDekoOrte, julLaternen } from "../src/logik/weihnachten.js";
 
 console.log("Julzeit");
 
@@ -58,36 +59,29 @@ test("Flocken fallen, wehen seitlich und laufen am Rand um", () => {
 });
 
 console.log("Julschmuck: Geometrie und Mützen");
-test("Mütze nur für Jarl und friedliche Siedler (keine Krieger, Gegner, Händler, Helmträger)", () => {
+test("Mütze nur für Jarl und friedliche Siedler (keine Krieger, Gegner, Händler)", () => {
   gleich(julMuetzeFuer("jarl"), true, "Jarl");
   gleich(julMuetzeFuer("siedler"), true, "Siedler");
   gleich(julMuetzeFuer("siedler", { clan: "raben" }), false, "Raben-Siedler");
   gleich(julMuetzeFuer("siedler", { clan: "haendler" }), false, "Händler");
-  gleich(julMuetzeFuer("siedler", { helm: true }), false, "Siedler mit Eisenhelm");
   for (const a of ["krieger", "speertraeger", "berserker", "bogenschuetze", "gegner_jarl", "gegner_hrafnkel", "gegner_krieger", "frostkriecher", "eisriese"]) gleich(julMuetzeFuer(a), false, a);
 });
-test("Julbaum und Julbock stehen je Ausbaustufe innerhalb des eigenen Felds und nicht auf der Halle", () => {
+test("Julbaum und Julbock stehen in jeder Ausbaustufe neben der Halle und verdecken sie nicht", () => {
   for (let s = 0; s < 3; s++) {
-    const o = julDekoOrte(s);
+    const o = julDekoOrte(s), rand = julHallenRand(s);
     gleich(o.halle, LANGHAUS_MASSE[s], "Maße Stufe " + s);
-    for (const k of ["baum", "bock"]) {
-      gleich(julImFeld(o[k], o.halle), true, k + " Stufe " + s + " (u=" + o[k].u + ", v=" + o[k].v + ")");
-      // Bildschirm-Raute des Bauplatzes: |x|/16 + |y|/8 <= 1 mit x = u - v, y = (u + v) / 2
-      const x = o[k].u - o[k].v, y = (o[k].u + o[k].v) / 2;
-      gleich(Math.abs(x) / 16 + Math.abs(y) / 8 <= 1.0001, true, k + " Stufe " + s + " in der Bauplatz-Raute");
-    }
-    const d = Math.hypot(o.baum.u - o.bock.u, o.baum.v - o.bock.v);
-    gleich(d > o.baum.r + o.bock.r + 1, true, "Baum und Bock überlappen nicht (Stufe " + s + ")");
+    wahr(o.baum.x + JUL_BAUM.rechts < -rand, "Baum links neben der Halle, Stufe " + s);
+    wahr(o.bock.x - JUL_BOCK.links > rand, "Bock rechts neben der Halle, Stufe " + s);
+    wahr(-o.baum.x - rand < 12 && o.bock.x - rand < 12, "beide nah an der Halle, Stufe " + s);
   }
-});
-test("julImFeld erkennt Stellen auf der Halle bzw. außerhalb des Felds", () => {
-  const h = LANGHAUS_MASSE[0];
-  gleich(julImFeld({ u: 0, v: 0, r: 0.7 }, h), false, "mitten auf der Halle");
-  gleich(julImFeld({ u: 0, v: FELD_HALB, r: 0.7 }, h), false, "ragt über den Feldrand");
-  gleich(julImFeld({ u: 0, v: h.b + 1.5, r: 0.7 }, h), true, "vor der Halle");
 });
 test("Laternen: höchstens drei, an der Vorderwand", () => {
   gleich(julLaternen(11, 4.6, 99).length, 3, "gedeckelt auf 3");
   gleich(julLaternen(11, 4.6, 0).length, 0, "keine");
   for (const l of julLaternen(11, 4.6, 3)) gleich(l.v > 4.6 && l.v < 5.5 && Math.abs(l.u) < 11, true, "an der Wand");
+});
+test("Julzeit: jeder Bewohner trägt die Mütze, auch die mit Eisenhelm (Meldung 24.12.)", () => {
+  const q = readFileSync(new URL("../src/darstellung/figurengrafik.js", import.meta.url), "utf8");
+  const muetze = q.indexOf('julMuetzeFuer("siedler"'), helm = q.indexOf("% 4 === 3) { // Eisenhelm");
+  wahr(muetze > 0 && helm > 0 && muetze < helm, "Mütze wird vor dem Eisenhelm geprüft");
 });

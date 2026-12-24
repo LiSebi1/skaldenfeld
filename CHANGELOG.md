@@ -4,6 +4,23 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.172 — 24.12.2026
+Julschmuck: Mützen für alle, Julbaum und Julbock neben der Halle.
+
+### Hinzugefügt
+- Julbaum und Julbock richten sich jetzt nach dem Steinsockel der größeren Hallen (`julHallenRand()` in `src/logik/weihnachten.js`).
+
+### Bugs
+- **Bewohner ohne Zipfelmütze:** Jeder vierte Bewohner trägt sonst einen Eisenhelm und behielt ihn auch in der Julzeit. Jetzt tragen alle Bewohner die Mütze.
+- **Julbaum und Julbock standen mitten in der Halle:** Sie verdeckten Wand und Dach. Jetzt steht der Baum links und der Bock rechts neben der Halle, in jeder Ausbaustufe mit Abstand.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release). Neue Tests für beide Fehler.
+- Browser (Chromium): alle drei Hallenstufen, alle vier Bewohner-Kleider und Mission 1 angesehen.
+
+### Danke
+- Sebastian
+
 ## 0.7.171 — 24.12.2026
 Spielmusik wieder wie vorher.
 
