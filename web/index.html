@@ -159,6 +159,13 @@ location.replace("/web/en.html"+location.search+location.hash)}catch(x){}})();
   .rahmen-szene img{width:100%; height:100%; object-fit:cover}
   .live-tag{position:absolute; left:14px; top:14px; display:inline-flex; align-items:center; gap:8px; padding:6px 12px; border-radius:999px; background:rgba(5,10,18,.72); backdrop-filter:blur(6px); border:1px solid rgba(143,211,244,.3); font-size:.8rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--frost2)}
   .live-tag i{width:8px; height:8px; border-radius:50%; background:#ff5a3c; box-shadow:0 0 10px #ff5a3c; animation:pulse 1.6s infinite}
+  .jul-gruss{margin:14px 0 0; font-size:clamp(1.05rem,2.4vw,1.35rem); font-weight:800; letter-spacing:.01em; color:#fff; text-shadow:0 2px 18px rgba(0,0,0,.85),0 0 22px rgba(143,211,244,.45)}
+  .jul-gruss[hidden],.jul[hidden]{display:none}
+  .jul-an .hero-in{padding-top:84px}
+  @media (max-width:700px){.jul-an .hero-in{padding-top:60px}}
+  .jul-fig{margin:0 0 20px; max-width:840px}
+  .jul-fig img{display:block; width:100%; max-width:840px; height:auto; border-radius:var(--radius); border:1px solid var(--line); box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .jul-text{max-width:62ch; color:var(--muted); font-size:1.08rem; margin:0 0 20px}
   .live-unter{display:flex; flex-wrap:wrap; gap:14px 28px; align-items:center; justify-content:space-between; margin-top:20px}
   .live-unter p{color:var(--muted); max-width:62ch}
 
@@ -426,6 +433,7 @@ location.replace("/web/en.html"+location.search+location.hash)}catch(x){}})();
     <canvas id="embers" aria-hidden="true"></canvas>
     <div class="hero-in">
       <span class="alpha-badge"><span class="dot" aria-hidden="true"></span>Alpha · Akt 1 &amp; 2 spielbar · du gestaltest mit (💡 im Spiel)</span>
+      <p class="jul-gruss" id="jul-gruss" hidden>❄️ Gleðileg jól – Frohe Weihnachten</p>
       <h1><span class="z">Dein Clan.</span><span class="z">Deine Festung.</span><span class="z ember">Deine Saga.</span></h1>
       <p class="hero-sub"><strong>Skaldenfeld</strong> ist ein Aufbau- und Eroberungsspiel im Norden der Wikingerzeit – direkt im Browser, auf PC, Tablet und Handy. Führe deinen Clan durch die Kampagne „Glut unter dem Frost“, baue Siedlungen, schmiede Bronze und Stahl und stelle dich dem Rabenclan.</p>
       <div class="hero-ctas">
@@ -464,6 +472,19 @@ location.replace("/web/en.html"+location.search+location.hash)}catch(x){}})();
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3c1 3.5-3.5 5-3.5 9a3.5 3.5 0 007 0c0-1.5-.8-2.6-1.6-3.8-.3 1-.9 1.6-1.7 2 .4-2.6.1-5-1.2-7.2z" stroke="#ffb35c" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 20c2-1 4.5-1.5 7-1.5S17 19 19 20" stroke="#8fd3f4" stroke-width="1.8" stroke-linecap="round"/></svg>
         <div><b>Erzähler &amp; Filmszenen</b><small>Jede Mission beginnt wie eine alte Saga</small></div>
       </div>
+    </div>
+  </section>
+
+  <!-- Julzeit (nur 20.12. bis 6.1., das Skript blendet ihn ein) -->
+  <section class="section jul" id="julzeit" hidden aria-label="Julzeit im Spiel" style="padding-bottom:0">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="eyebrow">Julzeit im Spiel</span>
+        <h2>Es schneit in Skaldenfeld.</h2>
+      </div>
+      <figure class="jul-fig"><img data-src="/web/bilder/neu/0.7.169-julbaum.jpg" width="840" height="600" alt="Spielszene: Die Halle bei Schneefall, daneben Julbaum und Strohbock, Jarl und Bewohner tragen Zipfelmützen" decoding="async"></figure>
+      <p class="jul-text">Bis zum 6. Jänner schneit es im Spiel. Der Jarl und deine Bewohner tragen Zipfelmützen, und neben der Halle stehen ein Julbaum und ein Strohbock.</p>
+      <a class="btn btn-primary" href="https://spiel.skaldenfeld.com" target="_blank" rel="noopener">Jetzt spielen</a>
     </div>
   </section>
 
@@ -823,6 +844,16 @@ location.replace("/web/en.html"+location.search+location.hash)}catch(x){}})();
   "use strict";
   var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  /* Julzeit: 20.12. bis einschließlich 6.1. nach Gerätedatum (gleiche Regel wie julZeit() im Spiel, src/logik/weihnachten.js) */
+  function julZeit(d){ d = d || new Date(); var m = d.getMonth(), t = d.getDate(); return (m === 11 && t >= 20) || (m === 0 && t <= 6); }
+  var jul = julZeit();
+  if (jul) {
+    document.documentElement.classList.add("jul-an");
+    var jg = document.getElementById("jul-gruss"), js = document.getElementById("julzeit");
+    if (jg) jg.hidden = false;
+    if (js) { var ji = js.querySelector("img[data-src]"); if (ji) ji.src = ji.getAttribute("data-src"); js.hidden = false; }
+  }
+
   /* Einblenden beim Scrollen */
   var els = document.querySelectorAll(".reveal");
   if (reduced || !("IntersectionObserver" in window)) {
@@ -867,10 +898,13 @@ location.replace("/web/en.html"+location.search+location.hash)}catch(x){}})();
       W = cv.offsetWidth; H = cv.offsetHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
       if (btn) { var r = btn.getBoundingClientRect(), c = cv.getBoundingClientRect(); knopf = { x: r.left - c.left + r.width / 2, y: r.top - c.top + r.height / 2, w: r.width }; }
     }
-    function neuSchnee(z){ return { x: Math.random() * W, y: z ? Math.random() * H : -8, r: .8 + Math.random() * 2, vy: .35 + Math.random() * .9, ph: Math.random() * 6.28, a: .25 + Math.random() * .5 }; }
+    var jf = jul ? 1.35 : 1;   // Julzeit: etwas größere Flocken
+    function neuSchnee(z){ return { x: Math.random() * W, y: z ? Math.random() * H : -8, r: (.8 + Math.random() * 2) * jf, vy: .35 + Math.random() * .9, ph: Math.random() * 6.28, a: .25 + Math.random() * .5 }; }
     function neuGlut(z){ return { x: Math.random() * W, y: z ? Math.random() * H : H + 6, r: .8 + Math.random() * 1.9, vy: -(.3 + Math.random() * .7), vx: (Math.random() - .5) * .35, a: .3 + Math.random() * .65, ph: Math.random() * 6.28, f: 0 }; }
     messen();
-    var ns = Math.min(70, Math.floor(W / 14)), ng = Math.min(60, Math.floor(W / 18));
+    var ns = Math.min(70, Math.floor(W / 14));
+    if (jul) ns = Math.min((navigator.hardwareConcurrency || 4) <= 4 ? 100 : 140, ns * 2);   // Julzeit: doppelt so viele, mit Obergrenze für schwache Geräte
+    var ng = Math.min(60, Math.floor(W / 18));
     for (var i = 0; i < ns; i++) snow.push(neuSchnee(true));
     for (i = 0; i < ng; i++) glut.push(neuGlut(true));
     window.addEventListener("resize", messen);

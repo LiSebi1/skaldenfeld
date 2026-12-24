@@ -4,6 +4,27 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.174 — 24.12.2026
+Julzeit auch auf der Website.
+
+### Hinzugefügt
+- **Website in der Julzeit** (`web/index.html`, `web/en.html`), automatisch vom 20.12. bis 6.1. nach Gerätedatum, danach unverändert wie vorher:
+  - Gruß „❄️ Gleðileg jól – Frohe Weihnachten“ bzw. „Merry Christmas“ im Kopfbereich.
+  - Doppelt so viele und etwas größere Schneeflocken, mit Obergrenze für schwache Geräte.
+  - Abschnitt „Julzeit im Spiel“ mit Bild und Spielknopf. Das Bild lädt nur in der Julzeit.
+- Neuer Test `tests/website-jul.test.js`: beide Sprachen gleich aufgebaut, alles standardmäßig versteckt, Datumsregel gleich der im Spiel.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+- Browser (Chromium), Desktop und iPhone-Größe, Deutsch und Englisch, auch mit Datum nach dem 6.1.
+- Nicht selbst geprüft: echtes iPad/iPhone.
+
+### Danke
+- Sebastian
+
 ## 0.7.173 — 24.12.2026
 Flagge in der Rangliste für alle, Land im Konto wählbar.
 

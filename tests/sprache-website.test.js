@@ -153,7 +153,7 @@ test("en.html: Rechtstexte verlinken die englischen Fassungen, Kopf-/Fußlinks b
 test("„Play now“: führt zu spiel.skaldenfeld.com mit lang=en, neuer Tab, alle Spiel-Links gleich", () => {
   const h = lies("en.html");
   const links = [...h.matchAll(/<a\b[^>]*href="https:\/\/spiel\.skaldenfeld\.com[^"]*"[^>]*>/g)].map((m) => m[0]);
-  gleich(links.length, 6);
+  gleich(links.length, 7);   // inkl. Knopf im Abschnitt „Julzeit im Spiel“
   for (const l of links) { wahr(l.includes('href="https://spiel.skaldenfeld.com/?lang=en"'), l); wahr(/target="_blank" rel="noopener"/.test(l), l); }
   wahr(/id="spielen"[^>]*lang=en|id="spielen"/.test(h) && /<a class="btn btn-primary puls" id="spielen" href="https:\/\/spiel\.skaldenfeld\.com\/\?lang=en"/.test(h));
   wahr(/Play now/.test(h));
