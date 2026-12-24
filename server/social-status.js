@@ -1,5 +1,6 @@
 // Social-Status von außen (Muse): POST /api/extern/social-status mit Bearer-Schlüssel, Anzeige im Admin unter „📣 Kanäle“.
-// Muse schickt täglich den Tagesstand von Instagram (Followerzahl, neue Follower, neue Kommentare, neue Nachrichten).
+// Muse schickt täglich den Tagesstand von Instagram (Followerzahl, neue Follower, neue Kommentare, neue Nachrichten)
+// und von YouTube (kanal "youtube": follower = Abonnenten, aufrufe, videos, neue Kommentare).
 // Schnittstelle: server/ADMIN-API.md (Abschnitt „Social-Status“), Anleitung für Muse: server/MELDEN-FUER-MUSE.md.
 //
 // EIGENER Schlüssel, getrennt vom Melde-Schlüssel (extern.json) und vom Muse-Link (social-muse.json), einzeln widerrufbar.
@@ -16,8 +17,10 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { sende, koerper } from "./konto.js";
 
-export const STATUS_GRENZEN = { koerper: 256 * 1024, liste: 500, name: 80, text: 2000, link: 500, follower: 10_000_000, zukunftTage: 2, tageAufbewahren: 90, verlaufTage: 730 };
-export const STATUS_KANAELE = ["instagram"];
+export const STATUS_GRENZEN = { koerper: 256 * 1024, liste: 500, name: 80, text: 2000, link: 500, follower: 10_000_000, aufrufe: 100_000_000_000, videos: 100_000, zukunftTage: 2, tageAufbewahren: 90, verlaufTage: 730 };
+export const STATUS_KANAELE = ["instagram", "youtube"];
+// YouTube: „follower“ = Abonnenten (Alias „abonnenten“ erlaubt); zusätzlich „aufrufe“ (Gesamtaufrufe des Kanals) und „videos“ (Anzahl Videos), beide optional
+const ZUSATZ = { youtube: ["aufrufe", "videos"] };
 const FALSCH_PRO_STUNDE = 30, POSTS_PRO_STUNDE = 60, TAG_MS = 864e5;
 const sha256 = (s) => createHash("sha256").update(s).digest();
 
@@ -61,6 +64,16 @@ export function instagramLink(roh) {
   if (u.hostname !== "instagram.com" && u.hostname !== "www.instagram.com") return null;
   return u.href;
 }
+// Links zu YouTube-Kommentaren/Videos: nur https://(www.|m.)youtube.com oder https://youtu.be
+export function youtubeLink(roh) {
+  if (typeof roh !== "string") return null;
+  const s = roh.replace(STEUER, "").trim();
+  if (!s || s.length > STATUS_GRENZEN.link) return null;
+  let u; try { u = new URL(s); } catch { return null; }
+  if (u.protocol !== "https:" || u.username || u.password || u.port) return null;
+  if (!["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"].includes(u.hostname)) return null;
+  return u.href;
+}
 export function statusPruefen(b, jetzt = Date.now()) {
   const G = STATUS_GRENZEN, f = (grund) => ({ ok: false, code: 400, grund });
   if (!b || typeof b !== "object" || Array.isArray(b)) return f("Anfrage fehlerhaft (JSON-Objekt erwartet)");
@@ -70,7 +83,14 @@ export function statusPruefen(b, jetzt = Date.now()) {
   if (ms < jetzt - G.verlaufTage * TAG_MS) return f("datum ist zu alt (höchstens 2 Jahre)");
   const kanal = b.kanal === undefined || b.kanal === null ? "instagram" : b.kanal;
   if (typeof kanal !== "string" || !STATUS_KANAELE.includes(kanal)) return f("kanal ist unbekannt (erlaubt: " + STATUS_KANAELE.join(", ") + ")");
-  if (typeof b.follower !== "number" || !Number.isInteger(b.follower) || b.follower < 0 || b.follower > G.follower) return f("follower muss eine ganze Zahl von 0 bis " + G.follower + " sein");
+  const zahl = kanal === "youtube" && b.follower === undefined && b.abonnenten !== undefined ? b.abonnenten : b.follower;
+  if (typeof zahl !== "number" || !Number.isInteger(zahl) || zahl < 0 || zahl > G.follower) return f((kanal === "youtube" ? "follower (Abonnenten)" : "follower") + " muss eine ganze Zahl von 0 bis " + G.follower + " sein");
+  const zusatz = {};
+  for (const feld of ZUSATZ[kanal] || []) {
+    if (b[feld] === undefined || b[feld] === null) continue;
+    if (typeof b[feld] !== "number" || !Number.isInteger(b[feld]) || b[feld] < 0 || b[feld] > G[feld]) return f(feld + " muss eine ganze Zahl von 0 bis " + G[feld] + " sein");
+    zusatz[feld] = b[feld];
+  }
   const liste = (feld, felder) => {
     const roh = b[feld] === undefined || b[feld] === null ? [] : b[feld];
     if (!Array.isArray(roh)) return { fehler: feld + " muss eine Liste sein" };
@@ -91,7 +111,10 @@ export function statusPruefen(b, jetzt = Date.now()) {
       }
       if (felder.includes("link")) {
         if (x.link === undefined || x.link === null || x.link === "") e.link = null;
-        else { e.link = instagramLink(x.link); if (!e.link) return { fehler: wo + ".link muss eine https://-Adresse auf instagram.com oder www.instagram.com sein (höchstens " + G.link + " Zeichen)" }; }
+        else {
+          e.link = kanal === "youtube" ? youtubeLink(x.link) : instagramLink(x.link);
+          if (!e.link) return { fehler: wo + ".link muss eine https://-Adresse auf " + (kanal === "youtube" ? "youtube.com, www.youtube.com, m.youtube.com oder youtu.be" : "instagram.com oder www.instagram.com") + " sein (höchstens " + G.link + " Zeichen)" };
+        }
       }
       aus.push(e);
     }
@@ -100,7 +123,7 @@ export function statusPruefen(b, jetzt = Date.now()) {
   const nf = liste("neueFollower", ["name"]); if (nf.fehler) return f(nf.fehler);
   const ko = liste("kommentare", ["name", "text", "link"]); if (ko.fehler) return f(ko.fehler);
   const na = liste("nachrichten", ["name", "text"]); if (na.fehler) return f(na.fehler);
-  return { ok: true, eintrag: { datum: b.datum, kanal, follower: b.follower, neueFollower: nf.liste, kommentare: ko.liste, nachrichten: na.liste } };
+  return { ok: true, eintrag: { datum: b.datum, kanal, follower: zahl, ...zusatz, neueFollower: nf.liste, kommentare: ko.liste, nachrichten: na.liste } };
 }
 
 // ---------- Ablage ----------
@@ -123,7 +146,7 @@ export function statusAufnehmen(A, eintrag, jetzt = Date.now()) {
   const ersetzt = s.eintraege.some(gleich) || s.verlauf.some(gleich);
   s.eintraege = s.eintraege.filter((x) => !gleich(x)); s.verlauf = s.verlauf.filter((x) => !gleich(x));
   s.eintraege.push({ ...eintrag, empfangen: new Date(jetzt).toISOString() });
-  s.verlauf.push({ datum: eintrag.datum, kanal: eintrag.kanal, follower: eintrag.follower });
+  s.verlauf.push({ datum: eintrag.datum, kanal: eintrag.kanal, follower: eintrag.follower, ...(eintrag.aufrufe !== undefined ? { aufrufe: eintrag.aufrufe } : {}), ...(eintrag.videos !== undefined ? { videos: eintrag.videos } : {}) });
   s.eintraege.sort((a, b) => (a.datum < b.datum ? 1 : -1)); s.verlauf.sort((a, b) => (a.datum < b.datum ? -1 : 1));
   A.socialStatusSchreiben(s);
   statusAufraeumen(A, jetzt);   // ein zu alter Tag behält so höchstens seine Followerzahl
@@ -135,7 +158,7 @@ export function statusAnsicht(A, jetzt = Date.now()) {
   const s = lesen(A), von = heuteTag(jetzt - 29 * TAG_MS), kanaele = {};
   for (const k of STATUS_KANAELE) {
     const tage = s.eintraege.filter((x) => x.kanal === k);
-    kanaele[k] = { tage, kurve: s.verlauf.filter((x) => x.kanal === k && x.datum >= von).map((x) => ({ datum: x.datum, follower: x.follower })) };
+    kanaele[k] = { tage, kurve: s.verlauf.filter((x) => x.kanal === k && x.datum >= von).map((x) => ({ datum: x.datum, follower: x.follower, ...(x.aufrufe !== undefined ? { aufrufe: x.aufrufe } : {}), ...(x.videos !== undefined ? { videos: x.videos } : {}) })) };
   }
   return { schluessel: statusSchluesselStatus(A), kanaele, tageAufbewahren: STATUS_GRENZEN.tageAufbewahren };
 }

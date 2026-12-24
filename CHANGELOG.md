@@ -4,6 +4,26 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.176 — 24.12.2026
+Admin: YouTube als eigener Kanal, Shorts in den Social-Paketen.
+
+### Hinzugefügt
+- **YouTube unter „Kanäle“** neben Instagram: eigener Haken „gepostet“, Filter und Tagesstand (Abonnenten, Aufrufe, Videos).
+- **YouTube-Short in jedem neuen Release-Paket** (`werkzeuge/social/paket.py`): Titel, Beschreibung, Schlagwörter und Kommentar-Vorschlag auf Deutsch und Englisch, mit Kopieren-Knöpfen. Der Short ist ein vorhandener Clip (höchstens 60 s, 1080×1920).
+- Ältere Pakete ohne YouTube-Teil bleiben unverändert und zählen dort nicht als offen.
+- `POST /api/extern/social-status` nimmt auch `kanal: "youtube"` an. Anleitungen in `server/MELDEN-FUER-MUSE.md` und `server/ADMIN-API.md` ergänzt.
+
+### Bugs
+- **Social-Texte brachen nach Abkürzungen ab** (z. B. „z. B.“): Der Punkt gilt dort nicht mehr als Satzende.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release), neue Tests für Kanal, Pakete und Texte.
+- Browser (Chrome): alle Kopieren-Knöpfe, Short ansehen und herunterladen, im Admin und in der eingeschränkten Social-Ansicht.
+- Nicht selbst geprüft: echtes iPad/iPhone.
+
+### Danke
+- Sebastian
+
 ## 0.7.175 — 24.12.2026
 Admin: Bereich „Links“.
 

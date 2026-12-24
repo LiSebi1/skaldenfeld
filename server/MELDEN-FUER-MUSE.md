@@ -63,10 +63,11 @@ curl -X POST https://spiel.skaldenfeld.com/api/extern/social-status \
   }'
 ```
 - `datum` (Pflicht): `JJJJ-MM-TT`, ein echtes Datum, höchstens 2 Tage in der Zukunft.
-- `kanal`: nur `"instagram"` (Standard, darf fehlen).
-- `follower` (Pflicht): ganze Zahl von 0 bis 10.000.000.
+- `kanal`: `"instagram"` (Standard, darf fehlen) oder `"youtube"`.
+- `follower` (Pflicht): ganze Zahl von 0 bis 10.000.000. Bei YouTube sind das die **Abonnenten** (statt `follower` darf dort auch `abonnenten` stehen).
+- Nur bei `"youtube"`, freiwillig: `aufrufe` (Gesamtaufrufe des Kanals, ganze Zahl bis 100 Milliarden) und `videos` (Anzahl der Videos, ganze Zahl bis 100.000). Bei Instagram werden diese Felder ignoriert.
 - `neueFollower`, `kommentare`, `nachrichten`: Listen, dürfen leer sein oder fehlen; höchstens 500 Einträge je Liste.
-- `name`: höchstens 80 Zeichen. `text`: höchstens 2.000 Zeichen. `link` (nur bei Kommentaren, freiwillig): muss mit `https://` beginnen und auf `instagram.com` oder `www.instagram.com` zeigen.
+- `name`: höchstens 80 Zeichen. `text`: höchstens 2.000 Zeichen. `link` (nur bei Kommentaren, freiwillig): muss mit `https://` beginnen und bei Instagram auf `instagram.com` oder `www.instagram.com`, bei YouTube auf `youtube.com`, `www.youtube.com`, `m.youtube.com` oder `youtu.be` zeigen.
 - Der ganze Aufruf darf höchstens 256 KB groß sein. Steuerzeichen werden entfernt.
 
 ## Antwort und Fehler
@@ -76,4 +77,34 @@ curl -X POST https://spiel.skaldenfeld.com/api/extern/social-status \
 - `413` zu groß (über 256 KB), `429` zu viele Anfragen (höchstens 60 pro Stunde, bzw. zu viele falsche Schlüssel) – kurz warten.
 
 ## Wo landet es?
-Im Admin unter „Kanäle“ im Abschnitt „Instagram-Tagesstand“: eine Zeile mit Followerzahl und Tagesbilanz, aufgeklappt die Kurve der letzten 30 Tage sowie die neuen Follower, Kommentare (mit „Beitrag öffnen“) und Nachrichten.
+Im Admin unter „Kanäle“ im Abschnitt „Tagesstand Instagram & YouTube“: je Kanal eine Zeile mit Follower- bzw. Abonnentenzahl und Tagesbilanz, aufgeklappt die Kurve der letzten 30 Tage sowie die neuen Follower/Abonnenten, Kommentare (mit „Beitrag öffnen“) und Nachrichten. Bei YouTube zusätzlich Aufrufe und Videos.
+
+### Beispiel YouTube
+```
+curl -X POST https://spiel.skaldenfeld.com/api/extern/social-status \
+  -H "Authorization: Bearer <SCHLUESSEL>" \
+  -H "Content-Type: application/json" \
+  -d '{"datum":"2026-12-21","kanal":"youtube","follower":321,"aufrufe":45678,"videos":12,
+       "kommentare":[{"name":"Sam","text":"Tolles Short!","link":"https://www.youtube.com/watch?v=abc123"}]}'
+```
+Dieselben Regeln wie bei Instagram (eigener Schlüssel, ein Eintrag je Tag und Kanal, 90 Tage für Namen/Texte, 2 Jahre für die Zahlen). Schick YouTube und Instagram als **zwei getrennte Aufrufe**.
+
+---
+
+# YouTube-Short aus den Social-Paketen posten
+
+Du holst die Social-Pakete über deinen eigenen eingeschränkten Link (`/social/?k=…`, nur Pakete ansehen/herunterladen und „gepostet“ abhaken). **Jedes neue Release-Paket enthält zusätzlich einen YouTube-Teil** (ältere Pakete haben ihn nicht – für sie zählt YouTube nicht, sie sind mit Instagram allein fertig).
+
+## Was im Paket steht (Feld `youtube` in der Antwort von `GET /api/social`)
+- `datei`: der Short – ein Clip des Pakets (MP4, H.264, **1080×1920 hochkant, höchstens 60 Sekunden**). Er liegt schon bei den Clips; ansehen/herunterladen mit `GET /api/social/datei?id=<paket>&name=<datei>&dl=1&k=…` (oder alles zusammen im ZIP, dort zusätzlich `youtube-de.txt` und `youtube-en.txt`).
+- `titel.de` / `titel.en`: Titel, **höchstens 100 Zeichen**, enthält `#Shorts`. Unverändert übernehmen.
+- `beschreibung.de` / `beschreibung.en`: Release-Satz, „Kostenlos im Browser“-Link, Discord- und Instagram-Link, Hashtags.
+- `tags`: Schlagwörter für das YouTube-Feld „Tags“ (nur passende; Namen anderer Spiele gibt es dort nie).
+- `kommentar.de` / `kommentar.en` (freiwillig): Vorschlag für den **angepinnten Kommentar** – nach dem Hochladen als Erstes kommentieren und anpinnen.
+- Der Short hat meist **keine Tonspur** (Spielaufnahme ohne Ton). Das ist in Ordnung; Ton oder Musik kann beim Hochladen auf YouTube ergänzt werden.
+
+## Was du tun sollst
+1. Short herunterladen, auf YouTube als Short hochladen, Titel und Beschreibung (Deutsch oder Englisch passend zum Kanal) und Schlagwörter einsetzen.
+2. Die Einstellung „Für Kinder“ (**„Nicht speziell für Kinder“** oder anders) legt **Sebastian** fest – nicht du und nicht dieses Paket. Frag nach, wenn du dir unsicher bist.
+3. Danach den Haken setzen: `POST /api/social/gepostet?k=<LINK-SCHLÜSSEL>` mit Kopf `X-Skaldenfeld: 1`, `Content-Type: application/json` und Körper `{"id":"<paket-id>","kanal":"youtube","gepostet":true}`. Zum Zurücknehmen `"gepostet":false`. Für Pakete ohne YouTube-Teil antwortet der Server `400`.
+4. Tagesstand des Kanals (Abonnenten, Aufrufe, Videos, neue Kommentare) einmal täglich wie oben unter „Beispiel YouTube“ melden – das ist der Social-Status-Schlüssel, nicht der Link-Schlüssel.

@@ -94,8 +94,9 @@ Admin (angemeldet; POST mit Kopf `X-Skaldenfeld: 1`):
 { "datum": "2026-12-21", "kanal": "instagram", "follower": 1234, "neueFollower": [ { "name": "…" } ],
   "kommentare": [ { "name": "…", "text": "…", "link": "https://www.instagram.com/p/…" } ], "nachrichten": [ { "name": "…", "text": "…" } ] }
 ```
-- `datum` echtes JJJJ-MM-TT, höchstens 2 Tage in der Zukunft (und höchstens 2 Jahre alt); `kanal` nur `instagram` (Standard); `follower` ganze Zahl 0 bis 10 Mio.; Listen höchstens 500 Einträge;
-  `name` ≤ 80, `text` ≤ 2000 Zeichen; `link` (nur Kommentare, freiwillig) nur `https://` auf `instagram.com`/`www.instagram.com`; Körper ≤ 256 KB; Steuerzeichen werden entfernt.
+- `datum` echtes JJJJ-MM-TT, höchstens 2 Tage in der Zukunft (und höchstens 2 Jahre alt); `kanal` `instagram` (Standard) oder `youtube`; `follower` ganze Zahl 0 bis 10 Mio.; Listen höchstens 500 Einträge;
+  `name` ≤ 80, `text` ≤ 2000 Zeichen; `link` (nur Kommentare, freiwillig) nur `https://` auf `instagram.com`/`www.instagram.com` (Instagram) bzw. `youtube.com`/`www.youtube.com`/`m.youtube.com`/`youtu.be` (YouTube); Körper ≤ 256 KB; Steuerzeichen werden entfernt.
+- **YouTube:** `follower` = Abonnenten (Alias `abonnenten`); freiwillig `aufrufe` (ganze Zahl 0 bis 100 Mrd.) und `videos` (0 bis 100.000); sie landen in Tageseintrag und Kurve. Bei Instagram werden diese Felder ignoriert. Die Kurve ist je Kanal getrennt.
 - Gleiches `datum` + `kanal` noch einmal: der Eintrag wird ersetzt. Antwort `200 { "ok": true, "datum", "kanal", "ersetzt": true|false }`.
 - `400` (deutscher Grund in `fehler`), `401` Schlüssel fehlt/falsch, `403` ausgeschaltet, `405` nicht POST, `413` über 256 KB, `429` mehr als 60 Meldungen je Stunde oder mehr als 30 falsche Schlüssel je Stunde und Adresse.
 
@@ -348,9 +349,20 @@ Tests: `tests/rangliste-admin.test.js` (Discord nur über eine eingespeiste Send
 Pakete liegen als Ordner `<id>/` mit `paket.json` im Social-Ordner (`SKALDENFELD_SOCIAL`, Standard: Geschwister-Ordner `social` neben dem Datenordner; live `/var/lib/skaldenfeld/social`). Der Server liest nur; kaputte Pakete werden übersprungen (Log + Liste `uebersprungen`). Gepostet-Stand: `social-stand.json` im Datenordner. Muse-Zugang: `social-muse.json` (nur SHA-256 des Schlüssels).
 
 Admin (angemeldet):
-- `GET /admin/api/social` -> `{ pakete[], neu, uebersprungen[], muse: { gesetzt, an, erstellt } }`; je Paket `stand: { tiktok: { zeit, von }, instagram: {...} }`, `status` neu | halb | fertig
-- `POST /admin/api/social/gepostet` `{ id, kanal: "tiktok"|"instagram", gepostet: true|false }` -> neue Ansicht
+- `GET /admin/api/social` -> `{ pakete[], neu, kanaele: ["instagram","youtube"], uebersprungen[], muse: { gesetzt, an, erstellt } }`; je Paket `stand: { tiktok: { zeit, von }, instagram: {...}, youtube: {...} }`, `kanaele` (die Kanäle, die für dieses Paket zählen: `youtube` nur bei Paketen mit YouTube-Teil, alte Pakete = `["instagram"]`), `status` neu | halb | fertig (nach diesen Kanälen)
+- `POST /admin/api/social/gepostet` `{ id, kanal: "tiktok"|"instagram"|"youtube", gepostet: true|false }` -> neue Ansicht; `youtube` bei einem Paket ohne YouTube-Teil -> 400
 - `POST /admin/api/social/schluessel` -> `{ gesetzt, an, erstellt, schluessel, pfad: "/social/?k=…" }` (Link nur in dieser Antwort; alter Schlüssel sofort ungültig); `POST .../schluessel/aus`
-- `GET /admin/api/social/datei?id=&name=[&dl=1]` (Range/206), `GET /admin/api/social/zip?id=` (gespeichert ohne Kompression: Clips, Bilder, text-de.txt, text-en.txt)
+- `GET /admin/api/social/datei?id=&name=[&dl=1]` (Range/206), `GET /admin/api/social/zip?id=` (gespeichert ohne Kompression: Clips, Bilder, text-de.txt, text-en.txt; bei YouTube-Teil zusätzlich youtube-de.txt, youtube-en.txt)
+
+**YouTube-Teil in `paket.json`** (freiwillig, nur Release-Pakete; Feld `youtube`, streng geprüft, sonst wird das ganze Paket übersprungen):
+```json
+"youtube": { "datei": "clip-2.mp4",
+  "titel": { "de": "… #Shorts", "en": "… #Shorts" },
+  "beschreibung": { "de": "…", "en": "…" },
+  "tags": ["Skaldenfeld", "Indie Game"],
+  "kommentar": { "de": "…", "en": "…" } }
+```
+- `datei` = ein Clip aus `dateien` (nicht doppelt gespeichert) mit `dauer_s` ≤ 60 und `breite`/`hoehe` = 1080/1920. `titel.*` ≤ 100 Zeichen, einzeilig, enthält `#Shorts`. `beschreibung.*` ≤ 4000 Zeichen. `tags` 1 bis 15 Einträge, je ≤ 30 Zeichen (ohne `#`, Komma, Zeilenumbruch), zusammen ≤ 400, keine Doppelten und **keine Namen anderer Spiele** (Liste `FREMDE_SPIELE` in `server/social.js`). `kommentar` freiwillig, je Sprache ≤ 500 Zeichen.
+- Die Antwort enthält das normalisierte Feld `youtube` nur, wenn das Paket es hat.
 
 Muse (öffentlich, nur mit `?k=<Schlüssel>`, sonst 404; 20 Fehlversuche je Adresse und Stunde -> 429): Seite `/social/`, `GET /api/social`, `/api/social/datei`, `/api/social/zip`, `POST /api/social/gepostet` (Kopf `X-Skaldenfeld: 1`, von = „Muse“).

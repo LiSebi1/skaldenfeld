@@ -4,7 +4,7 @@
 // Der Server liest sie nur; erzeugt werden sie am PC vom Werkzeug. Schnittstelle: siehe Abschnitt „Social“ in server/ADMIN-API.md.
 //
 // Ablage im Datenordner (über die Admin-Ablage):
-//   social-stand.json  { "<paket-id>": { tiktok: { zeit, von }, instagram: { zeit, von } } }   Gepostet-Stand (atomar geschrieben)
+//   social-stand.json  { "<paket-id>": { tiktok: { zeit, von }, instagram: { zeit, von }, youtube: { zeit, von } } }   Gepostet-Stand (atomar geschrieben)
 //   social-muse.json   { hash, an, erstellt }   Zugang für Muse: NUR die SHA-256-Prüfsumme des Schlüssels; der Link steht nur direkt nach
 //                      dem Erzeugen in der Antwort (danach nirgends mehr)
 //
@@ -20,12 +20,21 @@ import { join } from "node:path";
 import { sende, koerper } from "./konto.js";
 
 export const SOCIAL_GRENZEN = { datei: 60 * 1024 * 1024, paket: 80 * 1024 * 1024, dateien: 30, text: 4000, titel: 120, json: 64 * 1024 };
-export const KANAELE = ["tiktok", "instagram"];   // bekannte Kanäle (Stand bleibt gespeichert)
-export const AKTIVE_KANAELE = ["instagram"];   // TikTok vorerst aus (Sebastian 21.12.2026) – zum Einschalten hier ergänzen
+export const KANAELE = ["tiktok", "instagram", "youtube"];   // bekannte Kanäle (Stand bleibt gespeichert)
+export const AKTIVE_KANAELE = ["instagram", "youtube"];   // TikTok vorerst aus (Sebastian 21.12.2026) – zum Einschalten hier ergänzen
+// YouTube zählt je Paket nur, wenn das Paket einen YouTube-Teil hat (alte Pakete ohne „youtube“ bleiben, wie sie waren)
+export const kanaeleFuer = (p, aktiv = AKTIVE_KANAELE) => aktiv.filter((k) => k !== "youtube" || !!(p && p.youtube));
+export const YOUTUBE_GRENZEN = { titel: 100, beschreibung: 4000, kommentar: 500, tags: 15, tag: 30, tagsSumme: 400, shortSekunden: 60, breite: 1080, hoehe: 1920 };
+// Schlagwörter dürfen nicht nach anderen Spielen klingen (verglichen ohne Groß-/Kleinschreibung, Leer- und Satzzeichen)
+export const FREMDE_SPIELE = ["northgard", "stronghold", "runescape", "ageofempires", "warcraft", "starcraft", "civilization", "clashofclans", "minecraft", "factorio", "rimworld", "banished", "settlers", "totalwar", "anno1800", "valheim", "diablo", "skyrim", "pokemon"];
+export const fremderSpielname = (s) => { const n = String(s).toLowerCase().replace(/[^a-z0-9]/g, ""); return FREMDE_SPIELE.some((x) => n.includes(x)); };
 export const MUSE_FEHLVERSUCHE_PRO_STUNDE = 20;
 const ID_MUSTER = /^[a-z0-9][a-z0-9.-]{0,63}$/, NAME_MUSTER = /^[a-z0-9][a-z0-9.-]{0,79}$/;
 const TYPEN = { mp4: "video/mp4", jpg: "image/jpeg" };
-const ERLAUBT_PAKET = ["v", "id", "anlass", "version", "zeit", "titel", "titel_en", "texte", "dateien"];
+const ERLAUBT_PAKET = ["v", "id", "anlass", "version", "zeit", "titel", "titel_en", "texte", "dateien", "youtube"];
+const ERLAUBT_YOUTUBE = ["datei", "titel", "beschreibung", "tags", "kommentar"];
+// { de, en }: nur diese Sprachen, jede ein Text bis „max“ Zeichen (bei „pflicht“ beide und nicht leer)
+const jeSprache = (o, max, pflicht) => ist(o) && nurBekannt(o, ["de", "en"]) && ["de", "en"].every((s) => (o[s] === undefined ? !pflicht : kette(o[s], max) && (!pflicht || o[s].trim() !== "")));
 const ERLAUBT_DATEI = ["name", "art", "breite", "hoehe", "dauer_s", "beschriftung", "zu"];
 const sha256 = (s) => createHash("sha256").update(s).digest();
 const ist = (x) => x && typeof x === "object" && !Array.isArray(x);
@@ -74,7 +83,39 @@ export function paketPruefen(ordnerName, roh, ordner, grenzen = SOCIAL_GRENZEN) 
   }
   if (summe > grenzen.paket) return { grund: "Paket zu groß" };
   for (const d of dateien) if (d.zu !== undefined && !dateien.some((c) => c.name === d.zu && c.art === "clip")) return { grund: "Vorschau verweist auf keinen Clip: " + d.name };
-  return { paket: { id: p.id, anlass: p.anlass, version: p.version || null, zeit: p.zeit, titel: p.titel.trim(), titel_en: p.titel_en || null, texte: { de: p.texte.de, en: p.texte.en }, dateien, groesse: summe } };
+  let youtube;
+  if (p.youtube !== undefined) {
+    const y = youtubePruefen(p.youtube, dateien);
+    if (y.grund) return { grund: y.grund };
+    youtube = y.youtube;
+  }
+  return { paket: { id: p.id, anlass: p.anlass, version: p.version || null, zeit: p.zeit, titel: p.titel.trim(), titel_en: p.titel_en || null, texte: { de: p.texte.de, en: p.texte.en }, dateien, ...(youtube ? { youtube } : {}), groesse: summe } };
+}
+
+// YouTube-Teil eines Pakets: Short (ein vorhandener Clip, höchstens 60 s, 1080x1920), Titel/Beschreibung DE+EN, Schlagwörter, Kommentar-Vorschlag.
+// Gibt { youtube } oder { grund } zurück; „dateien“ sind die schon geprüften Dateieinträge des Pakets.
+export function youtubePruefen(y, dateien) {
+  const G = YOUTUBE_GRENZEN, f = (grund) => ({ grund: "youtube: " + grund });
+  if (!ist(y) || !nurBekannt(y, ERLAUBT_YOUTUBE)) return f("kein Objekt oder unbekanntes Feld");
+  const clip = typeof y.datei === "string" ? dateien.find((d) => d.name === y.datei && d.art === "clip") : null;
+  if (!clip) return f("datei verweist auf keinen Clip des Pakets");
+  if (typeof clip.dauer_s !== "number" || clip.dauer_s > G.shortSekunden) return f("der Short darf höchstens " + G.shortSekunden + " Sekunden lang sein (dauer_s fehlt oder ist zu groß)");
+  if (clip.breite !== G.breite || clip.hoehe !== G.hoehe) return f("der Short muss " + G.breite + "x" + G.hoehe + " (9:16) sein");
+  if (!jeSprache(y.titel, G.titel, true) || /[\r\n\t]/.test(y.titel.de + y.titel.en)) return f("titel.de/titel.en fehlen, sind leer, zu lang (höchstens " + G.titel + " Zeichen) oder mehrzeilig");
+  if (!/#shorts/i.test(y.titel.de) || !/#shorts/i.test(y.titel.en)) return f("titel muss #Shorts enthalten");
+  if (!jeSprache(y.beschreibung, G.beschreibung, true)) return f("beschreibung.de/beschreibung.en fehlen oder sind zu lang (höchstens " + G.beschreibung + " Zeichen)");
+  if (!Array.isArray(y.tags) || !y.tags.length || y.tags.length > G.tags) return f("tags fehlt oder hat zu viele Einträge (höchstens " + G.tags + ")");
+  let summe = 0;
+  for (const t of y.tags) {
+    if (typeof t !== "string" || !t.trim() || t.length > G.tag || /[#,\r\n\t]/.test(t) || !kette(t, G.tag)) return f("ein Schlagwort ist ungültig (nicht leer, höchstens " + G.tag + " Zeichen, ohne #, Komma und Zeilenumbruch)");
+    if (fremderSpielname(t)) return f("Schlagwort nennt ein anderes Spiel: " + t.slice(0, 30));
+    summe += t.length + 1;
+  }
+  if (new Set(y.tags.map((t) => t.toLowerCase())).size !== y.tags.length) return f("Schlagwörter doppelt");
+  if (summe > G.tagsSumme) return f("Schlagwörter zusammen zu lang (höchstens " + G.tagsSumme + " Zeichen)");
+  if (y.kommentar !== undefined && !jeSprache(y.kommentar, G.kommentar, false)) return f("kommentar ungültig (höchstens " + G.kommentar + " Zeichen je Sprache)");
+  const sp = (o) => ({ de: o.de.trim(), en: o.en.trim() });
+  return { youtube: { datei: y.datei, titel: sp(y.titel), beschreibung: { de: y.beschreibung.de.trim(), en: y.beschreibung.en.trim() }, tags: y.tags.map((t) => t.trim()), ...(y.kommentar ? { kommentar: { de: (y.kommentar.de || "").trim(), en: (y.kommentar.en || "").trim() } } : {}) } };
 }
 
 const GEMELDET = new Set();
@@ -102,6 +143,7 @@ export function paketeLesen(ordner, grenzen = SOCIAL_GRENZEN) {
   return { pakete, uebersprungen };
 }
 
+// „aktiv“ = die Kanäle, die für dieses Paket zählen (siehe kanaeleFuer: YouTube nur bei Paketen mit YouTube-Teil)
 export const paketStatus = (stand, aktiv = AKTIVE_KANAELE) => { const n = aktiv.filter((k) => stand && stand[k]).length; return n === 0 ? "neu" : n === aktiv.length ? "fertig" : "halb"; };
 
 // Ansicht für Admin und Muse (Muse bekommt keine „uebersprungen“-Liste und keine Schlüssel-Angaben)
@@ -109,7 +151,8 @@ export function socialAnsicht(A, ordner, { admin = false } = {}) {
   const { pakete, uebersprungen } = paketeLesen(ordner), stand = A.socialStand();
   const liste = pakete.map((p) => {
     const st = ist(stand[p.id]) ? stand[p.id] : {};
-    return { ...p, stand: Object.fromEntries(KANAELE.filter((k) => ist(st[k])).map((k) => [k, { zeit: String(st[k].zeit || ""), von: String(st[k].von || "") }])), status: paketStatus(st) };
+    const kanaele = kanaeleFuer(p);   // je Paket: alte Pakete ohne YouTube-Teil kennen nur Instagram
+    return { ...p, kanaele, stand: Object.fromEntries(KANAELE.filter((k) => ist(st[k])).map((k) => [k, { zeit: String(st[k].zeit || ""), von: String(st[k].von || "") }])), status: paketStatus(st, kanaele) };
   });
   const r = { pakete: liste, neu: liste.filter((p) => p.status === "neu").length, kanaele: AKTIVE_KANAELE.slice() };
   if (admin) { r.uebersprungen = uebersprungen; r.muse = museStatus(A); }
@@ -118,8 +161,10 @@ export function socialAnsicht(A, ordner, { admin = false } = {}) {
 
 // ---------- Gepostet-Stand ----------
 export function gepostetSetzen(A, ordner, b, von, jetzt = Date.now()) {
-  if (!ist(b) || typeof b.id !== "string" || !KANAELE.includes(b.kanal) || typeof b.gepostet !== "boolean") return { ok: false, code: 400, grund: "id, kanal (tiktok|instagram) und gepostet (true|false) nötig" };
-  if (!paketeLesen(ordner).pakete.some((p) => p.id === b.id)) return { ok: false, code: 404, grund: "Paket nicht gefunden" };
+  if (!ist(b) || typeof b.id !== "string" || !KANAELE.includes(b.kanal) || typeof b.gepostet !== "boolean") return { ok: false, code: 400, grund: "id, kanal (tiktok|instagram|youtube) und gepostet (true|false) nötig" };
+  const paket = paketeLesen(ordner).pakete.find((p) => p.id === b.id);
+  if (!paket) return { ok: false, code: 404, grund: "Paket nicht gefunden" };
+  if (b.kanal === "youtube" && !paket.youtube) return { ok: false, code: 400, grund: "Dieses Paket hat keinen YouTube-Teil" };
   const stand = A.socialStand(), e = ist(stand[b.id]) ? stand[b.id] : {};
   if (b.gepostet) e[b.kanal] = { zeit: new Date(jetzt).toISOString(), von: String(von).slice(0, 60) }; else delete e[b.kanal];
   if (Object.keys(e).length) stand[b.id] = e; else delete stand[b.id];
@@ -192,6 +237,14 @@ export async function zipBauen(paket, ordner) {
   const eintraege = [];
   for (const d of paket.dateien) if (d.art !== "vorschau") eintraege.push({ name: d.name, daten: await readFile(join(ordner, paket.id, d.name)) });
   eintraege.push({ name: "text-de.txt", daten: Buffer.from(paket.texte.de + "\n", "utf8") }, { name: "text-en.txt", daten: Buffer.from(paket.texte.en + "\n", "utf8") });
+  if (paket.youtube) {   // YouTube-Short: Titel, Beschreibung, Schlagwörter, Kommentar als Textdatei je Sprache (der Short selbst liegt schon als Clip im ZIP)
+    const y = paket.youtube;
+    for (const sp of ["de", "en"]) {
+      const t = ["Short-Datei: " + y.datei, "", "TITEL", y.titel[sp], "", "BESCHREIBUNG", y.beschreibung[sp], "", "SCHLAGWÖRTER", y.tags.join(", ")];
+      if (y.kommentar && y.kommentar[sp]) t.push("", "ANGEPINNTER KOMMENTAR (Vorschlag)", y.kommentar[sp]);
+      eintraege.push({ name: "youtube-" + sp + ".txt", daten: Buffer.from(t.join("\n") + "\n", "utf8") });
+    }
+  }
   return zipAusEintraegen(eintraege, Date.parse(paket.zeit));
 }
 
@@ -266,6 +319,9 @@ h1{font-family:Georgia,serif;color:var(--gold);font-size:28px;margin:0 0 4px}.un
 .fenster{position:fixed;inset:0;background:rgba(0,0,0,.85);display:grid;place-items:center;z-index:5;padding:12px}
 .fenster[hidden]{display:none}.fenster video{max-height:86vh;max-width:100%;border-radius:10px;background:#000}
 .fenster .knopf{position:absolute;top:max(10px,env(safe-area-inset-top,0px));right:10px}
+.yt{margin-top:12px;border:1px solid var(--linie);border-radius:12px;padding:8px 12px 12px;background:var(--flaeche2)}
+.yt>summary{cursor:pointer;font-weight:800;min-height:36px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.yt>summary .dim{color:var(--dim);font-weight:500;font-size:13px}
+.yt .k .dim{font-weight:500;text-transform:none;letter-spacing:0}
 @media (max-width:700px){.texte{grid-template-columns:minmax(0,1fr)}}
 </style></head><body><main>
 <h1>📣 Skaldenfeld Social</h1><p class="unter">Pakete ansehen, herunterladen und „gepostet“ abhaken.</p>
@@ -279,16 +335,25 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){retur
 function url(w,p){var q="k="+encodeURIComponent(K);for(var n in p)q+="&"+n+"="+encodeURIComponent(p[n]);return "/api/social"+w+"?"+q}
 function zeit(z){var d=new Date(z);return isNaN(d)?"":d.toLocaleString("de-AT",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"})}
 function tag(z){var d=new Date(z);return isNaN(d)?"":d.toLocaleDateString("de-AT",{day:"numeric",month:"numeric"})}
-var D=null,KA={tiktok:"TikTok",instagram:"Instagram"};
+var D=null,KA={tiktok:"TikTok",instagram:"Instagram",youtube:"▶️ YouTube"};
+function ytFeld(p,name,feld,o,zaehler){var h='<div class="texte">';[["de","Deutsch","Kopieren"],["en","English","Copy"]].forEach(function(s){var t=o[s[0]]||"";h+='<div class="text"><div class="k">'+name+" "+s[1]+(zaehler?' <span class="dim">'+t.length+"/"+zaehler+"</span>":"")+' <button type="button" class="knopf" data-kop="yt:'+feld+":"+s[0]+'" data-p="'+esc(p.id)+'">'+s[2]+"</button></div><p>"+esc(t)+"</p></div>"});return h+"</div>"}
+function ytBlock(p){var y=p.youtube;if(!y)return "";var vd=p.dateien.filter(function(d){return d.name===y.datei})[0]||{};
+ return '<details class="yt" open><summary>▶️ YouTube-Short <span class="dim">· '+(vd.dauer_s?Math.round(vd.dauer_s)+" s · ":"")+esc(y.datei)+"</span></summary>"+
+ '<div class="aktionen"><button type="button" class="knopf" data-clip="'+esc(y.datei)+'" data-p="'+esc(p.id)+'">▶ Short ansehen</button><a class="knopf" href="'+url("/datei",{id:p.id,name:y.datei,dl:"1"})+'" download>⬇ Short herunterladen</a></div>'+
+ ytFeld(p,"Titel","titel",y.titel,100)+ytFeld(p,"Beschreibung","beschreibung",y.beschreibung)+
+ '<div class="texte"><div class="text"><div class="k">Schlagwörter <button type="button" class="knopf" data-kop="yt:tags" data-p="'+esc(p.id)+'">Kopieren</button></div><p>'+esc(y.tags.join(", "))+"</p></div></div>"+
+ (y.kommentar?ytFeld(p,"Angepinnter Kommentar","kommentar",y.kommentar):"")+"</details>"}
+function kopWert(p,k){var t=k.split(":");if(t[0]!=="yt")return p.texte[k];if(t[1]==="tags")return p.youtube.tags.join(", ");return(p.youtube[t[1]]||{})[t[2]]||""}
 function laden(){fetch(url("",{}),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){D=d;zeigen()},function(){$("liste").innerHTML='<p class="fehler">Konnte nicht geladen werden. Ist der Link noch gültig?</p>'})}
 function zeigen(){var h="";D.pakete.forEach(function(p){
  var vor={};p.dateien.forEach(function(d){if(d.art==="vorschau"&&d.zu)vor[d.zu]=d.name});
  var m="";p.dateien.forEach(function(d){if(d.art==="clip")m+='<button type="button" class="clip" data-clip="'+esc(d.name)+'" data-p="'+esc(p.id)+'" aria-label="Clip abspielen"'+(vor[d.name]?' style="background-image:url(\\''+url("/datei",{id:p.id,name:vor[d.name]})+'\\')"':"")+'><span>'+(d.dauer_s?Math.round(d.dauer_s)+" s · ":"")+esc(d.beschriftung||d.name)+'</span></button>';else if(d.art==="bild")m+='<div class="bild" style="background-image:url(\\''+url("/datei",{id:p.id,name:d.name})+'\\')"><span>'+esc(d.beschriftung||d.name)+'</span></div>'});
- var st=p.status,mk=st==="neu"?'<span class="marke neu">neu</span>':st==="halb"?'<span class="marke halb">'+(D.kanaele||[]).filter(function(k){return p.stand[k]}).length+" von "+(D.kanaele||[]).length+"</span>":'<span class="marke fertig">gepostet</span>';
+ var ka=p.kanaele||D.kanaele||["instagram"];
+ var st=p.status,mk=st==="neu"?'<span class="marke neu">neu</span>':st==="halb"?'<span class="marke halb">'+ka.filter(function(k){return p.stand[k]}).length+" von "+ka.length+"</span>":'<span class="marke fertig">gepostet</span>';
  h+='<div class="paket'+(st==="neu"?" neu":"")+'"><div class="pk">'+mk+"<b>"+esc(p.titel)+'</b><span class="dim">· '+(p.anlass==="release"?"Release"+(p.version?" v"+esc(p.version):""):"Rangliste")+" · "+esc(tag(p.zeit))+"</span></div>"+(m?'<div class="medien">'+m+"</div>":"")+
- '<div class="texte"><div class="text"><div class="k">Deutsch <button type="button" class="knopf" data-kop="de" data-p="'+esc(p.id)+'">Kopieren</button></div><p>'+esc(p.texte.de)+'</p></div><div class="text"><div class="k">English <button type="button" class="knopf" data-kop="en" data-p="'+esc(p.id)+'">Copy</button></div><p>'+esc(p.texte.en)+"</p></div></div>"+
+ '<div class="texte"><div class="text"><div class="k">Deutsch <button type="button" class="knopf" data-kop="de" data-p="'+esc(p.id)+'">Kopieren</button></div><p>'+esc(p.texte.de)+'</p></div><div class="text"><div class="k">English <button type="button" class="knopf" data-kop="en" data-p="'+esc(p.id)+'">Copy</button></div><p>'+esc(p.texte.en)+"</p></div></div>"+ytBlock(p)+
  '<div class="aktionen"><a class="knopf gold" href="'+url("/zip",{id:p.id})+'" download>⬇ Paket herunterladen (ZIP)</a>';
- (D.kanaele||["instagram"]).forEach(function(k){var s=p.stand[k];h+='<label class="haken'+(s?" ok":"")+'"><input type="checkbox" data-k="'+k+'" data-p="'+esc(p.id)+'"'+(s?" checked":"")+"> "+KA[k]+" gepostet"+(s?" · "+esc(zeit(s.zeit)):"")+"</label>"});
+ ka.forEach(function(k){var s=p.stand[k];h+='<label class="haken'+(s?" ok":"")+'"><input type="checkbox" data-k="'+k+'" data-p="'+esc(p.id)+'"'+(s?" checked":"")+"> "+KA[k]+" gepostet"+(s?" · "+esc(zeit(s.zeit)):"")+"</label>"});
  h+="</div></div>"});
  $("liste").innerHTML=h||'<p class="unter">Noch keine Pakete.</p>'}
 function kopieren(t,knopf){var alt=knopf.textContent;function ok(){knopf.textContent="✓";setTimeout(function(){knopf.textContent=alt},1500)}
@@ -298,7 +363,7 @@ document.addEventListener("click",function(e){var t=e.target.closest("[data-clip
  if(t.id==="zu"){$("video").pause();$("fenster").hidden=true;return}
  var p=D&&D.pakete.filter(function(x){return x.id===t.dataset.p})[0];
  if(t.dataset.clip){var v=$("video");v.src=url("/datei",{id:t.dataset.p,name:t.dataset.clip});$("fenster").hidden=false;v.play&&v.play().catch(function(){})}
- else if(p)kopieren(p.texte[t.dataset.kop],t)});
+ else if(p)kopieren(kopWert(p,t.dataset.kop),t)});
 document.addEventListener("change",function(e){var c=e.target;if(!c.dataset||!c.dataset.k)return;
  fetch(url("/gepostet",{}),{method:"POST",headers:{"X-Skaldenfeld":"1","Content-Type":"application/json"},body:JSON.stringify({id:c.dataset.p,kanal:c.dataset.k,gepostet:c.checked})}).then(function(r){return r.ok?laden():(c.checked=!c.checked)},function(){c.checked=!c.checked})});
 laden();

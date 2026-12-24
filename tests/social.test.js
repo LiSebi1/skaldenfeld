@@ -219,7 +219,8 @@ const gOhne = await hole("/admin/api/social/gepostet", { methode: "POST", body: 
 const standDatei = () => JSON.parse(readFileSync(join(daten, "social-stand.json"), "utf8"));
 test("Gepostet (Admin): Haken mit Zeit und Name des Admins, Status nur nach aktiven Kanälen (TikTok vorerst aus), Zähler, Abhaken wieder wegnehmbar", () => {
   gleich(g1.code, 200);
-  gleich(g1.daten.kanaele, ["instagram"], "nur Instagram ist aktiv");
+  gleich(g1.daten.kanaele, ["instagram", "youtube"], "Instagram und YouTube sind aktiv, TikTok nicht");
+  gleich(g1.daten.pakete.find((x) => x.id === ID1).kanaele, ["instagram"], "dieses alte Paket hat keinen YouTube-Teil: für es zählt nur Instagram");
   const p = g1.daten.pakete.find((x) => x.id === ID1);
   gleich([p.status, Object.keys(p.stand), p.stand.tiktok.von, g1.daten.neu], ["neu", ["tiktok"], "chef", 4], "TikTok-Haken wird gespeichert, zählt aber nicht");
   wahr(Math.abs(Date.parse(p.stand.tiktok.zeit) - Date.now()) < 60e3, "Zeit ist jetzt");
@@ -339,6 +340,89 @@ test("Keine Geheimnisse in Antworten: weder Pfade, Datenordner, Prüfsumme, Admi
   for (const verboten of [ordner, tmpdir(), "kontodaten", "admin-token-social", schluessel1, schluessel2, schluessel3, hash, "sehr-geheimes", "ABCDEFGH", "GEHEIMER-INHALT"])
     wahr(!alleAntworten.includes(verboten) && !dpf.text.includes(verboten) && !m1fremd.text.includes(verboten), "enthält: " + String(verboten).slice(0, 12));
   wahr(!m1api.text.includes(social.replace(/\\/g, "\\\\")), "Social-Ordner nicht genannt");
+});
+
+// ---- YouTube-Kanal (neuer Teil „youtube“ in paket.json) ----
+const YT = () => ({ datei: "clip-1.mp4", titel: { de: "Einführung für neue Jarls #Shorts", en: "Introduction for new Jarls #Shorts" },
+  beschreibung: { de: "Neu in Skaldenfeld: Einführung.\n\nKostenlos im Browser: https://spiel.skaldenfeld.com", en: "New in Skaldenfeld: introduction.\n\nFree in your browser: https://spiel.skaldenfeld.com" },
+  tags: ["Skaldenfeld", "Indie Game", "Strategie", "Wikinger"], kommentar: { de: "Mehr im Discord", en: "More on Discord" } });
+const YID = "2026-12-22-v0.7.169";
+paketAnlegen(YID, (p) => ({ ...p, id: YID, zeit: "2026-12-22T12:00:00+01:00", titel: "Neu mit YouTube", youtube: YT() }));
+mkdirSync(join(social, "x"), { recursive: true }); writeFileSync(join(social, "x", "clip-1.mp4"), MP4);   // „x“ hat kein paket.json: wird als kaputt übersprungen, gebraucht nur für paketPruefen
+const ytBadP = (f) => paketPruefen("x", { v: 1, id: "x", anlass: "release", version: "1.0.0", zeit: "2026-12-22T12:00:00+01:00", titel: "T", texte: { de: "a", en: "b" },
+  dateien: [{ name: "clip-1.mp4", art: "clip", breite: 1080, hoehe: 1920, dauer_s: 18 }], youtube: f(YT()) }, social);
+test("YouTube: Paket mit youtube-Teil wird gelesen (normalisiert), alte Pakete ohne den Teil bleiben unverändert (kein youtube-Feld)", () => {
+  const l = paketeLesen(social).pakete, y = l.find((p) => p.id === YID), alt = l.find((p) => p.id === ID1);
+  wahr(y && y.youtube && y.youtube.datei === "clip-1.mp4" && y.youtube.tags.length === 4, "youtube gelesen");
+  wahr(alt && !("youtube" in alt), "altes Paket hat kein youtube-Feld");
+});
+test("YouTube: ungültige Teile werden abgelehnt (Titel > 100, ohne #Shorts, mehrzeilig, kein Clip, unbekanntes Feld, Schlagwörter mit fremden Spielen usw.)", () => {
+  const f = (f2) => (ytBadP(f2) || {}).grund || "";
+  wahr(ytBadP((y) => y).paket, "Gegenprobe: gültig");
+  wahr(f((y) => ({ ...y, titel: { ...y.titel, de: "x".repeat(95) + " #Shorts" } })).includes("titel"), "Titel 103 Zeichen");
+  wahr(ytBadP((y) => ({ ...y, titel: { ...y.titel, de: "x".repeat(92) + " #Shorts" } })).paket, "genau 100 Zeichen geht");
+  wahr(f((y) => ({ ...y, titel: { ...y.titel, en: "Ohne Kennzeichen" } })).includes("#Shorts"), "ohne #Shorts");
+  wahr(f((y) => ({ ...y, titel: { ...y.titel, de: "Zwei\nZeilen #Shorts" } })).includes("mehrzeilig"), "mehrzeiliger Titel");
+  wahr(f((y) => ({ ...y, datei: "bild-1.jpg" })).includes("keinen Clip"), "Datei ist kein Clip");
+  wahr(f((y) => ({ ...y, datei: "gibts-nicht.mp4" })).includes("keinen Clip"), "Datei unbekannt");
+  wahr(f((y) => ({ ...y, extra: 1 })).includes("unbekanntes Feld"), "unbekanntes Feld");
+  wahr(f((y) => ({ ...y, tags: ["Skaldenfeld", "Northgard"] })).includes("anderes Spiel"), "Schlagwort mit fremdem Spiel");
+  wahr(f((y) => ({ ...y, tags: ["Stronghold Crusader"] })).includes("anderes Spiel"), "Schlagwort mit fremdem Spiel (zwei Wörter)");
+  wahr(f((y) => ({ ...y, tags: ["Rune-Scape".replace("-", "")] })).includes("anderes Spiel"), "RuneScape-Schreibweise");
+  wahr(f((y) => ({ ...y, tags: ["#skaldenfeld"] })).includes("Schlagwort"), "# im Schlagwort");
+  wahr(f((y) => ({ ...y, tags: ["a", "A"] })).includes("doppelt"), "doppelte Schlagwörter");
+  wahr(f((y) => ({ ...y, tags: [] })).includes("tags"), "keine Schlagwörter");
+  wahr(f((y) => ({ ...y, tags: new Array(16).fill(0).map((_, i) => "t" + i) })).includes("zu viele"), "16 Schlagwörter");
+  wahr(f((y) => ({ ...y, tags: ["x".repeat(31)] })).includes("Schlagwort"), "Schlagwort 31 Zeichen");
+  wahr(f((y) => ({ ...y, beschreibung: { de: "x", en: "" } })).includes("beschreibung"), "Beschreibung EN leer");
+  wahr(f((y) => ({ ...y, beschreibung: { de: "x".repeat(4001), en: "y" } })).includes("beschreibung"), "Beschreibung zu lang");
+  wahr(f((y) => ({ ...y, kommentar: { de: "x".repeat(501) } })).includes("kommentar"), "Kommentar zu lang");
+  wahr(f(() => "text").includes("youtube"), "kein Objekt");
+});
+const ytClip = (clip) => paketPruefen("x", { v: 1, id: "x", anlass: "release", version: "1.0.0", zeit: "2026-12-22T12:00:00+01:00", titel: "T", texte: { de: "a", en: "b" }, dateien: [{ name: "clip-1.mp4", art: "clip", ...clip }], youtube: YT() }, social);
+test("YouTube: Short höchstens 60 s und genau 1080x1920 (9:16); ohne gemessene Dauer abgelehnt", () => {
+  wahr(ytClip({ breite: 1080, hoehe: 1920, dauer_s: 60 }).paket, "60 s gehen");
+  wahr(ytClip({ breite: 1080, hoehe: 1920, dauer_s: 60.5 }).grund.includes("60"), "60,5 s zu lang");
+  wahr(ytClip({ breite: 1080, hoehe: 1920 }).grund.includes("60"), "ohne dauer_s");
+  wahr(ytClip({ breite: 1920, hoehe: 1080, dauer_s: 20 }).grund.includes("9:16"), "Querformat");
+  wahr(ytClip({ dauer_s: 20 }).grund.includes("9:16"), "ohne Maße");
+});
+const yA = await adm(""), yAlt = yA.daten.pakete.find((p) => p.id === ID1), yNeu = yA.daten.pakete.find((p) => p.id === YID);
+const yI1 = await adm("/gepostet", { methode: "POST", body: { id: YID, kanal: "instagram", gepostet: true } });
+const yY1 = await adm("/gepostet", { methode: "POST", body: { id: YID, kanal: "youtube", gepostet: true } });
+const yY0 = await adm("/gepostet", { methode: "POST", body: { id: YID, kanal: "youtube", gepostet: false } });
+const yAltI = await adm("/gepostet", { methode: "POST", body: { id: ID1, kanal: "instagram", gepostet: true } });
+await adm("/gepostet", { methode: "POST", body: { id: ID1, kanal: "instagram", gepostet: false } });
+const yNein = await adm("/gepostet", { methode: "POST", body: { id: ID1, kanal: "youtube", gepostet: true } });
+test("YouTube Status: Paket mit YouTube-Teil braucht beide Haken (neu → halb → fertig), altes Paket zählt YouTube nicht", () => {
+  gleich([yNeu.kanaele, yNeu.status, yAlt.kanaele, yAlt.status], [["instagram", "youtube"], "neu", ["instagram"], "neu"]);
+  gleich(yI1.daten.pakete.find((p) => p.id === YID).status, "halb", "nur Instagram = halb");
+  const py = yY1.daten.pakete.find((p) => p.id === YID);
+  gleich([py.status, py.stand.youtube.von], ["fertig", "chef"]);
+  gleich(yY1.daten.neu, yA.daten.neu - 1, "Zähler im Menü: ein Paket weniger „neu“");
+  gleich(yY0.daten.pakete.find((p) => p.id === YID).status, "halb", "Haken weg = wieder halb");
+  gleich(yAltI.daten.pakete.find((p) => p.id === ID1).status, "fertig", "altes Paket ist mit Instagram allein fertig (nie halb wegen YouTube)");
+  gleich(yNein.code, 400, "YouTube-Haken bei einem Paket ohne YouTube-Teil wird abgelehnt");
+  gleich(paketStatus({ youtube: {} }, ["instagram", "youtube"]), "halb");
+});
+const yZip = await hole("/admin/api/social/zip?id=" + YID, { mitCookie: true });
+const yMuseApi = await hole("/api/social?k=" + schluessel3), yMuseSeite = await hole("/social/?k=" + schluessel3);
+const yMuseHaken = await hole("/api/social/gepostet?k=" + schluessel3, { methode: "POST", body: { id: YID, kanal: "youtube", gepostet: true } });
+const yMuseAlt = await hole("/api/social/gepostet?k=" + schluessel3, { methode: "POST", body: { id: ID1, kanal: "youtube", gepostet: true } });
+const yMuseNicht = [await hole("/api/extern/social-status?k=" + schluessel3, { methode: "POST", body: {} }), await hole("/admin/api/social?k=" + schluessel3), await hole("/api/social/schluessel?k=" + schluessel3, { methode: "POST", body: {} }), await hole("/admin/api/social-status?k=" + schluessel3)];
+test("YouTube Muse: sieht den youtube-Teil, kann den YouTube-Haken setzen (Name „Muse“), Paket ohne YouTube-Teil abgelehnt; Zugang bleibt auf Social beschränkt", () => {
+  const p = yMuseApi.daten.pakete.find((x) => x.id === YID);
+  gleich([yMuseApi.code, p.youtube.titel.de, p.kanaele], [200, "Einführung für neue Jarls #Shorts", ["instagram", "youtube"]]);
+  wahr(yMuseSeite.text.includes("▶️ YouTube") && yMuseSeite.text.includes("Short herunterladen") && yMuseSeite.text.includes("yt:tags"), "Muse-Seite zeigt YouTube");
+  gleich([yMuseHaken.code, yMuseHaken.daten.pakete.find((x) => x.id === YID).stand.youtube.von, yMuseAlt.code], [200, "Muse", 400]);
+  wahr(yMuseNicht.every((r) => r.code === 401 || r.code === 404 || r.code === 403 || r.code === 405), "Muse kommt nicht an Status-Schnittstelle, Admin oder Schlüsselwege: " + yMuseNicht.map((r) => r.code));
+});
+test("YouTube ZIP: youtube-de.txt und youtube-en.txt mit Titel, Beschreibung, Schlagwörtern, Kommentar; altes Paket ohne diese Dateien", () => {
+  const e = zipLesen(yZip.buf);
+  wahr(e.some((x) => x.name === "youtube-de.txt") && e.some((x) => x.name === "youtube-en.txt"), "Dateien: " + e.map((x) => x.name));
+  const de = e.find((x) => x.name === "youtube-de.txt").daten.toString("utf8");
+  wahr(de.includes("Einführung für neue Jarls #Shorts") && de.includes("Skaldenfeld, Indie Game") && de.includes("Mehr im Discord"), "Inhalt");
+  gleich(zipLesen(zip1).map((x) => x.name).filter((n) => n.startsWith("youtube")), [], "altes Paket: keine YouTube-Dateien");
 });
 
 await new Promise((ok) => server.close(ok));

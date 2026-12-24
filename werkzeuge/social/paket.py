@@ -8,6 +8,10 @@
 #                                              auf einem freien Port ≠ 8137 mit Wegwerf-Datenordner und beendet ihn danach über die eigene PID)
 #
 # Ergebnis: social-pakete/<id>/ mit paket.json, clip-n.mp4 (1080x1920, H.264, stumm), bild-n.jpg, vorschau-clip-n.jpg.
+# Jedes Release-Paket enthält zusätzlich den Abschnitt "youtube" in paket.json: ein YouTube-Short (der beste vorhandene 9:16-Clip,
+# höchstens 60 s, wird nicht doppelt gespeichert), Titel/Beschreibung DE+EN, Schlagwörter, Vorschlag für den angepinnten Kommentar.
+# Umgebungsvariablen (nur für Versuche): SKALDENFELD_PAKETE = anderer Ausgabeordner statt social-pakete/, SKALDENFELD_VENV_PY = anderes
+# Python mit PyAV, falls dieser Arbeitsordner keine eigene werkzeuge/stimme/.venv-cb hat.
 # Schnittstelle: siehe Auftrag (paket.json v1). Nur Spieler-Inhalte: Bot-Leiste, Melder und Konto werden vor der Aufnahme
 # ausgeblendet, es wird kein Spielername gezeigt (Titelbalken oben + Logo unten sind ins Spiel eingefügte DOM-Elemente).
 # Playwright (System-Python) nimmt auf; PyAV (venv werkzeuge/stimme/.venv-cb) wandelt WebM → MP4 (libx264) um.
@@ -17,8 +21,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 WURZEL = Path(__file__).resolve().parents[2]
-AUSGABE = WURZEL / "social-pakete"
-VENV_PY = WURZEL / "werkzeuge" / "stimme" / ".venv-cb" / "Scripts" / "python.exe"
+AUSGABE = Path(os.environ["SKALDENFELD_PAKETE"]).resolve() if os.environ.get("SKALDENFELD_PAKETE") else WURZEL / "social-pakete"
+VENV_PY = Path(os.environ["SKALDENFELD_VENV_PY"]) if os.environ.get("SKALDENFELD_VENV_PY") else WURZEL / "werkzeuge" / "stimme" / ".venv-cb" / "Scripts" / "python.exe"
 WIEN = ZoneInfo("Europe/Vienna")
 BREITE, HOEHE = 1080, 1920          # Clips
 VIEW_B, VIEW_H = 540, 960           # Spielfenster (Handy hochkant), wird 2x hochskaliert
@@ -29,6 +33,15 @@ TEXT_EN_CTA = "Play free in your browser – link in bio."
 TAGS_DE = "#skaldenfeld #indiegame #strategie #wikinger #browsergame #gamedev"
 TAGS_EN = "#skaldenfeld #indiegame #strategygame #vikings #browsergame #gamedev"
 ID_MUSTER = re.compile(r"^\d{4}-\d{2}-\d{2}-[a-z0-9.-]+$")
+# YouTube-Short (Grenzen wie server/social.js, YOUTUBE_GRENZEN)
+SHORT_MAX = 60.0
+YT_TITEL_MAX, YT_BESCHR_MAX, YT_KOMMENTAR_MAX, YT_TAGS_MAX, YT_TAG_MAX, YT_TAGS_SUMME = 100, 4000, 500, 15, 30, 400
+YT_SPIEL, YT_DISCORD, YT_INSTAGRAM = "https://spiel.skaldenfeld.com", "https://discord.gg/DJ2pAPMkG8", "https://www.instagram.com/skaldenfeld/"
+YT_TITEL_ENDE = {"de": " – Skaldenfeld #Shorts", "en": " – Skaldenfeld #Shorts"}
+YT_TAGS = ["Skaldenfeld", "Indie Game", "Browsergame", "Strategiespiel", "Aufbauspiel", "Wikinger", "Nordisch", "Gamedev"]   # nur passende, keine Namen anderer Spiele
+FREMDE_SPIELE = ["northgard", "stronghold", "runescape", "ageofempires", "warcraft", "starcraft", "civilization", "clashofclans", "minecraft", "factorio",
+                 "rimworld", "banished", "settlers", "totalwar", "anno1800", "valheim", "diablo", "skyrim", "pokemon"]   # wie server/social.js
+ABKUERZUNGEN = {"z", "b", "u", "a", "d", "h", "o", "ä", "bzw", "ca", "usw", "etc", "nr", "vgl", "evtl", "ggf", "inkl", "max", "min", "vs", "e", "g", "i", "ev"}
 
 
 def melde(*a):
@@ -89,7 +102,8 @@ def messen(mp4):
         n += 1
     dauer = c.duration / 1_000_000 if c.duration else n / float(v.average_rate)
     r = {"breite": v.codec_context.width, "hoehe": v.codec_context.height, "dauer_s": round(dauer, 2),
-         "codec": v.codec_context.name, "bilder": n, "audio": len(c.streams.audio), "fps": float(v.average_rate)}
+         "codec": v.codec_context.name, "bilder": n, "audio": len(c.streams.audio), "fps": float(v.average_rate),
+         "audio_codec": c.streams.audio[0].codec_context.name if c.streams.audio else None}
     c.close()
     return r
 
@@ -390,13 +404,139 @@ def tageskarte_bild(png_pfad, h=1350):
 
 
 # ====================================================================== Teil E: Texte, Paketdaten
+def satz_ende(s):
+    """Position hinter dem ersten echten Satzende (sonst len(s)). Kein Satzende: Punkt nach einer Zahl („6. Jänner“, „1. Akt“),
+    nach einer Abkürzung oder einem einzelnen Buchstaben („z. B.“, „bzw.“) und Punkt, nach dem klein weitergeschrieben wird."""
+    for m in re.finditer(r"[.!?]+(?=\s|$)", s):
+        if m.group()[0] == ".":
+            w = re.search(r"(\S+)$", s[:m.start()])
+            wort = w.group(1) if w else ""
+            if re.search(r"\d$", wort):
+                continue
+            kern = re.sub(r"\W", "", wort).lower()
+            if kern in ABKUERZUNGEN or len(kern) == 1:
+                continue
+            nach = s[m.end():].lstrip()
+            if nach and nach[0].islower():
+                continue
+        return m.end()
+    return len(s)
+
+
+def kuerzen(text, maxlen, auslass="…"):
+    """Kürzt auf höchstens maxlen Zeichen (inklusive Auslassungszeichen), nie mitten im Wort (nur wenn es kein Leerzeichen gibt)."""
+    text = re.sub(r"\s+", " ", text).strip()
+    if len(text) <= maxlen:
+        return text
+    platz = maxlen - len(auslass)
+    kopf = text[:platz]
+    if text[platz:platz + 1] != " " and " " in kopf:
+        kopf = kopf.rsplit(" ", 1)[0]
+    return kopf.rstrip(" ,;:–-") + auslass
+
+
 def erster_satz(s, maxlen=220):
-    s = s.strip()
-    m = re.match(r"(.+?(?<!\d)[.!?])(\s|$)", s)   # kein Satzende nach Zahl („6. Jänner“, „1. Akt“)
-    satz = m.group(1) if m else s
-    if len(satz) > maxlen:
-        satz = satz[:maxlen].rsplit(" ", 1)[0].rstrip(",;:–- ") + " …"
-    return satz
+    s = re.sub(r"\s+", " ", s).strip()
+    satz = s[:satz_ende(s)].strip()
+    return kuerzen(satz, maxlen, " …") if len(satz) > maxlen else satz
+
+
+def fremder_spielname(t):
+    n = re.sub(r"[^a-z0-9]", "", str(t).lower())
+    return any(x in n for x in FREMDE_SPIELE)
+
+
+def yt_titel(titel, sprache):
+    """„<Titel> – Skaldenfeld #Shorts“ (ohne das zweite „Skaldenfeld“, wenn der Titel es schon nennt), höchstens 100 Zeichen."""
+    ende = YT_TITEL_ENDE[sprache] if "skaldenfeld" not in titel.lower() else " #Shorts"
+    return kuerzen(titel, YT_TITEL_MAX - len(ende)) + ende
+
+
+def yt_beschreibung(titel, version, satz, sprache):
+    de = sprache == "de"
+    kopf = ("Neu in Skaldenfeld (v%s): %s" if de else "New in Skaldenfeld (v%s): %s") % (version, titel)
+    zeilen = [kopf] + ([satz] if satz else []) + ["",
+        ("Kostenlos im Browser: " if de else "Free in your browser: ") + YT_SPIEL, "Discord: " + YT_DISCORD, "Instagram: " + YT_INSTAGRAM, "",
+        "#Shorts #skaldenfeld #indiegame"]
+    return "\n".join(zeilen)   # Satz höchstens 300 Zeichen, Titel höchstens ~200: weit unter dem Limit von YT_BESCHR_MAX
+
+
+def yt_kommentar(sprache):
+    if sprache == "de":
+        return "Kostenlos im Browser ausprobieren: %s – und im Discord (%s) erzählt ihr uns, was als Nächstes kommen soll." % (YT_SPIEL, YT_DISCORD)
+    return "Try it free in your browser: %s – and tell us on Discord (%s) what should come next." % (YT_SPIEL, YT_DISCORD)
+
+
+def beste_short_datei(dateien):
+    """Der längste Clip, der als Short taugt (höchstens 60 s, 1080x1920); gleich lange: der spätere. None, wenn keiner taugt."""
+    ok = [d for d in dateien if d.get("art") == "clip" and 0 < d.get("dauer_s", 0) <= SHORT_MAX and (d.get("breite"), d.get("hoehe")) == (BREITE, HOEHE)]
+    return max(ok, key=lambda d: (d["dauer_s"], d["name"]))["name"] if ok else None
+
+
+def youtube_teil(e, dateien):
+    """Abschnitt "youtube" für paket.json aus dem Neuigkeiten-Eintrag e und den (gemessenen) Dateieinträgen; None, wenn kein Clip als Short taugt."""
+    datei = beste_short_datei(dateien)
+    if not datei:
+        return None
+    titel = {"de": e["titel"], "en": e.get("titel_en") or e["titel"]}
+    satz = {s: erster_satz(eintrag_text(e, s), 300) for s in ("de", "en")}
+    return {"datei": datei,
+            "titel": {s: yt_titel(titel[s], s) for s in ("de", "en")},
+            "beschreibung": {s: yt_beschreibung(titel[s], e["version"], satz[s], s) for s in ("de", "en")},
+            "tags": list(YT_TAGS),
+            "kommentar": {s: yt_kommentar(s) for s in ("de", "en")}}
+
+
+def pruefe_youtube(y, dateien, mess):
+    """Prüft den Abschnitt "youtube" (Liste von Fehlern). dateien = Dateieinträge aus paket.json, mess = {name: Messwerte aus messen()}."""
+    f = []
+    if not isinstance(y, dict):
+        return ["youtube: kein Objekt"]
+    for k in y:
+        if k not in ("datei", "titel", "beschreibung", "tags", "kommentar"):
+            f.append("youtube: unbekanntes Feld " + k)
+    clip = next((d for d in dateien if d.get("name") == y.get("datei") and d.get("art") == "clip"), None)
+    if not clip:
+        f.append("youtube: datei verweist auf keinen Clip")
+    else:
+        m = mess.get(clip["name"])
+        if m:
+            if m["dauer_s"] > SHORT_MAX: f.append("youtube: Short %.1f s ist länger als %d s" % (m["dauer_s"], SHORT_MAX))
+            if (m["breite"], m["hoehe"]) != (BREITE, HOEHE): f.append("youtube: Short %dx%d statt %dx%d" % (m["breite"], m["hoehe"], BREITE, HOEHE))
+            if m["codec"] != "h264": f.append("youtube: Short-Codec %s ≠ h264" % m["codec"])
+            if m["audio"] and m.get("audio_codec") != "aac": f.append("youtube: Short-Tonspur %s ≠ aac" % m.get("audio_codec"))
+        elif clip.get("dauer_s", 999) > SHORT_MAX:
+            f.append("youtube: Short länger als %d s" % SHORT_MAX)
+    for feld, maxlen in (("titel", YT_TITEL_MAX), ("beschreibung", YT_BESCHR_MAX)):
+        o = y.get(feld)
+        if not isinstance(o, dict) or set(o) != {"de", "en"}:
+            f.append("youtube: %s braucht de und en" % feld); continue
+        for s in ("de", "en"):
+            t = o[s]
+            if not isinstance(t, str) or not t.strip(): f.append("youtube: %s.%s leer" % (feld, s)); continue
+            if len(t) > maxlen: f.append("youtube: %s.%s hat %d Zeichen (höchstens %d)" % (feld, s, len(t), maxlen))
+            if feld == "titel":
+                if "#shorts" not in t.lower(): f.append("youtube: titel.%s ohne #Shorts" % s)
+                if "\n" in t: f.append("youtube: titel.%s mehrzeilig" % s)
+            else:
+                for link in (YT_SPIEL, YT_DISCORD, YT_INSTAGRAM):
+                    if link not in t: f.append("youtube: beschreibung.%s ohne %s" % (s, link))
+    tags = y.get("tags")
+    if not isinstance(tags, list) or not 1 <= len(tags) <= YT_TAGS_MAX:
+        f.append("youtube: tags fehlt oder nicht 1–%d Einträge" % YT_TAGS_MAX)
+    else:
+        for t in tags:
+            if not isinstance(t, str) or not t.strip() or len(t) > YT_TAG_MAX or re.search(r"[#,\n]", t): f.append("youtube: Schlagwort ungültig: %r" % t)
+            elif fremder_spielname(t): f.append("youtube: Schlagwort nennt ein anderes Spiel: " + t)
+        if len({str(t).lower() for t in tags}) != len(tags): f.append("youtube: Schlagwörter doppelt")
+        if sum(len(str(t)) + 1 for t in tags) > YT_TAGS_SUMME: f.append("youtube: Schlagwörter zusammen länger als %d Zeichen" % YT_TAGS_SUMME)
+    k = y.get("kommentar")
+    if k is not None:
+        if not isinstance(k, dict) or not set(k) <= {"de", "en"}: f.append("youtube: kommentar ungültig")
+        else:
+            for s, t in k.items():
+                if not isinstance(t, str) or len(t) > YT_KOMMENTAR_MAX: f.append("youtube: kommentar.%s ungültig oder länger als %d" % (s, YT_KOMMENTAR_MAX))
+    return f
 
 
 def eintrag_text(e, sprache):
@@ -420,11 +560,13 @@ def texte_rangliste(h):
     return de, en
 
 
-def paket_schreiben(ordner, pid, anlass, version, zeit, titel, titel_en, de, en, dateien):
+def paket_schreiben(ordner, pid, anlass, version, zeit, titel, titel_en, de, en, dateien, youtube=None):
     if not version:   # Rangliste: die Spielversion zum Zeitpunkt des Pakets (der Server verlangt eine gültige Version)
         version = re.search(r'VERSION = "([0-9.]+)"', (WURZEL / "src" / "version.js").read_text(encoding="utf-8")).group(1)
     daten = {"v": 1, "id": pid, "anlass": anlass, "version": version, "zeit": zeit, "titel": titel, "titel_en": titel_en,
              "texte": {"de": de, "en": en}, "dateien": dateien}
+    if youtube:   # nur Release-Pakete; ältere Pakete ohne diesen Abschnitt bleiben gültig
+        daten["youtube"] = youtube
     (ordner / "paket.json").write_text(json.dumps(daten, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
@@ -503,7 +645,7 @@ def bauen_release(version, server_url, filmszene=None):
         shutil.rmtree(tmp, ignore_errors=True)
     de, en = texte_release(e)
     zeit = datetime.strptime(e["datum"] + " " + (e.get("uhrzeit") or "12:00"), "%Y-%m-%d %H:%M").replace(tzinfo=WIEN).isoformat()
-    abschliessen(ordner, pid, "release", version, zeit, e["titel"], e.get("titel_en") or e["titel"], de, en, dateien)
+    abschliessen(ordner, pid, "release", version, zeit, e["titel"], e.get("titel_en") or e["titel"], de, en, dateien, e)
     return ordner
 
 
@@ -553,8 +695,8 @@ def standbild_py(mp4, jpg):
     subprocess.run([str(VENV_PY), str(Path(__file__).resolve()), "_standbild", str(mp4), str(jpg)], check=True)
 
 
-def abschliessen(ordner, pid, anlass, version, zeit, titel, titel_en, de, en, dateien):
-    """Vorschaubilder, Messwerte aus den Dateien, paket.json schreiben, danach Selbstprüfung."""
+def abschliessen(ordner, pid, anlass, version, zeit, titel, titel_en, de, en, dateien, e=None):
+    """Vorschaubilder, Messwerte aus den Dateien, paket.json schreiben (bei Releases mit YouTube-Teil, e = Neuigkeiten-Eintrag), danach Selbstprüfung."""
     out = []
     for d in dateien:
         p = ordner / d["name"]
@@ -570,8 +712,18 @@ def abschliessen(ordner, pid, anlass, version, zeit, titel, titel_en, de, en, da
             b, h = Image.open(p).size
             d.update({"breite": b, "hoehe": h}); out.append(d)
     out.sort(key=lambda d: {"clip": 0, "bild": 1, "vorschau": 2}[d["art"]])
-    paket_schreiben(ordner, pid, anlass, version, zeit, titel, titel_en, de, en, out)
-    fehler = pruefen(ordner)
+    yt = None
+    if anlass == "release" and e:
+        yt = youtube_teil(e, out)
+        if yt:
+            melde("YouTube-Short:", yt["datei"])
+        else:
+            melde("Hinweis: kein Clip taugt als YouTube-Short (höchstens %d s, %dx%d) – Paket ohne YouTube-Teil." % (SHORT_MAX, BREITE, HOEHE))
+    paket_schreiben(ordner, pid, anlass, version, zeit, titel, titel_en, de, en, out, yt)
+    hinweise = []
+    fehler = pruefen(ordner, hinweise)
+    for h in hinweise:
+        melde("Hinweis:", h)
     melde("Paket:", ordner)
     if fehler:
         melde("PRÜFUNG ROT:"); [melde(" -", f) for f in fehler]
@@ -580,8 +732,11 @@ def abschliessen(ordner, pid, anlass, version, zeit, titel, titel_en, de, en, da
 
 
 # ====================================================================== Teil G: Selbsttest gegen die Schnittstelle
-def pruefen(ordner):
+def pruefen(ordner, hinweise=None):
+    """Prüft ein Paket gegen die Schnittstelle. Rückgabe: Liste der Fehler. Dinge, die nur gemeldet werden (z. B. Short ohne Tonspur), kommen in `hinweise`."""
     ordner = Path(ordner); f = []
+    hinweise = hinweise if hinweise is not None else []
+    mess = {}
     pj = ordner / "paket.json"
     if not pj.is_file():
         return ["paket.json fehlt"]
@@ -617,13 +772,13 @@ def pruefen(ordner):
         art = d.get("art")
         if art == "clip":
             clips += 1
-            m = mess_py(pf)
+            m = mess_py(pf); mess[n] = m
             if m["codec"] != "h264": f.append("%s: Codec %s ≠ h264" % (n, m["codec"]))
             if (m["breite"], m["hoehe"]) != (1080, 1920): f.append("%s: Maße %dx%d" % (n, m["breite"], m["hoehe"]))
             if not CLIP_MIN <= m["dauer_s"] <= CLIP_MAX: f.append("%s: Dauer %.1f s außerhalb 15–30 s" % (n, m["dauer_s"]))
             if abs(m["dauer_s"] - d.get("dauer_s", -99)) > 0.6: f.append("%s: dauer_s %s ≠ gemessen %.1f" % (n, d.get("dauer_s"), m["dauer_s"]))
             if (d.get("breite"), d.get("hoehe")) != (m["breite"], m["hoehe"]): f.append(n + ": breite/hoehe im JSON falsch")
-            if m["audio"]: f.append(n + ": hat Tonspur (stumm erwartet)")
+            if m["audio"] and n != (p.get("youtube") or {}).get("datei"): f.append(n + ": hat Tonspur (stumm erwartet)")   # beim Short ist eine Tonspur erlaubt (dann AAC, siehe pruefe_youtube)
         elif art == "bild":
             bilder += 1
             from PIL import Image
@@ -639,6 +794,11 @@ def pruefen(ordner):
             f.append("%s: unbekannte art %r" % (n, art))
     if clips < 1: f.append("kein Clip")
     if bilder < 1: f.append("kein Bild")
+    if "youtube" in p:
+        f += pruefe_youtube(p["youtube"], p["dateien"], mess)
+        m = mess.get((p["youtube"] or {}).get("datei")) if isinstance(p["youtube"], dict) else None
+        if m and not m["audio"]:
+            hinweise.append("Der Short %s hat keine Tonspur – YouTube nimmt ihn trotzdem an (Musik/Ton lässt sich dort beim Hochladen ergänzen)." % p["youtube"]["datei"])
     for x in ordner.iterdir():
         if x.name != "paket.json" and x.name not in namen: f.append("fremde Datei im Paket: " + x.name)
     for d in p["dateien"]:
@@ -674,7 +834,10 @@ def main():
     ap.add_argument("--server", help="fertiger Wegwerf-Server, z. B. http://localhost:8282 (sonst startet das Werkzeug einen eigenen)")
     o = ap.parse_args(a)
     if o.befehl == "pruefe":
-        fehler = pruefen(o.ziel)
+        hinweise = []
+        fehler = pruefen(o.ziel, hinweise)
+        for h in hinweise:
+            print("Hinweis:", h)
         if fehler:
             print("ROT:"); [print(" -", x) for x in fehler]; return 1
         print("grün:", o.ziel); return 0

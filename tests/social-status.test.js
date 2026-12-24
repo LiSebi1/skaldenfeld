@@ -244,4 +244,68 @@ test("Admin-Quelltext: Schlüssel steht nie in data-Attributen, Klartext nur im 
   const index = readFileSync(new URL("../admin/index.html", import.meta.url), "utf8");
   wahr(index.includes('id="ka-status"') && index.includes('id="ss-zugang"') && index.indexOf('id="ss-zugang"') > index.indexOf('id="ka-einst"'), "Bereiche fehlen / Schlüssel nicht in Einstellungen");
 });
+// ---------- YouTube-Tagesstand (kanal "youtube": Abonnenten = follower, aufrufe, videos) ----------
+const ytGut = { datum: "2026-12-21", kanal: "youtube", follower: 321, aufrufe: 45678, videos: 12, neueFollower: [{ name: "Frodo" }],
+  kommentare: [{ name: "sam", text: "Tolles Short!", link: "https://www.youtube.com/watch?v=abc123&lc=xyz" }], nachrichten: [] };
+const SCHL_YT = (await adminPost("social-status/schluessel")).json.schluessel;   // frischer Schlüssel (die oberen Tests haben SCHL ausgeschaltet/ersetzt)
+const yR1 = await senden(SCHL_YT, ytGut);
+const yR2 = await senden(SCHL_YT, { datum: "2026-12-20", kanal: "youtube", abonnenten: 300 });
+const yR3 = await senden(SCHL_YT, { datum: "2026-12-19", kanal: "youtube", follower: 290, aufrufe: 100, videos: 3, kommentare: [{ name: "x", text: "t", link: "https://youtu.be/abc" }] });
+const yBad = {
+  aufrufeText: await senden(SCHL_YT, { ...ytGut, aufrufe: "viel" }), aufrufeNeg: await senden(SCHL_YT, { ...ytGut, aufrufe: -1 }), aufrufeKomma: await senden(SCHL_YT, { ...ytGut, aufrufe: 1.5 }),
+  aufrufeGross: await senden(SCHL_YT, { ...ytGut, aufrufe: 100_000_000_001 }), videosGross: await senden(SCHL_YT, { ...ytGut, videos: 100_001 }),
+  abosGross: await senden(SCHL_YT, { ...ytGut, follower: 10_000_001 }), abosFehlen: await senden(SCHL_YT, { ...ytGut, follower: undefined }),
+  linkInsta: await senden(SCHL_YT, { ...ytGut, kommentare: [{ name: "a", text: "t", link: "https://www.instagram.com/p/1/" }] }),
+  linkFremd: await senden(SCHL_YT, { ...ytGut, kommentare: [{ name: "a", text: "t", link: "https://youtube.com.boese.example/x" }] }),
+  linkHttp: await senden(SCHL_YT, { ...ytGut, kommentare: [{ name: "a", text: "t", link: "http://www.youtube.com/watch?v=1" }] }),
+  kanalFacebook: await senden(SCHL_YT, { ...ytGut, kanal: "facebook" }), kanalTiktok: await senden(SCHL_YT, { ...ytGut, kanal: "tiktok" }),
+  instaMitYtLink: await senden(SCHL_YT, { ...gut, kommentare: [{ name: "a", text: "t", link: "https://www.youtube.com/watch?v=1" }] }),
+};
+const ytAnsicht = await adminGet("social-status");
+test("YouTube-Status: Abonnenten, Aufrufe, Videos werden angenommen; Alias „abonnenten“; Antwort nennt den Kanal", () => {
+  gleich([yR1.status, yR1.json.kanal, yR1.json.datum, yR2.status, yR3.status], [200, "youtube", "2026-12-21", 200, 200]);
+  const k = ytAnsicht.json.kanaele.youtube;
+  gleich(k.tage.map((t) => [t.datum, t.follower, t.aufrufe, t.videos]), [["2026-12-21", 321, 45678, 12], ["2026-12-20", 300, undefined, undefined], ["2026-12-19", 290, 100, 3]]);
+  gleich(k.kurve.map((p) => p.follower), [290, 300, 321], "Kurve nach Datum");
+  gleich(k.kurve[2].aufrufe, 45678);
+});
+test("YouTube-Status: Instagram bleibt unverändert (Tage, Kurve, Felder; Zusatzfelder aufrufe/videos werden dort nicht gespeichert)", () => {
+  const i = ytAnsicht.json.kanaele.instagram;
+  wahr(i.tage.length >= 1 && i.tage.every((t) => t.kanal === "instagram" && !("aufrufe" in t) && !("videos" in t)), "Instagram-Tage ohne YouTube-Felder");
+  const p = statusPruefen({ ...gut, aufrufe: 5, videos: 5 }, jetzt);
+  wahr(p.ok && !("aufrufe" in p.eintrag) && !("videos" in p.eintrag), "bei Instagram ignoriert");
+  gleich(p.eintrag.kanal, "instagram");
+  const alt = statusPruefen(gut, jetzt);
+  gleich(Object.keys(alt.eintrag), ["datum", "kanal", "follower", "neueFollower", "kommentare", "nachrichten"], "Form für Instagram wie bisher");
+});
+test("YouTube-Status: ungültige Werte -> 400 mit deutschem Grund; YouTube-Links nur https://(www.|m.)youtube.com oder youtu.be, Instagram-Link dort abgelehnt und umgekehrt", () => {
+  for (const n of ["aufrufeText", "aufrufeNeg", "aufrufeKomma", "aufrufeGross", "videosGross", "abosGross", "abosFehlen", "linkInsta", "linkFremd", "linkHttp", "kanalFacebook", "kanalTiktok", "instaMitYtLink"])
+    wahr(yBad[n].status === 400 && /[a-zäöü]/i.test(yBad[n].json.fehler), n + ": " + yBad[n].status + " " + JSON.stringify(yBad[n].json));
+  wahr(/youtube/.test(yBad.linkInsta.json.fehler) && /instagram/.test(yBad.instaMitYtLink.json.fehler), "Fehlertext nennt die richtigen Adressen");
+  wahr(/follower|Abonnenten/.test(yBad.abosGross.json.fehler), "Abonnenten");
+  wahr(/erlaubt: instagram, youtube/.test(yBad.kanalFacebook.json.fehler), "erlaubte Kanäle genannt");
+});
+test("YouTube-Status: gleicher Schutz wie Instagram (Schlüssel nötig, 401 ohne, 403 wenn aus – siehe oben; Namen/Texte 90 Tage, Zahl 2 Jahre)", () => {
+  const o = mkdtempSync(join(tmpdir(), "skf-sstatus-yt-")), B = adminAblage(o), t0 = Date.parse("2026-12-21T10:00:00Z");
+  statusAufnehmen(B, statusPruefen({ ...ytGut, datum: "2026-09-01" }, t0).eintrag, t0);
+  statusAufnehmen(B, statusPruefen(ytGut, t0).eintrag, t0);
+  const a = statusAnsicht(B, t0).kanaele.youtube;
+  gleich(a.tage.map((x) => x.datum), ["2026-12-21"], "der alte Tag (> 90 Tage) ist als Eintrag weg");
+  wahr(a.kurve.length === 1 || a.kurve.every((k) => !("name" in k)), "Kurve hat keine Namen");
+  const s = JSON.parse(readFileSync(join(o, "social-status.json"), "utf8"));
+  wahr(s.verlauf.some((v) => v.datum === "2026-09-01" && v.kanal === "youtube" && v.follower === 321 && v.aufrufe === 45678), "Zahlen bleiben im Verlauf");
+  wahr(!JSON.stringify(s.verlauf).includes("Frodo"), "Namen nicht im Verlauf");
+});
+{
+  ctx.SS.d = { schluessel: { gesetzt: true, an: true }, tageAufbewahren: 90, kanaele: { instagram: { tage: [], kurve: [] },
+    youtube: { tage: [{ ...ytGut, neueFollower: [{ name: BOESE }], kommentare: [{ name: "x", text: BOESE, link: "https://www.youtube.com/watch?v=1" }, { name: "y", text: "t", link: BOES_LINK }] }, { ...ytGut, datum: "2026-12-20", follower: 300 }], kurve: [{ datum: "2026-12-20", follower: 300 }, { datum: "2026-12-21", follower: 321 }] } } };
+  const h = ctx.statusHtml();
+  test("YouTube-Darstellung: ▶️ YouTube, Abonnenten, Aufrufe, Videos; Texte escaped; nur YouTube-Links verlinkt; Instagram-Block entfällt ohne Daten", () => {
+    wahr(h.includes("▶️ YouTube") && h.includes("321 Abonnenten") && h.includes("45.678 Aufrufe") || h.includes("45,678 Aufrufe") || /45\D678 Aufrufe/.test(h), "Kopfzeile: " + h.slice(0, 500));
+    wahr(h.includes("12 Videos") && h.includes("Neue Abonnenten (1)") && h.includes("Ältere Tage (1)") && h.includes("<svg"), "Videos/Abonnenten/Kurve");
+    wahr(!/<img|<script|<svg onload/i.test(h.replace(/<svg[^>]*>[\s\S]*?<\/svg>/g, "")), "ungeschützte Tags");
+    wahr(h.includes("https://www.youtube.com/watch?v=1") && !h.includes("javascript:"), "Links");
+    wahr(!h.includes("📸 Instagram"), "kein leerer Instagram-Block");
+  });
+}
 server.close();
