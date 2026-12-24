@@ -26,6 +26,8 @@
 //   discord.json         { an, uhrzeit, kanal, letzteVersion, letzterTag, letzterPost: { zeit, versionen[] }, letzterFehler: { zeit, text }, versuche: { tag, n }, verlauf: [ … ] }
 //                        verlauf = Discord-Verlauf (neueste zuerst, höchstens 60 Einträge), Aufbau siehe server/discord.js
 //   aufgaben.json        { laeufe: [ { zeit, aufgabe, ok, text } ] }   Verlauf für den Dashboard-Kasten „Aufgaben“ (höchstens 200, älteste fallen weg)
+//   admin-links.json     { version, passwortManager, gruppen: [ … ], eintraege: [ { id, gruppe, name, url, symbol, benutzer, notiz } ], geaendert, geaendertVon }
+//                        „🔗 Links“ im Admin: nur Adressen, Namen, Benutzernamen und Notizen – NIE Passwörter (die gehören in den Passwort-Manager)
 //   discord-webhook.json { url, geaendert }   Discord-Webhook GETRENNT, Dateirechte 0600; wird nie über die Schnittstelle ausgegeben (server/discord.js)
 
 import { createHmac, createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
@@ -100,6 +102,7 @@ export function adminAblage(verzeichnis) {
     discordSchreiben: (d) => schreib("discord.json", d),
     aufgaben: () => { const a = lies("aufgaben.json", {}); return { laeufe: Array.isArray(a && a.laeufe) ? a.laeufe.filter((x) => x && typeof x === "object") : [] }; },
     aufgabenSchreiben: (a) => schreib("aufgaben.json", a),
+    links: () => lies("admin-links.json", null), linksSchreiben: (l) => schreib("admin-links.json", l),   // Link-Sammlung („🔗 Links“); null = noch nichts gespeichert → Startbelegung
     discordWebhookGesetzt: () => { const u = lies("discord-webhook.json", null)?.url; return webhookPruefen(u); },
     discordWebhookLesen: () => { const u = lies("discord-webhook.json", null)?.url; return webhookPruefen(u) ? u : null; },
     discordWebhookSetzen: (url) => {
@@ -862,12 +865,104 @@ export function discordTestBremse(jetzt = () => Date.now()) {
   return { erlaubt() { zeiten = zeiten.filter((t) => jetzt() - t < 600e3); if (zeiten.length >= 5) return false; zeiten.push(jetzt()); return true; } };
 }
 
+// ---------- Links (🔗 Links: alle wichtigen Adressen an einem Ort; Passwörter werden bewusst NICHT gespeichert) ----------
+export const LINKS_MAX = 100, LINKS_GRUPPEN_MAX = 20, LINKS_URL_MAX = 500, LINKS_NAME_MAX = 60, LINKS_GRUPPE_MAX = 40, LINKS_BENUTZER_MAX = 100, LINKS_NOTIZ_MAX = 200, LINKS_SYMBOL_MAX = 16;
+export const LINKS_KOERPER_MAX = 256 * 1024;
+const LINKS_STEUER = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200b-\u200c\u200e\u200f\u202a-\u202e\u2060\ufeff]/;   // Steuer-, Zeilentrenner- und unsichtbare Formatzeichen
+const LINKS_ID = /^[0-9a-f]{12}$/;
+export const LINKS_STANDARD_GRUPPEN = ["Post & Kontakt", "Soziales", "Technik", "Spiel"];
+const LINKS_START = [   // nur öffentliche Adressen
+  ["Post & Kontakt", "Webmail", "https://webmail01.webhosting.systems", "✉️", "kontakt@skaldenfeld.com", ""],
+  ["Soziales", "Discord-Einladung", "https://discord.gg/DJ2pAPMkG8", "💬", "", "Einladungslink zum Weitergeben"],
+  ["Soziales", "Discord", "https://discord.com/app", "💬", "", ""],
+  ["Soziales", "Instagram", "https://www.instagram.com/skaldenfeld/", "📸", "@skaldenfeld", ""],
+  ["Soziales", "YouTube-Kanal", "https://www.youtube.com/@skaldenfeld", "▶️", "@skaldenfeld", ""],
+  ["Soziales", "YouTube Studio", "https://studio.youtube.com", "🎬", "", ""],
+  ["Technik", "netcup Kundenbereich", "https://ccp.netcup.net", "🧾", "", ""],
+  ["Technik", "netcup Server", "https://www.servercontrolpanel.de/scp-ui/", "🖥️", "", ""],
+  ["Technik", "GitHub", "https://github.com/LiSebi1/skaldenfeld", "🐙", "", ""],
+  ["Spiel", "Webseite", "https://skaldenfeld.com", "🌐", "", ""],
+  ["Spiel", "Spiel", "https://spiel.skaldenfeld.com", "🎮", "", ""],
+];
+export function linksStandard() {
+  return { version: 0, passwortManager: "", gruppen: [...LINKS_STANDARD_GRUPPEN],
+    eintraege: LINKS_START.map(([gruppe, name, url, symbol, benutzer, notiz], i) => ({ id: createHash("sha256").update("start-" + i).digest("hex").slice(0, 12), gruppe, name, url, symbol, benutzer, notiz })),
+    geaendert: null, geaendertVon: null };
+}
+export function linksAnsicht(A) {   // noch nichts gespeichert → Startbelegung (vorgabe: true, Version 0); gespeichert wird erst beim ersten Speichern
+  const l = A.links();
+  if (!l || typeof l !== "object" || !Array.isArray(l.eintraege)) return { ...linksStandard(), vorgabe: true };
+  return { version: Number.isInteger(l.version) ? l.version : 0, passwortManager: typeof l.passwortManager === "string" ? l.passwortManager : "", gruppen: Array.isArray(l.gruppen) ? l.gruppen : [], eintraege: l.eintraege, geaendert: l.geaendert || null, geaendertVon: l.geaendertVon || null, vorgabe: false };
+}
+// Adresse prüfen: nur https:, http:, mailto:. Kein Leer-/Steuerzeichen irgendwo (auch nicht davor), keine Zugangsdaten in der Adresse.
+export function linkAdresse(u, { nurHttps = false } = {}) {
+  if (typeof u !== "string") return null;
+  if (u.length === 0 || u.length > LINKS_URL_MAX || /\s/.test(u) || LINKS_STEUER.test(u) || u.includes("\u200d")) return null;
+  const muster = nurHttps ? /^https:\/\/[^/?#]/i : /^(https?:\/\/[^/?#]|mailto:[^?#\s])/i;
+  if (!muster.test(u)) return null;
+  let x; try { x = new URL(u); } catch { return null; }
+  if (!["https:", "http:", "mailto:"].includes(x.protocol) || (nurHttps && x.protocol !== "https:")) return null;
+  if (x.protocol !== "mailto:" && (x.username || x.password || !x.hostname)) return null;
+  if (x.protocol === "mailto:") { try { if (!/^[^@\s]+@[^@\s]+$/.test(decodeURIComponent(x.pathname))) return null; } catch { return null; } }   // kaputte %-Folgen: ungültig statt Fehler
+  return u;
+}
+const linkText = (t, max, pflicht, name) => {
+  if (t == null) t = "";
+  if (typeof t !== "string") return { fehler: name + ": nur Text erlaubt" };
+  t = t.trim();
+  if (LINKS_STEUER.test(t)) return { fehler: name + ": keine Steuerzeichen erlaubt" };
+  if (pflicht && !t) return { fehler: name + " fehlt" };
+  if (t.length > max) return { fehler: name + ": höchstens " + max + " Zeichen" };
+  return { wert: t };
+};
+// Ganze Sammlung speichern. b = { version, passwortManager, eintraege: [ { id?, gruppe, name, url, symbol, benutzer, notiz } ] }.
+// Konflikt: stimmt die Version nicht mit der gespeicherten überein (anderes Gerät war schneller), wird NICHTS geschrieben (409 + aktueller Stand).
+export function linksSpeichern(A, b, admin, jetzt = Date.now()) {
+  const fehl = (grund, code = 400) => ({ ok: false, code, grund });
+  if (!b || typeof b !== "object" || Array.isArray(b)) return fehl("Fehlerhafte Anfrage");
+  if (!Number.isInteger(b.version) || b.version < 0) return fehl("Version fehlt");
+  const alt = linksAnsicht(A);
+  if (b.version !== alt.version) return { ok: false, code: 409, grund: "Die Links wurden inzwischen auf einem anderen Gerät geändert – der aktuelle Stand ist geladen, bitte noch einmal versuchen.", aktuell: alt };
+  if (!Array.isArray(b.eintraege)) return fehl("Einträge fehlen");
+  if (b.eintraege.length > LINKS_MAX) return fehl("Höchstens " + LINKS_MAX + " Einträge");
+  let pm = "";
+  if (b.passwortManager != null && b.passwortManager !== "") {
+    pm = linkAdresse(b.passwortManager, { nurHttps: true });
+    if (!pm) return fehl("Passwort-Manager: bitte eine https-Adresse eintragen (chrome:// oder edge:// lassen sich aus einer Webseite nicht öffnen)");
+  }
+  const ids = new Set(), gruppen = [], eintraege = [];
+  for (const e of b.eintraege) {
+    if (!e || typeof e !== "object" || Array.isArray(e)) return fehl("Fehlerhafter Eintrag");
+    const g = linkText(e.gruppe, LINKS_GRUPPE_MAX, true, "Gruppe"), n = linkText(e.name, LINKS_NAME_MAX, true, "Name"),
+      bn = linkText(e.benutzer, LINKS_BENUTZER_MAX, false, "Benutzername"), no = linkText(e.notiz, LINKS_NOTIZ_MAX, false, "Notiz"), sy = linkText(e.symbol, LINKS_SYMBOL_MAX, false, "Symbol");
+    for (const t of [g, n, bn, no, sy]) if (t.fehler) return fehl(t.fehler);
+    const url = linkAdresse(e.url);
+    if (!url) return fehl("Adresse ungültig bei „" + n.wert + "“: erlaubt sind nur https://, http:// und mailto: (ohne Leerzeichen)");
+    let id = typeof e.id === "string" && LINKS_ID.test(e.id) ? e.id : null;
+    if (e.id != null && e.id !== "" && !id) return fehl("Fehlerhafte Kennung");
+    if (!id) do { id = randomBytes(6).toString("hex"); } while (ids.has(id));
+    if (ids.has(id)) return fehl("Doppelte Kennung");
+    ids.add(id);
+    if (!gruppen.includes(g.wert)) gruppen.push(g.wert);
+    eintraege.push({ id, gruppe: g.wert, name: n.wert, url, symbol: sy.wert, benutzer: bn.wert, notiz: no.wert });
+  }
+  if (gruppen.length > LINKS_GRUPPEN_MAX) return fehl("Höchstens " + LINKS_GRUPPEN_MAX + " Gruppen");
+  const neu = { version: alt.version + 1, passwortManager: pm, gruppen, eintraege, geaendert: new Date(jetzt).toISOString(), geaendertVon: admin || null };
+  A.linksSchreiben(neu);
+  return { ok: true, links: { ...neu, vorgabe: false } };
+}
+export function linksBremse(jetzt = () => Date.now()) {   // höchstens 60 Speichervorgänge je 10 Minuten
+  let zeiten = [];
+  return { erlaubt() { zeiten = zeiten.filter((t) => jetzt() - t < 600e3); if (zeiten.length >= 60) return false; zeiten.push(jetzt()); return true; } };
+}
+
 // ---------- HTTP: /admin/… ----------
 export function adminHandler(kontoAbl, A, opts = {}) {
   const br = opts.bremse || bremse();
   const wurzel = opts.wurzel;
   const mailBremse = opts.mailBremse || mailTestBremse();
   const dcBremse = opts.discordBremse || discordTestBremse();
+  const lkBremse = opts.linksBremse || linksBremse();
   const dcSende = opts.discordSende || discordSenden;   // nur Tests speisen eine eigene Funktion ein
   const rl = opts.rangliste || null;   // { ablage, plan (Objekt oder Funktion), jetzt? } – Wochen-Rangliste (server/rangliste.js)
   const rlPlan = () => (rl && typeof rl.plan === "function" ? rl.plan() : rl && rl.plan), rlJetzt = () => (rl && rl.jetzt ? rl.jetzt() : Date.now());
@@ -953,11 +1048,17 @@ export function adminHandler(kontoAbl, A, opts = {}) {
         if (weg === "discord") return antw(res, 200, discordAnsicht(A, wurzel, Date.now(), rl)), true;   // nie die Webhook-Adresse, nur webhookGesetzt
         if (weg === "rangliste") return rl ? antw(res, 200, ranglisteAdminAnsicht(rl.ablage, rlPlan(), rlJetzt(), kontoLandFunktion(kontoAbl))) : antw(res, 404, { fehler: "Rangliste nicht aktiv" }), true;
         if (weg === "rechnungen") return antw(res, 200, { rechnungen: [] }), true;
+        if (weg === "links") return antw(res, 200, linksAnsicht(A)), true;   // Link-Sammlung (nur Adressen, nie Passwörter)
         if (weg === "postfach/einstellungen") return antw(res, 200, mailEinstellungenAnsicht(A)), true;   // nie das Passwort, nur passwortGesetzt
         return antw(res, 404, { fehler: "Unbekannt" }), true;
       }
       // --- Ändern ---
       if (req.method !== "POST") return antw(res, 405, { fehler: "Nicht erlaubt" }), true;
+      if (weg === "links") {   // ganze Sammlung speichern (Version gegen stilles Überschreiben), größerer Körper als sonst
+        if (!lkBremse.erlaubt()) return antw(res, 429, { fehler: "Zu viele Änderungen – bitte ein paar Minuten warten." }), true;
+        const r = linksSpeichern(A, await koerper(req, LINKS_KOERPER_MAX), admin);
+        return r.ok ? antw(res, 200, r.links) : antw(res, r.code, { fehler: r.grund, ...(r.aktuell ? { aktuell: r.aktuell } : {}) }), true;
+      }
       const b = await koerper(req, 16 * 1024);
       const gibt = () => !!kontoAbl.konten()[nameNormal(b.name)];
       const ergebnis = (r) => antw(res, r.ok ? 200 : r.code || 400, r.ok ? r : { fehler: r.grund });

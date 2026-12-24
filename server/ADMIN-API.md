@@ -259,6 +259,13 @@ Routen für Website und Spiel (kein Admin):
 - `POST /api/registrieren` darf zusätzlich `quelle` und `kampagne` (Text, höchstens 60 Zeichen) mitbekommen; sie werden nur gezählt.
 
 
+### Links (🔗 Links, alle wichtigen Adressen an einem Ort; `admin-links.json`)
+Nur mit gültiger Admin-Sitzung (`POST` zusätzlich mit `X-Skaldenfeld: 1`); Muse-, Melde- und Spieler-Zugänge erreichen sie nicht. **Keine Passwörter**: nur Adressen, Namen, Benutzername/E-Mail und Notiz (die Passwörter gehören in den Passwort-Manager).
+- `GET /admin/api/links` -> `{ version, passwortManager, gruppen: [..], eintraege: [ { id, gruppe, name, url, symbol, benutzer, notiz } ], vorgabe, geaendert, geaendertVon }`. Ist noch nichts gespeichert, kommt die Startbelegung (`vorgabe: true`, `version: 0`); sie wird erst beim ersten Speichern in die Datei geschrieben.
+- `POST /admin/api/links` `{ version, passwortManager, eintraege: [..] }` ersetzt die ganze Sammlung (Reihenfolge = Reihenfolge der Liste, Gruppen nach erstem Auftreten). `id` darf fehlen (der Server vergibt sie). `version` muss die zuletzt gelesene sein, sonst `409 { fehler, aktuell }` mit dem aktuellen Stand und es wird nichts geschrieben.
+- Grenzen: höchstens 100 Einträge und 20 Gruppen; Name 60, Gruppe 40, Benutzername 100, Notiz 200, Symbol 16, Adresse 500 Zeichen; Körper höchstens 256 KB; höchstens 60 Speichervorgänge je 10 Minuten (`429`).
+- Adresse: nur `https:`, `http:`, `mailto:`; kein Leer-, Steuer- oder unsichtbares Zeichen irgendwo (auch nicht davor), keine Zugangsdaten in der Adresse. Passwort-Manager: nur `https:` (leer = entfernen). Fehler `400`.
+
 ## Schutz gegen Bots und Spielzeiten (18.12.2026)
 
 ### Übersicht (Warnung bei vielen Registrierungen)

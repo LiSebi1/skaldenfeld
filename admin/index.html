@@ -63,6 +63,7 @@
       <a href="#postfach"><span class="emo">📣</span>Kanäle<span class="zahl" id="nav-social" hidden>0</span></a>
       <a href="#testlaeufe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4.5"/><circle cx="12" cy="3.6" r="1.2"/><circle cx="9" cy="13" r="1.3"/><circle cx="15" cy="13" r="1.3"/><path d="M9.5 16.5h5"/></svg>Testläufe<span class="zahl" id="nav-laeufe" hidden>0</span></a>
       <a href="#rangliste"><span class="emo">🏆</span>Rangliste<span class="zahl" id="nav-rangliste" hidden>0</span></a>
+      <a href="#links"><span class="emo">🔗</span>Links</a>
     </nav>
     <div class="wer">Angemeldet als <b id="wer-name"></b><br><a href="#" data-a="abmelden">Abmelden</a></div>
   </aside>
@@ -355,6 +356,17 @@
         </div>
       </div>
     </section>
+    <section id="ansicht-links" hidden>
+      <div class="kopf"><h1>🔗 Links</h1><span class="datum" id="lk-zahl"></span></div>
+      <p class="pf-fehler" id="lk-fehler" role="alert" hidden></p>
+      <div class="kasten lk-pm" id="lk-pm"></div>
+      <div class="lk-leiste">
+        <input type="search" id="lk-suche" class="lk-suche" placeholder="Suchen …" aria-label="Links durchsuchen" autocomplete="off" hidden>
+        <button type="button" class="knopf lk-knopf" data-a="lk-neu">＋ Link hinzufügen</button>
+        <button type="button" class="knopf lk-knopf" data-a="lk-bearbeiten" id="lk-bearbeiten" aria-pressed="false">✎ Bearbeiten &amp; ordnen</button>
+      </div>
+      <div id="lk-gruppen"><p class="klein">Wird geladen …</p></div>
+    </section>
   </main>
 </div>
 
@@ -411,6 +423,40 @@
     <label>Grund (nur für dich, wird gespeichert)<input name="grund" maxlength="200" autocomplete="off" placeholder="z. B. Spur fehlt, Bot-Rekord unterboten"></label>
     <p class="klein" id="rl-dlg-text"></p>
     <div class="knoepfe"><button type="button" class="knopf" data-a="dlg-zu">Abbrechen</button><button class="knopf haupt" id="rl-dlg-ok">OK</button></div>
+  </form>
+</div>
+<!-- Dialog: Link anlegen/bearbeiten/löschen -->
+<div class="dialog" id="dlg-link" hidden>
+  <form class="kasten" id="form-link" autocomplete="off">
+    <h2 id="lk-dlg-titel">Link</h2>
+    <input type="hidden" name="id">
+    <div id="lk-dlg-felder">
+      <label>Name<input name="name" required maxlength="60" placeholder="z. B. Webmail"></label>
+      <label>Adresse<input name="url" required maxlength="500" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="https://…"></label>
+      <label>Gruppe<input name="gruppe" required maxlength="40" list="lk-gruppenliste" placeholder="z. B. Technik"></label>
+      <datalist id="lk-gruppenliste"></datalist>
+      <label>Symbol<input name="symbol" maxlength="16" placeholder="🔗" class="lk-symbol-feld"></label>
+      <div class="lk-symbole" id="lk-symbole"></div>
+      <label>Benutzername / E-Mail (optional)<input name="benutzer" maxlength="100" autocapitalize="none" spellcheck="false"></label>
+      <label>Notiz (optional)<input name="notiz" maxlength="200"></label>
+      <p class="klein lk-hinweis">Keine Passwörter eintragen, die gehören in den Passwort-Manager.</p>
+      <p class="pf-fehler" id="lk-dlg-fehler" role="alert" hidden></p>
+      <div class="knoepfe"><button type="button" class="knopf gefahr" data-a="lk-loeschen-frage" id="lk-loeschen-knopf">Löschen</button><button type="button" class="knopf" data-a="dlg-zu">Abbrechen</button><button class="knopf haupt" id="lk-dlg-ok">Speichern</button></div>
+    </div>
+    <div id="lk-dlg-frage" hidden>
+      <p class="lk-frage">„<b id="lk-frage-name"></b>“ wirklich löschen? Das lässt sich nicht rückgängig machen.</p>
+      <div class="knoepfe"><button type="button" class="knopf" data-a="lk-loeschen-nein">Nein, behalten</button><button type="button" class="knopf gefahr" data-a="lk-loeschen-ja" id="lk-loeschen-ja">Ja, löschen</button></div>
+    </div>
+  </form>
+</div>
+<!-- Dialog: Adresse des Passwort-Managers -->
+<div class="dialog" id="dlg-lk-pm" hidden>
+  <form class="kasten" id="form-lk-pm" autocomplete="off">
+    <h2>🔑 Passwort-Manager</h2>
+    <label>Adresse (https)<input name="url" maxlength="500" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="https://…"></label>
+    <p class="klein">Nur eine https-Adresse (chrome:// oder edge:// lassen sich aus einer Webseite nicht öffnen), nie ein Passwort. Leer lassen entfernt sie wieder.</p>
+    <p class="pf-fehler" id="lk-pm-fehler" role="alert" hidden></p>
+    <div class="knoepfe"><button type="button" class="knopf" data-a="dlg-zu">Abbrechen</button><button class="knopf haupt" id="lk-pm-ok">Speichern</button></div>
   </form>
 </div>
 <div class="hinweis" id="hinweis" role="status"></div>

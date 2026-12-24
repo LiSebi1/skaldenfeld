@@ -1440,15 +1440,197 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     });
   }
 
+  // ---------- Links (🔗 alle wichtigen Adressen an einem Ort; Passwörter werden bewusst NICHT gespeichert) ----------
+  // Alles wird mit createElement/textContent gebaut – Nutzertexte kommen nie als HTML in die Seite.
+  var LK = { d: null, bearbeiten: false, laeuft: false, bearb: null, geladen: false };
+  var LK_SYMBOLE = ["🔗", "✉️", "💬", "📸", "🎬", "🐙", "🖥️", "🧾", "🌐", "🎮", "📣", "🔑", "📊", "☁️", "🛒", "📞"];
+  var LK_SUCHE_AB = 9;
+  function lkSicher(u) { return typeof u === "string" && /^(https?:\/\/|mailto:)/i.test(u); }   // zweite Absicherung im Browser, der Server prüft streng
+  function lkDomain(u) {
+    if (/^mailto:/i.test(u)) { try { return decodeURIComponent(u.slice(7)).split("?")[0]; } catch (e) { return u.slice(7); } }
+    var m = /^https?:\/\/([^/?#:]+)/i.exec(u);
+    return m ? m[1].replace(/^www\./i, "") : u;
+  }
+  function lkSymbolFuer(u) {
+    var x = String(u || "").toLowerCase();
+    if (/^mailto:/.test(x) || /webmail|mail\./.test(x)) return "✉️";
+    if (/discord/.test(x)) return "💬";
+    if (/instagram/.test(x)) return "📸";
+    if (/youtube|youtu\.be/.test(x)) return "🎬";
+    if (/github/.test(x)) return "🐙";
+    if (/servercontrolpanel/.test(x)) return "🖥️";
+    if (/netcup|controlpanel/.test(x)) return "🧾";
+    if (/spiel\./.test(x)) return "🎮";
+    if (/skaldenfeld/.test(x)) return "🌐";
+    return "🔗";
+  }
+  function lkEl(tag, klasse, text) { var e = document.createElement(tag); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; }
+  function lkKnopf(text, a, klasse, extra) {
+    var b = lkEl("button", "knopf" + (klasse ? " " + klasse : ""), text); b.type = "button"; b.dataset.a = a;
+    if (extra) for (var k in extra) b.dataset[k] = extra[k];
+    return b;
+  }
+  function ladeLinks() {
+    return api("links").then(function (r) {
+      var f = $("lk-fehler");
+      if (r.ok) { LK.d = r.daten; LK.geladen = true; f.hidden = true; } else if (r.status !== 401) { f.textContent = fehlerText(r); f.hidden = false; }
+      linksZeigen();
+    });
+  }
+  function linksZeigen() {
+    var d = LK.d, wurzel = $("lk-gruppen");
+    while (wurzel.firstChild) wurzel.removeChild(wurzel.firstChild);
+    // Passwort-Manager
+    var pm = $("lk-pm"); while (pm.firstChild) pm.removeChild(pm.firstChild);
+    if (!d) { wurzel.appendChild(lkEl("p", "klein", "Wird geladen …")); return; }
+    if (d.passwortManager && lkSicher(d.passwortManager)) {
+      var a = lkEl("a", "knopf haupt lk-pm-knopf", "🔑 Passwort-Manager öffnen"); a.href = d.passwortManager; a.target = "_blank"; a.rel = "noopener noreferrer";
+      pm.appendChild(a); pm.appendChild(lkKnopf("✎ Adresse ändern", "lk-pm-auf", "lk-pm-aendern"));
+    } else {
+      pm.appendChild(lkEl("span", "lk-pm-hinweis", "Passwörter füllt dein Browser beim Öffnen aus."));
+      pm.appendChild(lkKnopf("Adresse eintragen", "lk-pm-auf", "lk-pm-aendern lk-pm-leise"));
+    }
+    $("lk-zahl").textContent = d.eintraege.length + (d.eintraege.length === 1 ? " Link" : " Links");
+    $("lk-bearbeiten").setAttribute("aria-pressed", LK.bearbeiten ? "true" : "false");
+    $("lk-bearbeiten").classList.toggle("an", LK.bearbeiten);
+    $("lk-bearbeiten").textContent = LK.bearbeiten ? "✓ Fertig" : "✎ Bearbeiten & ordnen";
+    var suche = $("lk-suche"), zeigeSuche = d.eintraege.length >= LK_SUCHE_AB;
+    suche.hidden = !zeigeSuche; var q = zeigeSuche ? suche.value.trim().toLowerCase() : "";
+    var gruppen = []; d.eintraege.forEach(function (e) { if (gruppen.indexOf(e.gruppe) < 0) gruppen.push(e.gruppe); });
+    gruppen = (d.gruppen || []).filter(function (g) { return gruppen.indexOf(g) >= 0; }).concat(gruppen.filter(function (g) { return (d.gruppen || []).indexOf(g) < 0; }));
+    var gezeigt = 0;
+    gruppen.forEach(function (g) {
+      var liste = d.eintraege.filter(function (e) {
+        if (e.gruppe !== g) return false;
+        return !q || (e.name + " " + e.url + " " + (e.benutzer || "") + " " + (e.notiz || "") + " " + g).toLowerCase().indexOf(q) >= 0;
+      });
+      if (!liste.length) return;
+      var sek = lkEl("section", "lk-gruppe"); sek.appendChild(lkEl("h2", "lk-gruppen-titel", g));
+      var raster = lkEl("div", "lk-raster");
+      liste.forEach(function (e) {
+        var alle = d.eintraege.filter(function (x) { return x.gruppe === g; }), pos = alle.indexOf(e);
+        raster.appendChild(lkKachel(e, pos, alle.length)); gezeigt++;
+      });
+      sek.appendChild(raster); wurzel.appendChild(sek);
+    });
+    if (!gezeigt) wurzel.appendChild(lkEl("p", "klein", q ? "Nichts gefunden." : "Noch keine Links – mit „＋ Link hinzufügen“ geht es los."));
+  }
+  function lkKachel(e, pos, n) {
+    var k = lkEl("div", "lk-kachel" + (LK.bearbeiten ? " bearb" : ""));
+    var kopf = LK.bearbeiten || !lkSicher(e.url) ? lkEl("div", "lk-haupt") : lkEl("a", "lk-haupt");
+    if (kopf.tagName === "A") { kopf.href = e.url; kopf.target = "_blank"; kopf.rel = "noopener noreferrer"; }
+    kopf.appendChild(lkEl("span", "lk-sym", e.symbol || lkSymbolFuer(e.url)));
+    var t = lkEl("span", "lk-text"); t.appendChild(lkEl("b", null, e.name)); t.appendChild(lkEl("small", null, lkDomain(e.url))); kopf.appendChild(t);
+    k.appendChild(kopf);
+    if (e.benutzer) {
+      var z = lkEl("div", "lk-benutzer"); z.appendChild(lkEl("span", "lk-b-text", e.benutzer));
+      z.appendChild(lkKnopf("Kopieren", "lk-kopieren", "lk-kopieren", { wert: e.benutzer })); k.appendChild(z);
+    }
+    if (e.notiz) k.appendChild(lkEl("p", "lk-notiz", e.notiz));
+    if (LK.bearbeiten) {
+      var w = lkEl("div", "lk-werk");
+      var hoch = lkKnopf("▲", "lk-hoch", null, { id: e.id }); hoch.setAttribute("aria-label", "Nach oben"); hoch.disabled = pos === 0 || LK.laeuft;
+      var runter = lkKnopf("▼", "lk-runter", null, { id: e.id }); runter.setAttribute("aria-label", "Nach unten"); runter.disabled = pos === n - 1 || LK.laeuft;
+      w.appendChild(hoch); w.appendChild(runter); w.appendChild(lkKnopf("✎ Bearbeiten", "lk-bearb", null, { id: e.id })); k.appendChild(w);
+    }
+    return k;
+  }
+  // Speichern: immer die ganze Sammlung mit der Version, die wir geladen haben. Konflikt (409) → aktueller Stand wird geladen und gemeldet.
+  function lkSpeichern(neu, okText, nachher) {
+    if (LK.laeuft) return Promise.resolve(false);
+    LK.laeuft = true;
+    var body = { version: LK.d.version, passwortManager: neu.passwortManager != null ? neu.passwortManager : LK.d.passwortManager, eintraege: neu.eintraege || LK.d.eintraege };
+    return api("links", body).then(function (r) {
+      LK.laeuft = false;
+      if (r.ok) { LK.d = r.daten; if (okText) hinweis(okText); linksZeigen(); if (nachher) nachher(true, r); return true; }
+      if (r.status === 409 && r.daten && r.daten.aktuell) { LK.d = r.daten.aktuell; dialogZu(); linksZeigen(); hinweis("Geändert auf einem anderen Gerät – aktueller Stand geladen, bitte noch einmal versuchen.", true); if (nachher) nachher(false, r); return false; }
+      linksZeigen();
+      if (r.status !== 401) { if (nachher) nachher(false, r); else hinweis(fehlerText(r), true); }
+      return false;
+    });
+  }
+  function lkBearbeitenUmschalten() { LK.bearbeiten = !LK.bearbeiten; linksZeigen(); }
+  function lkVerschieben(id, richtung) {
+    var l = LK.d.eintraege.slice(), i = -1;
+    l.forEach(function (e, k) { if (e.id === id) i = k; });
+    if (i < 0) return;
+    var g = l[i].gruppe, j = i + richtung;
+    while (j >= 0 && j < l.length && l[j].gruppe !== g) j += richtung;
+    if (j < 0 || j >= l.length) return;
+    var t = l[i]; l[i] = l[j]; l[j] = t;
+    lkSpeichern({ eintraege: l }, null);
+  }
+  function lkDialog(e) {
+    var f = $("form-link"), neu = !e;
+    $("lk-dlg-titel").textContent = neu ? "＋ Link hinzufügen" : "✎ Link bearbeiten";
+    $("lk-dlg-felder").hidden = false; $("lk-dlg-frage").hidden = true;
+    f.elements.id.value = neu ? "" : e.id;
+    f.elements.name.value = neu ? "" : e.name; f.elements.url.value = neu ? "" : e.url;
+    f.elements.gruppe.value = neu ? (LK.d.eintraege.length ? LK.d.eintraege[LK.d.eintraege.length - 1].gruppe : "Technik") : e.gruppe;
+    f.elements.symbol.value = neu ? "" : (e.symbol || ""); f.elements.benutzer.value = neu ? "" : (e.benutzer || ""); f.elements.notiz.value = neu ? "" : (e.notiz || "");
+    f.elements.symbol.dataset.hand = neu ? "" : "1";
+    $("lk-loeschen-knopf").hidden = neu; fehlerZeile("lk-dlg-fehler", "");
+    var dl = $("lk-gruppenliste"); while (dl.firstChild) dl.removeChild(dl.firstChild);
+    var gs = []; LK.d.eintraege.forEach(function (x) { if (gs.indexOf(x.gruppe) < 0) gs.push(x.gruppe); });
+    ["Post & Kontakt", "Soziales", "Technik", "Spiel"].forEach(function (g) { if (gs.indexOf(g) < 0) gs.push(g); });
+    gs.forEach(function (g) { var o = document.createElement("option"); o.value = g; dl.appendChild(o); });
+    var sy = $("lk-symbole"); while (sy.firstChild) sy.removeChild(sy.firstChild);
+    LK_SYMBOLE.forEach(function (s) { var b = lkEl("button", "lk-sym-wahl", s); b.type = "button"; b.dataset.a = "lk-symbol"; b.dataset.s = s; b.setAttribute("aria-label", "Symbol " + s); sy.appendChild(b); });
+    LK.bearb = e ? e.id : null;
+    dialogAuf("dlg-link");
+  }
+  function lkDialogSenden(ev) {
+    ev.preventDefault();
+    var f = $("form-link"), url = f.elements.url.value.trim();
+    var e = { id: f.elements.id.value || undefined, gruppe: f.elements.gruppe.value.trim(), name: f.elements.name.value.trim(), url: url,
+      symbol: f.elements.symbol.value.trim() || lkSymbolFuer(url), benutzer: f.elements.benutzer.value.trim(), notiz: f.elements.notiz.value.trim() };
+    if (!lkSicher(url)) { fehlerZeile("lk-dlg-fehler", "Die Adresse muss mit https://, http:// oder mailto: beginnen."); return; }
+    var l = LK.d.eintraege.slice();
+    if (e.id) { l = l.map(function (x) { return x.id === e.id ? e : x; }); }
+    else {   // neu: hinter den letzten Eintrag derselben Gruppe
+      var ende = -1; l.forEach(function (x, i) { if (x.gruppe === e.gruppe) ende = i; });
+      if (ende < 0) l.push(e); else l.splice(ende + 1, 0, e);
+    }
+    $("lk-dlg-ok").disabled = true;
+    lkSpeichern({ eintraege: l }, e.id ? "Gespeichert" : "Link hinzugefügt", function (ok, r) {
+      $("lk-dlg-ok").disabled = false;
+      if (ok) dialogZu(); else if (r && r.status !== 409 && r.status !== 401) fehlerZeile("lk-dlg-fehler", fehlerText(r));
+    });
+  }
+  function lkLoeschenFrage() {
+    var e = LK.d.eintraege.filter(function (x) { return x.id === LK.bearb; })[0]; if (!e) return;
+    $("lk-frage-name").textContent = e.name; $("lk-dlg-felder").hidden = true; $("lk-dlg-frage").hidden = false; $("lk-dlg-titel").textContent = "🗑️ Link löschen";
+  }
+  function lkLoeschenJa() {
+    var l = LK.d.eintraege.filter(function (x) { return x.id !== LK.bearb; });
+    $("lk-loeschen-ja").disabled = true;
+    lkSpeichern({ eintraege: l }, "Gelöscht", function (ok) { $("lk-loeschen-ja").disabled = false; if (ok) dialogZu(); else if (!$("dlg-link").hidden) lkLoeschenNein(); });
+  }
+  function lkLoeschenNein() { $("lk-dlg-frage").hidden = true; $("lk-dlg-felder").hidden = false; $("lk-dlg-titel").textContent = "✎ Link bearbeiten"; }
+  function lkPmAuf() {
+    var f = $("form-lk-pm"); f.elements.url.value = LK.d && LK.d.passwortManager || ""; fehlerZeile("lk-pm-fehler", ""); dialogAuf("dlg-lk-pm");
+  }
+  function lkPmSenden(ev) {
+    ev.preventDefault();
+    var url = $("form-lk-pm").elements.url.value.trim();
+    if (url && !/^https:\/\//i.test(url)) { fehlerZeile("lk-pm-fehler", "Bitte eine https://-Adresse eintragen (chrome:// oder edge:// lassen sich aus einer Webseite nicht öffnen)."); return; }
+    $("lk-pm-ok").disabled = true;
+    lkSpeichern({ passwortManager: url }, url ? "Adresse gespeichert" : "Adresse entfernt", function (ok, r) {
+      $("lk-pm-ok").disabled = false;
+      if (ok) dialogZu(); else if (r && r.status !== 409 && r.status !== 401) fehlerZeile("lk-pm-fehler", fehlerText(r));
+    });
+  }
+
   // ---------- Navigation ----------
   function zeige() {
     var ziel = (location.hash || "#dashboard").slice(1);
     var springe = null;
     if (ziel === "social") { ziel = "postfach"; springe = "ka-naechst"; }   // #social = Postfach/Kanäle-Ansicht, gleich beim Social-Bereich
-    if (["dashboard", "statistik", "spieler", "rechnungen", "meldungen", "postfach", "testlaeufe", "rangliste"].indexOf(ziel) < 0) ziel = "dashboard";
+    if (["dashboard", "statistik", "spieler", "rechnungen", "meldungen", "postfach", "testlaeufe", "rangliste", "links"].indexOf(ziel) < 0) ziel = "dashboard";
     var geladen = null;
     if (ziel === "postfach" && D.ich) geladen = Promise.all([ladePostfach(), ladeDiscord(), ladeSocial(), ladeStatus()]);
     if (ziel === "rangliste" && D.ich) ladeRangliste();
+    if (ziel === "links" && D.ich) { LK.bearbeiten = false; ladeLinks(); }
     detailZu();
     document.querySelectorAll("main > section").forEach(function (s) { s.hidden = s.id !== "ansicht-" + ziel; });
     document.querySelectorAll(".nav a").forEach(function (n) { n.classList.toggle("an", n.getAttribute("href") === "#" + ziel); });
@@ -1520,6 +1702,17 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       case "rl-freigeben": rlDialog("freigeben", d); break;
       case "rl-sperren": rlDialog("sperren", d); break;
       case "rl-zurueck": rlZurueck(d); break;
+      case "lk-neu": if (LK.d) lkDialog(null); break;
+      case "lk-bearbeiten": lkBearbeitenUmschalten(); break;
+      case "lk-bearb": lkDialog(LK.d.eintraege.filter(function (x) { return x.id === d.id; })[0] || null); break;
+      case "lk-hoch": lkVerschieben(d.id, -1); break;
+      case "lk-runter": lkVerschieben(d.id, 1); break;
+      case "lk-kopieren": kopieren(d.wert || "", "Kopiert"); break;
+      case "lk-symbol": $("form-link").elements.symbol.value = d.s; $("form-link").elements.symbol.dataset.hand = "1"; break;
+      case "lk-loeschen-frage": lkLoeschenFrage(); break;
+      case "lk-loeschen-nein": lkLoeschenNein(); break;
+      case "lk-loeschen-ja": lkLoeschenJa(); break;
+      case "lk-pm-auf": if (LK.d) lkPmAuf(); break;
       case "csv": csvExport(); break;
       case "abmelden": abmelden(); break;
       case "kopieren-schluessel": kopieren($("ein-schluessel").dataset.roh || "", "Schlüssel kopiert"); break;
@@ -1549,6 +1742,11 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   $("pf-pw-form").addEventListener("submit", pfPwSenden);
   $("dc-wh-form").addEventListener("submit", dcWhSenden);
   $("form-rl").addEventListener("submit", rlSenden);
+  $("form-link").addEventListener("submit", lkDialogSenden);
+  $("form-lk-pm").addEventListener("submit", lkPmSenden);
+  $("lk-suche").addEventListener("input", linksZeigen);
+  $("form-link").elements.symbol.addEventListener("input", function () { this.dataset.hand = "1"; });
+  $("form-link").elements.url.addEventListener("input", function () { var s = $("form-link").elements.symbol; if (!s.dataset.hand) s.placeholder = lkSymbolFuer(this.value); });
   $("form-neupw").addEventListener("submit", function (e) { e.preventDefault(); });
   $("spieler-suche").addEventListener("input", spielerZeigen);
   $("r-suche").addEventListener("input", rechnungenZeigen);

@@ -4,6 +4,26 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.175 — 24.12.2026
+Admin: Bereich „Links“.
+
+### Hinzugefügt
+- **„🔗 Links“ im Admin:** alle wichtigen Adressen als Kacheln in Gruppen, ein Klick öffnet sie in einem neuen Tab. Benutzername mit Kopieren-Knopf, Suche ab 9 Einträgen.
+- Links hinzufügen, bearbeiten, ordnen und löschen, auch am Handy. Startbelegung mit 11 öffentlichen Adressen.
+- Es werden **keine Passwörter** gespeichert. Auf Wunsch gibt es einen Knopf zum Passwort-Manager.
+- `GET`/`POST /admin/api/links`, nur mit Admin-Sitzung: nur https, http und mailto, Obergrenzen, Bremse, Schutz gegen gegenseitiges Überschreiben auf zwei Geräten. Gespeichert in `admin-links.json`, in der Sicherung enthalten.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release). 13 neue Tests in `tests/admin-links.test.js`; Gegenprobe mit geschwächter Adressprüfung: rot.
+- Browser (Chromium), Desktop und iPhone-Größe: ansehen, hinzufügen, ordnen, löschen, Konflikt zwischen zwei Geräten.
+- Nicht selbst geprüft: echtes iPad/iPhone.
+
+### Danke
+- Sebastian
+
 ## 0.7.174 — 24.12.2026
 Julzeit auch auf der Website.
 

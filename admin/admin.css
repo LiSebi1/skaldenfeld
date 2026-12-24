@@ -446,8 +446,8 @@ p.pf-fehler { margin: 0 0 12px; }
   .pf-einzug { margin-left: 0; }
 }
 @media (max-width: 700px) { .leiste .nav .zahl { left: 56%; } }
-@media (max-width: 700px) {   /* acht Reiter unten (mit Postfach und Rangliste); überstimmt die „sechs Reiter“ aus statistik.css */
-  .leiste .nav { grid-template-columns: repeat(8, minmax(0, 1fr)) !important; }
+@media (max-width: 700px) {   /* neun Reiter unten (mit Postfach, Rangliste und Links); überstimmt die „sechs Reiter“ aus statistik.css */
+  .leiste .nav { grid-template-columns: repeat(9, minmax(0, 1fr)) !important; }
   .leiste .nav a { font-size: 9px !important; min-height: 44px; justify-content: center; padding-left: 1px !important; padding-right: 1px !important; overflow-wrap: normal; word-break: keep-all; hyphens: manual; letter-spacing: -.03em; }
 }
 @media (max-width: 375px) {   /* kleine Handys (360 px): „Rechnungen“ passt sonst nicht in 1/8 der Breite */
@@ -613,3 +613,43 @@ details[open] > summary .ka-pfeil { transform: rotate(90deg); }
 .ss-liste a { color: var(--gold); text-decoration: underline; }
 .ss-schluessel .so-link { white-space: normal; word-break: break-all; overflow: visible; text-overflow: clip; }
 details.ka-zeile[data-k="ss-ig"] .ka-titel { white-space: normal; overflow: visible; }
+
+
+/* Links (🔗 alle wichtigen Adressen an einem Ort) */
+.lk-pm { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.lk-pm-knopf { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 22px; font-size: 16px; text-decoration: none; }
+.lk-pm-aendern { min-height: 44px; }
+.lk-leiste { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+.lk-knopf { min-height: 44px; }
+.lk-knopf.an { border-color: var(--gold); color: var(--gold); }
+.lk-suche { flex: 1 1 200px; min-width: 0; min-height: 44px; font: inherit; color: var(--text); background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; padding: 8px 12px; }
+.lk-gruppe { margin-bottom: 20px; }
+.lk-gruppen-titel { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 0 0 8px; font-weight: 800; }
+.lk-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 10px; }
+.lk-kachel { position: relative; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 12px; padding: 4px 6px 8px; min-width: 0; display: flex; flex-direction: column; }
+.lk-kachel:hover { border-color: var(--dim); }
+.lk-haupt { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 8px; color: var(--text); text-decoration: none; min-width: 0; }
+a.lk-haupt::after { content: ""; position: absolute; inset: 0; border-radius: 12px; z-index: 1; }   /* ganze Kachel ist der Link */
+a.lk-haupt:focus-visible::after { outline: 2px solid var(--gold); }
+.lk-sym { font-size: 26px; line-height: 1; width: 34px; text-align: center; flex: none; }
+.lk-text { display: flex; flex-direction: column; min-width: 0; }
+.lk-text b { overflow-wrap: anywhere; }
+.lk-text small { color: var(--dim); overflow-wrap: anywhere; }
+.lk-benutzer { display: flex; align-items: center; gap: 8px; padding: 0 8px; min-height: 44px; position: relative; z-index: 2; }
+.lk-b-text { flex: 1; min-width: 0; color: var(--dim); font-size: 13px; overflow-wrap: anywhere; }
+.lk-kopieren { min-height: 44px; min-width: 44px; padding: 6px 12px; font-size: 13px; }
+.lk-notiz { margin: 0; padding: 0 8px 4px; color: var(--dim); font-size: 13px; overflow-wrap: anywhere; }
+.lk-werk { display: flex; gap: 6px; padding: 4px 8px 0; position: relative; z-index: 2; }
+.lk-werk .knopf { min-height: 44px; min-width: 44px; }
+.lk-werk .knopf:nth-child(3) { flex: 1; }
+.lk-werk .knopf[disabled] { opacity: .35; cursor: default; }
+.lk-kachel.bearb { border-style: dashed; }
+.lk-symbole { display: flex; flex-wrap: wrap; gap: 4px; margin: -6px 0 12px; }
+.lk-sym-wahl { font-size: 20px; min-width: 44px; min-height: 44px; background: var(--flaeche2); border: 1px solid var(--linie); border-radius: 8px; cursor: pointer; }
+.lk-sym-wahl:hover { border-color: var(--gold); }
+.lk-hinweis { margin: 0 0 10px; color: var(--gold); }
+.lk-frage { margin: 0 0 6px; line-height: 1.5; overflow-wrap: anywhere; }
+#form-link input { min-height: 44px; }
+@media (max-width: 700px) { .lk-pm-knopf { width: 100%; } .lk-leiste .lk-knopf { flex: 1 1 auto; } }
+.lk-pm-hinweis { color: var(--dim); font-size: 14px; }
+.lk-pm-leise { background: none; border-color: transparent; color: var(--dim); text-decoration: underline; font-weight: 600; }
