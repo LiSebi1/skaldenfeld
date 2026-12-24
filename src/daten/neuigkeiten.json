@@ -2,6 +2,19 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.171",
+      "datum": "2026-12-24",
+      "uhrzeit": "11:25",
+      "titel": "Die vertraute Musik ist zurück",
+      "titel_en": "The familiar music is back",
+      "verbessert": [
+        "Im Spiel läuft wieder die bisherige Musik mit Trommel, Harfe und Flöte."
+      ],
+      "verbessert_en": [
+        "The game plays its familiar music again, with drum, harp and flute."
+      ]
+    },
+    {
       "version": "0.7.170",
       "datum": "2026-12-23",
       "uhrzeit": "20:02",

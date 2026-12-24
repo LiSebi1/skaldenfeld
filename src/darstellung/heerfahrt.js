@@ -35,7 +35,7 @@ import { spurEintrag, knopfText } from "./spur.js";
 import { zuschauBotAn } from "./zuschaubot.js";
 import { zuschauerAn, kontoPflicht, angemeldetAnzeige } from "./konto.js";
 import { zuschauParam, zuschauerLaden, zuschauerStart } from "./zuschauer.js";
-import { tonEinrichten, tonKnopf, spiele, ui, meldungsTon, ereignisTon, karteHoeren, tonStatistik, musikOrt, erzaehlerKatalog, erzaehlerNachher, erzaehlerSpiele } from "./ton.js";
+import { tonEinrichten, tonKnopf, spiele, ui, meldungsTon, ereignisTon, karteHoeren, tonStatistik, erzaehlerKatalog, erzaehlerNachher, erzaehlerSpiele } from "./ton.js";
 
 function fehler(text) {
   if (window.__heerfahrtFehler) window.__heerfahrtFehler(text);
@@ -216,7 +216,6 @@ async function start() {
         } catch (_) { /* ohne Netz oder Plan: beim nächsten Start wieder */ }
       };
       const zeigeKarte = () => {
-        musikOrt("kampagne");
         document.getElementById("startseite")?.remove();
         zeigeKampagne({ K, D, kamp, version: VERSION, ruhmFuer, tonKnopf: tonKnopf("k-konto k-ton"), vollbildKnopf: vollbildKnopf("k-konto k-ton"),
           melderKnopf: melderKnopfAn(null, { klasse: "k-konto k-ton", id: "k-melder" }),   // 💡 auch auf der Kampagnenkarte
@@ -228,7 +227,6 @@ async function start() {
         document.body.dataset.status = "kampagne";
       };
       const zeigeStart = () => {
-        musikOrt("start");
         document.getElementById("kampagne")?.remove();   // die Weltkarte räumt sich selbst auf
         zeigeStartseite({ K, kamp, version: VERSION, konto: kontoDaten, tonKnopf: () => tonKnopf("k-konto k-ton"), vollbildKnopf: () => vollbildKnopf("k-konto k-ton"),
           onWeiter: (id) => starten(id, false), onKampagne: zeigeKarte,
@@ -243,7 +241,6 @@ async function start() {
       if (startseiteZeigen(location.search)) zeigeStart(); else zeigeKarte();
       ladeEvtlEin();   // Einladung „Skaldenfeld als App“ (Handy/Tablet, nicht als App, nicht kürzlich weggeklickt)
     });
-    musikOrt("mission");
     missionId = wahl.mission || ""; kartenParam = wahl.karte || ""; hfWoche = wahl.herausforderung || "";
     if (wahl.einfuehrung) { efModus = true; K = EF.einfuehrungK(K0, EFD); missionId = EF.MISSION_ID; }
     history.pushState(null, "", wahl.einfuehrung ? "./?einfuehrung=1" : wahl.herausforderung ? "./?herausforderung=" + wahl.herausforderung : wahl.mission ? "./?mission=" + wahl.mission : "./?karte=" + wahl.karte);

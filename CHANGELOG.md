@@ -4,6 +4,24 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.171 — 24.12.2026
+Spielmusik wieder wie vorher.
+
+### Hinzugefügt
+- **MP3-Musikstücke aus dem Spiel genommen** (aus v0.7.167/v0.7.168): Die KI-erzeugten Stücke waren nur für den Trailer gedacht. Im Spiel läuft wieder die bisherige, selbst erzeugte Musik (Trommel, Harfe, Flöte; ruhig bzw. Kampf).
+  - `src/darstellung/ton.js` und `src/logik/tonplan.js` wieder exakt wie vor v0.7.167, `musikOrt`-Aufrufe in `heerfahrt.js` entfernt.
+  - `src/ton/musik/*.mp3` und `tests/musik.test.js` entfernt. Der Trailer behält seine Musik.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+- Browser (Chromium): Die Musik-Taktschleife läuft, keine MP3-Anfragen, keine Seitenfehler.
+
+### Danke
+- Sebastian
+
 ## 0.7.170 — 23.12.2026
 Schnee auch auf dem Anmeldebildschirm.
 

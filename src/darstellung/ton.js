@@ -20,7 +20,7 @@ let ctx = null, gesamt = null, stimmen = null, rauschen = null;
 const bus = {};
 const dr = P.neueDrossel();
 const gespielt = {};                // Zähler je Klang (für Tests/Konsole)
-export const tonStatistik = () => ({ bereit: tonBereit(), zustand: ctx?.state || "keiner", einst: { ...einst }, gespielt: { ...gespielt }, takte: taktNr, musikStueck: musikSpielt?.name || null, erzaehler: { ...erzStat, aktiv: sprechend.size, duck } });
+export const tonStatistik = () => ({ bereit: tonBereit(), zustand: ctx?.state || "keiner", einst: { ...einst }, gespielt: { ...gespielt }, takte: taktNr, erzaehler: { ...erzStat, aktiv: sprechend.size, duck } });
 let aktiv = [];                     // Endzeiten laufender Klänge (Obergrenze gegen Überlast)
 const MAX_GLEICHZEITIG = 22;
 const knoepfe = new Set();          // Ton-Knöpfe in der Oberfläche (Symbol aktualisieren)
@@ -277,8 +277,7 @@ function frostAnteil(a) {
 }
 function umgebungAnpassen(a, n) {
   if (!wind) return;
-  frostLetzt = frostAnteil(a);
-  const m = P.umgebungsMix({ anteilFrost: frostLetzt, naehe: n }), t = ctx.currentTime;
+  const m = P.umgebungsMix({ anteilFrost: frostAnteil(a), naehe: n }), t = ctx.currentTime;
   wind.pegel.gain.setTargetAtTime(m.wind * 0.5, t, 1.2);
   sturm.pegel.gain.setTargetAtTime(m.sturm * 0.35, t, 1.2);
   voegelJeMinute = m.voegelJeMinute;
@@ -296,61 +295,6 @@ function vogelTakt() {
 
 // ---------- Musik ----------
 let stimmung = "ruhe", taktNr = 0, naechsterTakt = 0;
-// MP3-Musikstücke (src/ton/musik/): laden erst bei Bedarf, höchstens 2 im Speicher, nahtlose Runden, 2,5 s überblenden.
-// Solange ein Stück läuft, bleibt die Taktschleife stumm; schlägt das Laden fehl, spielt sie als Rückfall weiter.
-const MUSIK_BASIS = new URL("../ton/musik/", import.meta.url).href;
-const MUSIK_BLENDE = 2.5, MUSIK_MIN_ABSTAND = 8000;
-let musikOrtJetzt = "mission", frostLetzt = 0;
-const musikPuffer = new Map();       // Name → AudioBuffer
-const musikFehler = new Set();       // Namen, die nicht ladbar waren
-let musikSpielt = null, musikLaedt = false, musikWechselMs = -1e9;   // musikSpielt: { name, buf, gain, quellen, naechste }
-// ort: "start" | "kampagne" | "mission" (Standard: mission, da Missionen ohne Startseite direkt öffnen)
-export function musikOrt(ort) { musikOrtJetzt = ort; }
-function musikLade(name) {
-  if (musikPuffer.has(name)) return Promise.resolve(musikPuffer.get(name));
-  return fetch(MUSIK_BASIS + name + ".mp3").then((r) => { if (!r.ok) throw new Error("fehlt"); return r.arrayBuffer(); })
-    .then((roh) => new Promise((ok, nein) => { const r = ctx.decodeAudioData(roh, ok, nein); if (r?.then) r.then(ok, nein); }))
-    .then((b) => {
-      musikPuffer.set(name, b);
-      for (const k of [...musikPuffer.keys()]) { if (musikPuffer.size <= 2) break; if (k !== name && k !== musikSpielt?.name) musikPuffer.delete(k); }
-      return b;
-    });
-}
-function musikWechseln(name, buf) {
-  const t = ctx.currentTime, alt = musikSpielt;
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + MUSIK_BLENDE);
-  g.connect(bus.musik);
-  musikSpielt = { name, buf, gain: g, quellen: [], naechste: 0 };
-  musikQuelle(musikSpielt, t);
-  musikWechselMs = jetztMs();
-  if (alt) {
-    alt.gain.gain.cancelScheduledValues(t); alt.gain.gain.setValueAtTime(alt.gain.gain.value, t); alt.gain.gain.linearRampToValueAtTime(0, t + MUSIK_BLENDE);
-    for (const q of alt.quellen) { try { q.stop(t + MUSIK_BLENDE + 0.1); } catch (_) { /* egal */ } }
-    setTimeout(() => { try { alt.gain.disconnect(); } catch (_) { /* egal */ } }, (MUSIK_BLENDE + 0.5) * 1000);
-  }
-}
-// Die Stücke sind an den Rändern weich ein- und ausgeblendet: statt loop=true (Loch alle 45 s) die nächste
-// Runde um MUSIK_BLENDE überlappend starten – so gehen Ende und Anfang ineinander über.
-function musikQuelle(m, t) {
-  const q = ctx.createBufferSource();
-  q.buffer = m.buf; q.connect(m.gain); q.start(t);
-  q.onended = () => { m.quellen = m.quellen.filter((x) => x !== q); };
-  m.quellen.push(q);
-  m.naechste = t + Math.max(1, m.buf.duration - MUSIK_BLENDE);
-}
-function musikSchleife() {
-  if (musikSpielt && ctx.currentTime > musikSpielt.naechste - 1) musikQuelle(musikSpielt, Math.max(ctx.currentTime + 0.05, musikSpielt.naechste));
-}
-function musikPruefen() {
-  musikSchleife();
-  if (einst.aus || !(einst.musik > 0) || document.hidden || !bus.musik) return;
-  const name = P.musikStueck({ ort: musikOrtJetzt, stimmung, frostAnteil: frostLetzt });
-  if (name === musikSpielt?.name || musikLaedt || musikFehler.has(name)) return;
-  if (musikSpielt && name !== "kampf" && jetztMs() - musikWechselMs < MUSIK_MIN_ABSTAND) return;   // nicht flattern; Kampf darf sofort
-  musikLaedt = true;
-  musikLade(name).then((b) => { musikLaedt = false; if (ctx) musikWechseln(name, b); }, () => { musikLaedt = false; musikFehler.add(name); });
-}
 const saat = Math.floor(Math.random() * 1e6);
 function kampfStimmung() {
   const j = jetztMs();
@@ -412,11 +356,10 @@ function musikStart() {
 }
 function musikTakten() {
   if (!ctx || ctx.state !== "running") return;
-  try { musikPruefen(); } catch (_) { /* dann Taktschleife */ }
   const t = ctx.currentTime;
   if (naechsterTakt < t - 0.1) naechsterTakt = t + 0.1;   // nach Pause/Hintergrund nicht nachholen
   while (naechsterTakt < t + 0.6) {
-    if (einst.musik > 0 && !einst.aus && !musikSpielt) for (const e of P.musikTakt(taktNr, saat, stimmung)) {
+    if (einst.musik > 0 && !einst.aus) for (const e of P.musikTakt(taktNr, saat, stimmung)) {
       const s = naechsterTakt + e.schritt * P.ACHTEL;
       if (e.art === "trommel") trommel(s, e.tief, e.laut);
       else if (e.art === "harfe") harfe(s, P.midiHz(e.ton), e.dauer * P.ACHTEL * 1.6);
