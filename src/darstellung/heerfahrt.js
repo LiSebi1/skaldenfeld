@@ -26,6 +26,7 @@ import { zeigeKampagne, zeigeEinsatz, zeigeAbschluss, neueFreischaltungen, vorhe
 import { spieleFilm } from "./film.js";
 import { spieleFilmszene } from "./filmszene.js";
 import { zeichneNebel, nebelOverlay } from "./nebel.js";
+import { endgegnerEinrichten } from "./endgegner.js";
 import { schneeEinrichten, schneeAnmeldung } from "./schnee.js";
 import { probeErlaubt } from "../logik/probe.js";
 import { nebelEinstellung, nebelZiel, nebelAngleichen } from "../logik/atmosphaere.js";
@@ -1694,10 +1695,12 @@ async function start() {
     armeeEreignisse(alle);
     if (mission) missionsSchritt(alle, sek);
     bossAnzeige();
+    endgegner.schritt(zustand, !!zustand.mission?.ende);   // Endgegner-Balken oben (Eisriese …), höchstens 5× je Sekunde
   }
   // ----- Boss-Leiste (Wunsch 17.12.2026): sobald deine Truppen in der Nähe eines Bosses sind – Name, große Lebensleiste,
   // Marken an den Phasen (75 / 50 / 25 %), Eispanzer und Wut sichtbar -----
   const bossBox = document.getElementById("boss");
+  const endgegner = endgegnerEinrichten({ E, karte, ansicht });
   function bossAnzeige() {
     const a = zustand.armee, meine = A.spielerEinheiten(zustand);
     const boss = a && a.einheiten.find((u) => u.lp > 0 && E.einheiten[u.typ]?.boss && meine.some((v) => Math.hypot(v.x - u.x, v.y - u.y) < 10));
@@ -1924,6 +1927,7 @@ async function start() {
   function neustart() {
     zustand = neuerStand();
     armeeNeu?.();
+    endgegner.zuruecksetzen();
     if (mission) { MI.missionAnlegen(karte, zustand, K, mission.id, kamp); zieleSig = ""; zieleN = -1; efVorbereiten(); }
     speicher.loesche(SPEICHER);
     ansicht.waehle(null);

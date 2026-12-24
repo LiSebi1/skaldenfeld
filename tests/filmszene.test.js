@@ -7,7 +7,8 @@ import * as F from "../src/logik/filmszene.js";
 import { erzeugeKarte, BODEN } from "../src/logik/gebietskarte.js";
 import * as MI from "../src/logik/mission.js";
 import { neueWirtschaft } from "../src/logik/wirtschaft.js";
-import { armeeAnlegen } from "../src/logik/armee.js";
+import { armeeAnlegen, armeeTakt } from "../src/logik/armee.js";
+import { kiAnlegen } from "../src/logik/ki.js";
 import { t, tx, spracheFestlegen } from "../src/sprache.js";
 
 const quelle = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
@@ -651,7 +652,7 @@ test("Eisriese fällt (M10 Ende), neu aus Körperteilen: wankt (Drehung um den F
   wahr(z(0.1).ring === false && z(0.5).ring === false && z(0.99).ring === false, "der rote Ring ist weg, sobald der Fall beginnt");
   // Keule: bleibt in der Hand, fällt dann mit Schwerkraft, schlägt auf, bleibt liegen; Staub beim Aufschlag
   wahr(z(0.5).keule.frei === false && z(0.6).keule.frei === true, "Keule fällt ab ca. 55 %");
-  const kt = []; for (let u = tBruch * 0.55; u < tBruch; u += 0.05) kt.push(F.fallZustand(u, dauer, 7).keule.y); wahr(kt.every((v, i) => i === 0 || v >= kt[i - 1] - 1e-9) && kt.at(-1) === -0.04 && F.fallZustand(tBruch - 0.01, dauer, 7).keule.aufgeschlagen, "Keule fällt und schlägt auf");
+  const kt = []; for (let u = tBruch * 0.55; u < tBruch; u += 0.05) kt.push(F.fallZustand(u, dauer, 7).keule.y); wahr(kt.every((v, i) => i === 0 || v >= kt[i - 1] - 1e-9) && kt.at(-1) === -0.1 && F.fallZustand(tBruch - 0.01, dauer, 7).keule.aufgeschlagen, "Keule fällt und schlägt auf");
   wahr(F.fallZustand(z(0.5).tKeuleAuf + 0.3, dauer, 7).staub.length > 0 && F.fallZustand(0.1, dauer, 7).staub.length === 0, "Schneestaub beim Aufschlag der Keule");
   // Bruch: Blitz, Splitter, Wackeln; der Körper wird zu eigenen Stücken
   const nb = F.fallZustand(tBruch + 0.05, dauer, 7);
@@ -665,7 +666,15 @@ test("Eisriese fällt (M10 Ende), neu aus Körperteilen: wankt (Drehung um den F
   let hoeher = 0, gelandet = 0, ruhend = 0;
   for (const q of st) { const a = F.stueckBei(q, 0.15, 7), b = F.stueckBei(q, 0.3, 7), c = F.stueckBei(q, 4.9, 7), c2 = F.stueckBei(q, 5.5, 7); if (b.y > a.y - 1e-9 || b.aufgeschlagen) hoeher++; if (c.aufgeschlagen && c.skala < 1) gelandet++; if (c.ruht && c.y === c2.y && c.x === c2.x && c.rot === c2.rot) ruhend++; }
   wahr(hoeher === 24 && gelandet === 24 && ruhend === 24, "alle 24 Stücke fallen, schlagen auf, schrumpfen und bleiben liegen: " + [hoeher, gelandet, ruhend]);
-  wahr(st.every((q) => F.stueckBei(q, 4.9, 7).y > -0.2), "liegen am Boden");
+  wahr(st.every((q) => F.stueckBei(q, 4.9, 7).y > -(0.06 + 0.04 + F.HAUFEN_HOEHE) - 1e-9), "liegen am Boden (höchstens Haufenhöhe)");
+  // Haufen statt langer Reihe: schmal, in der Mitte höher als am Rand, mit Tiefe (Brocken davor und dahinter), feste Saat
+  const ruh = st.map((q) => ({ q, r: F.stueckBei(q, 4.9, 7) })), brt = Math.max(...ruh.map((a) => a.r.x)) - Math.min(...ruh.map((a) => a.r.x)), brtVor = Math.max(...st.map((q) => q.hx)) - Math.min(...st.map((q) => q.hx));
+  wahr(brt < 0.62 * brtVor && brt < 0.85, "Haufen ist schmal: " + brt.toFixed(2) + " statt " + brtVor.toFixed(2) + " Körperhöhen");
+  const mitte = ruh.filter((a) => Math.abs(a.r.x) < 0.15), rand = ruh.filter((a) => Math.abs(a.r.x) > 0.3), mw = (l) => l.reduce((s, a) => s + a.r.y, 0) / l.length;
+  wahr(mitte.length >= 3 && rand.length >= 3 && mw(mitte) < mw(rand) - 0.05, "Mitte höher als der Rand: " + mw(mitte).toFixed(2) + " < " + mw(rand).toFixed(2));
+  wahr(ruh.filter((a) => a.r.d > 0.08).length >= 3 && ruh.filter((a) => a.r.d < -0.08).length >= 3, "einzelne Brocken liegen davor und dahinter");
+  gleich(JSON.stringify(ruh.map((a) => a.r)), JSON.stringify(st.map((q) => F.stueckBei(q, 4.9, 7))), "feste Saat: derselbe Haufen"); wahr(JSON.stringify(st.map((q) => F.stueckBei(q, 4.9, 8).d)) !== JSON.stringify(ruh.map((a) => a.r.d)), "andere Saat, andere Tiefen");
+  gleich(F.stueckBei(st[10], 0, 7).d, 0, "am Anfang keine Tiefe, sie wächst mit dem Zusammensacken");
   const e = F.fallZustand(dauer, dauer, 7); gleich([e.leer, e.truemmer, e.sichtbar, e.splitter.length, e.glitzer.length], [false, true, false, 0, 0], "am Ende bleiben die Trümmer liegen");
   // Zeitlupe um den Bruch
   const sz = sz2("m10_eisriese", "ende"), p = F.zeitplan(sz), stp = p.schritte.find((s) => s.gegner && s.gegner.verhalten === "faellt"), g = stp.gegner, hH = W.m10_eisriese.hilfen;
@@ -691,10 +700,11 @@ test("Eisriese fällt (M10 Ende), neu aus Körperteilen: wankt (Drehung um den F
   wahr(F.pruefeSzene({ schritte: [{ gegner: { verhalten: "faellt", gebiet: "espenwald", art: "fjordbestie", anzahl: 1, dauer: 8 } }] }, ["espenwald"]).some((q) => /eisriese/.test(q)), "faellt gibt es nur für den Eisriesen");
   const bf = F.figurenBei(F.zeitplan(DREH.szenen.m4_frostpass.ende), 3, W.m4_frostpass.hilfen).find((q) => q.bruch); wahr(bf && bf.bruch.knie === undefined && bf.bruch.wank === undefined, "Frostherz ohne Knie");
   // Zeichner: aus Körperteilen, Drehung statt Stauchung, Bruchstücke aus einem einmal vorbereiteten Bild
-  const gk = quelle("src/darstellung/gebietskarte.js"), fh = quelle("src/darstellung/frostherz.js"), fa = quelle("src/darstellung/filmszene.js");
-  wahr(/zeichneEisriese\(ctx, it\.mx, it\.my, einheitHoehe\(f\.art\) \* grp/.test(gk) && /zeichneRieseStueck\(ctx/.test(gk) && /art === "truemmer"/.test(gk), "Zeichner eingebaut");
-  wahr(/export function zeichneEisriese/.test(fh) && /c\.rotate\(wank\)/.test(fh) && /kniePunkt\(/.test(fh) && !/c\.scale\(1, stauch\)|stauch =/.test(fh), "Riese aus Körperteilen, Wanken = Drehung, Knie per Gelenk – keine Stauchung");
-  wahr(/const _bilder = new Map\(\)/.test(fh) && (fh.match(/createElement\("canvas"\)/g) || []).length === 1 && /c\.clip\(\)/.test(fh) && /riesenBild\(hpx\)/.test(fh), "Bild des Riesen einmal vorbereitet (eine Offscreen-Canvas), Bruchstücke per Clip");
+  const gk = quelle("src/darstellung/gebietskarte.js"), fh = quelle("src/darstellung/frostherz.js"), fa = quelle("src/darstellung/filmszene.js"), er = quelle("src/darstellung/eisriese.js");
+  wahr(/zeichneEisriese\(ctx, it\.mx, it\.my, RIESE_FILM_H \* grp/.test(gk) && /zeichneRieseStueck\(ctx/.test(gk) && /art === "truemmer"/.test(gk), "Zeichner eingebaut");
+  wahr(/export function zeichneEisriese/.test(er) && !/function zeichneEisriese/.test(fh) && /c\.rotate\(o\.wank \|\| 0\)/.test(er) && /function bein\(/.test(er) && !/c\.scale\(1, stauch\)|stauch =/.test(er), "Riese aus Körperteilen, Wanken = Drehung, Knie per Gelenk – keine Stauchung");
+  wahr(/const _bilder = new Map\(\)/.test(fh) && /const _stuecke = new Map\(\)/.test(fh) && (fh.match(/createElement\("canvas"\)/g) || []).length === 2 && (er.match(/createElement/g) || []).length === 0 && /riesenBild\(hpx\)/.test(fh), "Bild des Riesen und jedes Bruchstück nur einmal vorbereitet (Zwischenspeicher), nie je Bild");
+  wahr(/if \(_stuecke\.has\(key\)\) return _stuecke\.get\(key\)/.test(fh) && /g\.clip\(\)/.test(fh) && /"source-atop"/.test(fh), "Bruchkante nur, wo Eis ist (keine schwebenden Linien)");
   wahr(/tempoBei\(plan, ts\)/.test(fa), "Abspieler: Zeitlupe");
 });
 
@@ -915,4 +925,79 @@ test("Rabenschiff in M5 Ende ist etwa 1,7-fach gezeichnet; auch der vergrößert
   }
   const p = F.zeitplan(e), k = F.kameraBei(p, 9.5, { x: 0, y: 0, zoom: 1 }, x.hilfen); wahr(k.zoom >= 2.7, "Kamera näher: Zoom " + k.zoom);
   wahr(/ctx\.scale\(grp, grp\);   \/\/ größer gezeichnet/.test(quelle("src/darstellung/gebietskarte.js")), "Zeichner skaliert das Schiff");
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// Eisriese: eine Zeichnung für Karte und Filmszene, Größe, Gang, Streifen im Riesengrab
+console.log("Eisriese (eine Zeichnung, Größe, Gang, Streifen):");
+const ERM = await import("../src/darstellung/eisriese.js"), ERG = await import("../src/darstellung/einheitengrafik.js");   // vorab laden: pruef.js prüft nur synchron
+test("Eisriese: eine gemeinsame Zeichnung (eisriese.js), alte Zeichnungen weg, Größe 58–66 auf der Karte, Film ≈ 79, kein Path2D/document beim Import", () => {
+  const er = quelle("src/darstellung/eisriese.js"), eg = quelle("src/darstellung/einheitengrafik.js"), fh = quelle("src/darstellung/frostherz.js"), gk = quelle("src/darstellung/gebietskarte.js");
+  wahr(/zeichneEisriese/.test(eg) && /from "\.\/eisriese\.js"/.test(eg) && !/function eisriese\(/.test(eg), "Spielkarte benutzt eisriese.js, alte Zeichnung entfernt");
+  wahr(/from "\.\/eisriese\.js"/.test(fh) && !/export function zeichneEisriese/.test(fh) && !/kniePunkt|RISS_TORSO/.test(fh), "Filmszene (frostherz.js) benutzt eisriese.js, alte Zeichnung entfernt");
+  wahr(/from "\.\/eisriese\.js"/.test(gk), "Karte importiert die gemeinsame Zeichnung");
+  const code = er.replace(/\/\/.*$/gm, ""); wahr(!/\.filter\s*=|shadowBlur/.test(code) && (code.match(/new Path2D\(/g) || []).length === 1 && (code.match(/createLinearGradient|createRadialGradient/g) || []).length === 2, "kein ctx.filter, kein shadowBlur, Path2D und Verläufe nur über den Zwischenspeicher");
+  const M = ERM, EG = ERG;
+  wahr(typeof globalThis.Path2D === "undefined" && typeof globalThis.document === "undefined", "Testlauf ohne DOM");
+  const h = EG.einheitHoehe("eisriese"), ganz = h * 1.12;
+  wahr(h >= 58 && ganz <= 70 && h === M.RIESE_HOEHE, "Körperhöhe " + h + " (mit Kristallen " + ganz.toFixed(0) + ") – ein Riese, Halle 25–40, Krieger 15");
+  wahr(h >= 3.5 * EG.einheitHoehe("krieger"), "mindestens 3,5 Krieger hoch");
+  const film = M.RIESE_FILM_H * 3.6; wahr(Math.abs(film - 79) < 1, "Film: 22 × 3,6 = " + film + " (wie bisher ≈ 79)");
+  const g = DREH.szenen.m10_eisriese.ende.schritte.find((x) => x.gegner && x.gegner.verhalten === "faellt").gegner;
+  wahr(g.groesse >= 2 && M.RIESE_FILM_H * g.groesse >= 60 && M.RIESE_FILM_H * g.groesse <= 100, "Szene: groesse " + g.groesse + " → " + (M.RIESE_FILM_H * g.groesse).toFixed(0) + " Bildpunkte");
+  wahr(F.RIESE_BB.x1 >= 0.66 && F.RIESE_BB.y0 <= -1.12, "Bildausschnitt des Bruchs passt zu Breite samt Armen und Kristallen (die Keule fällt aus der Faust und gehört nicht zum Bruchbild)");
+  const [rx, ry] = M.RIESE_RING; wahr(Math.abs(rx - 55 * M.RIESE_HOEHE / 100) < 0.5 && ry < rx / 3, "Boden-Ring so breit wie der Körper samt Armen (55 Einheiten)");
+  wahr(/h >= 40/.test(eg) && /riese \? einheitHoehe\(u\.typ\) \* 0\.56/.test(gk) && /innen\(mx, my, hr\)/.test(gk), "Lebensbalken, Antippfläche und Bildrand-Grenze richten sich nach der Größe");
+});
+
+test("Eisriese: Gang ist rutschfest (Stand-Fuß wandert gleichmäßig so schnell wie der Körper), Füße wechseln sich ab, Schlagfolge landet beim Takt, Bodenspuren begrenzt", () => {
+  const M = ERM;
+  // Stand-Fuß: Geschwindigkeit relativ zum Körper = Strecke pro Gang / Standanteil – gleichmäßig
+  let v0 = null;
+  for (let u = 0.01; u < 0.5; u += 0.04) { const a = M.fussBei(u), b = M.fussBei(u + 0.001), v = (a.x - b.x) / 0.001; if (v0 == null) v0 = v; wahr(Math.abs(v - v0) < 1e-6 && a.hoch === 0, "Standphase gleichmäßig u=" + u.toFixed(2)); }
+  wahr(Math.abs(v0 * 0.525 - M.GANG_LAENGE) < 1e-6, "Standgeschwindigkeit (gezeichnete Schrittlänge) = Gang-Länge pro Gang (" + (v0 * 0.525).toFixed(2) + ")");
+  let beideLuft = 0, wechsel = 0; for (let u = 0; u < 1; u += 0.01) { const a = M.fussBei(u), b = M.fussBei(u + 0.5); if (a.hoch > 0 && b.hoch > 0) beideLuft++; if ((a.hoch > 0) !== (b.hoch > 0)) wechsel++; }
+  gleich(beideLuft, 0, "nie beide Füße gleichzeitig in der Luft"); wahr(wechsel > 50, "Beine wechseln sich ab");
+  wahr(M.fussBei(0.8).hoch > 5, "Fuß hebt sich im Schwung");
+  // Schlagfolge: auf dem Boden bei p = 1 und 0, in der Mitte (p = 0,5) Ruhelage, Ausholen hebt den Arm
+  const w = M.schlagHaltung(0.9), ruh = M.schlagHaltung(0.5), hit = M.schlagHaltung(1);
+  wahr(Math.abs(M.schlagHaltung(0).ar - hit.ar) < 1e-9 && Math.abs(M.schlagHaltung(0).A - hit.A) < 1e-9, "Hieb liegt am Ende des Takts und am Anfang des nächsten an derselben Stelle");
+  wahr(ruh.ar > -0.5 && ruh.ar < 0 && w.ar < -2 && hit.ar < -1 && hit.ar > -2, "Ruhe – Ausholen über Kopf nach vorn oben – Hieb nach vorn unten");
+  // kürzester Weg: kein Durchdrehen – zwischen zwei Takt-Stellen (0,5 % des Takts) springen Arm und Keule höchstens beim Zuschlagen schnell, nie um eine halbe Umdrehung, und alles bleibt im Bereich der Eckwerte
+  let sprung = 0, lo = 9, hi = -9, alo = 9, ahi = -9; for (let p = 0; p < 1; p += 0.005) { const a = M.schlagHaltung(p), b = M.schlagHaltung(p + 0.005); sprung = Math.max(sprung, Math.abs(b.ar - a.ar), Math.abs(b.A - a.A)); lo = Math.min(lo, a.ar); hi = Math.max(hi, a.ar); alo = Math.min(alo, a.A); ahi = Math.max(ahi, a.A); }
+  wahr(sprung < 1.0 && lo >= -2.7 - 1e-9 && hi <= 0 && alo >= -0.75 - 1e-9 && ahi <= 2.3, "Winkel auf dem kürzesten Weg, kein Durchdrehen (größter Schritt " + sprung.toFixed(3) + " rad)");
+  // Keule: in Ruhe, im Gehen und beim Knien höchstens knapp vor der Fußlinie (die Karte ist schräg von oben gesehen)
+  const Z = M.keuleTiefsterPunkt; let tiefst = -99; for (let ph = 0; ph < 1; ph += 0.02) for (const kn of [0, 0.5, 1]) tiefst = Math.max(tiefst, Z({ pose: "gehen", t: ph * 1700, gang: { phase: ph, amp: 1 }, knie: kn }), Z({ pose: "stehen", t: ph * 5000, knie: kn }));
+  wahr(tiefst <= 6.5, "Keulenspitze bleibt am Boden vor ihm (tiefster Punkt " + tiefst.toFixed(1) + ")");
+  wahr(Z({ pose: "angriff", schlag: 1, t: 0 }) > 4 && Z({ pose: "angriff", schlag: 1, t: 0 }) < 13, "beim Hieb trifft die Spitze den Boden knapp vor ihm");
+  // Bodenkontakt: Schrittphase aus der Strecke, Auftritte, Spuren nur auf Schnee, begrenzte Anzahl
+  const rg = new M.RiesenGang(); let x = 0, now = 1000, st;
+  for (let i = 0; i < 4000; i++) { x += 0.4; now += 16; st = rg.schritt(7, x, 0, 60, "rechts", now, true); }
+  wahr(rg.spuren.length > 0 && rg.spuren.length <= M.SPUR_MAX && rg.staub.length <= M.STAUB_MAX, "Spuren " + rg.spuren.length + " ≤ " + M.SPUR_MAX + ", Staub " + rg.staub.length);
+  wahr(Math.abs(st.phase - (x - 0.4 * 0) / (M.GANG_LAENGE * 0.6)) < 0.05, "Phase = Strecke / Gang-Länge");
+  const rb = new M.RiesenGang(); x = 0; for (let i = 0; i < 400; i++) { x += 0.4; now += 16; rb.schritt(8, x, 0, 60, "links", now, false); }
+  gleich(rb.spuren.length, 0, "ohne Schnee keine Fußspuren"); wahr(rb.staub.length > 0, "Staub auch ohne Schnee");
+  const rs = new M.RiesenGang(); for (let i = 0; i < 50; i++) { now += 16; rs.schritt(9, 5, 5, 60, "rechts", now, true); }
+  gleich([rs.spuren.length, rs.staub.length], [0, 0], "wer steht, hinterlässt nichts");
+  now += 20000; rg.schritt(7, x + 0.4, 0, 60, "rechts", now, true); gleich(rg.spuren.length, 0, "Spuren verblassen und verschwinden");
+});
+
+test("Eisriese streift über Minuten durch das Riesengrab: bewegt sich, bleibt im Gebiet, nie auf Lager, Höhle oder Bauplatz; Werte unverändert", () => {
+  const m = MI.missionNach(K, "m10_eisriese"), def = MI.missionsKarte(K, "m10_eisriese", lies("../src/daten/karten/" + m.karte + ".json")), karte = erzeugeKarte(def, T);
+  const z = neueWirtschaft(karte, def, GD); armeeAnlegen(karte, z, ED, T); kiAnlegen(karte, z, GD, ED, T, def); MI.missionAnlegen(karte, z, K, "m10_eisriese", MI.neueKampagne());
+  const r = z.armee.einheiten.find((u) => u.typ === "eisriese"), gi = karte.index.get("riesengrab"), g = karte.gebiete[gi], B = karte.breite;
+  gleich([ED.einheiten.eisriese.lp, ED.einheiten.eisriese.angriff, ED.einheiten.eisriese.tempo, ED.einheiten.eisriese.reichweite, ED.einheiten.eisriese.takt], [700, 30, 1, 1.2, 1.8], "Werte unverändert");
+  gleich(r.heim, "riesengrab"); const x0 = r.x, y0 = r.y; let weg = 0, px = r.x, py = r.y, gehen = 0, raus = 0, aufPlatz = 0, n = 0, vmax = 0;
+  for (let t = 0; t < 360; t += 0.1) {   // 6 Minuten Spielzeit
+    armeeTakt(karte, z, GD, ED, T, 0.1); n++;
+    const d = Math.hypot(r.x - px, r.y - py); weg += d; vmax = Math.max(vmax, d / 0.1); px = r.x; py = r.y;
+    if (r.pose === "gehen") gehen++;
+    if (karte.gebietVon[Math.floor(r.y) * B + Math.floor(r.x)] !== gi) raus++;
+    for (const p of g.bauplaetze) if (Math.floor(r.x) === p.x && Math.floor(r.y) === p.y) aufPlatz++;   // Lager (Eishöhle, Eishütte) und Bauplätze sind begehbar gesperrt
+  }
+  wahr(weg > 10 && gehen > 300, "bewegt sich: Weg " + weg.toFixed(1) + " Felder, " + gehen + " Schritte im Gehen");
+  gleich(raus, 0, "bleibt immer in riesengrab"); gleich(aufPlatz, 0, "steht nie auf Lager, Höhle oder Bauplatz (6 Minuten, Kachel für Kachel geprüft)");
+  wahr(vmax <= ED.einheiten.eisriese.tempo * 0.8, "langsamer Gang (deutlich unter Laufgeschwindigkeit 1,0, gemessen " + vmax.toFixed(2) + ")");
+  wahr(Math.hypot(r.x - x0, r.y - y0) < 8, "bleibt nahe seinem Lager");
+  gleich(r.lp, ED.einheiten.eisriese.lp, "Lebenspunkte unverändert");
 });

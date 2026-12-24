@@ -4,6 +4,32 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.177 — 24.12.2026
+Der Eisriese wird ein richtiger Endgegner.
+
+### Hinzugefügt
+- **Eisriese neu gezeichnet** (`src/darstellung/eisriese.js`, eine Zeichnung für Karte, Filmszene und Vorfilm):
+  - Etwa viermal so hoch wie ein Krieger, mit kantiger Faust und Eiskeule. Er stapft durch das Riesengrab, holt aus und schlägt auf den Boden, mit Schneestaub und Fußspuren.
+  - Bäume und Einheiten vor ihm verdecken ihn, eigene Einheiten hinter ihm scheinen durch und bleiben antippbar.
+- **Endgegner-Balken** (`endgegner.js` in `src/logik` und `src/darstellung`): Name, Lebenspunkte, nachziehender Schaden und Auftritt mit Schriftzug. Sichtbar nur in seiner Nähe oder im Kampf, nie durch den Nebel.
+- **Wut** unter einem Drittel Leben: +30 % Angriff, Schläge 15 % schneller, am Balken und am Riesen zu sehen (`wut` in `einheiten.json`).
+- **Hrafnkel in der Rabenwacht** (nur Mission 10, freiwillig): Er flieht, wenn er besiegt ist, und gibt einmal 25 Ruhm. Neue Überschreibung `aendern.gegner` je Mission.
+- **Website:** Endgegner-Bühne bei Akt 2, Deutsch und Englisch.
+- **Social-Pakete:** eigene Beiträge (`paket.py post`), auf Wunsch mit Musik.
+
+### Bugs
+- **Eisbrocken in der Filmszene:** Beim Zerspringen schwebten dünne Linien in der Luft.
+- **Website auf dem Tablet quer:** Die Sprachauswahl war rechts abgeschnitten.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+- Durchläufe von Mission 10 vorher und nachher: weiterhin schaffbar, zu frühe Angriffe kosten durch die Wut mehr Zeit.
+- Browser (Chromium), Desktop, Tablet und iPhone-Größe: Kampf bis zum Sieg, Vorfilm, Website.
+- Nicht selbst geprüft: echtes iPad/iPhone.
+
+### Danke
+- Sebastian
+
 ## 0.7.176 — 24.12.2026
 Admin: YouTube als eigener Kanal, Shorts in den Social-Paketen.
 

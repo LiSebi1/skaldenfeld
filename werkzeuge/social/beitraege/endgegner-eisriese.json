@@ -1,0 +1,63 @@
+{
+  "id": "2026-12-24-endgegner-eisriese",
+  "datum": "2026-12-24",
+  "uhrzeit": "12:00",
+  "titel": "Der erste Endgegner: Der Eisriese",
+  "titel_en": "The first end boss: The Ice Giant",
+  "texte": {
+    "de": "Er ist erwacht – und er ist ganz aus Eis. ❄️\nDer erste Endgegner in Skaldenfeld wartet im Riesengrab: der Eisriese, Mission 10 in Akt 2. Äxte splittern, Speere halten ihn auf.\nWelche Truppe schickst du zuerst nach vorn?\nSkaldenfeld ist in der Alpha – kostenlos im Browser, Link im Profil.\n#skaldenfeld #indiegame #strategie #wikinger #browsergame #gamedev #bossfight",
+    "en": "He has awoken – and he is made entirely of ice. ❄️\nThe first end boss in Skaldenfeld waits in the Giant's Grave: the Ice Giant, mission 10 in act 2. Axes shatter, spears hold him off.\nWhich troops will you send to the front first?\nSkaldenfeld is in alpha – free in your browser, link in bio.\n#skaldenfeld #indiegame #strategygame #vikings #browsergame #gamedev #bossfight"
+  },
+  "youtube": {
+    "datei": "clip-1.mp4",
+    "titel": {
+      "de": "Der erste Endgegner: Der Eisriese – Skaldenfeld #Shorts",
+      "en": "The first end boss: The Ice Giant – Skaldenfeld #Shorts"
+    },
+    "beschreibung": {
+      "de": "Der erste Endgegner in Skaldenfeld: Der Eisriese wartet im Riesengrab (Mission 10, Akt 2). Äxte splittern, Speere halten ihn auf. Schaffst du ihn?\n\nKostenlos im Browser (Alpha): https://spiel.skaldenfeld.com\nDiscord: https://discord.gg/DJ2pAPMkG8\nInstagram: https://www.instagram.com/skaldenfeld/\n\n#Shorts #skaldenfeld #indiegame #bossfight",
+      "en": "The first end boss in Skaldenfeld: the Ice Giant waits in the Giant's Grave (mission 10, act 2). Axes shatter, spears hold him off. Can you beat him?\n\nFree in your browser (alpha): https://spiel.skaldenfeld.com\nDiscord: https://discord.gg/DJ2pAPMkG8\nInstagram: https://www.instagram.com/skaldenfeld/\n\n#Shorts #skaldenfeld #indiegame #bossfight"
+    },
+    "tags": [
+      "Skaldenfeld",
+      "Indie Game",
+      "Browsergame",
+      "Strategiespiel",
+      "Aufbauspiel",
+      "Wikinger",
+      "Nordisch",
+      "Gamedev",
+      "Bossfight",
+      "Endgegner",
+      "Eisriese"
+    ],
+    "kommentar": {
+      "de": "Schaffst du den Eisriesen? Probier es kostenlos im Browser aus: https://spiel.skaldenfeld.com – und verrate uns im Discord (https://discord.gg/DJ2pAPMkG8), mit welcher Truppe du ihn angehst.",
+      "en": "Can you beat the Ice Giant? Try it free in your browser: https://spiel.skaldenfeld.com – and tell us on Discord (https://discord.gg/DJ2pAPMkG8) which troops you send in."
+    }
+  },
+  "erzeuger": "endgegner_eisriese.py",
+  "dateien": [
+    {
+      "name": "clip-1.mp4",
+      "art": "clip",
+      "beschriftung": "Der Eisriese (Short)",
+      "musik": true
+    },
+    {
+      "name": "bild-1.jpg",
+      "art": "bild",
+      "beschriftung": "Der erste Endgegner"
+    },
+    {
+      "name": "bild-2.jpg",
+      "art": "bild",
+      "beschriftung": "Kampf im Riesengrab"
+    },
+    {
+      "name": "bild-3.jpg",
+      "art": "bild",
+      "beschriftung": "Tipp: Speere"
+    }
+  ]
+}

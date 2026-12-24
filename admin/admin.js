@@ -1092,7 +1092,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     if (e) n += kaDiscordTag(e);
     if (d) d.pakete.filter(function (p) { return p.status !== "fertig"; }).forEach(function (p) {
       var x = soPaket(p, d, true), halb = p.status === "halb";
-      n += kaZeile("n-so-" + p.id, "ig", p.titel, "· " + (p.anlass === "release" ? "Release" + (p.version ? " v" + p.version : "") : "Wochen-Rangliste") + (kaMedienText(x) ? " · " + kaMedienText(x) : ""),
+      n += kaZeile("n-so-" + p.id, "ig", p.titel, "· " + (p.anlass === "release" ? "Release" + (p.version ? " v" + p.version : "") : p.anlass === "post" ? "Beitrag" : "Wochen-Rangliste") + (kaMedienText(x) ? " · " + kaMedienText(x) : ""),
         halb ? (p.kanaele || []).filter(function (k) { return p.stand[k]; }).length + " von " + (p.kanaele || []).length : "offen", "offen", x.html, true, p.youtube ? "Instagram + ▶️" : "");
     });
     if (e) n += kaDiscordWoche(e);
@@ -1106,7 +1106,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     zeigen.forEach(function (x) {
       if (x.kanal === "discord") { v += kaVerlaufZeile(x.z); return; }
       var p = x.z, s = soPaket(p, d, false);
-      v += kaZeile("v-so-" + p.id, "ig", p.titel, "· " + (p.anlass === "release" ? (p.version ? "v" + p.version : "Release") : "Wochen-Rangliste") + (kaMedienText(s) ? " · " + kaMedienText(s) : ""), "✓ " + soZeit(new Date(x.ms).toISOString()), "ok", s.html, true, p.youtube ? "Instagram + ▶️" : "");
+      v += kaZeile("v-so-" + p.id, "ig", p.titel, "· " + (p.anlass === "release" ? (p.version ? "v" + p.version : "Release") : p.anlass === "post" ? "Beitrag" : "Wochen-Rangliste") + (kaMedienText(s) ? " · " + kaMedienText(s) : ""), "✓ " + soZeit(new Date(x.ms).toISOString()), "ok", s.html, true, p.youtube ? "Instagram + ▶️" : "");
     });
     if (l.length > KA_ZEILEN) v += '<button type="button" class="ka-mehr" data-a="ka-mehr">' + (KA.mehr ? "Weniger anzeigen" : "Ältere anzeigen (" + (l.length - KA_ZEILEN) + ")") + "</button>";
     kaSetzen($("ka-vergangen"), v || '<p class="klein ka-leer">Noch nichts Vergangenes.</p>');

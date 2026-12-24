@@ -95,6 +95,18 @@ test("Paket-Prüfung: Felder streng (Typen, Längen, Anlass, Zeit); direkter Auf
   wahr(!paketPruefen(id, { ...ok, dateien: [{ ...ok.dateien[0], pfad: "/etc" }] }, social).paket, "Fremdfeld bei Datei");
   wahr(!paketPruefen(id, [], social).paket && !paketPruefen(id, null, social).paket, "kein Objekt");
 });
+test("Anlass „post“ (eigener Beitrag): wird angenommen, mit YouTube-Teil auch; unbekannte Anlässe (auch „Post“, „beitrag“, leer) werden abgelehnt; alte Anlässe release/rangliste bleiben gültig", () => {
+  const ok = JSON.parse(readFileSync(join(social, "2026-12-20-v0.7.148", "paket.json"), "utf8")), id = "2026-12-20-v0.7.148";
+  const post = paketPruefen(id, { ...ok, anlass: "post" }, social);
+  wahr(post.paket && post.paket.anlass === "post", "post angenommen: " + post.grund);
+  wahr(paketPruefen(id, { ...ok, anlass: "post", version: undefined }, social).paket, "post ohne Version");
+  for (const a of ["Post", "beitrag", "", "release ", "werbung", null, 5]) wahr(!paketPruefen(id, { ...ok, anlass: a }, social).paket, "abgelehnt: " + JSON.stringify(a));
+  gleich(paketPruefen(id, { ...ok, anlass: "post", x: 1 }, social).grund.startsWith("unbekanntes Feld"), true, "Fremdfeld bleibt verboten");
+  wahr(/release, rangliste oder post/.test(paketPruefen(id, { ...ok, anlass: "x" }, social).grund), "Meldung nennt die erlaubten Anlässe");
+  wahr(paketPruefen(id, ok, social).paket.anlass === "release", "Release unverändert");
+  wahr(paketPruefen("2026-12-21-rangliste-kw52", JSON.parse(readFileSync(join(social, "2026-12-21-rangliste-kw52", "paket.json"), "utf8")), social).paket.anlass === "rangliste", "Rangliste unverändert");
+  wahr(paketeLesen(social).pakete.some((p) => p.anlass === "release") && paketeLesen(social).pakete.some((p) => p.anlass === "rangliste"), "vorhandene Pakete werden weiter gelesen");
+});
 test("Reihenfolge: neueste zuerst (nach Zeit), Zeitzone wird beachtet", () => {
   gleich(idsGut[0], "2026-12-21-rangliste-kw52"); gleich(idsGut[idsGut.length - 1], "2026-12-10-aelter");
 });
@@ -251,6 +263,12 @@ test("Muse: ohne Schlüssel gibt es 404 auf Seite und API (verrät nichts), auch
   gleich(m0.map((r) => r.code), [404, 404, 404, 404]);
   gleich(mStatus0.daten.muse.gesetzt, false);
   wahr(!/Social|Skaldenfeld/.test(m0[0].text), "keine Seitenreste");
+});
+test("Anzeige: Muse-Seite und Admin-Ansicht nennen einen eigenen Beitrag „Beitrag“ (nicht „Release“/„Rangliste“); Release und Rangliste zeigen sich wie bisher", () => {
+  wahr(m1.text.includes('p.anlass==="post"?"Beitrag"') && m1.text.includes('"Release"+(p.version?" v"+esc(p.version)') && m1.text.includes(':"Rangliste")'), "Muse-Seite");
+  const js = readFileSync(join(wurzel, "admin", "admin.js"), "utf8");
+  gleich(js.split('p.anlass === "post" ? "Beitrag" : "Wochen-Rangliste"').length - 1, 2, "Admin: Nächstes und Vergangenes");
+  wahr(js.includes('"Release" + (p.version ? " v" + p.version : "")') && js.includes('(p.version ? "v" + p.version : "Release")'), "Admin: Release unverändert");
 });
 test("Muse-Schlüssel: Erzeugen gibt den Link einmal zurück (≥ 32 Zeichen); die Ansicht danach nie wieder; auf Platte nur die Prüfsumme", () => {
   gleich([s1.code, s1ohne.code], [200, 401]);

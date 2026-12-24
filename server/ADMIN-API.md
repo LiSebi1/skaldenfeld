@@ -354,7 +354,9 @@ Admin (angemeldet):
 - `POST /admin/api/social/schluessel` -> `{ gesetzt, an, erstellt, schluessel, pfad: "/social/?k=…" }` (Link nur in dieser Antwort; alter Schlüssel sofort ungültig); `POST .../schluessel/aus`
 - `GET /admin/api/social/datei?id=&name=[&dl=1]` (Range/206), `GET /admin/api/social/zip?id=` (gespeichert ohne Kompression: Clips, Bilder, text-de.txt, text-en.txt; bei YouTube-Teil zusätzlich youtube-de.txt, youtube-en.txt)
 
-**YouTube-Teil in `paket.json`** (freiwillig, nur Release-Pakete; Feld `youtube`, streng geprüft, sonst wird das ganze Paket übersprungen):
+**Anlass** (`anlass` in `paket.json`): `release` (Neuigkeiten-Eintrag), `rangliste` (Wochen-Herausforderung) und `post` (eigener Beitrag, z. B. „Der erste Endgegner: Der Eisriese“). Alles andere lehnt die Prüfung ab, das ganze Paket wird dann übersprungen. Admin und Muse zeigen `post` als „Beitrag“ (statt „Release v…“ / „Rangliste“). Beiträge entstehen am PC mit `python werkzeuge/social/paket.py post <kennung> [--musik] [--sprache de|en]`; die Beschreibung (Texte DE/EN, YouTube-Teil, Dateiliste, Erzeuger-Skript) liegt in `werkzeuge/social/beitraege/<kennung>.json`. Ein Beitrag hat immer einen YouTube-Teil (Instagram + YouTube zählen). Mit `--musik` liegt die Titelmelodie leise unter dem Clip (AAC, Ein-/Ausblenden, Spitze höchstens 0,95), sonst ist er stumm.
+
+**YouTube-Teil in `paket.json`** (freiwillig, Release-Pakete und Beiträge; Feld `youtube`, streng geprüft, sonst wird das ganze Paket übersprungen):
 ```json
 "youtube": { "datei": "clip-2.mp4",
   "titel": { "de": "… #Shorts", "en": "… #Shorts" },

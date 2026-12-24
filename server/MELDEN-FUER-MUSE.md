@@ -101,6 +101,7 @@ Du holst die Social-Pakete über deinen eigenen eingeschränkten Link (`/social/
 - `beschreibung.de` / `beschreibung.en`: Release-Satz, „Kostenlos im Browser“-Link, Discord- und Instagram-Link, Hashtags.
 - `tags`: Schlagwörter für das YouTube-Feld „Tags“ (nur passende; Namen anderer Spiele gibt es dort nie).
 - `kommentar.de` / `kommentar.en` (freiwillig): Vorschlag für den **angepinnten Kommentar** – nach dem Hochladen als Erstes kommentieren und anpinnen.
+- **Eigene Beiträge** (in der Liste „Beitrag“ statt „Release“/„Rangliste“, z. B. „Der erste Endgegner: Der Eisriese“): gleicher Ablauf wie bei Releases – Instagram (Bilder/Clip + Text) und YouTube-Short, beide Haken setzen. Ein Beitrag kann eine Tonspur mit leiser Titelmelodie haben (AAC); das ist gewollt und bleibt beim Hochladen so.
 - Der Short hat meist **keine Tonspur** (Spielaufnahme ohne Ton). Das ist in Ordnung; Ton oder Musik kann beim Hochladen auf YouTube ergänzt werden.
 
 ## Was du tun sollst

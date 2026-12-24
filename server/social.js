@@ -52,7 +52,7 @@ export function paketPruefen(ordnerName, roh, ordner, grenzen = SOCIAL_GRENZEN) 
   if (p.v !== 1) return { grund: "v muss 1 sein" };
   if (typeof p.id !== "string" || !ID_MUSTER.test(p.id)) return { grund: "id ungültig (nur a-z, 0-9, Punkt, Bindestrich)" };
   if (p.id !== ordnerName) return { grund: "id passt nicht zum Ordnernamen" };
-  if (p.anlass !== "release" && p.anlass !== "rangliste") return { grund: "anlass muss release oder rangliste sein" };
+  if (p.anlass !== "release" && p.anlass !== "rangliste" && p.anlass !== "post") return { grund: "anlass muss release, rangliste oder post sein" };
   if (p.version !== undefined && (typeof p.version !== "string" || !/^[0-9a-z.-]{1,20}$/.test(p.version))) return { grund: "version ungültig" };
   if (typeof p.zeit !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(p.zeit) || !Number.isFinite(Date.parse(p.zeit))) return { grund: "zeit ist kein ISO-Zeitpunkt" };
   if (!kette(p.titel, grenzen.titel) || !p.titel.trim()) return { grund: "titel fehlt oder ist zu lang" };
@@ -350,7 +350,7 @@ function zeigen(){var h="";D.pakete.forEach(function(p){
  var m="";p.dateien.forEach(function(d){if(d.art==="clip")m+='<button type="button" class="clip" data-clip="'+esc(d.name)+'" data-p="'+esc(p.id)+'" aria-label="Clip abspielen"'+(vor[d.name]?' style="background-image:url(\\''+url("/datei",{id:p.id,name:vor[d.name]})+'\\')"':"")+'><span>'+(d.dauer_s?Math.round(d.dauer_s)+" s · ":"")+esc(d.beschriftung||d.name)+'</span></button>';else if(d.art==="bild")m+='<div class="bild" style="background-image:url(\\''+url("/datei",{id:p.id,name:d.name})+'\\')"><span>'+esc(d.beschriftung||d.name)+'</span></div>'});
  var ka=p.kanaele||D.kanaele||["instagram"];
  var st=p.status,mk=st==="neu"?'<span class="marke neu">neu</span>':st==="halb"?'<span class="marke halb">'+ka.filter(function(k){return p.stand[k]}).length+" von "+ka.length+"</span>":'<span class="marke fertig">gepostet</span>';
- h+='<div class="paket'+(st==="neu"?" neu":"")+'"><div class="pk">'+mk+"<b>"+esc(p.titel)+'</b><span class="dim">· '+(p.anlass==="release"?"Release"+(p.version?" v"+esc(p.version):""):"Rangliste")+" · "+esc(tag(p.zeit))+"</span></div>"+(m?'<div class="medien">'+m+"</div>":"")+
+ h+='<div class="paket'+(st==="neu"?" neu":"")+'"><div class="pk">'+mk+"<b>"+esc(p.titel)+'</b><span class="dim">· '+(p.anlass==="release"?"Release"+(p.version?" v"+esc(p.version):""):p.anlass==="post"?"Beitrag":"Rangliste")+" · "+esc(tag(p.zeit))+"</span></div>"+(m?'<div class="medien">'+m+"</div>":"")+
  '<div class="texte"><div class="text"><div class="k">Deutsch <button type="button" class="knopf" data-kop="de" data-p="'+esc(p.id)+'">Kopieren</button></div><p>'+esc(p.texte.de)+'</p></div><div class="text"><div class="k">English <button type="button" class="knopf" data-kop="en" data-p="'+esc(p.id)+'">Copy</button></div><p>'+esc(p.texte.en)+"</p></div></div>"+ytBlock(p)+
  '<div class="aktionen"><a class="knopf gold" href="'+url("/zip",{id:p.id})+'" download>⬇ Paket herunterladen (ZIP)</a>';
  ka.forEach(function(k){var s=p.stand[k];h+='<label class="haken'+(s?" ok":"")+'"><input type="checkbox" data-k="'+k+'" data-p="'+esc(p.id)+'"'+(s?" checked":"")+"> "+KA[k]+" gepostet"+(s?" · "+esc(zeit(s.zeit)):"")+"</label>"});

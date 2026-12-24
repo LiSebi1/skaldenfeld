@@ -203,6 +203,69 @@
   .boss-leiste.panzer{border-color:#9fd8ff;box-shadow:0 0 26px rgba(160,220,255,.6),0 6px 16px rgba(0,0,0,.5)}
   .boss-leiste.panzer .boss-balken i{background:linear-gradient(180deg,#bfe6ff,#5b9ccc)}
   .boss-leiste.panzer small{color:#cfe8ff}
+
+  /* ---------- Endgegner-Anzeige (Wunsch Sebastian 24.12.2026): src/darstellung/endgegner.js, Tabelle in src/logik/endgegner.js ----------
+     Nicht anklickbar, unter Kopfzeile/Vorräten/Zielen (Höhe setzt das Skript als --eg-top), blendet sich weich ein und aus. */
+  .eg{position:fixed;z-index:11;left:var(--eg-links,calc(10px + var(--sal)));right:calc(10px + var(--sar));top:calc(var(--eg-top,72px));display:flex;justify-content:center;pointer-events:none;
+    opacity:0;visibility:hidden;transform:translateY(-8px);transition:opacity .45s ease,transform .45s ease,visibility 0s .45s,top .3s ease,left .3s ease;--eg-farbe:#8fd0ff}
+  .eg.an{opacity:1;visibility:visible;transform:none;transition:opacity .45s ease,transform .45s ease,top .3s ease,left .3s ease}
+  @media (min-width:900px){body.info-offen .eg{right:calc(var(--panel-b) + 24px + var(--sar))}}
+  .eg-box{width:min(560px,100%);padding:7px 14px 6px;text-align:center;border-radius:14px;
+    background:linear-gradient(180deg,rgba(24,38,54,.93),rgba(10,16,24,.94));border:2px solid var(--gold);
+    box-shadow:0 0 0 1px #3a2c10,inset 0 0 0 1px rgba(255,235,170,.16),0 0 26px color-mix(in srgb,var(--eg-farbe) 38%,transparent),0 8px 20px rgba(0,0,0,.55)}
+  .eg-name{font:700 27px/1.05 'Grenze Gotisch','UnifrakturMaguntia',Georgia,serif;letter-spacing:.5px;color:#e9f6ff;text-shadow:0 0 12px color-mix(in srgb,var(--eg-farbe) 75%,transparent),0 2px 0 #0a1018}
+  .eg-unter{margin-top:1px;font:800 11.5px/1.2 'Nunito',sans-serif;letter-spacing:.9px;text-transform:uppercase;color:#a9c4dd}
+  .eg-balken{position:relative;height:18px;margin:6px 0 3px;border-radius:9px;background:#0b0f16;border:2px solid #3a2c10;overflow:hidden;box-shadow:inset 0 2px 5px rgba(0,0,0,.7)}
+  .eg-spur,.eg-fuell{position:absolute;left:0;top:0;bottom:0;border-radius:7px}
+  .eg-fuell{background:linear-gradient(180deg,#d8f1ff 0%,var(--eg-farbe) 38%,#3f86c4 100%);box-shadow:0 0 10px color-mix(in srgb,var(--eg-farbe) 70%,transparent);transition:width .35s ease-out}
+  .eg-spur{background:linear-gradient(180deg,#fff7d8,#f0c960);opacity:.85;transition:width 1.1s ease .5s}   /* heller Teil zieht dem Schaden nach */
+  .eg-marke{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(255,236,170,.85);box-shadow:0 0 3px rgba(0,0,0,.8)}
+  .eg-marke.vorbei{background:rgba(255,236,170,.28)}
+  .eg-zahl{font:800 11.5px/1 'Nunito',sans-serif;color:#a9c4dd;font-variant-numeric:tabular-nums;letter-spacing:.3px}
+  .eg.kritisch .eg-fuell{animation:eg-puls 1.1s ease-in-out infinite}
+  .eg.kritisch .eg-box{border-color:#ffb066;box-shadow:0 0 0 1px #3a2c10,0 0 28px rgba(255,120,70,.45),0 8px 20px rgba(0,0,0,.55)}
+  /* Wut (einheiten.json „wut“): Rahmen, Balken und Unterzeile in Glutfarbe, Marke bei der Wut-Schwelle; die Unterzeile nennt die Zahlen (aus den Daten) in einer Zeile */
+  .eg.wut{--eg-farbe:#ff7a3c}
+  .eg.wut .eg-box{border-color:#ff9a4a;box-shadow:0 0 0 1px #3a1a08,inset 0 0 0 1px rgba(255,170,90,.2),0 0 30px rgba(255,100,40,.5),0 8px 20px rgba(0,0,0,.55)}
+  .eg.wut .eg-name{color:#fff0e0;text-shadow:0 0 12px rgba(255,120,50,.85),0 2px 0 #1a0a04}
+  .eg.wut .eg-fuell{background:linear-gradient(180deg,#ffe2a8 0%,#ff8a3c 40%,#c2310f 100%);box-shadow:0 0 12px rgba(255,110,40,.8)}
+  .eg.wut .eg-balken{border-color:#6a2a10}
+  .eg.wut .eg-unter{color:#ffb98a;text-transform:none;letter-spacing:.2px;font-size:12.5px;white-space:nowrap}
+  .eg.wut .eg-marke:last-of-type{width:3px;margin-left:-1.5px;background:#ffcf8a}
+  .eg.besiegt .eg-unter{font-size:15px;color:var(--gold);letter-spacing:2px}
+  .eg.besiegt .eg-fuell{width:0 !important}
+  /* kurzer Hinweis beim Eintritt der Wut (≈ 1,5 s, nicht anklickbar) */
+  .eg-wut{position:fixed;z-index:13;left:var(--eg-links,0);right:0;top:var(--eg-top,150px);display:none;justify-content:center;pointer-events:none;text-align:center;padding:0 12px}
+  .eg-wut.laeuft{display:flex;animation:eg-wut 1.6s ease-out both}
+  .eg-wut{font:700 24px/1.1 'Grenze Gotisch','UnifrakturMaguntia',Georgia,serif;color:#ffd9a8;text-shadow:0 0 12px rgba(255,100,30,.9),0 2px 0 #1a0a04,0 0 3px #000}
+  @keyframes eg-wut{0%{opacity:0;transform:scale(1.35)}14%{opacity:1;transform:scale(1)}78%{opacity:1}100%{opacity:0;transform:translateY(-4px)}}
+  @keyframes eg-puls{0%,100%{filter:brightness(1)}50%{filter:brightness(1.55) saturate(1.2)}}
+  /* Auftritt: großer Schriftzug mit Eis-Glanz, ~2 s, fängt keine Klicks ab */
+  .eg-auftritt{position:fixed;z-index:13;left:var(--eg-links,0);right:0;top:var(--eg-top,150px);display:none;flex-direction:column;align-items:center;pointer-events:none;
+    font:700 clamp(38px,9vw,92px)/1 'Grenze Gotisch','UnifrakturMaguntia',Georgia,serif;text-align:center;padding:0 12px}
+  .eg-auftritt.laeuft{display:flex;animation:eg-auf 2.2s ease-out both}
+  .eg-auftritt::first-line{letter-spacing:.06em}
+  .eg-auftritt.laeuft{background:linear-gradient(105deg,#e8f6ff 0%,#8fd0ff 30%,#fff 45%,#8fd0ff 55%,#3f86c4 100%);background-size:260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 0 14px rgba(143,208,255,.8)) drop-shadow(0 4px 0 rgba(8,14,24,.9))}
+  .eg-auftritt::after{content:"";display:block;width:min(420px,70vw);height:11px;margin-top:6px;opacity:.9;
+    background:linear-gradient(90deg,transparent,#bfe6ff 25%,#fff 50%,#bfe6ff 75%,transparent);
+    -webkit-clip-path:polygon(0 0,100% 0,96% 40%,92% 0,86% 100%,80% 0,70% 55%,62% 0,50% 100%,38% 0,30% 55%,20% 0,14% 100%,8% 0,4% 40%);clip-path:polygon(0 0,100% 0,96% 40%,92% 0,86% 100%,80% 0,70% 55%,62% 0,50% 100%,38% 0,30% 55%,20% 0,14% 100%,8% 0,4% 40%);
+    -webkit-text-fill-color:initial;animation:eg-eis 2.2s ease-out both}
+  @keyframes eg-auf{0%{opacity:0;transform:scale(1.28);letter-spacing:-.02em;background-position:100% 0;filter:blur(9px) drop-shadow(0 0 14px rgba(143,208,255,.8))}
+    16%{opacity:1;transform:scale(1);letter-spacing:.02em;filter:blur(0) drop-shadow(0 0 14px rgba(143,208,255,.8)) drop-shadow(0 4px 0 rgba(8,14,24,.9))}
+    70%{opacity:1;background-position:0 0}
+    100%{opacity:0;transform:scale(.97) translateY(-6px);background-position:0 0}}
+  @keyframes eg-eis{0%{transform:scaleX(0);opacity:0}25%{transform:scaleX(1);opacity:.95}100%{transform:scaleX(1);opacity:0}}
+  @media (max-width:599px){
+    .eg-box{padding:5px 11px 5px;border-radius:12px}
+    .eg-wut{font-size:19px}
+    .eg-name{font-size:21px} .eg-unter{font-size:10px;letter-spacing:.6px} .eg.wut .eg-unter{font-size:10.5px;letter-spacing:0} .eg-balken{height:14px;margin:4px 0 2px} .eg-zahl{font-size:10.5px}
+  }
+  @media (max-height:500px){.eg-name{font-size:19px} .eg-unter{display:none} .eg.wut .eg-unter{display:block;font-size:10.5px} .eg-balken{height:12px;margin:3px 0 2px} .eg-box{padding:4px 11px 4px} .eg-auftritt{font-size:clamp(30px,8vh,56px)}}
+  @media (prefers-reduced-motion:reduce){
+    .eg,.eg.an{transition:opacity .3s ease;transform:none} .eg-fuell,.eg-spur{transition:none} .eg.kritisch .eg-fuell{animation:none;filter:brightness(1.3)}
+    .eg-auftritt.laeuft{animation:eg-auf-ruhig 2.2s ease-out both} .eg-wut.laeuft{animation:eg-auf-ruhig 1.6s ease-out both} .eg-auftritt::after{animation:none}
+    @keyframes eg-auf-ruhig{0%{opacity:0}15%{opacity:1}75%{opacity:1}100%{opacity:0}}}
   .ziele{display:block;margin-top:6px;max-width:min(420px,calc(100vw - 20px));padding:6px 10px;text-align:left;cursor:pointer;color:var(--text);
     font:700 12.5px/1.35 'Nunito',sans-serif;background:linear-gradient(180deg,#2b3a42,#1a1512);border:2px solid var(--panel-edge);border-radius:11px;box-shadow:0 6px 16px rgba(0,0,0,.45);pointer-events:auto}
   .ziele[hidden]{display:none}
@@ -726,6 +789,18 @@
   <div id="warnungen" class="warnungen" aria-live="polite"></div>
   <div id="toasts" class="toasts" aria-live="polite"></div>
 </div>
+
+<!-- Endgegner-Anzeige (Eisriese …): Balken oben mittig + Auftritts-Schriftzug; nicht anklickbar, Texte setzt src/darstellung/endgegner.js -->
+<div id="endgegner" class="eg">
+  <div class="eg-box">
+    <div class="eg-name"></div>
+    <div class="eg-unter"></div>
+    <div class="eg-balken" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i class="eg-spur"></i><i class="eg-fuell"></i></div>
+    <div class="eg-zahl"></div>
+  </div>
+</div>
+<div id="eg-auftritt" class="eg-auftritt" aria-hidden="true"></div>
+<div id="eg-wut" class="eg-wut" aria-hidden="true"></div>
 
 <div class="tempo" id="tempo" role="group" aria-label="Spielgeschwindigkeit">
   <button type="button" data-t="0" aria-label="Pause"><i class="pz-k" aria-hidden="true"></i></button>

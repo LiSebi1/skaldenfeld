@@ -3,6 +3,7 @@
 // aus der Logik (src/logik/filmszene.js: bruchZustand), hier wird nur gemalt. (sx, sy) = Bodenpunkt, h = Körperhöhe in Bildpunkten.
 
 import { RIESE_BB, bruchStuecke } from "../logik/filmszene.js";
+import { zeichneEisriese, zeichneRiesenkeule } from "./eisriese.js";
 
 const TAU = Math.PI * 2;
 const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -119,112 +120,9 @@ export function zeichneFrostNest(ctx, sx, sy, h, b = {}) {
   c.restore();
 }
 
-// ---------------------------------------------------------------------------------------------------------------------------------------------
-// Eisriese aus Körperteilen (Filmszene): Rumpf, Kopf mit Augen-Glühen, zwei Arme (einer mit Eiskeule), zwei Beine, Eisstacheln auf Schultern und Rücken.
-// Nichts wird gestaucht oder skaliert: Wanken = der ganze Körper dreht sich um den Fußpunkt, Einknicken = die Beine knicken in Knie und Hüfte (2-Gelenk-IK mit festen Füßen),
-// der Rumpf sinkt und neigt sich. Zustand z (aus filmszene.js: fallZustand): { wank, knie, augen, risse, glut, blitz, ring, keule: {frei,x,y,rot} } – alles in Körperhöhen.
-// ---------------------------------------------------------------------------------------------------------------------------------------------
-const F = { korp: "#6f8296", hell: "#9db4c8", dunkel: "#3a4858", fels: "#586676", krist: "#cdeeff", krist2: "#8fd0ee", kontur: "#141c26", auge: "#bff2ff" };
-function glied(c, x0, y0, x1, y1, w, fill, kontur = F.kontur) {
-  c.lineCap = "round";
-  c.strokeStyle = kontur; c.lineWidth = w + Math.max(1.4, w * 0.16); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
-  c.strokeStyle = fill; c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
-}
-function vieleck(c, pts, fill, lw, kontur = F.kontur) {
+function vieleck(c, pts, fill, lw, kontur = "#141c26") {
   c.beginPath(); pts.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]))); c.closePath();
   c.fillStyle = fill; c.fill(); if (lw) { c.strokeStyle = kontur; c.lineWidth = lw; c.lineJoin = "round"; c.stroke(); }
-}
-// Kniegelenk zu Hüfte und Fuß (Oberschenkel T, Unterschenkel S); das Knie knickt nach außen (seite −1 links, +1 rechts)
-function kniePunkt(hx, hy, fx, fy, T, S, seite) {
-  let dx = fx - hx, dy = fy - hy, d = Math.hypot(dx, dy); const maxd = T + S - 1e-4; if (d > maxd) { dx *= maxd / d; dy *= maxd / d; d = maxd; }
-  const a = (T * T - S * S + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, T * T - a * a)), mx = hx + dx * a / d, my = hy + dy * a / d;
-  let px = -dy / d, py = dx / d; if (px * seite < 0) { px = -px; py = -py; }
-  return [mx + px * hh, my + py * hh];
-}
-// Risse: gezackte, leuchtende Linien entlang der Körperteile; r = Fortschritt 0..1 (alle Risse fertig bei risse = 1)
-function riss(c, pts, p, U, puls) {
-  if (p <= 0) return;
-  const n = Math.max(1, Math.floor(p * (pts.length - 1))), teil = p * (pts.length - 1) - n + 1, ls = [pts[0]];
-  for (let i = 1; i <= n; i++) ls.push(pts[i]);
-  if (n < pts.length - 1 && teil > 0) { const a = pts[n], b = pts[n + 1]; ls.push([a[0] + (b[0] - a[0]) * teil, a[1] + (b[1] - a[1]) * teil]); }
-  const weg = () => { c.beginPath(); ls.forEach((q, i) => (i ? c.lineTo(q[0] * U, q[1] * U) : c.moveTo(q[0] * U, q[1] * U))); };
-  c.lineCap = "round"; c.lineJoin = "round";
-  weg(); c.strokeStyle = "rgba(90,200,255," + (0.22 + 0.1 * puls) + ")"; c.lineWidth = Math.max(3, U * 0.05); c.stroke();      // kaltes Licht dringt heraus
-  weg(); c.strokeStyle = "rgba(10,24,36,0.9)"; c.lineWidth = Math.max(1.6, U * 0.022); c.stroke();                                 // Kante
-  weg(); c.strokeStyle = "rgba(120,225,255,0.95)"; c.lineWidth = Math.max(1, U * 0.014); c.stroke();                                // cyan
-  weg(); c.strokeStyle = "rgba(245,254,255," + (0.75 + 0.25 * puls) + ")"; c.lineWidth = Math.max(0.6, U * 0.006); c.stroke();     // weißer Kern
-}
-const zick = (x0, y0, x1, y1, n, seed, amp) => { const a = [[x0, y0]]; for (let i = 1; i < n; i++) { const f = i / n; a.push([x0 + (x1 - x0) * f + (hash(seed + i * 3.1) - 0.5) * amp, y0 + (y1 - y0) * f + (hash(seed + i * 5.3 + 1) - 0.5) * amp]); } a.push([x1, y1]); return a; };
-const RISS_TORSO = [
-  zick(-0.02, -0.04, -0.22, -0.28, 5, 1, 0.07), zick(0.02, -0.06, 0.24, -0.26, 5, 2, 0.07), zick(0, -0.05, 0.03, 0.0, 3, 3, 0.04), zick(-0.05, -0.3, -0.03, -0.42, 3, 4, 0.04),
-  zick(0.3, -0.28, 0.36, -0.13, 4, 5, 0.05), zick(-0.3, -0.28, -0.35, -0.12, 4, 6, 0.05), zick(0.0, -0.4, 0.06, -0.5, 3, 7, 0.04),
-];
-export function zeichneEisriese(ctx, sx, sy, h, z = {}) {
-  const c = ctx, U = h, knie = z.knie || 0, wank = z.wank || 0, aug = z.augen ?? 0.8, risse = z.risse || 0, glut = z.glut || 0, blitz = z.blitz || 0, puls = 0.5 + 0.5 * Math.sin((z.t || 0) * 9);
-  c.save(); c.translate(sx, sy);
-  c.fillStyle = "rgba(0,0,0,0.38)"; c.beginPath(); c.ellipse(0, 1, U * 0.5, U * 0.12, 0, 0, TAU); c.fill();   // Bodenschatten
-  if (glut > 0.05) { c.fillStyle = "rgba(120,200,255," + (0.06 + 0.12 * glut) + ")"; c.beginPath(); c.ellipse(0, 1, U * (0.6 + 0.2 * knie), U * 0.16, 0, 0, TAU); c.fill(); }
-  if (z.ring) { c.strokeStyle = "rgba(226,84,64,0.9)"; c.lineWidth = Math.max(1, U * 0.012); c.beginPath(); c.ellipse(0, 1, U * 0.55, U * 0.14, 0, 0, TAU); c.stroke(); }   // roter Gegner-Ring: nur vor dem Fall
-  c.rotate(wank);   // der ganze Körper kippt um den Fußpunkt – gedreht, nicht verzerrt
-  // --- Beine (Füße bleiben am Boden, Hüften sinken; links knickt stärker ein) ---
-  const T = 0.2 * U, S = 0.2 * U, fuss = [[-0.16 * U, 0], [0.16 * U, 0]], drop = knie * 0.17 * U;
-  const hueft = [[-0.12 * U - knie * 0.03 * U, -0.395 * U + drop * 1.4], [0.12 * U, -0.395 * U + drop * 0.55]];
-  const kn = [kniePunkt(hueft[0][0], hueft[0][1], fuss[0][0], fuss[0][1], T, S, -1), kniePunkt(hueft[1][0], hueft[1][1], fuss[1][0], fuss[1][1], T, S, 1)];
-  const beinOrder = [1, 0];
-  for (const i of beinOrder) {
-    glied(c, hueft[i][0], hueft[i][1], kn[i][0], kn[i][1], U * 0.13, F.korp); glied(c, kn[i][0], kn[i][1], fuss[i][0], fuss[i][1] - U * 0.02, U * 0.11, F.dunkel);
-    vieleck(c, [[kn[i][0] - U * 0.05, kn[i][1] - U * 0.03], [kn[i][0], kn[i][1] - U * 0.1], [kn[i][0] + U * 0.05, kn[i][1] - U * 0.03]], F.krist2, Math.max(1, U * 0.01));   // Eiszacke am Knie
-    c.fillStyle = F.fels; c.strokeStyle = F.kontur; c.lineWidth = Math.max(1, U * 0.012); c.beginPath(); c.ellipse(fuss[i][0], fuss[i][1] - U * 0.02, U * 0.1, U * 0.045, 0, 0, TAU); c.fill(); c.stroke();
-  }
-  // --- Becken, Rumpf, Kopf, Arme im geneigten Rumpf-Raum ---
-  const pel = [(hueft[0][0] + hueft[1][0]) / 2, (hueft[0][1] + hueft[1][1]) / 2 - U * 0.02], neig = Math.atan2(hueft[1][1] - hueft[0][1], hueft[1][0] - hueft[0][0]);
-  c.save(); c.translate(pel[0], pel[1]); c.rotate(neig * 0.9 - knie * 0.05);
-  c.fillStyle = F.dunkel; c.strokeStyle = F.kontur; c.lineWidth = Math.max(1, U * 0.014); c.beginPath(); c.ellipse(0, 0, U * 0.2, U * 0.085, 0, 0, TAU); c.fill(); c.stroke();
-  // Rückenstacheln (hinter dem Rumpf)
-  for (let k = 0; k < 6; k++) { const x = (k - 2.5) * U * 0.085, hoch = U * (0.12 + 0.07 * hash(k + 3)); vieleck(c, [[x - U * 0.04, -U * 0.34], [x + U * 0.005, -U * (0.34 + 0.12) - hoch], [x + U * 0.045, -U * 0.34]], k % 2 ? F.krist2 : F.krist, Math.max(1, U * 0.01)); }
-  // rechter Arm (mit Keule) hinten, linker vorn
-  const keuleFrei = z.keule && z.keule.frei, hand = keuleFrei ? [0.4 * U, 0.0] : [0.42 * U, -0.06 * U];
-  glied(c, 0.28 * U, -0.3 * U, 0.38 * U, -0.15 * U, U * 0.11, F.korp); glied(c, 0.38 * U, -0.15 * U, hand[0], hand[1], U * 0.1, F.hell);
-  c.fillStyle = F.hell; c.strokeStyle = F.kontur; c.lineWidth = Math.max(1, U * 0.012); c.beginPath(); c.arc(hand[0], hand[1], U * 0.055, 0, TAU); c.fill(); c.stroke();
-  if (!keuleFrei) { glied(c, hand[0], hand[1] + U * 0.04, hand[0] + U * 0.05, hand[1] - U * 0.3, U * 0.045, "#5a4a3a"); vieleck(c, [[hand[0] - U * 0.02, hand[1] - U * 0.28], [hand[0] + U * 0.07, hand[1] - U * 0.43], [hand[0] + U * 0.2, hand[1] - U * 0.3], [hand[0] + U * 0.12, hand[1] - U * 0.2]], F.krist, Math.max(1.2, U * 0.014)); }
-  // Rumpf
-  vieleck(c, [[-0.17 * U, 0], [0.17 * U, 0], [0.27 * U, -0.3 * U], [0.0, -0.36 * U], [-0.27 * U, -0.3 * U]], F.korp, Math.max(1.2, U * 0.016));
-  vieleck(c, [[-0.1 * U, -0.04 * U], [0.1 * U, -0.04 * U], [0.15 * U, -0.25 * U], [-0.15 * U, -0.25 * U]], F.hell, 0);
-  vieleck(c, [[-0.17 * U, -0.2 * U], [-0.02 * U, -0.17 * U], [-0.04 * U, -0.3 * U], [-0.22 * U, -0.28 * U]], F.fels, 0);
-  // Brustkristall (Kern) mit Schein
-  const kx = 0, ky = -0.18 * U;
-  for (let k = 3; k >= 1; k--) kreis(c, kx, ky, U * (0.05 + 0.03 * glut) * (1 + k * 0.7), "rgba(150,220,255," + (0.06 + 0.1 * glut) * (0.6 + 0.4 * puls) + ")");
-  vieleck(c, [[kx, ky - U * 0.08], [kx + U * 0.045, ky], [kx, ky + U * 0.07], [kx - U * 0.045, ky]], "#e8f6ff", Math.max(1, U * 0.01), "#7fc8ff");
-  // Schultern mit Eisstacheln
-  for (const sd of [-1, 1]) {
-    c.fillStyle = F.fels; c.strokeStyle = F.kontur; c.lineWidth = Math.max(1.2, U * 0.014); c.beginPath(); c.ellipse(sd * 0.29 * U, -0.3 * U, U * 0.1, U * 0.075, 0, 0, TAU); c.fill(); c.stroke();
-    for (let k = 0; k < 3; k++) vieleck(c, [[sd * (0.23 + k * 0.05) * U - U * 0.025, -0.35 * U], [sd * (0.26 + k * 0.055) * U + sd * U * 0.03, -(0.46 + 0.04 * (k % 2)) * U], [sd * (0.23 + k * 0.05) * U + U * 0.03, -0.35 * U]], k % 2 ? F.krist : F.krist2, Math.max(1, U * 0.01));
-  }
-  glied(c, -0.28 * U, -0.3 * U, -0.36 * U, -0.14 * U, U * 0.11, F.korp); glied(c, -0.36 * U, -0.14 * U, -0.35 * U, 0.0, U * 0.1, F.hell);   // linker Arm hängt
-  c.fillStyle = F.hell; c.strokeStyle = F.kontur; c.lineWidth = Math.max(1, U * 0.012); c.beginPath(); c.arc(-0.35 * U, 0.01 * U, U * 0.055, 0, TAU); c.fill(); c.stroke();
-  // Hals, Kopf, Eisbart, Augen
-  glied(c, 0, -0.34 * U, 0, -0.4 * U, U * 0.1, F.dunkel);
-  c.fillStyle = F.korp; c.strokeStyle = F.kontur; c.lineWidth = Math.max(1.2, U * 0.016); c.beginPath(); c.ellipse(0, -0.47 * U, U * 0.115, U * 0.1, 0, 0, TAU); c.fill(); c.stroke();
-  vieleck(c, [[-0.1 * U, -0.5 * U], [0.1 * U, -0.5 * U], [0.08 * U, -0.54 * U], [-0.08 * U, -0.54 * U]], F.fels, 0);
-  for (const sd of [-1, 1]) vieleck(c, [[sd * 0.07 * U, -0.55 * U], [sd * 0.14 * U, -0.66 * U], [sd * 0.1 * U, -0.54 * U]], F.krist, Math.max(1, U * 0.01));   // Hörner aus Eis
-  for (let k = 0; k < 5; k++) vieleck(c, [[(k - 2) * U * 0.04 - U * 0.02, -0.42 * U], [(k - 2) * U * 0.04, -(0.34 - 0.03 * (k % 2)) * U], [(k - 2) * U * 0.04 + U * 0.02, -0.42 * U]], "#f2fbff", Math.max(0.8, U * 0.008));   // Bart
-  for (const sd of [-1, 1]) { kreis(c, sd * 0.045 * U, -0.48 * U, U * 0.05 * aug + U * 0.012, "rgba(150,230,255," + (0.18 * aug) + ")"); kreis(c, sd * 0.045 * U, -0.48 * U, U * 0.02 + U * 0.008 * aug, "rgba(191,242,255," + (0.35 + 0.65 * aug) + ")"); }
-  // Risse (leuchtend, entlang der Körperteile)
-  if (risse > 0) RISS_TORSO.forEach((pts, i) => riss(c, pts, klammer01((risse - (i / RISS_TORSO.length) * 0.5) / 0.5), U, puls));
-  c.restore();
-  if (risse > 0) {   // Risse an den Beinen
-    [0, 1].forEach((i) => { const v = klammer01((risse - 0.15 - i * 0.1) / 0.5); riss(c, zick(hueft[i][0] / U, hueft[i][1] / U, kn[i][0] / U, kn[i][1] / U, 3, 20 + i, 0.04), v, U, puls); riss(c, zick(kn[i][0] / U, kn[i][1] / U, fuss[i][0] / U, fuss[i][1] / U - 0.03, 3, 30 + i, 0.04), klammer01((risse - 0.45 - i * 0.1) / 0.5), U, puls); });
-  }
-  c.restore();
-  if (blitz > 0) { c.save(); c.translate(sx, sy); kreis(c, 0, -U * 0.5, U * 1.2, "rgba(235,248,255," + (0.85 * blitz) + ")"); c.restore(); }
-}
-const klammer01 = (v) => Math.max(0, Math.min(1, v));
-// die frei gewordene Eiskeule (Körperhöhen, Fußpunkt als Ursprung): kippt, schlägt auf und bleibt liegen
-export function zeichneKeule(ctx, sx, sy, h, rot) {
-  const c = ctx, U = h; c.save(); c.translate(sx, sy); c.rotate(rot);
-  glied(c, 0, U * 0.12, 0, -U * 0.14, U * 0.045, "#5a4a3a");
-  vieleck(c, [[-U * 0.04, -U * 0.12], [U * 0.05, -U * 0.28], [U * 0.17, -U * 0.14], [U * 0.1, -U * 0.04]], F.krist, Math.max(1.2, U * 0.014));
-  c.restore();
 }
 // Staubpuff (Schnee- und Eisstaub): weiche helle Kreise, h = Körperhöhe, r in Bildpunkten
 export function zeichneStaub(ctx, sx, sy, r, alpha) {
@@ -251,15 +149,29 @@ function riesenBild(hpx) {
   const key = Math.round(hpx * 4); if (_bilder.has(key)) return _bilder.get(key);
   const W = Math.ceil((RIESE_BB.x1 - RIESE_BB.x0) * hpx * SK), H = Math.ceil((RIESE_BB.y1 - RIESE_BB.y0) * hpx * SK), cv = document.createElement("canvas");
   cv.width = W; cv.height = H; const g = cv.getContext("2d"); g.translate(-RIESE_BB.x0 * hpx * SK, -RIESE_BB.y0 * hpx * SK); g.scale(SK, SK);
-  zeichneEisriese(g, 0, 0, hpx, { wank: 0.14, knie: 1, risse: 1, glut: 0.8, augen: 1, ring: false, keule: { frei: true }, t: 1 });
+  zeichneEisriese(g, 0, 0, hpx, { blick: "rechts", wank: 0.14, knie: 1, risse: 1, glut: 0.8, augen: 1, ring: false, keule: { frei: true }, t: 1000 });
   const b = { cv, W, H }; _bilder.set(key, b); return b;
+}
+// Ein Stück als fertiges kleines Bild (einmal je Größe, Saat und Nummer): die helle Bruchkante liegt nur dort, wo wirklich Eis ist (source-atop) –
+// sonst stehen dünne Linien leerer Bildflächen in der Luft. Eigene Canvas je Stück (WebKit: nie eine Hilfs-Canvas wiederverwenden).
+const _stuecke = new Map();
+function stueckBild(hpx, saat, k, st) {
+  const key = Math.round(hpx * 4) + "/" + saat + "/" + k; if (_stuecke.has(key)) return _stuecke.get(key);
+  if (_stuecke.size > 72) _stuecke.clear();
+  const b = riesenBild(hpx), bw = (RIESE_BB.x1 - RIESE_BB.x0) * hpx, bh = (RIESE_BB.y1 - RIESE_BB.y0) * hpx, pts = st.poly.map(([u, v]) => [(u - st.cx) * bw, (v - st.cy) * bh]);
+  const x0 = Math.min(...pts.map((q) => q[0])) - 1, y0 = Math.min(...pts.map((q) => q[1])) - 1, w = Math.max(...pts.map((q) => q[0])) + 1 - x0, h = Math.max(...pts.map((q) => q[1])) + 1 - y0;
+  const cv = document.createElement("canvas"); cv.width = Math.max(1, Math.ceil(w * SK)); cv.height = Math.max(1, Math.ceil(h * SK));
+  const g = cv.getContext("2d"); g.scale(SK, SK); g.translate(-x0, -y0);
+  g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath();
+  g.save(); g.clip(); g.drawImage(b.cv, -st.cx * bw, -st.cy * bh, bw, bh); g.restore();
+  g.globalCompositeOperation = "source-atop"; g.lineJoin = "round"; g.strokeStyle = "rgba(205,238,255,0.85)"; g.lineWidth = Math.max(1.6, hpx * 0.018); g.stroke();   // helle Bruchkante
+  const r = { cv, x0, y0, w: cv.width / SK, h: cv.height / SK }; _stuecke.set(key, r); return r;
 }
 export function zeichneRieseStueck(ctx, sx, sy, hpx, k, saat, rot, skala) {
   const st = bruchStuecke(saat)[k]; if (!st || !st.poly.length) return;
-  const b = riesenBild(hpx), c = ctx, bw = (RIESE_BB.x1 - RIESE_BB.x0) * hpx, bh = (RIESE_BB.y1 - RIESE_BB.y0) * hpx;
-  c.save(); c.translate(sx, sy); c.rotate(rot); c.scale(skala, skala);
-  c.beginPath(); st.poly.forEach(([u, v], i) => { const x = (u - st.cx) * bw, y = (v - st.cy) * bh; if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath();
-  c.save(); c.clip(); c.drawImage(b.cv, -st.cx * bw, -st.cy * bh, bw, bh); c.restore();
-  c.strokeStyle = "rgba(205,238,255,0.7)"; c.lineWidth = Math.max(0.8, hpx * 0.008); c.lineJoin = "round"; c.stroke();   // helle Bruchkante
-  c.restore();
+  const b = stueckBild(hpx, saat, k, st), c = ctx;
+  c.save(); c.translate(sx, sy); c.rotate(rot); c.scale(skala, skala); c.drawImage(b.cv, b.x0, b.y0, b.w, b.h); c.restore();
 }
+
+// die frei gewordene Eiskeule der Filmszene (Körperhöhen, Fußpunkt als Ursprung): kippt, schlägt auf und bleibt liegen
+export function zeichneKeule(ctx, sx, sy, h, rot) { zeichneRiesenkeule(ctx, sx, sy, h, rot); }

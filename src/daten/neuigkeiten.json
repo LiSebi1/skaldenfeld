@@ -2,6 +2,27 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.177",
+      "datum": "2026-12-24",
+      "uhrzeit": "16:06",
+      "titel": "Der Eisriese erwacht",
+      "titel_en": "The Ice Giant awakens",
+      "bilder": [
+        "web/bilder/neu/0.7.177-eisriese.jpg",
+        "web/bilder/neu/0.7.177-wut.jpg"
+      ],
+      "neu": [
+        "Der Eisriese in Mission 10 ist jetzt ein echter Endgegner: riesig, mit Eiskeule, eigenem Auftritt und großem Lebensbalken.",
+        "Unter einem Drittel Leben gerät er in Wut: Er schlägt härter und schneller zu.",
+        "Hrafnkel steht in Mission 10 jetzt selbst in der Rabenwacht. Wer ihn vertreibt, bekommt zusätzlichen Ruhm."
+      ],
+      "neu_en": [
+        "The Ice Giant in Mission 10 is now a true end boss: towering, with an ice club, his own entrance and a big health bar.",
+        "Below a third of his health he flies into a fury, striking harder and faster.",
+        "Hrafnkel now stands in Ravenwatch himself in Mission 10. Drive him off to earn extra Renown."
+      ]
+    },
+    {
       "version": "0.7.173",
       "datum": "2026-12-24",
       "uhrzeit": "11:55",

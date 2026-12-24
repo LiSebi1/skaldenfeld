@@ -346,6 +346,7 @@ location.replace("/web/en.html"+location.search+location.hash)}catch(x){}})();
     .btn,.play-card,.act,.galerie button{transition:none}
   }
 
+  @media (max-width:1120px){.nav-in{gap:14px} .nav-links{gap:0} .nav-links a{padding:11px 7px; font-size:.88rem; white-space:nowrap}}   /* iPad quer: DE|EN bleibt im Bild */
   @media (max-width:960px){
     .nav-links{display:none}
     .strip-in{grid-template-columns:1fr 1fr}
@@ -391,6 +392,55 @@ location.replace("/web/en.html"+location.search+location.hash)}catch(x){}})();
     .galerie{display:flex; gap:12px; overflow-x:auto; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; margin-inline:-20px; padding:4px 20px 14px; scrollbar-width:thin}
     .galerie figure{flex:0 0 82%; scroll-snap-align:center}
   }
+
+  /* Endgegner-Bühne Akt 2: der Eisriese */
+  .acts{overflow-x:clip}
+  .boss{position:relative; margin-top:130px; min-height:500px; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.44fr); align-items:center}
+  .boss-bg{position:absolute; inset:0; z-index:0; overflow:hidden; border-radius:26px; border:1px solid rgba(143,211,244,.34); background:radial-gradient(120% 90% at 30% 100%,#12304d 0%,#08162a 48%,#040912 100%); box-shadow:0 30px 90px rgba(0,0,0,.6), 0 0 0 1px rgba(230,188,82,.18), inset 0 0 120px rgba(46,110,160,.25)}
+  .boss-bg::after{content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(6,11,20,.35),transparent 30%,transparent 70%,rgba(6,11,20,.55)); pointer-events:none}
+  .boss-licht{position:absolute; left:-4%; top:-30%; width:70%; height:150%; background:radial-gradient(closest-side,rgba(143,211,244,.55),rgba(80,160,220,.22) 45%,transparent 72%); filter:blur(8px)}
+  .boss-strahl{position:absolute; left:6%; top:-10%; width:44%; height:120%; background:conic-gradient(from 180deg at 50% 0,transparent 0 40%,rgba(199,233,251,.16) 46%,transparent 52% 60%,rgba(199,233,251,.12) 66%,transparent 72%); mask-image:linear-gradient(180deg,#000,transparent 85%); -webkit-mask-image:linear-gradient(180deg,#000,transparent 85%)}
+  .boss-nebel{position:absolute; left:-20%; right:-20%; bottom:-6%; height:42%; background:radial-gradient(60% 100% at 25% 100%,rgba(199,233,251,.30),transparent 70%),radial-gradient(55% 90% at 70% 100%,rgba(143,211,244,.22),transparent 70%)}
+  .schnee{position:absolute; left:0; right:0; top:-360px; bottom:0; pointer-events:none; background-repeat:repeat}
+  .schnee-hinten{z-index:0; opacity:.55; background-image:radial-gradient(1.6px 1.6px at 20px 30px,#cfe9fb 45%,transparent),radial-gradient(1.4px 1.4px at 120px 160px,#fff 45%,transparent),radial-gradient(1.8px 1.8px at 250px 90px,#cfe9fb 45%,transparent),radial-gradient(1.4px 1.4px at 310px 260px,#fff 45%,transparent),radial-gradient(1.6px 1.6px at 70px 300px,#cfe9fb 45%,transparent),radial-gradient(1.4px 1.4px at 200px 230px,#fff 45%,transparent); background-size:360px 360px}
+  .schnee-vorn{z-index:3; opacity:.9; background-image:radial-gradient(3px 3px at 60px 50px,rgba(255,255,255,.95) 45%,transparent),radial-gradient(2.4px 2.4px at 260px 140px,rgba(255,255,255,.9) 45%,transparent),radial-gradient(3.4px 3.4px at 150px 290px,rgba(255,255,255,.95) 45%,transparent),radial-gradient(2.2px 2.2px at 330px 330px,rgba(255,255,255,.85) 45%,transparent); background-size:420px 420px; top:-420px; -webkit-mask-image:linear-gradient(180deg,#000 70%,transparent); mask-image:linear-gradient(180deg,#000 70%,transparent)}
+  .boss-vorn{position:absolute; inset:0; z-index:3; border-radius:26px; overflow:hidden; pointer-events:none}
+  .boss-riese{position:absolute; z-index:2; left:max(-3.5%,calc(4px - max(20px,(100vw - 1160px) / 2))); bottom:26px; width:72.5%; margin:0; will-change:transform; transform:translate3d(0,var(--py,0px),0)}
+  .boss-riese img{width:100%; height:auto; aspect-ratio:1500/978; filter:drop-shadow(0 26px 34px rgba(0,0,0,.65)) drop-shadow(0 0 40px rgba(143,211,244,.28)); transform-origin:50% 100%}
+  .glimm{position:absolute; left:31.9%; top:46.5%; width:16%; aspect-ratio:1; margin:-8% 0 0 -8%; border-radius:50%; background:radial-gradient(closest-side,rgba(220,250,255,.95),rgba(120,220,255,.45) 40%,transparent 72%); mix-blend-mode:screen; opacity:.35; pointer-events:none}
+  .boss-text{position:relative; z-index:4; grid-column:2; padding:36px 40px 36px 0}
+  .boss-zeile{display:inline-flex; align-items:center; gap:10px; font-size:.8rem; font-weight:800; letter-spacing:.24em; text-transform:uppercase; color:var(--ember2)}
+  .boss-zeile::before{content:""; width:28px; height:1px; background:linear-gradient(90deg,transparent,var(--ember2))}
+  .boss-name{font-size:clamp(3.4rem,6.2vw,6rem); line-height:.96; margin:12px 0 18px; color:var(--frost2); text-shadow:0 0 34px rgba(143,211,244,.55),0 4px 0 rgba(4,9,18,.8)}
+  .boss-name span{display:block; color:var(--gold); font-size:.42em; letter-spacing:.06em; margin-bottom:2px; text-shadow:0 2px 0 rgba(4,9,18,.8)}
+  .boss-text p{color:#d2deea; max-width:36ch; font-size:1.05rem}
+  .boss-balken{margin:20px 0 6px; max-width:420px; padding:3px; border-radius:8px; background:linear-gradient(180deg,#f3d27a,#b68a2c 55%,#e6bc52); box-shadow:0 4px 18px rgba(0,0,0,.5)}
+  .boss-balken i{display:block; height:15px; border-radius:5px; background:linear-gradient(180deg,#d9f4ff 0%,#6cc3ee 45%,#2f86c0 100%); box-shadow:inset 0 0 0 2px rgba(4,9,18,.55), inset 0 -4px 6px rgba(20,70,120,.5)}
+  .boss-chips{display:flex; flex-wrap:wrap; gap:8px; margin:16px 0 22px}
+  .boss-chips .chip{border-color:rgba(143,211,244,.4)}
+  .boss-text .btn{font-size:1.15rem; padding:16px 34px}
+  .boss + .acts-note{margin-top:84px}
+  .boss.an .schnee-hinten{animation:schnee 16s linear infinite}
+  .boss.an .schnee-vorn{animation:schnee 9s linear infinite}
+  .boss.an .boss-nebel{animation:nebel 14s ease-in-out infinite alternate}
+  .boss.an .boss-riese img{animation:atem 6s ease-in-out infinite}
+  .boss.an .glimm{animation:glimm 3.4s ease-in-out infinite}
+  @keyframes schnee{to{transform:translate3d(-40px,360px,0)}}
+  @keyframes nebel{to{transform:translate3d(8%,0,0)}}
+  @keyframes atem{50%{transform:scale(1.012)}}
+  @keyframes glimm{50%{opacity:.95; transform:scale(1.15)}}
+  @media (max-width:1080px){
+    .boss{grid-template-columns:1fr; margin-top:90px; min-height:0; padding-top:calc(min(94vw,600px)*.7 - 120px)}
+    .boss-riese{left:50%; width:min(94vw,600px); margin-left:calc(min(94vw,600px)/-2); bottom:auto; top:-70px}
+    .boss-text{grid-column:1; padding:30px 26px 34px}
+    .boss-text p{max-width:none}
+    .boss-licht{left:-10%; top:-30%; width:120%; height:80%}
+    .boss-strahl{left:20%; width:60%}
+    .boss-text .btn{width:100%}
+    .boss-balken{max-width:none}
+  }
+  @media (max-width:640px){ .boss{margin-top:70px} .boss-riese{top:-62px; width:92vw; margin-left:-46vw} .boss{padding-top:calc(92vw*.7 - 100px)} }
+  @media (prefers-reduced-motion:reduce){ .boss .schnee,.boss .boss-nebel,.boss .boss-riese img,.boss .glimm{animation:none!important} .boss-riese{transform:none} }
 
   /* Sprach-Umschalter DE | EN */
   .sprache{display:inline-flex; align-items:center; flex:none; font-weight:800; font-size:.85rem; border:1px solid rgba(143,211,244,.3); border-radius:999px; overflow:hidden}
@@ -555,6 +605,25 @@ location.replace("/web/en.html"+location.search+location.hash)}catch(x){}})();
           <p>Jarl Hrafnkel schlägt zurück. Der Rabenclan und der Frost rücken näher – rüste deine Krieger mit Bronze und Stahl, handle am Hafen und stelle dich dem Eisriesen.</p>
           <div class="act-meta"><span class="chip">Missionsziele</span><span class="chip">Sterne</span><span class="chip">Clan-Ruhm</span><span class="chip">Erzähler &amp; Film</span></div>
         </article>
+      </div>
+      <div class="boss reveal" id="endgegner">
+        <div class="boss-bg" aria-hidden="true"><i class="boss-licht"></i><i class="boss-strahl"></i><i class="schnee schnee-hinten"></i><i class="boss-nebel"></i></div>
+        <figure class="boss-riese">
+          <picture>
+            <source media="(max-width:700px)" srcset="/web/bilder/eisriese-klein.webp" width="800" height="522">
+            <img src="/web/bilder/eisriese-gross.webp" width="1500" height="978" alt="Der Eisriese, Endgegner von Akt 2: ein riesiger Eisgolem mit Kristallen auf dem Rücken, leuchtenden Augen, einem Kristall auf der Brust und einer Eiskeule" loading="lazy" decoding="async">
+          </picture>
+          <i class="glimm" aria-hidden="true"></i>
+        </figure>
+        <div class="boss-vorn" aria-hidden="true"><i class="schnee schnee-vorn"></i></div>
+        <div class="boss-text">
+          <span class="boss-zeile">Endgegner von Akt 2</span>
+          <h3 class="boss-name"><span>Der</span>Eisriese</h3>
+          <p>Hrafnkels Pakt mit dem Frost hat ihn geweckt. Äxte splittern an seinem Eis, nur Speere halten ihn auf.</p>
+          <div class="boss-balken" role="img" aria-label="Endgegner-Balken (Zierde)"><i></i></div>
+          <div class="boss-chips"><span class="chip">Mission 10 · Akt 2</span><span class="chip">Speerträger im Vorteil</span><span class="chip">Alpha kostenlos</span></div>
+          <a class="btn btn-primary" href="https://spiel.skaldenfeld.com" target="_blank" rel="noopener">Stell dich ihm</a>
+        </div>
       </div>
       <p class="acts-note reveal">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 8v5M12 16.5v.1" stroke="#8fd3f4" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="12" r="9.2" stroke="#8fd3f4" stroke-width="1.8"/></svg>
@@ -863,6 +932,21 @@ location.replace("/web/en.html"+location.search+location.hash)}catch(x){}})();
       es.forEach(function(e){ if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
     }, { threshold: 0.1, rootMargin: "0px 0px -30px 0px" });
     els.forEach(function(el){ io.observe(el); });
+  }
+
+  /* Endgegner-Bühne: Bewegung nur, solange sie im Bild ist */
+  var boss = document.getElementById("endgegner");
+  if (boss && !reduced && "IntersectionObserver" in window) {
+    var riese = boss.querySelector(".boss-riese"), sicht = false, tick = false;
+    var pos = function(){
+      tick = false; if (!sicht) return;
+      var r = boss.getBoundingClientRect(), m = (r.top + r.height / 2) - window.innerHeight / 2;
+      riese.style.setProperty("--py", Math.max(-14, Math.min(14, m * 0.04)).toFixed(1) + "px");
+    };
+    window.addEventListener("scroll", function(){ if (sicht && !tick) { tick = true; requestAnimationFrame(pos); } }, { passive: true });
+    new IntersectionObserver(function(es){
+      sicht = es[0].isIntersecting; boss.classList.toggle("an", sicht); if (sicht) pos();
+    }, { rootMargin: "80px 0px" }).observe(boss);
   }
 
   /* Bilderreihe: sobald sie nahe kommt, alle Bilder laden (Wischen am Handy ohne Lücken, auch in Safari) */

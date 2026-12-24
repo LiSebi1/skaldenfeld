@@ -15,7 +15,8 @@ import { kannBesetzen, nutzbareRohstoffe, ausruestungsStufe } from "../logik/wir
 import { dynamischeBaumSchluessel } from "../logik/bewohner.js";
 import { zeichneEinheit, zeichneLebensbalken, einheitHoehe, zeichneAuswahlring, zeichneBefehlsmarker, zeichneTreffer, zeichneSchaden, zeichneFahne, zeichneWarnpfeil, zeichnePluendern, zeichneAusruestungsZeichen, zeichneFrostschlag, zeichneEispanzerBlitz, zeichneEisausbruch, zeichneFaehigkeitBoden, zeichneFaehigkeitOben, zeichneFaehigkeitWelle, faehigStaerke, faehigBlitz, FAEHIG_DAUER, WELLE_S } from "./einheitengrafik.js";
 import { istTurm } from "../logik/armee.js";
-import { zeichneFrostherz, zeichneFrostNest, zeichneEisriese, zeichneKeule, zeichneStaub, zeichneTruemmerHaufen, zeichneRieseStueck, zeichneSplitter, zeichneGlitzer } from "./frostherz.js";
+import { zeichneFrostherz, zeichneFrostNest, zeichneKeule, zeichneStaub, zeichneTruemmerHaufen, zeichneRieseStueck, zeichneSplitter, zeichneGlitzer } from "./frostherz.js";
+import { zeichneEisriese, RiesenGang, RIESE_FILM_H } from "./eisriese.js";
 import { zeichneErzBrocken, bodenSchatten, bodenFuss, schneeSchatten, schneeStein, schneeKappe, schneeFuss, KALT_STEIN } from "./erzgrafik.js";
 import { zeichneFelsKachel, FELS_RGB } from "./felsgrafik.js";
 import { gebaeudeUnter } from "./treffer.js";
@@ -102,6 +103,7 @@ export class GebietskarteAnsicht {
     this._dekoVorn = new Map();
     this.bew = null;                   // Bewohner-Zustand (Logik, bewohner.js)
     this.bewRaben = null;              // Bewohner des Rabenclans (bewohner.js mit clan "raben"; nur Anzeige)
+    this._riesen = new RiesenGang();   // Gang, Auftritte und Fußspuren des Eisriesen (nur Darstellung)
     this._dynSet = new Set();          // Deko-Bäume, die dynamisch gezeichnet werden (nicht vorgebacken)
     this._dynVer = -1;
     this._laeuft = true;               // false bei Pause: Figuren einfrieren, kein Dauerbild
@@ -322,14 +324,19 @@ export class GebietskarteAnsicht {
     const r = this.cv.getBoundingClientRect(), z = this.kamera.zoom;
     const w = schirmZuWelt(this.kamera, this.vw, this.vh, clientX - r.left, clientY - r.top);
     const fern = z < ZOOM_FIGUREN;
-    let best = null, bestY = -Infinity;
+    let best = null, bestY = -Infinity, bestR = -1;
     for (const u of a.einheiten) {
       if (!this._einheitSichtbar(u)) continue;
       const [mx, my] = iso(u.x, u.y);
-      const halb = Math.max(fern ? 10 / z : 6, 11 / z);                       // mind. 22 Bildschirmpixel breit
-      const hoch = fern ? 12 / z : Math.max(einheitHoehe(u.typ) + 2, 28 / z);  // mind. 28 Bildschirmpixel hoch
+      const riese = u.typ === "eisriese";
+      const halb = Math.max(fern ? 10 / z : 6, 11 / z, riese ? einheitHoehe(u.typ) * 0.56 : 0);   // mind. 22 Bildschirmpixel breit; der Riese ist so breit wie er aussieht
+      const hoch = fern ? 12 / z : Math.max(einheitHoehe(u.typ) * (riese ? 1.1 : 1) + 2, 28 / z);  // mind. 28 Bildschirmpixel hoch
       const unten = fern ? 12 / z : 4 / z;
-      if (Math.abs(w.x - mx) <= halb && w.y >= my - hoch && w.y <= my + unten && my > bestY) { best = u; bestY = my; }
+      if (Math.abs(w.x - mx) <= halb && w.y >= my - hoch && w.y <= my + unten) {
+        // Der Riese verdeckt deine Einheiten nur halb durchsichtig: sie bleiben vor ihm antippbar. Wer auf eine Einheit hinter ihm tippt, trifft sie, nicht den Riesen.
+        const rang = riese ? 0 : 1;
+        if (rang > bestR || (rang === bestR && my > bestY)) { best = u; bestY = my; bestR = rang; }
+      }
     }
     return best;
   }
@@ -1015,10 +1022,15 @@ export class GebietskarteAnsicht {
       }
       arm.leben = true;
     }
+    if (this._riesen.hatEffekte()) { arm.leben = true; items.push({ y: -1e9 + 2, x: 0, a: 19 }); }   // Fußspuren des Riesen (liegen am Boden, unter allen Figuren)
     if (arm.leben) lebt.leben = true;
     if (this._hafen && this._sammleHafen(items, wx0, wx1, wy0, wy1, zoom, t) && this._laeuft) this._hatAnim = true;   // Handelsschiffe fahren
     items.sort((u, v) => u.y - v.y || u.x - v.x);
-    for (const it of items) this._zeichneItem(ctx, it, t, nae);
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      this._zeichneItem(ctx, it, t, nae);
+      if (it.a === 6 && it.o.typ === "eisriese") this._ueberRiese(ctx, items, i, t, nae);
+    }
     if (this._plaketten.length) this._zeichnePlaketten(ctx, zoom);
     if (lebt.pfeile) for (const B of this._bewListe()) for (const p of B.pfeile) {
       // Start auf Bogenhöhe auf der Seite, in die der Schütze schaut; Ziel am Körper des Tiers
@@ -1201,12 +1213,24 @@ export class GebietskarteAnsicht {
         if (fk) zeichneFaehigkeitBoden(ctx, it.mx, it.my, { typ: u.typ, id: u.id, t, ruf: fk.ruf, heil: fk.heil });
         const gt = Math.max(0, 1 - (this.armee.zeit - u.getroffen) / 0.25);
         const ta = (u.schlendern ? t * 0.55 : t) + u.id * 173;   // Schlendern: langsamere Schritte, kein „Rutschen“
+        const riese = u.typ === "eisriese";
+        let gang, schlag, takt, riesenWut = 0;
+        if (riese) {   // Schritt nach der echten Strecke (Füße rutschen nicht), Hieb nach dem Angriffstakt der Logik (nur lesen)
+          const K = this.karte, ix = Math.floor(u.y) * K.breite + Math.floor(u.x), bn = BODEN[K.boden[ix]], pr = this.praegung?.[K.gebietVon[ix]];
+          gang = this._riesen.schritt(u.id, it.mx, it.my, einheitHoehe("eisriese"), u.blick, this._echtT, bn === "schnee" || pr === "frost" || pr === "rabenfrost");
+          const rd = E?.einheiten?.eisriese;
+          takt = (rd?.takt || 1.8) * (u.wut && rd?.wut ? 1 - (rd.wut.takt || 0) : 1);   // in Wut schlägt er schneller (gleicher Takt wie in der Logik)
+          { const m = this._wutW || (this._wutW = new Map()), w = m.get(u.id) || { v: 0, t: this._echtT }, dtw = Math.min(0.25, Math.max(0, (this._echtT - w.t) / 1000)), ziel = u.wut && rd?.wut ? 1 : 0;   // Wut blendet in ~1 s ein/aus (nur Darstellung)
+            w.v += Math.sign(ziel - w.v) * Math.min(Math.abs(ziel - w.v), dtw); w.t = this._echtT; m.set(u.id, w); riesenWut = w.v; }
+          if (u.pose === "angriff") schlag = Math.max(0, Math.min(1, 1 - (u.cd || 0) / takt));
+        }
         if (u.rolle === "landwehr") this._landwehr(ctx, it.mx, it.my, u, ta, gt);
-        else zeichneEinheit(ctx, it.mx, it.my, { typ: u.typ, pose: u.pose, blick: u.blick, t: ta, getroffen: gt, seite: u.seite, ausruestung: ausruestungsStufe({ armee: this.armee }, u.typ),
-          wut: !!(max && u.lp / max < 0.5), eispanzer: !!(u.eispanzer && u.eispanzer.bis > this.armee.zeit) });   // wut/eispanzer: nur Boss Hrafnkel (Akt 2) wertet es aus
-        this._dekoVorFigur(ctx, u.x, u.y, it.mx, it.my);
+        else zeichneEinheit(ctx, it.mx, it.my, { typ: u.typ, pose: u.pose, blick: u.blick, t: riese ? this._echtT : ta, getroffen: gt, seite: u.seite, ausruestung: ausruestungsStufe({ armee: this.armee }, u.typ),
+          wut: !!(max && u.lp / max < 0.5), riesenWut, eispanzer: !!(u.eispanzer && u.eispanzer.bis > this.armee.zeit), gang, schlag, takt });   // wut/eispanzer: nur Boss Hrafnkel (Akt 2) wertet es aus
+        if (riese) this._riesen.zeichneStaub(ctx, this._echtT, u.id);
+        this._dekoVorFigur(ctx, u.x, u.y, it.mx, it.my, riese ? 40 : 14, !riese);
         if (fk) zeichneFaehigkeitOben(ctx, it.mx, it.my, { typ: u.typ, id: u.id, t, ruf: fk.ruf, heil: fk.heil, blitzRuf: fk.blitzRuf, blitzHeil: fk.blitzHeil });
-        if (!u.flucht) zeichneLebensbalken(ctx, it.mx, it.my, max ? u.lp / max : 1, { typ: u.typ, seite: u.seite, immer: sel, heilt: this._heilt(u), t: this._echtT, faehigHeil: fk ? fk.heil : 0 });
+        if (!u.flucht && u.typ !== "eisriese") zeichneLebensbalken(ctx, it.mx, it.my, max ? u.lp / max : 1, { typ: u.typ, seite: u.seite, immer: sel, heilt: this._heilt(u), t: this._echtT, faehigHeil: fk ? fk.heil : 0 });
         if (u.seite === "spieler" && u.rolle !== "landwehr") { const st = ausruestungsStufe({ armee: this.armee }, u.typ); if (st > 0) zeichneAusruestungsZeichen(ctx, it.mx, it.my - einheitHoehe(u.typ) - 9.5, st); }
         break;
       }
@@ -1217,6 +1241,7 @@ export class GebietskarteAnsicht {
       }
       case 7: zeichneFahne(ctx, it.mx, it.my, { seite: it.fs, t }); break;
       case 16: zeichneFaehigkeitWelle(ctx, it.mx, it.my, { art: it.art, alter: it.alter, teil: "boden" }); break;   // Welle am Boden (unter allen Figuren)
+      case 19: this._riesen.zeichneSpuren(ctx, this._echtT); break;
       case 17: zeichneFaehigkeitWelle(ctx, it.mx, it.my, { art: "ruf", alter: it.alter, teil: "horn", hoehe: einheitHoehe("jarl") }); break;   // Schall-Bögen über dem Jarl
       case 10: zeichneStegKachel(ctx, it.mx, it.my, it.ax, it.rolle, it.stil, t); break;
       case 11: zeichneStand(ctx, it.mx, it.my, it.v, it.stil, t, it.einfach); break;
@@ -1234,12 +1259,12 @@ export class GebietskarteAnsicht {
         if (f.art === "splitter") zeichneSplitter(ctx, it.mx, it.my, (f.z || 0) * grp, { gr: f.gr, drehung: f.drehung, skala: grp * 0.5 });
         else if (f.art === "glitzer") zeichneGlitzer(ctx, it.mx, it.my, (f.z || 0) * grp, { gr: f.gr, skala: grp * 0.5 });
         else if (f.art === "staub") zeichneStaub(ctx, it.mx, it.my - (f.z || 0) * grp, (f.gr || 1) * grp, f.alpha);   // Schnee- und Eisstaub beim Aufschlag
-        else if (f.art === "keule") zeichneKeule(ctx, it.mx, it.my - (f.z || 0) * grp, einheitHoehe("eisriese") * grp, f.drehung || 0);
-        else if (f.art === "stueck") zeichneRieseStueck(ctx, it.mx, it.my - (f.z || 0) * grp, einheitHoehe("eisriese") * grp, f.stueck, f.saat, f.drehung || 0, f.skala || 1);   // Bruchstück des Riesen (aus seinem eigenen Bild geschnitten)
+        else if (f.art === "keule") zeichneKeule(ctx, it.mx, it.my - (f.z || 0) * grp, RIESE_FILM_H * grp, f.drehung || 0);
+        else if (f.art === "stueck") zeichneRieseStueck(ctx, it.mx, it.my - (f.z || 0) * grp, RIESE_FILM_H * grp, f.stueck, f.saat, f.drehung || 0, f.skala || 1);   // Bruchstück des Riesen (aus seinem eigenen Bild geschnitten)
         else if (f.art === "truemmer") zeichneTruemmerHaufen(ctx, it.mx, it.my, einheitHoehe(f.art2 === "frostnest" ? "frostnest" : "fjordbestie") * grp, f.saat, f.art2);
         else if (f.art === "eisriese") {   // Eisriese aus Körperteilen: im Fall mit Wanken, Knien, Rissen – sonst stehend (Augen flackern leicht), nie gestaucht
           const b = f.bruch || {}, flim = 0.75 + 0.25 * Math.sin(ta / 90) * Math.sin(ta / 280);
-          zeichneEisriese(ctx, it.mx, it.my, einheitHoehe(f.art) * grp, f.bruch ? { ...b, t: ta / 1000 } : { wank: Math.sin(ta / 1600) * 0.012, augen: flim, ring: true, t: ta / 1000 });
+          zeichneEisriese(ctx, it.mx, it.my, RIESE_FILM_H * grp, f.bruch ? { ...b, blick: "rechts", t: ta } : { pose: f.pose, blick: f.blick, wank: Math.sin(ta / 1600) * 0.012, augen: flim, ring: true, t: ta });
         }
         else if (f.bruch && f.art === "frostnest") zeichneFrostNest(ctx, it.mx, it.my, einheitHoehe(f.art) * grp, f.bruch);   // Frost-Nest der Filmszene (Eisstachel-Hügel, bricht wie das Frostherz)
         else if (f.bruch) zeichneFrostherz(ctx, it.mx, it.my, einheitHoehe(f.art) * grp, f.bruch);   // Frostherz der Filmszene (groß, pulsierend, zerbricht)
@@ -1446,7 +1471,7 @@ export class GebietskarteAnsicht {
     this._punkte = [];
     const jetzt = performance.now();
     this._fx = this._fx.filter((f) => jetzt - f.t0 < f.dauer);
-    const innen = (mx, my) => mx > wx0 - 40 && mx < wx1 + 40 && my > wy0 - 30 && my < wy1 + 70;
+    const innen = (mx, my, hr = 0) => mx > wx0 - 40 - hr * 1.3 && mx < wx1 + 40 + hr * 1.3 && my > wy0 - 30 && my < wy1 + 70 + hr * 1.15;   // hr: Höhe einer Riesenfigur (ragt weit über ihren Fußpunkt hinaus)
     const detail = zoom >= ZOOM_FIGUREN, a = this.armee, E = this.E, K = this.karte;
     this._turmMap = new Map();
     this._jarlPos = null;
@@ -1474,13 +1499,14 @@ export class GebietskarteAnsicht {
           if (u.schlachtruf && u.schlachtruf.bis > a.zeit) { const al = FAEHIG_DAUER.schlachtruf - (u.schlachtruf.bis - a.zeit); if (ruf0 < 0 || al < ruf0) ruf0 = al; }
           if (u.heilen && u.heilen.bis > a.zeit) { const al = FAEHIG_DAUER.heilung - (u.heilen.bis - a.zeit); if (heil0 < 0 || al < heil0) heil0 = al; }
         }
-        if (!innen(mx, my)) continue;
+        const riese = u.typ === "eisriese", hr = riese ? einheitHoehe(u.typ) : 0;
+        if (!innen(mx, my, hr)) continue;   // der Riese bleibt im Bild, solange irgendein Teil von ihm sichtbar ist
         const max = E?.einheiten?.[u.typ]?.lp, sel = this._auswahlIds.has(u.id);
         if (!detail) { this._punkte.push({ u, mx, my, sel }); if (u.pose !== "stehen") res.leben = true; continue; }
         items.push({ y: my, x: mx, a: 6, o: u, mx, my });
         const h = einheitHoehe(u.typ);
-        this._figRects.push({ x0: mx - 6, x1: mx + 6, y0: my - h, y1: my, sy: my });
-        if (u.pose !== "stehen" || u.typ === "gegner_hrafnkel") res.leben = true;   // der Frostgebundene wabert (Aura, Kristalle) auch im Stehen
+        if (!riese) this._figRects.push({ x0: mx - 6, x1: mx + 6, y0: my - h, y1: my, sy: my });   // Bäume vor dem Riesen verdecken ihn ganz (kein Durchscheinen)
+        if (u.pose !== "stehen" || u.typ === "gegner_hrafnkel" || riese) res.leben = true;   // der Frostgebundene wabert, der Riese atmet auch im Stehen   // der Frostgebundene wabert (Aura, Kristalle) auch im Stehen
         if (sel) res.ring = true;
         if (max && u.lp < max) res.verletzt = true;
         if (max && u.lp < max && this._heilt(u)) res.heilt = true;
@@ -1732,6 +1758,18 @@ export class GebietskarteAnsicht {
       this._deko(ctx, e.d, BODEN[K.boden[e.d.y * BR + e.d.x]], K.saat);
       if (durch) ctx.globalAlpha = 1;
     }
+  }
+
+  // Verdeckt der Riese deine Einheiten, die hinter ihm stehen, zeichnen wir sie noch einmal halb durchsichtig über ihn – wie die Bäume, damit man sie findet und antippt.
+  _ueberRiese(ctx, items, i, t, nae) {
+    const r = items[i], h = einheitHoehe("eisriese"), ga = ctx.globalAlpha;
+    for (let j = 0; j < i; j++) {
+      const q = items[j];
+      if (q.a !== 6 || q.o.seite !== "spieler" || Math.abs(q.mx - r.mx) > h * 0.55 || q.my > r.my || q.my < r.my - h * 1.05) continue;
+      ctx.globalAlpha = ga * 0.42;
+      this._zeichneItem(ctx, q, t, nae);
+    }
+    ctx.globalAlpha = ga;
   }
 
   _raute(ctx, cx, cy, f) { ctx.beginPath(); ctx.moveTo(cx, cy - HH * f); ctx.lineTo(cx + HW * f, cy); ctx.lineTo(cx, cy + HH * f); ctx.lineTo(cx - HW * f, cy); ctx.closePath(); }

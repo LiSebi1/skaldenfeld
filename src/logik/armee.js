@@ -56,8 +56,17 @@ export function wirksameWerte(z, E, u) {
   const st = d && u.seite === "spieler" && (E.ausruestung?.fuer || []).includes(u.typ) ? ausruestungsStufe(z, u.typ) : 0;   // je Truppenart
   const b = st ? E.ausruestung?.stufen?.[st] : null;
   const w = b ? { ...d, angriff: d.angriff + (b.angriff || 0), ruestung: (d.ruestung || 0) + (b.ruestung || 0), ausruestung: st } : d;
+  // Wut (einheiten.json „wut“, z. B. Eisriese unter einem Drittel): mehr Angriff, solange u.wut gesetzt ist
+  const wb = u.wut && d?.wut ? { ...w, angriff: w.angriff * (1 + (d.wut.angriff || 0)) } : w;
   // Boss-Eispanzer (Hrafnkel, Finale Akt 2): solange er hält, deutlich mehr Rüstung
-  return u.eispanzer && z?.armee && u.eispanzer.bis > z.armee.zeit ? { ...w, ruestung: (w.ruestung || 0) + u.eispanzer.ruestung } : w;
+  return u.eispanzer && z?.armee && u.eispanzer.bis > z.armee.zeit ? { ...wb, ruestung: (wb.ruestung || 0) + u.eispanzer.ruestung } : wb;
+}
+// Wut an-/ausschalten (nur Einheiten mit „wut“ in einheiten.json): an unter „ab“ × Lebenspunkte, aus erst über „ende_ueber“
+// (Abstand gegen Flackern). Rein nach Lebenspunkten, deterministisch; das Merkmal u.wut steht im Spielstand, fehlt es (alter Stand), gilt „keine Wut“.
+function wutPruefen(u, d, ev) {
+  const W = d.wut, anteil = u.lp / d.lp;
+  if (!u.wut && anteil < W.ab) { u.wut = true; ev.push({ art: "wut", id: u.id, typ: u.typ, x: u.x, y: u.y }); }
+  else if (u.wut && anteil >= (W.ende_ueber ?? W.ab)) u.wut = false;
 }
 export function lebend(z) { return z.armee?.einheiten || []; }
 // Fraktion: "spieler", "raben" (Rabenclan), "wild" (Wächter-Monster und Frost-Überfälle).
@@ -787,7 +796,7 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
           const grund = Math.max(1, wirksameWerte(z, E, u).angriff * mal - (wirksameWerte(z, E, feind).ruestung || 0));
           const schaden = u.schlachtruf && u.schlachtruf.bis > a.zeit ? Math.round(grund * (1 + u.schlachtruf.staerke) * 10) / 10 : grund;   // Jarl-Schlachtruf
           feind.lp -= schaden; feind.getroffen = a.zeit; feind.imKampf = a.zeit;
-          u.cd = d.takt;
+          u.cd = u.wut && d.wut ? d.takt * (1 - (d.wut.takt || 0)) : d.takt;   // Wut: schnellere Schläge
           const fern = d.reichweite > 1.5;
           if (fern) ev.push({ art: "pfeil", vonId: u.id, zielId: feind.id, x0: u.x, y0: u.y, x1: feind.x, y1: feind.y });
           ev.push({ art: "treffer", vonId: u.id, zielId: feind.id, x: feind.x, y: feind.y, schaden, fern });
@@ -873,7 +882,7 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
     }
   }
   // Bosse: Phasen nach Lebenspunkten (Eispanzer, Frostkriecher rufen)
-  for (const u of L) if (u.lp > 0) { const d = einheitDef(E, u.typ); if (d?.boss) bossPhasen(karte, themen, z, E, u, d, ev); }
+  for (const u of L) if (u.lp > 0) { const d = einheitDef(E, u.typ); if (d?.boss) bossPhasen(karte, themen, z, E, u, d, ev); if (d?.wut) wutPruefen(u, d, ev); }
   // Jarl Hrafnkel stirbt nicht: bei 0 LP bricht er den Kampf ab und flieht (unverwundbar, kein Ziel mehr)
   for (const u of L) if (u.lp <= 0 && !u.flucht && FLIEHT.has(u.typ)) fluchtBeginn(karte, themen, z, E, u, ev);
   // Gefallene

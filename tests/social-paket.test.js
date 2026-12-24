@@ -109,6 +109,47 @@ else {
     gleich(pruef[9], ["youtube: kein Objekt"]);
   });
 }
+// ---- Eigene Beiträge (anlass "post"): Beschreibung werkzeuge/social/beitraege/*.json ----
+const beitrag = JSON.parse(readFileSync(join(wurzel, "werkzeuge", "social", "beitraege", "endgegner-eisriese.json"), "utf8"));
+const rb = py([
+  { f: "beitrag_fehler", a: [beitrag] },
+  { f: "beitrag_fehler", a: [{ ...beitrag, id: "endgegner-eisriese" }] },
+  { f: "beitrag_fehler", a: [{ ...beitrag, extra: 1 }] },
+  { f: "beitrag_fehler", a: [{ ...beitrag, texte: { de: beitrag.texte.de + " Wie Northgard.", en: beitrag.texte.en } }] },
+  { f: "beitrag_fehler", a: [{ ...beitrag, texte: { de: "Kurz #a", en: beitrag.texte.en } }] },
+  { f: "beitrag_fehler", a: [{ ...beitrag, erzeuger: "../paket.py" }] },
+  { f: "beitrag_fehler", a: [{ ...beitrag, youtube: { ...beitrag.youtube, titel: { de: "ohne Kurzfilm-Marke", en: "no mark" } } }] },
+  { f: "text_fehler", a: ["de", "Kostenlos – Link im Profil. #a #b #c #d #e"] },
+  { f: "text_fehler", a: ["en", "Play free – link in bio. #a #b #c #d #e #f #g #h #i"] },
+  { f: "text_fehler", a: ["de", ""] },
+  { f: "pruefen", a: ["gibt-es-nicht-xyz"] },
+]);
+if (!rb) console.log("  (Python nicht gefunden – Beitrags-Tests übersprungen)");
+else {
+  const [ok, ohneDatum, fremdFeld, fremdesSpiel, wenigTags, fremderErzeuger, ohneShorts, tOk, tZuViele, tLeer, pOhne] = rb;
+  test("Beitrag (anlass post): Beschreibung endgegner-eisriese ist gültig; Titel/Texte/YouTube-Teil gelten dieselben strengen Regeln wie bei Release-Paketen", () => {
+    gleich(ok, []);
+    wahr(beitrag.id === "2026-12-24-endgegner-eisriese" && !("anlass" in beitrag), "Kennung; der Anlass „post“ steckt im Werkzeug, nicht in der Beschreibung");
+    const clip = { name: "clip-1.mp4", art: "clip", dauer_s: 25.9, breite: 1080, hoehe: 1920 };
+    gleich(youtubePruefen(beitrag.youtube, [clip]).grund, undefined, "Server nimmt den YouTube-Teil an");
+    wahr(beitrag.youtube.titel.de.length <= 100 && /#Shorts/.test(beitrag.youtube.titel.en), "Titel");
+  });
+  test("Beitrag: kaputte Beschreibungen werden abgelehnt (Datum in der Kennung, Fremdfeld, anderes Spiel, zu wenige Hashtags, Erzeuger außerhalb, YouTube ohne #Shorts)", () => {
+    wahr(ohneDatum.some((x) => x.includes("<datum>")), "id: " + ohneDatum);
+    wahr(fremdFeld.some((x) => x.includes("unbekanntes Feld")), "Fremdfeld: " + fremdFeld);
+    wahr(fremdesSpiel.some((x) => x.includes("anderes Spiel")), "Spiel: " + fremdesSpiel);
+    wahr(wenigTags.some((x) => x.includes("Hashtags")) && wenigTags.some((x) => x.includes("Link im Profil")), "Tags/Aufruf: " + wenigTags);
+    wahr(fremderErzeuger.some((x) => x.includes("erzeuger")), "Erzeuger: " + fremderErzeuger);
+    wahr(ohneShorts.some((x) => x.includes("#Shorts")), "Shorts: " + ohneShorts);
+  });
+  test("Textregeln (alle Anlässe gleich): 5–8 Hashtags und Aufruf „Link im Profil“ / „link in bio“", () => {
+    gleich(tOk, []);
+    wahr(tZuViele.some((x) => x.includes("Hashtags")), "9 Hashtags: " + tZuViele);
+    gleich(tLeer, ["Text de fehlt"]);
+    gleich(pOhne, ["paket.json fehlt"], "Ordner ohne paket.json");
+    for (const sp of ["de", "en"]) { const n = (beitrag.texte[sp].match(/#\w+/g) || []).length; wahr(n >= 5 && n <= 8, sp + ": " + n + " Hashtags"); }
+  });
+}
 function eintragWorte(e, sp) { return String(sp === "en" ? e.titel_en : e.titel).split(" "); }
 function eintragSatz(e, sp) {
   const art = ["neu", "verbessert", "behoben"].find((a) => (e[a + (sp === "en" ? "_en" : "")] || e[a] || []).length);

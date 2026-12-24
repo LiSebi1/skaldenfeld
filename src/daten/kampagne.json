@@ -1024,6 +1024,9 @@
           "titel_en": "The Ice Giant",
           "karte": "eiskueste",
           "aendern": {
+            "gegner": {
+              "rabenwacht": ["gegner_jarl"]
+            },
             "start": {
               "lager": {
                 "holz": 200,
@@ -1072,11 +1075,13 @@
             "vorher": [
               "Im Westen der Eisküste bebt der Boden. Der Eisriese ist erwacht – geweckt von Hrafnkels Pakt mit dem Frost.",
               "Äxte splittern an seinem Eis. Nur lange Speere halten ihn auf Abstand und treffen, wo er verwundbar ist.",
+              "Hrafnkel hat die Rabenwacht zurückerobert und beobachtet von dort seinen Riesen.",
               "Bilde Speerträger aus, zieh durch den Kaltwald zum Riesengrab und besiege den Eisriesen. Dann brich das Frost-Nest im Eisfjord."
             ],
             "vorher_en": [
               "In the west of the Ice Coast the ground shakes. The Ice Giant has awoken – roused by Hrafnkel's pact with the Frost.",
               "Axes splinter on his ice. Only long spears keep him at a distance and strike where he is vulnerable.",
+              "Hrafnkel has retaken Ravenwatch and watches his giant from there.",
               "Train Spearmen, march through the Cold Wood to the Giant's Grave and defeat the Ice Giant. Then break the Frost Nest in the Ice Fjord."
             ],
             "nachher": [

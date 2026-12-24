@@ -42,6 +42,12 @@ export function missionsKarte(K, id, kartenDef) {
   for (const g of def.gebiete) if (a.besitz?.[g.id]) g.besitz = a.besitz[g.id];
   // Eroberungsart je Gebiet ändern (z. B. M7: Frost-Wachen in sonst freien Gebieten – „vom Frost bedeckt“ heißt kämpfen)
   for (const g of def.gebiete) if (a.eroberung?.[g.id]) g.eroberung = a.eroberung[g.id];
+  // Zusätzliche Verteidiger je Gebiet (z. B. M10: Hrafnkel in der Rabenwacht) – werden an die Gegnerliste angehängt;
+  // nur für Gebiete mit Wächter-/Angriffs-Eroberung, unbekannte Gebiete werden übergangen
+  for (const g of def.gebiete) {
+    const mehr = a.gegner?.[g.id];
+    if (Array.isArray(mehr) && mehr.length && (g.eroberung?.art === "waechter" || g.eroberung?.art === "angriff")) g.eroberung = { ...g.eroberung, gegner: [...(g.eroberung.gegner || []), ...mehr] };
+  }
   // KI: Karte < Heerfahrt (gilt für alle ihre Missionen, z. B. der Pakt Hrafnkels mit dem Frost) < Mission
   const hk = K.heerfahrten.find((h) => h.id === m.heerfahrt)?.ki;
   if (a.ki || hk) def.ki = { raben: { ...(def.ki?.raben || {}), ...(hk?.raben || {}), ...(a.ki?.raben || {}) }, frost: { ...(def.ki?.frost || {}), ...(hk?.frost || {}), ...(a.ki?.frost || {}) } };

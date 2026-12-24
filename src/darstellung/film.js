@@ -10,6 +10,7 @@ const h = (i) => { const x = Math.sin(i * 127.1 + 13.7) * 43758.5453; return x -
 const FARBE = { glut: "#f0872c", hell: "#ffd88a", frost: "#bfe6ff", gold: "#e6bc52", text: "#f2e6cf" };
 
 import { erzaehlerFilm } from "./ton.js";
+import { zeichneEisriese } from "./eisriese.js";
 import { szenenDauerMs } from "../logik/erzaehler.js";
 import { t as tr } from "../sprache.js";
 
@@ -357,6 +358,21 @@ export function spieleFilm({ szenen = [], titel = "", untertitel = "", knopf = t
           g.fillStyle = "rgba(255,255,255,0.18)"; g.fillRect(0, 0, W, H); break;
         }
         case "frostherz": {   // riesige Eisbestie mit pulsierendem Herz
+          if (missionId === "m10_eisriese") {   // Mission 10: der Eisriese – dieselbe Zeichnung wie im Spiel, von unten, halb im Schatten, mit leuchtenden Augen und Kristall
+            g.fillStyle = verlauf("#0b1622", "#04070b"); g.fillRect(0, 0, W, H);
+            const hh = Math.min(H * 0.8, W * 0.9) * (1 + 0.06 * p), fy = H * 1.03, kk = hh / 100, ex = cx + 3.2 * kk, pu = 0.5 + 0.5 * Math.sin(now * 0.004);
+            schein(cx, H * 0.5, Math.max(W, H) * 0.5, "rgba(90,150,200,A)", 0.22);   // fahles Licht hinter ihm
+            zeichneEisriese(g, cx, fy, hh, { pose: "stehen", blick: "rechts", t: now, augen: 1 });
+            const dunkel = g.createLinearGradient(0, 0, W, 0);   // links liegt er im Schatten, rechts fällt noch Licht auf ihn
+            dunkel.addColorStop(0, "rgba(3,6,10,.86)"); dunkel.addColorStop(0.55, "rgba(3,6,10,.52)"); dunkel.addColorStop(1, "rgba(3,6,10,.28)");
+            g.fillStyle = dunkel; g.fillRect(0, 0, W, H);
+            const boden = g.createLinearGradient(0, H * 0.6, 0, H); boden.addColorStop(0, "rgba(3,6,10,0)"); boden.addColorStop(1, "rgba(3,6,10,.75)"); g.fillStyle = boden; g.fillRect(0, H * 0.6, W, H * 0.4);
+            for (const sx of [-1, 1]) schein(ex + sx * 4.8 * kk, fy - 89.3 * kk, 13 * kk + pu * 2, "rgba(120,225,255,A)", 0.8);   // Augen leuchten durch den Schatten
+            schein(cx + 1.9 * kk, fy - 57 * kk, 26 * kk, "rgba(150,225,255,A)", 0.4 + pu * 0.2);   // Rumpfkristall
+            g.fillStyle = "#eafcff"; for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(ex + sx * 4.8 * kk, fy - 89.3 * kk, 2.4 * kk, 1.3 * kk, sx * 0.3, 0, TAU); g.fill(); }
+            schnee(now, 1.1, 0.5);   // das Schneetreiben bleibt, vor ihm
+            break;
+          }
           g.fillStyle = verlauf("#0a1420", "#04070b"); g.fillRect(0, 0, W, H);
           schnee(now, 0.6, 0.4);
           const puls = 0.5 + 0.5 * Math.sin(now * 0.005);

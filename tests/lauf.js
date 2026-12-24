@@ -83,5 +83,8 @@ await import("./erweiterung.test.js");
 await import("./bot-streuung.test.js");
 await import("./einfuehrung.test.js");
 await import("./filmszene.test.js");
+await import("./endgegner.test.js");
+await import("./web-endgegner.test.js");
+await import("./wut.test.js");
 
 bericht();

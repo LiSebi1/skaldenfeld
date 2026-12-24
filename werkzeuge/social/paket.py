@@ -2,6 +2,8 @@
 #
 #   python werkzeuge/social/paket.py release 0.7.148        # Paket aus dem Neuigkeiten-Eintrag dieser Version
 #   python werkzeuge/social/paket.py rangliste 2026-W52     # Paket zur Wochen-Herausforderung
+#   python werkzeuge/social/paket.py post <kennung> [--musik] [--sprache de|en] [--server URL]   # eigener Beitrag (anlass "post") nach der Beschreibung
+#                                              werkzeuge/social/beitraege/<kennung>.json (Texte DE/EN, YouTube-Teil, Dateien, Erzeuger-Skript für Bilder/Clip)
 #   python werkzeuge/social/paket.py pruefe social-pakete/<id>   # Paket gegen die Schnittstelle prüfen
 #   python werkzeuge/social/paket.py rahmen <clip.mp4> <ordner> [n]   # n Einzelbilder als PNG (zum Ansehen)
 #   Option --server http://localhost:<port>   fertigen Wegwerf-Server benutzen (sonst startet das Werkzeug selbst einen
@@ -10,7 +12,7 @@
 # Ergebnis: social-pakete/<id>/ mit paket.json, clip-n.mp4 (1080x1920, H.264, stumm), bild-n.jpg, vorschau-clip-n.jpg.
 # Jedes Release-Paket enthält zusätzlich den Abschnitt "youtube" in paket.json: ein YouTube-Short (der beste vorhandene 9:16-Clip,
 # höchstens 60 s, wird nicht doppelt gespeichert), Titel/Beschreibung DE+EN, Schlagwörter, Vorschlag für den angepinnten Kommentar.
-# Umgebungsvariablen (nur für Versuche): SKALDENFELD_PAKETE = anderer Ausgabeordner statt social-pakete/, SKALDENFELD_VENV_PY = anderes
+# Umgebungsvariablen (nur für Versuche): SKALDENFELD_MUSIK = andere WAV-Datei für --musik, SKALDENFELD_PAKETE = anderer Ausgabeordner statt social-pakete/, SKALDENFELD_VENV_PY = anderes
 # Python mit PyAV, falls dieser Arbeitsordner keine eigene werkzeuge/stimme/.venv-cb hat.
 # Schnittstelle: siehe Auftrag (paket.json v1). Nur Spieler-Inhalte: Bot-Leiste, Melder und Konto werden vor der Aufnahme
 # ausgeblendet, es wird kein Spielername gezeigt (Titelbalken oben + Logo unten sind ins Spiel eingefügte DOM-Elemente).
@@ -28,6 +30,9 @@ BREITE, HOEHE = 1080, 1920          # Clips
 VIEW_B, VIEW_H = 540, 960           # Spielfenster (Handy hochkant), wird 2x hochskaliert
 FPS = 30
 CLIP_MIN, CLIP_MAX = 15.0, 30.0
+BEITRAEGE = Path(__file__).resolve().parent / "beitraege"   # Beschreibungen eigener Beiträge (anlass "post")
+MUSIK_DATEI = Path(os.environ["SKALDENFELD_MUSIK"]) if os.environ.get("SKALDENFELD_MUSIK") else WURZEL / "film-vorschau" / "musik" / "titel_s101.wav"   # Titelmelodie für --musik (SKALDENFELD_MUSIK = andere Datei)
+MUSIK_PEGEL, MUSIK_EIN_S, MUSIK_AUS_S, MUSIK_SPITZE_MAX = 0.45, 1.2, 2.4, 0.95   # leise unterlegt; Spitze (nach AAC gemessen) höchstens 0,95
 TEXT_DE_CTA = "Kostenlos im Browser spielen – Link im Profil."
 TEXT_EN_CTA = "Play free in your browser – link in bio."
 TAGS_DE = "#skaldenfeld #indiegame #strategie #wikinger #browsergame #gamedev"
@@ -105,7 +110,95 @@ def messen(mp4):
          "codec": v.codec_context.name, "bilder": n, "audio": len(c.streams.audio), "fps": float(v.average_rate),
          "audio_codec": c.streams.audio[0].codec_context.name if c.streams.audio else None}
     c.close()
+    if r["audio"]:
+        r["audio_spitze"] = round(audio_spitze(mp4), 4)
     return r
+
+
+def audio_spitze(mp4):
+    """Größter Betrag (0..1) in der Tonspur, nach dem Dekodieren gemessen."""
+    import av
+    import numpy as np
+    c = av.open(str(mp4)); sp = 0.0
+    for fr in c.decode(c.streams.audio[0]):
+        a = fr.to_ndarray()
+        if a.dtype.kind == "i":
+            a = a.astype("float32") / float(np.iinfo(a.dtype).max)
+        if a.size:
+            sp = max(sp, float(np.abs(a).max()))
+    c.close()
+    return sp
+
+
+def frames_zu_mp4(ordner, ziel):
+    """Alle *.jpg/*.png eines Ordners (nach Namen sortiert, 1080x1920) → MP4 (H.264, yuv420p, 30 fps, stumm). Gibt (Bildzahl, Dauer_s) zurück."""
+    import av
+    from fractions import Fraction
+    from PIL import Image
+    dateien = sorted(x for x in Path(ordner).iterdir() if x.suffix.lower() in (".jpg", ".png"))
+    aus = av.open(str(ziel), "w", options={"movflags": "+faststart"})
+    st = aus.add_stream("libx264", rate=FPS)
+    st.width, st.height, st.pix_fmt = BREITE, HOEHE, "yuv420p"
+    st.options = {"crf": "18", "preset": "medium"}
+    for n, d in enumerate(dateien):
+        im = Image.open(d).convert("RGB")
+        if im.size != (BREITE, HOEHE):
+            im = im.resize((BREITE, HOEHE), Image.LANCZOS)
+        fr = av.VideoFrame.from_image(im).reformat(format="yuv420p")
+        fr.pts = n; fr.time_base = Fraction(1, FPS)
+        for p in st.encode(fr):
+            aus.mux(p)
+    for p in st.encode():
+        aus.mux(p)
+    aus.close()
+    return len(dateien), len(dateien) / FPS
+
+
+def musik_unterlegen(video, wav, ziel, pegel=MUSIK_PEGEL, ein_s=MUSIK_EIN_S, aus_s=MUSIK_AUS_S):
+    """Legt `wav` leise unter `video` (Bild wird nur kopiert, nicht neu kodiert): Ton auf Videolänge gekürzt, am Anfang ein-, am Ende ausgeblendet,
+    Pegel `pegel`, Spitze nach dem Kodieren höchstens MUSIK_SPITZE_MAX. Tonspur: AAC, 44,1 kHz, Stereo. Gibt die gemessene Spitze zurück."""
+    import av
+    import numpy as np
+    from fractions import Fraction
+    RATE = 44100
+    ein = av.open(str(video)); vs = ein.streams.video[0]
+    dauer = float(ein.duration) / 1_000_000
+    quelle = av.open(str(wav)); rs = av.AudioResampler(format="fltp", layout="stereo", rate=RATE)
+    teile = []
+    for fr in quelle.decode(quelle.streams.audio[0]):
+        for o in rs.resample(fr):
+            teile.append(o.to_ndarray())
+    for o in rs.resample(None):
+        teile.append(o.to_ndarray())
+    quelle.close()
+    ton = np.concatenate(teile, axis=1)
+    n = int(dauer * RATE)
+    if ton.shape[1] < n:   # zu kurz: wiederholen
+        ton = np.tile(ton, (1, n // ton.shape[1] + 1))
+    ton = ton[:, :n].copy()
+    t = np.arange(n) / RATE
+    huell = np.minimum(1.0, t / ein_s) * np.minimum(1.0, (dauer - t) / aus_s)
+    ton *= (huell * pegel).astype("float32")
+    spitze = float(np.abs(ton).max())
+    if spitze > MUSIK_SPITZE_MAX - 0.03:   # Reserve für AAC
+        ton *= (MUSIK_SPITZE_MAX - 0.03) / spitze
+    aus = av.open(str(ziel), "w", options={"movflags": "+faststart"})
+    vo = aus.add_stream_from_template(vs)
+    ao = aus.add_stream("aac", rate=RATE); ao.layout = "stereo"; ao.bit_rate = 160000
+    for pk in ein.demux(vs):
+        if pk.dts is None:
+            continue
+        pk.stream = vo
+        aus.mux(pk)
+    for i in range(0, n, 1024):
+        blk = np.ascontiguousarray(ton[:, i:i + 1024])
+        fr = av.AudioFrame.from_ndarray(blk, format="fltp", layout="stereo"); fr.sample_rate = RATE; fr.pts = i; fr.time_base = Fraction(1, RATE)
+        for p in ao.encode(fr):
+            aus.mux(p)
+    for p in ao.encode():
+        aus.mux(p)
+    aus.close(); ein.close()
+    return audio_spitze(ziel)
 
 
 def standbild(mp4, jpg, anteil=0.4):
@@ -691,11 +784,111 @@ def bauen_rangliste(woche, server_url):
     return ordner
 
 
+# ---------------------------------------------------------------------- eigene Beiträge (anlass "post")
+BEITRAG_FELDER = {"id", "datum", "uhrzeit", "titel", "titel_en", "texte", "youtube", "erzeuger", "dateien"}
+
+
+def beitrag_fehler(b, kennung=None):
+    """Prüft eine Beschreibung (geladenes JSON) und gibt die Liste der Fehler zurück (leer = in Ordnung)."""
+    f = []
+    if not isinstance(b, dict):
+        return ["Beschreibung ist kein Objekt"]
+    for k in BEITRAG_FELDER - {"uhrzeit"}:
+        if k not in b: f.append("Feld fehlt: " + k)
+    for k in b:
+        if k not in BEITRAG_FELDER: f.append("unbekanntes Feld: " + k)
+    if f:
+        return f
+    if not isinstance(b["id"], str) or not ID_MUSTER.match(b["id"]) or not b["id"].startswith(str(b["datum"]) + "-"): f.append("id muss <datum>-<name> sein (Datum JJJJ-MM-TT)")
+    try: datetime.strptime(str(b["datum"]) + " " + (b.get("uhrzeit") or "12:00"), "%Y-%m-%d %H:%M")
+    except ValueError: f.append("datum/uhrzeit ungültig")
+    if not b["titel"] or not b["titel_en"]: f.append("Titel leer")
+    if not isinstance(b["texte"], dict) or set(b["texte"]) != {"de", "en"}:
+        f.append("texte braucht de und en")
+    else:
+        for sp in ("de", "en"):
+            f += text_fehler(sp, b["texte"][sp])
+            if fremder_spielname(b["texte"][sp]): f.append("Text %s nennt ein anderes Spiel" % sp)
+    if not isinstance(b["dateien"], list) or not b["dateien"]:
+        f.append("dateien leer")
+    else:
+        for d in b["dateien"]:
+            if not isinstance(d, dict) or set(d) - {"name", "art", "beschriftung", "musik"} or d.get("art") not in ("clip", "bild") or not re.fullmatch(r"(clip|bild)-\d+\.(mp4|jpg)", str(d.get("name", ""))):
+                f.append("Dateieintrag ungültig: %r" % (d,))
+        namen = [d.get("name") for d in b["dateien"] if isinstance(d, dict)]
+        if len(set(namen)) != len(namen): f.append("Dateinamen doppelt")
+        if isinstance(b["youtube"], dict):
+            clips = [{"name": d["name"], "art": "clip", "dauer_s": 20.0, "breite": BREITE, "hoehe": HOEHE} for d in b["dateien"] if isinstance(d, dict) and d.get("art") == "clip" and "name" in d]
+            f += pruefe_youtube(b["youtube"], clips, {})
+        else:
+            f.append("youtube ist kein Objekt")
+    if not isinstance(b["erzeuger"], str) or not re.fullmatch(r"[a-z0-9_]+\.py", b["erzeuger"]) or not (BEITRAEGE / b["erzeuger"]).is_file(): f.append("erzeuger fehlt: " + str(b["erzeuger"]))
+    return f
+
+
+def lade_beitrag(kennung):
+    """Liest und prüft werkzeuge/social/beitraege/<kennung>.json. Gibt (beschreibung, erzeuger_pfad) zurück; bricht bei Fehlern ab."""
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,40}", kennung or ""):
+        raise SystemExit("Kennung ungültig (nur a-z, 0-9, Bindestrich): %r" % kennung)
+    pj = BEITRAEGE / (kennung + ".json")
+    if not pj.is_file():
+        raise SystemExit("Beschreibung fehlt: " + str(pj))
+    b = json.loads(pj.read_text(encoding="utf-8"))
+    f = beitrag_fehler(b)
+    if f:
+        raise SystemExit("Beschreibung %s ungültig:\n - %s" % (pj.name, "\n - ".join(f)))
+    return b, BEITRAEGE / b["erzeuger"]
+
+
+def bauen_post(kennung, server_url, musik=False, medien=None, behalte=None, sprache="de"):
+    """Baut ein Paket aus einer Beschreibung. Das Erzeuger-Skript der Beschreibung legt Bilder (bild-n.jpg) und Clips (clip-n.mp4, ohne Ton) in einen Ordner;
+    `medien` = dieser Ordner schon fertig (Erzeuger wird übersprungen); `behalte` = Ordner, in den die erzeugten Medien zusätzlich kopiert werden.
+    Mit `musik` bekommen die Clips mit "musik": true die Titelmelodie leise unterlegt (Ton AAC, ein-/ausgeblendet)."""
+    b, erzeuger = lade_beitrag(kennung)
+    ordner = AUSGABE / b["id"]
+    if ordner.exists():
+        shutil.rmtree(ordner)
+    ordner.mkdir(parents=True)
+    tmp = Path(tempfile.mkdtemp(prefix="skd-post-"))
+    try:
+        if medien:
+            quelle = Path(medien)
+        else:
+            quelle = tmp / "medien"; quelle.mkdir()
+            with Server(server_url) as srv:
+                r = subprocess.run([sys.executable, "-B", str(erzeuger), "--ziel", str(quelle), "--server", srv.url, "--sprache", sprache, "--venv-python", str(VENV_PY)])
+                if r.returncode != 0:
+                    raise SystemExit("Erzeuger fehlgeschlagen (Code %d)" % r.returncode)
+        if behalte and not medien:
+            shutil.copytree(quelle, Path(behalte), dirs_exist_ok=True)
+        dateien = []
+        for d in b["dateien"]:
+            q = quelle / d["name"]
+            if not q.is_file():
+                raise SystemExit("Erzeuger hat %s nicht geliefert" % d["name"])
+            ziel = ordner / d["name"]
+            if d["art"] == "clip" and musik and d.get("musik"):
+                if not MUSIK_DATEI.is_file():
+                    raise SystemExit("Musikdatei fehlt: " + str(MUSIK_DATEI))
+                r = subprocess.run([str(VENV_PY), str(Path(__file__).resolve()), "_musik", str(q), str(MUSIK_DATEI), str(ziel)], capture_output=True, text=True)
+                if r.returncode != 0:
+                    raise SystemExit("Musik unterlegen fehlgeschlagen:\n" + r.stdout + r.stderr)
+                melde("  Musik unterlegt, Tonspitze", r.stdout.strip())
+            else:
+                shutil.copy(q, ziel)
+            dateien.append({k: v for k, v in d.items() if k != "musik"})
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    zeit = datetime.strptime(b["datum"] + " " + (b.get("uhrzeit") or "12:00"), "%Y-%m-%d %H:%M").replace(tzinfo=WIEN).isoformat()
+    abschliessen(ordner, b["id"], "post", "", zeit, b["titel"], b["titel_en"], b["texte"]["de"], b["texte"]["en"], dateien, youtube=b["youtube"])
+    return ordner
+
+
 def standbild_py(mp4, jpg):
     subprocess.run([str(VENV_PY), str(Path(__file__).resolve()), "_standbild", str(mp4), str(jpg)], check=True)
 
 
-def abschliessen(ordner, pid, anlass, version, zeit, titel, titel_en, de, en, dateien, e=None):
+def abschliessen(ordner, pid, anlass, version, zeit, titel, titel_en, de, en, dateien, e=None, youtube=None):
     """Vorschaubilder, Messwerte aus den Dateien, paket.json schreiben (bei Releases mit YouTube-Teil, e = Neuigkeiten-Eintrag), danach Selbstprüfung."""
     out = []
     for d in dateien:
@@ -712,7 +905,7 @@ def abschliessen(ordner, pid, anlass, version, zeit, titel, titel_en, de, en, da
             b, h = Image.open(p).size
             d.update({"breite": b, "hoehe": h}); out.append(d)
     out.sort(key=lambda d: {"clip": 0, "bild": 1, "vorschau": 2}[d["art"]])
-    yt = None
+    yt = youtube   # Beiträge (anlass "post") bringen ihren YouTube-Teil selbst mit
     if anlass == "release" and e:
         yt = youtube_teil(e, out)
         if yt:
@@ -752,17 +945,13 @@ def pruefen(ordner, hinweise=None):
     if p["v"] != 1: f.append("v ≠ 1")
     if not ID_MUSTER.match(p["id"]): f.append("id passt nicht zum Muster: " + p["id"])
     if p["id"] != ordner.name: f.append("id ≠ Ordnername")
-    if p["anlass"] not in ("release", "rangliste"): f.append("anlass unbekannt")
+    if p["anlass"] not in ("release", "rangliste", "post"): f.append("anlass unbekannt")
     if not re.match(r"^\d+\.\d+\.\d+$", str(p["version"])): f.append("version fehlt/ungültig")
     try: datetime.fromisoformat(p["zeit"])
     except Exception: f.append("zeit kein ISO-Zeitstempel")
     if not p["titel"] or not p["titel_en"]: f.append("Titel leer")
-    for sp, cta in (("de", "Link im Profil"), ("en", "link in bio")):
-        t = p["texte"].get(sp, "")
-        if not t: f.append("Text %s fehlt" % sp); continue
-        tags = re.findall(r"#\w+", t)
-        if not 5 <= len(tags) <= 8: f.append("Text %s: %d Hashtags (5–8 erwartet)" % (sp, len(tags)))
-        if cta not in t: f.append("Text %s ohne Aufruf '%s'" % (sp, cta))
+    for sp in ("de", "en"):
+        f += text_fehler(sp, p["texte"].get(sp, ""))
     namen = set(); clips = bilder = 0
     for d in p["dateien"]:
         n = d.get("name", "")
@@ -778,7 +967,8 @@ def pruefen(ordner, hinweise=None):
             if not CLIP_MIN <= m["dauer_s"] <= CLIP_MAX: f.append("%s: Dauer %.1f s außerhalb 15–30 s" % (n, m["dauer_s"]))
             if abs(m["dauer_s"] - d.get("dauer_s", -99)) > 0.6: f.append("%s: dauer_s %s ≠ gemessen %.1f" % (n, d.get("dauer_s"), m["dauer_s"]))
             if (d.get("breite"), d.get("hoehe")) != (m["breite"], m["hoehe"]): f.append(n + ": breite/hoehe im JSON falsch")
-            if m["audio"] and n != (p.get("youtube") or {}).get("datei"): f.append(n + ": hat Tonspur (stumm erwartet)")   # beim Short ist eine Tonspur erlaubt (dann AAC, siehe pruefe_youtube)
+            if m["audio"] and n != (p.get("youtube") or {}).get("datei"): f.append(n + ": hat Tonspur (stumm erwartet)")
+            if m["audio"] and m.get("audio_spitze", 0) > MUSIK_SPITZE_MAX: f.append("%s: Tonspitze %.3f über %.2f" % (n, m["audio_spitze"], MUSIK_SPITZE_MAX))   # beim Short ist eine Tonspur erlaubt (dann AAC, siehe pruefe_youtube)
         elif art == "bild":
             bilder += 1
             from PIL import Image
@@ -792,6 +982,7 @@ def pruefen(ordner, hinweise=None):
             if Image.open(pf).format != "JPEG": f.append(n + ": kein JPEG")
         else:
             f.append("%s: unbekannte art %r" % (n, art))
+    if p["anlass"] == "post" and "youtube" not in p: f.append("Beitrag ohne youtube-Teil")
     if clips < 1: f.append("kein Clip")
     if bilder < 1: f.append("kein Bild")
     if "youtube" in p:
@@ -804,6 +995,18 @@ def pruefen(ordner, hinweise=None):
     for d in p["dateien"]:
         if d.get("art") == "clip" and ("vorschau-" + d["name"].replace(".mp4", ".jpg")) not in namen:
             f.append("Vorschaubild fehlt zu " + d["name"])
+    return f
+
+
+def text_fehler(sprache, t):
+    """Regeln für den Instagram-Text (Release, Rangliste und Beitrag gleich): 5–8 Hashtags, Aufruf „Link im Profil“ / „link in bio“."""
+    cta = "Link im Profil" if sprache == "de" else "link in bio"
+    if not t:
+        return ["Text %s fehlt" % sprache]
+    f = []
+    tags = re.findall(r"#\w+", t)
+    if not 5 <= len(tags) <= 8: f.append("Text %s: %d Hashtags (5–8 erwartet)" % (sprache, len(tags)))
+    if cta not in t: f.append("Text %s ohne Aufruf '%s'" % (sprache, cta))
     return f
 
 
@@ -821,6 +1024,10 @@ def main():
         print(json.dumps(messen(a[1]))); return 0
     if a and a[0] == "_standbild":
         standbild(a[1], a[2]); return 0
+    if a and a[0] == "_frames":
+        n, d = frames_zu_mp4(a[1], a[2]); print(n, d); return 0
+    if a and a[0] == "_musik":
+        print(musik_unterlegen(a[1], a[2], a[3])); return 0
     if a and a[0] == "rahmen":
         rc = mit_av_neu_starten()
         if rc is not None: return rc
@@ -828,9 +1035,13 @@ def main():
         for p in rahmen(a[1], a[2], n): print(p)
         return 0
     ap = argparse.ArgumentParser(description="Social-Pakete erzeugen und prüfen")
-    ap.add_argument("befehl", choices=["release", "rangliste", "pruefe"])
-    ap.add_argument("ziel", help="Version (0.7.148), Woche (2026-W52) bzw. Paketordner")
+    ap.add_argument("befehl", choices=["release", "rangliste", "post", "pruefe"])
+    ap.add_argument("ziel", help="Version (0.7.148), Woche (2026-W52), Beitrags-Kennung (endgegner-eisriese) bzw. Paketordner")
     ap.add_argument("--filmszene", help="nur bei release: Mission-ID, deren Filmszenen als Clips aufgenommen werden (z. B. m1_ankunft)")
+    ap.add_argument("--musik", action="store_true", help="nur bei post: Titelmelodie leise unter die Clips legen (sonst stumm)")
+    ap.add_argument("--sprache", choices=["de", "en"], default="de", help="nur bei post: Sprache der erzeugten Bilder/Clips (das Paket selbst nimmt Deutsch; Englisch nur zum Ansehen)")
+    ap.add_argument("--medien", help="nur bei post: Ordner mit schon erzeugten bild-n.jpg/clip-n.mp4 (Erzeuger wird übersprungen)")
+    ap.add_argument("--behalte", help="nur bei post: erzeugte Medien zusätzlich in diesen Ordner kopieren")
     ap.add_argument("--server", help="fertiger Wegwerf-Server, z. B. http://localhost:8282 (sonst startet das Werkzeug einen eigenen)")
     o = ap.parse_args(a)
     if o.befehl == "pruefe":
@@ -842,7 +1053,9 @@ def main():
             print("ROT:"); [print(" -", x) for x in fehler]; return 1
         print("grün:", o.ziel); return 0
     AUSGABE.mkdir(exist_ok=True)
-    if o.befehl == "release":
+    if o.befehl == "post":
+        bauen_post(o.ziel, o.server, o.musik, o.medien, o.behalte, o.sprache)
+    elif o.befehl == "release":
         bauen_release(o.ziel, o.server, o.filmszene)
     else:
         bauen_rangliste(o.ziel, o.server)

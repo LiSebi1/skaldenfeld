@@ -154,8 +154,9 @@ export function bruchZustand(u, dauer, seed = 0, nachspiel = BRUCH_NACHSPIEL_S) 
 //   ab 0,55 fällt die Keule aus der Hand und schlägt auf (Schneestaub), Risse wachsen ab 0,1 (leuchtend, entlang der Körperteile), bei tBruch Blitz,
 //   dann zerfällt der Körper in seine eigenen Stücke (Voronoi-Bruchstücke des Bildes; Schwerkraft, Drehung, Aufschlag, Schrumpfen), Staubwolke,
 //   ein Haufen Eistrümmer bleibt liegen. Während des Falls gibt es keinen roten Gegner-Ring (nur vor dem Fall: ring).
-export const RIESE_BB = { x0: -0.64, x1: 0.64, y0: -1.08, y1: 0.04 };   // Bildausschnitt des Riesen in Körperhöhen (H = 1), Fußpunkt = (0, 0)
+export const RIESE_BB = { x0: -0.7, x1: 0.7, y0: -1.18, y1: 0.04 };   // Bildausschnitt des Riesen in Körperhöhen (H = 1), Fußpunkt = (0, 0)
 export const RIESE_LEAN = 0.14;                                         // Neigung (Bogenmaß) im Knien – die Bruchstücke werden in genau dieser Haltung geschnitten
+export const HAUFEN_ZUSAMMEN = 0.5, HAUFEN_HOEHE = 0.13, HAUFEN_TIEFE = 0.8;   // Trümmerhaufen nach dem Bruch: halb so breit wie der Körper, bis 0,13 Körperhöhen hoch in der Mitte, ±0,4 nach vorn/hinten
 export const FALL_SCHWER = 3.0;                                         // Schwerkraft der Bruchstücke (Körperhöhen/s²)
 export function fallZeiten(dauer) { return bruchZeiten(dauer, FALL_NACHSPIEL_S); }
 const kurz = (a, n) => a.slice(0, n);
@@ -189,14 +190,16 @@ export function stueckBei(stueck, tau, seed = 0) {
   const k = stueck.k, r1 = zufall(seed * 3 + k * 1.7), r2 = zufall(seed * 7 + k * 2.9 + 1);
   let x = stueck.hx, y = stueck.hy, dx = x, dy = y + 0.5, len = Math.hypot(dx, dy) || 1, sp = 0.1 + 0.3 * r1;
   let vx = dx / len * sp, vy = dy / len * sp * 0.5 - 0.12 * r2, w = (r2 - 0.5) * 5, rot = 0, sk = 1, treffer = 0, tAuf = null, t = 0;
-  const yg = -0.06 - 0.02 * (k % 3), T = Math.max(0, Math.min(tau, 5));
+  // Haufen: die Stücke sacken zur Mitte zusammen (Breite × HAUFEN_ZUSAMMEN), in der Mitte liegen sie übereinander (höher), am Rand flach, einzelne weichen nach vorn/hinten aus (Tiefe d)
+  const xe = stueck.hx * HAUFEN_ZUSAMMEN, lift = HAUFEN_HOEHE * Math.pow(Math.max(0, 1 - Math.abs(xe) / 0.4), 1.3);
+  const yg = -0.06 - 0.02 * (k % 3) - lift, T = Math.max(0, Math.min(tau, 5)), sack = weich(T / 1.3), tiefe = (zufall(seed * 11 + k * 3.7 + 5) - 0.5) * HAUFEN_TIEFE * (1.15 - Math.abs(xe));
   while (t < T - 1e-9) {
     const dt = Math.min(1 / 120, T - t); t += dt;
     if (treffer >= 2) break;
     vy += FALL_SCHWER * dt; x += vx * dt; y += vy * dt; rot += w * dt;
     if (y >= yg && vy > 0) { y = yg; treffer++; if (treffer === 1) { tAuf = t; vy = -vy * 0.3; vx *= 0.55; w *= 0.5; sk = 0.82; } else { vx = 0; vy = 0; w = 0; } }
   }
-  return { k, x, y: treffer >= 2 ? yg : y, rot, skala: sk, aufgeschlagen: treffer >= 1, tAuf, ruht: treffer >= 2 };
+  return { k, x: x * (1 - sack) + (xe + (r1 - 0.5) * 0.1) * sack, y: treffer >= 2 ? yg : y, d: tiefe * sack, rot, skala: sk, aufgeschlagen: treffer >= 1, tAuf, ruht: treffer >= 2 };
 }
 const staubPuffs = (t0, n, ux, breite, peak, leben, seed, u) => {
   const aus = [];
@@ -215,9 +218,9 @@ export function fallZustand(u, dauer, seed = 0) {
   z.risse = klammer((u - tBruch * 0.1) / (tBruch * 0.8), 0, 1);
   z.glut = klammer(u / tBruch, 0, 1);
   z.augen = u < 0 ? 0.7 : klammer(0.7 + 0.3 * Math.sin(u * 37) * Math.sin(u * 11 + 1), 0.15, 1);
-  // Keule: fällt ab 0,55 aus der Hand, schlägt auf, bleibt liegen
-  const tK = tBruch * 0.55, a = u - tK, G = FALL_SCHWER * 0.6, x0 = 0.44, y0 = -0.22, yk = -0.04, tAuf = Math.sqrt(2 * (yk - y0) / G);
-  z.keule = a < 0 ? { frei: false } : a < tAuf ? { frei: true, x: x0 + 0.22 * a, y: y0 + 0.5 * G * a * a, rot: a * 3.2, aufgeschlagen: false } : { frei: true, x: x0 + 0.22 * tAuf + 0.05 * Math.min(0.4, a - tAuf), y: yk, rot: tAuf * 3.2 + 0.2 * Math.min(0.5, a - tAuf), aufgeschlagen: true };
+  // Keule (Mitte der Keule, Körperhöhen): fällt ab 0,55 aus der Faust, kippt in die Waagerechte, schlägt auf, bleibt neben dem Haufen liegen
+  const tK = tBruch * 0.55, a = u - tK, G = FALL_SCHWER * 0.6, x0 = 0.84, y0 = -0.2, yk = -0.1, tAuf = Math.sqrt(2 * (yk - y0) / G), rot0 = 1.74, rotEnde = 1.5;
+  z.keule = a < 0 ? { frei: false } : a < tAuf ? { frei: true, x: x0 + 0.22 * a, y: y0 + 0.5 * G * a * a, rot: rot0 + (rotEnde - rot0) * (a / tAuf), aufgeschlagen: false } : { frei: true, x: x0 + 0.22 * tAuf + 0.05 * Math.min(0.4, a - tAuf), y: yk, rot: rotEnde + 0.1 * Math.min(0.5, a - tAuf), aufgeschlagen: true };
   z.staub = [...staubPuffs(tK + tAuf, 9, x0 + 0.1, 0.4, 0.4, 2.4, seed + 11, u), ...(u >= tBruch ? staubPuffs(tBruch, 24, 0, 1.3, 0.55, 3.2, seed + 23, u) : [])];
   z.tKeuleAuf = tK + tAuf;
   z.truemmer = u >= tBruch;
@@ -308,7 +311,7 @@ export function figurenBei(plan, t, hilfen) {
             for (const p of st.staub) aus.push({ id: s.nr * 100000 + 70000 + i * 100 + p.j, art: "staub", x: mi.x + kachel(p.x), y: mi.y - kachel(p.x), z: -p.y * hpx / grp, groesse: grp, gr: p.r * hpx / grp, alpha: p.alpha, pose: "stehen", blick: "links", flucht: false });
             if (st.keule.frei) aus.push({ id: s.nr * 100 + 90 + i, art: "keule", x: mi.x + kachel(st.keule.x), y: mi.y - kachel(st.keule.x), z: -st.keule.y * hpx / grp, groesse: grp, drehung: st.keule.rot, alpha: am, pose: "stehen", blick: "links", flucht: false });
             for (const p of st.stuecke) {
-              aus.push({ id: s.nr * 100000 + 20000 + i * 100 + p.k, art: "stueck", x: mi.x + kachel(p.x), y: mi.y - kachel(p.x), z: -p.y * hpx / grp, groesse: grp, drehung: p.rot, skala: p.skala, stueck: p.k, saat: s.nr * 10 + i, alpha: 1, pose: "stehen", blick: "links", flucht: false });
+              aus.push({ id: s.nr * 100000 + 20000 + i * 100 + p.k, art: "stueck", x: mi.x + kachel(p.x) + kachel(p.d), y: mi.y - kachel(p.x) + kachel(p.d), z: -p.y * hpx / grp, groesse: grp, drehung: p.rot, skala: p.skala, stueck: p.k, saat: s.nr * 10 + i, alpha: 1, pose: "stehen", blick: "links", flucht: false });
               if (p.tAuf != null) { const a = (u - tbr) - p.tAuf; if (a > 0 && a < 0.9) for (let m = 0; m < 2; m++) { const ang = zufall(p.k * 7 + m * 3) * 6.28, wei = (0.12 + 0.2 * zufall(p.k + m * 5)) * a; aus.push({ id: s.nr * 100000 + 30000 + i * 1000 + p.k * 4 + m, art: "splitter", x: mi.x + kachel(p.x + Math.cos(ang) * wei), y: mi.y - kachel(p.x + Math.cos(ang) * wei), z: Math.max(0, (0.25 * a - 0.5 * FALL_SCHWER * a * a * 0.4) * hpx / grp), groesse: grp, drehung: ang * 3, gr: 0.9, alpha: 1 - a / 0.9, pose: "stehen", blick: "links", flucht: false }); } }
             }
           } else if (st.truemmer || u >= tbr) {   // Frostherz / Frost-Nest: ein Haufen Eistrümmer bleibt liegen (die Splitter fliegen darüber)
