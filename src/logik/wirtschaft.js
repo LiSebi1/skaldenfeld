@@ -14,6 +14,7 @@
 import { startZustand, gebietNachId, grenztAnEigenes } from "./gebietskarte.js";
 import { bonusFuer, eignung } from "./standort.js";
 import { t, tx, istEnglisch } from "../sprache.js";
+import { fortschritt, zielText } from "./aufstieg.js";
 
 export const ZUSTAND_VERSION = 1;
 
@@ -642,6 +643,17 @@ export function setzeArbeiter(z, D, gid, nr, anzahl) {
   return g.arbeiter;
 }
 
+export function besetzenBraucht(karte, z, gid, namen) {
+  const g = gebietNachId(karte, gid);
+  if (!g) return [];
+  const bedingungen = g.eroberung?.braucht || [];
+  return bedingungen.map(bedingung => {
+    const f = fortschritt(bedingung, z, karte);
+    const text = zielText(bedingung, (id) => tx(namen?.ressourcen?.[id], "name") || id);
+    return { bedingung, text, ist: f.ist, soll: f.soll, erfuellt: f.erfuellt };
+  });
+}
+
 // ---------- Gebiete besetzen (ohne Kampf) ----------
 export function kannBesetzen(karte, z, gid, namen) {
   const g = gebietNachId(karte, gid);
@@ -652,9 +664,14 @@ export function kannBesetzen(karte, z, gid, namen) {
   if (z.besitz[gid] === "gegner" || e?.art === "angriff" || e?.art === "waechter") return { ok: false, grund: t("Erst die Verteidiger besiegen (⚔️ Armee schicken)", "Defeat the defenders first (⚔️ send the army)"), kampf: true };
   if (!grenztAnEigenes(karte, z, gid)) return { ok: false, grund: t("Grenzt nicht an dein Gebiet", "Does not border your territory") };
   const kosten = e?.kosten || {};
+  const braucht = besetzenBraucht(karte, z, gid, namen);
+  const nichtErfuellt = braucht.filter(b => !b.erfuellt);
+  if (nichtErfuellt.length) {
+    return { ok: false, grund: t("Noch nötig: ", "Still needed: ") + nichtErfuellt.map(b => b.text).join(", "), braucht, kosten, fehlt: fehlendeKosten(z, kosten) };
+  }
   const fehlt = fehlendeKosten(z, kosten);
-  if (Object.keys(fehlt).length) return { ok: false, grund: kostenText(fehlt, null, namen?.ressourcen), fehlt, kosten };
-  return { ok: true, kosten };
+  if (Object.keys(fehlt).length) return { ok: false, grund: kostenText(fehlt, null, namen?.ressourcen), braucht, fehlt, kosten };
+  return { ok: true, braucht, kosten };
 }
 export function besetzen(karte, z, gid, namen) {
   const p = kannBesetzen(karte, z, gid, namen);

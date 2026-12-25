@@ -2,6 +2,27 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.190",
+      "datum": "2026-12-25",
+      "uhrzeit": "23:45",
+      "titel": "Karten meistern im Freien Spiel",
+      "titel_en": "Master the maps in free play",
+      "neu": [
+        "Im Freien Spiel hat jetzt jedes Gebiet eigene Bedingungen: Krieger, Gebäude, Bewohner oder eigene Gebiete. Das letzte ist das schwerste.",
+        "Karten lassen sich meistern. Eine Zielliste zeigt, was noch fehlt, und im Kriegsrat steht, wie oft du es geschafft hast.",
+        "Im Aufstieg kannst du bis zu drei Zwischenziele setzen und siehst den nächsten Schritt dorthin.",
+        "„Alles offen“ und „Aufstieg“ haben auf jeder Karte ein eigenes Dorf.",
+        "Behoben: Manche leeren Bauplätze ließen sich nicht antippen, wenn ein Gebäude davor stand. Das galt auch in der Kampagne."
+      ],
+      "neu_en": [
+        "In free play every territory now has its own conditions: warriors, buildings, people or territories owned. The last one is the hardest.",
+        "Maps can be mastered. A goal list shows what is missing, and the war council shows how often you have done it.",
+        "In Rise you can set up to three interim goals and see the next step towards them.",
+        "“Everything open” and “Rise” each have their own village on every map.",
+        "Fixed: some empty building plots could not be tapped when a building stood in front of them. This also affected the campaign."
+      ]
+    },
+    {
       "version": "0.7.189",
       "datum": "2026-12-25",
       "uhrzeit": "22:50",

@@ -112,7 +112,8 @@ export function liste(sp) {
         kartenName: kartenName(zusammen.karte),
         spielzeit: zusammen.spielzeit,
         siedler: zusammen.siedler,
-        gebiete: zusammen.gebiete
+        gebiete: zusammen.gebiete,
+        bauen: zusammen.frei.bauen
       });
     } catch (e) {
       ergebnis.push({ nr, leer: true });

@@ -24,8 +24,10 @@ import { fundeTakt } from "../logik/funde.js";
 import { zeigeSpielstaende } from "./spielstandfenster.js";
 import { laden as platzLaden, platzSchluessel, PLAETZE as SPEICHERPLAETZE } from "../logik/spielstaende.js";
 import { zeigeAufstieg } from "./aufstieg.js";
-import { aufstiegStarten, aufstiegLaden, aufstiegTakt, bereiteFelder, feld as aufstiegFeld, fehlt as aufstiegFehlt, rang as aufstiegRang, rangName } from "../logik/aufstieg.js";
-import { karteVorbereiten, speicherName, KARTEN as FREIE_KARTEN } from "../logik/freiesspiel.js";
+import { aufstiegStarten, aufstiegLaden, aufstiegTakt, bereiteFelder, feld as aufstiegFeld, fehlt as aufstiegFehlt, rang as aufstiegRang, rangName, zwischenziele, zielText as aufstiegZielText } from "../logik/aufstieg.js";
+import { karteVorbereiten, speicherName, doerferTrennen, alleSpeicherNamen } from "../logik/freiesspiel.js";
+import { FOLGE } from "../logik/forderungendaten.js";
+import { meisterZiele, dorfKennung, meistern, anzahlGemeistert, zielKurz as meisterKurz } from "../logik/meistern.js";
 import { adresse as freiAdresse, ausAdresse as freiAusAdresse } from "../logik/kriegsrat.js";
 import * as HF from "../logik/herausforderung.js";
 import { zeigeHfErgebnis, ergebnisSenden, ranglisteHolen, wertungKurz, wertungText, zeigeGewinne, titelAbzeichen } from "./rangliste.js";
@@ -189,6 +191,7 @@ async function start() {
     speicher.loesche(EF.SPEICHER); location.replace("./?einfuehrung=1"); return;
   }
   // Freies Spiel (Kriegsrat): ?frei=<karte>&platz=&vorrat= – eine gesperrte oder unbekannte Karte führt zum Kriegsrat
+  if (!zuschauLauf && !hfWoche && !efModus) doerferTrennen(speicher);   // bis v0.7.189 lag ein Aufstiegs-Dorf am selben Platz wie „Alles offen“
   let freiWahl = zuschauLauf || hfWoche || efModus ? null : freiAusAdresse(location.search, kamp);
   if (freiWahl) { kartenParam = freiWahl.karte; missionId = ""; }
   if (efModus) { K = EF.einfuehrungK(K0, EFD); missionId = EF.MISSION_ID; kartenParam = ""; }
@@ -241,9 +244,10 @@ async function start() {
       // Freies Spiel: Karte, Startplatz und Vorräte wählen; ein gespeichertes Dorf je Karte kann weitergespielt werden
       const zeigeFrei = () => {
         document.getElementById("startseite")?.remove();
-        zeigeKriegsrat({ kamp, onZurueck: () => zeigeStart(),
-          gespeichert: (id) => { try { const z = JSON.parse(speicher.lies(speicherName({ karte: id })) || "null"); return z ? { platz: 0, vorrat: "normal", bauen: "offen", ...(z.frei || {}) } : null; } catch (_) { return null; } },
-          staende: { sp: speicher, onLaden: (nr) => { const l = platzLaden(speicher, nr); if (!l) return false; speicher.setze(speicherName(l), l.stand); allesHochladen(); weiter({ karte: l.karte, frei: { karte: l.karte, ...l.frei, modus: "friedlich" } }); return true; } },
+        doerferTrennen(speicher);
+        zeigeKriegsrat({ kamp, onZurueck: () => zeigeStart(), gemeistert: (id) => anzahlGemeistert(kamp, id),
+          gespeichert: (id, bauen) => { try { const z = JSON.parse(speicher.lies(speicherName({ karte: id, bauen })) || "null"); return z ? { platz: 0, vorrat: "normal", bauen: "offen", ...(z.frei || {}) } : null; } catch (_) { return null; } },
+          staende: { sp: speicher, onLaden: (nr) => { const l = platzLaden(speicher, nr); if (!l) return false; speicher.setze(speicherName({ karte: l.karte, ...l.frei }), l.stand); allesHochladen(); weiter({ karte: l.karte, frei: { karte: l.karte, ...l.frei, modus: "friedlich" } }); return true; } },
           onStart: (a, neu) => { if (neu) speicher.loesche(speicherName(a)); allesHochladen(); weiter({ karte: a.karte, frei: a }); } });
         document.body.dataset.status = "kriegsrat";
       };
@@ -256,7 +260,7 @@ async function start() {
           onEinfuehrung: () => { speicher.loesche(EF.SPEICHER); weiter({ einfuehrung: true }); } });   // Wiederholen: startet immer neu
         document.body.dataset.status = "startseite";
       };
-      abgleichBeiRueckkehr([KAMPAGNE_SPEICHER, ...MI.alleMissionen(K).map((m) => missionSpeicher(m.id)), ...FREIE_KARTEN.map((k) => speicherName({ karte: k.id })), ...Array.from({ length: SPEICHERPLAETZE }, (_, i) => platzSchluessel(i + 1))]);
+      abgleichBeiRueckkehr([KAMPAGNE_SPEICHER, ...MI.alleMissionen(K).map((m) => missionSpeicher(m.id)), ...alleSpeicherNamen(), ...Array.from({ length: SPEICHERPLAETZE }, (_, i) => platzSchluessel(i + 1))]);
       const vEl = document.getElementById("version"); if (vEl) vEl.textContent = "v" + VERSION;
       document.body.dataset.version = VERSION;
       // Nach dem Laden/Anmelden zuerst der Startbildschirm; Direktlinks (?ansicht=kampagne, Bot, Mitschauen) gehen wie bisher zur Karte
@@ -288,11 +292,13 @@ async function start() {
   { const vb = vollbildKnopf("neu"); if (vb) document.querySelector(".titel .ton-knopf")?.before(vb); }   // Vollbild (PC/Mac/Linux/iPad)
   if (missionId && (!mission || (!zuschauLauf && !MI.missionOffen(K, kamp, missionId)))) { location.replace("./?ansicht=kampagne"); return; }
   if (efModus) { /* Einführung: „zuletzt“ bleibt unberührt */ } else if (!zuschauLauf && !hfEintrag && !freiWahl && MI.zuletztSetzen(kamp, { mission: missionId, karte: kartenParam })) speichereKampagne(kamp);   // für die anderen Geräte   // für die anderen Geräte
+  // Steht schon ein Dorf da, gilt sein Startplatz (danach richten sich die Anforderungen der Gebiete), nicht der aus der Adresse
+  if (freiWahl) try { const f = JSON.parse(speicher.lies(speicherName(freiWahl)) || "null")?.frei; if (f && Number.isInteger(f.platz)) freiWahl = { ...freiWahl, platz: f.platz, vorrat: f.vorrat || freiWahl.vorrat }; } catch (_) { /* unlesbar: neu */ }
   const kartenId = mission ? mission.karte : kartenParam;
   const roh = await lade("src/daten/karten/" + kartenId + ".json");
   const def = mission ? MI.missionsKarte(K, mission.id, roh) : freiWahl ? karteVorbereiten(roh, freiWahl) : roh;
   const karte = erzeugeKarte(def, themen);
-  const SPEICHER = efModus ? EF.SPEICHER : hfEintrag ? "skaldenfeld-hf-" + hfEintrag.woche : mission ? missionSpeicher(mission.id) : "skaldenfeld-heerfahrt-" + karte.id;   // Herausforderung: nie gespeichert/hochgeladen (jeder Versuch beginnt neu)
+  const SPEICHER = efModus ? EF.SPEICHER : hfEintrag ? "skaldenfeld-hf-" + hfEintrag.woche : mission ? missionSpeicher(mission.id) : freiWahl ? speicherName(freiWahl) : "skaldenfeld-heerfahrt-" + karte.id;   // Herausforderung: nie gespeichert/hochgeladen (jeder Versuch beginnt neu)
   const neuerStand = () => W.neueWirtschaft(karte, def, D);
   const ladeStand = () => { if (hfEintrag) return null; try { const t = zuschauLauf ? zuschauLauf.stand.stand : speicher.lies(SPEICHER); return t ? W.laden(t, karte) : null; } catch (_) { return null; } };
   let efBeendet = false;   // Einführung abgeschlossen/übersprungen: der Zwischenstand wird nicht mehr geschrieben
@@ -312,6 +318,8 @@ async function start() {
     if (!freiWahl) return;
     if (!zustand.frei) { zustand.frei = { platz: freiWahl.platz, vorrat: freiWahl.vorrat, bauen: freiWahl.bauen || "offen" }; if (freiWahl.bauen === "aufstieg" && !(zustand.zeit > 0)) aufstiegStarten(zustand); }
     zustand.frei.bauen = zustand.aufstieg ? "aufstieg" : "offen";   // es zählt, wie das Dorf begonnen wurde
+    zustand.frei.ruhm = kamp.clanRuhm || 0;   // manche Gebiete verlangen Clan-Ruhm aus der Kampagne
+    dorfKennung(zustand);
     aufstiegLaden(zustand);
   };
   freiAnlegen();
@@ -641,9 +649,12 @@ async function start() {
         const p = W.kannBesetzen(karte, zustand, g.id, themen);
         // Handy: Kosten stehen im Knopf („Besetzen · 🌾 40“), die Kostenkästchen entfallen dort
         const kostenText = Object.entries(e.kosten || {}).map(([id, n]) => res(id).icon + " " + zahl(n)).join(" ");
-        teile.push(mitKlasse("p-besetzen", abschnitt(tr("Besetzen", "Occupy"), chipsVon(e.kosten, p.fehlt),
+        const noetig = W.besetzenBraucht(karte, zustand, g.id, themen);   // Freies Spiel: jedes Gebiet hat eigene Bedingungen (Krieger, Gebäude, Gebiete …)
+        teile.push(mitKlasse("p-besetzen", abschnitt(tr("Besetzen", "Occupy"),
+          noetig.length ? el("ul", { class: "fordern" }, noetig.map((x) => el("li", { class: x.erfuellt ? "ok" : null }, el("span", {}, (x.erfuellt ? "✓ " : "✗ ") + x.text), x.erfuellt || x.soll < 2 ? null : dyn("b", {}, x.ist + " / " + x.soll)))) : null,
+          noetig.length ? el("div", { class: "dim kl" }, tr("Kosten:", "Cost:")) : null, chipsVon(e.kosten, p.fehlt),
           el("button", { class: "knopf", type: "button", "data-bot": "besetzen", disabled: !p.ok, onclick: () => besetze(g) }, tr("Besetzen", "Occupy"), kostenText ? el("span", { class: "nh" }, " · " + kostenText) : null),
-          p.ok ? null : dyn("div", { class: "warn kl" }, p.grund))));
+          p.ok || (p.braucht && p.braucht.some((x) => !x.erfuellt)) ? null : dyn("div", { class: "warn kl" }, p.grund))));
       } else if (e.art === "waechter" || e.art === "angriff") {
         const vt = A.verteidiger(zustand, g.id), meine = A.spielerEinheiten(zustand);
         const titel = e.art === "angriff" ? tr("Angriff auf die Festung", "Assault on the fortress") : tr("Wächter besiegen", "Defeat the guardians");
@@ -1740,7 +1751,7 @@ async function start() {
     const kev = KI.kiTakt(karte, zustand, D, E, themen, sek);
     const alle = kev.length ? ev.concat(kev) : ev;
     armeeEreignisse(alle);
-    if (freiWahl) { fundeSchritt(sek); aufstiegSchritt(sek); }
+    if (freiWahl) { fundeSchritt(sek); aufstiegSchritt(sek); meisterSchritt(sek); }
     if (mission) missionsSchritt(alle, sek);
     bossAnzeige();
     endgegner.schritt(zustand, !!zustand.mission?.ende);   // Endgegner-Balken oben (Eisriese …), höchstens 5× je Sekunde
@@ -1769,11 +1780,65 @@ async function start() {
     const vorTempo = tempoFaktor; setzeTempo(0);
     aufstiegTakt(zustand, karte);
     zeigeAufstieg({ z: zustand, karte, ware: rn, wahl: typeof wahl === "string" ? wahl : null,
-      onFrei: (id, neuerRang) => { ui("ziel"); if (neuerRang) toast(tr("⬆️ Rang ", "⬆️ Rank ") + neuerRang + ": " + rangName(neuerRang), false, true, null); bauSig = ""; nachAktion(); aufstiegAnzeige(); },
+      onFrei: (id, neuerRang) => { ui("ziel"); if (neuerRang) toast(tr("⬆️ Rang ", "⬆️ Rank ") + neuerRang + ": " + rangName(neuerRang), false, true, null); bauSig = ""; nachAktion(); aufstiegAnzeige(); meisterAnzeige(); },
+      onMerk: () => { speichere(); meisterAnzeige(); },
       onZu: () => { if (vorTempo > 0 && tempoFaktor === 0) setzeTempo(vorTempo); aufstiegAnzeige(); } });
   }
   for (const k of aufstiegKnoepfe) if (k) k.onclick = () => aufstiegOeffnen();
   aufstiegAnzeige();
+  // ----- Karte meistern (Wunsch Sebastian 25.12.2026): Zielliste im Freien Spiel; geschafft zählt sie im Kriegsrat mit -----
+  let meisterRest = 0, meisterSig = "", meisterZu = kleinesGeraet.matches;
+  const meisterBox = document.getElementById("frei-ziele"), meisterChip = document.getElementById("b-frei-ziele");
+  function meisterSchritt(sek) {
+    if ((meisterRest += sek) < 1) return;
+    meisterRest = 0;
+    const r = meistern(zustand, karte, kamp);
+    if (r.neu) { speichereKampagne(kamp); speichere(); allesHochladen(); ui("ziel"); meisterFenster(r.anzahl); }
+    meisterAnzeige();
+  }
+  // Leichtestes Gebiet, das an dein Land grenzt: das nächste Ziel auf dem Weg
+  function naechstesGebiet() {
+    const folge = FOLGE[karte.id]?.[zustand.frei?.platz || 0] || [], rang = (g) => { const i = folge.indexOf(g.id); return i < 0 ? 99 : i; };
+    return karte.gebiete.filter((g) => zustand.besitz[g.id] === "neutral" && grenztAnEigenes(karte, zustand, g.id)).sort((a, b) => rang(a) - rang(b))[0] || null;
+  }
+  function meisterAnzeige() {
+    if (!meisterBox) return;
+    const an = !!freiWahl;
+    if (!an) { meisterBox.hidden = true; if (meisterChip) meisterChip.hidden = true; return; }
+    const ziele = meisterZiele(zustand, karte), k = meisterKurz(zustand, karte), g = naechstesGebiet(), fertig = !!zustand.frei?.gemeistert;
+    const zwischen = zwischenziele(zustand, karte), fn = (id) => tx(aufstiegFeld(id), "name");   // im Baum gesetzte Ziele
+    const sig = JSON.stringify([meisterZu, ziele.map((x) => [x.ist, x.soll]), g?.id, fertig, zwischen]);
+    if (sig === meisterSig) return;
+    meisterSig = sig; meisterBox.hidden = false; meisterBox.classList.toggle("zu", meisterZu);
+    const kopf = fertig ? tr("🏆 Karte gemeistert", "🏆 Map mastered") : tr("🏆 Karte meistern ", "🏆 Master the map ") + k.erfuellt + "/" + k.gesamt;
+    meisterBox.setAttribute("aria-expanded", String(!meisterZu));
+    if (meisterChip) { meisterChip.hidden = false; meisterChip.textContent = "🏆 " + (fertig ? "✓" : k.erfuellt + "/" + k.gesamt); meisterChip.classList.toggle("auf", !meisterZu); meisterChip.setAttribute("aria-expanded", String(!meisterZu)); meisterChip.setAttribute("aria-label", kopf); }
+    meisterBox.replaceChildren(el("div", { class: "zk" }, el("span", {}, kopf), el("span", { class: "zp" }, meisterZu ? "▾" : "▴")),
+      ...(meisterZu ? [] : [el("ul", {}, ziele.map((x) => el("li", { class: x.erfuellt ? "ok" : null }, (x.erfuellt ? "✓ " : "• ") + x.text, x.erfuellt ? null : el("div", { class: "zfl" }, el("div", { class: "zf" }, el("span", { class: "zfz" }, x.ist + " / " + x.soll), el("span", { class: "zfb" }, el("i", { style: "width:" + Math.round((100 * x.ist) / x.soll) + "%" }))))))),
+        zwischen.length ? el("div", { class: "fz-zwischen" }, el("div", { class: "fz-titel" }, tr("🎯 Zwischenziele", "🎯 Interim goals")), zwischen.map((x) => el("div", { class: "fz-ziel" + (x.bereit ? " bereit" : ""), "data-feld": x.id },
+          el("b", {}, fn(x.id)), el("span", { class: "dim" }, x.offen > 1 ? tr(" · noch " + x.offen + " Felder", " · " + x.offen + " fields left") : ""),
+          el("div", {}, x.bereit ? tr("Jetzt freischalten: ", "Unlock now: ") + fn(x.schritt) : (x.schritt !== x.id ? tr("Als Nächstes ", "Next ") + fn(x.schritt) + ": " : "") + aufstiegZielText(aufstiegFeld(x.schritt).bedingung, rn) + (x.soll > 1 ? " (" + x.ist + "/" + x.soll + ")" : ""))))) : null,
+        g ? el("div", { class: "fz-naechstes" }, tr("Nächstes Gebiet: ", "Next territory: "), el("b", {}, gname(g))) : null].filter(Boolean)));
+  }
+  const meisterUmschalten = (e) => {
+    const g = !meisterZu && e?.target?.closest?.(".fz-naechstes") ? naechstesGebiet() : null;   // Tipp auf „Nächstes Gebiet“ führt hin
+    const zf = !meisterZu && e?.target?.closest?.(".fz-ziel"); if (zf) { aufstiegOeffnen(zf.dataset.feld); return; }   // Zwischenziel: Baum öffnen
+    if (g) { ansicht.waehle({ typ: "gebiet", id: g.id }); ansicht.hinzoomen(g.id); if (!kleinesGeraet.matches) return; }
+    meisterZu = !meisterZu; meisterSig = ""; meisterAnzeige();
+  };
+  if (meisterBox) meisterBox.onclick = meisterUmschalten;
+  if (meisterChip) meisterChip.onclick = () => meisterUmschalten();
+  function meisterFenster(anzahl) {
+    const vorTempo = tempoFaktor; setzeTempo(0);
+    const zu = () => { document.removeEventListener("keydown", taste, true); box.remove(); if (vorTempo > 0 && tempoFaktor === 0) setzeTempo(vorTempo); };
+    const taste = (e) => { if (e.key === "Escape") { e.stopPropagation(); zu(); } };
+    const box = el("div", { id: "meister-fenster", class: "k-overlay sieg", role: "dialog", "aria-modal": "true", "aria-label": tr("Karte gemeistert", "Map mastered") },
+      el("div", { class: "k-fenster", style: "text-align:center" }, el("div", { style: "font-size:52px;line-height:1.1" }, "🏆"), el("h2", { style: "margin:6px 0;font:800 30px/1.1 'Grenze Gotisch',Georgia,serif;color:var(--gold)" }, gname(karte) + tr(" gemeistert!", " mastered!")),
+        el("p", { style: "margin:0 0 14px;font-weight:700" }, tr("Das ganze Land gehört dir. Diese Karte hast du jetzt ", "The whole land is yours. You have now mastered this map ") + anzahl + tr("× gemeistert. Du kannst hier in Ruhe weiterbauen.", "×. You can keep building here in peace.")),
+        el("button", { class: "k-knopf", type: "button", onclick: zu }, tr("Weiterbauen", "Keep building"))));
+    document.body.append(box); document.addEventListener("keydown", taste, true); box.querySelector("button").focus();
+  }
+  meisterAnzeige();
   // Hinweis bei gesperrter Ausbaustufe: welches Feld im Baum sie freischaltet
   function aufstiegHinweis(typ, stufe) {
     const f = zustand.aufstieg ? aufstiegFehlt(typ, stufe) : null;
@@ -2150,12 +2215,12 @@ async function start() {
     k.onclick = () => {
       const vorTempo = tempoFaktor; setzeTempo(0);
       zeigeSpielstaende({ sp: speicher, aktuell: { stand: () => { speichere(); return W.speichern(zustand); }, name: gname(karte) },
-        ladeFrage: (p) => p.karte !== karte.id && speicher.lies(speicherName(p)) ? tr("Ersetzt dein Dorf dort. Laden?", "Replaces your village there. Load?") : tr("Jetziges Spiel verlassen?", "Leave current game?"),
+        ladeFrage: (p) => speicherName(p) !== SPEICHER && speicher.lies(speicherName(p)) ? tr("Ersetzt dein Dorf dort. Laden?", "Replaces your village there. Load?") : tr("Jetziges Spiel verlassen?", "Leave current game?"),
         onZu: () => { if (vorTempo > 0 && tempoFaktor === 0) setzeTempo(vorTempo); },
         onLaden: (nr) => {
           const l = platzLaden(speicher, nr); if (!l) return;
           setzeTempo(0); efBeendet = true;   // ab hier nichts mehr vom jetzigen Spiel speichern
-          speicher.setze(speicherName(l), l.stand); allesHochladen();
+          speicher.setze(speicherName({ karte: l.karte, ...l.frei }), l.stand); allesHochladen();
           history.replaceState(null, "", freiAdresse({ karte: l.karte, ...l.frei })); merkeAdresse(); neuLaden();
         } });
     };

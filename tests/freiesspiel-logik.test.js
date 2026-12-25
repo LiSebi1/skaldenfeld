@@ -147,7 +147,7 @@ test("jeder Startplatz auf jeder Karte: Langhaus steht dort, alles andere neutra
     const vorher = JSON.stringify(def), v = karteVorbereiten(def, { karte: k.id, platz, vorrat: "normal" }), name = k.id + " Platz " + (platz + 1);
     gleich(JSON.stringify(def), vorher, name + ": Original verändert");
     gleich(v.gebiete.filter((g) => g.besitz === "spieler").map((g) => g.id), [id], name);
-    wahr(v.gebiete.every((g) => g.id === id ? g.eroberung === null : g.eroberung.art === "besetzen" && !g.eroberung.gegner && g.eroberung.kosten.nahrung > 0), name + ": friedlich");
+    wahr(v.gebiete.every((g) => g.id === id ? g.eroberung === null : g.eroberung.art === "besetzen" && !g.eroberung.gegner && Object.values(g.eroberung.kosten).some((n) => n > 0)), name + ": friedlich");
     wahr(!v.ki && v.friedlich && v.ohneRuhm, name);
     const karte = erzeugeKarte(v, T), z = neueWirtschaft(karte, v, D);
     gleich(z.bebaut[id][0]?.typ, "langhaus", name + ": Langhaus");

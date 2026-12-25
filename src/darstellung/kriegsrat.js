@@ -6,6 +6,7 @@ import { neueAuswahl, auswahlPruefen } from "../logik/freiesspiel.js";
 import { kartenListe, kartenName, waehleKarte, waehlePlatz, waehleVorrat, waehleBauen, satz, texte } from "../logik/kriegsrat.js";
 import { zeigeSpielstaende } from "./spielstandfenster.js";
 import { liste as staendeListe } from "../logik/spielstaende.js";
+import { gemeistertText } from "../logik/meistern.js";
 import { t } from "../sprache.js";
 
 // Kartenbilder (web/bilder/frei-<id>.webp, mit dem Kartenzeichner des Spiels aufgenommen) und die Lage der Startplätze darauf (0..1)
@@ -73,6 +74,9 @@ const CSS = `
 #kriegsrat .kr-seg{display:flex;gap:3px;padding:3px;border-radius:12px;background:rgba(0,0,0,.4);border:1px solid var(--rand)}
 #kriegsrat .kr-seg button{flex:1 1 0;min-height:44px;min-width:0;padding:2px 6px;border:0;border-radius:9px;background:transparent;font-weight:800;color:var(--dim)}
 #kriegsrat .kr-seg button[aria-pressed=true]{background:linear-gradient(180deg,#6b5433,#4a3921);color:#fff;box-shadow:inset 0 0 0 1px var(--gold)}
+#kriegsrat .kr-seg button i{display:block;font:800 11px/1.1 'Nunito',sans-serif;color:var(--eis)}
+#kriegsrat .kr-karten small.kr-meister{color:var(--gold);padding-bottom:6px}
+#kriegsrat .kr-karten small.kr-noch{color:var(--dim);font-weight:700;opacity:.8}
 #kriegsrat .kr-hin.kr-bau{margin:6px 0 14px}
 #kriegsrat .kr-hin{margin:8px 0 0;font-size:13px;font-weight:700;color:var(--dim)}
 #kriegsrat .kr-fuss{flex:none;background:linear-gradient(180deg,rgba(36,28,22,.98),rgba(16,12,11,.99));border-top:2px solid rgba(233,192,90,.55);box-shadow:0 -10px 30px rgba(0,0,0,.55);padding:8px max(16px,var(--sar)) calc(8px + var(--sab)) max(16px,var(--sal))}
@@ -134,14 +138,17 @@ function maleJarl(cv, zeit, kopf) {
   zeichneEinheit(c, 0, 0, { typ: "jarl", pose: "stehen", blick: "rechts", t: zeit, seite: "spieler", ausruestung: 0, ohneBoden: true });
 }
 
-// opts: { kamp, gespeichert(kartenId) → { platz, vorrat, bauen }|null (gespeichertes Dorf), auswahl? (Startwert), onStart(auswahl, neu), onZurueck(), staende?: { sp, onLaden(nr) } (Knopf „Laden“) }
+// opts: { kamp, gemeistert(kartenId) → Zahl, gespeichert(kartenId, bauen) → { platz, vorrat, bauen }|null (gespeichertes Dorf), auswahl? (Startwert), onStart(auswahl, neu), onZurueck(), staende?: { sp, onLaden(nr) } (Knopf „Laden“) }
 export function zeigeKriegsrat(opts) {
   if (!document.getElementById("kriegsrat-css")) { const st = el("style", { id: "kriegsrat-css" }); st.textContent = CSS; document.head.append(st); }
   document.getElementById("kriegsrat")?.remove();
   const T = texte(), kamp = opts.kamp;
   let a = auswahlPruefen(opts.auswahl || neueAuswahl(), kamp), frage = false;
-  const dorf = () => opts.gespeichert?.(a.karte) || null;
-  const uebernehmen = () => { const d = dorf(); if (d) a = waehleBauen(waehleVorrat(waehlePlatz(a, d.platz || 0, kamp), d.vorrat || "normal", kamp), d.bauen || "offen", kamp); };   // gespeichertes Dorf: seinen Platz zeigen
+  // Je Karte zwei Dörfer: „Alles offen“ und „Aufstieg“ (Wunsch Sebastian 25.12.2026), jedes mit eigenem „Weiterspielen“
+  const dorf = (bauen = a.bauen) => opts.gespeichert?.(a.karte, bauen) || null;
+  const passendeArt = () => { const andere = a.bauen === "offen" ? "aufstieg" : "offen"; if (!dorf() && dorf(andere)) a = waehleBauen(a, andere, kamp); };   // steht nur eines da, dieses zeigen
+  const uebernehmen = () => { const d = dorf(); if (d) a = waehleVorrat(waehlePlatz(a, d.platz || 0, kamp), d.vorrat || "normal", kamp); };   // gespeichertes Dorf: seinen Platz zeigen
+  if (!opts.auswahl) passendeArt();
   uebernehmen();
 
   const grund = el("canvas", { "aria-hidden": "true" }), bild = el("img", { alt: "" }), schrift = el("figcaption"), feld = el("figure", { class: "kr-feld" }, bild, schrift);
@@ -154,7 +161,7 @@ export function zeigeKriegsrat(opts) {
   const schnell = [[T.ruhe, true], [t("1 gegen 1", "1 vs 1")], [t("2 gegen 1", "2 vs 1")], [t("Alle gegen dich", "All against you")]].map(([x, an]) => el("span", { class: an ? "an" : null }, x, an ? null : el("i", {}, T.bald)));
   // Gespeicherte Spiele (sechs Plätze): lädt direkt ins Spiel; steht auf der Karte schon ein Dorf, wird vorher gefragt
   const ladenKnopf = opts.staende ? el("button", { type: "button", class: "kr-zurueck", id: "kr-laden", onclick: () => zeigeSpielstaende({ sp: opts.staende.sp, onLaden: (nr) => zu(() => opts.staende.onLaden(nr)), onZu: ladenPruefen,
-    ladeFrage: (p) => (opts.gespeichert?.(p.karte) ? t("Ersetzt dein Dorf dort. Laden?", "Replaces your village there. Load?") : null) }) }, t("💾 Laden", "💾 Load")) : null;
+    ladeFrage: (p) => (opts.gespeichert?.(p.karte, p.bauen) ? t("Ersetzt dein Dorf dort. Laden?", "Replaces your village there. Load?") : null) }) }, t("💾 Laden", "💾 Load")) : null;
   function ladenPruefen() { if (ladenKnopf) ladenKnopf.hidden = !staendeListe(opts.staende.sp).some((p) => !p.leer); }
   ladenPruefen();
   const wurzel = el("section", { id: "kriegsrat", "aria-label": T.titel },
@@ -205,15 +212,15 @@ export function zeigeKriegsrat(opts) {
   function render() {
     const fokus = document.activeElement?.dataset?.k;
     kartenBox.replaceChildren(...kartenListe(kamp).map((k) => el("button", { type: "button", "data-k": "karte-" + k.id, "aria-pressed": String(k.id === a.karte), "aria-disabled": k.offen ? null : "true",
-      onclick: () => { if (!k.offen) return; a = waehleKarte(a, k.id, kamp); frage = false; uebernehmen(); render(); } },
-      el("img", { src: "web/bilder/frei-" + k.id + "-klein.webp", alt: "", loading: "lazy" }), el("strong", {}, k.name), el("small", {}, k.zeile), k.offen ? null : el("em", { html: SCHLOSS }, k.sperre))));
+      onclick: () => { if (!k.offen) return; a = waehleKarte(a, k.id, kamp); frage = false; passendeArt(); uebernehmen(); render(); } },
+      el("img", { src: "web/bilder/frei-" + k.id + "-klein.webp", alt: "", loading: "lazy" }), el("strong", {}, k.name), el("small", {}, k.zeile), k.offen ? el("small", { class: "kr-meister" + (opts.gemeistert?.(k.id) ? "" : " kr-noch") }, opts.gemeistert?.(k.id) ? "🏆 " + gemeistertText(opts.gemeistert(k.id)) : t("noch nicht gemeistert", "not mastered yet")) : null, k.offen ? null : el("em", { html: SCHLOSS }, k.sperre))));
     vorratBox.replaceChildren(...["wenig", "normal", "viel"].map((v) => el("button", { type: "button", "data-k": "vorrat-" + v, "aria-pressed": String(v === a.vorrat), onclick: () => { a = waehleVorrat(a, v, kamp); render(); } }, T[v])));
-    bauBox.replaceChildren(...["offen", "aufstieg"].map((b) => el("button", { type: "button", "data-k": "bauen-" + b, "aria-pressed": String(b === a.bauen), onclick: () => { a = waehleBauen(a, b, kamp); frage = false; render(); } }, T[b])));
+    bauBox.replaceChildren(...["offen", "aufstieg"].map((b) => el("button", { type: "button", "data-k": "bauen-" + b, "aria-pressed": String(b === a.bauen), onclick: () => { a = waehleBauen(a, b, kamp); frage = false; uebernehmen(); render(); } }, T[b], dorf(b) ? el("i", {}, t("dein Dorf", "your village")) : null)));
     bauWort.textContent = a.bauen === "aufstieg" ? T.aufstiegU : T.offenU;
-    const d = dorf(), gleich = d && (d.platz || 0) === a.platz && (d.vorrat || "normal") === a.vorrat && (d.bauen || "offen") === a.bauen;
-    wort.textContent = d ? kartenName(a.karte) + ": " + t("Hier steht schon dein Dorf.", "Your village already stands here.") : satz(a);
+    const d = dorf(), gleich = d && (d.platz || 0) === a.platz && (d.vorrat || "normal") === a.vorrat;
+    wort.textContent = d ? kartenName(a.karte) + ": " + (a.bauen === "aufstieg" ? t("Dein Dorf im Aufstieg steht schon hier.", "Your Rise village already stands here.") : t("Dein Dorf mit „Alles offen“ steht schon hier.", "Your “Everything open” village already stands here.")) : satz(a);
     // Gibt es schon ein Dorf auf dieser Karte: weiterspielen – oder (mit Rückfrage) neu beginnen
-    los.textContent = d ? T.weiter : T.los; los.onclick = () => zu(() => opts.onStart(d ? { ...a, platz: d.platz || 0, vorrat: d.vorrat || "normal", bauen: d.bauen || "offen" } : a, false));
+    los.textContent = d ? T.weiter : T.los; los.onclick = () => zu(() => opts.onStart(d ? { ...a, platz: d.platz || 0, vorrat: d.vorrat || "normal" } : a, false));
     neu.hidden = !d; neu.classList.toggle("frage", frage); neu.textContent = frage ? t("Dorf wirklich ersetzen?", "Really replace village?") : gleich ? T.neu : t("Hier neu beginnen", "Start over here");
     neu.onclick = () => { if (!frage) { frage = true; render(); neu.focus(); return; } zu(() => opts.onStart(a, true)); };
     baueTisch(); bildMalen(performance.now());

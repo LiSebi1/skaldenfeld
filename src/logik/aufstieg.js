@@ -59,6 +59,9 @@ export function fortschritt(bedingung, z, karte) {
         }
       }
       break;
+    case "ruhm":
+      ist = z.frei?.ruhm || 0;
+      break;
     default:
       return { ist: 0, soll: 1, erfuellt: false };
   }
@@ -154,6 +157,7 @@ export function aufstiegLaden(z) {
 
   z.aufstieg.frei = saubereFrei;
   z.aufstieg.ziel = saubereZiel;
+  if (z.aufstieg.merk !== undefined) merkSaeubern(z);
   z.freigeschaltet = freiAus(saubereFrei);
 }
 
@@ -182,6 +186,7 @@ export function freischalten(z, karte, id) {
   const alterRang = rang(z.aufstieg.frei);
   
   z.aufstieg.frei.push(id);
+  if (z.aufstieg.merk) merkSaeubern(z);   // erreichtes Zwischenziel fällt weg
   z.freigeschaltet = freiAus(z.aufstieg.frei);
   
   const neuerRang = rang(z.aufstieg.frei);
@@ -212,6 +217,23 @@ export function fehlt(typ, stufe) {
   return null;
 }
 
+// Ein Gebäude mit Artikel, allein, mehrere (deutsch / englisch)
+const HAEUSER = {
+  langhaus: ["ein Langhaus", "Langhaus", "Langhäuser", "a Longhouse", "Longhouse", "Longhouses"], haus: ["ein Wohnhaus", "Wohnhaus", "Wohnhäuser", "a House", "House", "Houses"],
+  holzfaeller: ["eine Holzfällerhütte", "Holzfällerhütte", "Holzfällerhütten", "a Woodcutter's Hut", "Woodcutter's Hut", "Woodcutter's Huts"], jaeger: ["eine Jagdhütte", "Jagdhütte", "Jagdhütten", "a Hunter's Lodge", "Hunter's Lodge", "Hunter's Lodges"],
+  hof: ["einen Viehhof", "Viehhof", "Viehhöfe", "a Cattle Farm", "Cattle Farm", "Cattle Farms"], fischer: ["eine Fischerhütte", "Fischerhütte", "Fischerhütten", "a Fisher's Hut", "Fisher's Hut", "Fisher's Huts"],
+  getreidefarm: ["eine Getreidefarm", "Getreidefarm", "Getreidefarmen", "a Grain Farm", "Grain Farm", "Grain Farms"], steinmetz: ["einen Steinbruch", "Steinbruch", "Steinbrüche", "a Quarry", "Quarry", "Quarries"],
+  mine: ["eine Mine", "Mine", "Minen", "a Mine", "Mine", "Mines"], schmelze: ["eine Schmelze", "Schmelze", "Schmelzen", "a Smelter", "Smelter", "Smelters"], koehlerei: ["eine Köhlerei", "Köhlerei", "Köhlereien", "a Charcoal Kiln", "Charcoal Kiln", "Charcoal Kilns"],
+  handelsposten: ["einen Handelsposten", "Handelsposten", "Handelsposten", "a Trading Post", "Trading Post", "Trading Posts"], schmiede: ["eine Schmiede", "Schmiede", "Schmieden", "a Smithy", "Smithy", "Smithies"],
+  kriegerhalle: ["eine Kriegerhalle", "Kriegerhalle", "Kriegerhallen", "a Warrior Hall", "Warrior Hall", "Warrior Halls"], wachturm: ["einen Wachturm", "Wachturm", "Wachtürme", "a Watchtower", "Watchtower", "Watchtowers"], lager: ["ein Lagerhaus", "Lagerhaus", "Lagerhäuser", "a Storehouse", "Storehouse", "Storehouses"]
+};
+export function gebaeudeText(typ, stufe, n) {
+  const h = HAEUSER[typ]; if (!h) return typ;
+  const satz = (de, en) => t(de[0].toUpperCase() + de.slice(1) + " haben", "Have " + en);
+  if (n > 1) return satz(n + " " + h[2] + (stufe > 1 ? " auf Stufe " + stufe : ""), n + " " + h[5] + (stufe > 1 ? " at level " + stufe : ""));
+  return stufe > 1 ? satz(h[1] + " auf Stufe " + stufe, "the " + h[4] + " at level " + stufe) : satz(h[0], h[3]);
+}
+
 export function zielText(bedingung, warenName) {
   if (!bedingung) return t("Ziel", "Goal");
   const n = bedingung.n || 1;
@@ -235,8 +257,9 @@ export function zielText(bedingung, warenName) {
       }
       break;
     case "gebaeude":
-      const typName = bedingung.typ === "mine" ? t("Minen", "mines") : t("Holzfällerhütten", "Woodcutter's Huts");
-      return bedingung.stufe > 1 ? t(`${n} ${typName} auf Stufe ${bedingung.stufe} haben`, `Have ${n} ${typName} at level ${bedingung.stufe}`) : t(`${n} ${typName} haben`, `Have ${n} ${typName}`);
+      return gebaeudeText(bedingung.typ, bedingung.stufe || 1, n);
+    case "ruhm":
+      return t(`${n} Clan-Ruhm haben (aus der Kampagne)`, `Have ${n} Clan Renown (from the campaign)`);
   }
   return t("Ziel", "Goal");
 }
@@ -337,4 +360,130 @@ export function pruefen(felder, start) {
   }
 
   return fehler;
+}
+
+// ---------- Zwischenziele (Wunsch Sebastian 25.12.2026): Felder im Baum merken, das Spiel zeigt den Weg dorthin ----------
+export const MERK_MAX = 3;
+
+export function wegZu(id, frei) {
+  const f = feld(id);
+  if (!f || frei.includes(id)) return [];
+  const pfad = [];
+  const besucht = new Set();
+
+  const besuche = (fid) => {
+    if (besucht.has(fid)) return;
+    const ff = feld(fid);
+    if (!ff) return;
+    if (frei.includes(fid)) return;
+    besucht.add(fid);
+    for (const x of FELDER) if (x.aufstieg && x.aufstieg <= ff.rang) besuche(x.id);   // die Felder, die in seinen Rang führen
+    ff.braucht.forEach(besuche);
+    pfad.push(fid);
+  };
+
+  besuche(id);
+
+  const rangVon = (fid) => feld(fid)?.rang || 0;
+  const aufstiegVon = (fid) => feld(fid)?.aufstieg || 0;
+
+  pfad.sort((a, b) => {
+    const ra = rangVon(a), rb = rangVon(b);
+    const aa = aufstiegVon(a), ab = aufstiegVon(b);
+    if (ra !== rb) return ra - rb;
+    if (aa !== ab) return aa - ab;
+    return 0;
+  });
+
+  return pfad;
+}
+
+export function merken(z, id) {
+  if (!z || !z.aufstieg) return { ok: false, voll: false };
+  const f = feld(id);
+  if (!f) return { ok: false, voll: false };
+  if (z.aufstieg.frei.includes(id)) return { ok: false, voll: false };
+  
+  const merk = z.aufstieg.merk || [];
+  const istGemerkt = merk.includes(id);
+  
+  if (istGemerkt) {
+    z.aufstieg.merk = merk.filter(m => m !== id);
+    return { ok: true, gemerkt: false };
+  }
+  
+  if (merk.length >= MERK_MAX) return { ok: false, voll: true };
+  
+  z.aufstieg.merk = [...merk, id];
+  return { ok: true, gemerkt: true };
+}
+
+export function gemerkt(z, id) {
+  if (!z || !z.aufstieg || !z.aufstieg.merk) return false;
+  return z.aufstieg.merk.includes(id);
+}
+
+export function merkSaeubern(z) {
+  if (!z || !z.aufstieg) return;
+  if (!Array.isArray(z.aufstieg.merk)) {
+    z.aufstieg.merk = [];
+    return;
+  }
+  const saubere = [];
+  const gesehen = new Set();
+  for (const id of z.aufstieg.merk) {
+    if (typeof id !== "string" || gesehen.has(id)) continue;
+    const f = feld(id);
+    if (!f) continue;
+    if (z.aufstieg.frei.includes(id)) continue;
+    saubere.push(id);
+    gesehen.add(id);
+  }
+  z.aufstieg.merk = saubere.slice(0, MERK_MAX);
+}
+
+export function zwischenziele(z, karte) {
+  if (!z || !z.aufstieg || !z.aufstieg.merk) return [];
+  const ergebnis = [];
+  for (const id of z.aufstieg.merk) {
+    if (z.aufstieg.frei.includes(id) || !feld(id)) continue;
+    const weg = wegZu(id, z.aufstieg.frei);
+    if (weg.length === 0) continue;
+    
+    let schrittId = null;
+    let istBereit = false;
+    
+    for (const wid of weg) {
+      const zustaend = zustand(wid, z, karte);
+      if (zustaend === "bereit") {
+        schrittId = wid;
+        istBereit = true;
+        break;
+      }
+      if (zustaend === "offen" && !schrittId) {
+        schrittId = wid;
+      }
+    }
+    
+    if (!schrittId) continue;
+    
+    const schrittFeld = feld(schrittId);
+    let ist = 0, soll = 0;
+    if (schrittFeld.bedingung) {
+      const prog = fortschritt(schrittFeld.bedingung, z, karte);
+      ist = prog.ist;
+      soll = prog.soll;
+      if (istBereit) ist = soll;
+    }
+    
+    ergebnis.push({
+      id,
+      offen: weg.length,
+      schritt: schrittId,
+      bereit: istBereit,
+      ist,
+      soll
+    });
+  }
+  return ergebnis;
 }

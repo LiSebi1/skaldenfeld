@@ -4,6 +4,27 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.190 — 25.12.2026
+Freies Spiel: jedes Gebiet hat eigene Bedingungen, Karten lassen sich meistern, eigene Zwischenziele. Dazu ein Fehler beim Antippen von Bauplätzen behoben.
+
+### Hinzugefügt
+- **Eigene Bedingungen je Gebiet:** Im Freien Spiel verlangt jedes Gebiet etwas anderes, zum Beispiel 8 Krieger, einen Steinbruch auf Stufe 2, 24 Bewohner, eine Zahl eigener Gebiete oder Clan-Ruhm aus der Kampagne. Dazu kommen Kosten in Nahrung, Holz, Stein, Metall oder Silber. Das letzte Gebiet ist das schwerste. Im Gebiet steht, was erfüllt ist und was fehlt.
+- **Karte meistern:** Alle Gebiete besitzen, Langhaus auf Stufe 3 und beim „Aufstieg“ alle Felder frei. Eine Zielliste zeigt den Stand und das nächste Gebiet. Im Kriegsrat steht auf jeder Karte, wie oft du sie gemeistert hast. Jedes Dorf zählt einmal.
+- **Zwischenziele im Aufstieg:** Bis zu drei Felder lassen sich als Ziel setzen, auch gesperrte. Das Spiel zeigt, wie viele Felder noch fehlen und was als Nächstes zu tun ist.
+- **Zwei Dörfer je Karte:** „Alles offen“ und „Aufstieg“ haben jeweils ein eigenes Dorf mit eigenem „Weiterspielen“. Bestehende Aufstiegs-Dörfer ziehen von selbst um.
+- **Aufstiegs-Baum:** Verbindungen sind breiter, heller und haben Pfeile. Die Linien zum gewählten Feld leuchten blau.
+
+### Bugs
+- **Bauplatz ließ sich nicht antippen:** Stand ein Gebäude schräg davor, öffnete der Tipp auf den leeren Platz immer das Gebäude. Das betraf Plätze auf fast allen Karten, auch in der Kampagne. Jetzt gewinnt der leere Platz.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`), darunter: Alle neun Startplätze lassen sich mit und ohne „Aufstieg“ bis zum letzten Gebiet erobern, ohne Sackgasse.
+- Browser (Chromium): jeder leere Bauplatz auf allen neun Karten angetippt. Neue Funktionen in drei Größen (PC, iPad, Handy), Deutsch und Englisch.
+- Nicht selbst geprüft: echtes iPad/iPhone und ein ganzes Spiel ohne Hilfen; die Mengen sind ein erster Vorschlag.
+
+### Danke
+- Sebastian
+
 ## 0.7.189 — 25.12.2026
 Freies Spiel mit Aufstieg: klein beginnen und Gebäude und Krieger Rang für Rang freischalten.
 

@@ -22,7 +22,7 @@ import { BestienGang } from "./bestiegang.js";
 import { Gehbewegung } from "./gehbewegung.js";
 import { zeichneErzBrocken, bodenSchatten, bodenFuss, schneeSchatten, schneeStein, schneeKappe, schneeFuss, KALT_STEIN } from "./erzgrafik.js";
 import { zeichneFelsKachel, FELS_RGB } from "./felsgrafik.js";
-import { gebaeudeUnter } from "./treffer.js";
+import { trefferWahl } from "./treffer.js";
 import { t as tr, tx } from "../sprache.js";
 import { hafenAnlage, schiffZustand, arbeiterZustand } from "../logik/hafen.js";
 import { stilFuer, zeichneStegKachel, zeichneStand, zeichneKran, zeichneKram, zeichneHandelsschiff } from "./hafengrafik.js";
@@ -62,7 +62,7 @@ export function gebietsArt(g, besitz, frostland = false) {
   if (besitz === "gesperrt" || art === "story") return { art: "story", icon: "🔒", text: tr("Durch die Geschichte", "Through the story"), farbe: "#9a90a8" };
   if (besitz === "gegner") return { art: "kampf", icon: "🏴", text: tr("Rabenclan – besiege die Besatzung", "Raven Clan – defeat the garrison"), farbe: "#c8503c" };   // vom Rabenclan besetzt
   if (art === "waechter" || art === "angriff") return { art: "kampf", icon: "⚔️", text: tr("Nur durch Angriff", "Attack only"), farbe: "#c8503c" };
-  if (art === "besetzen") return { art: "guete", icon: "💰", text: tr("Mit Gütern holbar", "Obtainable with goods"), farbe: "#d9a441" };
+  if (art === "besetzen") return { art: "guete", icon: g.eroberung.braucht?.length ? "📜" : "💰", text: g.eroberung.braucht?.length ? tr("Hat eigene Bedingungen", "Has its own conditions") : tr("Mit Gütern holbar", "Obtainable with goods"), farbe: "#d9a441" };
   return null;
 }
 
@@ -862,7 +862,7 @@ export class GebietskarteAnsicht {
       // ein leerer Bauplatz wird über seine Kachel getroffen – liegt er weiter vorn, hat er Vorrang
       const kand = [];
       const bp = this.sicht[g.index] !== "nebel" ? bauplatzBei(this.karte, t.x, t.y) : null;
-      if (bp) { const [cx, cy] = iso(bp.platz.x + 0.5, bp.platz.y + 0.5); kand.push({ cx, cy: cy + 1e-3, typ: "_kachel", id: bp.gebiet.id, nr: bp.platz.nr, kachel: true }); }
+      if (bp) { const [cx, cy] = iso(bp.platz.x + 0.5, bp.platz.y + 0.5); kand.push({ cx, cy: cy + 1e-3, typ: "_kachel", id: bp.gebiet.id, nr: bp.platz.nr, kachel: true, leer: !(this.zustand.bebaut[bp.gebiet.id]?.[bp.platz.nr] || this.zustand.ki?.bebaut?.[bp.gebiet.id]?.[bp.platz.nr]) }); }
       for (const q of this.karte.gebiete) {
         if (this.sicht[q.index] === "nebel") continue;
         q.bauplaetze.forEach((p, nr) => {
@@ -872,9 +872,7 @@ export class GebietskarteAnsicht {
           if (Math.abs(cx - w.x) < 40 && Math.abs(cy - w.y) < 80) kand.push({ cx, cy, typ: geb.typ, id: q.id, nr });
         });
       }
-      const kachel = kand.find((c) => c.kachel);
-      const tr = gebaeudeUnter(kand.filter((c) => !c.kachel), w.x, w.y);
-      const wahl = kachel && (!tr || kachel.cy >= tr.cy) ? kachel : tr;
+      const wahl = trefferWahl(kand, w.x, w.y);
       if (wahl) { this.waehle({ typ: "bauplatz", id: wahl.id, nr: wahl.nr }); return; }
     }
     this.waehle({ typ: "gebiet", id: g.id });

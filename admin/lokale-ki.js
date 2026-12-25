@@ -41,10 +41,13 @@
     el.querySelector(".ki-fort i").style.width = (s ? Math.min(100, ms / s / 10) : 0) + "%"; el.querySelector(".ki-fort").hidden = !s;
   }
   var PHASE = { liest: "liest den Auftrag", denkt: "denkt nach", schreibt: "schreibt" };
+  // Belegter Kontext (Auftrag + bisherige Antwort): steht beim Rechner als „… · Kontext 5.582 von 98.304 Token (6 %)“
+  function kontextVon(a) { var r = (R.rechner || []).filter(function (x) { return x.id === a.rechner; })[0], m = r && / · Kontext (\S+ von .+)$/.exec(r.modell); return m ? m[1] : ""; }
   function einzelheiten(a) {
     var d = a.details; if (!d) return "";
     var z = d.phase === "schreibt" && d.gerade ? "Schreibt gerade: <b>" + esc(d.gerade) + "</b>" : esc(PHASE[d.phase] ? PHASE[d.phase].charAt(0).toUpperCase() + PHASE[d.phase].slice(1) : "");
     return '<div class="ki-zeile"><span>' + z + "</span><span class=\"dim\">" + (d.zeichen ? Math.round(d.zeichen).toLocaleString("de-AT") + " Zeichen · " + Math.round(d.tempo || 0) + " je Sekunde" : "") + "</span></div>" +
+      (kontextVon(a) ? '<div class="ki-zeile"><span class="dim">Kontext belegt</span><span class="dim">' + esc(kontextVon(a)) + "</span></div>" : "") +
       d.dateien.map(function (x, i) { var letzte = i === d.dateien.length - 1; return '<div class="ki-zeile ki-datei' + (letzte ? " an" : "") + '"><span>' + (letzte ? "✎ " : "✓ ") + esc(x.name) + "</span><span>" + x.zeilen + (x.zeilen === 1 ? " Zeile" : " Zeilen") + "</span></div>"; }).join("");
   }
   var offen = {}; try { offen = JSON.parse(localStorage.getItem("skaldenfeld-admin-ki") || "{}") || {}; } catch (e) { /* egal */ }

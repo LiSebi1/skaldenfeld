@@ -1,4 +1,5 @@
 // Freies Spiel (Wunsch Sebastian 25.12.2026, Bildschirm „Kriegsrat“): eigene Karten, Auswahl und Vorbereitung. Etappe 1: friedlich („In Ruhe bauen“).
+import { STUFEN, FOLGE } from "./forderungendaten.js";
 export const KARTEN = [
   { id: "zwillingsufer", plaetze: 2, ab: null },
   { id: "dreibund", plaetze: 3, ab: "m5_gluttal" },
@@ -59,7 +60,81 @@ export function auswahlPruefen(a, kamp) {
 
 // Erzeugt den Speicher-Namen
 export function speicherName(a) {
+  if (a.bauen === "aufstieg") {
+    return SPEICHER_VORSATZ + a.karte + "_aufstieg";
+  }
   return SPEICHER_VORSATZ + a.karte;
+}
+
+// Migrated old shared storage to separate 'aufstieg' storage if applicable
+export function doerferTrennen(sp) {
+  const umgezogen = [];
+  for (const karte of KARTEN) {
+    const alterName = SPEICHER_VORSATZ + karte.id;
+    const neuerName = SPEICHER_VORSATZ + karte.id + "_aufstieg";
+    
+    let alterText;
+    try {
+      alterText = sp.lies(alterName);
+    } catch (e) {
+      continue;
+    }
+    
+    if (alterText === null || alterText === undefined) continue;
+    
+    let daten;
+    try {
+      daten = JSON.parse(alterText);
+    } catch (e) {
+      continue;
+    }
+    
+    if (typeof daten !== "object" || daten === null) continue;
+    if (typeof daten.aufstieg !== "object" || daten.aufstieg === null) continue;
+    
+    let neuerText;
+    try {
+      neuerText = sp.lies(neuerName);
+    } catch (e) {
+      continue;
+    }
+    
+    if (neuerText !== null && neuerText !== undefined) continue;
+    
+    try {
+      sp.setze(neuerName, alterText);
+    } catch (e) {
+      continue;
+    }
+    
+    let pruefe;
+    try {
+      pruefe = sp.lies(neuerName);
+    } catch (e) {
+      continue;
+    }
+    
+    if (pruefe !== alterText) continue;
+    
+    try {
+      sp.loesche(alterName);
+    } catch (e) {
+      continue;
+    }
+    
+    umgezogen.push(karte.id);
+  }
+  return umgezogen;
+}
+
+// Returns all storage names for all cards, 'offen' then 'aufstieg' per card
+export function alleSpeicherNamen() {
+  const namen = [];
+  for (const karte of KARTEN) {
+    namen.push(SPEICHER_VORSATZ + karte.id);
+    namen.push(SPEICHER_VORSATZ + karte.id + "_aufstieg");
+  }
+  return namen;
 }
 
 const BESETZEN = { art: "besetzen", kosten: { nahrung: 40 } };   // friedlich: jedes Gebiet lässt sich ohne Kampf besetzen
@@ -69,9 +144,20 @@ const BESETZEN = { art: "besetzen", kosten: { nahrung: 40 } };   // friedlich: j
 export function karteVorbereiten(def, a) {
   const k = JSON.parse(JSON.stringify(def)), plaetze = k.startplaetze || [], faktor = VORRAETE[a?.vorrat] || 1;
   const start = plaetze[a?.platz] || plaetze[0] || k.gebiete.find((g) => g.besitz === "spieler").id;
+  const folge = FOLGE[a?.karte]?.[a?.platz] || FOLGE[a?.karte]?.[0] || [];
   for (const g of k.gebiete) {
     g.besitz = g.id === start ? "spieler" : "neutral";
-    g.eroberung = g.id === start ? null : { ...BESETZEN, kosten: { ...(g.eroberung?.art === "besetzen" && g.eroberung.kosten || BESETZEN.kosten) } };
+    if (g.id === start) {
+      g.eroberung = null;
+    } else {
+      const pos = folge.indexOf(g.id);
+      if (pos >= 0 && STUFEN[a?.karte] && STUFEN[a?.karte][pos]) {
+        const stufe = STUFEN[a?.karte][pos];
+        g.eroberung = JSON.parse(JSON.stringify({ art: "besetzen", kosten: stufe.kosten, braucht: stufe.braucht || [] }));
+      } else {
+        g.eroberung = { ...BESETZEN, kosten: { ...(g.eroberung?.art === "besetzen" && g.eroberung.kosten || BESETZEN.kosten) } };
+      }
+    }
   }
   k.start = { ...k.start, gebaeude: [{ gebiet: start, platz: 0, typ: "langhaus", stufe: 1, arbeiter: 0 }],
     lager: Object.fromEntries(Object.entries(k.start?.lager || {}).map(([w, n]) => [w, Math.round(n * faktor)])) };

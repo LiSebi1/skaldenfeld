@@ -271,7 +271,7 @@ test("zielText deutsch und englisch", () => {
   gleich(zielText({ art: "bewohner", n: 12 }, warenName), "Have 12 people");
   gleich(zielText({ art: "lager", ware: "stein", n: 10 }, warenName), "Have 10 Stone in store");
   gleich(zielText({ art: "merkmal", merkmal: "erz" }, warenName), "Own a territory with ore");
-  gleich(zielText({ art: "gebaeude", typ: "mine", stufe: 2, n: 2 }, warenName), "Have 2 mines at level 2");
+  gleich(zielText({ art: "gebaeude", typ: "mine", stufe: 2, n: 2 }, warenName), "Have 2 Mines at level 2");
   
   spracheFestlegen("de");
 });

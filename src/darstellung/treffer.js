@@ -20,3 +20,13 @@ export function gebaeudeUnter(kandidaten, wx, wy) {
   }
   return best;
 }
+
+// Was wurde angetippt? kandidaten = Gebäude in der Nähe und höchstens eine Kachel { kachel: true, leer }.
+// Ein LEERER Bauplatz, genau auf seiner Kachel getroffen, gewinnt immer: er hat sonst keine andere Stelle zum Antippen. Der (rechteckige) Umriss
+// eines Hauses davor reichte bis über den Platz dahinter – der war damit nie zu bebauen (gemeldet 25.12.2026, Nordhain Platz 5).
+export function trefferWahl(kandidaten, wx, wy) {
+  const kachel = kandidaten.find((c) => c.kachel);
+  if (kachel?.leer) return kachel;
+  const tr = gebaeudeUnter(kandidaten.filter((c) => !c.kachel), wx, wy);
+  return kachel && (!tr || kachel.cy >= tr.cy) ? kachel : tr;
+}

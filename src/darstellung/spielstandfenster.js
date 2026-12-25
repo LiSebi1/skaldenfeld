@@ -55,8 +55,8 @@ export function zeigeSpielstaende({ sp, aktuell = null, ladeFrage = () => null, 
     offen = null;
     ul.replaceChildren(...liste(sp).map((p) => el("li", { class: p.leer ? "leer" : null },
       el("div", { class: "sl-text" }, el("b", {}, p.leer ? t("Platz " + p.nr + ": leer", "Slot " + p.nr + ": empty") : p.name),
-        p.leer ? null : el("small", {}, [p.kartenName, zeitText(p.spielzeit), p.siedler + " " + t("Siedler", "settlers"), p.gebiete + " " + (p.gebiete === 1 ? t("Gebiet", "territory") : t("Gebiete", "territories")),
-          new Date(p.zeit).toLocaleString(t("de-AT", "en-GB"), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })].join(" · "))),
+        p.leer ? null : el("small", {}, [p.kartenName, p.bauen === "aufstieg" ? t("Aufstieg", "Rise") : null, zeitText(p.spielzeit), p.siedler + " " + t("Siedler", "settlers"), p.gebiete + " " + (p.gebiete === 1 ? t("Gebiet", "territory") : t("Gebiete", "territories")),
+          new Date(p.zeit).toLocaleString(t("de-AT", "en-GB"), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })].filter(Boolean).join(" · "))),
       el("div", { class: "sl-knoepfe" },
         aktuell ? knopf(t("Speichern", "Save"), p.leer ? null : t("Überschreiben?", "Overwrite?"), () => {
           const r = speichern(sp, p.nr, aktuell.stand(), feld.value, Date.now()); zeichne(); meldung.textContent = r.ok ? t("Gespeichert.", "Saved.") : r.grund;
