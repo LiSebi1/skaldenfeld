@@ -102,6 +102,7 @@ Du holst die Social-Pakete über deinen eigenen eingeschränkten Link (`/social/
 - `tags`: Schlagwörter für das YouTube-Feld „Tags“ (nur passende; Namen anderer Spiele gibt es dort nie).
 - `kommentar.de` / `kommentar.en` (freiwillig): Vorschlag für den **angepinnten Kommentar** – nach dem Hochladen als Erstes kommentieren und anpinnen.
 - **Eigene Beiträge** (in der Liste „Beitrag“ statt „Release“/„Rangliste“, z. B. „Der erste Endgegner: Der Eisriese“): gleicher Ablauf wie bei Releases – Instagram (Bilder/Clip + Text) und YouTube-Short, beide Haken setzen. Ein Beitrag kann eine Tonspur mit leiser Titelmelodie haben (AAC); das ist gewollt und bleibt beim Hochladen so.
+- **Normales Video** (`art` ist `"video"`, z. B. der Alpha-Trailer; auf der Seite steht „YouTube-Video“ statt „YouTube-Short“): 1920×1080 quer, bis 10 Minuten. Als **normales Video** hochladen (nicht als Short), `vorschaubild` als Thumbnail setzen, Beschreibung samt Kapitelzeiten unverändert übernehmen. Dieses Paket gehört nur auf YouTube, dort gibt es auch nur den YouTube-Haken.
 - Der Short hat meist **keine Tonspur** (Spielaufnahme ohne Ton). Das ist in Ordnung; Ton oder Musik kann beim Hochladen auf YouTube ergänzt werden.
 
 ## Was du tun sollst

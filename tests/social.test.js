@@ -9,7 +9,7 @@ import { createServer, request } from "node:http";
 import { test, gleich, wahr } from "./pruef.js";
 import { kontoAblage } from "../server/konto.js";
 import { adminAblage, adminAnlegen, adminHandler } from "../server/admin.js";
-import { socialHandler, paketeLesen, paketPruefen, zipBauen, zipAusEintraegen, crc32, rangeLesen, museBremse, SOCIAL_GRENZEN, MUSE_FEHLVERSUCHE_PRO_STUNDE, paketStatus } from "../server/social.js";
+import { socialHandler, paketeLesen, paketPruefen, zipBauen, zipAusEintraegen, crc32, rangeLesen, museBremse, SOCIAL_GRENZEN, MUSE_FEHLVERSUCHE_PRO_STUNDE, paketStatus, kanaeleFuer } from "../server/social.js";
 
 console.log("Social (Pakete, ZIP, Muse-Zugang):");
 const wurzel = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -405,6 +405,19 @@ test("YouTube: Short höchstens 60 s und genau 1080x1920 (9:16); ohne gemessene 
   wahr(ytClip({ breite: 1920, hoehe: 1080, dauer_s: 20 }).grund.includes("9:16"), "Querformat");
   wahr(ytClip({ dauer_s: 20 }).grund.includes("9:16"), "ohne Maße");
 });
+const ytVid = (yt = {}, clip = {}, bild = "bild") => paketPruefen("x", { v: 1, id: "x", anlass: "post", zeit: "2026-12-25T12:00:00+01:00", titel: "T", texte: { de: "a", en: "b" },
+  dateien: [{ name: "clip-1.mp4", art: "clip", breite: 1920, hoehe: 1080, dauer_s: 70.7, ...clip }, { name: "thumb.jpg", art: bild }], youtube: { ...YT(), titel: { de: "Alpha-Trailer", en: "Alpha trailer" }, art: "video", vorschaubild: "thumb.jpg", ...yt } }, social);
+writeFileSync(join(social, "x", "thumb.jpg"), MP4);
+test("YouTube: normales Video (art „video“): 1920x1080, bis 10 min, ohne #Shorts, mit Vorschaubild; zählt nur für YouTube", () => {
+  const p = ytVid().paket; wahr(p, ytVid().grund); gleich([p.youtube.art, p.youtube.vorschaubild], ["video", "thumb.jpg"]); gleich(kanaeleFuer(p), ["youtube"]);
+  gleich(paketStatus({ youtube: {} }, kanaeleFuer(p)), "fertig", "ein Haken genügt");
+  wahr(ytVid({ titel: { de: "T #Shorts", en: "T" } }).grund.includes("#Shorts"), "#Shorts im Titel");
+  wahr(ytVid({}, { breite: 1080, hoehe: 1920 }).grund.includes("16:9"), "Hochformat"); wahr(ytVid({}, { dauer_s: 601 }).grund, "zu lang"); wahr(ytVid({}, { dauer_s: undefined }).grund.includes("600"), "ohne Dauer");
+  wahr(ytVid({ vorschaubild: "fehlt.jpg" }).grund.includes("vorschaubild") && ytVid({ vorschaubild: "clip-1.mp4" }).grund.includes("vorschaubild"), "Vorschaubild muss ein Bild des Pakets sein");
+  wahr(ytVid({ art: "film" }).grund.includes("art"), "unbekannte Art"); wahr(ytVid({ vorschaubild: undefined }).paket, "Vorschaubild ist freiwillig");
+  wahr(ytBadP((y) => ({ ...y, vorschaubild: "clip-1.mp4" })).grund.includes("vorschaubild"), "Short hat kein Vorschaubild");
+  const s = ytBadP((y) => ({ ...y, art: "short" })).paket; wahr(s && !("art" in s.youtube), "art short = wie bisher"); gleich(kanaeleFuer(s), ["instagram", "youtube"]);
+});
 const yA = await adm(""), yAlt = yA.daten.pakete.find((p) => p.id === ID1), yNeu = yA.daten.pakete.find((p) => p.id === YID);
 const yI1 = await adm("/gepostet", { methode: "POST", body: { id: YID, kanal: "instagram", gepostet: true } });
 const yY1 = await adm("/gepostet", { methode: "POST", body: { id: YID, kanal: "youtube", gepostet: true } });
@@ -431,7 +444,7 @@ const yMuseNicht = [await hole("/api/extern/social-status?k=" + schluessel3, { m
 test("YouTube Muse: sieht den youtube-Teil, kann den YouTube-Haken setzen (Name „Muse“), Paket ohne YouTube-Teil abgelehnt; Zugang bleibt auf Social beschränkt", () => {
   const p = yMuseApi.daten.pakete.find((x) => x.id === YID);
   gleich([yMuseApi.code, p.youtube.titel.de, p.kanaele], [200, "Einführung für neue Jarls #Shorts", ["instagram", "youtube"]]);
-  wahr(yMuseSeite.text.includes("▶️ YouTube") && yMuseSeite.text.includes("Short herunterladen") && yMuseSeite.text.includes("yt:tags"), "Muse-Seite zeigt YouTube");
+  wahr(yMuseSeite.text.includes("▶️ YouTube") && yMuseSeite.text.includes("'+W+' herunterladen") && yMuseSeite.text.includes("yt:tags"), "Muse-Seite zeigt YouTube");
   gleich([yMuseHaken.code, yMuseHaken.daten.pakete.find((x) => x.id === YID).stand.youtube.von, yMuseAlt.code], [200, "Muse", 400]);
   wahr(yMuseNicht.every((r) => r.code === 401 || r.code === 404 || r.code === 403 || r.code === 405), "Muse kommt nicht an Status-Schnittstelle, Admin oder Schlüsselwege: " + yMuseNicht.map((r) => r.code));
 });

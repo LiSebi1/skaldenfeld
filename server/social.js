@@ -23,8 +23,8 @@ export const SOCIAL_GRENZEN = { datei: 60 * 1024 * 1024, paket: 80 * 1024 * 1024
 export const KANAELE = ["tiktok", "instagram", "youtube"];   // bekannte Kanäle (Stand bleibt gespeichert)
 export const AKTIVE_KANAELE = ["instagram", "youtube"];   // TikTok vorerst aus (Sebastian 21.12.2026) – zum Einschalten hier ergänzen
 // YouTube zählt je Paket nur, wenn das Paket einen YouTube-Teil hat (alte Pakete ohne „youtube“ bleiben, wie sie waren)
-export const kanaeleFuer = (p, aktiv = AKTIVE_KANAELE) => aktiv.filter((k) => k !== "youtube" || !!(p && p.youtube));
-export const YOUTUBE_GRENZEN = { titel: 100, beschreibung: 4000, kommentar: 500, tags: 15, tag: 30, tagsSumme: 400, shortSekunden: 60, breite: 1080, hoehe: 1920 };
+export const kanaeleFuer = (p, aktiv = AKTIVE_KANAELE) => aktiv.filter((k) => (k === "youtube" ? !!(p && p.youtube) : !(p && p.youtube && p.youtube.art === "video")));   // ein langes Video (Querformat) zählt nur für YouTube
+export const YOUTUBE_GRENZEN = { titel: 100, beschreibung: 4000, kommentar: 500, tags: 15, tag: 30, tagsSumme: 400, shortSekunden: 60, breite: 1080, hoehe: 1920, videoSekunden: 600, videoBreite: 1920, videoHoehe: 1080 };
 // Schlagwörter dürfen nicht nach anderen Spielen klingen (verglichen ohne Groß-/Kleinschreibung, Leer- und Satzzeichen)
 export const FREMDE_SPIELE = ["northgard", "stronghold", "runescape", "ageofempires", "warcraft", "starcraft", "civilization", "clashofclans", "minecraft", "factorio", "rimworld", "banished", "settlers", "totalwar", "anno1800", "valheim", "diablo", "skyrim", "pokemon"];
 export const fremderSpielname = (s) => { const n = String(s).toLowerCase().replace(/[^a-z0-9]/g, ""); return FREMDE_SPIELE.some((x) => n.includes(x)); };
@@ -32,7 +32,7 @@ export const MUSE_FEHLVERSUCHE_PRO_STUNDE = 20;
 const ID_MUSTER = /^[a-z0-9][a-z0-9.-]{0,63}$/, NAME_MUSTER = /^[a-z0-9][a-z0-9.-]{0,79}$/;
 const TYPEN = { mp4: "video/mp4", jpg: "image/jpeg" };
 const ERLAUBT_PAKET = ["v", "id", "anlass", "version", "zeit", "titel", "titel_en", "texte", "dateien", "youtube"];
-const ERLAUBT_YOUTUBE = ["datei", "titel", "beschreibung", "tags", "kommentar"];
+const ERLAUBT_YOUTUBE = ["art", "vorschaubild", "datei", "titel", "beschreibung", "tags", "kommentar"];
 // { de, en }: nur diese Sprachen, jede ein Text bis „max“ Zeichen (bei „pflicht“ beide und nicht leer)
 const jeSprache = (o, max, pflicht) => ist(o) && nurBekannt(o, ["de", "en"]) && ["de", "en"].every((s) => (o[s] === undefined ? !pflicht : kette(o[s], max) && (!pflicht || o[s].trim() !== "")));
 const ERLAUBT_DATEI = ["name", "art", "breite", "hoehe", "dauer_s", "beschriftung", "zu"];
@@ -92,17 +92,22 @@ export function paketPruefen(ordnerName, roh, ordner, grenzen = SOCIAL_GRENZEN) 
   return { paket: { id: p.id, anlass: p.anlass, version: p.version || null, zeit: p.zeit, titel: p.titel.trim(), titel_en: p.titel_en || null, texte: { de: p.texte.de, en: p.texte.en }, dateien, ...(youtube ? { youtube } : {}), groesse: summe } };
 }
 
-// YouTube-Teil eines Pakets: Short (ein vorhandener Clip, höchstens 60 s, 1080x1920), Titel/Beschreibung DE+EN, Schlagwörter, Kommentar-Vorschlag.
+// YouTube-Teil eines Pakets: Short (Standard; ein vorhandener Clip, höchstens 60 s, 1080x1920) oder mit art „video“ ein normales Video (1920x1080, höchstens 10 min, mit Vorschaubild), Titel/Beschreibung DE+EN, Schlagwörter, Kommentar-Vorschlag.
 // Gibt { youtube } oder { grund } zurück; „dateien“ sind die schon geprüften Dateieinträge des Pakets.
 export function youtubePruefen(y, dateien) {
   const G = YOUTUBE_GRENZEN, f = (grund) => ({ grund: "youtube: " + grund });
   if (!ist(y) || !nurBekannt(y, ERLAUBT_YOUTUBE)) return f("kein Objekt oder unbekanntes Feld");
   const clip = typeof y.datei === "string" ? dateien.find((d) => d.name === y.datei && d.art === "clip") : null;
   if (!clip) return f("datei verweist auf keinen Clip des Pakets");
-  if (typeof clip.dauer_s !== "number" || clip.dauer_s > G.shortSekunden) return f("der Short darf höchstens " + G.shortSekunden + " Sekunden lang sein (dauer_s fehlt oder ist zu groß)");
-  if (clip.breite !== G.breite || clip.hoehe !== G.hoehe) return f("der Short muss " + G.breite + "x" + G.hoehe + " (9:16) sein");
+  if (y.art !== undefined && y.art !== "short" && y.art !== "video") return f("art muss short oder video sein");
+  const video = y.art === "video", bild = y.vorschaubild;
+  if (bild !== undefined && (!video || typeof bild !== "string" || !dateien.some((d) => d.name === bild && d.art === "bild"))) return f("vorschaubild gibt es nur bei art video und muss ein Bild des Pakets sein");
+  if (video && !(clip.dauer_s <= G.videoSekunden && clip.breite === G.videoBreite && clip.hoehe === G.videoHoehe)) return f("das Video muss " + G.videoBreite + "x" + G.videoHoehe + " (16:9) sein und darf höchstens " + G.videoSekunden + " Sekunden dauern");
+  if (!video && (typeof clip.dauer_s !== "number" || clip.dauer_s > G.shortSekunden)) return f("der Short darf höchstens " + G.shortSekunden + " Sekunden lang sein (dauer_s fehlt oder ist zu groß)");
+  if (!video && (clip.breite !== G.breite || clip.hoehe !== G.hoehe)) return f("der Short muss " + G.breite + "x" + G.hoehe + " (9:16) sein");
   if (!jeSprache(y.titel, G.titel, true) || /[\r\n\t]/.test(y.titel.de + y.titel.en)) return f("titel.de/titel.en fehlen, sind leer, zu lang (höchstens " + G.titel + " Zeichen) oder mehrzeilig");
-  if (!/#shorts/i.test(y.titel.de) || !/#shorts/i.test(y.titel.en)) return f("titel muss #Shorts enthalten");
+  if (!video && (!/#shorts/i.test(y.titel.de) || !/#shorts/i.test(y.titel.en))) return f("titel muss #Shorts enthalten");
+  if (video && /#shorts/i.test(y.titel.de + y.titel.en)) return f("ein normales Video darf nicht #Shorts im Titel haben");
   if (!jeSprache(y.beschreibung, G.beschreibung, true)) return f("beschreibung.de/beschreibung.en fehlen oder sind zu lang (höchstens " + G.beschreibung + " Zeichen)");
   if (!Array.isArray(y.tags) || !y.tags.length || y.tags.length > G.tags) return f("tags fehlt oder hat zu viele Einträge (höchstens " + G.tags + ")");
   let summe = 0;
@@ -115,7 +120,7 @@ export function youtubePruefen(y, dateien) {
   if (summe > G.tagsSumme) return f("Schlagwörter zusammen zu lang (höchstens " + G.tagsSumme + " Zeichen)");
   if (y.kommentar !== undefined && !jeSprache(y.kommentar, G.kommentar, false)) return f("kommentar ungültig (höchstens " + G.kommentar + " Zeichen je Sprache)");
   const sp = (o) => ({ de: o.de.trim(), en: o.en.trim() });
-  return { youtube: { datei: y.datei, titel: sp(y.titel), beschreibung: { de: y.beschreibung.de.trim(), en: y.beschreibung.en.trim() }, tags: y.tags.map((t) => t.trim()), ...(y.kommentar ? { kommentar: { de: (y.kommentar.de || "").trim(), en: (y.kommentar.en || "").trim() } } : {}) } };
+  return { youtube: { ...(video ? { art: "video" } : {}), ...(bild ? { vorschaubild: bild } : {}), datei: y.datei, titel: sp(y.titel), beschreibung: { de: y.beschreibung.de.trim(), en: y.beschreibung.en.trim() }, tags: y.tags.map((t) => t.trim()), ...(y.kommentar ? { kommentar: { de: (y.kommentar.de || "").trim(), en: (y.kommentar.en || "").trim() } } : {}) } };
 }
 
 const GEMELDET = new Set();
@@ -240,7 +245,7 @@ export async function zipBauen(paket, ordner) {
   if (paket.youtube) {   // YouTube-Short: Titel, Beschreibung, Schlagwörter, Kommentar als Textdatei je Sprache (der Short selbst liegt schon als Clip im ZIP)
     const y = paket.youtube;
     for (const sp of ["de", "en"]) {
-      const t = ["Short-Datei: " + y.datei, "", "TITEL", y.titel[sp], "", "BESCHREIBUNG", y.beschreibung[sp], "", "SCHLAGWÖRTER", y.tags.join(", ")];
+      const t = [(y.art === "video" ? "Video-Datei (normales Video, kein Short): " : "Short-Datei: ") + y.datei, ...(y.vorschaubild ? ["Vorschaubild: " + y.vorschaubild] : []), "", "TITEL", y.titel[sp], "", "BESCHREIBUNG", y.beschreibung[sp], "", "SCHLAGWÖRTER", y.tags.join(", ")];
       if (y.kommentar && y.kommentar[sp]) t.push("", "ANGEPINNTER KOMMENTAR (Vorschlag)", y.kommentar[sp]);
       eintraege.push({ name: "youtube-" + sp + ".txt", daten: Buffer.from(t.join("\n") + "\n", "utf8") });
     }
@@ -337,9 +342,9 @@ function zeit(z){var d=new Date(z);return isNaN(d)?"":d.toLocaleString("de-AT",{
 function tag(z){var d=new Date(z);return isNaN(d)?"":d.toLocaleDateString("de-AT",{day:"numeric",month:"numeric"})}
 var D=null,KA={tiktok:"TikTok",instagram:"Instagram",youtube:"▶️ YouTube"};
 function ytFeld(p,name,feld,o,zaehler){var h='<div class="texte">';[["de","Deutsch","Kopieren"],["en","English","Copy"]].forEach(function(s){var t=o[s[0]]||"";h+='<div class="text"><div class="k">'+name+" "+s[1]+(zaehler?' <span class="dim">'+t.length+"/"+zaehler+"</span>":"")+' <button type="button" class="knopf" data-kop="yt:'+feld+":"+s[0]+'" data-p="'+esc(p.id)+'">'+s[2]+"</button></div><p>"+esc(t)+"</p></div>"});return h+"</div>"}
-function ytBlock(p){var y=p.youtube;if(!y)return "";var vd=p.dateien.filter(function(d){return d.name===y.datei})[0]||{};
- return '<details class="yt" open><summary>▶️ YouTube-Short <span class="dim">· '+(vd.dauer_s?Math.round(vd.dauer_s)+" s · ":"")+esc(y.datei)+"</span></summary>"+
- '<div class="aktionen"><button type="button" class="knopf" data-clip="'+esc(y.datei)+'" data-p="'+esc(p.id)+'">▶ Short ansehen</button><a class="knopf" href="'+url("/datei",{id:p.id,name:y.datei,dl:"1"})+'" download>⬇ Short herunterladen</a></div>'+
+function ytBlock(p){var y=p.youtube;if(!y)return "";var vi=y.art==="video",W=vi?"Video":"Short";var vd=p.dateien.filter(function(d){return d.name===y.datei})[0]||{};
+ return '<details class="yt" open><summary>▶️ YouTube-'+W+' <span class="dim">· '+(vd.dauer_s?Math.round(vd.dauer_s)+" s · ":"")+esc(y.datei)+"</span></summary>"+(vi?'<p class="unter">Als normales Video hochladen (Querformat, kein Short)'+(y.vorschaubild?' und das Vorschaubild dazu setzen':'')+'.</p>':'')+
+ '<div class="aktionen"><button type="button" class="knopf" data-clip="'+esc(y.datei)+'" data-p="'+esc(p.id)+'">▶ '+W+' ansehen</button><a class="knopf" href="'+url("/datei",{id:p.id,name:y.datei,dl:"1"})+'" download>⬇ '+W+' herunterladen</a>'+(y.vorschaubild?'<a class="knopf" href="'+url("/datei",{id:p.id,name:y.vorschaubild,dl:"1"})+'" download>⬇ Vorschaubild</a>':'')+'</div>'+
  ytFeld(p,"Titel","titel",y.titel,100)+ytFeld(p,"Beschreibung","beschreibung",y.beschreibung)+
  '<div class="texte"><div class="text"><div class="k">Schlagwörter <button type="button" class="knopf" data-kop="yt:tags" data-p="'+esc(p.id)+'">Kopieren</button></div><p>'+esc(y.tags.join(", "))+"</p></div></div>"+
  (y.kommentar?ytFeld(p,"Angepinnter Kommentar","kommentar",y.kommentar):"")+"</details>"}

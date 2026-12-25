@@ -365,6 +365,7 @@ Admin (angemeldet):
   "kommentar": { "de": "…", "en": "…" } }
 ```
 - `datei` = ein Clip aus `dateien` (nicht doppelt gespeichert) mit `dauer_s` ≤ 60 und `breite`/`hoehe` = 1080/1920. `titel.*` ≤ 100 Zeichen, einzeilig, enthält `#Shorts`. `beschreibung.*` ≤ 4000 Zeichen. `tags` 1 bis 15 Einträge, je ≤ 30 Zeichen (ohne `#`, Komma, Zeilenumbruch), zusammen ≤ 400, keine Doppelten und **keine Namen anderer Spiele** (Liste `FREMDE_SPIELE` in `server/social.js`). `kommentar` freiwillig, je Sprache ≤ 500 Zeichen.
+- **Normales Video statt Short:** `"art": "video"` (fehlt = Short). Dann gilt: `breite`/`hoehe` = 1920/1080, `dauer_s` ≤ 600, Titel **ohne** `#Shorts`; freiwillig `"vorschaubild"` = ein Bild (`art: "bild"`) aus `dateien`. Für so ein Paket zählt nur der Kanal YouTube (`kanaele: ["youtube"]`).
 - Die Antwort enthält das normalisierte Feld `youtube` nur, wenn das Paket es hat.
 
 Muse (öffentlich, nur mit `?k=<Schlüssel>`, sonst 404; 20 Fehlversuche je Adresse und Stunde -> 429): Seite `/social/`, `GET /api/social`, `/api/social/datei`, `/api/social/zip`, `POST /api/social/gepostet` (Kopf `X-Skaldenfeld: 1`, von = „Muse“).

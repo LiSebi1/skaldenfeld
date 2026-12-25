@@ -4,6 +4,21 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.180 — 25.12.2026
+Admin: Social-Pakete können jetzt auch normale YouTube-Videos enthalten.
+
+### Hinzugefügt
+- **YouTube-Video in Social-Paketen** (`"art": "video"` im YouTube-Teil): Querformat 1920×1080 bis 10 Minuten, mit eigenem Vorschaubild. So ein Paket zählt nur für YouTube, nicht für Instagram. Shorts bleiben unverändert.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`).
+
+### Danke
+- Sebastian
+
 ## 0.7.179 — 25.12.2026
 Zwei Bosse in neuem Gewand: das Frostherz und der Eisriese.
 

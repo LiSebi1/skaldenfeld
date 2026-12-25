@@ -948,7 +948,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     var p = PF.e, e = DC.e, d = SO.d;
     kaChip("ka-chip-pf", p ? (p.passwortGesetzt ? "✉️ Postfach verbunden" : "✉️ Postfach · Passwort fehlt") : "✉️ Postfach …", !p || !p.passwortGesetzt);
     kaChip("ka-chip-dc", e ? (!e.webhookGesetzt ? "Discord · kein Webhook" : e.an ? "Discord · täglich " + e.uhrzeit : "Discord · aus") : "Discord …", !e || !e.webhookGesetzt || !e.an);
-    var offen = d ? d.pakete.filter(function (x) { return !x.stand.instagram; }).length : -1;
+    var offen = d ? d.pakete.filter(function (x) { return (x.kanaele || ["instagram"]).indexOf("instagram") >= 0 && !x.stand.instagram; }).length : -1;
     var ig = ssNeuester("instagram"), fol = ig ? " · " + ssZahl(ig.follower) + " Follower" : "";
     kaChip("ka-chip-ig", offen < 0 ? "Instagram …" + fol : (offen ? "Instagram · " + offen + " offen" : "Instagram · alles gepostet") + fol, offen !== 0);
     var yo = d ? d.pakete.filter(function (x) { return x.youtube && !x.stand.youtube; }).length : -1;   // nur Pakete mit YouTube-Teil zählen
@@ -981,15 +981,17 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     }).join("") + "</div>";
   }
   function soYoutube(p) {
-    var y = p.youtube, c = p.dateien.filter(function (x) { return x.name === y.datei; })[0] || {};
-    var h = '<details class="so-yt" data-k="yt-' + esc(p.id) + '" open><summary>▶️ YouTube-Short <span class="dim">· ' + (c.dauer_s ? Math.round(c.dauer_s) + " s · " : "") + esc(y.datei) + "</span></summary>";
-    h += '<div class="so-aktionen"><button type="button" class="knopf" data-a="so-clip" data-id="' + esc(p.id) + '" data-name="' + esc(y.datei) + '">▶ Short ansehen</button>' +
-      '<a class="knopf" href="' + esc(soDatei(p.id, y.datei)) + '&dl=1" download="' + esc(y.datei) + '">⬇ Short herunterladen</a></div>';
+    var y = p.youtube, vi = y.art === "video", W = vi ? "Video" : "Short", c = p.dateien.filter(function (x) { return x.name === y.datei; })[0] || {};
+    var h = '<details class="so-yt" data-k="yt-' + esc(p.id) + '" open><summary>▶️ YouTube-' + W + ' <span class="dim">· ' + (c.dauer_s ? Math.round(c.dauer_s) + " s · " : "") + esc(y.datei) + "</span></summary>";
+    h += '<div class="so-aktionen"><button type="button" class="knopf" data-a="so-clip" data-id="' + esc(p.id) + '" data-name="' + esc(y.datei) + '">▶ ' + W + ' ansehen</button>' +
+      '<a class="knopf" href="' + esc(soDatei(p.id, y.datei)) + '&dl=1" download="' + esc(y.datei) + '">⬇ ' + W + ' herunterladen</a>' +
+      (y.vorschaubild ? '<a class="knopf" href="' + esc(soDatei(p.id, y.vorschaubild)) + '&dl=1" download="' + esc(y.vorschaubild) + '">⬇ Vorschaubild</a>' : "") + "</div>";
     h += soYtFeld(p, "Titel", "titel", y.titel, 100) + soYtFeld(p, "Beschreibung", "beschreibung", y.beschreibung);
     h += '<div class="so-texte"><div class="so-text"><div class="so-k"><span>Schlagwörter</span><button type="button" class="knopf" data-a="so-yt-kopieren" data-id="' + esc(p.id) + '" data-feld="tags">Kopieren</button></div><p>' + esc(y.tags.join(", ")) + "</p></div></div>";
     if (y.kommentar) h += soYtFeld(p, "Angepinnter Kommentar", "kommentar", y.kommentar);
     return h + "</details>";
   }
+  function soLabel(p) { return !p.youtube ? "" : p.youtube.art === "video" ? "▶️ YouTube" : "Instagram + ▶️"; }   // ein langes Video geht nur auf YouTube
   function soYtWert(p, feld, sp) { var y = p && p.youtube; if (!y) return ""; return feld === "tags" ? y.tags.join(", ") : ((y[feld] || {})[sp] || ""); }
   // Social-Paket: Medien, (Texte), ZIP, Haken. Gleiche Knöpfe und data-a wie bisher (so-clip, so-text-kopieren, so-haken).
   function soPaket(p, d, mitTexte) {
@@ -1093,7 +1095,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     if (d) d.pakete.filter(function (p) { return p.status !== "fertig"; }).forEach(function (p) {
       var x = soPaket(p, d, true), halb = p.status === "halb";
       n += kaZeile("n-so-" + p.id, "ig", p.titel, "· " + (p.anlass === "release" ? "Release" + (p.version ? " v" + p.version : "") : p.anlass === "post" ? "Beitrag" : "Wochen-Rangliste") + (kaMedienText(x) ? " · " + kaMedienText(x) : ""),
-        halb ? (p.kanaele || []).filter(function (k) { return p.stand[k]; }).length + " von " + (p.kanaele || []).length : "offen", "offen", x.html, true, p.youtube ? "Instagram + ▶️" : "");
+        halb ? (p.kanaele || []).filter(function (k) { return p.stand[k]; }).length + " von " + (p.kanaele || []).length : "offen", "offen", x.html, true, soLabel(p));
     });
     if (e) n += kaDiscordWoche(e);
     kaSetzen($("ka-naechst"), n || '<p class="klein ka-leer">Nichts offen.</p>');
@@ -1106,7 +1108,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     zeigen.forEach(function (x) {
       if (x.kanal === "discord") { v += kaVerlaufZeile(x.z); return; }
       var p = x.z, s = soPaket(p, d, false);
-      v += kaZeile("v-so-" + p.id, "ig", p.titel, "· " + (p.anlass === "release" ? (p.version ? "v" + p.version : "Release") : p.anlass === "post" ? "Beitrag" : "Wochen-Rangliste") + (kaMedienText(s) ? " · " + kaMedienText(s) : ""), "✓ " + soZeit(new Date(x.ms).toISOString()), "ok", s.html, true, p.youtube ? "Instagram + ▶️" : "");
+      v += kaZeile("v-so-" + p.id, "ig", p.titel, "· " + (p.anlass === "release" ? (p.version ? "v" + p.version : "Release") : p.anlass === "post" ? "Beitrag" : "Wochen-Rangliste") + (kaMedienText(s) ? " · " + kaMedienText(s) : ""), "✓ " + soZeit(new Date(x.ms).toISOString()), "ok", s.html, true, soLabel(p));
     });
     if (l.length > KA_ZEILEN) v += '<button type="button" class="ka-mehr" data-a="ka-mehr">' + (KA.mehr ? "Weniger anzeigen" : "Ältere anzeigen (" + (l.length - KA_ZEILEN) + ")") + "</button>";
     kaSetzen($("ka-vergangen"), v || '<p class="klein ka-leer">Noch nichts Vergangenes.</p>');
