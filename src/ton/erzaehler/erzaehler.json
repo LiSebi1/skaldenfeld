@@ -112,19 +112,19 @@
     },
     {
      "datei": "m4_frostpass/film-3.mp3",
-     "text": "Im Norden schlägt das Frostherz, eine riesige Bestie aus Eis, die den Pass bewacht. Zerschlage es.",
-     "dauer": 7.4
+     "text": "Im Norden schlägt das Frostherz, eine riesige Bestie aus Eis, die den Pass bewacht. Vertreibe es.",
+     "dauer": 9.61
     },
     {
      "datei": "m4_frostpass/film-4.mp3",
-     "text": "Deine Ziele: Erobere die Eisengrube · Schmiede Eisen-Ausrüstung für deine Krieger · Besiege das Frostherz (Fjordbestie)",
-     "dauer": 8.53
+     "text": "Deine Ziele: Erobere die Eisengrube · Schmiede Eisen-Ausrüstung für deine Krieger · Vertreibe das Frostherz (Fjordbestie)",
+     "dauer": 9.61
     }
    ],
    "nachher": {
     "datei": "m4_frostpass/nachher.mp3",
-    "text": "Mit dem Frostherz bricht die Kälte am Pass. Der Weg nach Norden ist frei. Am Horizont steigt Rauch auf: das Gluttal. Und auf den Hängen davor wehen schwarze Rabenbanner.",
-    "dauer": 11.45
+    "text": "Schwer verwundet flieht das Frostherz nach Norden. Der Pass ist frei, doch die Bestie lebt. Am Horizont steigt Rauch auf: das Gluttal. Und auf den Hängen davor wehen schwarze Rabenbanner.",
+    "dauer": 12.47
    }
   },
   "m5_gluttal": {
@@ -146,14 +146,14 @@
     },
     {
      "datei": "m5_gluttal/film-4.mp3",
-     "text": "Deine Ziele: Öffne das Siegel in der Glutspalte (20 Eisen, 40 Stein, ab 100 Ruhm)",
-     "dauer": 6.05
+     "text": "Deine Ziele: Öffne das Siegel in der Glutspalte (20 Eisen, 40 Stein, ab 100 Ruhm) · Erschlage das Frostherz, das aus dem Siegel bricht",
+     "dauer": 9.31
     }
    ],
    "nachher": {
     "datei": "m5_gluttal/nachher.mp3",
-    "text": "Das Siegel bricht. Aus der Spalte steigt warmes Licht, und der Schnee auf den Hängen beginnt zu tauen. Du trägst eine Glut der Urflamme zurück ins Espenhain. Das Herdfeuer brennt wieder – die erste Heerfahrt ist vollbracht.",
-    "dauer": 15.76
+    "text": "Das Frostherz zerspringt, und aus der Spalte steigt warmes Licht. Der Schnee auf den Hängen beginnt zu tauen. Du trägst eine Glut der Urflamme zurück ins Espenhain. Das Herdfeuer brennt wieder – die erste Heerfahrt ist vollbracht.",
+    "dauer": 14.0
    }
   },
   "m6_nebelfjord": {

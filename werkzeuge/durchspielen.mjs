@@ -78,11 +78,11 @@ if (opt.hf) {
   if (hfEintrag.wertung.art === "ruhm_in_zeit" && opt.max > hfEintrag.wertung.limit_s) opt.max = hfEintrag.wertung.limit_s;
 }
 if (!MI.missionNach(K, opt.mission)) { console.error("Unbekannte Mission: " + opt.mission + " (gültig: " + MI.alleMissionen(K).map((m) => m.id).join(", ") + ")"); process.exit(2); }
-const { mission, kamp, karte, z } = missionAufsetzen({ T, D, E, K }, opt.mission, (name) => lies("../src/daten/karten/" + name + ".json"), opt.clanruhm);
+const { mission, kamp, karte, z, E: EM } = missionAufsetzen({ T, D, E, K }, opt.mission, (name) => lies("../src/daten/karten/" + name + ".json"), opt.clanruhm);
 const paket = lies("../package.json");
 
 // ---------------------------------------------------------------- Bot erzeugen und spielen
-const bot = erzeugeBot({ karte, z, D, E, T, K, mission, stil: opt.stil, entscheidAlle: opt.entscheid, dt: opt.dt,
+const bot = erzeugeBot({ karte, z, D, E: EM, T, K, mission, stil: opt.stil, entscheidAlle: opt.entscheid, dt: opt.dt,
   streuung: (opt.saat != null || opt.koennen != null) ? { saat: opt.saat ?? 1, koennen: opt.koennen ?? 0.5 } : null,
   debug: { ab: opt.debug, platz: opt.debugPlatz, schreibe: (t) => console.error(t) } });
 const { zeitleiste, verlauf, frostRaids, botProbleme, zaehler, zielZeit, stauListe } = bot;

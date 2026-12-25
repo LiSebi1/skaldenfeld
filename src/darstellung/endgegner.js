@@ -82,7 +82,7 @@ export function endgegnerEinrichten({ E, karte, ansicht }) {
         box.classList.toggle("klein", !!r.def.klein);   // kleiner Boss (mitten im Akt): schmaler Balken, silberner Rahmen
         balken.setAttribute("aria-label", tx(r.def, "name"));
       }
-      unter.textContent = besiegt ? t("Besiegt", "Defeated") : r.wut ? t("🔥 Wut: +" + r.wutInfo.angriff + " % Angriff, schlägt " + r.wutInfo.takt + " % schneller", "🔥 Fury: +" + r.wutInfo.angriff + " % attack, strikes " + r.wutInfo.takt + " % faster") : tx(r.def, "unter");
+      unter.textContent = besiegt ? (r.geflohen ? t("Vertrieben", "Driven off") : t("Besiegt", "Defeated")) : r.wut ? t("🔥 Wut: +" + r.wutInfo.angriff + " % Angriff, schlägt " + r.wutInfo.takt + " % schneller", "🔥 Fury: +" + r.wutInfo.angriff + " % attack, strikes " + r.wutInfo.takt + " % faster") : tx(r.def, "unter");
       marken.forEach((m, i) => { const l = ((r.marken[i] ?? MARKEN[i]) * 100).toFixed(2) + "%"; if (m.style.left !== l) m.style.left = l; });
       zahl.textContent = r.lp + " / " + r.max;
       fuell.style.width = (r.anteil * 100).toFixed(1) + "%";

@@ -13,7 +13,8 @@ export const ENDGEGNER = {
   fjordbestie: {
     name: "Das Frostherz", name_en: "The Frostheart",
     unter: "Wächter des Frostpasses", unter_en: "Guardian of the Frost Pass",
-    farbe: "#9db8ff", klein: true, karten: ["frostpass"],
+    farbe: "#9db8ff", klein: true, karten: ["frostpass", "gluttal"],
+    je_karte: { gluttal: { klein: false, unter: "Will die Urglut löschen", unter_en: "Out to quench the Primal Ember" } },
   },
 };
 
@@ -24,9 +25,14 @@ export const NACHLAUF_S = 6;                // so lange (echte Sekunden) bleibt 
 export const BESIEGT_S = 2.6;               // so lange steht „Besiegt“
 
 // karte = Kennung der Karte; Einträge mit „karten“ gelten nur dort
+const _endgegnerDefCache = new Map();
 export function endgegnerDef(typ, karte) {
+  const key = typ + "|" + karte;
+  if (_endgegnerDefCache.has(key)) return _endgegnerDefCache.get(key);
   const d = typ && Object.prototype.hasOwnProperty.call(ENDGEGNER, typ) ? ENDGEGNER[typ] : null;
-  return d && (!d.karten || d.karten.includes(karte)) ? d : null;
+  const result = d && (!d.karten || d.karten.includes(karte)) ? (d.je_karte?.[karte] ? { ...d, ...d.je_karte[karte] } : d) : null;
+  _endgegnerDefCache.set(key, result);
+  return result;
 }
 
 // Anteil 0..1 (LP/Maximum), nie außerhalb
@@ -46,7 +52,7 @@ export function wutInfoVon(md) {
 }
 
 export function neuerZustand() {
-  return { typ: null, id: null, bis: 0, besiegtBis: 0, gezeigt: new Set(), sah: false, wutAlt: null };
+  return { typ: null, id: null, bis: 0, besiegtBis: 0, gezeigt: new Set(), sah: false, wutAlt: null, geflohen: false };
 }
 
 // Ein Schritt. e = {
@@ -65,7 +71,7 @@ export function schritt(st, e) {
   // Gerade besiegt: „Besiegt“ bleibt kurz stehen, Balken leer
   if (st.besiegtBis > jetzt) {
     const def = endgegnerDef(st.typ, e.karte), md = e.defs?.[st.typ];
-    return { phase: "besiegt", typ: st.typ, def, lp: 0, max: md?.lp || 0, anteil: 0, stufe: MARKEN.length, kritisch: true, auftritt: false, marken: markenVon(md), wut: false, wutInfo: wutInfoVon(md), wutEintritt: false };
+    return { phase: "besiegt", typ: st.typ, def, lp: 0, max: md?.lp || 0, anteil: 0, stufe: MARKEN.length, kritisch: true, auftritt: false, marken: markenVon(md), wut: false, wutInfo: wutInfoVon(md), wutEintritt: false, geflohen: !!st.geflohen };
   }
   st.besiegtBis = 0;
 
@@ -84,7 +90,7 @@ export function schritt(st, e) {
   // Der gemerkte Endgegner ist nicht mehr zu sehen: gefallen → „Besiegt“, sonst (Nebel, weit weg) still weg
   if (st.id != null && (!boss || boss.id !== st.id)) {
     const noch = (e.einheiten || []).some((u) => u && u.id === st.id && u.lp > 0 && !u.flucht);
-    if (!noch && st.sah) { st.besiegtBis = jetzt + BESIEGT_S; st.sah = false; return schritt(st, e); }
+    if (!noch && st.sah) { st.besiegtBis = jetzt + BESIEGT_S; st.sah = false; st.geflohen = (e.einheiten || []).some((u) => u && u.id === st.id && u.lp > 0 && u.flucht); return schritt(st, e); }
   }
   if (e.ende) { st.sah = false; return aus(); }   // Mission zu Ende (Siegfenster/Abschlussszene folgt): nichts mehr anzeigen, außer dem eben begonnenen „Besiegt“
   if (!boss || !(st.bis > jetzt)) { st.sah = false; return aus(); }   // unsichtbar, weit weg oder lange kein Kampf: Anzeige weg

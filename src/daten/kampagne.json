@@ -336,7 +336,10 @@
           "titel_en": "The Frost Pass",
           "karte": "frostpass",
           "aendern": {
-            "winter": true
+            "winter": true,
+            "einheiten": {
+              "fjordbestie": { "flieht": true }
+            }
           },
           "neu": {
             "schmelze": 2,
@@ -359,8 +362,8 @@
             {
               "art": "besiegen",
               "typ": "fjordbestie",
-              "text": "Besiege das Frostherz (Fjordbestie)",
-              "text_en": "Defeat the Frostheart (Fjord Beast)"
+              "text": "Vertreibe das Frostherz (Fjordbestie)",
+              "text_en": "Drive off the Frostheart (Fjord Beast)"
             }
           ],
           "sterne_ruhm": [
@@ -377,19 +380,19 @@
             "vorher": [
               "Der Pass nach Norden liegt im ewigen Winter. Die Felder geben wenig her, und der Frost greift öfter an als im Tal.",
               "In der Eisengrube liegt Eisenerz – härter als Bronze. Im Norden schlägt das Frostherz, eine riesige Bestie aus Eis, die den Pass bewacht.",
-              "Hol dir das Eisen, schmiede damit neue Ausrüstung und zerschlage das Frostherz."
+              "Hol dir das Eisen, schmiede damit neue Ausrüstung und vertreibe das Frostherz vom Pass."
             ],
             "vorher_en": [
               "The pass to the north lies in eternal winter. The fields yield little, and the Frost attacks more often than in the vale.",
               "In the Iron Pit lies Iron Ore – harder than Bronze. In the north dwells the Frostheart, a huge beast of ice that guards the pass.",
-              "Take the Iron, forge new gear with it and shatter the Frostheart."
+              "Take the Iron, forge new gear with it and drive the Frostheart off the pass."
             ],
             "nachher": [
-              "Mit dem Frostherz bricht die Kälte am Pass. Der Weg nach Norden ist frei.",
+              "Schwer verwundet flieht das Frostherz nach Norden. Der Pass ist frei, doch die Bestie lebt.",
               "Am Horizont steigt Rauch auf: das Gluttal. Und auf den Hängen davor wehen schwarze Rabenbanner."
             ],
             "nachher_en": [
-              "With the Frostheart gone, the cold breaks at the pass. The way north is open.",
+              "Badly wounded, the Frostheart flees north. The pass is clear, but the beast lives.",
               "Smoke rises on the horizon: the Ember Vale. And on the slopes before it, black Raven banners fly."
             ]
           },
@@ -406,8 +409,8 @@
             },
             {
               "motiv": "frostherz",
-              "text": "Im Norden schlägt das Frostherz, eine riesige Bestie aus Eis, die den Pass bewacht. Zerschlage es.",
-              "text_en": "In the north dwells the Frostheart, a huge beast of ice that guards the pass. Shatter it."
+              "text": "Im Norden schlägt das Frostherz, eine riesige Bestie aus Eis, die den Pass bewacht. Vertreibe es.",
+              "text_en": "In the north dwells the Frostheart, a huge beast of ice that guards the pass. Drive it off."
             }
           ]
         },
@@ -417,7 +420,11 @@
           "titel": "Das Gluttal-Siegel",
           "titel_en": "The Ember Vale Seal",
           "karte": "gluttal",
-          "aendern": {},
+          "aendern": {
+            "einheiten": {
+              "fjordbestie": { "lp": 560, "angriff": 26, "wut": { "ab": 0.3333, "ende_ueber": 0.38, "angriff": 0.3, "takt": 0.15 } }
+            }
+          },
           "neu": {},
           "ziele": [
             {
@@ -428,8 +435,16 @@
                 "stein": 40
               },
               "ruhm": 100,
+              "weckt": "fjordbestie",
+              "weckt_versatz": [0, 4],
               "text": "Öffne das Siegel in der Glutspalte (20 Eisen, 40 Stein, ab 100 Ruhm)",
               "text_en": "Open the Seal in the Ember Rift (20 Iron, 40 Stone, needs 100 Renown)"
+            },
+            {
+              "art": "besiegen",
+              "typ": "fjordbestie",
+              "text": "Erschlage das Frostherz, das aus dem Siegel bricht",
+              "text_en": "Slay the Frostheart that bursts from the Seal"
             }
           ],
           "sterne_ruhm": [
@@ -441,19 +456,19 @@
             "vorher": [
               "Unter dem Gluttal schläft die Urglut – das Feuer, aus dem einst das Herdfeuer der Ahnen entzündet wurde. Ein uraltes Siegel verschließt die Glutspalte.",
               "Hrafnkel hat sich in der Schwarzwacht verschanzt. Er will die Urglut für sich – und der Frost will sie auslöschen.",
-              "Sammle Ruhm, Eisen und Stein, kämpf dich zur Glutspalte durch und öffne das Siegel."
+              "Sammle Ruhm, Eisen und Stein, kämpf dich zur Glutspalte durch und öffne das Siegel. Doch sei gewarnt: Der Frost wird die Glut nicht kampflos hergeben."
             ],
             "vorher_en": [
               "Beneath the Ember Vale sleeps the Primal Ember – the fire from which the Ancestral Hearth-Fire was once kindled. An ancient seal closes the Ember Rift.",
               "Hrafnkel has dug in at Blackwatch. He wants the Primal Ember for himself – and the Frost wants to snuff it out.",
-              "Gather Renown, Iron and Stone, fight your way to the Ember Rift and open the Seal."
+              "Gather Renown, Iron and Stone, fight your way to the Ember Rift and open the Seal. But beware: the Frost will not give up the ember without a fight."
             ],
             "nachher": [
-              "Das Siegel bricht. Aus der Spalte steigt warmes Licht, und der Schnee auf den Hängen beginnt zu tauen.",
+              "Das Frostherz zerspringt, und aus der Spalte steigt warmes Licht. Der Schnee auf den Hängen beginnt zu tauen.",
               "Du trägst eine Glut der Urflamme zurück ins Espenhain. Das Herdfeuer brennt wieder – die erste Heerfahrt ist vollbracht."
             ],
             "nachher_en": [
-              "The Seal breaks. Warm light rises from the rift, and the snow on the slopes begins to melt.",
+              "The Frostheart shatters, and warm light rises from the rift. The snow on the slopes begins to melt.",
               "You carry an ember of the primal flame back to Espenhain. The Hearth-Fire burns again – the first campaign is complete."
             ]
           },

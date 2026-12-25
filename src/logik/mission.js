@@ -58,6 +58,15 @@ export function missionsKarte(K, id, kartenDef) {
   return def;
 }
 
+export function missionsEinheiten(K, id, E) {
+  const m = missionNach(K, id);
+  if (!m?.aendern?.einheiten) return E;
+  const kopie = { ...E, einheiten: { ...E.einheiten } };
+  for (const [typ, neu] of Object.entries(m.aendern.einheiten)) {
+    if (kopie.einheiten[typ]) kopie.einheiten[typ] = { ...kopie.einheiten[typ], ...neu };
+  }
+  return kopie;
+}
 export function neueKampagne() { return { version: KAMPAGNE_VERSION, missionen: {}, clanRuhm: 0 }; }
 export function kampagneLaden(text) {
   try { const k = JSON.parse(text); return k && k.version === KAMPAGNE_VERSION ? { missionen: {}, clanRuhm: 0, ...k } : neueKampagne(); } catch { return neueKampagne(); }
@@ -167,7 +176,8 @@ export function missionAnlegen(karte, z, K, id, kamp) {
   if (z.mission && z.mission.id === id) {
     // geladener Spielstand: Ziele, die nach dem Speichern dazukamen (immer hinten angehängt), bekommen ihren Eintrag
     const n = (missionNach(K, id)?.ziele || []).length;
-    while (z.mission.erfuellt.length < n) z.mission.erfuellt.push(false);
+    while (z.mission.erfuellt.length < n) z.mission.erfuellt.push(z.mission.ende?.art === "sieg");   // schon gewonnen bleibt gewonnen
+    bestieNachholen(K, z, id);
     return z.mission;
   }
   const m = missionNach(K, id);
@@ -176,6 +186,19 @@ export function missionAnlegen(karte, z, K, id, kamp) {
     faehigkeiten: faehigkeitenFrei(K, kamp) };
   return z.mission;
 }
+
+// Spielstand, in dem das Siegel schon offen ist, die geweckte Bestie aber noch fehlt (gespeichert zwischen Öffnen und
+// Erwachen oder aus der Zeit vor dem Endkampf): sie erwacht beim nächsten Takt – sonst wäre das Ziel unerreichbar.
+function bestieNachholen(K, z, id) {
+  const mz = z.mission;
+  if (mz.ende || mz.weckt) return;
+  for (const ziel of missionNach(K, id)?.ziele || []) {
+    if (!ziel.weckt || z.besitz?.[ziel.gebiet] !== "spieler") continue;
+    if (mz.besiegt?.[ziel.weckt] || (z.armee?.einheiten || []).some((u) => u.typ === ziel.weckt)) continue;
+    mz.weckt = weckAuftrag(ziel);
+  }
+}
+const weckAuftrag = (ziel) => ({ typ: ziel.weckt, gebiet: ziel.gebiet, ...(ziel.weckt_versatz ? { versatz: [...ziel.weckt_versatz] } : {}) });
 
 export function zielStatus(karte, z, ziel) {
   const mz = z.mission || {};
@@ -234,7 +257,8 @@ export function missionTakt(karte, z, K, ev, dt) {
     else if (e.art === "frostAufgetaut") mz.aufgetaut = [...new Set([...(mz.aufgetaut || []), e.gid])];   // aus dem Frostland zurückgeholt
     else if ((e.art === "tot" || e.art === "geflohen") && e.seite === "gegner") {
       mz.besiegt[e.typ] = (mz.besiegt[e.typ] || 0) + 1;   // Jarl Hrafnkel flieht statt zu sterben – das zählt als besiegt
-      ruhmDazu(z, Q.besiegt?.[e.typ] || 0, e.art === "geflohen" ? t("Jarl Hrafnkel vertrieben", "Jarl Hrafnkel driven off") : t("Gegner besiegt", "Enemy defeated"), aus);
+      const vertrieben = e.typ === "fjordbestie" ? t("Frostherz vertrieben", "Frostheart driven off") : t("Jarl Hrafnkel vertrieben", "Jarl Hrafnkel driven off");
+      ruhmDazu(z, Q.besiegt?.[e.typ] || 0, e.art === "geflohen" ? vertrieben : t("Gegner besiegt", "Enemy defeated"), aus);
     }
   }
   // Hain der Ahnen & Co.: Ruhm je Minute für Gebiete mit bonus.ruhm
@@ -297,5 +321,6 @@ export function siegelOeffnen(karte, z, ziel) {
   if (!p.ok) return p;
   for (const [id, n] of Object.entries(ziel.kosten || {})) z.lager[id] = (z.lager[id] || 0) - n;
   z.besitz[ziel.gebiet] = "spieler";
+  if (ziel.weckt && z.mission) z.mission.weckt = weckAuftrag(ziel);
   return { ok: true };
 }

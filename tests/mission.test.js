@@ -123,7 +123,10 @@ test("Siegel (Mission 5): erst mit Nachbargebiet, Ruhm und Eisen/Stein – dann 
   z.lager.eisen = 25; z.lager.stein = 50;
   wahr(MI.siegelOeffnen(karte, z, ziel).ok);
   gleich(z.besitz[ziel.gebiet], "spieler"); gleich(z.lager.eisen, 5); gleich(z.lager.stein, 10);
-  wahr(MI.missionTakt(karte, z, K, [], 1).some((e) => e.art === "sieg"));
+  // das Siegel allein reicht nicht mehr: erst wenn das Frostherz erschlagen ist, ist Akt 1 geschafft
+  wahr(!MI.missionTakt(karte, z, K, [], 1).some((e) => e.art === "sieg"));
+  gleich(z.mission.weckt, { typ: "fjordbestie", gebiet: "glutspalte", versatz: [0, 4] });
+  wahr(MI.missionTakt(karte, z, K, [{ art: "tot", typ: "fjordbestie", seite: "gegner" }], 1).some((e) => e.art === "sieg"));
 });
 
 test("Jarl-Fähigkeiten: Schlachtruf +30 % Schaden in der Nähe, Heilung heilt, Abklingzeit", () => {

@@ -2,6 +2,35 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.184",
+      "datum": "2026-12-25",
+      "uhrzeit": "18:58",
+      "titel": "Das Frostherz kehrt zurück",
+      "titel_en": "The Frostheart returns",
+      "neu": [
+        "Neuer Endkampf in Mission 5: Öffnest du das Siegel, bricht das Frostherz aus dem Boden. Erst wenn es zerspringt, ist Akt 1 gewonnen.",
+        "In Mission 4 flieht das Frostherz schwer verwundet nach Norden.",
+        "Neue Szenen und neue Sätze des Erzählers in beiden Missionen."
+      ],
+      "neu_en": [
+        "New final battle in mission 5: when you open the seal, the Frostheart bursts out of the ground. Act 1 is won only once it shatters.",
+        "In mission 4 the badly wounded Frostheart flees north.",
+        "New scenes and new narrator lines in both missions."
+      ],
+      "verbessert": [
+        "Marschierende Krieger setzen ihre Schritte ruhiger und drehen sich sauber um."
+      ],
+      "verbessert_en": [
+        "Marching warriors step more steadily and turn around smoothly."
+      ],
+      "behoben": [
+        "Soldaten zittern beim Marschieren nicht mehr."
+      ],
+      "behoben_en": [
+        "Soldiers no longer tremble while marching."
+      ]
+    },
+    {
       "version": "0.7.183",
       "datum": "2026-12-25",
       "uhrzeit": "17:46",

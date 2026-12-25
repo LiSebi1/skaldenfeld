@@ -63,17 +63,19 @@ export function missionAufsetzen({ T, D, E, K }, missionId, ladeKarte, clanruhm 
   const roh = ladeKarte(mission.karte);
   const def = MI.missionsKarte(K, mission.id, roh);
   const karte = erzeugeKarte(def, T);
+  E = MI.missionsEinheiten(K, mission.id, E);   // Werte, die nur in dieser Mission gelten (wie heerfahrt.js)
   const z = W.neueWirtschaft(karte, def, D);
   A.armeeAnlegen(karte, z, E, T);
   KI.kiAnlegen(karte, z, D, E, T, def);
   MI.missionAnlegen(karte, z, K, mission.id, kamp);
-  return { mission, kamp, def, karte, z };
+  return { mission, kamp, def, karte, z, E };
 }
 
 // Der Bot. (Der Rumpf ist aus dem früheren Skript übernommen und bewusst nicht eingerückt, damit Vergleiche leicht bleiben.)
 export function erzeugeBot({ karte, z, D, E, T, K, mission, stil = "normal", entscheidAlle = 2, dt = 0.25, debug = null, dreiSterne = true, streuung = null }) {   // dreiSterne: false schaltet den 3-Sterne-Plan ab (nur für Gegenproben/Tests)
 const STIL = STILE[stil];
 if (!STIL) throw new Error("Unbekannter Stil: " + stil);
+E = MI.missionsEinheiten(K, mission.id, E);
 const dbgAb = debug?.ab ?? null, dbgPlatz = debug?.platz ?? null, dbgSchreibe = debug?.schreibe || (() => {});
 const DT = dt;
 
@@ -251,10 +253,22 @@ function zielGebiete() {
     if (z.mission.erfuellt[i]) return;
     if (zl.art === "besitzen" || zl.art === "siegel") out.add(zl.gebiet);
     if (zl.art === "besiegen") for (const g of karte.gebiete) if (z.besitz[g.id] !== "spieler" && (g.eroberung?.gegner || []).includes(zl.typ)) out.add(g.id);
+    if (zl.art === "besiegen" && weckZiel(zl.typ)) out.add(weckZiel(zl.typ).gebiet);
     if (zl.art === "auftauen" || zl.art === "halten") for (const gid of z.ki?.frost?.land || []) if (z.besitz[gid] !== "spieler") out.add(gid);   // Frostland zurückholen (Heerfahrt 2)
   });
   if (sp) for (const gid of sp.gebiete) out.delete(gid);   // 3-Sterne-Plan: das zurückgehaltene Ziel lockt nicht
   return out;
+}
+
+// ----- Bestie, die erst beim Öffnen eines Siegels erwacht: erst die Truppe sammeln, dann öffnen, dann angreifen
+const weckZiel = (typ) => mission.ziele.find((q) => q.art === "siegel" && q.weckt === typ) || null;
+const offenesWeckZiel = () => mission.ziele.find((q, i) => q.art === "siegel" && q.weckt && !z.mission.erfuellt[i] && z.besitz[q.gebiet] !== "spieler") || null;
+const geweckte = () => A.lebend(z).find((u) => u.geweckt && u.lp > 0) || null;
+const bestieNoetig = () => STIL.verhaeltnis * 1.1;
+function bestieFeind(zl) { return { typ: zl.weckt, seite: "gegner", lp: E.einheiten[zl.weckt].lp }; }
+function truppeBereit(zl) {
+  const meine = meineKaempfer();
+  return meine.length >= 4 && heilBruchteil(meine) >= STIL.heilFrac && verhaeltnis(meine, [bestieFeind(zl)]) >= bestieNoetig();
 }
 
 // ----- Bedarf der Erz-Kette
@@ -598,6 +612,13 @@ function armeeSoll(L) {
     soll = Math.max(soll, A.armeeKoepfe(z) + rek + Math.max(0, zusatz.length - rek));
     plan.zusatz = zusatz.length;
   }
+  // Siegel mit Bestie: so viele Kämpfer, dass sie ihr gewachsen sind
+  const weck = offenesWeckZiel();
+  if (weck && (z.mission.ruhm || 0) >= (weck.ruhm || 0) * 0.5) {
+    const nutz = meineKaempfer().map((u) => ({ ...u, lp: E.einheiten[u.typ].lp })), zus = [];
+    for (let n = 0; n < 30; n++) { if (nutz.length + zus.length >= 4 && verhaeltnis(nutz.concat(zus), [bestieFeind(weck)]) >= bestieNoetig()) break; zus.push(pseudo("krieger")); }
+    soll = Math.max(soll, A.armeeKoepfe(z) + zus.length);
+  }
   // Wirtschaft nicht aufessen: Kämpfer höchstens ~45 % der Bevölkerung (Wirtschaft braucht Hände)
   const deckel = Math.max(3, Math.floor((z.siedler + ist) * (raben ? 0.6 : 0.5)));
   return { soll: Math.min(soll, deckel), ist, deckel, ungedeckelt: soll };
@@ -859,6 +880,24 @@ function* armeeFuehren(L) {
       else if (jetzt - a.start > 900) { log("armee", `Angriff auf ${g.name} abgebrochen (Zeitüberschreitung)`, true); problem("Angriff dauerte > 15 min"); bot.angriff = null; bot.kuehlt = jetzt + 60; yield* befehlGebiet(lhGid, "Angriff abgebrochen"); }
     }
   }
+  // Die Bestie ist erwacht: alle Kämpfer auf sie (nur das Langhaus geht vor); bei klarer Unterlegenheit zurück und heilen
+  const best = geweckte();
+  if (best && !(bed && bed.gid === lhGid)) {
+    bot.angriff = null;
+    if (!meine.length) return;
+    const r = verhaeltnis(meine, [best]), frac = heilBruchteil(meine);
+    if (bot.bestieRueckzug && frac >= STIL.heilFrac && r >= 0.8) bot.bestieRueckzug = false;
+    else if (!bot.bestieRueckzug && r < 0.35 && frac < 0.5) { bot.bestieRueckzug = true; yield* befehlGebiet(lhGid, "Rückzug vor der Bestie"); }
+    if (!bot.bestieRueckzug && jetzt - bot.letzteBefehlZeit > 8) yield* befehlGebiet(best.heim, "Bestie angreifen");
+    return;
+  }
+  // Truppe steht bereit und das Siegel ließe sich öffnen: erst in die Nähe des Siegels rücken
+  const weck = offenesWeckZiel();
+  if (weck && !bed && !bot.angriff && MI.kannSiegelOeffnen(karte, z, weck).ok && truppeBereit(weck) && !sternPlan().sperre) {
+    const nah = sammelGebiet(weck);
+    if (nah && !amSiegel(weck) && jetzt - bot.letzteBefehlZeit > 8) yield* befehlGebiet(nah.id, "sammeln am Siegel");
+    if (nah) return;
+  }
   // Verteidigung hat Vorrang
   if (bed && (!bot.angriff || bed.gid === lhGid || bed.art === "raben")) {
     if (bot.angriff && bed.art === "raben") { log("armee", `Angriff abgebrochen – Rabenclan bedroht ${gname(bed.gid)}`); bot.angriff = null; }
@@ -908,6 +947,11 @@ function* armeeFuehren(L) {
     if (c && c.wert >= 6) stauMelde("armee:" + c.g.id, `Armee zu schwach/unfertig für ${c.g.name}: ${grund}; Armee ${meine.length} Einheiten`);
   }
 }
+const sammelGebiet = (zl) => karte.gebiete.find((g) => z.besitz[g.id] === "spieler" && g.nachbarn.includes(zl.gebiet)) || null;
+function amSiegel(zl) {
+  const g = gebietNachId(karte, zl.gebiet), meine = meineKaempfer();
+  return meine.filter((u) => Math.hypot(u.x - g.mitte.x, u.y - g.mitte.y) <= 16).length >= meine.length * 0.7;
+}
 function* jarlFaehigkeiten() {
   const jarl = A.lebend(z).find((u) => u.typ === "jarl" && u.lp > 0);
   if (!jarl) return;
@@ -952,7 +996,7 @@ function sperrVon(zl) {
   switch (zl.art) {
     case "besitzen": return { gebiete: [zl.gebiet] };
     case "siegel": return { gebiete: [zl.gebiet], siegel: true };
-    case "besiegen": return { gebiete: karte.gebiete.filter((g) => z.besitz[g.id] !== "spieler" && ((g.eroberung?.gegner || []).includes(zl.typ) || (/^gegner/.test(zl.typ) && z.besitz[g.id] === "gegner"))).map((g) => g.id) };
+    case "besiegen": if (weckZiel(zl.typ)) return { gebiete: [weckZiel(zl.typ).gebiet] }; return { gebiete: karte.gebiete.filter((g) => z.besitz[g.id] !== "spieler" && ((g.eroberung?.gegner || []).includes(zl.typ) || (/^gegner/.test(zl.typ) && z.besitz[g.id] === "gegner"))).map((g) => g.id) };
     case "ausruestung": return { gebiete: [], schmieden: { typ: zl.typ || "krieger", stufe: zl.stufe } };
     case "gebaeude": return { gebiete: [], bau: { typ: zl.typ, stufe: zl.stufe || 1 } };
     case "handel": return { gebiete: [], handel: true };
@@ -1044,6 +1088,7 @@ function stauAllgemein(L) {
 function* siegelOeffnen() {
   for (const [i, zl] of mission.ziele.entries()) {
     if (zl.art !== "siegel" || z.mission.erfuellt[i]) continue;
+    if (zl.weckt && !(truppeBereit(zl) && (amSiegel(zl) || jetzt - (bot.sammelnAb ??= jetzt) > 240))) continue;
     if (MI.kannSiegelOeffnen(karte, z, zl).ok) yield { art: "siegel", gid: zl.gebiet, zielNr: i, grund: "Siegel-Ziel: alle Bedingungen erfüllt", text: `Siegel in ${gname(zl.gebiet)} öffnen` };
   }
 }

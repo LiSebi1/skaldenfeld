@@ -87,6 +87,8 @@ await import("./endgegner.test.js");
 await import("./web-endgegner.test.js");
 await import("./frostbestie.test.js");
 await import("./freies-spiel.test.js");
+await import("./gehbewegung.test.js");
+await import("./frostherz-finale.test.js");
 await import("./wut.test.js");
 
 bericht();

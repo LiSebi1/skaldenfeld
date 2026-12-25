@@ -9,7 +9,10 @@
 //                     art "haendlerschiff" = gecharterter Händler (neutrale Segel, nie ein eigenes Kriegsschiff): fährt von A (Wasser) nach B und bremst vor dem Anlegen
 //   { "sprechblase": { wer, text, text_en, dauer, stimme? } }                       Sprechblase über einer Figur (wer: "jarl" | "hrafnkel")
 //   { "sprechblase": { wer: "frost", runen, altnordisch?, ort, text, text_en, dauer, stimme? } }   Stimme des Frosts: Runen mit Übersetzung, schwebt über ort (keine Figur nötig)
-//   { "gegner":      { verhalten: "flieht", gebiet, nach, art, anzahl, dauer, zoegern? } }   Gegner fliehen
+//   { "gegner":      { verhalten: "flieht", gebiet, nach, art, anzahl, dauer, zoegern?, groesse?, versatz?, bruellen?, wunde? } }   Gegner fliehen
+//                     groesse = wie bei "zerbricht" (Frostherz groß); bruellen = so viele Sekunden vor dem Loslaufen bäumt es sich auf; wunde 0..1 = Risse (verwundet)
+//   figuren art "fjordbestie" mit groesse: das große Frostherz; auftauchen = Sekunden, in denen der Boden aufreißt und es aus dem Loch kriecht; bruellen wie oben (nach dem Auftauchen)
+//   { "licht": { …, kalt?: true } }   kaltes (blaues) statt warmes Licht
 //   { "gegner":      { verhalten: "zerfaellt", gebiet, art, anzahl, dauer, zoegern? } }      Gegner (z. B. das Frostherz) wanken und zerfallen am Ort (kein "nach")
 //   { "gegner":      { verhalten: "zerbricht", gebiet, art, anzahl, dauer, zoegern?, groesse? } }   riesige Eisfigur (Frostherz): Herz pulsiert schneller, Risse, Blitz, Eissplitter, leer (kein "nach")
 //   { "gegner":      { verhalten: "faellt", gebiet, art: "eisriese", anzahl, dauer, zoegern?, groesse?, versatz? } }   Boss-Fall (Eisriese; versatz [dx, dy] = Verschiebung von der Gebietsmitte, große Figuren stehen NEBEN dem Lager, nicht darauf): wankt, geht in die Knie, Risse, Blitz, zerbirst in Eis (Splitter, Glitzer), leer; Kamera wackelt
@@ -25,7 +28,7 @@
 // und optional (auf der Ebene des Schritts): "ab" (absolute Startzeit in s) oder "mit": true (gleichzeitig mit dem Schritt davor).
 // Ohne beides beginnt der Schritt, wenn ALLE Schritte davor zu Ende sind.
 // Orte (von / nach / kamera): { "gebiet": "id" } (Mitte des Gebiets) | { "punkt": [x, y] } (Kachel-Koordinate, Mitte der
-// Kachel = .5) | { "echt": "jarl" } (wo der Jarl im Spiel wirklich steht); optional "versatz": [dx, dy].
+// Kachel = .5) | { "echt": "jarl" | "bestie" } (wo der Jarl bzw. das Frostherz im Spiel wirklich steht); optional "versatz": [dx, dy].
 // Stimme: "stimme" in der Sprechblase ist für später (Aufnahme des Erzählers, werkzeuge/stimme/erzaehler.py); der Abspieler
 // spielt heute noch nichts davon.
 
@@ -54,7 +57,7 @@ export const lerp = (a, b, p) => a + (b - a) * p;
 export const weich = (p) => { p = klammer(p, 0, 1); return p * p * (3 - 2 * p); };
 
 // kleiner, fester Zufall (gleiche Szene = gleiche Streuung auf jedem Gerät)
-const EXAKT = ["jarl", "gegner_jarl", "haendlerschiff", "rabenschiff", "eisriese"];   // einzelne Hauptfiguren stehen genau am Ziel (kein Ring)
+const EXAKT = ["jarl", "gegner_jarl", "haendlerschiff", "rabenschiff", "eisriese", "fjordbestie"];   // einzelne Hauptfiguren stehen genau am Ziel (kein Ring)
 function zufall(n) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
 
 export function schrittArt(s) {
@@ -288,7 +291,8 @@ export function figurenBei(plan, t, hilfen) {
         const x = lerp(quelle.x, ziel.x, e), y = lerp(quelle.y, ziel.y, e);
         let alpha = klammer((t - t0) / 0.3, 0, 1);
         if (f.bleibt === false && Number(f.ausblenden) > 0) alpha = Math.min(alpha, klammer((tAus - t) / Number(f.ausblenden), 0, 1));
-        aus.push({ id: s.nr * 100 + i, art: f.art, x, y, pose: p > 0 && p < 1 ? "gehen" : "stehen", blick: blick(quelle, ziel, f.blick), alpha, kleid: (s.nr + i) % 8, flucht: false, schatten: !!f.schatten,
+        const auf = Number(f.auftauchen) > 0 ? klammer((t - t0) / Number(f.auftauchen), 0, 1) : null, br = Number(f.bruellen) > 0 ? (t - t0 - (Number(f.auftauchen) || 0)) / Number(f.bruellen) : -1;
+        aus.push({ id: s.nr * 100 + i, art: f.art, x, y, pose: br >= 0 && br < 1 ? "angriff" : p > 0 && p < 1 ? "gehen" : "stehen", ...(br >= 0 && br < 1 ? { schlag: br } : {}), ...(auf !== null ? { auf } : {}), blick: blick(quelle, ziel, f.blick), alpha, kleid: (s.nr + i) % 8, flucht: false, schatten: !!f.schatten,
           ...(f.groesse > 0 ? { groesse: Number(f.groesse) } : f.art === "gegner_jarl" ? { groesse: HRAFNKEL_SZENE } : {}), ...(f.ausruestung > 0 ? { ausruestung: f.ausruestung | 0 } : {}), ...(schiff ? { kurs: Math.atan2(ziel.y - quelle.y, ziel.x - quelle.x), fahrt: p > 0 && p < 1 } : {}) });
       }
     } else if (s.art === "gegner") {
@@ -298,7 +302,7 @@ export function figurenBei(plan, t, hilfen) {
       const zoeg = Math.max(0, Number(g.zoegern) || 0), dauer = Math.max(0.001, Number(g.dauer) || 0);
       for (let i = 0; i < n; i++) {
         const t0 = s.start + i * 0.12;   // alle stehen schon da; die Flucht beginnt gestaffelt nach dem Zögern
-        const w = (i + 1) * 2.399963, r = (zerfall ? 0.9 : 1.4) * Math.sqrt((i + 0.5) / n), heim = { x: mitte.x + Math.cos(w) * r, y: mitte.y + Math.sin(w) * r };
+        const w = (i + 1) * 2.399963, r = g.art === "fjordbestie" && n === 1 ? 0 : (zerfall ? 0.9 : 1.4) * Math.sqrt((i + 0.5) / n), heim = { x: mitte.x + Math.cos(w) * r, y: mitte.y + Math.sin(w) * r };
         const lauf = (t - (t0 + zoeg)) / dauer;
         if (lauf >= 1 + 0.001 && !zerbr) continue;   // weg (das Frostherz, das Nest und der Riese lassen Trümmer liegen)
         if (zerbr) {   // Frostherz: groß, Herz pulsiert, Risse, Blitz, Splitter – danach leer. Eisriese (faellt): wankt, kniet, zerbirst
@@ -327,13 +331,15 @@ export function figurenBei(plan, t, hilfen) {
           aus.push({ id: s.nr * 100 + i, art: g.art, x: heim.x + wackel, y: heim.y, pose: "stehen", blick: "links", alpha: Math.min(am, 1 - p * p), kleid: 0, flucht: false });
           continue;
         }
+        const br = Number(g.bruellen) > 0 ? (t - (t0 + zoeg - ZUCK_S - Number(g.bruellen))) / Number(g.bruellen) : -1;
         const ziel = { x: nach.x + (zufall(s.nr * 13 + i) - 0.5) * 3, y: nach.y + (zufall(s.nr * 17 + i) - 0.5) * 3 };
-        const p = klammer(lauf, 0, 1), e = p * p;   // beschleunigt: erst wankend, dann Hals über Kopf
+        const schwer = g.art === "fjordbestie" && Number(g.groesse) > 0;   // das große Frostherz stapft gleichmäßig davon (kurz anlaufend), die anderen Hals über Kopf
+        const p = klammer(lauf, 0, 1), e = schwer ? (p < 0.2 ? p * p / 0.4 : p - 0.1) / 0.9 : p * p;
         const am = Math.max(0, Math.min(1, (t - s.start) / 0.3));
         // Beim Zögern stehen sie ruhig. Erst ganz kurz vor dem Loslaufen EIN Zusammenzucken (sanft zurück und wieder her, gestaffelt je Figur); dabei drehen sie sich um
         const rest = t0 + zoeg - t, q = klammer(1 - rest / ZUCK_S, 0, 1), zuck = rest > 0 ? Math.sin(Math.PI * q) ** 2 * ZUCK_WEIT : 0;
         const weg = Math.hypot(ziel.x - heim.x, ziel.y - heim.y) || 1;
-        aus.push({ id: s.nr * 100 + i, art: g.art, x: lerp(heim.x, ziel.x, e) - (ziel.x - heim.x) / weg * zuck, y: lerp(heim.y, ziel.y, e) - (ziel.y - heim.y) / weg * zuck, pose: lauf > 0 ? "gehen" : "stehen", blick: rest <= ZUCK_S / 2 ? blick(heim, ziel) : "links", alpha: Math.min(am, p > 0.7 ? klammer((1 - p) / 0.3, 0, 1) : 1), kleid: 0, flucht: lauf > 0, ...(g.art === "gegner_jarl" ? { groesse: HRAFNKEL_SZENE } : {}) });
+        aus.push({ id: s.nr * 100 + i, art: g.art, x: lerp(heim.x, ziel.x, e) - (ziel.x - heim.x) / weg * zuck, y: lerp(heim.y, ziel.y, e) - (ziel.y - heim.y) / weg * zuck, pose: lauf > 0 ? "gehen" : br >= 0 && br < 1 ? "angriff" : "stehen", ...(br >= 0 && br < 1 ? { schlag: br } : {}), ...(Number(g.groesse) > 0 ? { groesse: Number(g.groesse) } : {}), ...(Number(g.wunde) > 0 ? { wunde: Number(g.wunde) } : {}), blick: rest <= ZUCK_S / 2 ? blick(heim, ziel) : "links", alpha: Math.min(am, p > (schwer ? 0.88 : 0.7) ? klammer((1 - p) / (schwer ? 0.12 : 0.3), 0, 1) : 1), kleid: 0, flucht: lauf > 0, ...(g.art === "gegner_jarl" ? { groesse: HRAFNKEL_SZENE } : {}) });
       }
     }
   }
@@ -377,11 +383,12 @@ export function sprechblaseBei(plan, t) {
 // unter dem oberen Letterbox-Balken (sat = iPad-App-Rand oben). Hängt von nichts anderem ab – nicht von Kamera, Figur oder Zeit.
 export function festePosition(vw, bw, sat, balkenH) { return { x: Math.max(12, Math.round((vw - bw) / 2)), y: Math.round(sat + balkenH + 10) }; }
 
+// kalt = true: nur die kalten Licht-Schritte, sonst nur die warmen
 // Warmes Licht (Schritt "licht"): 0 = aus, bis staerke (Standard 0,8); blendet in den ersten 40 % ein, hält, blendet in den letzten 30 % aus
-export function lichtBei(plan, t) {
+export function lichtBei(plan, t, kalt = false) {
   let m = 0;
   for (const s of plan.schritte) {
-    if (s.art !== "licht" || t < s.start || t >= s.ende || s.d <= 0) continue;
+    if (s.art !== "licht" || !!s.licht.kalt !== kalt || t < s.start || t >= s.ende || s.d <= 0) continue;
     const p = (t - s.start) / s.d, st = klammer(s.licht.staerke != null ? Number(s.licht.staerke) : 0.8, 0, 1);
     m = Math.max(m, st * Math.min(weich(p / 0.4), weich((1 - p) / 0.3)));
   }
@@ -428,7 +435,7 @@ export function pruefeSzene(szene, gebietIds, name = "Szene") {
     if (n !== 1) return f.push(name + ": " + was + " braucht genau eines von gebiet / punkt / echt");
     if (ref.gebiet && !ids.has(ref.gebiet)) f.push(name + ": " + was + ": Gebiet " + ref.gebiet + " gibt es nicht");
     if (ref.punkt && !(Array.isArray(ref.punkt) && ref.punkt.length === 2 && ref.punkt.every((v) => typeof v === "number"))) f.push(name + ": " + was + ": punkt muss [x, y] sein");
-    if (ref.echt && ref.echt !== "jarl") f.push(name + ": " + was + ": echt kann nur \"jarl\" sein");
+    if (ref.echt && ref.echt !== "jarl" && ref.echt !== "bestie") f.push(name + ": " + was + ": echt kann nur \"jarl\" oder \"bestie\" sein");
   };
   const zahl = (v, was, min = 0) => { if (typeof v !== "number" || !(v >= min)) f.push(name + ": " + was + " muss eine Zahl >= " + min + " sein"); };
   const sprecher = new Set(), figurenArten = new Set();

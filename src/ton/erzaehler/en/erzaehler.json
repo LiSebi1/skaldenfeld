@@ -112,19 +112,19 @@
     },
     {
      "datei": "en/m4_frostpass/film-3.mp3",
-     "text": "In the north dwells the Frostheart, a huge beast of ice that guards the pass. Shatter it.",
-     "dauer": 5.65
+     "text": "In the north dwells the Frostheart, a huge beast of ice that guards the pass. Drive it off.",
+     "dauer": 6.27
     },
     {
      "datei": "en/m4_frostpass/film-4.mp3",
-     "text": "Your objectives: Conquer the Iron Pit · Forge Iron gear for your warriors · Defeat the Frostheart (Fjord Beast)",
-     "dauer": 7.21
+     "text": "Your objectives: Conquer the Iron Pit · Forge Iron gear for your warriors · Drive off the Frostheart (Fjord Beast)",
+     "dauer": 7.29
     }
    ],
    "nachher": {
     "datei": "en/m4_frostpass/nachher.mp3",
-    "text": "With the Frostheart gone, the cold breaks at the pass. The way north is open. Smoke rises on the horizon: the Ember Vale. And on the slopes before it, black Raven banners fly.",
-    "dauer": 11.93
+    "text": "Badly wounded, the Frostheart flees north. The pass is clear, but the beast lives. Smoke rises on the horizon: the Ember Vale. And on the slopes before it, black Raven banners fly.",
+    "dauer": 12.35
    }
   },
   "m5_gluttal": {
@@ -146,14 +146,14 @@
     },
     {
      "datei": "en/m5_gluttal/film-4.mp3",
-     "text": "Your objectives: Open the Seal in the Ember Rift (20 Iron, 40 Stone, needs 100 Renown)",
-     "dauer": 6.43
+     "text": "Your objectives: Open the Seal in the Ember Rift (20 Iron, 40 Stone, needs 100 Renown) · Slay the Frostheart that bursts from the Seal",
+     "dauer": 9.15
     }
    ],
    "nachher": {
     "datei": "en/m5_gluttal/nachher.mp3",
-    "text": "The Seal breaks. Warm light rises from the rift, and the snow on the slopes begins to melt. You carry an ember of the primal flame back to Espenhain. The Hearth-Fire burns again – the first campaign is complete.",
-    "dauer": 13.16
+    "text": "The Frostheart shatters, and warm light rises from the rift. The snow on the slopes begins to melt. You carry an ember of the primal flame back to Espenhain. The Hearth-Fire burns again – the first campaign is complete.",
+    "dauer": 13.66
    }
   },
   "m6_nebelfjord": {

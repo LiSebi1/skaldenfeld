@@ -693,7 +693,7 @@ export function zeichneEinheit(ctx, sx, sy, o = {}) {
   }
   if (typ === "fjordbestie") {   // Frostherz: eigene Zeichnung (frostbestie.js)
     const gt = Math.max(0, Math.min(1, o.getroffen || 0));
-    zeichneFrostbestie(c, sx + (gt > 0.02 ? Math.sin(t / 23) * 0.7 * gt : 0), sy, BESTIE_HOEHE, { pose, blick: o.blick, t, getroffen: gt, schlag: o.schlag, ring: true });
+    zeichneFrostbestie(c, sx + (gt > 0.02 ? Math.sin(t / 23) * 0.7 * gt : 0), sy, BESTIE_HOEHE, { pose, blick: o.blick, t, getroffen: gt, schlag: o.schlag, lauf: o.lauf, ring: true });
     return;
   }
   const istMonster = !!MONSTER[typ];

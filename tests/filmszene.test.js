@@ -62,13 +62,13 @@ test("Länge: Anfang 15–40 s, Ende 10–25 s (alle Missionen)", () => {
   for (const x of alleSzenen()) {
     const d = F.zeitplan(x.sz).dauer;
     if (x.w === "anfang") wahr(d >= 15 && d <= 40, x.name + " Anfang " + d);
-    else wahr(d >= 10 && d <= 25, x.name + " Ende " + d);
+    else wahr(d >= 10 && d <= (x.name === "m5_gluttal ende" ? 29 : 25), x.name + " " + x.w + " " + d);   // M5 Ende: davor zerspringt das Frostherz
   }
 });
 
 test("Texte: Jarl 2–3 Sätze am Anfang, 1–2 am Ende; Hrafnkel (Akt 1: höchstens einer je Szene in M2, M3, M5 – Akt 2: genau einer je Szene), ≤ 110 Zeichen; Frost-Stimme nur wo vorgesehen; zweisprachig, stimme = null", () => {
   const MIT_HRAFNKEL = ["m2_kupferhang anfang", "m2_kupferhang ende", "m3_rabenfels anfang", "m3_rabenfels ende", "m5_gluttal anfang", "m5_gluttal ende"];
-  const MIT_FROST = ["m1_ankunft anfang", "m2_kupferhang anfang", "m3_rabenfels ende"];
+  const MIT_FROST = ["m1_ankunft anfang", "m2_kupferhang anfang", "m3_rabenfels ende", "m5_gluttal mitte"];
   // Akt 2: Hrafnkel und der Frost treten öfter und enger auf – M7 und M10 Anfang haben zwei Frost-Stimmen (Frost spricht durch Hrafnkel und antwortet ihm)
   const FROST2 = { "m6_nebelfjord anfang": 1, "m6_nebelfjord ende": 1, "m7_eis anfang": 2, "m7_eis ende": 1, "m8_stahl anfang": 1, "m8_stahl ende": 1, "m9_silber anfang": 1, "m9_silber ende": 1, "m10_eisriese anfang": 2, "m10_eisriese ende": 1 };
   for (const x of alleSzenen()) {
@@ -118,7 +118,7 @@ test("Frost spricht (Akt 1: M1 Anfang, M2 Anfang, M3 Ende; Akt 2: in jeder Szene
     const p = F.zeitplan(x.sz), blase = p.schritte.find((q) => q.sprechblase === b), mitte = blase.start + blase.d / 2, bb = F.sprechblaseBei(p, mitte);
     gleich(bb.wer, "frost"); gleich(bb.runen, b.runen); wahr(bb.ort);
   }
-  gleich(n, 3 + 12, "Frost-Stimmen insgesamt: 3 in Akt 1, 12 in Akt 2");
+  gleich(n, 4 + 12, "Frost-Stimmen insgesamt: 4 in Akt 1, 12 in Akt 2");
   wahr(F.pruefeSzene({ schritte: [{ sprechblase: { wer: "frost", text: "A", text_en: "B", dauer: 5, runen: "abc" } }] }, []).some((q) => /runen/.test(q)), "Latein statt Runen wird abgelehnt");
   gleich(F.pruefeSzene({ schritte: [{ sprechblase: { wer: "frost", text: "A", text_en: "B", dauer: 5, runen: "ᚲᚢᛚᛞᛁ ᚲᛖᛗᚱ", ort: { punkt: [3, 4] } } }] }, []), [], "ohne Figur gültig");
   wahr(F.pruefeSzene({ schritte: [{ sprechblase: { wer: "frost", text: "A", text_en: "B", dauer: 5, runen: "ᚲᚢᛚ", ort: { gebiet: "gibtsnicht" } } }] }, []).length > 0);
@@ -152,15 +152,15 @@ test("Frostherz zerbricht: Herz pulsiert immer schneller, Risse wachsen, Blitz, 
   const e = F.bruchZustand(dauer, dauer, 5); gleich([e.leer, e.sichtbar, e.splitter.length, e.glitzer.length], [true, false, 0, 0], "Ende = leer");
   gleich(F.bruchZustand(dauer + 3, dauer, 5).leer, true);
   // im Schritt: Frostherz, Splitter, Wackeln, Blitz, leer
-  const sz = DREH.szenen.m4_frostpass.ende, p = F.zeitplan(sz), st = p.schritte.find((q) => q.gegner), g = st.gegner, tb = st.start + g.zoegern + F.bruchZeiten(g.dauer).tBruch;
+  const sz = DREH.szenen.m5_gluttal.ende, p = F.zeitplan(sz), st = p.schritte.find((q) => q.gegner), g = st.gegner, tb = st.start + g.zoegern + F.bruchZeiten(g.dauer).tBruch;
   wahr(g.verhalten === "zerbricht" && g.groesse >= 2.5 && g.art === "fjordbestie", "Frostherz groß");
-  const hH = W.m4_frostpass.hilfen;
+  const hH = W.m5_gluttal.hilfen;
   let f = F.figurenBei(p, tb - 1, hH).find((q) => q.art === "fjordbestie"); wahr(f && f.groesse === g.groesse && f.bruch && f.bruch.risse > 0.4, "groß + Risse");
   f = F.figurenBei(p, tb + 0.8, hH); wahr(!f.some((q) => q.art === "fjordbestie") && f.filter((q) => q.art === "splitter").length === 28, "Figur zerspringt in 28 Splitter");
   wahr(F.wackelBei(p, tb + 0.1).x !== 0 && F.blitzBei(p, tb + 0.05) > 0.8, "Kamerawackeln + Blitz"); gleich(F.blitzBei(p, 0.5), 0); gleich(F.wackelBei(p, 0.5), { x: 0, y: 0 });
-  { const rest = F.figurenBei(p, st.ende + 0.01, hH).filter((q) => q.art !== "jarl"); gleich(rest.map((q) => q.art), ["truemmer"], "danach bleibt nur ein Haufen Eistrümmer liegen (kein leerer Platz)"); }
-  // Danach dreht die Kamera zum Jarl, der Jarl spricht erst nach dem Bruch; Ende ≤ 25 s
-  const jb = p.schritte.find((q) => q.sprechblase); wahr(jb.start >= st.ende, "Jarl spricht nach dem Bruch"); wahr(p.dauer <= 25);
+  { const rest = F.figurenBei(p, st.ende + 0.01, hH).filter((q) => !["jarl", "rabenschiff", "gegner_jarl"].includes(q.art)); gleich(rest.map((q) => q.art), ["truemmer"], "danach bleibt nur ein Haufen Eistrümmer liegen (kein leerer Platz)"); }
+  // Danach dreht die Kamera zum Jarl, der Jarl spricht erst nach dem Bruch; Ende ≤ 29 s
+  const jb = p.schritte.find((q) => q.sprechblase); wahr(jb.start >= st.ende - 1e-9, "Jarl spricht nach dem Bruch"); wahr(p.dauer <= 29);
   wahr(F.pruefeSzene({ schritte: [{ gegner: { verhalten: "zerbricht", gebiet: "espenwald", art: "fjordbestie", anzahl: 1, dauer: 5, groesse: 3 } }] }, ["espenwald"]).length === 0);
   const g1 = readFileSync(new URL("../src/darstellung/gebietskarte.js", import.meta.url), "utf8");
   wahr(/zeichneFrostherz/.test(g1) && /kameraMax: this\.kamera\.max/.test(g1) && /Math\.max\(this\.kamera\.max, 7\)/.test(g1), "Zeichner eingebaut, Zoom in der Szene höher erlaubt, danach zurück");
@@ -225,6 +225,7 @@ test("Gegner im Ende: fliehen/zerfallen nur aus einem Gebiet, das zum Missionszi
       const da = (gb.eroberung?.gegner || []).filter((a) => a === g.art).length;
       if (g.art === "frostnest") wahr(g.verhalten === "zerbricht" && g.anzahl === 1 && x.m.ziele.some((z) => z.gebiet === g.gebiet), x.name + ": das Frost-Nest zerbricht im Zielgebiet");   // Bauwerk der Szene, kein Gegner-Eintrag der Karte
       else if (g.art === "gegner_jarl") wahr(g.anzahl === 1, x.name + ": Hrafnkel gibt es nur einmal");   // Erzählfigur: steht in seinem Gebiet (Akt 2: auch außerhalb der Gegnerliste)
+      else if (x.m.ziele.some((z) => z.weckt === g.art && z.gebiet === g.gebiet)) wahr(g.anzahl === 1, x.name + ": das beim Siegel geweckte Frostherz gibt es nur einmal");
       else {
         wahr(da >= 1, x.name + ": " + g.art + " nicht in " + g.gebiet);
         wahr(g.anzahl <= da, x.name + ": " + g.anzahl + " " + g.art + " aus " + g.gebiet + ", dort gibt es nur " + da);
@@ -237,7 +238,8 @@ test("Gegner im Ende: fliehen/zerfallen nur aus einem Gebiet, das zum Missionszi
   // M3: Hrafnkel selbst flieht, M4: das Frostherz zerfällt
   const art = (mid, v) => DREH.szenen[mid].ende.schritte.filter((s) => s.gegner && s.gegner.verhalten === v).map((s) => s.gegner.art);
   wahr(art("m3_rabenfels", "flieht").includes("gegner_jarl"), "Hrafnkel flieht in M3");
-  wahr(art("m4_frostpass", "zerbricht").includes("fjordbestie"), "Frostherz zerbricht in M4");
+  wahr(art("m4_frostpass", "flieht").includes("fjordbestie"), "Frostherz flieht in M4");
+  wahr(art("m5_gluttal", "zerbricht").includes("fjordbestie"), "Frostherz zerbricht erst in M5");
 });
 
 test("Orte: Laufwege (Figuren/Gegner) liegen innerhalb der Karte und nicht im Wasser (nur das Händlerschiff fährt im Wasser); der Jarl kommt aus der Nähe seines echten Startplatzes", () => {
@@ -297,7 +299,7 @@ test("Ende: am Schluss steht nur der Jarl in der Szene; alle Gegner sind weg (fl
     const trm = f.filter((q) => TRUEMMER.includes(q.art)), rest = f.filter((q) => !TRUEMMER.includes(q.art));
     gleich(rest.map((q) => q.art).filter((a) => a !== "gegner_jarl").sort(), ["jarl", ...dabei].sort(), x.name);   // nur Hrafnkel darf (als Sprecher, per figuren-Schritt) stehen bleiben
     gleich(rest.filter((q) => q.art !== "gegner_jarl").length, 1 + dabei.length, x.name + ": nur der Jarl" + (dabei.length ? " und seine Krieger" : ""));
-    gleich(trm.length > 0, ["m4_frostpass ende", "m7_eis ende", "m10_eisriese ende"].includes(x.name), x.name + ": Trümmer bleiben nur nach dem Bruch von Frostherz, Nest und Riese liegen");
+    gleich(trm.length > 0, ["m5_gluttal ende", "m7_eis ende", "m10_eisriese ende"].includes(x.name), x.name + ": Trümmer bleiben nur nach dem Bruch von Frostherz, Nest und Riese liegen");
     // und die Gegner waren zwischendurch wirklich zu sehen
     const sicht = F.figurenBei(p, 0.8, x.hilfen);
     wahr(sicht.some((q) => q.art !== "jarl") || !x.sz.schritte.some((s) => s.gegner), x.name + ": Gegner bei 0,8 s sichtbar");
@@ -306,7 +308,7 @@ test("Ende: am Schluss steht nur der Jarl in der Szene; alle Gegner sind weg (fl
 
 test("Mission 5 (Ende von Akt 1): warmes Licht, Hrafnkel flieht zu Fuß zur Aschenküste und per Rabenschiff übers Meer (nicht durch Spielerland), Nebel vom Meer verschluckt das Schiff, Jarl: „… zum Nebelfjord“", () => {
   const e = DREH.szenen.m5_gluttal.ende, x = W.m5_gluttal, p = F.zeitplan(e);
-  wahr(e.schritte.some((s) => s.licht), "Licht im Ende von M5"); wahr(p.dauer <= 25, "≤ 25 s: " + p.dauer);
+  wahr(e.schritte.some((s) => s.licht), "Licht im Ende von M5"); wahr(p.dauer <= 29, "≤ 29 s: " + p.dauer);
   const lauf = e.schritte.find((s) => s.figuren && s.figuren.art === "gegner_jarl").figuren, schiffe = e.schritte.filter((s) => s.figuren && s.figuren.art === "rabenschiff").map((s) => s.figuren);
   const boden = (px, py) => BODEN[x.karte.boden[Math.floor(py) * x.karte.breite + Math.floor(px)]], gebietVon = (px, py) => x.karte.gebiete[x.karte.gebietVon[Math.floor(py) * x.karte.breite + Math.floor(px)]]?.id;
   const besitz = (id) => x.def.gebiete.find((q) => q.id === id)?.besitz;
@@ -333,7 +335,7 @@ test("Mission 5 (Ende von Akt 1): warmes Licht, Hrafnkel flieht zu Fuß zur Asch
   const jl = bl.filter((b) => b.wer === "jarl").at(-1); wahr(/Nebelfjord/.test(jl.text) && /Nebelfjord/.test(jl.text_en) && !/entkam|entkommen/.test(jl.text), "Jarl: " + jl.text);
   gleich(MI.missionNach(K, "m6_nebelfjord").karte, "nebelfjord"); wahr(lies("../src/daten/karten/nebelfjord.json").name === "Nebelfjord", "Nebelfjord ist der Name der Karte von M6");
   wahr(K.heerfahrten[1].missionen[0].story.vorher[0].includes("Hrafnkel ist entkommen"), "Akt 2 beginnt mit Hrafnkels Flucht");
-  for (const q of alleSzenen().filter((q) => q.name !== "m5_gluttal ende" && q.name !== "m7_eis ende")) wahr(!q.sz.schritte.some((s) => s.licht), q.name + ": warmes Licht nur am Ende von M5 (Siegel) und M7 (Frost-Nest: der Boden taut)");
+  for (const q of alleSzenen().filter((q) => !["m5_gluttal ende", "m5_gluttal mitte", "m7_eis ende"].includes(q.name))) wahr(!q.sz.schritte.some((s) => s.licht), q.name + ": warmes Licht nur am Ende von M5 (Siegel) und M7 (Frost-Nest: der Boden taut)");
 });
 
 test("Fluchten: jeder Gegner, der flieht oder abfährt, läuft von uns weg – nicht in Gebiete des Spielers und weiter weg vom Jarl-Startplatz als er begann (alle Szenen)", () => {
@@ -579,9 +581,10 @@ const blasen2 = () => AKT2.flatMap((mid) => ["anfang", "ende"].map((w) => ({ mid
 test("Akt 1 bleibt unverändert (Drehbuch-Prüfsumme der Missionen 1 bis 5), Akt 2 hat je Mission Anfang und Ende", () => {
   // Bewusste Anpassung (Akt 2b/2c): Das Ende von M5 ist neu (Nebel vom Meer, Hrafnkel flieht per Rabenschiff). Alles andere in Akt 1 – M1 bis M4 und M5 Anfang, mit allen Texten, Zeiten und
   // Figuren – ist unverändert: Prüfsumme dieser Szenen wie vor Akt 2 (fdc6…af1a). In M5 Ende bleiben alle Texte bis auf den letzten Jarl-Satz („Nach Westen also. Wir folgen ihm!“ → „… zum Nebelfjord …“).
-  const d1 = DREH.szenen, teil = { m1: d1.m1_ankunft, m2: d1.m2_kupferhang, m3: d1.m3_rabenfels, m4: d1.m4_frostpass, m5a: d1.m5_gluttal.anfang };
-  gleich(createHash("sha256").update(JSON.stringify(teil)).digest("hex"), "fdc60eada8bbaf1d0c432dc74e97e98e3d8bdbcc2a72bbd6d36745f7d8caaf1a");
-  gleich(blasenVon(d1.m5_gluttal.ende).map((b) => b.text), ["Das Siegel bricht! Die Urglut lebt.", "Behaltet euer Feuer! Im Westen erstickt jede Glut.", "Übers Meer nach Westen, zum Nebelfjord. Wir folgen ihm!"]);
+  // Bewusste Anpassung (Endkampf Akt 1, 25.12.2026): M4 Ende (Frostherz flieht), M5 mitte (neu) und M5 Ende (es zerspringt) sind neu.
+  const d1 = DREH.szenen, teil = { m1: d1.m1_ankunft, m2: d1.m2_kupferhang, m3: d1.m3_rabenfels, m4: d1.m4_frostpass.anfang, m5a: d1.m5_gluttal.anfang };
+  gleich(createHash("sha256").update(JSON.stringify(teil)).digest("hex"), "0920947a3a4ca9c0e800e2087a191d24257fb94281994803e352cdf8a21c4efb");
+  gleich(blasenVon(d1.m5_gluttal.ende).map((b) => b.text), ["Das Frostherz ist zersprungen! Die Urglut lebt.", "Behaltet euer Feuer! Im Westen erstickt jede Glut.", "Übers Meer nach Westen, zum Nebelfjord. Wir folgen ihm!"]);
   gleich(AKT1.flatMap((m) => ["anfang", "ende"].map((w) => [m + " " + w, DREH.szenen[m][w].schritte.filter((q) => q.nebel).length])).filter((q) => q[1]), [["m5_gluttal ende", 1]], "Nebel in Akt 1 nur am Ende von M5");
   for (const m of AKT2) { wahr(sz2(m, "anfang") && sz2(m, "ende"), m + ": anfang + ende"); gleich(MI.missionNach(K, m).heerfahrt || "hrafnkels_rache", "hrafnkels_rache"); }
   gleich(K.heerfahrten[1].missionen.map((m) => m.id), AKT2, "Akt 2 hat in den Daten genau diese fünf Missionen");
@@ -727,7 +730,7 @@ test("Eisriese fällt (M10 Ende), neu aus Körperteilen: wankt (Drehung um den F
   wahr(p.dauer <= 25 && p.dauer + 0.4 <= 25, "Ende ≤ 25 s (auch mit Zeitlupe): " + p.dauer);
   gleich(F.pruefeSzene({ schritte: [{ gegner: { verhalten: "faellt", gebiet: "espenwald", art: "eisriese", anzahl: 1, dauer: 7, groesse: 2.4 } }] }, ["espenwald"]), []);
   wahr(F.pruefeSzene({ schritte: [{ gegner: { verhalten: "faellt", gebiet: "espenwald", art: "fjordbestie", anzahl: 1, dauer: 8 } }] }, ["espenwald"]).some((q) => /eisriese/.test(q)), "faellt gibt es nur für den Eisriesen");
-  const bf = F.figurenBei(F.zeitplan(DREH.szenen.m4_frostpass.ende), 3, W.m4_frostpass.hilfen).find((q) => q.bruch); wahr(bf && bf.bruch.knie === undefined && bf.bruch.wank === undefined, "Frostherz ohne Knie");
+  const bf = F.figurenBei(F.zeitplan(DREH.szenen.m5_gluttal.ende), 2, W.m5_gluttal.hilfen).find((q) => q.bruch); wahr(bf && bf.bruch.knie === undefined && bf.bruch.wank === undefined, "Frostherz ohne Knie");
   // Zeichner: aus Körperteilen, Drehung statt Stauchung, Bruchstücke aus einem einmal vorbereiteten Bild
   const gk = quelle("src/darstellung/gebietskarte.js"), fh = quelle("src/darstellung/frostherz.js"), fa = quelle("src/darstellung/filmszene.js"), er = quelle("src/darstellung/eisriese.js");
   wahr(/zeichneEisriese\(ctx, it\.mx, it\.my, RIESE_FILM_H \* grp/.test(gk) && /zeichneRieseStueck\(ctx/.test(gk) && /art === "truemmer"/.test(gk), "Zeichner eingebaut");
@@ -784,7 +787,7 @@ test("Nebel M6: beide Szenen haben Nebel über die ganze Länge, Blasen liegen d
     wahr(Math.min(...dichten) > 0.15 && Math.max(...dichten) >= 0.4, "m6 " + w + ": Nebel dicht aber nie 100 %: " + Math.max(...dichten).toFixed(2)); wahr(Math.max(...dichten) <= 0.8);
   }
   const m5 = DREH.szenen.m5_gluttal.ende, p5 = F.zeitplan(m5), nb = m5.schritte.find((q) => q.nebel).nebel, st = p5.schritte.find((q) => q.nebel);
-  gleich(nb.rand, "ost", "der Nebel kommt vom Meer (Osten)"); wahr(p5.dauer <= 25, "M5 Ende ≤ 25 s: " + p5.dauer);
+  gleich(nb.rand, "ost", "der Nebel kommt vom Meer (Osten)"); wahr(p5.dauer <= 29, "M5 Ende ≤ 29 s: " + p5.dauer);
   wahr(F.nebelBei(p5, st.start + 1).front < F.nebelBei(p5, st.start + 6).front && F.nebelBei(p5, st.start + 1).rand === "ost", "rollt heran");
   const q = quelle("src/darstellung/filmszene.js"); wahr(/\.fs-nebel \{[^}]*z-index:0/.test(q) && /nebelBei\(plan, t\)/.test(q) && /prefers-reduced-motion: reduce\)"\)\.matches/.test(q) && /szene\.schritte\.some\(\(st\) => st\.nebel\)/.test(q), "Abspieler: Nebel-Ebene (nur bei Nebel-Szenen, reduced-motion beachtet)");
 });
@@ -925,7 +928,7 @@ test("Große Szenenfiguren (groesse > 1,5, Eisriese, Frostherz, Frost-Nest) steh
     for (const b of gross) {
       n++;
       const nah = plaetze.reduce((m, p) => (Math.hypot(p.x - b.x, p.y - b.y) < m.d ? { d: Math.hypot(p.x - b.x, p.y - b.y), p } : m), { d: 1e9, p: null });
-      if (b.zerbricht) { ersetzt++; wahr(nah.d < 1.5, x.name + ": " + b.art + " steht an der Stelle seines Lagers (" + nah.d.toFixed(1) + ")"); }   // Frostherz / Nest sind das Lager selbst
+      if (b.zerbricht && !x.m.ziele.some((z) => z.weckt === b.art)) { ersetzt++; wahr(nah.d < 1.5, x.name + ": " + b.art + " steht an der Stelle seines Lagers (" + nah.d.toFixed(1) + ")"); }   // Frostherz / Nest sind das Lager selbst
       else {   // im Bild (Iso: Bildschirm-x = (x−y)·16, -y = (x+y)·8): kein Bauplatz/Lager darf unter der Figur liegen oder sie überdecken
         const H = 22 * b.g;   // Körperhöhe in Bildpunkten bei Zoom 1; Gebäude sind etwa 45 Punkte hoch und 40 breit
         for (const p of plaetze) {
@@ -937,7 +940,7 @@ test("Große Szenenfiguren (groesse > 1,5, Eisriese, Frostherz, Frost-Nest) steh
       const boden = BODEN[x.karte.boden[Math.floor(b.y) * x.karte.breite + Math.floor(b.x)]]; wahr(boden !== "wasser" && boden !== undefined, x.name + ": " + b.art + " steht auf festem Boden");
     }
   }
-  wahr(n >= 5 && ersetzt >= 2, "geprüfte große Figuren: " + n + ", davon Lager-Ersatz: " + ersetzt);
+  wahr(n >= 5 && ersetzt >= 1, "geprüfte große Figuren: " + n + ", davon Lager-Ersatz: " + ersetzt);
   // der Riese steht im Riesengrab 7 Kacheln neben dem Lager (Anfang, Ende, M9-Teaser)
   for (const [m, w] of [["m10_eisriese", "anfang"], ["m10_eisriese", "ende"], ["m9_silber", "ende"]]) { const g = W[m].karte.gebiete.find((q) => q.id === "riesengrab"), lager = g.bauplaetze[0]; const st = sz2(m, w).schritte.find((q) => (q.figuren && q.figuren.art === "eisriese") || (q.gegner && q.gegner.art === "eisriese")); const pos = st.figuren ? { x: st.figuren.nach.punkt[0], y: st.figuren.nach.punkt[1] } : F.ort({ gebiet: "riesengrab", versatz: st.gegner.versatz }, W[m].hilfen); wahr(Math.hypot(pos.x - lager.x - 0.5, pos.y - lager.y - 0.5) >= 6, m + " " + w + ": Riese neben dem Lager"); }
   const q = quelle("src/darstellung/filmszene.js"), g1 = quelle("src/darstellung/gebietskarte.js");
@@ -952,7 +955,7 @@ test("Rabenschiff in M5 Ende ist etwa 1,7-fach gezeichnet; auch der vergrößert
     const r = 0.55 * sc.groesse;   // halbe Rumpfbreite/-länge in Kacheln (Rumpf ≈ 25 Bildpunkte lang bei 32 Bildpunkten je Kachel)
     for (let i = 0; i <= 40; i++) { const px = sc.von.punkt[0] + (sc.nach.punkt[0] - sc.von.punkt[0]) * i / 40, py = sc.von.punkt[1] + (sc.nach.punkt[1] - sc.von.punkt[1]) * i / 40; for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r], [r * 0.7, r * 0.7], [-r * 0.7, -r * 0.7], [r * 0.7, -r * 0.7], [-r * 0.7, r * 0.7]]) { const qx = px + dx, qy = py + dy; wahr(qx < x.karte.breite && qy < x.karte.hoehe && boden(qx, qy) === "wasser", "Rumpf berührt Land bei " + qx.toFixed(1) + "," + qy.toFixed(1)); } }
   }
-  const p = F.zeitplan(e), k = F.kameraBei(p, 9.5, { x: 0, y: 0, zoom: 1 }, x.hilfen); wahr(k.zoom >= 2.7, "Kamera näher: Zoom " + k.zoom);
+  const p = F.zeitplan(e), k = F.kameraBei(p, 13, { x: 0, y: 0, zoom: 1 }, x.hilfen); wahr(k.zoom >= 2.7, "Kamera näher: Zoom " + k.zoom);
   wahr(/ctx\.scale\(grp, grp\);   \/\/ größer gezeichnet/.test(quelle("src/darstellung/gebietskarte.js")), "Zeichner skaliert das Schiff");
 });
 

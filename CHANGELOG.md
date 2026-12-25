@@ -4,6 +4,32 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.184 — 25.12.2026
+Das Frostherz flieht in Mission 4 und wird in Mission 5 zum Endgegner von Akt 1.
+
+### Hinzugefügt
+- **Mission 4:** Das Frostherz stirbt nicht mehr. Schwer verwundet dreht es sich um und stapft nach Norden davon.
+- **Mission 5, neuer Endkampf:** Wird das Siegel geöffnet, reißt der Boden auf und das Frostherz kriecht aus dem Loch (560 Lebenspunkte, Angriff 26, unter einem Drittel gerät es in Wut). Erst wenn es zerspringt, ist Akt 1 gewonnen.
+- **Neue Zwischenszene** beim Erwachen, neue Schlussszenen für Mission 4 und 5, dazu neue Sätze des Erzählers (Deutsch und Englisch).
+- **Gang des Frostherzes:** Die Tatzen stehen fest am Boden, es hat eine Rückenansicht, wirbelt Schnee auf und hinterlässt Spuren.
+- **Marschierende Figuren** setzen ihre Schritte nach dem wirklich gegangenen Weg und drehen sich ruhig um.
+- **Spielstände:** Wer das Siegel schon geöffnet hat, dem erwacht das Frostherz nachträglich. Gewonnene Missionen bleiben gewonnen.
+- **Website:** Das Frostherz wird bei den Missionen 4 und 5 genannt.
+
+### Bugs
+- Marschierende Soldaten zitterten auf der Stelle.
+- Am Handy ragte die Sprechblase des Frosts rechts aus dem Bild.
+- Das Ziele-Fenster bleibt im Endkampf zugeklappt, sonst verdeckte es den Gegner.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`), darunter neue Tests für Flucht, Erwachen, alte Spielstände und feste Tatzen.
+- Browser (Chromium) in PC- und iPhone-Größe: beide Missionsenden, Erwachen, Kampf und Wut, mit hingestellter Truppe.
+- Balance mit simulierten Durchläufen: 10 von 12 Läufen in Mission 5 gewonnen, einer knapp über der Zeitgrenze.
+- Nicht selbst geprüft: echtes iPad/iPhone.
+
+### Danke
+- Sebastian
+
 ## 0.7.183 — 25.12.2026
 Startbildschirm: Die Bilder auf den Karten treten hinter die Schrift zurück.
 

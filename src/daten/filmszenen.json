@@ -1,5 +1,5 @@
 {
-  "_hinweis": "Drehbuch der Filmszenen im Spiel (Prototyp, Akt 1 und 2: Mission 1 bis 10, standardmäßig an (abschaltbar mit ?filmszene=0)). Format und Erklärung: src/logik/filmszene.js (Kopfkommentar). Je Mission: anfang (nach der Einsatzbesprechung, vor dem Spielstart) und ende (nach dem Sieg, vor dem Siegfenster). Zeiten in Sekunden, Orte in Kachel-Koordinaten. stimme: später die Kennung der Erzähler-Aufnahme (werkzeuge/stimme/erzaehler.py), heute null.",
+  "_hinweis": "Drehbuch der Filmszenen im Spiel (Prototyp, Akt 1 und 2: Mission 1 bis 10, standardmäßig an (abschaltbar mit ?filmszene=0)). Format und Erklärung: src/logik/filmszene.js (Kopfkommentar). Je Mission: anfang (nach der Einsatzbesprechung, vor dem Spielstart) und ende (nach dem Sieg, vor dem Siegfenster); M5 zusätzlich mitte (wenn das Frostherz aus dem Siegel bricht). Zeiten in Sekunden, Orte in Kachel-Koordinaten. stimme: später die Kennung der Erzähler-Aufnahme (werkzeuge/stimme/erzaehler.py), heute null.",
   "szenen": {
     "m1_ankunft": {
       "anfang": {
@@ -110,12 +110,13 @@
       },
       "ende": {
         "schritte": [
-          {"kamera": {"gebiet": "frostherz", "versatz": [-0.4, -0.4], "zoom": 5.0, "dauer": 0}, "ab": 0},
+          {"kamera": {"gebiet": "frostherz", "versatz": [-0.4, -0.4], "zoom": 4.5, "dauer": 0}, "ab": 0},
           {"figuren": {"art": "jarl", "anzahl": 1, "von": {"echt": "jarl"}, "nach": {"echt": "jarl"}, "dauer": 0.1}, "ab": 0},
-          {"gegner": {"verhalten": "zerbricht", "gebiet": "frostherz", "art": "fjordbestie", "anzahl": 1, "zoegern": 0.8, "dauer": 6.2, "groesse": 3.0}, "ab": 0.3},
-          {"kamera": {"echt": "jarl", "zoom": 2.6, "dauer": 2.4}, "ab": 7.4},
-          {"sprechblase": {"wer": "jarl", "text": "Das Frostherz ist zersprungen! Die Kälte weicht.", "text_en": "The Frostheart has shattered! The cold gives way.", "dauer": 6.0, "stimme": null}, "ab": 9.0},
-          {"sprechblase": {"wer": "jarl", "text": "Der Weg nach Norden ist frei. Dort steigt Rauch auf – das Gluttal.", "text_en": "The way north is open. Smoke rises there – the Ember Vale.", "dauer": 7.4, "stimme": null}, "ab": 15.3}
+          {"gegner": {"verhalten": "flieht", "gebiet": "frostherz", "nach": {"punkt": [20.5, 3.2]}, "art": "fjordbestie", "anzahl": 1, "zoegern": 3.7, "dauer": 4.4, "groesse": 3.0, "bruellen": 1.6, "wunde": 0.75}, "ab": 0},
+          {"beben": {"dauer": 1.6, "staerke": 0.45}, "ab": 2.0},
+          {"kamera": {"echt": "jarl", "zoom": 2.6, "dauer": 1.8}, "ab": 8.0},
+          {"sprechblase": {"wer": "jarl", "text": "Es flieht! Verwundet, aber es lebt.", "text_en": "It flees! Wounded, but alive.", "dauer": 4.9, "stimme": null}, "ab": 9.0},
+          {"sprechblase": {"wer": "jarl", "text": "Der Pass ist frei. Im Norden steigt Rauch auf – das Gluttal.", "text_en": "The pass is clear. Smoke rises in the north – the Ember Vale.", "dauer": 7.0, "stimme": null}, "ab": 14.2}
         ]
       }
     },
@@ -136,22 +137,35 @@
           {"sprechblase": {"wer": "jarl", "text": "Sammelt Ruhm, Eisen und Stein. Dann öffnen wir das Siegel!", "text_en": "Gather renown, iron and stone. Then we open the seal!", "dauer": 6.7, "stimme": null}, "ab": 30.7}
         ]
       },
+      "mitte": {
+        "schritte": [
+          {"kamera": {"echt": "bestie", "zoom": 3.4, "dauer": 1.8}, "ab": 0},
+          {"figuren": {"art": "jarl", "anzahl": 1, "von": {"echt": "jarl"}, "nach": {"echt": "jarl"}, "dauer": 0.1}, "ab": 0},
+          {"beben": {"dauer": 7.0, "staerke": 0.6}, "ab": 0.3},
+          {"licht": {"dauer": 3.4, "staerke": 0.8}, "ab": 0.4},
+          {"sprechblase": {"wer": "jarl", "text": "Das Siegel bricht! Die Urglut lebt.", "text_en": "The seal breaks! The Primal Ember lives.", "dauer": 5.0, "stimme": null}, "ab": 0.3},
+          {"figuren": {"art": "fjordbestie", "anzahl": 1, "von": {"echt": "bestie"}, "nach": {"echt": "bestie"}, "dauer": 0.1, "streuung": 0, "blick": "rechts", "groesse": 3.0, "auftauchen": 5.0, "bruellen": 1.6}, "ab": 2.2},
+          {"licht": {"dauer": 12.4, "staerke": 0.55, "kalt": true}, "ab": 5.4},
+          {"sprechblase": {"wer": "frost", "runen": "ᛊᛚᛟᚲᚲᚹᚨ ᛊᚲᚨᛚ ᛖᛚᛞᛁᚾᚾ", "altnordisch": "Slökkva skal eldinn.", "ort": {"gebiet": "glutspalte", "versatz": [0, 4]}, "text": "Das Feuer soll erlöschen.", "text_en": "The fire shall be quenched.", "dauer": 4.8, "stimme": null}, "ab": 7.3},
+          {"sprechblase": {"wer": "jarl", "text": "Das Frostherz! Schützt die Glut, erschlagt die Bestie!", "text_en": "The Frostheart! Shield the ember, slay the beast!", "dauer": 6.1, "stimme": null}, "ab": 12.2}
+        ]
+      },
       "ende": {
         "schritte": [
-          {"kamera": {"gebiet": "glutspalte", "zoom": 2.2, "dauer": 0}, "ab": 0},
-          {"figuren": {"art": "jarl", "anzahl": 1, "von": {"echt": "jarl"}, "nach": {"echt": "jarl"}, "dauer": 0.1}, "ab": 0},
-          {"licht": {"dauer": 5.6, "staerke": 0.8}, "ab": 0.4},
-          {"kamera": {"gebiet": "glutspalte", "zoom": 3.2, "dauer": 3.0}, "ab": 0.4},
-          {"kamera": {"echt": "jarl", "zoom": 2.6, "dauer": 1.2}, "ab": 3.4},
-          {"sprechblase": {"wer": "jarl", "text": "Das Siegel bricht! Die Urglut lebt.", "text_en": "The seal breaks! The Primal Ember lives.", "dauer": 5.2, "stimme": null}, "ab": 2.0},
-          {"kamera": {"punkt": [46.0, 27.0], "zoom": 2.8, "dauer": 2.4}, "ab": 6.2},
-          {"figuren": {"art": "rabenschiff", "anzahl": 1, "von": {"punkt": [49.0, 21.0]}, "nach": {"punkt": [49.0, 28.6]}, "dauer": 3.8, "streuung": 0, "groesse": 1.7, "bleibt": false, "zeigen": 6.6}, "ab": 6.5},
-          {"figuren": {"art": "gegner_jarl", "anzahl": 1, "von": {"punkt": [41.0, 20.5]}, "nach": {"punkt": [46.2, 28.2]}, "dauer": 3.8, "streuung": 0, "bleibt": false, "zeigen": 6.4, "ausblenden": 0.6}, "ab": 6.5},
-          {"sprechblase": {"wer": "hrafnkel", "text": "Behaltet euer Feuer! Im Westen erstickt jede Glut.", "text_en": "Keep your fire! In the west every ember is smothered.", "dauer": 6.3, "stimme": null}, "ab": 10.4},
-          {"figuren": {"art": "rabenschiff", "anzahl": 1, "von": {"punkt": [49.0, 28.6]}, "nach": {"punkt": [48.4, 36.2]}, "dauer": 5.4, "streuung": 0, "groesse": 1.7, "bleibt": false, "zeigen": 0.2, "ausblenden": 1.8}, "ab": 16.4},
-          {"nebel": {"dauer": 15.3, "dichte": 0.45, "richtung": "west", "rand": "ost"}, "ab": 9.0},
-          {"kamera": {"echt": "jarl", "zoom": 2.6, "dauer": 2.2}, "ab": 16.0},
-          {"sprechblase": {"wer": "jarl", "text": "Übers Meer nach Westen, zum Nebelfjord. Wir folgen ihm!", "text_en": "Across the sea, west to the Nebelfjord. We follow him!", "dauer": 6.3, "stimme": null}, "ab": 18.2}
+          {"kamera": {"gebiet": "glutspalte", "versatz": [0, 4], "zoom": 4.2, "dauer": 0}, "ab": 0.0},
+          {"figuren": {"art": "jarl", "anzahl": 1, "von": {"echt": "jarl"}, "nach": {"echt": "jarl"}, "dauer": 0.1}, "ab": 0.0},
+          {"gegner": {"verhalten": "zerbricht", "gebiet": "glutspalte", "versatz": [0, 4], "art": "fjordbestie", "anzahl": 1, "zoegern": 0.8, "dauer": 5.0, "groesse": 3.0}, "ab": 0},
+          {"licht": {"dauer": 5.6, "staerke": 0.8}, "ab": 3.8},
+          {"kamera": {"echt": "jarl", "zoom": 2.6, "dauer": 1.4}, "ab": 4.4},
+          {"sprechblase": {"wer": "jarl", "text": "Das Frostherz ist zersprungen! Die Urglut lebt.", "text_en": "The Frostheart has shattered! The Primal Ember lives.", "dauer": 6.1, "stimme": null}, "ab": 5.8},
+          {"kamera": {"punkt": [46.0, 27.0], "zoom": 2.8, "dauer": 2.4}, "ab": 10.6},
+          {"figuren": {"art": "rabenschiff", "anzahl": 1, "von": {"punkt": [49.0, 21.0]}, "nach": {"punkt": [49.0, 28.6]}, "dauer": 3.8, "streuung": 0, "groesse": 1.7, "bleibt": false, "zeigen": 6.6}, "ab": 11.0},
+          {"figuren": {"art": "gegner_jarl", "anzahl": 1, "von": {"punkt": [41.0, 20.5]}, "nach": {"punkt": [46.2, 28.2]}, "dauer": 3.8, "streuung": 0, "bleibt": false, "zeigen": 6.4, "ausblenden": 0.6}, "ab": 11.0},
+          {"sprechblase": {"wer": "hrafnkel", "text": "Behaltet euer Feuer! Im Westen erstickt jede Glut.", "text_en": "Keep your fire! In the west every ember is smothered.", "dauer": 6.3, "stimme": null}, "ab": 14.9},
+          {"figuren": {"art": "rabenschiff", "anzahl": 1, "von": {"punkt": [49.0, 28.6]}, "nach": {"punkt": [48.4, 36.2]}, "dauer": 5.4, "streuung": 0, "groesse": 1.7, "bleibt": false, "zeigen": 0.2, "ausblenden": 1.8}, "ab": 20.9},
+          {"nebel": {"dauer": 15.3, "dichte": 0.45, "richtung": "west", "rand": "ost"}, "ab": 13.5},
+          {"kamera": {"echt": "jarl", "zoom": 2.6, "dauer": 2.2}, "ab": 20.5},
+          {"sprechblase": {"wer": "jarl", "text": "Übers Meer nach Westen, zum Nebelfjord. Wir folgen ihm!", "text_en": "Across the sea, west to the Nebelfjord. We follow him!", "dauer": 6.3, "stimme": null}, "ab": 22.7}
         ]
       }
     },

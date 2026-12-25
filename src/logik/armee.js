@@ -623,6 +623,7 @@ function fluchtBeginn(karte, themen, z, E, u, ev) {
     const rand = Math.min(p.x, p.y, karte.breite - p.x, karte.hoehe - p.y);
     kand.push({ p, sc: Math.hypot(p.x - cx, p.y - cy) - rand * 0.6 });
   }
+  if (einheitDef(E, u.typ)?.flieht) for (const k of kand) k.sc += (u.y - k.p.y) * 0.8;   // das Frostherz flieht nach Norden
   kand.sort((m, n) => n.sc - m.sc);
   // erste Wahl: ein Weg, der nicht erst an den Angreifern vorbeiführt; sonst der beste vorhandene Weg
   const d0 = Math.hypot(u.x - cx, u.y - cy);
@@ -651,9 +652,24 @@ function fluchtSchritt(karte, themen, z, E, u, s) {
   if (bewege(u, s, d.tempo * FLUCHT_TEMPO) || dist(u, f) < 0.3) { u.entlassen = true; u.lp = 0; }
 }
 
+// Die beim Siegel geweckte Bestie: Wächterin ihrer Stelle, aber angriffslustig – sie geht auf jeden Feind im Umkreis los,
+// auch jenseits der Gebietsgrenze, und kehrt sonst dorthin zurück (verteidiger() findet sie über „heim“).
+export const GEWECKT_LEINE = 9;
+function geweckt(karte, themen, z, E, ev) {
+  if (!z.mission?.weckt) return;
+  const w = z.mission.weckt;
+  delete z.mission.weckt;
+  const g = karte.gebiete.find(x => x.id === w.gebiet);
+  if (!g || !einheitDef(E, w.typ)) return;
+  const mx = g.mitte.x + 0.5 + (w.versatz?.[0] || 0), my = g.mitte.y + 0.5 + (w.versatz?.[1] || 0);
+  const p = naechsteBegehbare(karte.breite, karte.hoehe, begehbarFn(karte, themen, z), mx, my, 8) || { x: g.mitte.x + 0.5, y: g.mitte.y + 0.5 };
+  const u = neueEinheit(z.armee, E, w.typ, p, { clan: "wild", geweckt: true, heim: g.id, wache: { x: p.x, y: p.y } });
+  ev.push({ art: "erwacht", id: u.id, typ: u.typ, seite: u.seite, gid: g.id, x: u.x, y: u.y });
+}
 function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
   const a = z.armee, R = E.regeln;
   a.zeit += s;
+  geweckt(karte, themen, z, E, ev);
 
   // Jarl kehrt zurück
   if (a.jarlRueckkehr > 0) {
@@ -740,7 +756,9 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
         const gi = karte.gebietVon[Math.floor(v.y) * karte.breite + Math.floor(v.x)];
         const notwehr = a.zeit - u.getroffen < 3 && dd <= d.sicht;
         if (erlaubt && !erlaubt.has(gi) && dd > d.reichweite + 0.35) continue;
-        if (u.wache) {
+        if (u.geweckt) {
+          if (!notwehr && dist(u.wache, v) > GEWECKT_LEINE) continue;
+        } else if (u.wache) {
           // Wächter/Besatzung verteidigen ihr Lager GEMEINSAM (jeder Eindringling in der Leine, nicht nur in Sichtweite –
           // sonst ließen sie sich einzeln besiegen), aber nur in ihrem eigenen Gebiet
           if (dist(lagerMitte(u), v) > R.leine) continue;
@@ -806,8 +824,8 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
         }
       } else {
         // Wächter verlassen ihr Lager nicht über die Leine hinaus
-        if (d.stationaer || (u.wache && dist(lagerMitte(u), feind) > R.leine)) { feind = null; }
-        else if (u.wache && u.heim && gebietIdVon(karte, feind) !== u.heim) {
+        if (d.stationaer || (u.wache && dist(lagerMitte(u), feind) > (u.geweckt ? GEWECKT_LEINE : R.leine))) { feind = null; }
+        else if (u.wache && u.heim && !u.geweckt && gebietIdVon(karte, feind) !== u.heim) {
           // Verteidiger bleiben in ihrem Gebiet (Wunsch 14.12.2026): Steht der Gegner schon jenseits der Grenze, an die
           // Grenze ihm gegenüber und dort stehen bleiben – nicht hinterherlaufen (wer in Reichweite ist, wird oben getroffen)
           const p = grenzPunkt(karte, themen, z, u.heim, feind);
@@ -884,7 +902,7 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
   // Bosse: Phasen nach Lebenspunkten (Eispanzer, Frostkriecher rufen)
   for (const u of L) if (u.lp > 0) { const d = einheitDef(E, u.typ); if (d?.boss) bossPhasen(karte, themen, z, E, u, d, ev); if (d?.wut) wutPruefen(u, d, ev); }
   // Jarl Hrafnkel stirbt nicht: bei 0 LP bricht er den Kampf ab und flieht (unverwundbar, kein Ziel mehr)
-  for (const u of L) if (u.lp <= 0 && !u.flucht && FLIEHT.has(u.typ)) fluchtBeginn(karte, themen, z, E, u, ev);
+  for (const u of L) if (u.lp <= 0 && !u.flucht && (FLIEHT.has(u.typ) || einheitDef(E, u.typ)?.flieht)) fluchtBeginn(karte, themen, z, E, u, ev);
   // Gefallene
   for (const u of L) if (u.lp <= 0) {
     if (u.entlassen) continue;   // zurückgebildet, nicht gefallen

@@ -17,7 +17,9 @@ import { zeichneEinheit, zeichneLebensbalken, einheitHoehe, zeichneAuswahlring, 
 import { istTurm } from "../logik/armee.js";
 import { zeichneFrostherz, zeichneFrostNest, zeichneKeule, zeichneStaub, zeichneTruemmerHaufen, zeichneRieseStueck, zeichneSplitter, zeichneGlitzer } from "./frostherz.js";
 import { zeichneEisriese, RiesenGang, RIESE_FILM_H } from "./eisriese.js";
-import { BESTIE_FILM_H } from "./frostbestie.js";
+import { BESTIE_FILM_H, BESTIE_HOEHE, LOCH_VERSATZ, zeichneFrostbestie, zeichneAuftauchen, zeichneLoch } from "./frostbestie.js";
+import { BestienGang } from "./bestiegang.js";
+import { Gehbewegung } from "./gehbewegung.js";
 import { zeichneErzBrocken, bodenSchatten, bodenFuss, schneeSchatten, schneeStein, schneeKappe, schneeFuss, KALT_STEIN } from "./erzgrafik.js";
 import { zeichneFelsKachel, FELS_RGB } from "./felsgrafik.js";
 import { gebaeudeUnter } from "./treffer.js";
@@ -104,6 +106,8 @@ export class GebietskarteAnsicht {
     this._dekoVorn = new Map();
     this.bew = null;                   // Bewohner-Zustand (Logik, bewohner.js)
     this.bewRaben = null;              // Bewohner des Rabenclans (bewohner.js mit clan "raben"; nur Anzeige)
+    this._bestien = new BestienGang();   // Frostherz: Tatzen stehen fest, Rückenansicht, Spuren
+    this._gehen = new Gehbewegung();   // Schritte nach dem Weg, ruhiges Umdrehen (nur Darstellung)
     this._riesen = new RiesenGang();   // Gang, Auftritte und Fußspuren des Eisriesen (nur Darstellung)
     this._dynSet = new Set();          // Deko-Bäume, die dynamisch gezeichnet werden (nicht vorgebacken)
     this._dynVer = -1;
@@ -1023,6 +1027,8 @@ export class GebietskarteAnsicht {
       }
       arm.leben = true;
     }
+    if (this._bestien.hatEffekte(this._echtT)) { arm.leben = true; items.push({ y: -1e9 + 2, x: 0, a: 20 }); }
+    this._lochMerken(items);
     if (this._riesen.hatEffekte()) { arm.leben = true; items.push({ y: -1e9 + 2, x: 0, a: 19 }); }   // Fußspuren des Riesen (liegen am Boden, unter allen Figuren)
     if (arm.leben) lebt.leben = true;
     if (this._hafen && this._sammleHafen(items, wx0, wx1, wy0, wy1, zoom, t) && this._laeuft) this._hatAnim = true;   // Handelsschiffe fahren
@@ -1197,6 +1203,15 @@ export class GebietskarteAnsicht {
     ctx.restore();
   }
 
+  // Nach der Szene bleibt das Loch auf der Karte, solange die Mission läuft (auch nach dem Laden, solange das Frostherz lebt)
+  _lochMerken(items) {
+    const b = this.armee?.einheiten?.find((u) => u.geweckt && u.wache);
+    if (b) this._loch = { x: b.wache.x, y: b.wache.y };
+    if (!this._loch || this._szene?.figuren.some((f) => f.art === "fjordbestie" && f.auf != null)) return;
+    if (this._szene && !this._szene.figuren.some((f) => f.bruch || f.art === "truemmer") && b && this._szene.verbergeTypen.includes("fjordbestie")) return;   // Szene „mitte“ vor dem Auftauchen
+    const [mx, my] = iso(this._loch.x, this._loch.y);
+    items.push({ y: -1e9 + 3, x: 0, a: 21, mx, my: my - LOCH_VERSATZ * BESTIE_HOEHE / 100, h: BESTIE_HOEHE });
+  }
   _zeichneItem(ctx, it, t, nae) {
     const echtT = this._echtT;   // echte Zeit (Filmszene läuft auch bei Pause)
     switch (it.a) {
@@ -1213,7 +1228,7 @@ export class GebietskarteAnsicht {
         const fk = u.seite === "spieler" && (u.schlachtruf || u.heilen) ? this._faehigFx(u) : null;   // Jarl-Fähigkeiten (nur eigene Einheiten)
         if (fk) zeichneFaehigkeitBoden(ctx, it.mx, it.my, { typ: u.typ, id: u.id, t, ruf: fk.ruf, heil: fk.heil });
         const gt = Math.max(0, 1 - (this.armee.zeit - u.getroffen) / 0.25);
-        const ta = (u.schlendern ? t * 0.55 : t) + u.id * 173;   // Schlendern: langsamere Schritte, kein „Rutschen“
+        const gw = this._gehen.schritt(u.id, it.mx, it.my, u.blick, u.pose === "gehen", t, einheitHoehe(u.typ) / 15), ta = gw.t;   // Schritte nach dem Weg: kein Rutschen, kein Trippeln
         const riese = u.typ === "eisriese", bestie = u.typ === "fjordbestie";
         let gang, schlag, takt, riesenWut = 0;
         if (riese) {   // Schritt nach der echten Strecke (Füße rutschen nicht), Hieb nach dem Angriffstakt der Logik (nur lesen)
@@ -1227,9 +1242,10 @@ export class GebietskarteAnsicht {
         }
         if (bestie && u.pose === "angriff") schlag = Math.max(0, Math.min(1, 1 - (u.cd || 0) / (E?.einheiten?.fjordbestie?.takt || 1.5)));   // Hieb im Takt der Logik
         if (u.rolle === "landwehr") this._landwehr(ctx, it.mx, it.my, u, ta, gt);
-        else zeichneEinheit(ctx, it.mx, it.my, { typ: u.typ, pose: u.pose, blick: u.blick, t: riese ? this._echtT : ta, getroffen: gt, seite: u.seite, ausruestung: ausruestungsStufe({ armee: this.armee }, u.typ),
-          wut: !!(max && u.lp / max < 0.5), riesenWut, eispanzer: !!(u.eispanzer && u.eispanzer.bis > this.armee.zeit), gang, schlag, takt });   // wut/eispanzer: nur Boss Hrafnkel (Akt 2) wertet es aus
+        else zeichneEinheit(ctx, it.mx, it.my, { typ: u.typ, pose: u.pose, blick: riese ? u.blick : gw.blick, t: riese ? this._echtT : ta, getroffen: gt, seite: u.seite, ausruestung: ausruestungsStufe({ armee: this.armee }, u.typ),
+          lauf: bestie ? this._bestien.schritt(u.id, it.mx, it.my, BESTIE_HOEHE, this._echtT) : null, wut: !!(max && u.lp / max < 0.5), riesenWut, eispanzer: !!(u.eispanzer && u.eispanzer.bis > this.armee.zeit), gang, schlag, takt });   // wut/eispanzer: nur Boss Hrafnkel (Akt 2) wertet es aus
         if (riese) this._riesen.zeichneStaub(ctx, this._echtT, u.id);
+        if (bestie) this._bestien.zeichneStaub(ctx, this._echtT);
         this._dekoVorFigur(ctx, u.x, u.y, it.mx, it.my, riese ? 40 : bestie ? 26 : 14, !riese);
         if (fk) zeichneFaehigkeitOben(ctx, it.mx, it.my, { typ: u.typ, id: u.id, t, ruf: fk.ruf, heil: fk.heil, blitzRuf: fk.blitzRuf, blitzHeil: fk.blitzHeil });
         if (!u.flucht && u.typ !== "eisriese") zeichneLebensbalken(ctx, it.mx, it.my, max ? u.lp / max : 1, { typ: u.typ, seite: u.seite, immer: sel, heilt: this._heilt(u), t: this._echtT, faehigHeil: fk ? fk.heil : 0 });
@@ -1244,6 +1260,8 @@ export class GebietskarteAnsicht {
       case 7: zeichneFahne(ctx, it.mx, it.my, { seite: it.fs, t }); break;
       case 16: zeichneFaehigkeitWelle(ctx, it.mx, it.my, { art: it.art, alter: it.alter, teil: "boden" }); break;   // Welle am Boden (unter allen Figuren)
       case 19: this._riesen.zeichneSpuren(ctx, this._echtT); break;
+      case 20: this._bestien.zeichneSpuren(ctx, this._echtT); break;
+      case 21: zeichneLoch(ctx, it.mx, it.my, it.h, 1, "alles", 0); break;   // Loch, aus dem das Frostherz gekrochen ist
       case 17: zeichneFaehigkeitWelle(ctx, it.mx, it.my, { art: "ruf", alter: it.alter, teil: "horn", hoehe: einheitHoehe("jarl") }); break;   // Schall-Bögen über dem Jarl
       case 10: zeichneStegKachel(ctx, it.mx, it.my, it.ax, it.rolle, it.stil, t); break;
       case 11: zeichneStand(ctx, it.mx, it.my, it.v, it.stil, t, it.einfach); break;
@@ -1257,7 +1275,8 @@ export class GebietskarteAnsicht {
         ctx.globalAlpha = Math.max(0, Math.min(1, f.alpha));
         const grp = f.groesse || 1;
         const SPIELER = ["jarl", "krieger", "speertraeger", "berserker"];
-        const einheit = (c, x, y) => c === null ? null : zeichneEinheit(ctx, x, y, { typ: f.art, pose: f.pose, blick: f.blick, t: f.flucht ? ta * 1.6 : ta, getroffen: 0, seite: SPIELER.includes(f.art) ? "spieler" : "gegner", ausruestung: f.ausruestung || 0 });
+        const fw = this._gehen.schritt(1e6 + (f.id || 0), it.mx, it.my, f.blick, f.pose === "gehen", ta, grp);
+        const einheit = (c, x, y) => c === null ? null : zeichneEinheit(ctx, x, y, { typ: f.art, pose: f.pose, blick: fw.blick, t: fw.t, getroffen: 0, seite: SPIELER.includes(f.art) ? "spieler" : "gegner", ausruestung: f.ausruestung || 0 });
         if (f.art === "splitter") zeichneSplitter(ctx, it.mx, it.my, (f.z || 0) * grp, { gr: f.gr, drehung: f.drehung, skala: grp * 0.5 });
         else if (f.art === "glitzer") zeichneGlitzer(ctx, it.mx, it.my, (f.z || 0) * grp, { gr: f.gr, skala: grp * 0.5 });
         else if (f.art === "staub") zeichneStaub(ctx, it.mx, it.my - (f.z || 0) * grp, (f.gr || 1) * grp, f.alpha);   // Schnee- und Eisstaub beim Aufschlag
@@ -1275,6 +1294,17 @@ export class GebietskarteAnsicht {
           ctx.save(); ctx.translate(it.mx, it.my); ctx.scale(grp, grp);   // größer gezeichnet, damit man es gut sieht
           zeichneHandelsschiff(ctx, 0, 0, { kurs: f.kurs || 0, var: 0, stil: "raben", krieg: true, t: ta, fahrt: !!f.fahrt, einfach: false, eigen: false, merk: mk }); ctx.restore();
         }
+        else if (f.art === "fjordbestie" && f.groesse) {   // Frostherz groß und lebendig: flieht verwundet (M4) bzw. bricht aus dem Siegel (M5)
+          const h = BESTIE_FILM_H * grp;
+          if (f.auf < 1) zeichneAuftauchen(ctx, it.mx, it.my, h, f.auf, { t: ta, blick: "rechts" });   // kriecht aus dem Boden
+          else {
+            if (f.auf != null) zeichneLoch(ctx, it.mx, it.my - LOCH_VERSATZ * h / 100, h, 1, "alles", ta);
+            const L = this._bestien.schritt(1e6 + (f.id || 0), it.mx, it.my, h, echtT);
+            if (L.ruecken) this._bestien.zeichneStaub(ctx, echtT);   // von hinten gesehen liegt der Staub vor ihm, also hinter dem Körper
+            zeichneFrostbestie(ctx, it.mx, it.my, h, { pose: f.pose, blick: fw.blick, t: ta, schlag: f.schlag, risse: f.wunde || 0, ring: !f.flucht, lauf: L });
+            if (!L.ruecken) this._bestien.zeichneStaub(ctx, echtT);
+          }
+        }
         else if (f.art === "haendlerschiff") {   // gecharterter Händler (neutrale Segel, nie ein eigenes Kriegsschiff)
           const mk = ((this._szeneMerk ||= {})[f.id] ||= {});
           zeichneHandelsschiff(ctx, it.mx, it.my, { kurs: f.kurs || 0, var: 1, stil: "frei", t: ta, fahrt: !!f.fahrt, einfach: false, eigen: false, merk: mk });
@@ -1287,7 +1317,7 @@ export class GebietskarteAnsicht {
             ctx.globalAlpha *= 0.85;
             zeichneEinheit(ctx, x0, y0, { typ: f.art, pose: f.pose, blick: f.blick, t: ta, getroffen: 0, seite: "gegner" });
             try { if ("filter" in ctx) ctx.filter = alt || "none"; } catch (_) { /* nichts */ }
-          } else if (f.art === "siedler") zeichneSiedler(ctx, x0, y0, { pose: f.pose, blick: f.blick, kleid: f.kleid, t: ta });
+          } else if (f.art === "siedler") zeichneSiedler(ctx, x0, y0, { pose: f.pose, blick: fw.blick, kleid: f.kleid, t: fw.t });
           else einheit(true, x0, y0);
           if (f.glanz) {   // Stahlglanz: heller blau-weißer Lichtstreif zieht einmal schräg über die Figur, dazu Funkel-Sterne an Helm und Klinge
             const hh = einheitHoehe(f.art) * 1.1, ga = ctx.globalAlpha;
@@ -1309,6 +1339,7 @@ export class GebietskarteAnsicht {
       case 15: zeichneSiedler(ctx, it.mx, it.my, { pose: it.pose, blick: it.blick, hinten: it.hinten, kleid: it.kleid, traegt: it.traegt, clan: it.clan, t: t + it.id * 173 }); break;
       case 8: {   // Leiche, verblasst in der letzten Sekunde
         const f = it.f, alter = performance.now() - f.t0, al = alter < f.dauer - 1000 ? 1 : Math.max(0, 1 - (alter - (f.dauer - 1000)) / 1000);
+        if (f.seite === "gegner" && this._szene?.verbergeTypen.includes(f.typ)) break;   // Filmszene zeigt diese Figur selbst (sonst lägen zwei Frostherzen da)
         ctx.globalAlpha = al;
         if (f.siedler) {   // gefallener Siedler: liegend
           ctx.save(); ctx.translate(it.mx, it.my - 1); ctx.rotate(f.blick === "links" ? -1.45 : 1.45); ctx.translate(0, 4);

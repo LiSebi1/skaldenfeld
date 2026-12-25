@@ -156,7 +156,7 @@ async function start() {
   // Wochen-Herausforderung: Adresse ?herausforderung=2026-W52 (oder vom Rangliste-Fenster gewählt); ?rangliste=1 öffnet den Startbildschirm mit dem Rangliste-Fenster
   let hfWoche = zuschauLauf ? "" : ((q.get("herausforderung") || "").match(/^\d{4}-W\d{2}$/) || [""])[0];
   efModus = !zuschauLauf && !hfWoche && q.get("einfuehrung") === "1";
-  const [, themen, D, E, K0, EFD] = await Promise.all([
+  const [, themen, D, E0, K0, EFD] = await Promise.all([
     kontoStart().then(() => null),   // angemeldet? dann zuerst den neuesten Stand vom Server holen
     lade("src/daten/gebietsthemen.json"),
     lade("src/daten/gebaeude.json"),
@@ -164,6 +164,7 @@ async function start() {
     lade("src/daten/kampagne.json"),
     lade("src/daten/einfuehrung.json"),
   ]);
+  let E = E0;   // Einheitenwerte; eine Mission kann einzelne überschreiben (unten, sobald die Mission feststeht)
   // Nur mit Konto spielen (Alpha): ohne Anmeldung zuerst Anmelden / „Alpha-Tester werden“ – weder Kampagnenkarte noch Mission.
   // Ausnahmen: Zuschauen (?zuschauen=CODE) und der Testserver ohne ?konto=pflicht (Browser-Prüfungen, Bot) – siehe kontoPflicht()
   if (!zuschauLauf && !angemeldet() && kontoPflicht(location.hostname, location.search)) {
@@ -259,6 +260,7 @@ async function start() {
     K = HF.herausforderungK(K0, hfEintrag); missionId = HF.missionsId(hfEintrag); kamp = MI.neueKampagne();
   }
   const mission = missionId ? MI.missionNach(K, missionId) : null;
+  if (mission) E = MI.missionsEinheiten(K, mission.id, E0);
   fehlerMelderAn();   // JS-Fehler automatisch an den Server melden (1× je Fehler, max. 5)
   { let vorTempo = 0; melderKnopfAn(document.getElementById("b-neu"), { onOffen: () => { vorTempo = tempoFaktor; setzeTempo(0); }, onZu: () => { if (vorTempo > 0 && tempoFaktor === 0) setzeTempo(vorTempo); } }); }   // 💡 Idee/Fehler melden (Spiel pausiert solange)
   document.getElementById("b-neu")?.before(tonKnopf("neu"));   // 🔊 Ton: stumm, Lautstärken
@@ -633,7 +635,7 @@ async function start() {
         const sz = mission?.ziele.find((x) => x.art === "siegel" && x.gebiet === g.id);
         if (sz) {   // Mission 5: das Siegel öffnen
           const p = MI.kannSiegelOeffnen(karte, zustand, sz);
-          teile.push(abschnitt(tr("🔥 Das Siegel", "🔥 The Seal"), el("div", { class: "dim kl" }, tr("Öffne das Siegel – dann gehört die Glutspalte dir und die Mission ist gewonnen.", "Open the seal – then the Ember Rift is yours and the mission is won.")),
+          teile.push(abschnitt(tr("🔥 Das Siegel", "🔥 The Seal"), el("div", { class: "dim kl" }, tr("Öffne das Siegel, dann gehört die Glutspalte dir. Doch der Frost lauert schon darauf.", "Open the seal, then the Ember Rift is yours. But the Frost is waiting for exactly that.")),
             chipsVon(sz.kosten, p.fehlt),
             el("div", { class: "zeile" }, el("span", {}, tr("⭐ Ruhm nötig", "⭐ Renown needed")), dyn("b", {}, Math.floor(zustand.mission?.ruhm || 0) + " / " + sz.ruhm)),
             el("button", { class: "knopf", type: "button", "data-bot": "siegel", disabled: !p.ok, onclick: () => { const r = MI.siegelOeffnen(karte, zustand, sz); if (!r.ok) toast(r.grund, true); else { toast(tr("🔥 Das Siegel bricht!", "🔥 The seal breaks!"), false, true); nachAktion(); } } }, tr("🔥 Siegel öffnen", "🔥 Open seal")),
@@ -1378,6 +1380,8 @@ async function start() {
   // ein Ziel erreicht ist oder Ruhm auf einen Schlag dazukommt (nicht beim schleichenden „+1/min“). Von Hand aufgeklappt bleibt sie offen.
   const ZIELE_OFFEN_MS = 6000;
   let zieleSig = "", zieleZu = true, zieleHand = false, zieleUhr = 0, zieleN = -1, zieleRuhm = 0, faehigSig = "";
+  const bestieLebt = () => (zustand.armee?.einheiten || []).some((u) => u.geweckt && u.lp > 0);
+  const zieleZuklappen = () => { clearTimeout(zieleUhr); zieleZu = true; zieleHand = false; zieleSig = ""; zieleAnzeige(); };
   function zieleKurzAuf() {
     if (zieleHand) return;
     clearTimeout(zieleUhr);
@@ -1398,7 +1402,7 @@ async function start() {
     const mz = zustand.mission, n = mz.erfuellt.filter(Boolean).length;
     const neuErreicht = zieleN >= 0 && (n > zieleN || mz.ruhm - zieleRuhm >= 0.5);
     zieleN = n; zieleRuhm = mz.ruhm;
-    if (neuErreicht && !zieleHand) { zieleKurzAuf(); return; }
+    if (neuErreicht && !zieleHand && !bestieLebt()) { zieleKurzAuf(); return; }   // im Endkampf bleibt die Liste zu, sie verdeckt sonst den Gegner
     const zeilen = mission.ziele.map((z, i) => ({ ok: mz.erfuellt[i], text: tx(z, "text"), stand: mz.erfuellt[i] ? "" : MI.zielStatus(karte, zustand, z).stand,
       fort: mz.erfuellt[i] ? null : MI.zielFortschritt(karte, zustand, z) }));
     const sig = JSON.stringify([zieleZu, n, Math.floor(mz.ruhm), zeilen.map((z) => [z.stand, z.fort]), Object.values(zustand.besitz).join()]);
@@ -1513,6 +1517,8 @@ async function start() {
     if (hfEintrag) { hfEnde(); return; }   // Herausforderung: eigenes Ergebnis-Fenster, kein Kampagnenfortschritt
     const mz = zustand.mission, ende = mz.ende;
     setzeTempo(0);
+    // wer gerade flieht (Frostherz, Hrafnkel), ist nach der Mission fort – sonst stünde er eingefroren auf der Karte
+    if (zustand.armee) zustand.armee.einheiten = zustand.armee.einheiten.filter((u) => !u.flucht);
     if (ende.art === "sieg" && filmszeneModus && !endeSzeneGezeigt) {   // Filmszene: der Gegner flieht, der Jarl spricht – dann erst das Siegfenster
       endeSzeneGezeigt = true;
       filmszeneSpielen("ende").then(() => missionEnde());
@@ -1668,6 +1674,8 @@ async function start() {
       else if (e.art === "eispanzer") toast(tr("❄️ Hrafnkel hüllt sich in einen Eispanzer – kurz kaum zu verwunden!", "❄️ Hrafnkel wraps himself in ice armor – nearly invulnerable for a moment!"), true, true);
       else if (e.art === "beschwoerung") toast(tr("❄️ Hrafnkel ruft Frostkriecher aus dem Eis!", "❄️ Hrafnkel summons Frost Crawlers from the ice!"), true, true);
       else if (e.art === "tot" && E.einheiten[e.typ]?.boss) toast(tr("⚔️ " + eU(e.typ) + " ist gefallen!", "⚔️ " + eU(e.typ) + " has fallen!"), false, true);
+      else if (e.art === "erwacht") bestieErwacht(e);
+      else if (e.art === "geflohen" && e.typ === "fjordbestie") toast(tr("❄️ Das Frostherz reißt sich los und flieht nach Norden!", "❄️ The Frostheart breaks free and flees north!"), false, true);
       else if (e.art === "geflohen") toast(tr("🏔️ " + eU(e.typ) + " flieht in die Berge! „Das ist nicht das Ende, Glutträger!“", "🏔️ " + eU(e.typ) + " flees into the mountains! “This is not the end, Ember-Bearer!”"), false, true);
       else if (e.art === "zurueckgebildet") { toast(tr("🏠 " + eU(e.typ) + " ist wieder Bürger", "🏠 " + eU(e.typ) + " is a citizen again")); neuZeichnen = true; }
       else if (e.art === "ausgebildet") toast(eU(e.typ) + tr(" ist bereit", " is ready"));
@@ -1965,6 +1973,29 @@ async function start() {
   if (!filmszeneModus) filmszeneModus = "1";   // Standard: an
   if (filmszeneModus === "0") filmszeneModus = "";
   let filmszeneDaten = null, endeSzeneGezeigt = false;
+  // Das Frostherz bricht aus dem Siegel (M5): Zwischenszene „mitte“ (das Spiel steht so lange), sonst Meldung und Kameraschwenk.
+  let bestieSzeneGezeigt = false;
+  async function bestieErwacht(e) {
+    if (bestieSzeneGezeigt) return;
+    bestieSzeneGezeigt = true;
+    zieleZuklappen();
+    const vorTempo = tempoFaktor;
+    if (filmszeneModus && !zuschauLauf) setzeTempo(0);   // sofort anhalten (das Drehbuch wird evtl. erst geladen)
+    if (await filmszeneSpielen("mitte")) { bestieZeigen(); if (tempoFaktor === 0 && vorTempo > 0 && !zustand.mission?.ende) setzeTempo(vorTempo); return; }
+    if (tempoFaktor === 0 && vorTempo > 0 && !zustand.mission?.ende) setzeTempo(vorTempo);   // Szene gescheitert: weiter wie vorher
+    toast(tr("❄️ Das Frostherz bricht aus dem Siegel!", "❄️ The Frostheart bursts from the Seal!"), true, true);
+    ansicht.zoomZuEinheit(e.x, e.y);
+  }
+  // Kamera so, dass man Bestie und eigene Truppe sieht (ist niemand in der Nähe: auf die Bestie)
+  function bestieZeigen() {
+    const b = zustand.armee?.einheiten?.find((u) => u.geweckt && u.lp > 0);
+    if (!b) return;
+    const nah = A.spielerEinheiten(zustand).filter((u) => u.lp > 0 && Math.hypot(u.x - b.x, u.y - b.y) <= 14);
+    const alle = [b, ...nah], xs = alle.map((u) => u.x), ys = alle.map((u) => u.y);
+    const x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const weite = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    ansicht.kameraSetzen(x - 1.8, y - 1.8, Math.max(1.3, Math.min(2.4, 2.6 - weite * 0.11)));   // etwas nach oben gerückt: oben liegt der Balken
+  }
   async function filmszeneSpielen(welche) {
     if (!filmszeneModus || !mission || zuschauLauf || hfEintrag || efModus) return false;
     try {
@@ -1973,7 +2004,8 @@ async function start() {
       if (!sz) return false;
       setzeTempo(0);
       const jarl = () => { const u = zustand.armee?.einheiten?.find((e) => e.typ === "jarl" && e.seite === "spieler" && e.lp > 0); return u ? { x: u.x, y: u.y } : null; };
-      await spieleFilmszene({ ansicht, karte, szene: sz, titel: mission.nr + ". " + tx(mission, "titel"), jarl });
+      const bestie = () => { const u = zustand.armee?.einheiten?.find((e) => e.geweckt && e.lp > 0); return u ? { x: u.x, y: u.y } : null; };
+      await spieleFilmszene({ ansicht, karte, szene: sz, titel: mission.nr + ". " + tx(mission, "titel"), jarl, bestie });
       if (welche === "anfang") ansicht.startansicht(true);   // zurück zur normalen Spielansicht
       return true;
     } catch (e) { spurEintrag("fehler", "Filmszene: " + (e?.message || e)); document.body.classList.remove("filmszene-an"); document.getElementById("filmszene")?.remove(); ansicht.szeneAus?.(); return false; }
@@ -1999,6 +2031,20 @@ async function start() {
     const jarl = zustand.armee.einheiten.find((u) => u.typ === "jarl" && u.seite === "spieler"), ziel = gebiete[gebiete.length - 1];
     if (jarl && ziel) { jarl.x = ziel.mitte.x + 1.5; jarl.y = ziel.mitte.y + 2; }
     ansicht.setzeZustand(zustand); ansicht.setzeArmee?.(zustand.armee, E);
+  }
+  // Nur Vorschau (?filmszene=mitte): Siegel als offen annehmen, die Bestie erwachen lassen – es wird nichts gespeichert
+  function filmszeneMitteVorbereiten() {
+    const ziel = mission.ziele.find((z) => z.weckt);
+    if (!ziel) return false;
+    efBeendet = true;
+    setzeTempo(0);
+    zustand.besitz[ziel.gebiet] = "spieler";
+    zustand.mission.weckt = { typ: ziel.weckt, gebiet: ziel.gebiet, versatz: ziel.weckt_versatz };
+    const g = karte.gebiete.find((x) => x.id === ziel.gebiet), jarl = zustand.armee.einheiten.find((u) => u.typ === "jarl" && u.seite === "spieler");
+    if (jarl && g) { jarl.x = g.mitte.x + 1.5; jarl.y = g.mitte.y + 4.5; }
+    A.armeeTakt(karte, zustand, D, E, themen, 0.05);
+    ansicht.setzeZustand(zustand); ansicht.setzeArmee?.(zustand.armee, E);
+    return true;
   }
   // Einsatzbesprechung vor dem ersten Start einer Mission (Spiel steht so lange)
   function einsatzZeigen() {
@@ -2195,6 +2241,7 @@ async function start() {
   }
   if (efModus) efStarten();
   else if (mission && !zuschauLauf && (filmszeneModus === "anfang" || filmszeneModus === "ende")) { if (filmszeneModus === "ende") filmszeneEndeVorbereiten(); filmszeneSpielen(filmszeneModus); }   // Vorschau: sofort abspielen (Film und Besprechung entfallen)
+  else if (mission && !zuschauLauf && filmszeneModus === "mitte" && filmszeneMitteVorbereiten()) filmszeneSpielen("mitte").then(bestieZeigen);
   else if (mission && !zuschauLauf && !zustand.mission?.gesehen) einsatzZeigen();
   else if (mission) zieleKurzAuf();   // Spielstand geladen: Ziele kurz zeigen
   if (mission && zustand.mission?.ende) missionEnde();   // (sollte nicht vorkommen – Spielstand wird beim Ende gelöscht)
