@@ -87,6 +87,20 @@ export function waehleVorrat(auswahl, vorrat, kamp) {
   };
 }
 
+export function waehleBauen(auswahl, bauen, kamp) {
+  const geprueft = auswahlPruefen(auswahl, kamp);
+  
+  let neuerBauen = geprueft.bauen;
+  if (typeof bauen === "string" && ["offen", "aufstieg"].includes(bauen)) {
+    neuerBauen = bauen;
+  }
+  
+  return {
+    ...geprueft,
+    bauen: neuerBauen
+  };
+}
+
 export function satz(auswahl) {
   const a = auswahl;   // ist schon geprüft; ohne Kampagnen-Stand fielen gesperrte Karten sonst auf die erste zurück
   const karteName = kartenName(a.karte);
@@ -104,15 +118,28 @@ export function satz(auswahl) {
     vorratTextEn = "normal supplies";
   }
 
-  const de = `${karteName}, Startplatz ${platzNummer}, ${vorratTextDe}. In Ruhe bauen, ohne Gegner.`;
-  const en = `${karteName}, start spot ${platzNummer}, ${vorratTextEn}. Build in peace, no foes.`;
+  let bauenTextDe, bauenTextEn;
+  if (a.bauen === "aufstieg") {
+    bauenTextDe = "Vom kleinen Hof Rang für Rang aufsteigen, ohne Gegner.";
+    bauenTextEn = "Rise rank by rank from a small farm, no foes.";
+  } else {
+    bauenTextDe = "In Ruhe bauen, ohne Gegner.";
+    bauenTextEn = "Build in peace, no foes.";
+  }
+
+  const de = `${karteName}, Startplatz ${platzNummer}, ${vorratTextDe}. ${bauenTextDe}`;
+  const en = `${karteName}, start spot ${platzNummer}, ${vorratTextEn}. ${bauenTextEn}`;
   
   return t(de, en);
 }
 
 export function adresse(auswahl) {
   const a = auswahl;   // ist schon geprüft; ohne Kampagnen-Stand fielen gesperrte Karten sonst auf die erste zurück
-  return "./?frei=" + a.karte + "&platz=" + (a.platz + 1) + "&vorrat=" + a.vorrat;
+  let str = "./?frei=" + a.karte + "&platz=" + (a.platz + 1) + "&vorrat=" + a.vorrat;
+  if (a.bauen === "aufstieg") {
+    str += "&bauen=aufstieg";
+  }
+  return str;
 }
 
 export function ausAdresse(suche, kamp) {
@@ -141,10 +168,16 @@ export function ausAdresse(suche, kamp) {
     vorrat = "normal";
   }
 
+  let bauen = params.get("bauen");
+  if (bauen !== "aufstieg") {
+    bauen = "offen";
+  }
+
   return auswahlPruefen({
     karte: karteId,
     platz,
     vorrat,
+    bauen,
     modus: "friedlich"
   }, kamp);
 }
@@ -168,6 +201,11 @@ export function texte() {
     hier: t("hier beginnen", "start here"),
     ruhe: t("In Ruhe bauen", "Build in peace"),
     ruheU: t("Kein Feind weit und breit", "No foe far and wide"),
+    bauen: t("Bauen", "Building"),
+    offen: t("Alles offen", "Everything open"),
+    aufstieg: t("Aufstieg", "Rise"),
+    offenU: t("Alle Gebäude und Krieger von Anfang an.", "All buildings and warriors from the start."),
+    aufstiegU: t("Du beginnst klein und schaltest Rang für Rang frei.", "You start small and unlock rank by rank."),
     bald: t("bald", "soon"),
     gegnerBald: t("Gegner und Verbündete kommen bald.", "Foes and allies are coming soon."),
     zurueck: t("Zurück", "Back")

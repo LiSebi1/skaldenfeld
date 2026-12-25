@@ -18,7 +18,7 @@ export function karteOffen(id, kamp) {
 
 // Erzeugt eine Standard-Auswahl
 export function neueAuswahl() {
-  return { karte: "zwillingsufer", platz: 0, vorrat: "normal", modus: "friedlich" };
+  return { karte: "zwillingsufer", platz: 0, vorrat: "normal", bauen: "offen", modus: "friedlich" };
 }
 
 // Bereinigt eine Auswahl (null-tolerant)
@@ -45,10 +45,16 @@ export function auswahlPruefen(a, kamp) {
     vorrat = "normal";
   }
 
+  // Bauen bereinigen
+  let bauen = a.bauen;
+  if (bauen !== "aufstieg") {
+    bauen = "offen";
+  }
+
   // Modus ist immer friedlich
   const modus = "friedlich";
 
-  return { karte: karteId, platz, vorrat, modus };
+  return { karte: karteId, platz, vorrat, bauen, modus };
 }
 
 // Erzeugt den Speicher-Namen

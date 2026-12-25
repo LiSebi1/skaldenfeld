@@ -31,7 +31,8 @@ export function zusammenfassung(standText) {
       gebiete: gebiete,
       frei: {
         platz: frei.platz || 0,
-        vorrat: frei.vorrat || "normal"
+        vorrat: frei.vorrat || "normal",
+        bauen: frei.bauen === "aufstieg" ? "aufstieg" : "offen"
       }
     };
   } catch (e) {

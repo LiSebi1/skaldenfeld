@@ -2,6 +2,23 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.189",
+      "datum": "2026-12-25",
+      "uhrzeit": "22:50",
+      "titel": "Freies Spiel: Aufstieg",
+      "titel_en": "Free play: Rise",
+      "neu": [
+        "Neu im Freien Spiel: Mit „Aufstieg“ beginnst du als kleine Siedlung und schaltest Gebäude und Krieger Rang für Rang frei.",
+        "Jedes Feld im Baum hat ein eigenes Ziel. Ist es erreicht, schaltest du es ohne Kosten frei.",
+        "„Alles offen“ gibt es weiterhin, dein bisheriges Dorf bleibt, wie es ist."
+      ],
+      "neu_en": [
+        "New in free play: with “Rise” you start as a small settlement and unlock buildings and warriors rank by rank.",
+        "Each field in the tree has its own goal. Once reached, you unlock it at no cost.",
+        "“Everything open” is still there, and your existing village stays as it is."
+      ]
+    },
+    {
       "version": "0.7.188",
       "datum": "2026-12-25",
       "uhrzeit": "21:30",

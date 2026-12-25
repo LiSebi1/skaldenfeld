@@ -52,7 +52,7 @@ test("Speicherplätze: Server nimmt die Namen an, echter Spielstand kommt unver�
   const def = karteVorbereiten(j("karten/dreibund.json"), { karte: "dreibund", platz: 1, vorrat: "viel" }), karte = erzeugeKarte(def, T), z = W.neueWirtschaft(karte, def, D); z.frei = { platz: 1, vorrat: "viel" };
   const m = new Map(), sp = { lies: (k) => m.get(k) ?? null, setze: (k, v) => m.set(k, v), loesche: (k) => m.delete(k) };
   gleich(speichern(sp, 3, W.speichern(z), "Mein Dorf", 5).ok, true); const l = laden(sp, 3);
-  gleich(l.stand, W.speichern(z)); gleich(l.frei, { platz: 1, vorrat: "viel" }); wahr(W.laden(l.stand, karte), "lädt"); gleich(liste(sp)[2].gebiete, 1);
+  gleich(l.stand, W.speichern(z)); gleich(l.frei, { platz: 1, vorrat: "viel", bauen: "offen" }); wahr(W.laden(l.stand, karte), "lädt"); gleich(liste(sp)[2].gebiete, 1);
   gleich(speichern({ ...sp, setze() {} }, 4, W.speichern(z), "x", 5).ok, false, "Browser-Speicher voll, Fehler verschluckt");
 });
 test("Speichern nur im Freien Spiel: Knopf 💾 nur dort, Fenster auch über dem Kriegsrat sichtbar", () => {

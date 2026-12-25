@@ -23,6 +23,8 @@ import { zeigeKriegsrat } from "./kriegsrat.js";
 import { fundeTakt } from "../logik/funde.js";
 import { zeigeSpielstaende } from "./spielstandfenster.js";
 import { laden as platzLaden, platzSchluessel, PLAETZE as SPEICHERPLAETZE } from "../logik/spielstaende.js";
+import { zeigeAufstieg } from "./aufstieg.js";
+import { aufstiegStarten, aufstiegLaden, aufstiegTakt, bereiteFelder, feld as aufstiegFeld, fehlt as aufstiegFehlt, rang as aufstiegRang, rangName } from "../logik/aufstieg.js";
 import { karteVorbereiten, speicherName, KARTEN as FREIE_KARTEN } from "../logik/freiesspiel.js";
 import { adresse as freiAdresse, ausAdresse as freiAusAdresse } from "../logik/kriegsrat.js";
 import * as HF from "../logik/herausforderung.js";
@@ -240,7 +242,7 @@ async function start() {
       const zeigeFrei = () => {
         document.getElementById("startseite")?.remove();
         zeigeKriegsrat({ kamp, onZurueck: () => zeigeStart(),
-          gespeichert: (id) => { try { const z = JSON.parse(speicher.lies(speicherName({ karte: id })) || "null"); return z ? { platz: 0, vorrat: "normal", ...(z.frei || {}) } : null; } catch (_) { return null; } },
+          gespeichert: (id) => { try { const z = JSON.parse(speicher.lies(speicherName({ karte: id })) || "null"); return z ? { platz: 0, vorrat: "normal", bauen: "offen", ...(z.frei || {}) } : null; } catch (_) { return null; } },
           staende: { sp: speicher, onLaden: (nr) => { const l = platzLaden(speicher, nr); if (!l) return false; speicher.setze(speicherName(l), l.stand); allesHochladen(); weiter({ karte: l.karte, frei: { karte: l.karte, ...l.frei, modus: "friedlich" } }); return true; } },
           onStart: (a, neu) => { if (neu) speicher.loesche(speicherName(a)); allesHochladen(); weiter({ karte: a.karte, frei: a }); } });
         document.body.dataset.status = "kriegsrat";
@@ -305,7 +307,14 @@ async function start() {
   // (bis v0.7.80 verwarf das Spiel z. B. Stände mit weniger Bauplätzen und fing die Mission neu an)
   { const roh = speicher.lies(SPEICHER); if (roh && !ladeStand()) vorherigenSichern(SPEICHER, roh); }
   let zustand = ladeStand() || neuerStand();
-  if (freiWahl) zustand.frei ||= { platz: freiWahl.platz, vorrat: freiWahl.vorrat };   // damit der Kriegsrat zeigen kann, wo dein Dorf steht
+  // Freies Spiel: Auswahl merken (damit der Kriegsrat zeigen kann, wo dein Dorf steht) und den Aufstieg anlegen bzw. auffrischen
+  const freiAnlegen = () => {
+    if (!freiWahl) return;
+    if (!zustand.frei) { zustand.frei = { platz: freiWahl.platz, vorrat: freiWahl.vorrat, bauen: freiWahl.bauen || "offen" }; if (freiWahl.bauen === "aufstieg" && !(zustand.zeit > 0)) aufstiegStarten(zustand); }
+    zustand.frei.bauen = zustand.aufstieg ? "aufstieg" : "offen";   // es zählt, wie das Dorf begonnen wurde
+    aufstiegLaden(zustand);
+  };
+  freiAnlegen();
   A.armeeAnlegen(karte, zustand, E, themen);   // auch für alte Spielstände ohne Armee
   KI.kiAnlegen(karte, zustand, D, E, themen, def);   // Gegner-KI (Etappe 4), ebenfalls für alte Spielstände
   if (mission) MI.missionAnlegen(karte, zustand, K, mission.id, kamp);   // Ziele, Ruhm (Etappe 5)
@@ -1232,6 +1241,7 @@ async function start() {
     const a = i.ausbau;
     if (!i.bau && !i.abriss) {
       if (a.ende) teile.push(el("div", { class: "hinweis" }, tr("★ Höchste Stufe erreicht.", "★ Highest level reached.")));
+      else if (a.gesperrt && zustand.aufstieg) teile.push(abschnitt(tr("Ausbau auf Stufe ", "Upgrade to level ") + (gb.stufe + 1), aufstiegHinweis(gb.typ, gb.stufe + 1)));
       else if (a.gesperrt) teile.push(el("div", { class: "hinweis" }, tr("★ Höchste Stufe in dieser Mission erreicht.", "★ Highest level for this mission reached.")));   // spätere Stufen: ausgeblendet
       else if (a.ziel) {
         teile.push(abschnitt(tr("Ausbau auf Stufe ", "Upgrade to level ") + a.ziel, stufenVergleich(gb.typ, gb.stufe, a.ziel), el("div", { class: "unten" }, chipsVon(a.kosten, a.fehlt), el("span", { class: "dim kl" }, "⏱ " + dauer(a.bauzeit))),
@@ -1730,10 +1740,44 @@ async function start() {
     const kev = KI.kiTakt(karte, zustand, D, E, themen, sek);
     const alle = kev.length ? ev.concat(kev) : ev;
     armeeEreignisse(alle);
-    if (freiWahl) fundeSchritt(sek);
+    if (freiWahl) { fundeSchritt(sek); aufstiegSchritt(sek); }
     if (mission) missionsSchritt(alle, sek);
     bossAnzeige();
     endgegner.schritt(zustand, !!zustand.mission?.ende);   // Endgegner-Balken oben (Eisriese …), höchstens 5× je Sekunde
+  }
+  // ----- Aufstieg (Freischalt-Baum im Freien Spiel): einmal je Sekunde Spielzeit prüfen, ob ein Ziel erreicht ist -----
+  let aufstiegRest = 0, aufstiegSig = "";
+  const aufstiegKnoepfe = [document.getElementById("aufstieg-knopf"), document.getElementById("b-aufstieg")];
+  function aufstiegSchritt(sek) {
+    if (!zustand.aufstieg || (aufstiegRest += sek) < 1) return;
+    aufstiegRest = 0;
+    const neu = aufstiegTakt(zustand, karte);
+    if (neu.length) { toast(tr("⬆️ Bereit zum Freischalten: ", "⬆️ Ready to unlock: ") + neu.map((id) => tx(aufstiegFeld(id), "name")).join(", "), false, true, null); speichere(); }
+    aufstiegAnzeige();
+  }
+  function aufstiegAnzeige() {
+    const an = !!(freiWahl && zustand.aufstieg), n = an ? bereiteFelder(zustand, karte).length : 0, R = an ? aufstiegRang(zustand.aufstieg.frei) : 0, sig = an + "|" + n + "|" + R;
+    if (sig === aufstiegSig) return;
+    aufstiegSig = sig;
+    const text = tr("Aufstieg: Rang ", "Rise: rank ") + R + (an ? ", " + rangName(R) : "") + (n ? ", " + n + tr(" bereit", " ready") : "");
+    for (const k of aufstiegKnoepfe) if (k) { k.hidden = !an; k.classList.toggle("bereit", n > 0); k.setAttribute("aria-label", text); k.title = text; }
+    if (!an) return;
+    aufstiegKnoepfe[0]?.replaceChildren(el("span", {}, tr("⬆ Rang ", "⬆ Rank ") + R + " · " + rangName(R)), n ? el("b", {}, n + tr(" bereit", " ready")) : "");
+    aufstiegKnoepfe[1]?.replaceChildren("⬆ " + R, n ? el("b", {}, String(n)) : "");
+  }
+  function aufstiegOeffnen(wahl) {
+    const vorTempo = tempoFaktor; setzeTempo(0);
+    aufstiegTakt(zustand, karte);
+    zeigeAufstieg({ z: zustand, karte, ware: rn, wahl: typeof wahl === "string" ? wahl : null,
+      onFrei: (id, neuerRang) => { ui("ziel"); if (neuerRang) toast(tr("⬆️ Rang ", "⬆️ Rank ") + neuerRang + ": " + rangName(neuerRang), false, true, null); bauSig = ""; nachAktion(); aufstiegAnzeige(); },
+      onZu: () => { if (vorTempo > 0 && tempoFaktor === 0) setzeTempo(vorTempo); aufstiegAnzeige(); } });
+  }
+  for (const k of aufstiegKnoepfe) if (k) k.onclick = () => aufstiegOeffnen();
+  aufstiegAnzeige();
+  // Hinweis bei gesperrter Ausbaustufe: welches Feld im Baum sie freischaltet
+  function aufstiegHinweis(typ, stufe) {
+    const f = zustand.aufstieg ? aufstiegFehlt(typ, stufe) : null;
+    return f ? el("button", { type: "button", class: "knopf", onclick: () => aufstiegOeffnen(f.id) }, tr("⬆ Freischalten: ", "⬆ Unlock: ") + tx(f, "name")) : null;
   }
   // ----- Boss-Leiste (Wunsch 17.12.2026): sobald deine Truppen in der Nähe eines Bosses sind – Name, große Lebensleiste,
   // Marken an den Phasen (75 / 50 / 25 %), Eispanzer und Wut sichtbar -----
@@ -1964,6 +2008,7 @@ async function start() {
   let neuT = 0;
   function neustart() {
     zustand = neuerStand();
+    freiAnlegen();
     armeeNeu?.();
     endgegner.zuruecksetzen();
     if (mission) { MI.missionAnlegen(karte, zustand, K, mission.id, kamp); zieleSig = ""; zieleN = -1; efVorbereiten(); }

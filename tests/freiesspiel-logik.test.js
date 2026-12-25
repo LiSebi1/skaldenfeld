@@ -70,7 +70,7 @@ test("karteOffen: Karte mit Bedingung nicht erfüllt", () => {
 
 test("neueAuswahl: Standardwerte", () => {
   const a = neueAuswahl();
-  gleich(a, { karte: "zwillingsufer", platz: 0, vorrat: "normal", modus: "friedlich" }, "Standardauswahl korrekt");
+  gleich(a, { karte: "zwillingsufer", platz: 0, vorrat: "normal", bauen: "offen", modus: "friedlich" }, "Standardauswahl korrekt");
 });
 
 test("auswahlPruefen: null und Unsinn", () => {

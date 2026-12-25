@@ -4,6 +4,26 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.189 — 25.12.2026
+Freies Spiel mit Aufstieg: klein beginnen und Gebäude und Krieger Rang für Rang freischalten.
+
+### Hinzugefügt
+- **Freies Spiel, „Aufstieg“:** Neuer Schalter im Kriegsrat. „Alles offen“ bleibt wie bisher. Mit „Aufstieg“ beginnst du als Siedlung und schaltest in einem Baum mit 24 Feldern frei: Rang 1 Siedlung, 2 Dorf, 3 Festung, 4 Stadt. Weitere Ränge lassen sich jederzeit anhängen.
+- **Ziele statt Kosten:** Jedes Feld hat ein eigenes Ziel, zum Beispiel 4 Krieger, 10 Bronze im Lager oder ein Gebiet mit Hafen. Ein erreichtes Ziel bleibt erreicht, auch wenn die Waren danach ausgegeben sind.
+- **Im Spiel:** Ein Knopf zeigt den Rang und wie viele Felder bereit sind. Bei gesperrten Ausbaustufen führt ein Knopf direkt zum passenden Feld.
+- Der Fortschritt wird mit dem Dorf gespeichert, auch auf den Speicherplätzen. Dörfer von früher spielen unverändert mit „Alles offen“ weiter.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`), darunter: Jedes Ziel ist auf allen drei Karten und jedem Startplatz erreichbar, und der ganze Baum ergibt genau das, was „Alles offen“ erlaubt.
+- Browser (Chromium) in vier Größen (PC, iPad, Handy hoch und quer), Deutsch und Englisch: wählen, freischalten, schließen, neu laden, neu beginnen.
+- Nicht selbst geprüft: echtes iPad/iPhone und ein ganzes Spiel von Anfang bis Rang 4 ohne Hilfen.
+
+### Danke
+- Sebastian
+
 ## 0.7.188 — 25.12.2026
 Freies Spiel ohne Ende: Ist Stein oder Erz aufgebraucht, taucht anderswo ein neues Vorkommen auf.
 
