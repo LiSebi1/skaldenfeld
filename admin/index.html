@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="../web/schrift/schrift.css">
 <link rel="stylesheet" href="admin.css">
 <link rel="stylesheet" href="statistik.css">
+<link rel="stylesheet" href="lokale-ki.css">
 </head>
 <body>
 
@@ -63,6 +64,7 @@
       <a href="#postfach"><span class="emo">📣</span>Kanäle<span class="zahl" id="nav-social" hidden>0</span></a>
       <a href="#testlaeufe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4.5"/><circle cx="12" cy="3.6" r="1.2"/><circle cx="9" cy="13" r="1.3"/><circle cx="15" cy="13" r="1.3"/><path d="M9.5 16.5h5"/></svg>Testläufe<span class="zahl" id="nav-laeufe" hidden>0</span></a>
       <a href="#rangliste"><span class="emo">🏆</span>Rangliste<span class="zahl" id="nav-rangliste" hidden>0</span></a>
+      <a href="#lokale-ki"><span class="emo">🖥️</span>Lokale KI</a>
       <a href="#links"><span class="emo">🔗</span>Links</a>
     </nav>
     <div class="wer">Angemeldet als <b id="wer-name"></b><br><a href="#" data-a="abmelden">Abmelden</a></div>
@@ -357,6 +359,21 @@
         </div>
       </div>
     </section>
+    <section id="ansicht-lokale-ki" class="ki" hidden>
+      <div class="kopf"><h1>🖥️ Lokale KI</h1><span class="datum" id="ki-gemeldet"></span></div>
+      <div class="ki-warnung" id="ki-warnung" role="alert" hidden></div>
+      <div class="ki-rechner" id="ki-rechner"></div>
+      <div class="kasten ki-jetzt">
+        <h2><span id="ki-ueber">Arbeitet gerade</span><button type="button" class="knopf" id="ki-roll" aria-pressed="false">Anhalten</button></h2>
+        <p class="dim" id="ki-nichts">Gerade läuft kein Auftrag.</p>
+        <div class="ki-laeufe" id="ki-laeufe"></div>
+      </div>
+      <div class="kasten"><h2>Letzte Aufträge</h2><ul class="ki-liste" id="ki-liste"></ul></div>
+      <div class="kasten"><h2>Heute</h2><div class="ki-zahlen" id="ki-zahlen"></div>
+        <div class="ki-zeile"><span class="dim">Auslastung der letzten 24 Stunden</span><b id="ki-stunde"></b></div>
+        <svg id="ki-kurve" viewBox="0 0 720 150" role="img" aria-label="Arbeitsminuten je Stunde"></svg></div>
+    </section>
+
     <section id="ansicht-links" hidden>
       <div class="kopf"><h1>🔗 Links</h1><span class="datum" id="lk-zahl"></span></div>
       <p class="pf-fehler" id="lk-fehler" role="alert" hidden></p>
@@ -465,6 +482,7 @@
 <div class="st-tipp" id="st-tipp"></div>
 <script src="qrcode.js"></script>
 <script src="statistik.js"></script>
+<script src="lokale-ki.js"></script>
 <script src="admin.js"></script>
 </body>
 </html>

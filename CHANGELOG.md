@@ -4,6 +4,24 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.185 — 25.12.2026
+Admin: neue Seite „Lokale KI“ zeigt, wie ausgelastet die KI-Rechner sind und woran sie gerade arbeiten.
+
+### Hinzugefügt
+- **Admin „🖥️ Lokale KI“:** Auslastung, Speicher und Temperatur je Grafikkarte, laufende Aufträge zum Mitlesen, letzte Aufträge mit Ergebnis, Übersicht für heute und die letzten 24 Stunden.
+- **Meldeweg:** `POST /api/extern/ki-status` mit eigenem Schlüssel (nur als Prüfsumme gespeichert), höchstens 60 Meldungen je Minute. Mitgelesene Texte liegen nur im Arbeitsspeicher, auf der Platte bleibt die Liste der Aufträge für 30 Tage.
+
+### Bugs
+- Menüleiste im Admin am Handy: zwei Reihen zu fünf Punkten, damit nichts abgeschnitten wird.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`), darunter Zugang, Bremse, Bewertung und Neustart.
+- Browser (Chromium) in PC-, iPhone- und 360-px-Größe mit echten Meldungen.
+- Nicht selbst geprüft: echtes iPad/iPhone.
+
+### Danke
+- Sebastian
+
 ## 0.7.184 — 25.12.2026
 Das Frostherz flieht in Mission 4 und wird in Mission 5 zum Endgegner von Akt 1.
 

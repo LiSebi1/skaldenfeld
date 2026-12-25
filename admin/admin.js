@@ -1661,7 +1661,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     var ziel = (location.hash || "#dashboard").slice(1);
     var springe = null;
     if (ziel === "social") { ziel = "postfach"; springe = "ka-naechst"; }   // #social = Postfach/Kanäle-Ansicht, gleich beim Social-Bereich
-    if (["dashboard", "statistik", "spieler", "rechnungen", "meldungen", "postfach", "testlaeufe", "rangliste", "links"].indexOf(ziel) < 0) ziel = "dashboard";
+    if (["dashboard", "statistik", "spieler", "rechnungen", "meldungen", "postfach", "testlaeufe", "rangliste", "lokale-ki", "links"].indexOf(ziel) < 0) ziel = "dashboard";
     var geladen = null;
     if (ziel === "postfach" && D.ich) geladen = Promise.all([ladePostfach(), ladeDiscord(), ladeSocial(), ladeStatus()]);
     if (ziel === "rangliste" && D.ich) ladeRangliste();
@@ -1673,6 +1673,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       var hin = function () { if (location.hash === "#social") { var s = $(springe); if (s && s.scrollIntoView) s.scrollIntoView(); } };
       setTimeout(hin, 30); if (geladen) geladen.then(function () { hin(); setTimeout(hin, 700); });
     }
+    if (window.lokaleKiAn) window.lokaleKiAn(ziel === "lokale-ki" && !!D.ich);   // Seite „Lokale KI“ (admin/lokale-ki.js)
     if (window.statistikAn) window.statistikAn(ziel === "statistik");   // Seite „Statistik-Website“ (admin/statistik.js) lädt/aktualisiert sich selbst
   }
   window.addEventListener("hashchange", zeige);

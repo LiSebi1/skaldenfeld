@@ -1,0 +1,82 @@
+/* Skaldenfeld Verwaltung – Seite „🖥️ Lokale KI“: Auslastung der KI-Rechner und was sie gerade schreiben.
+   Arbeitet gegen GET /admin/api/lokale-ki (server/ki-status.js). admin.js ruft nur window.lokaleKiAn(true/false). Alle Texte werden escaped. */
+(function () {
+  "use strict";
+  var NAME = { cluster: "Cluster KI 1 + 2", ki3: "KI 3", pc: "Dein PC" }, KURZ = { cluster: "Cluster", ki3: "KI 3" };
+  var ERG = { uebernommen: ["übernommen", "gut"], nachgebessert: ["nachgebessert", "gold"], verworfen: ["verworfen", "schlecht"], abgebrochen: ["abgebrochen", "schlecht"] };
+  var an = false, timer = null, uhr = null, laedt = false, R = null, versatz = 0, mit = true;
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function komma(x) { return x.toLocaleString("de-AT", { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
+  function wert(x, f) { return typeof x === "number" ? f(x) : "?"; }
+  function dauer(ms) { var s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") + " min"; }
+  function jetzt() { return Date.now() + versatz; }
+  function wann(ms) { var d = new Date(ms), h = new Date(jetzt()), u = d.toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" }); return d.toDateString() === h.toDateString() ? u : d.toLocaleDateString("de-AT", { day: "numeric", month: "numeric" }) + " " + u; }
+  function setze(el, html) { if (el.kiAlt !== html) { el.innerHTML = html; el.kiAlt = html; } }   // nur bei Änderung neu malen
+
+  function karte(k) {
+    if (k.fehler) return '<div class="ki-karte"><span>' + esc(k.name) + '</span><span class="schlecht">' + esc(k.fehler) + "</span></div>";
+    var t = wert(k.temperatur, function (x) { return Math.round(x) + " °C"; });
+    var p = typeof k.last === "number" ? Math.round(k.last) : 0;
+    return '<div class="ki-karte' + (k.benutzt ? "" : " aus") + '"><span>' + esc(k.name) + "</span><span>" +
+      (k.benutzt ? wert(k.last, Math.round) + " % · " + wert(k.belegt, komma) + " von " + wert(k.gesamt, Math.round) + " GB · " + t : "nicht benutzt · " + t) +
+      '</span><div class="ki-balken"><i style="width:' + (k.benutzt ? p : 0) + '%"></i></div></div>';
+  }
+  function rechner(r, alt) {
+    var z = alt ? "aus" : r.zustand, wort = alt ? "keine Daten" : z === "aus" ? "antwortet nicht" : r.id === "pc" ? "an" : z;
+    var a = (R.laufend || []).filter(function (x) { return x.rechner === r.id; })[0];
+    return '<div class="kasten' + (r.id === "cluster" ? " breit" : "") + (alt ? " ki-grau" : "") + '"><div class="ki-kopf"><b>' + NAME[r.id] + '</b><span class="ki-stand"><i class="ki-punkt ' + (z === "frei" ? "" : z) + '"></i>' + wort + "</span></div>" +
+      '<div class="dim">' + esc(r.modell) + "</div>" + (a && !alt ? '<div class="ki-zeile"><span>' + esc(a.titel) + "</span></div>" : "") +
+      '<div class="ki-gruppen">' + r.gruppen.map(function (g) { return "<div><h3>" + esc(g.name) + "</h3>" + (g.karten.length ? g.karten.map(karte).join("") : '<p class="dim">keine Daten</p>') + "</div>"; }).join("") + "</div></div>";
+  }
+  function verlauf(a) {
+    return a.verlauf.length ? a.verlauf.map(function (v) { return '<p class="' + esc(v.art) + '">' + esc(v.text) + "</p>"; }).join("") : '<p class="denkt">Liest den Auftrag …</p>';
+  }
+  function laeufe() {
+    var l = R.laufend || [], h = $("ki-laeufe"), ids = l.map(function (a) { return a.id; }).join("|");
+    $("ki-nichts").hidden = l.length > 0; $("ki-roll").hidden = !l.length;
+    $("ki-ueber").textContent = l.length > 1 ? "Arbeiten gerade: " + l.length + " Aufträge" : "Arbeitet gerade";
+    if (h.dataset.ids !== ids) {
+      h.dataset.ids = ids;
+      h.innerHTML = l.map(function (a) { return '<div class="ki-lauf"><div class="ki-lk"><b>' + esc(a.titel) + '</b><div class="ki-zeile"><span class="dim">auf ' + NAME[a.rechner] + '</span><span class="ki-zeit"></span></div></div><div class="ki-chat" tabindex="0" aria-label="Verlauf: ' + esc(a.titel) + '"></div></div>'; }).join("");
+    }
+    l.forEach(function (a, i) { var c = h.children[i].querySelector(".ki-chat"); setze(c, verlauf(a)); if (mit) c.scrollTop = c.scrollHeight; });
+  }
+  function kurve() {
+    var st = R.stunden || [], max = Math.max(60, Math.max.apply(null, st.concat([0]))), h0 = new Date(jetzt()).getHours();
+    var std = function (i) { return (h0 - 23 + i + 48) % 24; };
+    setze($("ki-kurve"), st.map(function (m, i) { var h = Math.max(2, m / max * 112); return '<rect tabindex="0" data-t="' + std(i) + " Uhr: " + Math.round(m) + ' Min" x="' + (i * 30 + 3) + '" y="' + (122 - h) + '" width="24" height="' + h + '" rx="3"><title>' + std(i) + " Uhr: " + Math.round(m) + " Min</title></rect>"; }).join("") +
+      st.map(function (m, i) { return std(i) % 6 === 0 ? '<text x="' + (i * 30 + 3) + '" y="142">' + std(i) + " Uhr</text>" : ""; }).join(""));
+  }
+  function uhrTakt() {
+    if (!R) return;
+    var s = R.letzte ? Math.max(0, Math.round((jetzt() - R.letzte) / 1000)) : null, alt = s === null || s > 90;
+    setze($("ki-gemeldet"), s === null ? "noch keine Meldung" : '<i class="ki-punkt ' + (alt ? "aus" : "") + '"></i>zuletzt gemeldet vor ' + (s < 120 ? s + " s" : Math.round(s / 60) + " min"));
+    $("ki-warnung").hidden = !alt;
+    if (alt) $("ki-warnung").textContent = s === null ? "Der PC hat noch nichts gemeldet." : "Keine Daten seit " + (s < 120 ? s + " Sekunden" : Math.round(s / 60) + " Minuten") + ". Ist der PC an?";
+    (R.laufend || []).forEach(function (a, i) { var el = $("ki-laeufe").children[i]; if (el) el.querySelector(".ki-zeit").textContent = dauer(jetzt() - a.start); });
+  }
+  function malen() {
+    var alt = !R.letzte || jetzt() - R.letzte > 90000, h = R.heute || {};
+    setze($("ki-rechner"), (R.rechner || []).map(function (r) { return rechner(r, alt); }).join(""));
+    laeufe();
+    setze($("ki-liste"), (R.liste || []).length ? R.liste.map(function (a) { var e = ERG[a.ergebnis] || ["wird geprüft", "dim"]; return "<li><span>" + esc(a.titel) + "</span><span>" + KURZ[a.rechner] + "</span><span>" + dauer(a.fertig - a.start) + '</span><span class="ki-marke ' + e[1] + '">' + e[0] + '</span><span class="dim">' + wann(a.fertig) + "</span></li>"; }).join("") : '<li class="dim">Noch keine Aufträge.</li>');
+    setze($("ki-zahlen"), [[h.anzahl, "Aufträge", ""], [(h.minuten || 0) + " Min", "gearbeitet", ""], [h.uebernommen, "übernommen", "gut"], [h.nachgebessert, "nachgebessert", "gold"], [h.verworfen, "verworfen", "schlecht"]].map(function (x) { return '<div><b class="' + x[2] + '">' + (x[0] || 0) + "</b><span>" + x[1] + "</span></div>"; }).join(""));
+    kurve(); uhrTakt();
+  }
+  function lade() {
+    if (laedt || document.hidden) return;
+    laedt = true;
+    fetch("/admin/api/lokale-ki", { credentials: "same-origin", cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+      R = d; if (typeof d.jetzt === "number") versatz = d.jetzt - Date.now();
+      if (an) malen();
+    }).catch(function () { if (an) $("ki-gemeldet").textContent = "Server antwortet nicht"; }).then(function () { laedt = false; });
+  }
+  window.lokaleKiAn = function (ja) {
+    an = ja; clearInterval(timer); clearInterval(uhr); timer = uhr = null;
+    if (!ja) return;
+    lade(); timer = setInterval(lade, 2000); uhr = setInterval(uhrTakt, 1000);
+  };
+  $("ki-roll").onclick = function () { mit = !mit; this.textContent = mit ? "Anhalten" : "Weiter mitrollen"; this.setAttribute("aria-pressed", String(!mit)); };
+  ["mouseover", "click", "focusin"].forEach(function (e) { $("ki-kurve").addEventListener(e, function (ev) { if (ev.target.dataset && ev.target.dataset.t) $("ki-stunde").textContent = ev.target.dataset.t; }); });
+})();

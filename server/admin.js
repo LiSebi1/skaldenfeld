@@ -83,6 +83,9 @@ export function adminAblage(verzeichnis) {
       try { chmodSync(pfad("social-status-schluessel.json"), 0o600); } catch { /* Windows: wirkungslos */ }
     },
     socialStatus: () => { const s = lies("social-status.json", {}); return s && typeof s === "object" && !Array.isArray(s) ? s : {}; }, socialStatusSchreiben: (s) => schreib("social-status.json", s),
+    // Lokale KI (server/ki-status.js): Schlüssel nur als SHA-256, dazu die Liste fertiger Aufträge
+    kiSchluessel: () => { const m = lies("ki-status-schluessel.json", {}); return m && typeof m === "object" && !Array.isArray(m) ? m : {}; },
+    kiListe: () => { const m = lies("ki-status.json", {}); return Array.isArray(m?.liste) ? m.liste : []; }, kiListeSchreiben: (l) => schreib("ki-status.json", { liste: l }),
     extern: () => lies("extern.json", {}), externSchreiben: (e) => schreib("extern.json", e),   // Schlüssel „Melden von außen“ (server/extern.js)
     nutzung: () => lies("nutzung.json", {}), nutzungSchreiben: (n) => schreib("nutzung.json", n),
     // Postfach: Einstellungen (ohne Passwort) und Passwort getrennt; das Passwort liest nur der Server selbst (mailPasswortLesen)
@@ -1027,6 +1030,7 @@ export function adminHandler(kontoAbl, A, opts = {}) {
         if (weg === "extern") return antw(res, 200, externStatus(A)), true;   // Schlüssel nur für angemeldete Admins
         if (weg === "social-status") return antw(res, 200, statusAnsicht(A)), true;   // Tagesstand von Muse; nie der Schlüssel
         if (weg.startsWith("social") && opts.social) { if (await opts.social.admin(req, res, weg, admin, null, KOPF)) return true; }   // Social-Pakete (server/social.js)
+        if (weg === "lokale-ki") return antw(res, 200, opts.lokaleKi ? opts.lokaleKi() : { leer: true }), true;   // Auslastung der KI-Rechner (server/ki-status.js)
         if (weg === "server") return antw(res, 200, serverStatus(wurzel, opts)), true;
         if (weg === "laeufe") return antw(res, 200, { laeufe: opts.laeufe ? opts.laeufe.liste() : [] }), true;   // Testläufe zum Mitschauen (server/lauf.js)
         if (weg === "statistik") {   // Besucher-Statistik (server/statistik.js), Beschreibung in ADMIN-API.md

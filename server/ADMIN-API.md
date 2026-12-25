@@ -369,3 +369,8 @@ Admin (angemeldet):
 - Die Antwort enthält das normalisierte Feld `youtube` nur, wenn das Paket es hat.
 
 Muse (öffentlich, nur mit `?k=<Schlüssel>`, sonst 404; 20 Fehlversuche je Adresse und Stunde -> 429): Seite `/social/`, `GET /api/social`, `/api/social/datei`, `/api/social/zip`, `POST /api/social/gepostet` (Kopf `X-Skaldenfeld: 1`, von = „Muse“).
+
+## Lokale KI (`server/ki-status.js`)
+- `POST /api/extern/ki-status` mit `Authorization: Bearer <Schlüssel>`: `{ rechner: [{ id, zustand, modell, gruppen: [{ name, karten }] }], auftraege: [{ id, titel, rechner, start, fertig, ergebnis, verlauf: [{ art, text }] }] }`. Höchstens 128 KB und 60 Meldungen je Minute, je Rechner nur ein laufender Auftrag.
+- `GET /admin/api/lokale-ki` (angemeldet): letzter Stand, laufende Aufträge, letzte 20 Aufträge, Zahlen für heute, Minuten je Stunde.
+- Schlüssel: `ki-status-schluessel.json` im Datenordner `{ hash, an, erstellt }`, nur SHA-256. Abschalten: `an` auf `false`.

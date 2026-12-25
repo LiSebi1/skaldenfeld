@@ -8,6 +8,7 @@ import { kontoAblage, apiHandler } from "../server/konto.js";
 import { adminAblage, adminHandler, meldeHandler, nutzungMerken, meldungenAufraeumenPlanen, sitzungenAufraeumenPlanen, aufgabeLaufStumm } from "../server/admin.js";
 import { externHandler } from "../server/extern.js";
 import { statusHandler, statusAufraeumenPlanen } from "../server/social-status.js";
+import { kiHandler } from "../server/ki-status.js";
 import { socialHandler } from "../server/social.js";
 import { discordPlanen } from "../server/discord.js";
 import { laufVerwaltung, laufHandler } from "../server/lauf.js";
@@ -83,7 +84,8 @@ const laufApi = laufHandler(kontoAbl, laeufe, { sicher: SICHER });
 // Social-Pakete (server/social.js): Ordner SKALDENFELD_SOCIAL, Standard = Geschwister-Ordner „social“ neben dem Datenordner (live /var/lib/skaldenfeld/social)
 const SOCIAL = process.env.SKALDENFELD_SOCIAL || join(DATEN, "..", "social");
 const social = socialHandler(adminAbl, { ordner: SOCIAL });
-const admin = adminHandler(kontoAbl, adminAbl, { wurzel, social, laeufe, statistik, sicher: SICHER, regWarnSchwelle: Number(process.env.SKALDENFELD_REG_WARNUNG) || undefined, schluessel: process.env.SKALDENFELD_ADMIN_SCHLUESSEL || "",
+const kiStatus = kiHandler(adminAbl);   // Auslastung der lokalen KI: POST /api/extern/ki-status (server/ki-status.js)
+const admin = adminHandler(kontoAbl, adminAbl, { wurzel, lokaleKi: kiStatus.ansicht, social, laeufe, statistik, sicher: SICHER, regWarnSchwelle: Number(process.env.SKALDENFELD_REG_WARNUNG) || undefined, schluessel: process.env.SKALDENFELD_ADMIN_SCHLUESSEL || "",
   statusOrdner: process.env.SKALDENFELD_STATUS || null, rangliste: ranglisteQuelle });
 const melde = meldeHandler(kontoAbl, adminAbl);
 sitzungenAufraeumenPlanen(adminAbl);   // Spielzeiten (Sitzungen) nach 90 Tagen löschen: beim Start und täglich
@@ -109,6 +111,7 @@ createServer(async (req, res) => {
     if (await admin(req, res)) return;
     if (await melde(req, res)) return;
     if (await socialStatus(req, res)) return;
+    if (await kiStatus(req, res)) return;
     if (await extern(req, res)) return;
     if (await social.muse(req, res)) return;   // Zugang für Muse: /social/?k=… und /api/social… (nur mit gültigem Schlüssel, sonst 404)
     if (await zaehler(req, res)) return;

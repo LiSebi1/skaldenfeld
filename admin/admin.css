@@ -243,7 +243,7 @@ code { font-size: 13px; color: var(--gold); }
   .nav a { flex-direction: column; gap: 2px; font-size: 11px; padding: 6px 2px; text-align: center; margin: 0; position: relative; }
   .nav a.an { box-shadow: inset 0 3px 0 var(--gold); }
   .nav .zahl { position: absolute; top: 2px; left: 55%; margin: 0; font-size: 10px; padding: 0 5px; }
-  main { padding: 16px 16px 90px; }
+  main { padding: 16px 16px calc(130px + env(safe-area-inset-bottom)); }
   .kopf h1 { font-size: 26px; }
   .chip { margin-left: 0; }
   .kachel .wert { font-size: 26px; }
@@ -446,12 +446,12 @@ p.pf-fehler { margin: 0 0 12px; }
   .pf-einzug { margin-left: 0; }
 }
 @media (max-width: 700px) { .leiste .nav .zahl { left: 56%; } }
-@media (max-width: 700px) {   /* neun Reiter unten (mit Postfach, Rangliste und Links); überstimmt die „sechs Reiter“ aus statistik.css */
-  .leiste .nav { grid-template-columns: repeat(9, minmax(0, 1fr)) !important; }
-  .leiste .nav a { font-size: 9px !important; min-height: 44px; justify-content: center; padding-left: 1px !important; padding-right: 1px !important; overflow-wrap: normal; word-break: keep-all; hyphens: manual; letter-spacing: -.03em; }
+@media (max-width: 700px) {   /* zehn Reiter unten in zwei Reihen zu fünf (mit Lokale KI); überstimmt die „sechs Reiter“ aus statistik.css */
+  .leiste .nav { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+  .leiste .nav a { font-size: 10.5px !important; min-height: 44px; justify-content: center; padding-left: 1px !important; padding-right: 1px !important; overflow-wrap: normal; word-break: keep-all; hyphens: manual; letter-spacing: -.03em; }
 }
 @media (max-width: 375px) {   /* kleine Handys (360 px): „Rechnungen“ passt sonst nicht in 1/8 der Breite */
-  .leiste .nav a { font-size: 8.2px !important; letter-spacing: -.04em; }
+  .leiste .nav a { font-size: 10px !important; }
 }
 
 /* Social (Pakete, Zugang für Muse) – im Bereich „Kanäle“ unter Postfach und Discord */

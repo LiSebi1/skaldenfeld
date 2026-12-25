@@ -33,6 +33,8 @@ await import("./alpha-setzen.test.js");
 await import("./extern.test.js");
 await import("./social.test.js");
 await import("./social-status.test.js");
+await import("./ki-status.test.js");
+await import("./ki-status-http.test.js");
 await import("./social-paket.test.js");
 await import("./admin.test.js");
 await import("./admin-links.test.js");
