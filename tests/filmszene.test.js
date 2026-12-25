@@ -426,6 +426,35 @@ test("Figuren: dieselbe Szene ergibt auf jedem Gerät dieselben Positionen (fest
   gleich(F.figurenBei(p, 12, hilfen), F.figurenBei(F.zeitplan(JSON.parse(JSON.stringify(sz))), 12, hilfen));
 });
 
+test("Fliehende stehen beim Zögern ruhig: nur EIN kurzes Zucken vor dem Loslaufen, Weg stetig, Blickrichtung wechselt höchstens einmal", () => {
+  const p = F.zeitplan(DREH.szenen.m3_rabenfels.ende), x = W.m3_rabenfels;
+  for (const s of p.schritte.filter((q) => q.gegner && q.gegner.verhalten === "flieht")) {
+    for (let i = 0; i < s.gegner.anzahl; i++) {
+      const id = s.nr * 100 + i, los = s.start + i * 0.12 + s.gegner.zoegern, figur = (t) => F.figurenBei(p, t, x.hilfen).find((f) => f.id === id);
+      const ruhe = figur(s.start + i * 0.12 + 0.5);
+      let vorher = ruhe, wechsel = 0, maxSchritt = 0, maxAus = 0, spitzen = 0, steigt = false, wegVorher = 0;
+      for (let t = s.start + i * 0.12 + 0.5; t < los + 1; t += 1 / 120) {
+        const f = figur(t), ab = Math.hypot(f.x - ruhe.x, f.y - ruhe.y);
+        if (t < los - F.ZUCK_S - 1e-9) wahr(ab < 1e-9, s.gegner.art + " " + i + ": bewegt sich beim Zögern (t=" + t.toFixed(2) + ")");
+        if (t <= los) {
+          maxAus = Math.max(maxAus, ab);
+          if (ab > wegVorher + 1e-9) steigt = true; else if (steigt && ab < wegVorher - 1e-9) { spitzen++; steigt = false; }
+          wegVorher = ab;
+        }
+        if (f.blick !== vorher.blick) wechsel++;
+        maxSchritt = Math.max(maxSchritt, Math.hypot(f.x - vorher.x, f.y - vorher.y));
+        vorher = f;
+      }
+      wahr(maxAus > 0.02 && maxAus < 0.15, "zuckt sichtbar, aber klein: " + maxAus);
+      gleich(spitzen, 1, "genau ein Zucken (kein Hin- und Herzittern)");
+      wahr(maxSchritt < 0.06, "Position stetig, größter Schritt je 1/120 s: " + maxSchritt);
+      wahr(wechsel <= 1, "Blick wechselt höchstens einmal: " + wechsel);
+      const amStart = figur(los);
+      wahr(Math.hypot(amStart.x - ruhe.x, amStart.y - ruhe.y) < 1e-6, "kein Sprung beim Loslaufen");
+    }
+  }
+});
+
 test("Gegner fliehen: stehen erst da (zögern), rennen dann zum Ziel, blenden aus, sind am Ende weg", () => {
   const p = F.zeitplan({ schritte: [{ gegner: { verhalten: "flieht", gebiet: "grauer_bruch", nach: { gebiet: "frostsenke" }, art: "frostkriecher", anzahl: 4, zoegern: 1, dauer: 4 } }] });
   let f = F.figurenBei(p, 0.5, hilfen); gleich(f.length, 4); gleich(f.every((q) => q.pose === "stehen" && !q.flucht), true);

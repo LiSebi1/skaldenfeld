@@ -34,6 +34,8 @@ export const HRAFNKEL_SZENE = 1.12;   // Hrafnkel in der Szene: die Zeichnung is
 export const NEBEL_RICHTUNGEN = ["west", "ost", "nord", "sued"];
 export const GEGNER_ARTEN = ["frostkriecher", "hoehlenwicht", "fjordbestie", "gegner_krieger", "gegner_jarl", "eisriese", "frostnest"];   // wer in einem gegner-Schritt fliehen/zerfallen darf
 export const VERHALTEN = ["flieht", "zerfaellt", "zerbricht", "faellt"];
+export const ZUCK_S = 0.35;   // Verhalten "flieht": so lange vor dem Loslaufen dauert das Zusammenzucken (Sekunden)
+const ZUCK_WEIT = 0.09;       // wie weit dabei zurückgewichen wird (Kacheln)
 export const FALL_NACHSPIEL_S = 2.6;        // Eisriese: so lange fliegen Splitter/Glitzer nach dem Blitz
 export const BRUCH_NACHSPIEL_S = 2.2;       // so lange fliegen Splitter/Glitzer nach dem Blitz (am Ende des Schritts ist der Platz leer)
 export const FIGUREN_ARTEN = ["jarl", "siedler", "krieger", "speertraeger", "berserker", "frostkriecher", "hoehlenwicht", "fjordbestie", "gegner_krieger", "gegner_jarl", "eisriese", "haendlerschiff", "rabenschiff"];
@@ -328,8 +330,10 @@ export function figurenBei(plan, t, hilfen) {
         const ziel = { x: nach.x + (zufall(s.nr * 13 + i) - 0.5) * 3, y: nach.y + (zufall(s.nr * 17 + i) - 0.5) * 3 };
         const p = klammer(lauf, 0, 1), e = p * p;   // beschleunigt: erst wankend, dann Hals über Kopf
         const am = Math.max(0, Math.min(1, (t - s.start) / 0.3));
-        const wackel = lauf < 0 ? Math.sin(t * 22 + i * 1.7) * 0.03 : 0;
-        aus.push({ id: s.nr * 100 + i, art: g.art, x: lerp(heim.x, ziel.x, e) + wackel, y: lerp(heim.y, ziel.y, e), pose: lauf > 0 ? "gehen" : "stehen", blick: lauf > 0 ? blick(heim, ziel) : "links", alpha: Math.min(am, p > 0.7 ? klammer((1 - p) / 0.3, 0, 1) : 1), kleid: 0, flucht: lauf > 0, ...(g.art === "gegner_jarl" ? { groesse: HRAFNKEL_SZENE } : {}) });
+        // Beim Zögern stehen sie ruhig. Erst ganz kurz vor dem Loslaufen EIN Zusammenzucken (sanft zurück und wieder her, gestaffelt je Figur); dabei drehen sie sich um
+        const rest = t0 + zoeg - t, q = klammer(1 - rest / ZUCK_S, 0, 1), zuck = rest > 0 ? Math.sin(Math.PI * q) ** 2 * ZUCK_WEIT : 0;
+        const weg = Math.hypot(ziel.x - heim.x, ziel.y - heim.y) || 1;
+        aus.push({ id: s.nr * 100 + i, art: g.art, x: lerp(heim.x, ziel.x, e) - (ziel.x - heim.x) / weg * zuck, y: lerp(heim.y, ziel.y, e) - (ziel.y - heim.y) / weg * zuck, pose: lauf > 0 ? "gehen" : "stehen", blick: rest <= ZUCK_S / 2 ? blick(heim, ziel) : "links", alpha: Math.min(am, p > 0.7 ? klammer((1 - p) / 0.3, 0, 1) : 1), kleid: 0, flucht: lauf > 0, ...(g.art === "gegner_jarl" ? { groesse: HRAFNKEL_SZENE } : {}) });
       }
     }
   }

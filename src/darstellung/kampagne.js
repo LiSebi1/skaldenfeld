@@ -70,7 +70,7 @@ function storyKurz(absaetze) {
 }
 
 // ---------- Kampagnenkarte ----------
-// opts: { K, D, kamp, gespeichert(id) → bool, onStart(id, neuBeginnen), onFrei(), ruhmFuer(id) → Ruhm-Quellen,
+// opts: { K, D, kamp, gespeichert(id) → bool, onStart(id, neuBeginnen), ruhmFuer(id) → Ruhm-Quellen,
 //         konto: { name | null, anmelden(), abmelden() }, tonKnopf: Knopf-Element (🔊) }
 export function zeigeKampagne(opts) {
   const { K, D, kamp } = opts;
@@ -102,7 +102,7 @@ export function zeigeKampagne(opts) {
   let fuss = null;
   // Kopf antippen klappt das Fenster (Handy) auf/zu – nicht direkt nach dem Öffnen: der Klick, den der Browser aus
   // dem Tipp auf die Karte erzeugt, landet sonst auf dem gerade aufgeklappten Kopf und klappt es wieder zu
-  const umschalten = () => { if (performance.now() - (details._auf || 0) < 500) return; details.classList.toggle("zu"); };   // Freies Spiel + Version: steht in jeder Ansicht des Fensters unten
+  const umschalten = () => { if (performance.now() - (details._auf || 0) < 500) return; details.classList.toggle("zu"); };   // Version: steht in jeder Ansicht des Fensters unten
   function karteFuer(m) {
     const offen = missionOffen(K, kamp, m.id), erg = kamp.missionen[m.id], lauf = opts.gespeichert?.(m.id);
     const status = !offen ? t("🔒 Gesperrt", "🔒 Locked") : lauf ? t("⏵ Weiterspielen", "⏵ Continue") : erg ? t("✓ Geschafft", "✓ Done") : t("▶ Neu", "▶ New");
@@ -229,7 +229,6 @@ export function zeigeKampagne(opts) {
     knopf("+", t("Näher", "Zoom in"), () => welt?.zoom(1.5)), knopf("−", t("Weiter weg", "Zoom out"), () => welt?.zoom(1 / 1.5)),
     knopf("🌍", t("Ganze Welt – alle Akte", "Whole world – all acts"), () => { verbergeFenster(); requestAnimationFrame(() => welt?.ganzeWelt()); }), knopf("📍", t("Zur gewählten Mission", "To the selected mission"), () => { zeichneDetails(); zeigeFenster(); welt?.zoomZu(gewaehlt); }));
   fuss = el("div", { class: "k-fuss" },
-    el("button", { type: "button", class: "k-link", onclick: () => opts.onFrei() }, t("🗺 Freies Spiel (Espenhain-Tal, alles offen)", "🗺 Free play (Espenhain Vale, everything unlocked)")),
     el("button", { type: "button", class: "k-version k-link", title: t("Was sich geändert hat", "What has changed"), onclick: () => zeigeNeuigkeiten() }, (opts.version ? "v" + opts.version + " · " : "") + t("📜 Neuigkeiten", "📜 News")));
   zeichneDetails();
   const oben = el("div", { class: "k-oben" }, kopf, clan);

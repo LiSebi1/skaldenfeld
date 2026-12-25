@@ -4,6 +4,24 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.182 — 25.12.2026
+Das neue Freie Spiel ist angekündigt, und fliehende Gegner zittern nicht mehr.
+
+### Hinzugefügt
+- **Website, Fahrplan:** „Freies Spiel: Karte und Gegner selbst wählen oder in Ruhe bauen“ steht unter „in Arbeit“ (Deutsch und Englisch).
+- **Kampagnenkarte:** Der alte Link „Freies Spiel (Espenhain-Tal, alles offen)“ ist entfernt, das neue Freie Spiel ersetzt ihn. Gespeicherte Dörfer bleiben erhalten, die Adresse `?karte=<id>` funktioniert weiter.
+
+### Bugs
+- **Filmszenen, fliehende Gegner:** Vor der Flucht zitterten alle Figuren mehrere Sekunden hin und her (z. B. Hrafnkel am Ende von Mission 3). Jetzt stehen sie ruhig und zucken kurz vor dem Loslaufen einmal zusammen.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`), neuer Test für ruhiges Stehen vor der Flucht mit Gegenprobe.
+- Browser (Chromium): Fahrplan in PC- und Handygröße, Kampagnenkarte, Filmszene von Mission 3.
+- Nicht selbst geprüft: echtes iPad/iPhone.
+
+### Danke
+- Sebastian
+
 ## 0.7.181 — 25.12.2026
 Website: Das Frostherz steht jetzt als Endgegner von Akt 1 über dem Eisriesen.
 

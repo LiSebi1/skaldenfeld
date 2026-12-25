@@ -2,6 +2,25 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.182",
+      "datum": "2026-12-25",
+      "uhrzeit": "16:32",
+      "titel": "Freies Spiel kommt",
+      "titel_en": "Free play is coming",
+      "verbessert": [
+        "Wir bauen ein neues Freies Spiel: Karte und Gegner selbst wählen oder ganz in Ruhe bauen. Der alte Link auf der Kampagnenkarte ist deshalb weg, dein Dorf bleibt gespeichert."
+      ],
+      "verbessert_en": [
+        "We are building a new Free play mode: pick your map and enemies, or just build in peace. The old link on the campaign map is gone for now, but your village stays saved."
+      ],
+      "behoben": [
+        "In den Filmszenen zittern fliehende Gegner nicht mehr hin und her."
+      ],
+      "behoben_en": [
+        "In cinematic scenes, fleeing enemies no longer jitter back and forth."
+      ]
+    },
+    {
       "version": "0.7.179",
       "datum": "2026-12-25",
       "uhrzeit": "14:09",

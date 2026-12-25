@@ -222,7 +222,6 @@ async function start() {
           melderKnopf: melderKnopfAn(null, { klasse: "k-konto k-ton", id: "k-melder" }),   // 💡 auch auf der Kampagnenkarte
           gespeichert: (id) => !!speicher.lies(missionSpeicher(id)),
           onStart: starten,
-          onFrei: () => { allesHochladen(); weiter({ karte: "espenhain_tal" }); },
           zumStart: () => zeigeStart(),   // „⌂ Start“: zurück zum Startbildschirm
           konto: kontoDaten });
         document.body.dataset.status = "kampagne";
