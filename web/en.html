@@ -423,6 +423,17 @@
   @keyframes nebel{to{transform:translate3d(8%,0,0)}}
   @keyframes atem{50%{transform:scale(1.012)}}
   @keyframes glimm{50%{opacity:.95; transform:scale(1.15)}}
+  /* Endgegner-Bühne Akt 1: das Frostherz (spiegelbildlich, kleiner, dunkler, silbern) */
+  .boss-herz{grid-template-columns:minmax(0,.62fr) minmax(0,.5fr); --bw:min(35%,410px)}
+  .boss-herz .boss-bg{background:radial-gradient(120% 90% at 72% 100%,#1a2740 0%,#0a1224 48%,#05080f 100%); border-color:rgba(190,205,225,.34); box-shadow:0 30px 90px rgba(0,0,0,.6), 0 0 0 1px rgba(200,212,228,.2), inset 0 0 120px rgba(60,80,130,.28)}
+  .boss-herz .boss-licht{left:auto; right:-4%; background:radial-gradient(closest-side,rgba(150,176,226,.48),rgba(150,70,90,.16) 45%,transparent 72%)}
+  .boss-herz .boss-strahl{left:auto; right:6%; width:40%}
+  .boss-herz .boss-nebel{background:radial-gradient(60% 100% at 75% 100%,rgba(190,205,235,.26),transparent 70%),radial-gradient(55% 90% at 30% 100%,rgba(150,120,170,.16),transparent 70%)}
+  .boss-herz .boss-riese{left:auto; right:3.5%; bottom:26px; width:var(--bw)}
+  .boss-herz .boss-riese img{aspect-ratio:1200/1275; filter:drop-shadow(0 22px 30px rgba(0,0,0,.65)) drop-shadow(0 0 34px rgba(190,70,80,.26))}
+  .boss-herz .glimm{left:51%; top:65.7%; width:19%; margin:-9.5% 0 0 -9.5%; background:radial-gradient(closest-side,rgba(230,250,255,.95),rgba(120,215,255,.45) 40%,transparent 72%)}
+  .boss-herz .boss-text{grid-column:1; padding:36px 0 36px 40px}
+  .boss-herz .boss-balken{background:linear-gradient(180deg,#f2f6fb,#8d9aab 55%,#d3dbe6)}
   @media (max-width:1080px){
     .boss{grid-template-columns:1fr; margin-top:90px; min-height:0; padding-top:calc(min(94vw,600px)*.7 - 120px)}
     .boss-riese{left:50%; width:min(94vw,600px); margin-left:calc(min(94vw,600px)/-2); bottom:auto; top:-70px}
@@ -432,8 +443,12 @@
     .boss-strahl{left:20%; width:60%}
     .boss-text .btn{width:100%}
     .boss-balken{max-width:none}
+    .boss-herz{--bw:min(60vw,360px); grid-template-columns:1fr; padding-top:calc(var(--bw)*1.062 - 120px)}
+    .boss-herz .boss-riese{left:50%; right:auto; width:var(--bw); margin-left:calc(var(--bw)/-2); bottom:auto; top:-70px}
+    .boss-herz .boss-text{padding:30px 26px 34px}
   }
   @media (max-width:640px){ .boss{margin-top:70px} .boss-riese{top:-62px; width:92vw; margin-left:-46vw} .boss{padding-top:calc(92vw*.7 - 100px)} }
+  @media (max-width:640px){ .boss-herz{--bw:62vw; padding-top:calc(var(--bw)*1.062 - 100px)} .boss-herz .boss-riese{top:-62px; width:var(--bw); margin-left:calc(var(--bw)/-2)} }
   @media (prefers-reduced-motion:reduce){ .boss .schnee,.boss .boss-nebel,.boss .boss-riese img,.boss .glimm{animation:none!important} .boss-riese{transform:none} }
 
   /* Sprach-Umschalter DE | EN */
@@ -599,6 +614,25 @@
           <p>Jarl Hrafnkel strikes back. The Raven Clan and the Frost close in – arm your warriors with bronze and steel, trade at the harbour and take on the Ice Giant.</p>
           <div class="act-meta"><span class="chip">Mission objectives</span><span class="chip">Stars</span><span class="chip">Clan Renown</span><span class="chip">Narrator &amp; cinematics</span></div>
         </article>
+      </div>
+      <div class="boss boss-herz reveal" id="endgegner-akt1">
+        <div class="boss-bg" aria-hidden="true"><i class="boss-licht"></i><i class="boss-strahl"></i><i class="schnee schnee-hinten"></i><i class="boss-nebel"></i></div>
+        <figure class="boss-riese">
+          <picture>
+            <source media="(max-width:700px)" srcset="/web/bilder/frostherz-klein.webp" width="700" height="744">
+            <img src="/web/bilder/frostherz-gross.webp" width="1200" height="1275" alt="The Frostheart, end boss of act 1: a crouching beast of dark ice with horns, back spikes, red eyes and a beating heart crystal in its chest" loading="lazy" decoding="async">
+          </picture>
+          <i class="glimm" aria-hidden="true"></i>
+        </figure>
+        <div class="boss-vorn" aria-hidden="true"><i class="schnee schnee-vorn"></i></div>
+        <div class="boss-text">
+          <span class="boss-zeile">Boss of Act 1</span>
+          <h3 class="boss-name"><span>The</span>Frostheart</h3>
+          <p>In the north beats the heart of the cold. As long as this beast guards the pass, no one gets through.</p>
+          <div class="boss-balken" role="img" aria-label="Boss bar (decoration)"><i></i></div>
+          <div class="boss-chips"><span class="chip">Mission 4 · Act 1</span><span class="chip">Iron helps</span><span class="chip">Alpha is free</span></div>
+          <a class="btn btn-primary" href="https://spiel.skaldenfeld.com/?lang=en" target="_blank" rel="noopener">Shatter it</a>
+        </div>
       </div>
       <div class="boss reveal" id="endgegner">
         <div class="boss-bg" aria-hidden="true"><i class="boss-licht"></i><i class="boss-strahl"></i><i class="schnee schnee-hinten"></i><i class="boss-nebel"></i></div>
@@ -929,8 +963,8 @@
   }
 
   /* Endgegner-Bühne: Bewegung nur, solange sie im Bild ist */
-  var boss = document.getElementById("endgegner");
-  if (boss && !reduced && "IntersectionObserver" in window) {
+  document.querySelectorAll(".boss").forEach(function(boss){
+    if (reduced || !("IntersectionObserver" in window)) return;
     var riese = boss.querySelector(".boss-riese"), sicht = false, tick = false;
     var pos = function(){
       tick = false; if (!sicht) return;
@@ -941,7 +975,7 @@
     new IntersectionObserver(function(es){
       sicht = es[0].isIntersecting; boss.classList.toggle("an", sicht); if (sicht) pos();
     }, { rootMargin: "80px 0px" }).observe(boss);
-  }
+  });
 
   /* Bilderreihe: sobald sie nahe kommt, alle Bilder laden (Wischen am Handy ohne Lücken, auch in Safari) */
   var gal = document.getElementById("galerie");

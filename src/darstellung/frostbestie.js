@@ -88,7 +88,7 @@ function hieb(p) {
 export function zeichneFrostbestie(ctx, sx, sy, h, o = {}) {
   const c = ctx, t = o.t || 0, k = h / 100, pose = o.pose || "stehen", seed = o.seed || 3;
   c.save(); c.translate(sx, sy);
-  c.fillStyle = "rgba(8,20,34,.4)"; c.beginPath(); c.ellipse(0, 0.5, 58 * k, 15 * k, 0, 0, TAU); c.fill();
+  if (!o.ohneSchatten) { c.fillStyle = "rgba(8,20,34,.4)"; c.beginPath(); c.ellipse(0, 0.5, 58 * k, 15 * k, 0, 0, TAU); c.fill(); }   // ohneSchatten: freigestellte Bilder
   if (o.ring && pose !== "tot") { c.strokeStyle = "rgba(226,84,64,.9)"; c.lineWidth = 0.75; c.beginPath(); c.ellipse(0, 0.6, 62 * k, 17.5 * k, 0, 0, TAU); c.stroke(); }
   c.scale(o.blick === "links" ? -k : k, k); c.lineJoin = "round"; FL = klammer(o.getroffen || 0);
   try {
@@ -98,7 +98,7 @@ export function zeichneFrostbestie(ctx, sx, sy, h, o = {}) {
     const geht = pose === "gehen", amp = o.gang ? o.gang.amp : geht ? 1 : 0, w = (o.gang ? o.gang.phase : t / 1100) * TAU;
     const schlag = pose === "angriff" ? hieb(o.schlag ?? (t % 1500) / 1500) : { a: 0, lean: 0, drop: 0, auf: 0 };
     const atem = Math.sin(t / 750), s1 = Math.sin(w) * amp, s2 = -s1, h1 = Math.max(0, Math.cos(w)) * amp, h2 = Math.max(0, -Math.cos(w)) * amp;
-    c.fillStyle = `rgba(130,215,255,${0.1 + 0.12 * puls})`; c.beginPath(); c.ellipse(0, 0, 52, 13, 0, 0, TAU); c.fill();
+    if (!o.ohneSchatten) { c.fillStyle = `rgba(130,215,255,${0.1 + 0.12 * puls})`; c.beginPath(); c.ellipse(0, 0, 52, 13, 0, 0, TAU); c.fill(); }
     bein(c, -21, s2 * 6, h2 * 5); bein(c, 22, s1 * 6, h1 * 5);
     c.save(); c.translate(0, schlag.drop + Math.abs(s1) * -1.5 + atem * 0.5); c.translate(0, -18); c.rotate(schlag.lean + s1 * 0.025); c.translate(0, 18);
     const br = 1 + 0.008 * atem;
@@ -136,7 +136,7 @@ export function zeichneFrostbestie(ctx, sx, sy, h, o = {}) {
     P(c, "M-11,7 L-8,14 L-5,7 L-2,11.5 L1,7 L4,11.5 L7,7 L10,14 L13,7 Z", "#f1fbff", 0.9);
     c.restore();
     // Kalter Atem
-    const p = (t / 1500) % 1; if (pose !== "angriff") for (let i = 0; i < 3; i++) { const q = (p + i / 3) % 1; c.fillStyle = `rgba(225,243,255,${0.3 * (1 - q)})`; c.beginPath(); c.arc(16 + q * 18, -60 - q * 7, 2.5 + 5 * q, 0, TAU); c.fill(); }
+    const p = (t / 1500) % 1; if (pose !== "angriff" && !o.ohneSchatten) for (let i = 0; i < 3; i++) { const q = (p + i / 3) % 1; c.fillStyle = `rgba(225,243,255,${0.3 * (1 - q)})`; c.beginPath(); c.arc(16 + q * 18, -60 - q * 7, 2.5 + 5 * q, 0, TAU); c.fill(); }
     c.restore();
     if (schlag.auf > 0 && schlag.auf < 1) for (let i = 0; i < 8; i++) {   // Schneestaub am Aufschlag
       const q = schlag.auf, s = i < 4 ? -1 : 1, x = s * (42 + (i % 4) * 7 * (0.4 + q)); c.fillStyle = `rgba(238,247,255,${0.75 * (1 - q)})`; c.beginPath(); c.arc(x, -2 - q * (5 + 4 * (i % 3)), (4 + 6 * q) * (0.7 + 0.2 * (i % 3)), 0, TAU); c.fill();

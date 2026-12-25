@@ -4,6 +4,24 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.181 — 25.12.2026
+Website: Das Frostherz steht jetzt als Endgegner von Akt 1 über dem Eisriesen.
+
+### Hinzugefügt
+- **Website, Endgegner-Bühne für das Frostherz** (Mission 4, Deutsch und Englisch): Text links, Bestie rechts, silberner Balken, pulsierendes Herz. Der Eisriese bleibt als größerer Endgegner von Akt 2 darunter.
+- **Option `ohneSchatten`** in `zeichneFrostbestie` für freigestellte Bilder.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`).
+- Browser (Chromium) in PC-, Tablet- und Handygröße, kein seitliches Scrollen.
+- Nicht selbst geprüft: echtes iPad/iPhone.
+
+### Danke
+- Sebastian
+
 ## 0.7.180 — 25.12.2026
 Admin: Social-Pakete können jetzt auch normale YouTube-Videos enthalten.
 

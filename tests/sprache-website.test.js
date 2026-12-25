@@ -153,7 +153,7 @@ test("en.html: Rechtstexte verlinken die englischen Fassungen, Kopf-/Fußlinks b
 test("„Play now“: führt zu spiel.skaldenfeld.com mit lang=en, neuer Tab, alle Spiel-Links gleich", () => {
   const h = lies("en.html");
   const links = [...h.matchAll(/<a\b[^>]*href="https:\/\/spiel\.skaldenfeld\.com[^"]*"[^>]*>/g)].map((m) => m[0]);
-  gleich(links.length, 8);   // inkl. Knopf im Abschnitt „Julzeit im Spiel“ und „Stell dich ihm“ (Endgegner Akt 2)
+  gleich(links.length, 9);   // inkl. Knopf im Abschnitt „Julzeit im Spiel“, „Shatter it“ (Endgegner Akt 1) und „Face him“ (Endgegner Akt 2)
   for (const l of links) { wahr(l.includes('href="https://spiel.skaldenfeld.com/?lang=en"'), l); wahr(/target="_blank" rel="noopener"/.test(l), l); }
   wahr(/id="spielen"[^>]*lang=en|id="spielen"/.test(h) && /<a class="btn btn-primary puls" id="spielen" href="https:\/\/spiel\.skaldenfeld\.com\/\?lang=en"/.test(h));
   wahr(/Play now/.test(h));
