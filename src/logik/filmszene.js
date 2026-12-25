@@ -154,7 +154,7 @@ export function bruchZustand(u, dauer, seed = 0, nachspiel = BRUCH_NACHSPIEL_S) 
 //   ab 0,55 fällt die Keule aus der Hand und schlägt auf (Schneestaub), Risse wachsen ab 0,1 (leuchtend, entlang der Körperteile), bei tBruch Blitz,
 //   dann zerfällt der Körper in seine eigenen Stücke (Voronoi-Bruchstücke des Bildes; Schwerkraft, Drehung, Aufschlag, Schrumpfen), Staubwolke,
 //   ein Haufen Eistrümmer bleibt liegen. Während des Falls gibt es keinen roten Gegner-Ring (nur vor dem Fall: ring).
-export const RIESE_BB = { x0: -0.7, x1: 0.7, y0: -1.18, y1: 0.04 };   // Bildausschnitt des Riesen in Körperhöhen (H = 1), Fußpunkt = (0, 0)
+export const RIESE_BB = { x0: -0.85, x1: 0.85, y0: -1.42, y1: 0.04 };   // Bildausschnitt des Riesen in Körperhöhen (H = 1), Fußpunkt = (0, 0)
 export const RIESE_LEAN = 0.14;                                         // Neigung (Bogenmaß) im Knien – die Bruchstücke werden in genau dieser Haltung geschnitten
 export const HAUFEN_ZUSAMMEN = 0.5, HAUFEN_HOEHE = 0.13, HAUFEN_TIEFE = 0.8;   // Trümmerhaufen nach dem Bruch: halb so breit wie der Körper, bis 0,13 Körperhöhen hoch in der Mitte, ±0,4 nach vorn/hinten
 export const FALL_SCHWER = 3.0;                                         // Schwerkraft der Bruchstücke (Körperhöhen/s²)

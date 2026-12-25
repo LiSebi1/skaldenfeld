@@ -6,6 +6,7 @@
 import { julSchmuck, zeichneMuetze } from "./julschmuck.js";
 import { julMuetzeFuer } from "../logik/weihnachten.js";
 import { zeichneEisriese, RIESE_HOEHE, RIESE_RING } from "./eisriese.js";
+import { zeichneFrostbestie, BESTIE_HOEHE, BESTIE_RING } from "./frostbestie.js";
 
 const KONTUR = "rgba(30,18,10,0.85)";
 const HAUT = "#e8b98c";
@@ -170,10 +171,10 @@ const MENSCH = {
 const MONSTER = {
   frostkriecher: { ring: [5.6, 2.1] },
   hoehlenwicht: { ring: [5.4, 2.0] },
-  fjordbestie: { ring: [9.4, 3.2] },
+  fjordbestie: { ring: BESTIE_RING },
   eisriese: { ring: RIESE_RING },
 };
-const HOEHE = { jarl: 18, krieger: 15, speertraeger: 15, berserker: 16, bogenschuetze: 14, landwehr: 14, landwehr_bogen: 14, gegner_jarl: 22, gegner_hrafnkel: 30, gegner_krieger: 15, frostkriecher: 9, hoehlenwicht: 13, fjordbestie: 14, eisriese: RIESE_HOEHE, frostnest: 16 };
+const HOEHE = { jarl: 18, krieger: 15, speertraeger: 15, berserker: 16, bogenschuetze: 14, landwehr: 14, landwehr_bogen: 14, gegner_jarl: 22, gegner_hrafnkel: 30, gegner_krieger: 15, frostkriecher: 9, hoehlenwicht: 13, fjordbestie: BESTIE_HOEHE, eisriese: RIESE_HOEHE, frostnest: 16 };
 
 export function einheitHoehe(typ) { return HOEHE[typ] || HOEHE.krieger; }
 
@@ -676,60 +677,6 @@ function hoehlenwicht(c, pose, t) {
   }
 }
 
-// ------------------------------------------------------------------ Fjordbestie
-function fjordbestie(c, pose, t) {
-  c.scale(0.85, 0.85);
-  c.lineCap = "round"; c.lineJoin = "round";
-  const FELL = "#2e3140", HELL = "#4a5064", DUNKEL = "#14161e", REIF = "#c4deee", ZAHN = "#efe6cf";
-  const tot = pose === "tot";
-  if (tot) {
-    c.globalAlpha = 0.72;
-    strich(c, () => { c.moveTo(-5, -3); c.lineTo(-7.2, -0.4); c.moveTo(-2, -2.6); c.lineTo(-3.2, 0); c.moveTo(3, -2.6); c.lineTo(5.6, -0.6); c.moveTo(5, -3.6); c.lineTo(8.0, -1.6); }, DUNKEL, 1.6);
-    oval(c, 0, -4.2, 8.6, 3.8, FELL, 0, 0.8);
-    oval(c, 0.4, -2.6, 6.4, 1.5, HELL, 0, 0.4);
-    poly(c, [[-5.5, -7.6], [-4.2, -10.2], [-3.0, -7.8], [-1.4, -10.6], [0, -7.8], [1.8, -10.2], [3.0, -7.6]], REIF, 0.45);
-    oval(c, 9.4, -3.0, 3.4, 2.4, FELL, 0.25, 0.8);
-    strich(c, () => { c.moveTo(11.0, -2.0); c.quadraticCurveTo(12.4, -4.2, 11.0, -5.6); }, ZAHN, 1.1);
-    c.strokeStyle = fc("#d8d8e0"); c.lineWidth = 0.5; c.beginPath(); c.moveTo(9.4, -4.0); c.lineTo(10.6, -3.0); c.moveTo(10.6, -4.0); c.lineTo(9.4, -3.0); c.stroke();
-    return;
-  }
-  const gehen = pose === "gehen", ang = pose === "angriff";
-  const w = t / 150;
-  let bob = gehen ? -Math.abs(Math.sin(w)) * 0.9 : Math.sin(t / 1000) * 0.25, lunge = 0, kn = 0;
-  let v0 = 0, v1 = 0;
-  if (gehen) { v0 = Math.cos(w) * 3.0; v1 = -Math.cos(w) * 3.0; }
-  if (ang) { const ph = (t % 850) / 850; lunge = ph < 0.45 ? ph / 0.45 * 2.4 : ph < 0.6 ? 2.4 : 2.4 * (1 - (ph - 0.6) / 0.4); kn = ph < 0.4 ? ph / 0.4 * 2.2 : ph < 0.6 ? 2.2 - (ph - 0.4) / 0.2 * 5.2 : -3.0 * (1 - (ph - 0.6) / 0.4); }
-  c.translate(lunge, 0);
-  const LH = -5.6 + bob * 0.3;
-  strich(c, () => { c.moveTo(-5.6, LH); c.lineTo(-5.6 + v1, -0.4); c.moveTo(-3.4, LH); c.lineTo(-3.4 + v0, -0.4); }, "#1a1c26", 2.0);
-  c.translate(0, bob);
-  // Körper: Buckel über den Schultern, Rumpf nach hinten abfallend
-  c.fillStyle = fc(FELL); c.strokeStyle = KONTUR; c.lineWidth = 0.8;
-  c.beginPath(); c.moveTo(-8.4, -6.6); c.quadraticCurveTo(-8.6, -10.8, -3.6, -12.2); c.quadraticCurveTo(1.6, -15.2, 5.4, -12.0);
-  c.quadraticCurveTo(8.0, -10.0, 7.8, -7.0); c.quadraticCurveTo(7.0, -4.2, 3.4, -4.0); c.lineTo(-4.2, -3.8); c.quadraticCurveTo(-8.8, -3.8, -8.4, -6.6); c.closePath(); c.fill(); c.stroke();
-  c.fillStyle = fc(HELL); c.beginPath(); c.ellipse(0.4, -5.2, 5.6, 1.1, 0, 0, 7); c.fill();
-  // Reif-Stacheln entlang des Rückens
-  poly(c, [[-6.6, -9.8], [-6.0, -12.8], [-4.6, -11.6], [-3.4, -15.0], [-1.8, -13.2], [-0.2, -16.4], [1.4, -14.4], [3.0, -16.6], [4.4, -13.4], [5.8, -13.2]], REIF, 0.5);
-  // Fell-Riss: Schulter
-  c.strokeStyle = fc("#5c6480"); c.lineWidth = 0.5; c.beginPath(); c.moveTo(2.4, -11.4); c.quadraticCurveTo(3.8, -8.6, 2.6, -6.0); c.moveTo(-3.4, -10.4); c.quadraticCurveTo(-2.4, -8.0, -3.8, -6.0); c.stroke();
-  // Schwanz
-  strich(c, () => { c.moveTo(-8.2, -8.0); c.quadraticCurveTo(-10.6, -9.6, -10.0, -6.4); }, FELL, 0.9);
-  // Vorderbeine
-  strich(c, () => { c.moveTo(3.6, LH + 0.2); c.lineTo(3.6 + v0, -0.4); c.moveTo(5.6, LH + 0.2); c.lineTo(5.6 + v1, -0.4); }, "#1a1c26", 2.2);
-  c.fillStyle = fc(DUNKEL); c.fillRect(-6.6 + v1 * 1, -1.0 - bob, 2.0, 1.1); c.fillRect(-4.4 + v0, -1.0 - bob, 2.0, 1.1); c.fillRect(2.8 + v0, -1.0 - bob, 2.2, 1.1); c.fillRect(4.8 + v1, -1.0 - bob, 2.2, 1.1);
-  // Kopf: tief getragener Keil
-  const hx = 8.6, hy = -8.0 + kn * 0.5;
-  poly(c, [[hx - 3.0, hy - 3.0], [hx + 1.6, hy - 2.2], [hx + 4.6, hy + 0.6], [hx + 4.0, hy + 2.6], [hx - 1.8, hy + 3.0], [hx - 3.6, hy + 0.6]], FELL, 0.8);
-  oval(c, hx + 4.2, hy + 1.0, 1.2, 1.4, "#3a3040", 0, 0.5);
-  poly(c, [[hx - 1.6, hy - 2.6], [hx - 1.0, hy - 5.4], [hx + 0.4, hy - 2.4]], FELL, 0.5);            // Ohr
-  // Hauer: lange, nach oben gebogene Zähne
-  strich(c, () => { c.moveTo(hx + 1.8, hy + 2.2); c.quadraticCurveTo(hx + 4.8, hy + 3.2, hx + 5.2, hy - 1.0); }, ZAHN, 1.25);
-  strich(c, () => { c.moveTo(hx - 0.2, hy + 2.6); c.quadraticCurveTo(hx + 2.4, hy + 4.0, hx + 3.2, hy + 0.4); }, "#d8d0b8", 1.0);
-  punkt(c, hx + 1.0, hy - 0.8, 0.85, "#ff5a40"); punkt(c, hx + 1.2, hy - 0.8, 0.35, "#ffe0a0"); // glühendes Auge
-  // Atemwolke
-  if (!ang && Math.sin(t / 600) > 0.6) { c.globalAlpha *= 0.5; punkt(c, hx + 6.6, hy - 1.2, 1.2, "#e8f4ff"); punkt(c, hx + 8.0, hy - 2.0, 0.8, "#e8f4ff"); c.globalAlpha /= 0.5; }
-}
-
 // ------------------------------------------------------------------ Einstieg: eine Einheit
 // o: { typ, pose: stehen|gehen|angriff|tot, blick: links|rechts, t (ms), getroffen 0..1, seite: spieler|gegner,
 //      wut / eispanzer (nur gegner_hrafnkel: unter 50 % LP / Eispanzer aktiv),
@@ -743,6 +690,11 @@ export function zeichneEinheit(ctx, sx, sy, o = {}) {
     if (gt > 0.02) c.translate(Math.sin(t / 23) * 0.9 * gt, 0);
     zeichneEisriese(c, 0, 0, RIESE_HOEHE, { pose, blick: o.blick, t, getroffen: gt, gang: o.gang, schlag: o.schlag, takt: o.takt, wut: o.riesenWut, ring: pose !== "tot" });
     c.restore(); return;
+  }
+  if (typ === "fjordbestie") {   // Frostherz: eigene Zeichnung (frostbestie.js)
+    const gt = Math.max(0, Math.min(1, o.getroffen || 0));
+    zeichneFrostbestie(c, sx + (gt > 0.02 ? Math.sin(t / 23) * 0.7 * gt : 0), sy, BESTIE_HOEHE, { pose, blick: o.blick, t, getroffen: gt, schlag: o.schlag, ring: true });
+    return;
   }
   const istMonster = !!MONSTER[typ];
   if (!MENSCH[typ] && !istMonster) typ = "krieger";
@@ -770,7 +722,6 @@ export function zeichneEinheit(ctx, sx, sy, o = {}) {
   try {
     if (typ === "frostkriecher") frostkriecher(c, pose, t);
     else if (typ === "hoehlenwicht") hoehlenwicht(c, pose, t);
-    else if (typ === "fjordbestie") fjordbestie(c, pose, t);
     else mensch(c, MENSCH[typ], pose, t);
   } finally { _fl = 0; _M = null; _stufe = 0; _Z = null; }
   c.restore();
@@ -893,8 +844,9 @@ export function zeichneLebensbalken(ctx, sx, sy, anteil, o = {}) {
   if (q >= 1 && !o.immer) return;
   const c = ctx, h = einheitHoehe(o.typ);
   const gross = h >= 40;   // Riese: breiter Balken über den Kristallen am Kopf
-  const w = gross ? 28 : h >= 17 ? 15 : h >= 14 ? 13 : 11, hh = gross ? 3 : 2.2;
-  const x = sx - w / 2, y = sy - h * (gross ? 1.14 : 1) - 5;
+  const bestie = o.typ === "fjordbestie";   // Frostherz: Balken über den Rückenstacheln
+  const w = gross ? 28 : bestie ? 22 : h >= 17 ? 15 : h >= 14 ? 13 : 11, hh = gross ? 3 : 2.2;
+  const x = sx - w / 2, y = sy - h * (gross ? 1.14 : bestie ? 1.32 : 1) - 5;
   const rahmen = o.seite === "gegner" ? "#d8503c" : GOLD;
   c.save();
   c.fillStyle = "rgba(14,10,8,0.9)"; c.fillRect(x - 0.9, y - 0.9, w + 1.8, hh + 1.8);

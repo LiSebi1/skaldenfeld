@@ -2,6 +2,33 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.179",
+      "datum": "2026-12-25",
+      "uhrzeit": "14:09",
+      "titel": "Frostherz und Eisriese in neuem Gewand",
+      "titel_en": "The Frostheart and the Ice Giant reforged",
+      "bilder": [
+        "web/bilder/neu/0.7.179-frostherz.jpg",
+        "web/bilder/neu/0.7.179-eisriese.jpg"
+      ],
+      "neu": [
+        "Das Frostherz in Mission 4 ist jetzt eine große Bestie aus dunklem Eis, in deren Brust ein Herz schlägt. Es hat einen eigenen Boss-Balken.",
+        "Der Eisriese in Mission 10 ist neu gezeichnet: fast schwarzes Eis, Hörner und leuchtende Risse, die in der Wut orange glühen."
+      ],
+      "neu_en": [
+        "The Frostheart in Mission 4 is now a great beast of dark ice with a heart beating in its chest. It has its own boss bar.",
+        "The Ice Giant in Mission 10 has been redrawn: almost black ice, horns and glowing cracks that burn orange when he is in a fury."
+      ],
+      "behoben": [
+        "Am quer gehaltenen Handy rutschte der Boss-Balken bei offenem Ziele-Fenster aus dem Bild.",
+        "Bosse sind im Kampf besser zu erkennen, weil sie bei Treffern nicht mehr so stark aufblitzen."
+      ],
+      "behoben_en": [
+        "On phones held sideways, the boss bar slipped off the screen while the objectives were open.",
+        "Bosses are easier to see in battle because they no longer flash so strongly when hit."
+      ]
+    },
+    {
       "version": "0.7.177",
       "datum": "2026-12-24",
       "uhrzeit": "16:06",

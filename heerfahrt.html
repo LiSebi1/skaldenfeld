@@ -256,8 +256,14 @@
     70%{opacity:1;background-position:0 0}
     100%{opacity:0;transform:scale(.97) translateY(-6px);background-position:0 0}}
   @keyframes eg-eis{0%{transform:scaleX(0);opacity:0}25%{transform:scaleX(1);opacity:.95}100%{transform:scaleX(1);opacity:0}}
+  /* kleiner Boss (Tabelle „klein“, z. B. Frostherz in Akt 1): schmaler, silberner Rahmen, kürzerer Schriftzug – Gold und Größe bleiben den Endgegnern */
+  .eg.klein .eg-box{width:min(380px,100%);padding:5px 12px 5px;border-width:1.5px;border-color:#9fb2c8;box-shadow:0 0 0 1px #1c2733,0 0 16px color-mix(in srgb,var(--eg-farbe) 30%,transparent),0 6px 16px rgba(0,0,0,.5)}
+  .eg.klein .eg-name{font-size:21px} .eg.klein .eg-unter{font-size:10.5px} .eg.klein .eg-balken{height:13px;margin:4px 0 2px;border-color:#26323f}
+  .eg.klein.kritisch .eg-box{border-color:#ffb066}
+  .eg.klein.besiegt .eg-unter{font-size:13px}
+  .eg-auftritt.klein{font-size:clamp(28px,5.4vw,52px)} .eg-auftritt.klein::after{width:min(230px,46vw);height:7px}
   @media (max-width:599px){
-    .eg-box{padding:5px 11px 5px;border-radius:12px}
+    .eg-box{padding:5px 11px 5px;border-radius:12px} .eg.klein .eg-box{width:min(300px,100%)} .eg.klein .eg-name{font-size:18px}
     .eg-wut{font-size:19px}
     .eg-name{font-size:21px} .eg-unter{font-size:10px;letter-spacing:.6px} .eg.wut .eg-unter{font-size:10.5px;letter-spacing:0} .eg-balken{height:14px;margin:4px 0 2px} .eg-zahl{font-size:10.5px}
   }

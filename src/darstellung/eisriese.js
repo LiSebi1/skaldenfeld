@@ -23,10 +23,15 @@ const STAND = 0.55;                 // Anteil des Schritts, in dem der Fuß fest
 export const GANG_LAENGE = (2 * SCHRITT_X * SCHRITT_FAKTOR) / STAND;   // so weit (Einheiten) kommt der Körper in einem ganzen Gang (zwei Schritte)
 const SEK_PRO_GANG = 1.7;           // Zeitgang, wenn keine echte Strecke bekannt ist (Filmszene)
 
-const K = "#142130", TAU = Math.PI * 2;
+const TAU = Math.PI * 2;
 const klammer = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const weich = (v) => { v = klammer(v); return v * v * (3 - 2 * v); };
 const lerp = (a, b, q) => a + (b - a) * q;
+
+// Farben „Nachteis“ (Wahl Sebastian 25.12.2026): fast schwarzes Eis, helle Kristalle, leuchtende Risse. k = Umriss, riss = Farbe der Adern (r, g, b)
+const F = { eis: ["#5c83a3", "#2b4a68", "#15273c", "#0a1422"], armH: ["#6d95b5", "#2c4c6b", "#101f32"], armD: ["#3b5f7f", "#1c3550", "#0b1726"], beinH: ["#456b8b", "#20394f", "#0c1827"], beinD: ["#2b4a66", "#162a3e", "#091320"],
+       kr: ["#1f4668", "#6cc7ee", "#eefcff"], kolben: ["#9fd9f2", "#2f5d80", "#162f48", "#0a1828"], faust: ["#6b93b2", "#2d4d6b", "#172c42", "#0b1726"], daumen: ["#86b0cc", "#355a7a", "#1a324a"], kopf: ["#7ba3bf", "#2f5170", "#101f32"], bart: ["#e9fbff", "#54b4e0"], riss: [70, 215, 255], k: "#02070e" };
+const GRUND_RISSE = 0.95;   // so weit sind die leuchtenden Risse auch ohne Wut offen
 
 // ------------------------------------------------------------------ Zwischenspeicher (Path2D, Verläufe)
 const _pfade = new Map();
@@ -41,11 +46,12 @@ const lin = (c, x0, y0, x1, y1, ...f) => verlauf(c, "l" + x0 + "," + y0 + "," + 
 const radG = (c, rgb) => verlauf(c, "r" + rgb, () => { const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(${rgb},1)`); g.addColorStop(0.35, `rgba(${rgb},.35)`); g.addColorStop(1, `rgba(${rgb},0)`); return g; });
 
 // Aufblitzen bei Treffern: erst rot, dann weiß (wie bei den anderen Figuren)
+const BLITZ = 0.24;   // schwach: im Kampf trifft ihn ständig jemand, sein Aussehen soll sichtbar bleiben
 let FL = 0, LB = 1, WU = 0;   // WU = Wut 0..1 (o.wut): Risse, Augen und Kristall glühen in Glut
 const glutMix = (a, b) => Math.round(a + (b - a) * WU);
-function P(c, d, f, lw = 1.3, k = K) {
+function P(c, d, f, lw = 1.3, k = F.k) {
   const p = pf(d);
-  if (f) { c.fillStyle = f; c.fill(p); if (FL > 0.02) { c.fillStyle = FL > 0.5 ? "rgba(255,244,236," + 0.7 * Math.min(1, FL * 1.7) + ")" : "rgba(238,62,52," + 0.7 * Math.min(1, FL * 1.7) + ")"; c.fill(p); } }
+  if (f) { c.fillStyle = f; c.fill(p); if (FL > 0.02) { c.fillStyle = FL > 0.5 ? "rgba(255,244,236," + BLITZ * Math.min(1, FL * 1.7) + ")" : "rgba(238,62,52," + BLITZ * Math.min(1, FL * 1.7) + ")"; c.fill(p); } }
   if (lw) { c.lineJoin = c.lineCap = "round"; c.strokeStyle = k; c.lineWidth = lw * LB; c.stroke(p); }
 }
 function innen(c, d, fn) { c.save(); c.clip(pf(d)); fn(); c.restore(); }
@@ -58,27 +64,20 @@ function kristall(c, x, y, l, b, w) {
   c.save(); c.translate(x, y); c.rotate(w);
   const d1 = `M${-b / 2},2 L${-b * 0.55},${-l * 0.72} L0,${-l} L${b * 0.5},${-l * 0.62} L${b / 2},2 Z`;
   const p = pf(d1);
-  c.fillStyle = lin(c, 0, 0, 0, -l, "#5fa6cf", "#a9dcf4", "#f1fbff"); c.fill(p);
+  c.fillStyle = lin(c, 0, 0, 0, -l, ...F.kr); c.fill(p);
   c.fillStyle = "rgba(28,84,128,.42)"; c.fill(pf(`M${b * 0.1},2 L${b * 0.08},${-l * 0.66} L0,${-l} L${b * 0.5},${-l * 0.62} L${b / 2},2 Z`));
-  if (FL > 0.02) { c.fillStyle = FL > 0.5 ? "rgba(255,244,236," + 0.7 * Math.min(1, FL * 1.7) + ")" : "rgba(238,62,52," + 0.7 * Math.min(1, FL * 1.7) + ")"; c.fill(p); }
+  if (FL > 0.02) { c.fillStyle = FL > 0.5 ? "rgba(255,244,236," + BLITZ * Math.min(1, FL * 1.7) + ")" : "rgba(238,62,52," + BLITZ * Math.min(1, FL * 1.7) + ")"; c.fill(p); }
   c.strokeStyle = "rgba(255,255,255,.75)"; c.lineWidth = 0.6; c.stroke(pf(`M${-b * 0.28},${-l * 0.12} L${-b * 0.3},${-l * 0.66}`));
-  c.strokeStyle = K; c.lineWidth = 1.1 * LB; c.lineJoin = "round"; c.stroke(p); c.restore();
-}
-function augen(c, y, dx, t, rgb = "120,225,255", s = 1, inten = 1, vx = 0) {
-  const f = (0.85 + 0.15 * Math.sin(t / 420)) * inten;
-  for (const q of [-1, 1]) {
-    schein(c, q * dx + vx, y, 7 * s, rgb, 0.75 * f);
-    c.save(); c.translate(q * dx + vx, y); c.rotate(q * 0.3); c.fillStyle = "rgba(234,252,255," + klammer(0.35 + 0.65 * inten) + ")"; c.beginPath(); c.ellipse(0, 0, 2.3 * s, 1.25 * s, 0, 0, 7); c.fill(); c.restore();
-  }
+  c.strokeStyle = F.k; c.lineWidth = 1.1 * LB; c.lineJoin = "round"; c.stroke(p); c.restore();
 }
 
 // ------------------------------------------------------------------ Körperformen (aus der freigegebenen Vorlage)
 const BEIN = "M-24,-40 C-28,-28 -27,-17 -30,-6 C-31,-1 -28,1 -23,1 L-8,1 C-3,1 -3,-3 -4,-7 C-6,-18 -3,-28 -2,-38 Z";
 const ARM = "M-27,-78 C-41,-80 -49,-69 -47,-57 C-46,-50 -50,-45 -53,-34 C-55,-26 -56,-20 -52,-15 C-47,-9 -37,-10 -34,-17 C-32,-23 -35,-28 -33,-36 C-31,-45 -26,-52 -24,-60 Z";
 const RUMPF = "M-18,-34 C-22,-46 -36,-56 -35,-69 C-34,-81 -17,-86 0,-86 C17,-86 34,-81 35,-69 C36,-56 22,-46 18,-34 C9,-28 -9,-28 -18,-34 Z";
-const KOPF = "M-11,-90 C-12,-98 -7,-102 0,-102 C7,-102 12,-98 11,-90 C11,-82 7,-76 0,-76 C-7,-76 -11,-82 -11,-90 Z";
-const SCHULTER = "M-47,-66 C-47,-78 -38,-85 -27,-84 C-20,-84 -14,-81 -13,-77 C-17,-74 -19,-77 -23,-75 C-26,-71 -30,-75 -33,-72 C-36,-67 -39,-71 -42,-68 C-44,-64 -46,-63 -47,-66 Z";
-const eis = (c, y0, y1) => lin(c, -34, y0, 30, y1, "#e2f6ff", "#9fd3ee", "#5595bf", "#2f618c");
+const KOPF = "M-12,-99 L-6,-105 L7,-105 L13,-99 L14,-88 L10,-78 L5,-73 L-5,-73 L-10,-78 L-14,-88 Z";
+const SCHULTER = "M-52,-60 L-51,-74 L-42,-85 L-27,-88 L-14,-80 L-19,-72 L-30,-70 L-37,-61 Z";
+const eis = (c, y0, y1) => lin(c, -34, y0, 30, y1, ...F.eis);
 
 // Bein als EINE geschlossene, weiche Form: die Punkte der freigegebenen Säule (BEIN) werden an Hüfte–Knie–Knöchel „gehäutet“ (Skinning):
 // oben bleibt alles, unter dem Knie dreht sich die Form um das Knie, am Fuß dreht sie sich wieder zurück (flache Sohle). Dazwischen wird weich überblendet.
@@ -103,13 +102,13 @@ function beinWeg(c, K) {
 function beinForm(c, s, dth, flach, risse, puls) {
   const c1 = Math.cos(dth), s1 = Math.sin(dth), ax0 = -17 + 13, ay0 = -3 + 20, ax = -13 + ax0 * c1 - ay0 * s1, ay = -20 + ax0 * s1 + ay0 * c1;
   const K = { c1, s1, c2: Math.cos(flach), s2: Math.sin(flach), ax, ay };
-  beinWeg(c, K); c.fillStyle = lin(c, -30, -40, -2, 0, s > 0 ? "#b5e0f5" : "#6ba8cf", s > 0 ? "#6ba6cd" : "#4482ae", "#2c5b84"); c.fill();
-  if (FL > 0.02) { c.fillStyle = FL > 0.5 ? "rgba(255,244,236," + 0.7 * Math.min(1, FL * 1.7) + ")" : "rgba(238,62,52," + 0.7 * Math.min(1, FL * 1.7) + ")"; c.fill(); }
+  beinWeg(c, K); c.fillStyle = lin(c, -30, -40, -2, 0, ...(s > 0 ? F.beinH : F.beinD)); c.fill();
+  if (FL > 0.02) { c.fillStyle = FL > 0.5 ? "rgba(255,244,236," + BLITZ * Math.min(1, FL * 1.7) + ")" : "rgba(238,62,52," + BLITZ * Math.min(1, FL * 1.7) + ")"; c.fill(); }
   c.save(); beinWeg(c, K); c.clip();
   for (const ft of BEIN_FACETTEN) { c.beginPath(); ft.pts.forEach(([x, y], i) => { const q = haeute(x, y, K); if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); }); c.closePath(); c.fillStyle = ft.f; c.fill(); }
   if (risse > 0) riss(c, RISS_BEIN[s > 0 ? 0 : 1].map(([x, y]) => haeute(x, y, K)), risse, 1, puls);
   c.restore();
-  beinWeg(c, K); c.lineJoin = c.lineCap = "round"; c.strokeStyle = "#142130"; c.lineWidth = 1.3 * LB; c.stroke();
+  beinWeg(c, K); c.lineJoin = c.lineCap = "round"; c.strokeStyle = F.k; c.lineWidth = 1.5 * LB; c.stroke();
 }
 function bein(c, s, hx, hy, fx, fy, risse, puls) {
   // zwei Knochen (Oberschenkel 19, Unterschenkel 21): Knie nach vorn (+x), der Fuß bleibt dort, wo er hingehört
@@ -130,10 +129,10 @@ const GRIFF = "M-3.1,14 L3.1,14 L3.4,-14 L-3.4,-14 Z", KNAUF = "M-5,14.5 L-3.4,1
 const FAUST = "M-12,-9 L-8.5,-13 L6,-13.5 L12,-10 L13.5,1 L12,10 L7,13.5 L-7,13 L-12.5,8.5 L-13.5,-1 Z", DAUMEN = "M1.5,-10.5 L9,-12 L13,-6.5 L11.5,2 L6,4.5 L3,-1 Z";
 const GROB = 1.28;   // Hand und Griff kräftig genug für den massigen Arm
 function faust(c) {   // kantige Eisfaust aus einem Stück, geschlossen VOR dem Griff; Fingerfugen wie an der linken Hand
-  P(c, FAUST, lin(c, -13, -13, 13, 13, "#cdebf8", "#86bfde", "#4a87b1", "#2f618c"), 1.3);
+  P(c, FAUST, lin(c, -13, -13, 13, 13, ...F.faust), 1.3);
   innen(c, FAUST, () => { P(c, "M-14,-9 L-8,-14 L7,-14 L3,-7 L-9,-5 Z", "rgba(255,255,255,.5)", 0); P(c, "M3,-7 L7,-14 L15,-9 L14,12 L6,14 L5,2 Z", "rgba(24,78,120,.26)", 0); });
   c.strokeStyle = "rgba(20,40,62,.85)"; c.lineWidth = 1.2; c.lineCap = "round"; c.stroke(pf("M-13,-3.8 L1.5,-4.6 M-13.2,2.4 L2.4,1.8 M-11.5,8 L1.8,7.6"));
-  P(c, DAUMEN, lin(c, 2, -12, 12, 4, "#e2f6ff", "#9ed5ef", "#5592bb"), 1.2); P(c, "M1.5,-10.5 L9,-12 L7,-6 L3,-1 Z", "rgba(255,255,255,.45)", 0);
+  P(c, DAUMEN, lin(c, 2, -12, 12, 4, ...F.daumen), 1.2); P(c, "M1.5,-10.5 L9,-12 L7,-6 L3,-1 Z", "rgba(255,255,255,.45)", 0);
 }
 function keuleForm(c) {   // grobe Keule aus demselben Eis: umwickelter Griff mit Knauf, Kolben nach vorn breiter, mit Zacken
   c.save(); c.scale(GROB, GROB);
@@ -142,16 +141,23 @@ function keuleForm(c) {   // grobe Keule aus demselben Eis: umwickelter Griff mi
   P(c, KNAUF, lin(c, -5, 12, 5, 19, "#e2f6ff", "#86bfde", "#3d779f"), 1.1);
   c.restore(); c.save(); c.translate(0, -3);
   kristall(c, -7.5, -36, 13, 6.5, -1.0); kristall(c, 8.5, -32, 14, 7, 0.95); kristall(c, -3, -51, 13, 7, -0.35); kristall(c, 6.5, -50, 12, 6.5, 0.5);
-  P(c, KOLBEN, lin(c, -11, -56, 11, -14, "#eefaff", "#9ed5ef", "#5293bd", "#2f618c"));
+  P(c, KOLBEN, lin(c, -11, -56, 11, -14, ...F.kolben));
   innen(c, KOLBEN, () => { P(c, "M-11.5,-35 L-1,-39 L-3,-56 L-10.5,-48 Z", "rgba(255,255,255,.55)", 0); P(c, "M-1,-39 L11.5,-33 L7.5,-21 L5,-12 L0,-12 Z", "rgba(24,78,120,.35)", 0); P(c, "M-10,-48 L-3,-56 L6.5,-55 L-1,-39 Z", "rgba(255,255,255,.3)", 0); });
   c.strokeStyle = "rgba(255,255,255,.65)"; c.lineWidth = 0.7; c.stroke(pf("M-11.5,-35 L-1,-39 L6.5,-55 M-1,-39 L0,-13 M-1,-39 L11.5,-33"));
+  ader(c, "M0,-15 L-3,-24 L3,-32 L-4,-41 L1,-52 M3,-32 L9,-37 M-3,-24 L-7,-28");
   P(c, BUND, lin(c, -6, -14, 6, -10, "#e2f6ff", "#86bfde", "#3d779f"), 1.1);
   c.restore();
 }
+function ader(c, d) {   // leuchtende Ader (in der Wut glutrot)
+  const [r0, g0, b0] = F.riss, q = (a) => "rgba(" + glutMix(r0, 255) + "," + glutMix(g0, 110) + "," + glutMix(b0, 35) + "," + a + ")", w = 0.97;
+  c.lineCap = c.lineJoin = "round"; c.strokeStyle = q(0.28 * w); c.lineWidth = 4.6; c.stroke(pf(d)); c.strokeStyle = q(w); c.lineWidth = 1.5; c.stroke(pf(d)); c.strokeStyle = "rgba(255,255,255," + 0.75 * w + ")"; c.lineWidth = 0.5; c.stroke(pf(d));
+}
+const zacken = (c, l) => { for (const [x, y, len, b, w] of l) kristall(c, x, y, len, b, w); };
 function armForm(c, hell) {
-  P(c, ARM, hell ? lin(c, -52, -78, -28, -12, "#e6f8ff", "#94cbe9", "#3d779f") : lin(c, -52, -78, -28, -12, "#9acdea", "#5b97c0", "#2a5a83"));
+  P(c, ARM, hell ? lin(c, -52, -78, -28, -12, ...F.armH) : lin(c, -52, -78, -28, -12, ...F.armD));
   innen(c, ARM, () => { P(c, "M-47,-56 L-36,-50 L-25,-58 L-30,-38 L-44,-34 L-54,-40 Z", "rgba(24,70,108,.22)", 0); P(c, "M-44,-72 L-37,-76 L-39,-60 L-45,-58 Z", "rgba(255,255,255,.5)", 0); P(c, "M-51,-32 L-46,-34 L-47,-20 L-52,-20 Z", "rgba(255,255,255,.35)", 0); });
-  c.strokeStyle = "rgba(20,48,74,.7)"; c.lineWidth = 0.9; c.stroke(pf("M-46,-12 C-47,-16 -46,-19 -45,-21 M-40.5,-11.5 C-41.5,-15 -41,-18 -40,-20"));
+  ader(c, "M-40,-70 L-44,-60 L-39,-52 L-46,-42 L-42,-34 M-39,-52 L-32,-47");
+  c.strokeStyle = "rgba(6,20,34,.8)"; c.lineWidth = 0.9; c.stroke(pf("M-46,-12 C-47,-16 -46,-19 -45,-21 M-40.5,-11.5 C-41.5,-15 -41,-18 -40,-20"));
 }
 // der Keulenarm hängt an der rechten Schulter (34, −72): ar = Drehung des Arms (Uhrzeigersinn, vorwärts = negativ), hm = Drehung der Keule um die Hand
 function keulenArm(c, ar, hm, frei) {
@@ -201,9 +207,9 @@ function riss(c, pts, p, U, puls) {
   const weg = () => { c.beginPath(); ls.forEach((q, i) => (i ? c.lineTo(q[0] * U, q[1] * U) : c.moveTo(q[0] * U, q[1] * U))); };
   c.lineCap = "round"; c.lineJoin = "round";
   // in Wut (WU): die Risse glühen in Glut (orange), breiter und heller
-  weg(); c.strokeStyle = "rgba(" + glutMix(90, 255) + "," + glutMix(200, 105) + "," + glutMix(255, 35) + "," + (0.22 + 0.1 * puls + 0.2 * WU) + ")"; c.lineWidth = 4.2 + 1.8 * WU; c.stroke();
+  weg(); c.strokeStyle = "rgba(" + glutMix(F.riss[0], 255) + "," + glutMix(F.riss[1], 105) + "," + glutMix(F.riss[2], 35) + "," + (0.3 + 0.12 * puls + 0.2 * WU) + ")"; c.lineWidth = 4.2 + 1.8 * WU; c.stroke();
   weg(); c.strokeStyle = "rgba(10,24,36,0.9)"; c.lineWidth = 2.2; c.stroke();
-  weg(); c.strokeStyle = "rgba(" + glutMix(120, 255) + "," + glutMix(225, 160) + "," + glutMix(255, 60) + ",0.95)"; c.lineWidth = 1.3; c.stroke();
+  weg(); c.strokeStyle = "rgba(" + glutMix(F.riss[0], 255) + "," + glutMix(F.riss[1], 160) + "," + glutMix(255, 60) + ",0.95)"; c.lineWidth = 1.3; c.stroke();
   weg(); c.strokeStyle = "rgba(" + glutMix(245, 255) + "," + glutMix(254, 235) + "," + glutMix(255, 190) + "," + (0.75 + 0.25 * puls) + ")"; c.lineWidth = 0.6; c.stroke();
 }
 
@@ -232,7 +238,7 @@ export function schlagHaltung(p) {
 }
 function haltung(o) {
   const t = o.t || 0, pose = o.pose || "stehen", atem = Math.sin(t / 900), knie = o.knie || 0;
-  const H = { atem, ar: RUHE_AR - atem * 0.02, A: RUHE_A, lean: 0, drop: 0, dip: 0, sway: 0, roll: 0, fl: atem * 0.02, kx: 3.2, ky: 0, fuss: [{ x: 0, hoch: 0 }, { x: 0, hoch: 0 }], atmen: 0.7 * atem, amp: 0, hart: false };
+  const H = { atem, ar: RUHE_AR - atem * 0.02, A: RUHE_A, lean: 0.05, drop: 0, dip: 0, sway: 0, roll: 0, fl: atem * 0.02, kx: 3.2, ky: 0, fuss: [{ x: 0, hoch: 0 }, { x: 0, hoch: 0 }], atmen: 0.7 * atem, amp: 0, hart: false };
   let amp = 0, phase = 0;
   if (o.gang) { phase = o.gang.phase; amp = klammer(o.gang.amp); }
   else if (pose === "gehen") { phase = t / 1000 / SEK_PRO_GANG; amp = 1; }
@@ -244,7 +250,7 @@ function haltung(o) {
     const uA = phase, uB = phase + 0.5, fA = fussBei(uA), fB = fussBei(uB);
     H.fuss = [{ x: (fA.x * SCHRITT_FAKTOR - FUSS_VERSATZ) * amp, hoch: fA.hoch * amp }, { x: (fB.x * SCHRITT_FAKTOR + FUSS_VERSATZ) * amp, hoch: fB.hoch * amp }];
     const cs = Math.cos(TAU * (phase - STAND / 2));
-    H.sway = -2.4 * amp * cs; H.roll = 0.022 * amp * cs; H.lean = 0.035 * amp;
+    H.sway = -2.4 * amp * cs; H.roll = 0.022 * amp * cs; H.lean = 0.05 + 0.035 * amp;
     H.fl = -0.32 * (fA.x / SCHRITT_X) * amp + atem * 0.01;                      // linker Arm schwingt gegen das linke Bein
     H.ar = RUHE_AR + 0.12 * (fB.x / SCHRITT_X) * amp;                           // Keulenarm: kleiner, gegen sein Bein
     H.A = RUHE_A + 0.2 * Math.sin(TAU * (phase - 0.18)) * amp;                  // schwere Keule schwingt verzögert mit (stetig aus der Ruhe, ohne Sprung)
@@ -269,10 +275,25 @@ function haltung(o) {
 // nur für Tests: tiefster Punkt der Keule (Einheiten, y nach unten, 0 = Boden) in der Haltung o
 export function keuleTiefsterPunkt(o) { const H = haltung(o); return keuleTiefe(H.ar, H.ar + H.hm, H.leanGes, H.torso); }
 
+// Kopf: Hörner, Krone aus Kristallen, glühende Augen, offenes Maul und Bart aus Eiszapfen. aug = Leuchten der Augen 0..1 (0 = erloschen), vx = Blickrichtung
+function kopf(c, t, aug, vx) {
+  const glut = WU > 0.5 ? "255,120,40" : F.riss.join(), an = (0.85 + 0.15 * Math.sin(t / 300)) * klammer(aug);
+  for (const q of [1, -1]) { c.save(); c.scale(q, 1); P(c, "M9,-99 C19,-101 26,-109 25,-124 C19,-115 13,-111 4,-107 Z", lin(c, 8, -98, 24, -124, "#2f5d80", "#8fd3f0", "#ffffff"), 1.3); c.restore(); }
+  zacken(c, [[-4, -102, 14, 5, -0.2], [4, -102, 14, 5, 0.2], [0, -103, 18, 5, 0]]);
+  P(c, KOPF, lin(c, -10, -104, 10, -76, ...F.kopf), 1.4); P(c, "M-11,-99 L-6,-104 L6,-104 L3,-97 L-5,-96 Z", "rgba(255,255,255,.35)", 0);
+  P(c, "M-14,-96 L-3,-90 L0,-92 L3,-90 L14,-96 L13,-85 L4,-83 L0,-86 L-4,-83 L-13,-85 Z", "#03101c", 0);
+  for (const q of [-1, 1]) {
+    if (an > 0.01) schein(c, q * 6.5 + vx, -88.5, 10 + 3 * WU, glut, 0.95 * an);
+    c.save(); c.translate(vx, 0); c.globalAlpha *= klammer(0.25 + 0.75 * aug); P(c, q < 0 ? "M-11,-92 L-2.5,-87.5 L-4,-85.8 L-9.5,-87 Z" : "M11,-92 L2.5,-87.5 L4,-85.8 L9.5,-87 Z", WU > 0.5 ? "#ffe6b8" : "#ecfeff", 0); c.restore();
+  }
+  P(c, "M-13.5,-85 L-10,-79 L-7,-81 L7,-81 L10,-79 L13.5,-85 L13,-74 L10,-66 L8,-71 L5.5,-61 L2.8,-69 L0,-56 L-2.8,-69 L-5.5,-61 L-8,-71 L-10,-66 L-13,-74 Z", lin(c, 0, -84, 0, -58, ...F.bart), 1.2);
+  P(c, "M-6.5,-81.5 L7,-81.5 L5.5,-74.5 L-5,-74.5 Z", "#03101c", 1); if (an > 0.01) schein(c, 0.3, -77.5, 5, glut, 0.55 * an); P(c, "M-6.5,-81.5 L-4.5,-78 L-2.3,-81.5 L0.2,-78.6 L2.6,-81.5 L5,-78 L7,-81.5 Z", "#f4fdff", 0.6);
+}
+
 // ------------------------------------------------------------------ Tot: zerbrochene Eisbrocken
 function tot(c, t) {
   c.save(); c.globalAlpha *= 0.96;
-  const brock = (d, hell) => P(c, d, hell ? lin(c, -40, -26, 40, 2, "#e8f8ff", "#a4d7f0", "#5d9cc4", "#2f618c") : lin(c, -40, -26, 40, 2, "#a8d6ee", "#6aa6cd", "#3f78a4", "#2a5a83"));
+  const brock = (d, hell) => P(c, d, hell ? lin(c, -40, -26, 40, 2, "#7ba3bf", "#2f5170", "#172c42", "#0b1726") : lin(c, -40, -26, 40, 2, "#4a6f8f", "#223d57", "#122236", "#0a1524"));
   brock("M-50,1 L-48,-10 L-39,-15 L-33,1 Z", false);
   brock("M26,1 L30,-9 L42,-12 L52,-3 L50,1 Z", false);
   brock("M-34,1 L-31,-15 L-19,-25 L-6,-18 L6,-29 L21,-19 L33,-9 L39,1 Z", true);
@@ -281,10 +302,7 @@ function tot(c, t) {
   kristall(c, -16, -19, 22, 8, -0.32); kristall(c, 8, -26, 26, 9, 0.2); kristall(c, 25, -14, 17, 7, 0.55); kristall(c, -40, -13, 13, 6, -0.5);
   // Kopf liegt zur Seite (Bart, erloschene Augen)
   c.save(); c.translate(58, -10); c.rotate(1.35); c.scale(0.92, 0.92); c.translate(0, 89);
-  P(c, KOPF, lin(c, -10, -102, 10, -78, "#eaf9ff", "#9ed2ee", "#4988b4")); P(c, "M-10,-91 C-6,-94 -3,-92 0,-90 C3,-92 6,-94 10,-91 C9,-86 4,-85 0,-87 C-4,-85 -9,-86 -10,-91 Z", "rgba(12,38,64,.75)", 0);
-  c.strokeStyle = "rgba(223,240,250,.9)"; c.lineWidth = 1; c.beginPath(); c.moveTo(-6, -90); c.lineTo(-2.5, -88); c.moveTo(-2.5, -90); c.lineTo(-6, -88); c.moveTo(2.5, -90); c.lineTo(6, -88); c.moveTo(6, -90); c.lineTo(2.5, -88); c.stroke();
-  P(c, "M-11,-84 C-6,-82 6,-82 11,-84 L9,-75 L7,-79 L5,-68 L2.6,-76 L0,-63 L-2.6,-76 L-5,-68 L-7,-79 L-9,-75 Z", lin(c, 0, -84, 0, -63, "#ffffff", "#b9e4f7"), 1);
-  kristall(c, 0, -98, 12, 5, 0); c.restore();
+  kopf(c, 0, 0, 0); c.restore();
   // Keule liegt daneben
   c.save(); c.translate(-62, -10); c.rotate(-1.45); c.scale(0.9, 0.9); c.translate(0, 24); keuleForm(c); c.restore();
   c.restore();
@@ -304,7 +322,7 @@ export function zeichneEisriese(ctx, sx, sy, h, o = {}) {
     if (pose === "tot") { tot(c, t); return; }
     c.rotate(o.wank || 0);   // Wanken: der ganze Körper kippt um den Fußpunkt (gedreht, nicht verzerrt)
     if (WU > 0.02) { c.fillStyle = "rgba(255,100,35," + 0.12 * WU + ")"; c.beginPath(); c.ellipse(0, 1, 58, 15, 0, 0, TAU); c.fill(); }   // Glut am Boden
-    const H = haltung(o), knie = o.knie || 0, aug = o.augen == null ? 1 : o.augen, pulsT = 0.5 + 0.5 * Math.sin(t / 1000 * 9 * (1 + 0.4 * WU)), risse = Math.max(o.risse || 0, WU);
+    const H = haltung(o), knie = o.knie || 0, aug = o.augen == null ? 1 : o.augen, pulsT = 0.5 + 0.5 * Math.sin(t / 1000 * 9 * (1 + 0.4 * WU)), risse = Math.max(o.risse || 0, WU, GRUND_RISSE);
     // --- Beine
     const fussPos = [0, 1].map((i) => ({ x: (knie > 0 ? (i === 0 ? -16 : 16) : H.hueft[i].x) + H.fuss[i].x, y: 1 - H.fuss[i].hoch }));
     const order = H.fuss[0].x < H.fuss[1].x ? [0, 1] : [1, 0];
@@ -312,7 +330,7 @@ export function zeichneEisriese(ctx, sx, sy, h, o = {}) {
     kristall(c, fussPos[0].x + H.sway + 0.5, fussPos[0].y - 6, 11, 7, -0.35); kristall(c, fussPos[1].x + H.sway + 6, fussPos[1].y - 5, 9, 6, 0.4);
     // --- Körper im geneigten Rumpfraum
     c.save(); c.translate(H.sway, H.torso + (WU > 0 ? WU * 0.9 * Math.sin(t / 430) : 0)); c.translate(0, -34); c.rotate(H.leanGes); c.translate(0, 34);   // Wut: schwerer, schnellerer Atem hebt und senkt den Oberkörper
-    for (const [x, y, l, b, w] of [[-24, -70, 32, 10, -0.62], [24, -70, 30, 10, 0.62], [-14, -74, 38, 11, -0.28], [15, -74, 35, 11, 0.3], [1, -76, 34, 11, 0.02]]) kristall(c, x, y, l, b, w);
+    zacken(c, [[-31, -70, 46, 11, -0.78], [31, -70, 44, 11, 0.78], [-22, -76, 52, 12, -0.45], [23, -76, 49, 12, 0.46], [-11, -78, 50, 11, -0.2], [12, -78, 48, 11, 0.2]]);
     // Keulenarm (hinter dem Rumpf)
     keulenArm(c, H.ar, H.hm, !!(o.keule && o.keule.frei));
     // Rumpf
@@ -323,22 +341,24 @@ export function zeichneEisriese(ctx, sx, sy, h, o = {}) {
       c.strokeStyle = "rgba(235,252,255,.7)"; c.lineWidth = 0.8; c.stroke(pf("M-6,-60 L-14,-65 L-17,-74 M6,-61 L15,-66 L20,-64 M-3,-50 L-8,-43 L-6,-36 M4,-50 L9,-44"));
       if (risse > 0) RISS_TORSO.forEach((pts, i) => riss(c, pts, klammer((risse - (i / RISS_TORSO.length) * 0.5) / 0.5), 1, pulsT));
     });
-    c.save(); c.translate(H.kx * 0.6, 0);   // Rumpfkristall schaut mit in Laufrichtung
+    schein(c, H.kx * 0.6, -52, 24, F.riss.join(), 0.5 + 0.3 * pulsT); c.save(); c.translate(H.kx * 0.6, 4);   // Rumpfkristall schaut mit in Laufrichtung
     P(c, "M0,-67 L6.5,-57 L0,-46 L-6.5,-57 Z", lin(c, -5, -66, 5, -46, "#ffffff", "#a5efff", "#3fb6ea"), 1.1); P(c, "M0,-67 L0,-46 L-6.5,-57 Z", "rgba(255,255,255,.55)", 0);
     if (WU > 0.02) { P(c, "M0,-67 L6.5,-57 L0,-46 L-6.5,-57 Z", "rgba(255,110,30," + 0.62 * WU + ")", 0); schein(c, 0, -57, 15, "255,140,50", WU * (0.7 + 0.3 * pulsT)); }   // Brustkristall glüht
     c.restore();
     // linker Arm vorn
     c.save(); c.translate(-34, -72); c.rotate(-(H.fl)); c.translate(34, 72); armForm(c, true); c.restore();
-    // Schneeschultern
-    for (const s of [1, -1]) { c.save(); if (s < 0) c.scale(-1, 1); P(c, SCHULTER, lin(c, -30, -85, -28, -66, "#ffffff", "#d3e9f6")); c.restore(); }
-    // Kopf: mit Kristallen, Augen und Bart in Laufrichtung versetzt
-    c.save(); c.translate(H.kx, H.ky);
-    kristall(c, -6, -96, 11, 5, -0.4); kristall(c, 6, -96, 11, 5, 0.4); kristall(c, 0, -98, 13, 5.5, 0);
-    P(c, KOPF, lin(c, -10, -102, 10, -78, "#eaf9ff", "#9ed2ee", "#4988b4"));
-    P(c, "M-10,-91 C-6,-94 -3,-92 0,-90 C3,-92 6,-94 10,-91 C9,-86 4,-85 0,-87 C-4,-85 -9,-86 -10,-91 Z", "rgba(12,38,64,.75)", 0); augen(c, -89.3, 4.8, t, WU > 0.5 ? "255,140,50" : "120,225,255", 1 + 0.3 * WU, aug * (1 + 0.4 * WU), H.kx * 0.25);
-    P(c, "M-11,-84 C-6,-82 6,-82 11,-84 L9,-75 L7,-79 L5,-68 L2.6,-76 L0,-63 L-2.6,-76 L-5,-68 L-7,-79 L-9,-75 Z", lin(c, 0, -84, 0, -63, "#ffffff", "#b9e4f7"), 1);
+    // Schulterplatten aus Eis mit Zacken
+    for (const q of [1, -1]) {
+      c.save(); if (q < 0) c.scale(-1, 1);
+      zacken(c, [[-48, -66, 30, 10, -1.15], [-43, -76, 36, 11, -0.72], [-33, -82, 30, 10, -0.3]]);
+      P(c, SCHULTER, lin(c, -50, -88, -24, -60, "#7fb4d2", "#2b4c6a", "#101e30"), 1.5); P(c, "M-51,-74 L-42,-85 L-27,-88 L-31,-79 L-42,-73 Z", "rgba(210,242,255,.4)", 0);
+      c.restore();
+    }
+    // Kopf: größer, vorgebeugt; Krone, glühende Augen, offenes Maul, Bart aus Eiszapfen
+    c.save(); c.translate(H.kx + 1.5, H.ky + 3); c.translate(0, -84); c.scale(1.22, 1.22); c.translate(0, 84);
+    kopf(c, t, aug, H.kx * 0.2); c.restore();
     c.restore();
-    c.restore();
+    for (let i = 0; i < 5; i++) { const p = (t / 4200 + i / 5) % 1; c.fillStyle = "rgba(214,240,252," + 0.34 * Math.sin(Math.PI * p) + ")"; c.beginPath(); c.ellipse(-44 + i * 22 + 9 * Math.sin(t / 1300 + i * 2), -1 - 4 * p, 15 + 9 * p, 4 + 2 * p, 0, 0, TAU); c.fill(); }   // Frostnebel
     if (WU > 0.02) wutDunst(c, t, H.kx);
     // Aufschlag: Schnee- und Eisstaub an der Keulenspitze
     if (pose === "angriff" && o.schlag != null && o.takt) staubAufschlag(c, o.schlag * o.takt, k);

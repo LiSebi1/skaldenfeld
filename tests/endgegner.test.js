@@ -18,13 +18,30 @@ test("Eisriese steht in der Tabelle mit Name, Unterzeile (DE/EN) und Farbe; Typ 
   wahr(d && d.name && d.name_en && d.unter && d.unter_en && /^#[0-9a-f]{6}$/i.test(d.farbe), "Eintrag unvollständig");
   gleich(d.name, "Der Eisriese"); gleich(d.name_en, "The Ice Giant");
   wahr(E.eisriese && E.eisriese.lp > 0, "eisriese fehlt in einheiten.json");
-  gleich(Object.keys(ENDGEGNER), ["eisriese"]);
+  gleich(Object.keys(ENDGEGNER), ["eisriese", "fjordbestie"]);
+  for (const x of Object.values(ENDGEGNER)) wahr(x.name && x.name_en && x.unter && x.unter_en && /^#[0-9a-f]{6}$/i.test(x.farbe), "Eintrag unvollständig: " + x.name);
 });
 
 test("unbekannte Typen sind nie Endgegner (auch nicht über Objekt-Eigenschaften)", () => {
   for (const t of ["frostkriecher", "jarl", "", null, undefined, "toString", "constructor", "__proto__", "hasOwnProperty"]) gleich(endgegnerDef(t), null, String(t));
   const st = neuerZustand(), h = { id: 3, typ: "frostkriecher", seite: "gegner", x: 31, y: 30, lp: 5, imKampf: 50 };
   gleich(schritt(st, eing([jarl(30, 31), h])).phase, "aus");
+});
+
+test("Frostherz (Fjordbestie): kleiner Boss, nur auf der Karte „frostpass“; auf anderen Karten kein Balken", () => {
+  const d = endgegnerDef("fjordbestie", "frostpass");
+  gleich([d.name, d.name_en, d.klein], ["Das Frostherz", "The Frostheart", true]);
+  wahr(!endgegnerDef("eisriese", "eiskueste").klein, "der Eisriese bleibt groß");
+  const b = { id: 9, typ: "fjordbestie", seite: "gegner", x: 30, y: 30, lp: 180, getroffen: 49 }, l = [b, jarl(30, 31)];
+  for (const karte of ["espenhain_tal", undefined]) gleich(schritt(neuerZustand(), eing(l, { karte })).phase, "aus", String(karte));
+  const st = neuerZustand(), r = schritt(st, eing(l, { karte: "frostpass" }));
+  gleich([r.phase, r.lp, r.max, r.anteil, r.wut, r.wutInfo], ["an", 180, 360, 0.5, false, null]);
+  const s = schritt(st, eing([jarl(30, 31)], { karte: "frostpass", jetzt: 101 }));
+  gleich([s.phase, s.def.name], ["besiegt", "Das Frostherz"]);
+  // Karte, Mission und Ziel passen zusammen: Mission 4 spielt dort, und genau eine Fjordbestie wartet im Gebiet „frostherz“
+  const k = JSON.parse(lies("../src/daten/karten/frostpass.json")), g = k.gebiete.filter((x) => (x.eroberung?.gegner || []).includes("fjordbestie"));
+  gleich(g.map((x) => x.id), ["frostherz"]); gleich(k.id, "frostpass");
+  wahr(/karte: karte\.id/.test(lies("../src/darstellung/endgegner.js")), "die Anzeige gibt die Karte nicht weiter");
 });
 
 test("weit weg und ohne Kampf: unsichtbar; Nähe (≤ NAEHE) blendet ein", () => {
@@ -129,6 +146,7 @@ test("Anbindung: heerfahrt.js hängt den Balken ein, Texte über t()/tx() (DE+EN
   wahr(/t\("Besiegt", "Defeated"\)/.test(dar) && /tx\(r\.def, "unter"\)/.test(dar), "Texte nicht über t()/tx()");
   wahr(!/localStorage|sessionStorage|speicher\./.test(dar + logik), "darf nichts speichern");
   wahr(/id="endgegner"/.test(html) && /role="progressbar"/.test(html) && /\.eg\{[^}]*pointer-events:none/.test(html) && /\.eg-auftritt\{[^}]*pointer-events:none/.test(html), "HTML/CSS: nicht anklickbar");
+  wahr(/r\.bottom \+ 8 \+ hoehe < window\.innerHeight/.test(dar), "Balken darf mit offenem Ziele-Fenster nicht unter den Bildrand rutschen (Handy quer)");
   wahr(/prefers-reduced-motion:reduce\)\{\s*\.eg,/.test(html), "reduced-motion fehlt");
   wahr(!/aria-live/.test(html.match(/<div id="endgegner"[\s\S]*?<div id="eg-auftritt"[^>]*>/)[0]), "kein aria-live am Balken");
 });

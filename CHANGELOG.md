@@ -4,6 +4,27 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.179 — 25.12.2026
+Zwei Bosse in neuem Gewand: das Frostherz und der Eisriese.
+
+### Hinzugefügt
+- **Frostherz neu gezeichnet** (`src/darstellung/frostbestie.js`, eine Zeichnung für Karte und Filmszene): geduckte Bestie aus dunklem Eis mit Hörnern, Rückenstacheln und schlagendem Herz, gut doppelt so hoch wie ein Krieger. Die Fjordbestie in Espenhain sieht genauso aus.
+- **Boss-Balken für das Frostherz** (Mission 4, nur Karte „frostpass“): schmaler als beim Eisriesen, mit silbernem Rahmen und kurzem Auftritt. Neue Felder `klein` und `karten` in `src/logik/endgegner.js`.
+- **Eisriese neu gezeichnet:** fast schwarzes Eis, Hörner, Schulterplatten, leuchtende Risse und ein grimmiges Gesicht. In der Wut glühen die Risse orange. Werte und Bewegungen sind unverändert.
+- **Website und Social-Beitrag:** Bilder mit dem neuen Eisriesen.
+
+### Bugs
+- **Boss-Balken am quer gehaltenen Handy:** Bei offenem Ziele-Fenster rutschte er unter den Bildrand.
+- **Bosse im Kampf kaum zu erkennen:** Das Aufblitzen bei Treffern übermalte sie fast ständig rot oder weiß, jetzt ist es viel schwächer.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`, sauberer Arbeitsbaum nur mit diesem Release).
+- Browser (Chromium): Kampf in Mission 4 und 10 in PC- und iPhone-Größe, Mission 4 auch in iPad-Größe, Filmszenen in PC-Größe, Website.
+- Nicht selbst geprüft: echtes iPad/iPhone.
+
+### Danke
+- Sebastian
+
 ## 0.7.178 — 24.12.2026
 Website: Der Text zum Eisriesen stimmt jetzt mit dem Spiel überein.
 

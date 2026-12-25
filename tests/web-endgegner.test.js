@@ -20,7 +20,7 @@ for (const [datei, lang, name, knopf, href] of [["index.html", "de", "Eisriese",
     const bilder = [...b.matchAll(/(?:src|srcset)="(\/web\/bilder\/[^"]+)"/g)].map((m) => m[1]);
     gleich(bilder.length, 2);
     for (const p of bilder) wahr(existsSync(join(WEB, "..", p)), "Datei fehlt: " + p);
-    wahr(/<img [^>]*width="1500" height="978" alt="[^"]{20,}" loading="lazy"/.test(b), "Bild mit Größe, alt und lazy");
+    wahr(/<img [^>]*width="1500" height="1043" alt="[^"]{20,}" loading="lazy"/.test(b), "Bild mit Größe, alt und lazy");
     wahr(b.includes("Mission 10"));
     wahr(h.includes("prefers-reduced-motion:reduce){ .boss"), "Ruhe bei reduzierter Bewegung");
   });

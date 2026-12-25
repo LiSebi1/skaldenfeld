@@ -8,6 +8,13 @@ export const ENDGEGNER = {
     unter: "Wächter des Riesengrabs", unter_en: "Guardian of the Giant's Grave",
     farbe: "#8fd0ff",   // Eisblau (Balken, Schein, Schriftzug)
   },
+  // Boss mitten in Akt 1 (Mission 4, Wunsch Sebastian 24.12.2026): bewusst kleiner als der Eisriese. Dieselbe Bestie steht auch auf anderen
+  // Karten (Espenhain), heißt dort aber nicht „Frostherz“ – darum gilt der Eintrag nur auf der Karte „frostpass“.
+  fjordbestie: {
+    name: "Das Frostherz", name_en: "The Frostheart",
+    unter: "Wächter des Frostpasses", unter_en: "Guardian of the Frost Pass",
+    farbe: "#9db8ff", klein: true, karten: ["frostpass"],
+  },
 };
 
 export const MARKEN = [0.75, 0.5, 0.25];    // Markierungen am Balken (Standard; hat der Endgegner eine „wut“, steht die letzte Marke bei deren Schwelle)
@@ -16,7 +23,11 @@ export const NAEHE = 8;                     // Karteneinheiten: so nah muss eine
 export const NACHLAUF_S = 6;                // so lange (echte Sekunden) bleibt die Anzeige ohne Kampf und ohne Nähe
 export const BESIEGT_S = 2.6;               // so lange steht „Besiegt“
 
-export const endgegnerDef = (typ) => (typ && Object.prototype.hasOwnProperty.call(ENDGEGNER, typ) ? ENDGEGNER[typ] : null);
+// karte = Kennung der Karte; Einträge mit „karten“ gelten nur dort
+export function endgegnerDef(typ, karte) {
+  const d = typ && Object.prototype.hasOwnProperty.call(ENDGEGNER, typ) ? ENDGEGNER[typ] : null;
+  return d && (!d.karten || d.karten.includes(karte)) ? d : null;
+}
 
 // Anteil 0..1 (LP/Maximum), nie außerhalb
 export function anteilVon(lp, max) {
@@ -40,7 +51,7 @@ export function neuerZustand() {
 
 // Ein Schritt. e = {
 //   einheiten, defs (E.einheiten), meine (deine Einheiten), jetzt (echte Sekunden), armeeZeit (Spielzeit der Armee),
-//   sichtbar(u) → false im Nebel, gebiet?(u) → Gebiets-Kennung (für „im selben Gebiet“),
+//   karte (Kennung der Karte), sichtbar(u) → false im Nebel, gebiet?(u) → Gebiets-Kennung (für „im selben Gebiet“),
 //   aus (true: Filmszene, Einsatzbesprechung … → Anzeige weg), ende (true: Mission ist zu Ende → weg, nur ein eben gefallener Gegner zeigt noch „Besiegt“) }
 // Ergebnis: { phase: "aus" | "an" | "besiegt", typ, def, lp, max, anteil, stufe, kritisch, auftritt, marken, wut, wutInfo, wutEintritt }
 //   auftritt ist nur im ersten Schritt true, in dem der Typ in dieser Mission erscheint.
@@ -53,13 +64,13 @@ export function schritt(st, e) {
 
   // Gerade besiegt: „Besiegt“ bleibt kurz stehen, Balken leer
   if (st.besiegtBis > jetzt) {
-    const def = endgegnerDef(st.typ), md = e.defs?.[st.typ];
+    const def = endgegnerDef(st.typ, e.karte), md = e.defs?.[st.typ];
     return { phase: "besiegt", typ: st.typ, def, lp: 0, max: md?.lp || 0, anteil: 0, stufe: MARKEN.length, kritisch: true, auftritt: false, marken: markenVon(md), wut: false, wutInfo: wutInfoVon(md), wutEintritt: false };
   }
   st.besiegtBis = 0;
 
   // Kandidat: lebender Endgegner, den man sieht (Nebel verrät nichts)
-  const liste = (e.einheiten || []).filter((u) => u && endgegnerDef(u.typ) && u.lp > 0 && !u.flucht && e.sichtbar(u));
+  const liste = (e.einheiten || []).filter((u) => u && endgegnerDef(u.typ, e.karte) && u.lp > 0 && !u.flucht && e.sichtbar(u));
   const meine = e.meine || [];
   let boss = null, aktiv = false;
   for (const u of liste) {
@@ -78,7 +89,7 @@ export function schritt(st, e) {
   if (e.ende) { st.sah = false; return aus(); }   // Mission zu Ende (Siegfenster/Abschlussszene folgt): nichts mehr anzeigen, außer dem eben begonnenen „Besiegt“
   if (!boss || !(st.bis > jetzt)) { st.sah = false; return aus(); }   // unsichtbar, weit weg oder lange kein Kampf: Anzeige weg
 
-  const def = endgegnerDef(boss.typ), md = e.defs?.[boss.typ], max = md?.lp || boss.lp || 1;
+  const def = endgegnerDef(boss.typ, e.karte), md = e.defs?.[boss.typ], max = md?.lp || boss.lp || 1;
   const auftritt = !st.gezeigt.has(boss.typ);
   st.gezeigt.add(boss.typ);
   st.typ = boss.typ; st.id = boss.id; st.sah = true;

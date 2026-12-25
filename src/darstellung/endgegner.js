@@ -37,7 +37,8 @@ export function endgegnerEinrichten({ E, karte, ansicht }) {
     if (sichtbar(z)) {
       const r = z.getBoundingClientRect();
       if (r.bottom > y - 2 && r.top < y + hoehe) {
-        if (r.right < vw * 0.5 && vw - r.right - 24 >= 420) links = Math.round(r.right + 12) + "px"; else y = r.bottom + 8;
+        if (r.right < vw * 0.5 && vw - r.right - 24 >= 420) links = Math.round(r.right + 12) + "px";
+        else if (r.bottom + 8 + hoehe < window.innerHeight * 0.75) y = r.bottom + 8;   // sonst (Handy quer) bliebe der Balken unter dem Bildrand: dann liegt er über dem Ziele-Fenster (nicht anklickbar)
       }
     }
     y = Math.round(y);
@@ -52,6 +53,7 @@ export function endgegnerEinrichten({ E, karte, ansicht }) {
   function zeigeAuftritt(def) {
     clearTimeout(auftrittTimer);
     auftritt.textContent = tx(def, "name");
+    auftritt.classList.toggle("klein", !!def.klein);
     auftritt.classList.remove("laeuft"); void auftritt.offsetWidth;   // Animation neu starten
     auftritt.classList.add("laeuft");
     auftrittTimer = setTimeout(() => auftritt.classList.remove("laeuft"), AUFTRITT_MS);
@@ -77,6 +79,7 @@ export function endgegnerEinrichten({ E, karte, ansicht }) {
       if (name.dataset.typ !== r.typ) {
         name.dataset.typ = r.typ; name.textContent = tx(r.def, "name"); unter.dataset.typ = r.typ;
         box.style.setProperty("--eg-farbe", r.def.farbe);
+        box.classList.toggle("klein", !!r.def.klein);   // kleiner Boss (mitten im Akt): schmaler Balken, silberner Rahmen
         balken.setAttribute("aria-label", tx(r.def, "name"));
       }
       unter.textContent = besiegt ? t("Besiegt", "Defeated") : r.wut ? t("🔥 Wut: +" + r.wutInfo.angriff + " % Angriff, schlägt " + r.wutInfo.takt + " % schneller", "🔥 Fury: +" + r.wutInfo.angriff + " % attack, strikes " + r.wutInfo.takt + " % faster") : tx(r.def, "unter");
@@ -111,7 +114,7 @@ export function endgegnerEinrichten({ E, karte, ansicht }) {
       const film = document.body.classList.contains("filmszene-an") || !!document.getElementById("einsatz");
       const r = schritt(st, {
         einheiten: a.einheiten, defs: E.einheiten, meine: a.einheiten.filter((u) => u.seite === "spieler" && u.lp > 0 && u.typ !== "turm" && u.typ !== "turm2" && u.rolle !== "landwehr"),
-        jetzt, armeeZeit: a.zeit, sichtbar: (u) => ansicht._einheitSichtbar(u), gebiet: xKarte, aus: film, ende: !!ende,
+        jetzt, armeeZeit: a.zeit, karte: karte.id, sichtbar: (u) => ansicht._einheitSichtbar(u), gebiet: xKarte, aus: film, ende: !!ende,
       });
       zeichne(r);
     },
