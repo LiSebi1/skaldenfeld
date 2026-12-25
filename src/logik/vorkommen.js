@@ -60,13 +60,47 @@ function hauer(z, e) {
   return Math.max(1, n);
 }
 
+// Alle Vorkommen mit ihrem jetzigen Vorrat: die der Karte und später entstandene (z.funde, siehe funde.js)
+function eintraege(karte, z) {
+  const liste = [];
+  // 1. Grundeinträge aus der Karte
+  for (const e of grundlage(karte).je.values()) {
+    const V = z.vorrat?.[e.gid]?.[e.rohstoff] ?? e.total;
+    const fund = z.funde?.liste?.find(f => f.gid === e.gid && f.rohstoff === e.rohstoff);
+    const F = fund ? fund.menge : 0;
+    // Alte Brocken werden zuerst leer, dann der Fund
+    const vorrat = Math.max(0, Math.min(e.total, V - F));
+    liste.push({ e, vorrat });
+  }
+  
+  // 2. Neue Funde
+  if (z.funde?.liste) {
+    for (const f of z.funde?.liste) {
+      const V = z.vorrat?.[f.gid]?.[f.rohstoff] ?? 0;
+      const vorrat = Math.max(0, Math.min(f.menge, V));
+      
+      // Brocken des Funds umwandeln
+      const brocken = f.brocken.map(b => ({
+        x: b.x,
+        y: b.y,
+        max: b.max,
+        art: f.rohstoff === 'stein' ? 'felsen' : 'erz',
+        erz: f.rohstoff === 'kupfererz' ? 'kupfer' : (f.rohstoff === 'zinnerz' ? 'zinn' : (f.rohstoff === 'eisenerz' ? 'eisen' : undefined))
+      }));
+      
+      const e = { gid: f.gid, rohstoff: f.rohstoff, total: f.menge, brocken };
+      liste.push({ e, vorrat });
+    }
+  }
+  return liste;
+}
+
 // Alle Brocken mit ihrer aktuellen Restmenge.
 // Abgebaut wird PARALLEL: bei k Arbeitern an den k nächsten noch vollen Brocken gleichzeitig (jeder an
 // seinem), gleich schnell; ist einer leer, rückt der nächste nach. Ist nur noch einer übrig, alle daran.
 export function alleBrocken(karte, z) {
   const out = [];
-  for (const e of grundlage(karte).je.values()) {
-    const vorrat = Math.max(0, Math.min(e.total, z.vorrat?.[e.gid]?.[e.rohstoff] ?? e.total));
+  for (const { e, vorrat } of eintraege(karte, z)) {
     let abgebaut = e.total - vorrat;
     const ord = reihenfolge(karte, z, e), k = hauer(z, e);
     const weg = new Map(ord.map((b) => [b, 0]));
@@ -85,9 +119,12 @@ export function alleBrocken(karte, z) {
 
 // Die Brocken, an denen gerade gearbeitet wird (so viele wie Arbeiter, in Abbau-Reihenfolge)
 export function aktiveBrocken(karte, z, gid, rohstoffe) {
-  const e = [...grundlage(karte).je.values()].find((x) => x.gid === gid && rohstoffe.includes(x.rohstoff));
+  const eintraegeListe = eintraege(karte, z);
+  // Bevorzuge Einträge mit Rest, sonst irgendeinen passenden
+  const e = eintraegeListe.find(x => x.e.gid === gid && rohstoffe.includes(x.e.rohstoff) && x.vorrat > 1e-9) 
+          || eintraegeListe.find(x => x.e.gid === gid && rohstoffe.includes(x.e.rohstoff));
   if (!e) return [];
-  return alleBrocken(karte, z).filter((b) => b.gid === gid && rohstoffe.includes(b.rohstoff) && b.rest > 1e-9).slice(0, hauer(z, e));
+  return alleBrocken(karte, z).filter((b) => b.gid === gid && rohstoffe.includes(b.rohstoff) && b.rest > 1e-9).slice(0, hauer(z, e.e));
 }
 
 // Der Brocken, an dem in einem Gebiet als Nächstes gehackt wird (oder null, wenn alles abgebaut ist)

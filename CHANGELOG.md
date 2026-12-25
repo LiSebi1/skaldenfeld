@@ -4,6 +4,24 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.188 — 25.12.2026
+Freies Spiel ohne Ende: Ist Stein oder Erz aufgebraucht, taucht anderswo ein neues Vorkommen auf.
+
+### Hinzugefügt
+- **Freies Spiel, neue Vorkommen:** Zwei Minuten nachdem ein Stein- oder Erzvorkommen leer ist, erscheint in einem anderen Gebiet ein gleich großes, sichtbar als neue Felsen. Eigene Gebiete kommen zuerst dran. Eine Meldung zeigt den Ort, ein Tipp darauf führt hin.
+- Die Kampagne bleibt unverändert, dort sind Stein und Erz weiter begrenzt.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`), darunter: 40 Runden hintereinander, die Gesamtmenge auf der Karte bleibt genau gleich, auch nach Speichern und Laden.
+- Browser (Chromium) in PC-Größe: neues Vorkommen erscheint und wird von einem Steinbruch abgebaut.
+- Nicht selbst geprüft: echtes iPad/iPhone.
+
+### Danke
+- Sebastian
+
 ## 0.7.187 — 25.12.2026
 Speichern und Laden im Freien Spiel, stärkere Bogenschützen mit Kurzschwert.
 

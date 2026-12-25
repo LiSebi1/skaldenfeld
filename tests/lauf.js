@@ -81,6 +81,8 @@ await import("./startseite.test.js");
 await import("./freiesspiel-logik.test.js");
 await import("./kriegsrat.test.js");
 await import("./spielstaende.test.js");
+await import("./funde.test.js");
+await import("./vorkommen-funde.test.js");
 await import("./freies-spiel-ablauf.test.js");
 await import("./rangliste.test.js");
 await import("./rangliste-spiel.test.js");

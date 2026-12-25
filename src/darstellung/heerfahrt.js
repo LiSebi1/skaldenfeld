@@ -20,6 +20,7 @@ import { einfuehrungAn } from "./einfuehrung.js";
 import { speicher, kontoStart, abgleich, allesHochladen, angemeldet, zeigeAnmeldung, abmelden, neuRegistriertAbholen, beanspruchen, istPassiv, beiUeberholt, zeigeUeberholt, neuLaden, vorherigerStand, vorherigenVerwerfen, vorherigenSichern } from "./konto.js";
 import { zeigeStartseite } from "./startseite.js";
 import { zeigeKriegsrat } from "./kriegsrat.js";
+import { fundeTakt } from "../logik/funde.js";
 import { zeigeSpielstaende } from "./spielstandfenster.js";
 import { laden as platzLaden, platzSchluessel, PLAETZE as SPEICHERPLAETZE } from "../logik/spielstaende.js";
 import { karteVorbereiten, speicherName, KARTEN as FREIE_KARTEN } from "../logik/freiesspiel.js";
@@ -665,7 +666,9 @@ async function start() {
     if (eigen) teile.push(abschnitt(el("span", { style: frei === 0 && gesamt ? "color:#ff7a66" : "" }, tr("Bauplätze " + (gesamt - frei) + "/" + gesamt + " belegt" + (frei === 0 && gesamt ? " · voll" : ""), "Building plots " + (gesamt - frei) + "/" + gesamt + " used" + (frei === 0 && gesamt ? " · full" : ""))), el("div", { class: "liste" }, g.bauplaetze.map((p) => platzKachel(g, p)))));
     // Rohstoffe, die man in dieser Mission nicht gewinnen kann, und Boni dazu werden nicht gezeigt
     const nutzbar = W.nutzbareRohstoffe(zustand, D);
-    const rs = Object.entries(g.ressourcen).filter(([id]) => nutzbar.has(id));
+    // Freies Spiel: dazu später aufgetauchte Vorkommen (funde.js)
+    const funde = Object.fromEntries((zustand.funde?.liste || []).filter((f) => f.gid === g.id && !(g.ressourcen[f.rohstoff] > 0)).map((f) => [f.rohstoff, f.menge]));
+    const rs = Object.entries({ ...g.ressourcen, ...funde }).filter(([id]) => nutzbar.has(id));
     const bonusRoh = Object.keys(g.bonus || {}).filter((k) => !["text", "ruhm", "handel", "hafen"].includes(k));   // Hafen-Bonus gilt immer
     const bonusZeigen = !!g.bonus?.text && (bonusRoh.length ? bonusRoh.some((k) => nutzbar.has(k))
       : !/erz|stein|eisen|kupfer|zinn|bronze/i.test(g.bonus.text) || Object.keys(g.ressourcen).some((id) => nutzbar.has(id) && /erz|stein/.test(id)));
@@ -1192,7 +1195,7 @@ async function start() {
     else if (stat && !i.bau) {
       const wn = rn(stat.ware);
       teile.push(el("div", { class: "warn" }, stat.art === "erschoepft"
-        ? tr("❓ Kein " + wn + " mehr in diesem Gebiet.", "❓ No more " + wn + " in this territory.")
+        ? tr("❓ Kein " + wn + " mehr in diesem Gebiet." + (freiWahl ? " Bald taucht anderswo ein neues Vorkommen auf." : ""), "❓ No more " + wn + " in this territory." + (freiWahl ? " A new deposit will soon appear elsewhere." : ""))
         : tr("📦 Lager für " + wn + " voll – die Arbeiter ruhen. Baue ein Lagerhaus oder verbrauche " + wn + ".", "📦 " + wn + " storage full – the workers are idle. Build a Storehouse or use up " + wn + ".")));
     }
     if (i.rohstoff && i.stufe >= 1) {
@@ -1712,6 +1715,14 @@ async function start() {
     toastOrt = null;
     if (neuZeichnen) setTimeout(() => { ansicht.setzeZustand(zustand); aktualisiere(true); speichere(); }, 0);
   }
+  // Freies Spiel: Ist Stein oder Erz irgendwo aufgebraucht, taucht anderswo ein neues Vorkommen auf (alle 2 s prüfen genügt)
+  let fundRest = 0;
+  function fundeSchritt(sek) {
+    fundRest += sek; if (fundRest < 2) return;
+    const neu = fundeTakt(karte, zustand, fundRest); fundRest = 0;
+    for (const f of neu) toast(tr("⛏️ Neues Vorkommen: " + rn(f.rohstoff) + " in " + gname(karte.gebiete.find((g) => g.id === f.gid)), "⛏️ New deposit: " + rn(f.rohstoff) + " in " + gname(karte.gebiete.find((g) => g.id === f.gid))), false, true, f.gid);
+    if (neu.length) setTimeout(() => { ansicht.setzeZustand(zustand); aktualisiere(true); speichere(); }, 0);
+  }
   // Armee rechnet (wie die Bewohner) je Bild mit; ohne Bild im 250-ms-Takt. sek = Spielzeit.
   function armeeSchritt(sek) {
     if (!(sek > 0)) return;
@@ -1719,6 +1730,7 @@ async function start() {
     const kev = KI.kiTakt(karte, zustand, D, E, themen, sek);
     const alle = kev.length ? ev.concat(kev) : ev;
     armeeEreignisse(alle);
+    if (freiWahl) fundeSchritt(sek);
     if (mission) missionsSchritt(alle, sek);
     bossAnzeige();
     endgegner.schritt(zustand, !!zustand.mission?.ende);   // Endgegner-Balken oben (Eisriese …), höchstens 5× je Sekunde

@@ -2,6 +2,19 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.188",
+      "datum": "2026-12-25",
+      "uhrzeit": "21:30",
+      "titel": "Freies Spiel ohne Ende",
+      "titel_en": "Endless free play",
+      "neu": [
+        "Im Freien Spiel gehen Stein und Erz nicht mehr aus: Ist ein Vorkommen leer, taucht bald in einem anderen Gebiet ein neues auf."
+      ],
+      "neu_en": [
+        "Stone and ore no longer run out in free play: when a deposit is empty, a new one soon appears in another territory."
+      ]
+    },
+    {
       "version": "0.7.187",
       "datum": "2026-12-25",
       "uhrzeit": "21:00",
