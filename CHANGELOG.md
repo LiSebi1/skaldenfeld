@@ -4,6 +4,23 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.183 — 25.12.2026
+Startbildschirm: Die Bilder auf den Karten treten hinter die Schrift zurück.
+
+### Hinzugefügt
+- **Bildkarten am Startbildschirm** (Weiterspielen, Kampagne, Wochen-Rangliste): Hintergrundbilder auf 70 % und leicht weichgezeichnet, damit Titel und Knopf klar davor stehen.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`).
+- Browser (Chromium) in PC- und iPhone-Größe.
+- Nicht selbst geprüft: echtes iPad/iPhone.
+
+### Danke
+- Sebastian
+
 ## 0.7.182 — 25.12.2026
 Das neue Freie Spiel ist angekündigt, und fliehende Gegner zittern nicht mehr.
 

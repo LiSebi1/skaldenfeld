@@ -48,7 +48,7 @@ const CSS = `
 #startseite .st-spruch h1 em{font-style:normal;color:var(--glut2)}
 #startseite .st-karten{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:14px;padding-bottom:18px}
 #startseite .st-karte{position:relative;min-height:190px;border-radius:18px;overflow:hidden;border:1px solid rgba(240,231,214,.16);background:#0b1626 center/cover no-repeat;cursor:pointer;text-align:left;color:var(--text);font:inherit;padding:0;display:flex;align-items:flex-end;box-shadow:0 18px 50px rgba(0,0,0,.5);transition:transform .15s,border-color .15s}
-#startseite .st-karte::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,9,8,0) 25%,rgba(11,9,8,.92))}
+#startseite .st-karte::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,9,8,.3) 0%,rgba(11,9,8,.42) 35%,rgba(11,9,8,.92) 100%);-webkit-backdrop-filter:blur(2px) saturate(.85);backdrop-filter:blur(2px) saturate(.85)}
 #startseite .st-karte:hover,#startseite .st-karte:focus-visible{transform:translateY(-3px);border-color:var(--gold);outline:none}
 #startseite .st-inh{position:relative;padding:16px;min-width:0}
 #startseite .st-klein{display:block;font-size:11.5px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
