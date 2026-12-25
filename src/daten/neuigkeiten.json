@@ -2,6 +2,27 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.187",
+      "datum": "2026-12-25",
+      "uhrzeit": "21:00",
+      "titel": "Speichern und Laden im Freien Spiel",
+      "titel_en": "Save and load in free play",
+      "neu": [
+        "Im Freien Spiel gibt es jetzt sechs Speicherplätze mit eigenem Namen. Du findest sie im Spiel unter 💾 und im Kriegsrat.",
+        "Bogenschützen ziehen ein Kurzschwert, wenn der Gegner direkt vor ihnen steht."
+      ],
+      "neu_en": [
+        "Free play now has six save slots with names of your own. Find them under 💾 in the game and in the war council.",
+        "Archers draw a short sword when an enemy stands right in front of them."
+      ],
+      "verbessert": [
+        "Bogenschützen schießen schneller, treffen härter und halten mehr aus. Sie kosten weiter 30 Holz."
+      ],
+      "verbessert_en": [
+        "Archers shoot faster, hit harder and take more damage. They still cost 30 wood."
+      ]
+    },
+    {
       "version": "0.7.186",
       "datum": "2026-12-25",
       "uhrzeit": "20:18",

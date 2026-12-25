@@ -176,22 +176,53 @@ export function kiAnsicht(z, jetzt) {
   const laufend = z.stand && alterS !== null && alterS <= 90 ? z.stand.auftraege.filter(a => a.fertig === null) : [];
   const dtf = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Vienna" });
   const tag = dtf.format(new Date(jetzt));
-  const heutige = z.liste.filter(a => dtf.format(new Date(a.fertig)) === tag);
-  const zahl = (e) => heutige.filter(a => a.ergebnis === e).length;
   const beginn = Math.floor(jetzt / STUNDE) * STUNDE - 23 * STUNDE;
-  const stunden = new Array(24).fill(0);
-  for (const a of [...z.liste, ...laufend]) {
-    const ende = a.fertig === null ? jetzt : a.fertig;
-    for (let i = 0; i < 24; i++) {
-      const von = beginn + i * STUNDE;
-      stunden[i] += Math.max(0, Math.min(ende, von + STUNDE) - Math.max(a.start, von)) / 60000;
+
+  // Hilfsfunktion zur Berechnung von Tages- und Stundenstatistiken
+  function zahlen(eintraege) {
+    const heute = { anzahl: 0, minuten: 0, uebernommen: 0, nachgebessert: 0, verworfen: 0 };
+    const stunden = new Array(24).fill(0);
+    
+    for (const a of eintraege) {
+      const istFertig = a.fertig !== null;
+      const ende = istFertig ? a.fertig : jetzt;
+      
+      // Tagesstatistik nur für fertige Aufträge
+      if (istFertig && dtf.format(new Date(a.fertig)) === tag) {
+        heute.anzahl++;
+        heute.minuten += Math.max(0, a.fertig - a.start) / 60000;
+        if (a.ergebnis === "uebernommen") heute.uebernommen++;
+        else if (a.ergebnis === "nachgebessert") heute.nachgebessert++;
+        else if (a.ergebnis === "verworfen") heute.verworfen++;
+      }
+      
+      // Stundenstatistik für alle (auch laufende)
+      for (let i = 0; i < 24; i++) {
+        const von = beginn + i * STUNDE;
+        stunden[i] += Math.max(0, Math.min(ende, von + STUNDE) - Math.max(a.start, von)) / 60000;
+      }
     }
+    
+    heute.minuten = Math.round(heute.minuten);
+    return { heute, stunden: stunden.map(s => Math.round(s * 10) / 10) };
   }
+
+  const alleAuftraege = [...z.liste, ...laufend];
+  const clusterAuftraege = alleAuftraege.filter(a => a.rechner === "cluster");
+  const ki3Auftraege = alleAuftraege.filter(a => a.rechner === "ki3");
+
+  const basis = zahlen(alleAuftraege);
+  const nachCluster = zahlen(clusterAuftraege);
+  const nachKi3 = zahlen(ki3Auftraege);
+
   return {
     jetzt, letzte: z.letzte, alterS, rechner, laufend, liste: z.liste.slice(0, 20),
-    heute: { anzahl: heutige.length, minuten: Math.round(heutige.reduce((s, a) => s + Math.max(0, a.fertig - a.start) / 60000, 0)),
-      uebernommen: zahl("uebernommen"), nachgebessert: zahl("nachgebessert"), verworfen: zahl("verworfen") },
-    stunden: stunden.map(s => Math.round(s * 10) / 10),
+    heute: basis.heute,
+    stunden: basis.stunden,
+    nach: {
+      cluster: nachCluster,
+      ki3: nachKi3
+    }
   };
 }
 

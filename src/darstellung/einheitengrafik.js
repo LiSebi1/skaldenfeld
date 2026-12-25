@@ -53,6 +53,8 @@ const METALL = [null,
 // Hrafnkel (gegner_jarl) ist etwas größer als der Jarl (nur Optik: Treffer, Reichweite, Auswahl hängen an den Daten, nicht an der Zeichnung) und trägt
 // roten Umhang und ein kleines Rabenbanner im Rücken, damit er zwischen den dunklen Rabenkriegern sofort auffällt.
 export const HRAFNKEL_GROESSE = 1.25;
+// Steht der Gegner direkt davor (o.nah, siehe armee.js nahkampf): Bogen auf den Rücken, Kurzschwert in die Hand
+const NAH = { bogen: false, bogenRuecken: true, waffe: "schwert", klinge: 5.0 };
 const MIT_AUSRUESTUNG = ["jarl", "krieger", "speertraeger", "berserker", "bogenschuetze"];
 let _M = null, _stufe = 0;
 // Hrafnkel (Frostpakt): _Z = { wut, eis } nur während seines Aufrufs gesetzt (wut = unter 50 % LP, eis = Eispanzer aktiv)
@@ -438,7 +440,8 @@ function mensch(c, D, pose, t) {
     }
   }
   // Köcher (hinter dem Körper)
-  if (D.bogen) {
+  if (D.bogenRuecken) { c.save(); c.translate(-2.6, -6.6); c.rotate(-0.5); bogen(c, 0, 0, 0); c.restore(); }
+  if (D.bogen || D.bogenRuecken) {
     c.save(); c.translate(-2.4, -6.4); c.rotate(-0.35);
     c.fillStyle = fc("#7a5530"); c.strokeStyle = KONTUR; c.lineWidth = 0.55;
     c.beginPath(); c.rect(-1.0, -1.0, 2.0, 5.2); c.fill(); c.stroke();
@@ -539,7 +542,7 @@ function mensch(c, D, pose, t) {
       if (_M) for (const [x, y] of [[hx1, hy1], [hx2, hy2]]) { c.strokeStyle = fc(_M.helm); c.lineWidth = 0.9; c.beginPath(); c.arc(x, y, 0.95, 0, 7); c.stroke(); }   // Armreif
       else for (const [x, y] of [[hx1, hy1], [hx2, hy2]]) { c.strokeStyle = fc("#4a3420"); c.lineWidth = 0.8; c.beginPath(); c.arc(x, y, 0.95, 0, 7); c.stroke(); }   // Lederband
     } else {
-      const wa = a + (pose === "angriff" ? 0.15 : 0), wl = D.waffe === "schwert" ? (D.s > 1.2 ? 7.4 : 6.2) : 5.2;
+      const wa = a + (pose === "angriff" ? 0.15 : 0), wl = D.klinge || (D.waffe === "schwert" ? (D.s > 1.2 ? 7.4 : 6.2) : 5.2);
       if (D.frost) {   // Runenschwert: blau glühende Klinge mit Schein, Runen und Funken
         const dx = Math.cos(wa), dy = Math.sin(wa), nx = -dy, ny = dx, ex = hx1 + dx * wl, ey = hy1 + dy * wl, wut = _Z && _Z.wut;
         const pu = 0.6 + 0.4 * Math.sin(t / (wut ? 110 : 240));
@@ -722,7 +725,7 @@ export function zeichneEinheit(ctx, sx, sy, o = {}) {
   try {
     if (typ === "frostkriecher") frostkriecher(c, pose, t);
     else if (typ === "hoehlenwicht") hoehlenwicht(c, pose, t);
-    else mensch(c, MENSCH[typ], pose, t);
+    else mensch(c, o.nah && pose === "angriff" && MENSCH[typ].bogen ? { ...MENSCH[typ], ...NAH } : MENSCH[typ], pose, t);
   } finally { _fl = 0; _M = null; _stufe = 0; _Z = null; }
   c.restore();
 }

@@ -49,6 +49,10 @@ const begehbarFn = (karte, themen, z) => {
 // ---------- Hilfen ----------
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export function einheitDef(E, typ) { return E.einheiten[typ] || null; }
+// Nahkampf einer Fernkampf-Einheit (einheiten.json „nah“): Steht der Gegner direkt davor, zieht der Bogenschütze ein Kurzschwert
+export function nahkampf(d, abstand) {
+  return !!(d && d.nah && abstand <= d.nah.ab);
+}
 // WIRKSAME Kampfwerte einer Einheit: Grundwerte aus einheiten.json + Ausrüstung aus der Schmiede (z.armee.ausruestung)
 // für deine Krieger, Bogenschützen und den Jarl (E.ausruestung.fuer). Gegner, Türme und Aufgebot: nur Grundwerte.
 export function wirksameWerte(z, E, u) {
@@ -805,17 +809,27 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
       const dd = dist(u, feind);
       if (dd <= d.reichweite + 0.35) {
         u.pose = "angriff"; u.pfad = []; u.endpunkt = null;
+        if (d.nah) u.nah = nahkampf(d, dd);
         u.blick = feind.x - feind.y - (u.x - u.y) >= 0 ? "rechts" : "links";
         u.cd -= s;
         if (u.cd <= 0) {
           // Ausrüstung (wirksame Werte) + Jarl-Schlachtruf obendrauf
           // Speerträger (gegen_gross): mehrfacher Angriff gegen große Bestien (einheiten.json „gross“: Höhlenwicht, Fjordbestie …)
           const mal = d.gegen_gross && einheitDef(E, feind.typ)?.gross ? d.gegen_gross : 1;
-          const grund = Math.max(1, wirksameWerte(z, E, u).angriff * mal - (wirksameWerte(z, E, feind).ruestung || 0));
+          const istNah = !!(d.nah && u.nah);   // Bogenschütze mit dem Schwert: Angriff des Schwerts, die Ausrüstung wirkt weiter
+          const werteAngreifer = wirksameWerte(z, E, u);
+          const werteVerteidiger = wirksameWerte(z, E, feind);
+          let angriff = werteAngreifer.angriff;
+          if (istNah) angriff += d.nah.angriff - d.angriff;
+          let ruestung = werteVerteidiger.ruestung || 0;
+          const dFeind = einheitDef(E, feind.typ);
+          if (dFeind?.nah && nahkampf(dFeind, dd)) ruestung += dFeind.nah.ruestung;
+          const grund = Math.max(1, angriff * mal - ruestung);
           const schaden = u.schlachtruf && u.schlachtruf.bis > a.zeit ? Math.round(grund * (1 + u.schlachtruf.staerke) * 10) / 10 : grund;   // Jarl-Schlachtruf
           feind.lp -= schaden; feind.getroffen = a.zeit; feind.imKampf = a.zeit;
-          u.cd = u.wut && d.wut ? d.takt * (1 - (d.wut.takt || 0)) : d.takt;   // Wut: schnellere Schläge
-          const fern = d.reichweite > 1.5;
+          const istTakt = istNah ? d.nah.takt : d.takt;
+          u.cd = u.wut && d.wut ? istTakt * (1 - (d.wut.takt || 0)) : istTakt;   // Wut: schnellere Schläge
+          const fern = d.reichweite > 1.5 && !istNah;
           if (fern) ev.push({ art: "pfeil", vonId: u.id, zielId: feind.id, x0: u.x, y0: u.y, x1: feind.x, y1: feind.y });
           ev.push({ art: "treffer", vonId: u.id, zielId: feind.id, x: feind.x, y: feind.y, schaden, fern });
           if (d.boss?.frostschlag) frostschlag(z, E, u, d, feind, ev);

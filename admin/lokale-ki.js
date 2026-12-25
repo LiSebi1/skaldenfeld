@@ -66,8 +66,15 @@
     l.forEach(function (a, i) { var c = h.children[i].querySelector(".ki-chat"); setze(c, verlauf(a)); if (mit) c.scrollTop = c.scrollHeight;
       setze(h.children[i].querySelector(".ki-einzel"), einzelheiten(a)); klappen(h.children[i], a); });
   }
+  function auswahl() {
+    var w = $("ki-wahl").value;
+    if ((w === "cluster" || w === "ki3") && R.nach && R.nach[w]) {
+      return R.nach[w];
+    }
+    return { heute: R.heute || {}, stunden: R.stunden || [] };
+  }
   function kurve() {
-    var st = R.stunden || [], max = Math.max(60, Math.max.apply(null, st.concat([0]))), h0 = new Date(jetzt()).getHours();
+    var st = auswahl().stunden || [], max = Math.max(60, Math.max.apply(null, st.concat([0]))), h0 = new Date(jetzt()).getHours();
     var std = function (i) { return (h0 - 23 + i + 48) % 24; };
     setze($("ki-kurve"), st.map(function (m, i) { var h = Math.max(2, m / max * 112); return '<rect tabindex="0" data-t="' + std(i) + " Uhr: " + Math.round(m) + ' Min" x="' + (i * 30 + 3) + '" y="' + (122 - h) + '" width="24" height="' + h + '" rx="3"><title>' + std(i) + " Uhr: " + Math.round(m) + " Min</title></rect>"; }).join("") +
       st.map(function (m, i) { return std(i) % 6 === 0 ? '<text x="' + (i * 30 + 3) + '" y="142">' + std(i) + " Uhr</text>" : ""; }).join(""));
@@ -81,7 +88,7 @@
     (R.laufend || []).forEach(function (a, i) { var el = $("ki-laeufe").children[i]; if (el) zeitZeigen(el, a); });
   }
   function malen() {
-    var alt = !R.letzte || jetzt() - R.letzte > 90000, h = R.heute || {};
+    var alt = !R.letzte || jetzt() - R.letzte > 90000, h = auswahl().heute || {};
     setze($("ki-rechner"), (R.rechner || []).map(function (r) { return rechner(r, alt); }).join(""));
     laeufe();
     setze($("ki-liste"), (R.liste || []).length ? R.liste.map(function (a) { var e = ERG[a.ergebnis] || ["wird geprüft", "dim"]; return "<li><span>" + esc(a.titel) + "</span><span>" + KURZ[a.rechner] + "</span><span>" + dauer(a.fertig - a.start) + '</span><span class="ki-marke ' + e[1] + '">' + e[0] + '</span><span class="dim">' + wann(a.fertig) + "</span></li>"; }).join("") : '<li class="dim">Noch keine Aufträge.</li>');
@@ -106,6 +113,17 @@
     offen[k.dataset.ki] = !offen[k.dataset.ki]; try { localStorage.setItem("skaldenfeld-admin-ki", JSON.stringify(offen)); } catch (err) { /* egal */ }
     (R.laufend || []).forEach(function (a, i) { klappen($("ki-laeufe").children[i], a); });
   });
+  // Auswahl speichern und anwenden
+  $("ki-wahl").onchange = function() {
+    try { localStorage.setItem("skaldenfeld-admin-ki-wahl", this.value); } catch(e) {}
+    if (R) malen();
+  };
+  try {
+    var gespeicherteWahl = localStorage.getItem("skaldenfeld-admin-ki-wahl");
+    if (gespeicherteWahl === "cluster" || gespeicherteWahl === "ki3") {
+      $("ki-wahl").value = gespeicherteWahl;
+    }
+  } catch(e) {}
   $("ki-roll").onclick = function () { mit = !mit; this.textContent = mit ? "Anhalten" : "Weiter mitrollen"; this.setAttribute("aria-pressed", String(!mit)); };
   ["mouseover", "click", "focusin"].forEach(function (e) { $("ki-kurve").addEventListener(e, function (ev) { if (ev.target.dataset && ev.target.dataset.t) $("ki-stunde").textContent = ev.target.dataset.t; }); });
 })();

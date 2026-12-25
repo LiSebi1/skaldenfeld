@@ -261,3 +261,11 @@ test("Auftrag über eine Stundengrenze", () => {
   gleich(ansicht.stunden[idx17], 30, "30 Minuten in Stunde 17");
   gleich(ansicht.stunden[idx16], 30, "30 Minuten in Stunde 16");
 });
+
+test("Auswahl Cluster oder KI 3: Zahlen und Stunden je Rechner, zusammen wie bisher", () => {
+  const J = Date.UTC(2026, 11, 25, 17, 30), z = kiNeu(), u = (h, m) => Date.UTC(2026, 11, 25, h, m);
+  kiAufnehmen(z, { rechner: [], auftraege: [{ id: "a", titel: "A", rechner: "cluster", start: u(16, 0), fertig: u(16, 30), ergebnis: "uebernommen", verlauf: [] }, { id: "b", titel: "B", rechner: "ki3", start: u(17, 0), fertig: u(17, 20), ergebnis: "verworfen", verlauf: [] }] }, J);
+  const v = kiAnsicht(z, J), c = v.nach.cluster, k = v.nach.ki3;
+  gleich([v.heute.anzahl, c.heute.anzahl, c.heute.minuten, c.heute.uebernommen, k.heute.minuten, k.heute.verworfen, c.stunden[22], k.stunden[23], v.stunden[22]].join(), "2,1,30,1,20,1,30,20,30");
+  gleich(c.stunden[23], 0); gleich(k.heute.uebernommen, 0);
+});

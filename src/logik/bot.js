@@ -637,6 +637,8 @@ function militaerWuensche(L, ws, add) {
   if (brauchtHalle) add(bauWunsch("kriegerhalle", "Armee", { kern: true }));
   const halle = gebaeudeListe("kriegerhalle").find(fertig);
   if (halle) {
+    // Halle auf Stufe 2 für Bogenschützen, sobald ein Grundstock an Axtkriegern steht, genug Holz da ist und die Erz-Kette steht (sie geht vor)
+    if (halle.g.stufe < 2 && wuenscheBogen() && !bedrohung() && (z.lager.holz || 0) >= 60 && (!L.kette.erze.length || hat("schmelze") > 0)) add(ausbauWunsch(halle.gid, halle.nr, "Bogenschützen", true));
     const s = armeeSoll(L);
     L.armee = s;
     if (s.ist < s.soll) {
@@ -647,7 +649,7 @@ function militaerWuensche(L, ws, add) {
       const speer = A.spielerEinheiten(z).filter((u) => u.typ === "speertraeger").length;
       const speerGeht = (z.freigeschaltet.speertraeger || 0) >= 1 && halle.g.stufe >= 2 && W.maxStufe(z, D, "kriegerhalle") >= 2;
       const typ = grossZiel && speerGeht && speer < Math.max(4, kr) ? "speertraeger"   // Heerfahrt 2: gegen Eisriese & Co. Speere
-        : W.maxStufe(z, D, "kriegerhalle") >= 2 && (halle.g.stufe >= 2) && arch * 2 < kr ? "bogenschuetze" : "krieger";
+        : W.maxStufe(z, D, "kriegerhalle") >= 2 && (halle.g.stufe >= 2) && !grossZiel && arch * 2 < kr ? "bogenschuetze" : "krieger";
       const siedlerOk = z.siedler - W.rekruten(z) >= Math.max(6, Math.floor(L.stellen * 0.8)) || (bedrohung() && A.spielerEinheiten(z).length < 3 && z.siedler >= 4);
       if (!siedlerOk) stauMelde("siedler:wenig", `Zu wenig Siedler für mehr Soldaten (${z.siedler} Siedler, Wirtschaft braucht ~${Math.max(6, Math.floor(L.stellen * 0.8))}) – Bot wartet auf Wachstum`);
       if (W.rekruten(z) < 2 && siedlerOk) add({ id: "ausbilden:" + typ, name: `${E.einheiten[typ].name} ausbilden (Soll ${s.soll}, Ist ${s.ist})`, art: "ausbilden", typ, gid: halle.gid, nr: halle.nr, kosten: E.einheiten[typ].kosten, kern: !!bot.wartetAuf, reserve: { nahrung: 25 } });

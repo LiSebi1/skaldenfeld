@@ -20,6 +20,8 @@ import { einfuehrungAn } from "./einfuehrung.js";
 import { speicher, kontoStart, abgleich, allesHochladen, angemeldet, zeigeAnmeldung, abmelden, neuRegistriertAbholen, beanspruchen, istPassiv, beiUeberholt, zeigeUeberholt, neuLaden, vorherigerStand, vorherigenVerwerfen, vorherigenSichern } from "./konto.js";
 import { zeigeStartseite } from "./startseite.js";
 import { zeigeKriegsrat } from "./kriegsrat.js";
+import { zeigeSpielstaende } from "./spielstandfenster.js";
+import { laden as platzLaden, platzSchluessel, PLAETZE as SPEICHERPLAETZE } from "../logik/spielstaende.js";
 import { karteVorbereiten, speicherName, KARTEN as FREIE_KARTEN } from "../logik/freiesspiel.js";
 import { adresse as freiAdresse, ausAdresse as freiAusAdresse } from "../logik/kriegsrat.js";
 import * as HF from "../logik/herausforderung.js";
@@ -238,6 +240,7 @@ async function start() {
         document.getElementById("startseite")?.remove();
         zeigeKriegsrat({ kamp, onZurueck: () => zeigeStart(),
           gespeichert: (id) => { try { const z = JSON.parse(speicher.lies(speicherName({ karte: id })) || "null"); return z ? { platz: 0, vorrat: "normal", ...(z.frei || {}) } : null; } catch (_) { return null; } },
+          staende: { sp: speicher, onLaden: (nr) => { const l = platzLaden(speicher, nr); if (!l) return false; speicher.setze(speicherName(l), l.stand); allesHochladen(); weiter({ karte: l.karte, frei: { karte: l.karte, ...l.frei, modus: "friedlich" } }); return true; } },
           onStart: (a, neu) => { if (neu) speicher.loesche(speicherName(a)); allesHochladen(); weiter({ karte: a.karte, frei: a }); } });
         document.body.dataset.status = "kriegsrat";
       };
@@ -250,7 +253,7 @@ async function start() {
           onEinfuehrung: () => { speicher.loesche(EF.SPEICHER); weiter({ einfuehrung: true }); } });   // Wiederholen: startet immer neu
         document.body.dataset.status = "startseite";
       };
-      abgleichBeiRueckkehr([KAMPAGNE_SPEICHER, ...MI.alleMissionen(K).map((m) => missionSpeicher(m.id)), ...FREIE_KARTEN.map((k) => speicherName({ karte: k.id }))]);
+      abgleichBeiRueckkehr([KAMPAGNE_SPEICHER, ...MI.alleMissionen(K).map((m) => missionSpeicher(m.id)), ...FREIE_KARTEN.map((k) => speicherName({ karte: k.id })), ...Array.from({ length: SPEICHERPLAETZE }, (_, i) => platzSchluessel(i + 1))]);
       const vEl = document.getElementById("version"); if (vEl) vEl.textContent = "v" + VERSION;
       document.body.dataset.version = VERSION;
       // Nach dem Laden/Anmelden zuerst der Startbildschirm; Direktlinks (?ansicht=kampagne, Bot, Mitschauen) gehen wie bisher zur Karte
@@ -850,7 +853,7 @@ async function start() {
       return el("div", { class: "opt" + (k.ok ? "" : " aus") + (k.gesperrt ? " gesperrt" : "") },
         el("div", { class: "oben" }, el("div", { class: "oi" }, einheitIcon(typ)),
           el("div", { class: "ot" }, el("b", {}, tx(d, "name")),
-            el("div", { class: "dim kl" }, "❤ " + d.lp + " · ⚔ " + w.angriff + " · 🛡 " + w.ruestung + tr(" · Reichweite ", " · Range ") + eine(d.reichweite)
+            el("div", { class: "dim kl" }, "❤ " + d.lp + " · ⚔ " + w.angriff + " · 🛡 " + w.ruestung + tr(" · Reichweite ", " · Range ") + eine(d.reichweite) + (d.nah ? tr(" · 🗡 im Nahkampf ", " · 🗡 in melee ") + (w.angriff + d.nah.angriff - d.angriff) : "")
               + (w.ausruestung ? " · " + ausruestungName(w.ausruestung) : "")))),
         el("div", { class: "unten" }, chipsVon(d.kosten, k.fehlt)),
         el("div", { class: "unten" },
@@ -2084,6 +2087,24 @@ async function start() {
     neuT = performance.now(); neuKnopf.classList.add("sicher"); neuKnopf.textContent = tr("Sicher?", "Sure?");
   };
 
+  // ---------- Freies Spiel: 💾 Speichern und Laden ----------
+  if (freiWahl) {
+    const k = el("button", { id: "b-staende", class: "neu", type: "button", "aria-label": tr("Speichern und Laden", "Save and load"), title: tr("Speichern und Laden", "Save and load") }, "💾", el("span", { class: "lang" }, tr(" Speichern", " Save")));
+    k.onclick = () => {
+      const vorTempo = tempoFaktor; setzeTempo(0);
+      zeigeSpielstaende({ sp: speicher, aktuell: { stand: () => { speichere(); return W.speichern(zustand); }, name: gname(karte) },
+        ladeFrage: (p) => p.karte !== karte.id && speicher.lies(speicherName(p)) ? tr("Ersetzt dein Dorf dort. Laden?", "Replaces your village there. Load?") : tr("Jetziges Spiel verlassen?", "Leave current game?"),
+        onZu: () => { if (vorTempo > 0 && tempoFaktor === 0) setzeTempo(vorTempo); },
+        onLaden: (nr) => {
+          const l = platzLaden(speicher, nr); if (!l) return;
+          setzeTempo(0); efBeendet = true;   // ab hier nichts mehr vom jetzigen Spiel speichern
+          speicher.setze(speicherName(l), l.stand); allesHochladen();
+          history.replaceState(null, "", freiAdresse({ karte: l.karte, ...l.frei })); merkeAdresse(); neuLaden();
+        } });
+    };
+    document.getElementById("b-neu")?.before(k);
+  }
+
   // ---------- Handy: ⋯-Menü in der Titelzeile ----------
   // Am Handy (kleinesGeraet) sind Vollbild, Ton, Bot (🤖), App (📲) und Neu (↻) aus der Titelzeile ins ⋯-Menü gewandert (CSS
   // blendet die echten Knöpfe dort aus, sie bleiben aber im Dokument). Jeder Eintrag drückt den echten Knopf – so tut er
@@ -2095,12 +2116,13 @@ async function start() {
       { k: document.querySelector(".titel .vollbild-knopf"), name: "vollbild" },
       { k: document.querySelector(".titel .ton-knopf"), name: "ton" },
       { k: document.getElementById("b-bot"), name: "bot" },
+      { k: document.getElementById("b-staende"), name: "staende" },
       { k: document.getElementById("b-app"), name: "app" },
       { k: neuKnopf, name: "neu" },
     ].filter((x) => x.k && !x.k.hidden);
     const beschriftung = (x) => {
-      const sym = { ton: x.k.textContent.trim() || "🔊", bot: "🤖", app: "📲", neu: "↻" };
-      const text = { vollbild: x.k.title || tr("Vollbild", "Fullscreen"), ton: tr("Ton", "Sound"), bot: tr("Zuschau-Bot", "Spectator bot"), app: tr("App installieren", "Install app"), neu: neuKnopf.classList.contains("sicher") ? tr("Sicher? Nochmal tippen", "Sure? Tap again") : tr("Mission neu starten", "Restart mission") }[x.name];
+      const sym = { ton: x.k.textContent.trim() || "🔊", bot: "🤖", app: "📲", neu: "↻", staende: "💾" };
+      const text = { vollbild: x.k.title || tr("Vollbild", "Fullscreen"), ton: tr("Ton", "Sound"), bot: tr("Zuschau-Bot", "Spectator bot"), app: tr("App installieren", "Install app"), staende: tr("Speichern und Laden", "Save and load"), neu: neuKnopf.classList.contains("sicher") ? tr("Sicher? Nochmal tippen", "Sure? Tap again") : tr("Mission neu starten", "Restart mission") }[x.name];
       const ic = x.name === "vollbild" ? (x.k.querySelector("svg")?.cloneNode(true) || "⛶") : sym[x.name];
       return [el("span", { class: "me-ic" }, ic), el("span", { class: "me-tx" }, text)];
     };

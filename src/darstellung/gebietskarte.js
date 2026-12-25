@@ -1243,7 +1243,7 @@ export class GebietskarteAnsicht {
         if (bestie && u.pose === "angriff") schlag = Math.max(0, Math.min(1, 1 - (u.cd || 0) / (E?.einheiten?.fjordbestie?.takt || 1.5)));   // Hieb im Takt der Logik
         if (u.rolle === "landwehr") this._landwehr(ctx, it.mx, it.my, u, ta, gt);
         else zeichneEinheit(ctx, it.mx, it.my, { typ: u.typ, pose: u.pose, blick: riese ? u.blick : gw.blick, t: riese ? this._echtT : ta, getroffen: gt, seite: u.seite, ausruestung: ausruestungsStufe({ armee: this.armee }, u.typ),
-          lauf: bestie ? this._bestien.schritt(u.id, it.mx, it.my, BESTIE_HOEHE, this._echtT) : null, wut: !!(max && u.lp / max < 0.5), riesenWut, eispanzer: !!(u.eispanzer && u.eispanzer.bis > this.armee.zeit), gang, schlag, takt });   // wut/eispanzer: nur Boss Hrafnkel (Akt 2) wertet es aus
+          lauf: bestie ? this._bestien.schritt(u.id, it.mx, it.my, BESTIE_HOEHE, this._echtT) : null, nah: !!u.nah, wut: !!(max && u.lp / max < 0.5), riesenWut, eispanzer: !!(u.eispanzer && u.eispanzer.bis > this.armee.zeit), gang, schlag, takt });   // wut/eispanzer: nur Boss Hrafnkel (Akt 2) wertet es aus
         if (riese) this._riesen.zeichneStaub(ctx, this._echtT, u.id);
         if (bestie) this._bestien.zeichneStaub(ctx, this._echtT);
         this._dekoVorFigur(ctx, u.x, u.y, it.mx, it.my, riese ? 40 : bestie ? 26 : 14, !riese);

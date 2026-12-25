@@ -4,6 +4,28 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.187 — 25.12.2026
+Speichern und Laden im Freien Spiel, stärkere Bogenschützen mit Kurzschwert.
+
+### Hinzugefügt
+- **Freies Spiel, Speichern und Laden:** sechs Speicherplätze mit eigenem Namen, im Spiel über 💾, im Kriegsrat über „Laden“. Vor dem Überschreiben, Löschen und Verlassen wird nachgefragt. Die Plätze wandern mit dem Konto auf andere Geräte.
+- **Bogenschützen mit Kurzschwert:** Steht der Gegner direkt vor ihnen, wandert der Bogen auf den Rücken und sie kämpfen mit dem Schwert (Angriff 8, Rüstung +1).
+- **Stärkerer Bogen:** Angriff 9 statt 7, schnellere Schüsse (1,3 statt 1,6 Sekunden), 55 statt 45 Lebenspunkte. Die Kosten bleiben bei 30 Holz. Der Nahkampfwert steht bei der Ausbildung dabei.
+- **Admin „Lokale KI“:** Der Kasten „Heute“ lässt sich auf Alle, Cluster oder KI 3 umstellen.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`), darunter neue Tests für Speicherplätze, Bogen und Schwert.
+- Browser (Chromium) in PC- und iPhone-Größe: speichern, laden, überschreiben, löschen, Laden aus dem Kriegsrat.
+- 20 Probekämpfe gegen 10 Rabenkrieger: 5 Axtkrieger mit 3 Bogenschützen gewinnen jetzt alle, vorher keinen.
+- Balance mit simulierten Durchläufen in Mission 3 und 5: gleich viele oder mehr Siege.
+- Nicht selbst geprüft: echtes iPad/iPhone.
+
+### Danke
+- Sebastian
+
 ## 0.7.186 — 25.12.2026
 Das Freie Spiel ist da: eigene Karten, Startplatz wählen und in Ruhe bauen.
 

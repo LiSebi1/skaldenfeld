@@ -5,6 +5,7 @@ import { KARTEN, VORRAETE, karteVorbereiten, speicherName } from "../src/logik/f
 import { PLAETZE } from "../src/darstellung/kriegsrat.js";
 import { SCHLUESSEL_MUSTER } from "../server/konto.js";
 import { erzeugeKarte } from "../src/logik/gebietskarte.js";
+import { platzSchluessel, speichern, laden, liste, PLAETZE as SPEICHERPLAETZE } from "../src/logik/spielstaende.js";
 import * as W from "../src/logik/wirtschaft.js";
 import * as A from "../src/logik/armee.js";
 import * as KI from "../src/logik/ki.js";
@@ -45,6 +46,19 @@ test("Alles baubar (Wunsch Sebastian 25.12.2026): jedes Gebäude hat auf jeder K
     wahr(karte.gebiete.filter((g) => g.bauplaetze.some((p) => p.kai)).length >= 2, k.id + ": mindestens zwei Häfen");
     for (const erz of ["kupfererz", "zinnerz", "eisenerz"]) wahr(karte.gebiete.some((g) => (g.ressourcen[erz] || 0) > 0), k.id + ": " + erz);
   }
+});
+test("Speicherplätze: Server nimmt die Namen an, echter Spielstand kommt unverändert zurück und lädt, verschluckter Speicherfehler wird gemeldet", () => {
+  for (let n = 1; n <= SPEICHERPLAETZE; n++) wahr(SCHLUESSEL_MUSTER.test(platzSchluessel(n)));
+  const def = karteVorbereiten(j("karten/dreibund.json"), { karte: "dreibund", platz: 1, vorrat: "viel" }), karte = erzeugeKarte(def, T), z = W.neueWirtschaft(karte, def, D); z.frei = { platz: 1, vorrat: "viel" };
+  const m = new Map(), sp = { lies: (k) => m.get(k) ?? null, setze: (k, v) => m.set(k, v), loesche: (k) => m.delete(k) };
+  gleich(speichern(sp, 3, W.speichern(z), "Mein Dorf", 5).ok, true); const l = laden(sp, 3);
+  gleich(l.stand, W.speichern(z)); gleich(l.frei, { platz: 1, vorrat: "viel" }); wahr(W.laden(l.stand, karte), "lädt"); gleich(liste(sp)[2].gebiete, 1);
+  gleich(speichern({ ...sp, setze() {} }, 4, W.speichern(z), "x", 5).ok, false, "Browser-Speicher voll, Fehler verschluckt");
+});
+test("Speichern nur im Freien Spiel: Knopf 💾 nur dort, Fenster auch über dem Kriegsrat sichtbar", () => {
+  const h = lies("src/darstellung/heerfahrt.js"), i = h.indexOf('id: "b-staende"');
+  wahr(i > 0 && h.lastIndexOf("if (freiWahl) {", i) > i - 120, "Knopf nur im Freien Spiel");
+  wahr(lies("heerfahrt.html").includes(":not(#kriegsrat):not(#sl-fenster)"));
 });
 test("Einbau: Startkarte öffnet den Kriegsrat, er ist auf dem Startbildschirm sichtbar, „zuletzt“ bleibt bei der Kampagne", () => {
   const h = lies("src/darstellung/heerfahrt.js"), html = lies("heerfahrt.html");
