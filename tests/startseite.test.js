@@ -11,6 +11,15 @@ const UMLAUT = /[äöüÄÖÜß]/;
 
 console.log("Startbildschirm:");
 
+test("Freies Spiel", () => {
+  gleich(startTexte(K, MI.neueKampagne()).frei.titel, "Freies Spiel");
+  spracheFestlegen("en");
+  gleich(startTexte(K, MI.neueKampagne()).frei.titel, "Free play");
+  spracheFestlegen("de");
+  gleich(startseiteZeigen("?frei=zwillingsufer&platz=1"), false);
+  gleich(startseiteZeigen(""), true);
+});
+
 // Kampagne mit Siegen: erste n Missionen gewonnen (je `sterne` Sterne)
 const stand = (n, sterne = 2) => { const k = MI.neueKampagne(); MS.slice(0, n).forEach((m) => { k.missionen[m.id] = { sterne, ruhm: 10 }; }); return k; };
 

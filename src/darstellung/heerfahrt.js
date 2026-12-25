@@ -19,6 +19,9 @@ import * as EF from "../logik/einfuehrung.js";
 import { einfuehrungAn } from "./einfuehrung.js";
 import { speicher, kontoStart, abgleich, allesHochladen, angemeldet, zeigeAnmeldung, abmelden, neuRegistriertAbholen, beanspruchen, istPassiv, beiUeberholt, zeigeUeberholt, neuLaden, vorherigerStand, vorherigenVerwerfen, vorherigenSichern } from "./konto.js";
 import { zeigeStartseite } from "./startseite.js";
+import { zeigeKriegsrat } from "./kriegsrat.js";
+import { karteVorbereiten, speicherName, KARTEN as FREIE_KARTEN } from "../logik/freiesspiel.js";
+import { adresse as freiAdresse, ausAdresse as freiAusAdresse } from "../logik/kriegsrat.js";
 import * as HF from "../logik/herausforderung.js";
 import { zeigeHfErgebnis, ergebnisSenden, ranglisteHolen, wertungKurz, wertungText, zeigeGewinne, titelAbzeichen } from "./rangliste.js";
 import { startseiteZeigen } from "../logik/startseite.js";
@@ -180,13 +183,16 @@ async function start() {
   if (!zuschauLauf && !hfWoche && !efModus && EF.startetNachRegistrierung({ neuRegistriert: neuRegistriertAbholen(), angemeldet: !!angemeldet(), kamp })) {
     speicher.loesche(EF.SPEICHER); location.replace("./?einfuehrung=1"); return;
   }
+  // Freies Spiel (Kriegsrat): ?frei=<karte>&platz=&vorrat= – eine gesperrte oder unbekannte Karte führt zum Kriegsrat
+  let freiWahl = zuschauLauf || hfWoche || efModus ? null : freiAusAdresse(location.search, kamp);
+  if (freiWahl) { kartenParam = freiWahl.karte; missionId = ""; }
   if (efModus) { K = EF.einfuehrungK(K0, EFD); missionId = EF.MISSION_ID; kartenParam = ""; }
   // Direkt geöffnet (Neuladen, App wieder geöffnet, nach dem Abgleich): zuletzt wurde woanders etwas anderes gespielt → dorthin
   // – aber nur, wenn dieser Tab die Adresse schon selbst geöffnet hatte; ein angeklickter Link gilt so, wie er ist
   const EIGENE = "skaldenfeld-eigene-adresse";
   const merkeAdresse = () => { try { sessionStorage.setItem(EIGENE, location.search); } catch (_) {} };
   let eigene = null; try { eigene = sessionStorage.getItem(EIGENE); } catch (_) {}
-  const umleiten = zuschauLauf || hfWoche ? null : efModus ? null : MI.weiterleitungBeimStart(K, kamp, { mission: missionId, karte: kartenParam }, eigene, location.search);
+  const umleiten = zuschauLauf || hfWoche || freiWahl || q.has("kriegsrat") ? null : efModus ? null : MI.weiterleitungBeimStart(K, kamp, { mission: missionId, karte: kartenParam }, eigene, location.search);
   if (umleiten) { location.replace(umleiten === "./" ? "./?ansicht=kampagne" : umleiten); return; }   // „Kampagne“ = die Karte, nicht der Startbildschirm
   merkeAdresse();
   schneeEinrichten();   // Schneefall in der Julzeit (ein Canvas, abschaltbar in den Einstellungen)
@@ -227,27 +233,36 @@ async function start() {
           konto: kontoDaten });
         document.body.dataset.status = "kampagne";
       };
+      // Freies Spiel: Karte, Startplatz und Vorräte wählen; ein gespeichertes Dorf je Karte kann weitergespielt werden
+      const zeigeFrei = () => {
+        document.getElementById("startseite")?.remove();
+        zeigeKriegsrat({ kamp, onZurueck: () => zeigeStart(),
+          gespeichert: (id) => { try { const z = JSON.parse(speicher.lies(speicherName({ karte: id })) || "null"); return z ? { platz: 0, vorrat: "normal", ...(z.frei || {}) } : null; } catch (_) { return null; } },
+          onStart: (a, neu) => { if (neu) speicher.loesche(speicherName(a)); allesHochladen(); weiter({ karte: a.karte, frei: a }); } });
+        document.body.dataset.status = "kriegsrat";
+      };
       const zeigeStart = () => {
         document.getElementById("kampagne")?.remove();   // die Weltkarte räumt sich selbst auf
         zeigeStartseite({ K, kamp, version: VERSION, konto: kontoDaten, tonKnopf: () => tonKnopf("k-konto k-ton"), vollbildKnopf: () => vollbildKnopf("k-konto k-ton"),
           onWeiter: (id) => starten(id, false), onKampagne: zeigeKarte,
           onHerausforderung: (woche) => { allesHochladen(); weiter({ herausforderung: woche }); }, ranglisteOffen: q.has("rangliste"), onRangliste: gewinneEinloesen,
+          onFrei: zeigeFrei,
           onEinfuehrung: () => { speicher.loesche(EF.SPEICHER); weiter({ einfuehrung: true }); } });   // Wiederholen: startet immer neu
         document.body.dataset.status = "startseite";
       };
-      abgleichBeiRueckkehr([KAMPAGNE_SPEICHER, ...MI.alleMissionen(K).map((m) => missionSpeicher(m.id))]);
+      abgleichBeiRueckkehr([KAMPAGNE_SPEICHER, ...MI.alleMissionen(K).map((m) => missionSpeicher(m.id)), ...FREIE_KARTEN.map((k) => speicherName({ karte: k.id }))]);
       const vEl = document.getElementById("version"); if (vEl) vEl.textContent = "v" + VERSION;
       document.body.dataset.version = VERSION;
       // Nach dem Laden/Anmelden zuerst der Startbildschirm; Direktlinks (?ansicht=kampagne, Bot, Mitschauen) gehen wie bisher zur Karte
-      if (startseiteZeigen(location.search)) zeigeStart(); else zeigeKarte();
+      if (q.has("kriegsrat")) zeigeFrei(); else if (startseiteZeigen(location.search)) zeigeStart(); else zeigeKarte();
       ladeEvtlEin();   // Einladung „Skaldenfeld als App“ (Handy/Tablet, nicht als App, nicht kürzlich weggeklickt)
     });
-    missionId = wahl.mission || ""; kartenParam = wahl.karte || ""; hfWoche = wahl.herausforderung || "";
+    missionId = wahl.mission || ""; kartenParam = wahl.karte || ""; freiWahl = wahl.frei || null; hfWoche = wahl.herausforderung || "";
     if (wahl.einfuehrung) { efModus = true; K = EF.einfuehrungK(K0, EFD); missionId = EF.MISSION_ID; }
-    history.pushState(null, "", wahl.einfuehrung ? "./?einfuehrung=1" : wahl.herausforderung ? "./?herausforderung=" + wahl.herausforderung : wahl.mission ? "./?mission=" + wahl.mission : "./?karte=" + wahl.karte);
+    history.pushState(null, "", wahl.einfuehrung ? "./?einfuehrung=1" : wahl.herausforderung ? "./?herausforderung=" + wahl.herausforderung : wahl.frei ? freiAdresse(wahl.frei) : wahl.mission ? "./?mission=" + wahl.mission : "./?karte=" + wahl.karte);
     merkeAdresse();   // selbst geöffnet: beim Neuladen darf „zuletzt“ von einem anderen Gerät wieder weiterleiten
     window.addEventListener("popstate", () => location.reload());   // „Zurück“ (Browser/Wischgeste) → Kampagnenkarte neu laden
-    for (const e of document.querySelectorAll("#kampagne, #startseite, #st-fenster, #anmeldung, .app-einladung, .app-pfeil, #ton-feld, #rl-fenster")) e.remove();
+    for (const e of document.querySelectorAll("#kampagne, #startseite, #kriegsrat, #st-fenster, #anmeldung, .app-einladung, .app-pfeil, #ton-feld, #rl-fenster")) e.remove();
     document.body.classList.remove("auf-kampagne");
   }
   // Herausforderung: nur, wenn sie diese Woche läuft (der Server entscheidet); Kampagnen-Daten und -Stand werden durch Kopien ersetzt
@@ -266,10 +281,10 @@ async function start() {
   document.getElementById("b-neu")?.before(tonKnopf("neu"));   // 🔊 Ton: stumm, Lautstärken
   { const vb = vollbildKnopf("neu"); if (vb) document.querySelector(".titel .ton-knopf")?.before(vb); }   // Vollbild (PC/Mac/Linux/iPad)
   if (missionId && (!mission || (!zuschauLauf && !MI.missionOffen(K, kamp, missionId)))) { location.replace("./?ansicht=kampagne"); return; }
-  if (efModus) { /* Einführung: „zuletzt“ bleibt unberührt */ } else if (!zuschauLauf && !hfEintrag && MI.zuletztSetzen(kamp, { mission: missionId, karte: kartenParam })) speichereKampagne(kamp);   // für die anderen Geräte   // für die anderen Geräte
+  if (efModus) { /* Einführung: „zuletzt“ bleibt unberührt */ } else if (!zuschauLauf && !hfEintrag && !freiWahl && MI.zuletztSetzen(kamp, { mission: missionId, karte: kartenParam })) speichereKampagne(kamp);   // für die anderen Geräte   // für die anderen Geräte
   const kartenId = mission ? mission.karte : kartenParam;
   const roh = await lade("src/daten/karten/" + kartenId + ".json");
-  const def = mission ? MI.missionsKarte(K, mission.id, roh) : roh;
+  const def = mission ? MI.missionsKarte(K, mission.id, roh) : freiWahl ? karteVorbereiten(roh, freiWahl) : roh;
   const karte = erzeugeKarte(def, themen);
   const SPEICHER = efModus ? EF.SPEICHER : hfEintrag ? "skaldenfeld-hf-" + hfEintrag.woche : mission ? missionSpeicher(mission.id) : "skaldenfeld-heerfahrt-" + karte.id;   // Herausforderung: nie gespeichert/hochgeladen (jeder Versuch beginnt neu)
   const neuerStand = () => W.neueWirtschaft(karte, def, D);
@@ -286,6 +301,7 @@ async function start() {
   // (bis v0.7.80 verwarf das Spiel z. B. Stände mit weniger Bauplätzen und fing die Mission neu an)
   { const roh = speicher.lies(SPEICHER); if (roh && !ladeStand()) vorherigenSichern(SPEICHER, roh); }
   let zustand = ladeStand() || neuerStand();
+  if (freiWahl) zustand.frei ||= { platz: freiWahl.platz, vorrat: freiWahl.vorrat };   // damit der Kriegsrat zeigen kann, wo dein Dorf steht
   A.armeeAnlegen(karte, zustand, E, themen);   // auch für alte Spielstände ohne Armee
   KI.kiAnlegen(karte, zustand, D, E, themen, def);   // Gegner-KI (Etappe 4), ebenfalls für alte Spielstände
   if (mission) MI.missionAnlegen(karte, zustand, K, mission.id, kamp);   // Ziele, Ruhm (Etappe 5)
@@ -311,7 +327,7 @@ async function start() {
   } else if (mission) {   // in der Kampagne: „Zum Spiel“ wird „Kampagne“, Untertitel = Heerfahrt
     const zur = document.querySelector(".titel a"); if (zur) { zur.replaceChildren("🗺", el("span", { class: "lang" }, tr(" Kampagne", " Campaign"))); zur.href = "./?ansicht=kampagne"; }
     const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = tx(K.heerfahrten.find((h) => h.id === mission.heerfahrt) || K.heerfahrten[0], "name") + " · ";   // Heerfahrt der Mission
-  } else { const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = tr("Freies Spiel · ", "Free Play · "); const zur = document.querySelector(".titel a"); if (zur) zur.href = "./?ansicht=kampagne"; }
+  } else { const sub = document.querySelector(".titel .sub"); if (sub && sub.firstChild) sub.firstChild.textContent = tr("Freies Spiel · ", "Free Play · "); const zur = document.querySelector(".titel a"); if (zur) { zur.href = freiWahl ? "./?kriegsrat=1" : "./?ansicht=kampagne"; if (freiWahl) { zur.replaceChildren("⌂", el("span", { class: "lang" }, tr(" Freies Spiel", " Free Play"))); zur.setAttribute("aria-label", tr("Zum Freien Spiel", "To Free Play")); zur.title = tr("Zum Freien Spiel", "To Free Play"); } } }
   if (zustand.winter) document.body.classList.add("winter");
 
   const res = (id) => themen.ressourcen?.[id] || { name: id, icon: "▫️" };
@@ -1683,7 +1699,7 @@ async function start() {
       else if (e.art === "jarlZurueck") toast(tr("Der Jarl ist zurück", "The Jarl is back"));
       else if (e.art === "erobert") { toast(tr("⚔️ " + eN(e) + " erobert!", "⚔️ " + eN(e) + " conquered!")); neuZeichnen = true; }
       else if (e.art === "eishoehleZerstoert") toast(tr("🧊 Die Eishöhle in " + eN(e) + " ist zerstört" + (KI.eishoehlen(karte, zustand).length ? "" : " – von hier kommt kein Frost mehr"), "🧊 The ice cave in " + eN(e) + " is destroyed" + (KI.eishoehlen(karte, zustand).length ? "" : " – no more Frost comes from here")), false, true);
-      else if (e.art === "frostOhneHoehle") toast(tr("🔥 Keine Eishöhle mehr – die Frost-Überfälle sind vorbei!", "🔥 No ice cave left – the Frost raids are over!"), false, true);
+      else if (e.art === "frostOhneHoehle") freiWahl || toast(tr("🔥 Keine Eishöhle mehr – die Frost-Überfälle sind vorbei!", "🔥 No ice cave left – the Frost raids are over!"), false, true);
       else if (e.art === "befreit" && zustand.besitz[e.gid] !== "spieler") {
         const g = karte.gebiete.find((x) => x.id === e.gid);
         toast(tr("Wächter besiegt – " + (g ? g.name : "das Gebiet") + " wird dein, sobald es an dein Land grenzt", "Guardians defeated – " + (g ? gname(g) : "the territory") + " will be yours as soon as it borders your land"));

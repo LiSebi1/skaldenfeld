@@ -1,0 +1,100 @@
+{
+  "_hinweis": "Karte nur fürs freie Spiel (Kriegsrat). startplaetze = Gebiete, in denen ein Spieler beginnen kann (Reihenfolge = Platznummer).",
+  "id": "zwillingsufer",
+  "name": "Zwillingsufer",
+  "name_en": "Twin Shores",
+  "saat": 1207,
+  "breite": 38,
+  "hoehe": 34,
+  "rand": 2,
+  "freigeschaltet": {
+    "langhaus": 3,
+    "haus": 3,
+    "holzfaeller": 3,
+    "jaeger": 2,
+    "hof": 3,
+    "fischer": 2,
+    "getreidefarm": 3,
+    "steinmetz": 3,
+    "mine": 2,
+    "schmelze": 3,
+    "schmiede": 3,
+    "koehlerei": 3,
+    "handelsposten": 3,
+    "lager": 3,
+    "kriegerhalle": 3,
+    "speertraeger": 1,
+    "berserker": 1,
+    "wachturm": 2
+  },
+  "startplaetze": [
+    "westufer",
+    "ostufer"
+  ],
+  "fjorde": [
+    {
+      "punkte": [
+        [
+          1,
+          1
+        ],
+        [
+          7,
+          6
+        ],
+        [
+          11,
+          13
+        ],
+        [
+          16,
+          15
+        ]
+      ],
+      "breite": 4.2,
+      "breite_ende": 2.2
+    },
+    {
+      "punkte": [
+        [
+          37,
+          33
+        ],
+        [
+          30,
+          29
+        ],
+        [
+          26,
+          21
+        ],
+        [
+          20,
+          19
+        ]
+      ],
+      "breite": 4.2,
+      "breite_ende": 2.2
+    }
+  ],
+  "start": {
+    "lager": {
+      "holz": 100,
+      "stein": 0,
+      "nahrung": 100,
+      "silber": 40
+    },
+    "siedler": 5,
+    "gebaeude": []
+  },
+  "gebiete": [
+    {"id": "westufer", "name": "Westufer", "name_en": "West Shore", "thema": "wald", "zentrum": [10, 24], "groesse": 1.3, "besitz": "spieler", "bauplaetze": 6, "ressourcen": {"holz": 700, "nahrung": 300, "stein": 200}, "bonus": null, "eroberung": null},
+    {"id": "ostufer", "name": "Ostufer", "name_en": "East Shore", "thema": "wald", "zentrum": [27, 9], "groesse": 1.3, "besitz": "neutral", "bauplaetze": 6, "ressourcen": {"holz": 700, "nahrung": 300, "stein": 200}, "bonus": null, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "westwiese", "name": "Westwiese", "name_en": "West Meadow", "thema": "weide", "zentrum": [8, 13], "groesse": 1.0, "besitz": "neutral", "bauplaetze": 3, "ressourcen": {"holz": 150, "stein": 150, "nahrung": 250}, "bonus": {"text": "Hafen: Ein Handelsposten hier verkauft 50 % teurer und kauft 25 % billiger", "text_en": "Harbour: a Trading Post here sells 50 % higher and buys 25 % cheaper", "handel": {"verkauf": 1.5, "kauf": 0.75}, "hafen": true}, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "ostwiese", "name": "Ostwiese", "name_en": "East Meadow", "thema": "weide", "zentrum": [30, 21], "groesse": 1.0, "besitz": "neutral", "bauplaetze": 3, "ressourcen": {"holz": 150, "stein": 150, "nahrung": 250}, "bonus": {"text": "Hafen: Ein Handelsposten hier verkauft 50 % teurer und kauft 25 % billiger", "text_en": "Harbour: a Trading Post here sells 50 % higher and buys 25 % cheaper", "handel": {"verkauf": 1.5, "kauf": 0.75}, "hafen": true}, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "westbruch", "name": "Westbruch", "name_en": "West Quarry", "thema": "steinbruch", "zentrum": [19, 29], "groesse": 1.0, "besitz": "neutral", "bauplaetze": 3, "ressourcen": {"stein": 300, "kupfererz": 200, "zinnerz": 200, "eisenerz": 250}, "bonus": null, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "ostbruch", "name": "Ostbruch", "name_en": "East Quarry", "thema": "steinbruch", "zentrum": [18, 6], "groesse": 1.0, "besitz": "neutral", "bauplaetze": 3, "ressourcen": {"stein": 300, "kupfererz": 200, "zinnerz": 200, "eisenerz": 250}, "bonus": null, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "furtwest", "name": "Furt West", "name_en": "West Ford", "thema": "hain", "zentrum": [14, 19], "groesse": 0.8, "besitz": "neutral", "bauplaetze": 3, "ressourcen": {"holz": 150, "stein": 150}, "bonus": null, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "furtost", "name": "Furt Ost", "name_en": "East Ford", "thema": "hain", "zentrum": [22, 16], "groesse": 0.8, "besitz": "neutral", "bauplaetze": 3, "ressourcen": {"holz": 150, "stein": 150}, "bonus": null, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}}
+  ]
+}

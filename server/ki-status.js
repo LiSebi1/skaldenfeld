@@ -31,6 +31,15 @@ function istObj(o) {
   return o !== null && typeof o === "object" && !Array.isArray(o);
 }
 
+// Zusatzangaben zum laufenden Auftrag (Phase, Tempo, Dateien, aktuelle Stelle, letzte Zeilen Code, Auftragstext): alles freiwillig, Unbrauchbares fällt weg
+const PHASEN = ["liest", "denkt", "schreibt"];
+function detailsPruefen(d) {
+  if (!istObj(d)) return null;
+  return { phase: PHASEN.includes(d.phase) ? d.phase : null, zeichen: grenze(d.zeichen, 0, 1e7), tempo: grenze(d.tempo, 0, 1e5), schaetzung: grenze(d.schaetzung, 1, 86400),
+    gerade: sauberenText(d.gerade, KI_GRENZEN.titel), code: sauberenText(d.code, 6000),
+    dateien: (Array.isArray(d.dateien) ? d.dateien : []).slice(0, 12).filter(istObj).map((x) => ({ name: sauberenText(x.name, KI_GRENZEN.titel) || "", zeilen: grenze(x.zeilen, 0, 1e6) || 0 })) };
+}
+
 export function kiPruefen(b, jetzt) {
   if (!istObj(b)) return { ok: false, grund: "Meldung muss ein Objekt sein." };
   if (!Array.isArray(b.rechner)) return { ok: false, grund: "rechner muss ein Array sein." };
@@ -122,7 +131,7 @@ export function kiPruefen(b, jetzt) {
       laufende.add(a.rechner);
     }
 
-    auftraege.push({ id, titel, rechner: a.rechner, start: a.start, fertig, ergebnis: a.ergebnis, verlauf });
+    auftraege.push({ id, titel, rechner: a.rechner, start: a.start, fertig, ergebnis: a.ergebnis, verlauf, ...(fertig === null ? { auftrag: sauberenText(a.auftrag, 6000), details: detailsPruefen(a.details) } : {}) });
   }
 
   return { ok: true, stand: { rechner, auftraege } };

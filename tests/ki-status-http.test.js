@@ -7,7 +7,7 @@ import { createServer, request } from "node:http";
 import { test, gleich, wahr } from "./pruef.js";
 import { kontoAblage } from "../server/konto.js";
 import { adminAblage, adminHandler } from "../server/admin.js";
-import { kiHandler } from "../server/ki-status.js";
+import { kiHandler, kiPruefen } from "../server/ki-status.js";
 
 console.log("Lokale KI, HTTP und Admin (tests/ki-status-http.test.js):");
 const ordner = mkdtempSync(join(tmpdir(), "skf-ki-")), K = kontoAblage(ordner), A = adminAblage(ordner), SCHL = "nur-ein-testschluessel";
@@ -56,6 +56,13 @@ test("Fertige Aufträge mit späterer Bewertung stehen einmal in der Liste und �
   wahr(!datei.includes("Geheim")); gleich(neuStart.liste.length, 1); gleich(neuStart.laufend.length, 0);
 });
 test("Nach 90 Sekunden ohne Meldung gilt nichts mehr als laufend", () => { gleich(alt.json.alterS, 120); gleich(alt.json.laufend.length, 0); });
+test("Einzelheiten zum laufenden Auftrag: Geprüftes kommt an, Unsinn fällt weg, bei fertigen Aufträgen entfällt alles", () => {
+  const d = kiPruefen(meldung(auftrag({ auftrag: "Baue etwas", details: { phase: "schreibt", zeichen: 1200, tempo: 12.5, schaetzung: 600, gerade: "waehlePlatz", code: "a\nb", dateien: [{ name: "src/a.js", zeilen: 84 }, "x"], boese: 1 } })), jetzt).stand.auftraege[0];
+  gleich(d.auftrag, "Baue etwas"); gleich(JSON.stringify(d.details), JSON.stringify({ phase: "schreibt", zeichen: 1200, tempo: 12.5, schaetzung: 600, gerade: "waehlePlatz", code: "a\nb", dateien: [{ name: "src/a.js", zeilen: 84 }] }));
+  const u = kiPruefen(meldung(auftrag({ details: { phase: "tanzt", schaetzung: -5, dateien: "x", code: 7 } })), jetzt).stand.auftraege[0].details;
+  gleich(u.phase, null); gleich(u.schaetzung, null); gleich(u.dateien.length, 0); gleich(u.code, null);
+  wahr(!("details" in kiPruefen(meldung(auftrag({ fertig: jetzt, details: { phase: "liest" } })), jetzt).stand.auftraege[0]), "fertige ohne Einzelheiten");
+});
 test("Admin-Seite: Menüpunkt, Ansicht und Skript passen zusammen, keine lokalen Adressen im öffentlichen Code", () => {
   const h = readFileSync(new URL("../admin/index.html", import.meta.url), "utf8"), j = readFileSync(new URL("../admin/lokale-ki.js", import.meta.url), "utf8"), s = readFileSync(new URL("../server/ki-status.js", import.meta.url), "utf8");
   wahr(h.includes('href="#lokale-ki"') && h.includes('id="ansicht-lokale-ki"') && h.includes('src="lokale-ki.js"'));

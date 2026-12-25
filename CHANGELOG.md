@@ -4,6 +4,27 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.186 — 25.12.2026
+Das Freie Spiel ist da: eigene Karten, Startplatz wählen und in Ruhe bauen.
+
+### Hinzugefügt
+- **Freies Spiel, Teil 1:** neue Karte auf dem Startbildschirm. Im Kriegsrat wählst du Karte, Startplatz und Startvorräte. Gegner und Verbündete folgen.
+- **Drei neue Karten:** Zwillingsufer (sofort offen), Dreibund-Tal (nach Akt 1), Vierwinde (nach Akt 2). Auf jeder lässt sich jedes Gebäude bis zur letzten Stufe bauen, mit Häfen, Handelsposten und allen Erzen.
+- **Weiterspielen:** Je Karte bleibt ein Dorf gespeichert und wandert mit dem Konto auf andere Geräte. „Neu beginnen“ fragt vorher nach.
+- **Admin „Lokale KI“:** Schätzzeit mit Balken, Zeilen je Datei, aktuelle Stelle und Tempo, dazu Code und Auftrag zum Aufklappen.
+
+### Bugs
+- Admin „Lokale KI“: Laufende Aufträge tauschten ständig die Plätze.
+- Testwerkzeug für die Balance: In Mission 5 kam die Mine viel zu spät, weil Holz immer für anderes verbraucht wurde.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`), darunter: jeder Startplatz bleibt friedlich, jedes Gebäude ist auf jeder Karte baubar.
+- Browser (Chromium) in PC-, Tablet- und iPhone-Größe: Auswahl, Start, Speichern, Weiterspielen, Hafen.
+- Nicht selbst geprüft: echtes iPad/iPhone.
+
+### Danke
+- Sebastian
+
 ## 0.7.185 — 25.12.2026
 Admin: neue Seite „Lokale KI“ zeigt, wie ausgelastet die KI-Rechner sind und woran sie gerade arbeiten.
 

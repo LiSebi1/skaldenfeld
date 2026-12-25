@@ -101,13 +101,13 @@ test("Alter Kampagnen-Stand lädt weiter und wird von der Herausforderung nicht 
 test("heerfahrt.js: Herausforderung speichert/hochlädt nichts, setzt „zuletzt“ nicht, nutzt eigene Mini-Kampagne, Bot-Knopf aus", () => {
   const q = quelle("../src/darstellung/heerfahrt.js");
   wahr(/function speichereKampagne\(k\) \{ if \(hfModus\) return;/.test(q), "Kampagnen-Speichern gesperrt");
-  wahr(/if \(!zuschauLauf && !hfEintrag && MI\.zuletztSetzen/.test(q), "„zuletzt“ bleibt aus");
+  wahr(/if \(!zuschauLauf && !hfEintrag && !freiWahl && MI\.zuletztSetzen/.test(q), "„zuletzt“ bleibt aus");
   wahr(/const ladeStand = \(\) => \{ if \(hfEintrag\) return null;/.test(q), "Herausforderung beginnt immer neu");
   wahr(/if \(zuschauLauf \|\| hfEintrag \|\| zustand\?\.mission\?\.ende\) return;/.test(q), "kein Spielstand-Speichern");
   wahr(/K = HF\.herausforderungK\(K0, hfEintrag\);[^\n]*kamp = MI\.neueKampagne\(\)/.test(q), "Mini-Kampagne + leerer Kampagnen-Stand");
   wahr(/if \(hfEintrag\) \{ hfEnde\(\); return; \}/.test(q), "eigenes Ende ohne missionAbschliessen");
   wahr(/if \(mission && !zuschauLauf && !hfEintrag\) zuschauBotAn/.test(q), "Zuschau-Bot nicht in der Herausforderung");
-  wahr(/umleiten = zuschauLauf \|\| hfWoche \? null/.test(q), "keine Weiterleitung auf eine andere Mission");
+  wahr(/umleiten = zuschauLauf \|\| hfWoche \|\| freiWahl \|\| q\.has\("kriegsrat"\) \? null/.test(q), "keine Weiterleitung auf eine andere Mission");
   wahr(/abgleichBeiRueckkehr\(hfEintrag \? \[\]/.test(q), "kein Neuladen durch fremde Geräte während des Versuchs");
 });
 test("Ablauf-Spur im Spiel: Proben alle 30 s, Server-Grenze passt zur Spielseite", () => {

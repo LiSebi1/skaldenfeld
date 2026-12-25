@@ -1,0 +1,119 @@
+{
+  "_hinweis": "Karte nur fürs freie Spiel (Kriegsrat). startplaetze = Gebiete, in denen ein Spieler beginnen kann (Reihenfolge = Platznummer).",
+  "id": "vierwinde",
+  "name": "Vierwinde",
+  "name_en": "Four Winds",
+  "saat": 8804,
+  "breite": 54,
+  "hoehe": 54,
+  "rand": 2,
+  "freigeschaltet": {
+    "langhaus": 3,
+    "haus": 3,
+    "holzfaeller": 3,
+    "jaeger": 2,
+    "hof": 3,
+    "fischer": 2,
+    "getreidefarm": 3,
+    "steinmetz": 3,
+    "mine": 2,
+    "schmelze": 3,
+    "schmiede": 3,
+    "koehlerei": 3,
+    "handelsposten": 3,
+    "lager": 3,
+    "kriegerhalle": 3,
+    "speertraeger": 1,
+    "berserker": 1,
+    "wachturm": 2
+  },
+  "startplaetze": [
+    "nordwind",
+    "ostwind",
+    "suedwind",
+    "westwind"
+  ],
+  "fjorde": [
+    {
+      "punkte": [
+        [
+          54,
+          1
+        ],
+        [
+          45,
+          6
+        ]
+      ],
+      "breite": 4,
+      "breite_ende": 1
+    },
+    {
+      "punkte": [
+        [
+          1,
+          53
+        ],
+        [
+          8,
+          49
+        ]
+      ],
+      "breite": 4,
+      "breite_ende": 1
+    },
+    {
+      "punkte": [
+        [
+          54,
+          36
+        ],
+        [
+          48,
+          37
+        ]
+      ],
+      "breite": 4,
+      "breite_ende": 1
+    },
+    {
+      "punkte": [
+        [
+          0,
+          18
+        ],
+        [
+          6,
+          17
+        ]
+      ],
+      "breite": 4,
+      "breite_ende": 1
+    }
+  ],
+  "start": {
+    "lager": {
+      "holz": 100,
+      "stein": 0,
+      "nahrung": 100,
+      "silber": 40
+    },
+    "siedler": 5,
+    "gebaeude": []
+  },
+  "gebiete": [
+    {"id": "nordwind", "name": "Nordwind", "name_en": "North Wind", "thema": "wald", "zentrum": [12, 12], "groesse": 1.2, "besitz": "spieler", "bauplaetze": 6, "ressourcen": {"holz": 700, "nahrung": 300, "stein": 200}, "bonus": null, "eroberung": null},
+    {"id": "ostwind", "name": "Ostwind", "name_en": "East Wind", "thema": "wald", "zentrum": [42, 12], "groesse": 1.2, "besitz": "neutral", "bauplaetze": 6, "ressourcen": {"holz": 700, "nahrung": 300, "stein": 200}, "bonus": null, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "suedwind", "name": "Südwind", "name_en": "South Wind", "thema": "wald", "zentrum": [42, 42], "groesse": 1.2, "besitz": "neutral", "bauplaetze": 6, "ressourcen": {"holz": 700, "nahrung": 300, "stein": 200}, "bonus": null, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "westwind", "name": "Westwind", "name_en": "West Wind", "thema": "wald", "zentrum": [12, 42], "groesse": 1.2, "besitz": "neutral", "bauplaetze": 6, "ressourcen": {"holz": 700, "nahrung": 300, "stein": 200}, "bonus": null, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "gipfel", "name": "Weltendach", "name_en": "Roof of the World", "thema": "erzberg", "zentrum": [27, 27], "groesse": 1.25, "besitz": "neutral", "bauplaetze": 3, "ressourcen": {"eisenerz": 500, "stein": 400}, "bonus": null, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "eiszinne", "name": "Eiszinne", "name_en": "Ice Spire", "thema": "frost", "zentrum": [27, 16], "groesse": 0.85, "besitz": "neutral", "bauplaetze": 3, "ressourcen": {"holz": 150, "stein": 150, "kupfererz": 200, "zinnerz": 200, "eisenerz": 120}, "bonus": null, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "glutkamm", "name": "Glutkamm", "name_en": "Ember Crest", "thema": "glut", "zentrum": [27, 39], "groesse": 0.8, "besitz": "neutral", "bauplaetze": 3, "ressourcen": {"stein": 150, "kupfererz": 200, "zinnerz": 200, "eisenerz": 120}, "bonus": null, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "adlerfels", "name": "Adlerfels", "name_en": "Eagle Rock", "thema": "steinbruch", "zentrum": [39, 27], "groesse": 0.9, "besitz": "neutral", "bauplaetze": 3, "ressourcen": {"stein": 300, "kupfererz": 200, "zinnerz": 200, "eisenerz": 250}, "bonus": null, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "wolfsfels", "name": "Wolfsfels", "name_en": "Wolf Rock", "thema": "steinbruch", "zentrum": [15, 27], "groesse": 0.9, "besitz": "neutral", "bauplaetze": 3, "ressourcen": {"stein": 300, "kupfererz": 200, "zinnerz": 200, "eisenerz": 250}, "bonus": null, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "nordweide", "name": "Nordweide", "name_en": "North Pasture", "thema": "weide", "zentrum": [28, 6], "groesse": 1.0, "besitz": "neutral", "bauplaetze": 3, "ressourcen": {"holz": 150, "stein": 150, "nahrung": 250}, "bonus": {"text": "Hafen: Ein Handelsposten hier verkauft 50 % teurer und kauft 25 % billiger", "text_en": "Harbour: a Trading Post here sells 50 % higher and buys 25 % cheaper", "handel": {"verkauf": 1.5, "kauf": 0.75}, "hafen": true}, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "suedweide", "name": "Südweide", "name_en": "South Pasture", "thema": "weide", "zentrum": [27, 49], "groesse": 1.0, "besitz": "neutral", "bauplaetze": 3, "ressourcen": {"holz": 150, "stein": 150, "nahrung": 250}, "bonus": {"text": "Hafen: Ein Handelsposten hier verkauft 50 % teurer und kauft 25 % billiger", "text_en": "Harbour: a Trading Post here sells 50 % higher and buys 25 % cheaper", "handel": {"verkauf": 1.5, "kauf": 0.75}, "hafen": true}, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "ostmoor", "name": "Ostmoor", "name_en": "East Fen", "thema": "moor", "zentrum": [49, 28], "groesse": 1.0, "besitz": "neutral", "bauplaetze": 3, "ressourcen": {"holz": 150, "stein": 150, "nahrung": 200}, "bonus": {"text": "Hafen: Ein Handelsposten hier verkauft 50 % teurer und kauft 25 % billiger", "text_en": "Harbour: a Trading Post here sells 50 % higher and buys 25 % cheaper", "handel": {"verkauf": 1.5, "kauf": 0.75}, "hafen": true}, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "westhain", "name": "Westhain", "name_en": "West Grove", "thema": "hain", "zentrum": [6, 27], "groesse": 1.0, "besitz": "neutral", "bauplaetze": 3, "ressourcen": {"holz": 250, "stein": 150, "nahrung": 200}, "bonus": {"text": "Hafen: Ein Handelsposten hier verkauft 50 % teurer und kauft 25 % billiger", "text_en": "Harbour: a Trading Post here sells 50 % higher and buys 25 % cheaper", "handel": {"verkauf": 1.5, "kauf": 0.75}, "hafen": true}, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}}
+  ]
+}

@@ -1,0 +1,175 @@
+// Freies Spiel, Bildschirm „Kriegsrat“: Auswahl, Adresse und Texte (ohne Darstellung). Regeln der Karten stehen in freiesspiel.js.
+import { KARTEN, karteOffen, auswahlPruefen } from "./freiesspiel.js";
+import { t } from "../sprache.js";
+
+export const KARTENNAMEN = {
+  zwillingsufer: ["Zwillingsufer", "Twin Shores"],
+  dreibund: ["Dreibund-Tal", "Threefold Vale"],
+  vierwinde: ["Vierwinde", "Four Winds"]
+};
+
+export function kartenName(id) {
+  const namen = KARTENNAMEN[id];
+  if (!namen) return "";
+  return t(namen[0], namen[1]);
+}
+
+export function kartenListe(kamp) {
+  return KARTEN.map(k => {
+    const offen = karteOffen(k.id, kamp);
+    let sperre = null;
+    if (!offen) {
+      if (k.ab === "m5_gluttal") {
+        sperre = t("Schließe Akt 1 ab", "Complete Act 1");
+      } else if (k.ab === "m10_eisriese") {
+        sperre = t("Schließe Akt 2 ab", "Complete Act 2");
+      }
+    }
+    const zeile = t(k.plaetze + " Startplätze", k.plaetze + " start spots");
+    return {
+      id: k.id,
+      name: kartenName(k.id),
+      plaetze: k.plaetze,
+      offen,
+      sperre,
+      zeile
+    };
+  });
+}
+
+export function waehleKarte(auswahl, id, kamp) {
+  const geprueft = auswahlPruefen(auswahl, kamp);
+  if (!karteOffen(id, kamp)) {
+    return geprueft;
+  }
+  const karteDef = KARTEN.find(k => k.id === id);
+  if (!karteDef) {
+    return geprueft;
+  }
+  let platz = geprueft.platz;
+  if (platz >= karteDef.plaetze) {
+    platz = 0;
+  }
+  return {
+    ...geprueft,
+    karte: id,
+    platz
+  };
+}
+
+export function waehlePlatz(auswahl, platz, kamp) {
+  const geprueft = auswahlPruefen(auswahl, kamp);
+  const karteDef = KARTEN.find(k => k.id === geprueft.karte);
+  if (!karteDef) return geprueft;
+  
+  let neuerPlatz = geprueft.platz;
+  if (typeof platz === "number" && Number.isInteger(platz) && platz >= 0 && platz < karteDef.plaetze) {
+    neuerPlatz = platz;
+  }
+  
+  return {
+    ...geprueft,
+    platz: neuerPlatz
+  };
+}
+
+export function waehleVorrat(auswahl, vorrat, kamp) {
+  const geprueft = auswahlPruefen(auswahl, kamp);
+  
+  let neuerVorrat = geprueft.vorrat;
+  if (typeof vorrat === "string" && ["wenig", "normal", "viel"].includes(vorrat)) {
+    neuerVorrat = vorrat;
+  }
+  
+  return {
+    ...geprueft,
+    vorrat: neuerVorrat
+  };
+}
+
+export function satz(auswahl) {
+  const a = auswahl;   // ist schon geprüft; ohne Kampagnen-Stand fielen gesperrte Karten sonst auf die erste zurück
+  const karteName = kartenName(a.karte);
+  const platzNummer = a.platz + 1;
+  
+  let vorratTextDe, vorratTextEn;
+  if (a.vorrat === "wenig") {
+    vorratTextDe = "wenig Vorräte";
+    vorratTextEn = "few supplies";
+  } else if (a.vorrat === "viel") {
+    vorratTextDe = "viele Vorräte";
+    vorratTextEn = "plenty of supplies";
+  } else {
+    vorratTextDe = "normale Vorräte";
+    vorratTextEn = "normal supplies";
+  }
+
+  const de = `${karteName}, Startplatz ${platzNummer}, ${vorratTextDe}. In Ruhe bauen, ohne Gegner.`;
+  const en = `${karteName}, start spot ${platzNummer}, ${vorratTextEn}. Build in peace, no foes.`;
+  
+  return t(de, en);
+}
+
+export function adresse(auswahl) {
+  const a = auswahl;   // ist schon geprüft; ohne Kampagnen-Stand fielen gesperrte Karten sonst auf die erste zurück
+  return "./?frei=" + a.karte + "&platz=" + (a.platz + 1) + "&vorrat=" + a.vorrat;
+}
+
+export function ausAdresse(suche, kamp) {
+  if (!suche || typeof suche !== "string") return null;
+  
+  const params = new URLSearchParams(suche.slice(suche.indexOf("?") + 1));
+  const karteId = params.get("frei");
+  
+  if (!karteId) return null;
+  if (!karteOffen(karteId, kamp)) return null;
+  
+  const karteDef = KARTEN.find(k => k.id === karteId);
+  if (!karteDef) return null;
+
+  let platzStr = params.get("platz");
+  let platz = 0;
+  if (platzStr !== null) {
+    const p = parseInt(platzStr, 10);
+    if (!isNaN(p) && p >= 1 && p <= karteDef.plaetze) {
+      platz = p - 1;
+    }
+  }
+
+  let vorrat = params.get("vorrat");
+  if (vorrat !== "wenig" && vorrat !== "normal" && vorrat !== "viel") {
+    vorrat = "normal";
+  }
+
+  return auswahlPruefen({
+    karte: karteId,
+    platz,
+    vorrat,
+    modus: "friedlich"
+  }, kamp);
+}
+
+export function texte() {
+  return {
+    titel: t("Freies Spiel", "Free Play"),
+    karte: t("Karte", "Map"),
+    vorrat: t("Startvorräte", "Starting supplies"),
+    wenig: t("Wenig", "Few"),
+    normal: t("Normal", "Normal"),
+    viel: t("Viel", "Plenty"),
+    los: t("Spiel beginnen", "Start game"),
+    weiter: t("Weiterspielen", "Continue"),
+    neu: t("Neu beginnen", "Start over"),
+    ruhm: t("Kein Ruhm im freien Spiel", "No Renown in free play"),
+    du: t("Du", "You"),
+    jarl: t("Dein Jarl", "Your Jarl"),
+    platz: t("Startplatz", "Start spot"),
+    frei: t("frei", "open"),
+    hier: t("hier beginnen", "start here"),
+    ruhe: t("In Ruhe bauen", "Build in peace"),
+    ruheU: t("Kein Feind weit und breit", "No foe far and wide"),
+    bald: t("bald", "soon"),
+    gegnerBald: t("Gegner und Verbündete kommen bald.", "Foes and allies are coming soon."),
+    zurueck: t("Zurück", "Back")
+  };
+}

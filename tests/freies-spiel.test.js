@@ -32,12 +32,12 @@ test("Fahrplan enthält neuen Punkt (DE/EN)", () => {
   wahr(enAbschnitt.includes(`class="fp-arbeit"`), "EN: Klasse fp-arbeit vorhanden");
 });
 
-test("onFrei und 'Freies Spiel' entfernt (kampagne.js, heerfahrt.js)", () => {
+test("Kampagnenkarte ohne Freies Spiel; der Weg dorthin führt über den Startbildschirm", () => {
   const kampagne = lies("../src/darstellung/kampagne.js");
   const heerfahrt = lies("../src/darstellung/heerfahrt.js");
   
   wahr(!kampagne.includes("onFrei"), "kampagne.js: onFrei nicht mehr vorhanden");
-  wahr(!heerfahrt.includes("onFrei"), "heerfahrt.js: onFrei nicht mehr vorhanden");
+  wahr(heerfahrt.includes("onFrei: zeigeFrei"), "heerfahrt.js: der Startbildschirm öffnet den Kriegsrat");
   wahr(!kampagne.includes("Freies Spiel"), "kampagne.js: 'Freies Spiel' nicht mehr vorhanden");
 });
 

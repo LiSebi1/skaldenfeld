@@ -57,6 +57,8 @@ const CSS = `
 #startseite .st-karte.haupt{border-color:rgba(230,188,82,.6);background-image:url(web/bilder/szene-start-klein-poster.webp)}
 #startseite .st-karte.k2{background-image:url(web/bilder/karte.webp)}
 #startseite .st-karte.k3{background-image:url(web/bilder/szene-hafen-klein-poster.webp)}
+#startseite .st-karte.k4{background-image:url(web/bilder/frei-dreibund-klein.webp)}
+#startseite .st-karten.vier{grid-template-columns:1.35fr 1fr 1fr 1fr}
 #startseite .st-karte.rang b{font-size:26px}
 #startseite .st-los{display:inline-block;margin-top:10px;background:linear-gradient(180deg,#f2cf6a,#d99a2b);color:#2a1606;font-weight:900;border-radius:10px;padding:8px 14px;font-size:15px}
 #startseite .st-bald,#st-fenster .st-bald{font-size:10.5px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:var(--fr,#8fd3f4);background:rgba(11,9,8,.7);border:1px solid rgba(143,211,244,.45);border-radius:999px;padding:3px 9px;white-space:nowrap}
@@ -89,7 +91,9 @@ const CSS = `
 }
 @media (max-width:400px){#startseite .st-oben b{font-size:21px !important}}
 @media (max-width:370px){#startseite .st-oben{gap:4px}#startseite .st-oben b{font-size:18px !important;letter-spacing:0}#startseite .st-rund{width:34px;height:34px}}
+@media (max-width:1000px){#startseite .st-karten.vier{grid-template-columns:1fr 1fr}}
 @media (max-width:760px){
+  #startseite .st-karten.vier .rang{grid-column:1 / -1;min-height:112px}
   #startseite .st-oben b{font-size:24px}
   #startseite .st-bild{background-image:url(web/bilder/szene-fjord-klein-poster.webp)}
   #startseite .st-karten{grid-template-columns:1fr 1fr}
@@ -124,7 +128,7 @@ const alsAppSchonInstalliert = () => !!(window.matchMedia?.("(display-mode: stan
 
 // opts: { K, kamp, version, konto: {name|null, anmelden(), abmelden()}, tonKnopf: () => Knopf|null, vollbildKnopf: () => Knopf|null,
 //         onWeiter(missionId), onKampagne(), onHerausforderung(woche), onEinfuehrung() (runder Knopf „📖“ oben neben dem Konto, nur wenn gesetzt),
-//         ranglisteOffen?: true (Rangliste-Fenster gleich öffnen) }
+//         onFrei() (Karte „Freies Spiel“, nur wenn gesetzt), ranglisteOffen?: true (Rangliste-Fenster gleich öffnen) }
 export function zeigeStartseite(opts) {
   stil();
   document.getElementById("startseite")?.remove();
@@ -142,6 +146,7 @@ export function zeigeStartseite(opts) {
   const w = tt.haupt;
   const hauptKarte = karte("haupt k1", w, () => (status.abgeschlossen ? opts.onKampagne() : opts.onWeiter(status.mission.id)));
   const kampagneKarte = karte("k2", tt.kampagne, () => opts.onKampagne());
+  const freiKarte = opts.onFrei ? karte("k4", tt.frei, () => opts.onFrei()) : null;   // Freies Spiel: öffnet den Kriegsrat
   const rangKarte = karte("k3 rang", tt.rangliste, () => ranglisteOeffnen());
 
   // unten: leise Zeile
@@ -160,7 +165,7 @@ export function zeigeStartseite(opts) {
     el("div", { class: "st-bild" }),
     el("div", { class: "st-innen st-oben" }, el("img", { src: "web/logo.svg", alt: "", width: 42, height: 42 }), el("b", {}, "Skaldenfeld"), el("span", { class: "st-alpha" }, "ALPHA"), opts.onEinfuehrung ? einfKnopf : null, kontoKnopf, einstKnopf),
     el("div", { class: "st-innen st-spruch" }, el("h1", {}, sp[0], el("em", {}, sp[1])), julGruss),
-    el("div", { class: "st-innen st-karten" }, hauptKarte, kampagneKarte, rangKarte),
+    el("div", { class: "st-innen st-karten" + (freiKarte ? " vier" : "") }, hauptKarte, kampagneKarte, freiKarte, rangKarte),
     el("div", { class: "st-innen st-unten" }, neuKnopf, mehrKnopf, melder, discord, el("span", { class: "st-ver" }, opts.version ? "v" + opts.version : "")));
   document.body.appendChild(wurzel);
 

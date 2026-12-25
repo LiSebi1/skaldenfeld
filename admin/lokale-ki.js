@@ -32,15 +32,39 @@
   function verlauf(a) {
     return a.verlauf.length ? a.verlauf.map(function (v) { return '<p class="' + esc(v.art) + '">' + esc(v.text) + "</p>"; }).join("") : '<p class="denkt">Liest den Auftrag …</p>';
   }
+  // Kopf: vergangene Zeit und Schätzung, darunter ein Balken; darüber hinaus „dauert länger“
+  function zeitZeigen(el, a) {
+    var ms = jetzt() - a.start, s = a.details && a.details.schaetzung, rest = s ? s * 1000 - ms : 0;
+    el.querySelector(".ki-zeit").textContent = (s ? dauer(ms).replace(" min", "") : dauer(ms)) + (s ? " von etwa " + Math.max(1, Math.round(s / 60)) + " min" : "");
+    el.querySelector(".ki-rest").textContent = !s ? "" : rest > 0 ? "noch etwa " + (rest < 60000 ? "1 Minute" : Math.ceil(rest / 60000) + " Minuten") : "dauert länger als geschätzt";
+    el.querySelector(".ki-rest").className = "ki-rest" + (s && rest <= 0 ? " gold" : "");
+    el.querySelector(".ki-fort i").style.width = (s ? Math.min(100, ms / s / 10) : 0) + "%"; el.querySelector(".ki-fort").hidden = !s;
+  }
+  var PHASE = { liest: "liest den Auftrag", denkt: "denkt nach", schreibt: "schreibt" };
+  function einzelheiten(a) {
+    var d = a.details; if (!d) return "";
+    var z = d.phase === "schreibt" && d.gerade ? "Schreibt gerade: <b>" + esc(d.gerade) + "</b>" : esc(PHASE[d.phase] ? PHASE[d.phase].charAt(0).toUpperCase() + PHASE[d.phase].slice(1) : "");
+    return '<div class="ki-zeile"><span>' + z + "</span><span class=\"dim\">" + (d.zeichen ? Math.round(d.zeichen).toLocaleString("de-AT") + " Zeichen · " + Math.round(d.tempo || 0) + " je Sekunde" : "") + "</span></div>" +
+      d.dateien.map(function (x, i) { var letzte = i === d.dateien.length - 1; return '<div class="ki-zeile ki-datei' + (letzte ? " an" : "") + '"><span>' + (letzte ? "✎ " : "✓ ") + esc(x.name) + "</span><span>" + x.zeilen + (x.zeilen === 1 ? " Zeile" : " Zeilen") + "</span></div>"; }).join("");
+  }
+  var offen = {}; try { offen = JSON.parse(localStorage.getItem("skaldenfeld-admin-ki") || "{}") || {}; } catch (e) { /* egal */ }
+  function klappen(el, a) {   // „Code mitlesen“ und „Auftrag ansehen“
+    [["code", a.details && a.details.code, "Noch kein Code."], ["auftrag", a.auftrag, "Kein Text vorhanden."]].forEach(function (x) {
+      var k = el.querySelector('[data-ki="' + x[0] + '"]'), p = el.querySelector(".ki-" + x[0]);
+      k.setAttribute("aria-expanded", String(!!offen[x[0]])); p.hidden = !offen[x[0]];
+      if (!p.hidden) { var unten = p.scrollHeight - p.scrollTop - p.clientHeight < 40, t = x[1] || x[2]; if (p.textContent !== t) { p.textContent = t; if (x[0] === "code" && mit && (unten || p.scrollTop === 0)) p.scrollTop = p.scrollHeight; } }
+    });
+  }
   function laeufe() {
     var l = R.laufend || [], h = $("ki-laeufe"), ids = l.map(function (a) { return a.id; }).join("|");
     $("ki-nichts").hidden = l.length > 0; $("ki-roll").hidden = !l.length;
     $("ki-ueber").textContent = l.length > 1 ? "Arbeiten gerade: " + l.length + " Aufträge" : "Arbeitet gerade";
     if (h.dataset.ids !== ids) {
       h.dataset.ids = ids;
-      h.innerHTML = l.map(function (a) { return '<div class="ki-lauf"><div class="ki-lk"><b>' + esc(a.titel) + '</b><div class="ki-zeile"><span class="dim">auf ' + NAME[a.rechner] + '</span><span class="ki-zeit"></span></div></div><div class="ki-chat" tabindex="0" aria-label="Verlauf: ' + esc(a.titel) + '"></div></div>'; }).join("");
+      h.innerHTML = l.map(function (a) { return '<div class="ki-lauf"><div class="ki-lk"><b>' + esc(a.titel) + '</b><div class="ki-zeile"><span class="dim">auf ' + NAME[a.rechner] + '</span><span class="ki-zeit"></span></div><div class="ki-fort"><i></i></div><div class="ki-rest"></div></div><div class="ki-chat" tabindex="0" aria-label="Verlauf: ' + esc(a.titel) + '"></div><div class="ki-einzel"></div><div class="ki-knoepfe"><button type="button" class="knopf" data-ki="code">Code mitlesen</button><button type="button" class="knopf" data-ki="auftrag">Auftrag ansehen</button></div><pre class="ki-code" tabindex="0" hidden></pre><pre class="ki-auftrag" tabindex="0" hidden></pre></div>'; }).join("");
     }
-    l.forEach(function (a, i) { var c = h.children[i].querySelector(".ki-chat"); setze(c, verlauf(a)); if (mit) c.scrollTop = c.scrollHeight; });
+    l.forEach(function (a, i) { var c = h.children[i].querySelector(".ki-chat"); setze(c, verlauf(a)); if (mit) c.scrollTop = c.scrollHeight;
+      setze(h.children[i].querySelector(".ki-einzel"), einzelheiten(a)); klappen(h.children[i], a); });
   }
   function kurve() {
     var st = R.stunden || [], max = Math.max(60, Math.max.apply(null, st.concat([0]))), h0 = new Date(jetzt()).getHours();
@@ -54,7 +78,7 @@
     setze($("ki-gemeldet"), s === null ? "noch keine Meldung" : '<i class="ki-punkt ' + (alt ? "aus" : "") + '"></i>zuletzt gemeldet vor ' + (s < 120 ? s + " s" : Math.round(s / 60) + " min"));
     $("ki-warnung").hidden = !alt;
     if (alt) $("ki-warnung").textContent = s === null ? "Der PC hat noch nichts gemeldet." : "Keine Daten seit " + (s < 120 ? s + " Sekunden" : Math.round(s / 60) + " Minuten") + ". Ist der PC an?";
-    (R.laufend || []).forEach(function (a, i) { var el = $("ki-laeufe").children[i]; if (el) el.querySelector(".ki-zeit").textContent = dauer(jetzt() - a.start); });
+    (R.laufend || []).forEach(function (a, i) { var el = $("ki-laeufe").children[i]; if (el) zeitZeigen(el, a); });
   }
   function malen() {
     var alt = !R.letzte || jetzt() - R.letzte > 90000, h = R.heute || {};
@@ -77,6 +101,11 @@
     if (!ja) return;
     lade(); timer = setInterval(lade, 2000); uhr = setInterval(uhrTakt, 1000);
   };
+  $("ki-laeufe").addEventListener("click", function (e) {
+    var k = e.target.closest && e.target.closest("[data-ki]"); if (!k) return;
+    offen[k.dataset.ki] = !offen[k.dataset.ki]; try { localStorage.setItem("skaldenfeld-admin-ki", JSON.stringify(offen)); } catch (err) { /* egal */ }
+    (R.laufend || []).forEach(function (a, i) { klappen($("ki-laeufe").children[i], a); });
+  });
   $("ki-roll").onclick = function () { mit = !mit; this.textContent = mit ? "Anhalten" : "Weiter mitrollen"; this.setAttribute("aria-pressed", String(!mit)); };
   ["mouseover", "click", "focusin"].forEach(function (e) { $("ki-kurve").addEventListener(e, function (ev) { if (ev.target.dataset && ev.target.dataset.t) $("ki-stunde").textContent = ev.target.dataset.t; }); });
 })();

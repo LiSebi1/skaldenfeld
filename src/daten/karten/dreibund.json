@@ -1,0 +1,100 @@
+{
+  "_hinweis": "Karte nur fürs freie Spiel (Kriegsrat). startplaetze = Gebiete, in denen ein Spieler beginnen kann (Reihenfolge = Platznummer).",
+  "id": "dreibund",
+  "name": "Dreibund-Tal",
+  "name_en": "Threefold Vale",
+  "saat": 4242,
+  "breite": 46,
+  "hoehe": 44,
+  "rand": 2,
+  "freigeschaltet": {
+    "langhaus": 3,
+    "haus": 3,
+    "holzfaeller": 3,
+    "jaeger": 2,
+    "hof": 3,
+    "fischer": 2,
+    "getreidefarm": 3,
+    "steinmetz": 3,
+    "mine": 2,
+    "schmelze": 3,
+    "schmiede": 3,
+    "koehlerei": 3,
+    "handelsposten": 3,
+    "lager": 3,
+    "kriegerhalle": 3,
+    "speertraeger": 1,
+    "berserker": 1,
+    "wachturm": 2
+  },
+  "startplaetze": [
+    "nordhain",
+    "osthain",
+    "suedhain"
+  ],
+  "fjorde": [
+    {
+      "punkte": [
+        [
+          21,
+          20
+        ],
+        [
+          25,
+          24
+        ]
+      ],
+      "breite": 9.5,
+      "breite_ende": 8
+    },
+    {
+      "punkte": [
+        [
+          46,
+          28
+        ],
+        [
+          40,
+          27
+        ]
+      ],
+      "breite": 4,
+      "breite_ende": 1
+    },
+    {
+      "punkte": [
+        [
+          2,
+          40
+        ],
+        [
+          8,
+          37
+        ]
+      ],
+      "breite": 5,
+      "breite_ende": 1
+    }
+  ],
+  "start": {
+    "lager": {
+      "holz": 100,
+      "stein": 0,
+      "nahrung": 100,
+      "silber": 40
+    },
+    "siedler": 5,
+    "gebaeude": []
+  },
+  "gebiete": [
+    {"id": "nordhain", "name": "Nordhain", "name_en": "North Grove", "thema": "wald", "zentrum": [12, 11], "groesse": 1.25, "besitz": "spieler", "bauplaetze": 6, "ressourcen": {"holz": 700, "nahrung": 300, "stein": 200}, "bonus": null, "eroberung": null},
+    {"id": "osthain", "name": "Osthain", "name_en": "East Grove", "thema": "wald", "zentrum": [36, 18], "groesse": 1.25, "besitz": "neutral", "bauplaetze": 6, "ressourcen": {"holz": 700, "nahrung": 300, "stein": 200}, "bonus": null, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "suedhain", "name": "Südhain", "name_en": "South Grove", "thema": "wald", "zentrum": [18, 35], "groesse": 1.25, "besitz": "neutral", "bauplaetze": 6, "ressourcen": {"holz": 700, "nahrung": 300, "stein": 200}, "bonus": null, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "schneekamm", "name": "Schneekamm", "name_en": "Snow Ridge", "thema": "frost", "zentrum": [27, 8], "groesse": 1.0, "besitz": "neutral", "bauplaetze": 3, "ressourcen": {"holz": 150, "stein": 150, "nahrung": 120}, "bonus": null, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "seeweide", "name": "Seeweide", "name_en": "Lake Pasture", "thema": "weide", "zentrum": [16, 22], "groesse": 1.0, "besitz": "neutral", "bauplaetze": 3, "ressourcen": {"holz": 150, "stein": 150, "nahrung": 250}, "bonus": {"text": "Hafen: Ein Handelsposten hier verkauft 50 % teurer und kauft 25 % billiger", "text_en": "Harbour: a Trading Post here sells 50 % higher and buys 25 % cheaper", "handel": {"verkauf": 1.5, "kauf": 0.75}, "hafen": true}, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "erzhang", "name": "Erzhang", "name_en": "Ore Slope", "thema": "erzberg", "zentrum": [34, 33], "groesse": 1.0, "besitz": "neutral", "bauplaetze": 3, "ressourcen": {"eisenerz": 300, "kupfererz": 200, "zinnerz": 200, "stein": 200}, "bonus": null, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "moorsenke", "name": "Moorsenke", "name_en": "Fen Hollow", "thema": "moor", "zentrum": [7, 27], "groesse": 1.0, "besitz": "neutral", "bauplaetze": 3, "ressourcen": {"holz": 150, "nahrung": 150, "stein": 150, "eisenerz": 150, "kupfererz": 120, "zinnerz": 120}, "bonus": {"text": "Hafen: Ein Handelsposten hier verkauft 50 % teurer und kauft 25 % billiger", "text_en": "Harbour: a Trading Post here sells 50 % higher and buys 25 % cheaper", "handel": {"verkauf": 1.5, "kauf": 0.75}, "hafen": true}, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "steinfeld", "name": "Steinfeld", "name_en": "Stone Field", "thema": "steinbruch", "zentrum": [38, 8], "groesse": 1.0, "besitz": "neutral", "bauplaetze": 3, "ressourcen": {"stein": 300, "kupfererz": 200, "zinnerz": 200, "eisenerz": 250}, "bonus": null, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}},
+    {"id": "uferweide", "name": "Uferweide", "name_en": "Shore Meadow", "thema": "weide", "zentrum": [29, 25], "groesse": 1.0, "besitz": "neutral", "bauplaetze": 3, "ressourcen": {"holz": 150, "stein": 150, "nahrung": 250}, "bonus": {"text": "Hafen: Ein Handelsposten hier verkauft 50 % teurer und kauft 25 % billiger", "text_en": "Harbour: a Trading Post here sells 50 % higher and buys 25 % cheaper", "handel": {"verkauf": 1.5, "kauf": 0.75}, "hafen": true}, "eroberung": {"art": "besetzen", "kosten": {"nahrung": 40}}}
+  ]
+}

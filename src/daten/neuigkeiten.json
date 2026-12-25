@@ -2,6 +2,23 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.186",
+      "datum": "2026-12-25",
+      "uhrzeit": "20:18",
+      "titel": "Freies Spiel: In Ruhe bauen",
+      "titel_en": "Free play: build in peace",
+      "neu": [
+        "Freies Spiel auf dem Startbildschirm: Wähle Karte, Startplatz und Vorräte und baue ganz ohne Gegner.",
+        "Drei neue Karten: Zwillingsufer ist sofort offen, Dreibund-Tal nach Akt 1, Vierwinde nach Akt 2.",
+        "Auf jeder Karte kannst du jedes Gebäude bauen, auch Hafen und Handelsposten. Gegner und Verbündete kommen später dazu."
+      ],
+      "neu_en": [
+        "Free play on the start screen: pick a map, start spot and supplies, then build without any foes.",
+        "Three new maps: Twin Shores is open right away, Threefold Vale after act 1, Four Winds after act 2.",
+        "Every building can be built on every map, including harbour and trading post. Foes and allies will follow later."
+      ]
+    },
+    {
       "version": "0.7.184",
       "datum": "2026-12-25",
       "uhrzeit": "18:58",

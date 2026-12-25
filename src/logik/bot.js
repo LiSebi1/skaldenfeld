@@ -550,20 +550,24 @@ function kettenWuensche(L, ws, add, stellenOk) {
   const k = L.kette;
   const braucht = k.erze.length > 0 || k.wunsch.length > 0;
   if (!braucht) return;
+  // Fehlt für das Siegel noch Eisen, wird für Mine und Schmelze angespart (Fund Sebastian 25.12.2026: Häuser und Truppen
+  // nahmen das Holz immer vorher weg, in Mission 5 kam die Mine so erst nach fast einer Stunde)
+  const siegelEisen = k.eisen > 0 && mission.ziele.some((zl, i) => !z.mission.erfuellt[i] && zl.art === "siegel" && zl.kosten?.eisen) && A.spielerEinheiten(z).length >= 3 && !bedrohung() && (!L.armee || L.armee.ist >= L.armee.soll * 0.5);
+  const kette = (w) => { if (w && siegelEisen) w.ziel = true; return w; };
   if (k.erze.length && frei("mine")) {
     // eine Mine pro Erz-Gebiet (höchstens 2)
     const gebieteMitErz = eig().filter((g) => k.erze.some((id) => (z.vorrat[g.id]?.[id] || 0) > 5)).map((g) => g.id);
     const minenDort = new Set(gebaeudeListe("mine").map(({ gid }) => gid));
     const fehlt = gebieteMitErz.filter((gid) => !minenDort.has(gid));
     if (!gebieteMitErz.length) stauMelde("erz:gebiet", "Benötigtes Erz (" + k.erze.map((id) => T.ressourcen[id]?.name).join(", ") + ") liegt in keinem eigenen Gebiet – Gebiet muss erst erobert werden");
-    else if (fehlt.length && minenDort.size < 2) { const w = bauWunsch("mine", "Erz", { kern: true, erze: k.erze }); if (w) add(w); }
+    else if (fehlt.length && minenDort.size < 2) { const w = bauWunsch("mine", "Erz", { kern: true, erze: siegelEisen && !minenDort.size ? ["eisenerz"] : k.erze }) || (siegelEisen ? bauWunsch("mine", "Erz", { kern: true, erze: k.erze }) : null); if (w) add(kette(w)); }
   }
   const bedarfSchmelze = k.bronze > 0 || k.eisen > 0 || k.stahl > 0;
-  if (bedarfSchmelze && frei("schmelze") && hat("schmelze") === 0) add(bauWunsch("schmelze", "Barren", { kern: true }));
+  if (bedarfSchmelze && frei("schmelze") && hat("schmelze") === 0) add(kette(bauWunsch("schmelze", "Barren", { kern: true })));
   if (k.wunsch.length && frei("schmiede") && hat("schmiede") === 0) add(bauWunsch("schmiede", "Ausrüstung", { kern: true }));
   // Eisen braucht Schmelze Stufe 2, Eisen-Ausrüstung Schmiede Stufe 2
   const sc = gebaeudeListe("schmelze").find(fertig);
-  if (k.eisen > 0 && sc && sc.g.stufe < 2) add(ausbauWunsch(sc.gid, sc.nr, "Eisen", true));
+  if (k.eisen > 0 && sc && sc.g.stufe < 2) add(kette(ausbauWunsch(sc.gid, sc.nr, "Eisen", true)));
   const sd2 = gebaeudeListe("schmiede").find(fertig);
   if (k.wunsch.some((w) => (w.bis || w.stufe) >= 2) && sd2 && sd2.g.stufe < 2) add(ausbauWunsch(sd2.gid, sd2.nr, "Eisen-Ausrüstung", true));
   // Stahl (Heerfahrt 2): Köhlerei für Kohle, Schmelze und Schmiede bis Stufe 3

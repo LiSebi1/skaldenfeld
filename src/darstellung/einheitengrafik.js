@@ -707,8 +707,8 @@ export function zeichneEinheit(ctx, sx, sy, o = {}) {
   // Bodenschatten + Seiten-Ring (hellgold = Spieler, rot = Gegner)
   const tot = pose === "tot";
   c.fillStyle = "rgba(0,0,0," + (tot ? 0.3 : 0.4) + ")";
-  c.beginPath(); c.ellipse(0, 0.6, R[0] * (tot ? 1.1 : 1), R[1], 0, 0, 7); c.fill();
-  if (!tot) {
+  if (!o.ohneBoden) { c.beginPath(); c.ellipse(0, 0.6, R[0] * (tot ? 1.1 : 1), R[1], 0, 0, 7); c.fill(); }   // ohneBoden: freigestellte Figur (Kriegsrat)
+  if (!tot && !o.ohneBoden) {
     c.strokeStyle = seite === "gegner" ? "rgba(226,84,64,0.9)" : "rgba(255,228,140,0.9)"; c.lineWidth = 0.75;
     c.beginPath(); c.ellipse(0, 0.6, R[0] + 1.0, R[1] + 0.6, 0, 0, 7); c.stroke();
     c.fillStyle = "rgba(255,250,225,0.12)"; c.beginPath(); c.ellipse(0, -einheitHoehe(typ) * 0.5, R[0] * 0.75, einheitHoehe(typ) * 0.6, 0, 0, 7); c.fill();

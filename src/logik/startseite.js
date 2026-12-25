@@ -70,6 +70,7 @@ export function startTexte(K, kamp, rl = null) {
       knopf: t("▶ Starten", "▶ Start") };
   }
   return { haupt, kampagne, rangliste: ranglisteKarte(rl),
+    frei: { klein: t("Ohne Druck", "No pressure"), titel: t("Freies Spiel", "Free play"), zeile: t("Eigene Karten, in Ruhe bauen", "Own maps, build in peace") },
     mehrspieler: { klein: t("Mit Freunden", "With friends"), titel: t("Mehrspieler", "Multiplayer"), zeile: t("Koop, Rangliste, Duell", "Co-op, ranking, duel"), bald: t("bald", "soon") } };
 }
 
@@ -89,6 +90,6 @@ export function mehrspielerArten() {
 // Soll der Startbildschirm erscheinen? Nicht bei Direktlinks (?mission, ?karte, ?ansicht=kampagne), nicht beim Mitschauen, nicht beim Bot.
 export function startseiteZeigen(search) {
   let q; try { q = new URLSearchParams(String(search || "")); } catch (_) { return true; }
-  if (q.get("mission") || q.get("karte") || q.get("ansicht") === "kampagne" || q.has("bot") || q.has("zuschauen")) return false;
+  if (q.get("mission") || q.get("karte") || q.get("ansicht") === "kampagne" || q.has("bot") || q.has("zuschauen") || q.get("frei")) return false;
   return true;
 }
