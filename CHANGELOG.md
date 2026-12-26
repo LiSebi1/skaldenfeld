@@ -4,6 +4,32 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.195 — 26.12.2026
+Freies Spiel: eine Feier beim Rangaufstieg, ein neuer Baum am Handy und eigene Speicherplätze je Karte.
+
+### Hinzugefügt
+- **Rang aufsteigen:** Drei Hammerschläge schmieden deinen neuen Schild, dazu Raketen über dem Dorf. Das Spiel steht so lange still, ein Tipp beendet die Feier.
+- **Baum am Handy:** Jeder Rang ist eine eigene Seite mit Pfeilen, wechseln durch Antippen oder Wischen. Tablet und PC bleiben gleich.
+- **Speichern:** Jede Karte hat ihre eigenen sechs Plätze, bisher galten sechs für alle Karten zusammen. Im Kriegsrat zeigt „💾 Laden“ alles nach Karten geordnet. Bisher Gespeichertes bleibt und steht bei seiner Karte.
+- **Kürzere Wartezeiten im Freien Spiel:** Die letzten Gebiete auf Dreibund und Vierwinde kosten weniger Nahrung, Vierwinde verlangt weniger Krieger. Bronze, Stahl und Stahlwaffen schalten früher frei.
+- **Admin, Social:** Pakete können einen Discord-Text und ein YouTube-Titelbild enthalten. „Auf Discord posten“ sendet nur auf Knopfdruck.
+
+### Bugs
+- **Hunger war eine Falle:** Bei Nahrung 0 halbierte sich auch die Ernte, man kam kaum mehr heraus. Im Freien Spiel bleibt die Ernte jetzt voll, alles andere geht weiter halb so schnell. Die Leiste zeigt bei Hunger auch, wie viel je Minute fehlt.
+- **Kampf:** Krieger, Speerträger, Bogenschützen und Berserker bewegten sich schneller, als sie trafen. Jetzt gehört ein Stich, Hieb oder Schuss zu genau einem Treffer. Am Schaden ändert sich nichts.
+- **Mission 5:** Das Frostherz zittert beim Herauskriechen nicht mehr, der Boden bebt nur noch am Anfang.
+- **Kampagnenkarte:** Der Weg vom Eisriesen zum nächsten Akt lag auf dem Weg zwischen Mission 9 und 10. Jetzt führt er um die Orte herum.
+- **Aufstieg:** In der Fußleiste stand bei freien Feldern das Wort „null“.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`), 34 neue.
+- 180 Durchläufe im Freien Spiel auf allen Karten und Startplätzen: alle geschafft.
+- Browser (Chromium und WebKit) am Handy, Tablet und PC: Baum, Feier, Speichern und Laden.
+- Nicht selbst geprüft: echte Geräte, Klang der Feier.
+
+### Danke
+- Sebastian
+
 ## 0.7.194 — 26.12.2026
 Jeder Verkauf zeigt seinen Hinweis; die Besucher-Statistik trennt eigene Geräte ab.
 

@@ -231,7 +231,7 @@ const gOhne = await hole("/admin/api/social/gepostet", { methode: "POST", body: 
 const standDatei = () => JSON.parse(readFileSync(join(daten, "social-stand.json"), "utf8"));
 test("Gepostet (Admin): Haken mit Zeit und Name des Admins, Status nur nach aktiven Kanälen (TikTok vorerst aus), Zähler, Abhaken wieder wegnehmbar", () => {
   gleich(g1.code, 200);
-  gleich(g1.daten.kanaele, ["instagram", "youtube"], "Instagram und YouTube sind aktiv, TikTok nicht");
+  gleich(g1.daten.kanaele, ["instagram", "youtube", "discord"], "Instagram, YouTube und Discord sind aktiv, TikTok nicht");
   gleich(g1.daten.pakete.find((x) => x.id === ID1).kanaele, ["instagram"], "dieses alte Paket hat keinen YouTube-Teil: für es zählt nur Instagram");
   const p = g1.daten.pakete.find((x) => x.id === ID1);
   gleich([p.status, Object.keys(p.stand), p.stand.tiktok.von, g1.daten.neu], ["neu", ["tiktok"], "chef", 4], "TikTok-Haken wird gespeichert, zählt aber nicht");

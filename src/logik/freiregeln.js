@@ -80,7 +80,7 @@ export function regeln() {
       punkte: [
         t("Dein Dorf wird von selbst gespeichert.", "Your village is saved automatically."),
         t("Auf jeder Karte hast du zwei Dörfer: eines mit „Alles offen“ und eines mit „Aufstieg“.", "You have two villages on every map: one with “Everything open” and one with “Rise”."),
-        t(`Über 💾 kannst du zusätzlich auf ${PLAETZE} Plätzen speichern und später weitermachen.`, `With 💾 you can also save to ${PLAETZE} slots and carry on later.`),
+        t(`Über 💾 kannst du zusätzlich speichern. Jede Karte hat dafür ${PLAETZE} eigene Plätze.`, `With 💾 you can save additional games. Every map has its own ${PLAETZE} slots.`),
         t("„Neu“ beginnt dein Dorf von vorn. Das alte ist dann weg, wenn du es nicht gespeichert hast.", "“New” starts your village over. The old one is gone unless you saved it.")
       ]
     }

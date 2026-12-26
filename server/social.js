@@ -4,12 +4,13 @@
 // Der Server liest sie nur; erzeugt werden sie am PC vom Werkzeug. Schnittstelle: siehe Abschnitt „Social“ in server/ADMIN-API.md.
 //
 // Ablage im Datenordner (über die Admin-Ablage):
-//   social-stand.json  { "<paket-id>": { tiktok: { zeit, von }, instagram: { zeit, von }, youtube: { zeit, von } } }   Gepostet-Stand (atomar geschrieben)
+//   social-stand.json  { "<paket-id>": { tiktok: { zeit, von }, instagram: { zeit, von }, youtube: { zeit, von }, discord: { zeit, von } } }   Gepostet-Stand (atomar geschrieben)
 //   social-muse.json   { hash, an, erstellt }   Zugang für Muse: NUR die SHA-256-Prüfsumme des Schlüssels; der Link steht nur direkt nach
 //                      dem Erzeugen in der Antwort (danach nirgends mehr)
 //
 // Wege:
-//   Admin (nur angemeldet, über adminHandler): GET social, POST social/gepostet, POST social/schluessel(/aus), GET social/datei, GET social/zip
+//   Admin (nur angemeldet, über adminHandler): GET social, POST social/gepostet, POST social/schluessel(/aus), GET social/datei, GET social/zip;
+//         POST social/discord (server/admin.js) sendet ein Paket über den Webhook nach Discord – nur dort und nur von Hand, Muse kann das nicht
 //   Muse (öffentlich, nur mit gültigem Schlüssel ?k=): /social/ (Seite), /api/social, /api/social/datei, /api/social/zip, /api/social/gepostet
 //   Falscher/fehlender Schlüssel = 404 (verrät nicht, dass es die Seite gibt); nach 20 Fehlversuchen je Adresse und Stunde 429.
 
@@ -18,21 +19,23 @@ import { readFileSync, readdirSync, lstatSync, createReadStream } from "node:fs"
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { sende, koerper } from "./konto.js";
+import { beitragPosten, WEBHOOK_DATEI_MAX, NACHRICHT_MAX, MAX_BILDER } from "./discord.js";
 
 export const SOCIAL_GRENZEN = { datei: 60 * 1024 * 1024, paket: 80 * 1024 * 1024, dateien: 30, text: 4000, titel: 120, json: 64 * 1024 };
-export const KANAELE = ["tiktok", "instagram", "youtube"];   // bekannte Kanäle (Stand bleibt gespeichert)
-export const AKTIVE_KANAELE = ["instagram", "youtube"];   // TikTok vorerst aus (Sebastian 21.12.2026) – zum Einschalten hier ergänzen
-// YouTube zählt je Paket nur, wenn das Paket einen YouTube-Teil hat (alte Pakete ohne „youtube“ bleiben, wie sie waren)
-export const kanaeleFuer = (p, aktiv = AKTIVE_KANAELE) => aktiv.filter((k) => (k === "youtube" ? !!(p && p.youtube) : !(p && p.youtube && p.youtube.art === "video")));   // ein langes Video (Querformat) zählt nur für YouTube
-export const YOUTUBE_GRENZEN = { titel: 100, beschreibung: 4000, kommentar: 500, tags: 15, tag: 30, tagsSumme: 400, shortSekunden: 60, breite: 1080, hoehe: 1920, videoSekunden: 600, videoBreite: 1920, videoHoehe: 1080 };
+export const KANAELE = ["tiktok", "instagram", "youtube", "discord"];   // bekannte Kanäle (Stand bleibt gespeichert)
+export const AKTIVE_KANAELE = ["instagram", "youtube", "discord"];   // TikTok vorerst aus (Sebastian 21.12.2026) – zum Einschalten hier ergänzen
+// YouTube zählt je Paket nur, wenn das Paket einen YouTube-Teil hat (alte Pakete ohne „youtube“ bleiben, wie sie waren); Discord genauso nur mit Discord-Text
+export const kanaeleFuer = (p, aktiv = AKTIVE_KANAELE) => aktiv.filter((k) => (k === "youtube" || k === "discord" ? !!(p && p[k]) : !(p && p.youtube && p.youtube.art === "video")));   // ein langes Video (Querformat) zählt nicht für Instagram/TikTok
+export const YOUTUBE_GRENZEN = { titel: 100, beschreibung: 4000, kommentar: 500, tags: 15, tag: 30, tagsSumme: 400, shortSekunden: 60, breite: 1080, hoehe: 1920, videoSekunden: 600, videoBreite: 1920, videoHoehe: 1080,
+  titelbild: { bytes: 2 * 1024 * 1024, short: { verhaeltnis: [9, 16], breite: 1080, hoehe: 1920 }, video: { verhaeltnis: [16, 9], breite: 1280, hoehe: 720 } } };   // Titelbild (Thumbnail): Mindestmaße je Art, höchstens 2 MB
 // Schlagwörter dürfen nicht nach anderen Spielen klingen (verglichen ohne Groß-/Kleinschreibung, Leer- und Satzzeichen)
 export const FREMDE_SPIELE = ["northgard", "stronghold", "runescape", "ageofempires", "warcraft", "starcraft", "civilization", "clashofclans", "minecraft", "factorio", "rimworld", "banished", "settlers", "totalwar", "anno1800", "valheim", "diablo", "skyrim", "pokemon"];
 export const fremderSpielname = (s) => { const n = String(s).toLowerCase().replace(/[^a-z0-9]/g, ""); return FREMDE_SPIELE.some((x) => n.includes(x)); };
 export const MUSE_FEHLVERSUCHE_PRO_STUNDE = 20;
 const ID_MUSTER = /^[a-z0-9][a-z0-9.-]{0,63}$/, NAME_MUSTER = /^[a-z0-9][a-z0-9.-]{0,79}$/;
 const TYPEN = { mp4: "video/mp4", jpg: "image/jpeg" };
-const ERLAUBT_PAKET = ["v", "id", "anlass", "version", "zeit", "titel", "titel_en", "texte", "dateien", "youtube"];
-const ERLAUBT_YOUTUBE = ["art", "vorschaubild", "datei", "titel", "beschreibung", "tags", "kommentar"];
+const ERLAUBT_PAKET = ["v", "id", "anlass", "version", "zeit", "titel", "titel_en", "texte", "dateien", "youtube", "discord"];
+const ERLAUBT_YOUTUBE = ["art", "vorschaubild", "titelbild", "datei", "titel", "beschreibung", "tags", "kommentar"];
 // { de, en }: nur diese Sprachen, jede ein Text bis „max“ Zeichen (bei „pflicht“ beide und nicht leer)
 const jeSprache = (o, max, pflicht) => ist(o) && nurBekannt(o, ["de", "en"]) && ["de", "en"].every((s) => (o[s] === undefined ? !pflicht : kette(o[s], max) && (!pflicht || o[s].trim() !== "")));
 const ERLAUBT_DATEI = ["name", "art", "breite", "hoehe", "dauer_s", "beschriftung", "zu"];
@@ -66,8 +69,8 @@ export function paketPruefen(ordnerName, roh, ordner, grenzen = SOCIAL_GRENZEN) 
     if (namen.has(d.name)) return { grund: "Dateiname doppelt: " + d.name };
     namen.add(d.name);
     const endung = d.name.split(".").pop();
-    if (d.art !== "clip" && d.art !== "bild" && d.art !== "vorschau") return { grund: "art ungültig bei " + d.name };
-    if ((d.art === "clip") !== (endung === "mp4") || !TYPEN[endung]) return { grund: "Dateityp passt nicht zur Art bei " + d.name + " (Clip = .mp4, Bild/Vorschau = .jpg)" };
+    if (d.art !== "clip" && d.art !== "bild" && d.art !== "vorschau" && d.art !== "titelbild") return { grund: "art ungültig bei " + d.name };
+    if ((d.art === "clip") !== (endung === "mp4") || !TYPEN[endung]) return { grund: "Dateityp passt nicht zur Art bei " + d.name + " (Clip = .mp4, Bild/Vorschau/Titelbild = .jpg)" };
     if (d.breite !== undefined && !ganz(d.breite, 10000)) return { grund: "breite ungültig bei " + d.name };
     if (d.hoehe !== undefined && !ganz(d.hoehe, 10000)) return { grund: "hoehe ungültig bei " + d.name };
     if (d.dauer_s !== undefined && !(typeof d.dauer_s === "number" && d.dauer_s >= 0 && d.dauer_s <= 600)) return { grund: "dauer_s ungültig bei " + d.name };
@@ -89,7 +92,15 @@ export function paketPruefen(ordnerName, roh, ordner, grenzen = SOCIAL_GRENZEN) 
     if (y.grund) return { grund: y.grund };
     youtube = y.youtube;
   }
-  return { paket: { id: p.id, anlass: p.anlass, version: p.version || null, zeit: p.zeit, titel: p.titel.trim(), titel_en: p.titel_en || null, texte: { de: p.texte.de, en: p.texte.en }, dateien, ...(youtube ? { youtube } : {}), groesse: summe } };
+  const lose = dateien.find((d) => d.art === "titelbild" && !(youtube && youtube.titelbild === d.name));
+  if (lose) return { grund: "Titelbild wird im YouTube-Teil nicht genannt: " + lose.name };
+  let discord;
+  if (p.discord !== undefined) {
+    const d = discordPruefen(p.discord);
+    if (d.grund) return { grund: d.grund };
+    discord = d.discord;
+  }
+  return { paket: { id: p.id, anlass: p.anlass, version: p.version || null, zeit: p.zeit, titel: p.titel.trim(), titel_en: p.titel_en || null, texte: { de: p.texte.de, en: p.texte.en }, dateien, ...(youtube ? { youtube } : {}), ...(discord ? { discord } : {}), groesse: summe } };
 }
 
 // YouTube-Teil eines Pakets: Short (Standard; ein vorhandener Clip, höchstens 60 s, 1080x1920) oder mit art „video“ ein normales Video (1920x1080, höchstens 10 min, mit Vorschaubild), Titel/Beschreibung DE+EN, Schlagwörter, Kommentar-Vorschlag.
@@ -102,6 +113,12 @@ export function youtubePruefen(y, dateien) {
   if (y.art !== undefined && y.art !== "short" && y.art !== "video") return f("art muss short oder video sein");
   const video = y.art === "video", bild = y.vorschaubild;
   if (bild !== undefined && (!video || typeof bild !== "string" || !dateien.some((d) => d.name === bild && d.art === "bild"))) return f("vorschaubild gibt es nur bei art video und muss ein Bild des Pakets sein");
+  if (y.titelbild !== undefined) {   // eigenes Titelbild: eigene Art „titelbild“, zählt damit weder für Instagram noch für Discord als Bild
+    const T = G.titelbild[video ? "video" : "short"], [vb, vh] = T.verhaeltnis, tb = typeof y.titelbild === "string" ? dateien.find((d) => d.name === y.titelbild && d.art === "titelbild") : null;
+    if (!tb) return f("titelbild verweist auf keine Datei der Art titelbild");
+    if (!(tb.breite >= T.breite && tb.hoehe >= T.hoehe && tb.breite * vh === tb.hoehe * vb)) return f("das Titelbild muss " + vb + ":" + vh + " sein, mindestens " + T.breite + "x" + T.hoehe);
+    if (tb.groesse > G.titelbild.bytes) return f("das Titelbild darf höchstens 2 MB haben");
+  }
   if (video && !(clip.dauer_s <= G.videoSekunden && clip.breite === G.videoBreite && clip.hoehe === G.videoHoehe)) return f("das Video muss " + G.videoBreite + "x" + G.videoHoehe + " (16:9) sein und darf höchstens " + G.videoSekunden + " Sekunden dauern");
   if (!video && (typeof clip.dauer_s !== "number" || clip.dauer_s > G.shortSekunden)) return f("der Short darf höchstens " + G.shortSekunden + " Sekunden lang sein (dauer_s fehlt oder ist zu groß)");
   if (!video && (clip.breite !== G.breite || clip.hoehe !== G.hoehe)) return f("der Short muss " + G.breite + "x" + G.hoehe + " (9:16) sein");
@@ -120,7 +137,42 @@ export function youtubePruefen(y, dateien) {
   if (summe > G.tagsSumme) return f("Schlagwörter zusammen zu lang (höchstens " + G.tagsSumme + " Zeichen)");
   if (y.kommentar !== undefined && !jeSprache(y.kommentar, G.kommentar, false)) return f("kommentar ungültig (höchstens " + G.kommentar + " Zeichen je Sprache)");
   const sp = (o) => ({ de: o.de.trim(), en: o.en.trim() });
-  return { youtube: { ...(video ? { art: "video" } : {}), ...(bild ? { vorschaubild: bild } : {}), datei: y.datei, titel: sp(y.titel), beschreibung: { de: y.beschreibung.de.trim(), en: y.beschreibung.en.trim() }, tags: y.tags.map((t) => t.trim()), ...(y.kommentar ? { kommentar: { de: (y.kommentar.de || "").trim(), en: (y.kommentar.en || "").trim() } } : {}) } };
+  return { youtube: { ...(video ? { art: "video" } : {}), ...(bild ? { vorschaubild: bild } : {}), ...(y.titelbild ? { titelbild: y.titelbild } : {}), datei: y.datei, titel: sp(y.titel), beschreibung: { de: y.beschreibung.de.trim(), en: y.beschreibung.en.trim() }, tags: y.tags.map((t) => t.trim()), ...(y.kommentar ? { kommentar: { de: (y.kommentar.de || "").trim(), en: (y.kommentar.en || "").trim() } } : {}) } };
+}
+
+// Discord-Teil eines Pakets: { de, en } in Discord-Schreibweise. Beide Texte gehen in EINER Nachricht hinaus (Deutsch, Trenner, Englisch) und müssen
+// zusammen in deren Zeichengrenze passen. Ohne Hashtags, mit Link zum Spiel, ohne Erwähnungen (der Text wird auch von Hand kopiert, dort schützt allowed_mentions nicht).
+// Gibt { discord: { de, en, text } } oder { grund } zurück; „text“ ist genau das, was gesendet wird.
+export const DISCORD_TRENNER = "\n\n🇬🇧 **English**\n";
+const SPIEL_LINK = /https:\/\/(?:spiel\.)?skaldenfeld\.com(?![\w.-]*\w)/i;
+const HASHTAG = /(?:^|[^\p{L}\p{N}_&/])#[\p{N}_]*\p{L}/u;   // „# Überschrift“ und „Platz #1“ sind erlaubt
+export function discordPruefen(d) {
+  const f = (grund) => ({ grund: "discord: " + grund });
+  if (!ist(d) || !nurBekannt(d, ["de", "en"])) return f("kein Objekt oder unbekanntes Feld");
+  if (!jeSprache(d, NACHRICHT_MAX, true)) return f("de/en fehlen, sind leer oder zu lang (zusammen höchstens " + NACHRICHT_MAX + " Zeichen)");
+  const [de, en] = [d.de, d.en].map((t) => t.replace(/\r\n?/g, "\n").trim());
+  for (const [s, t] of [["de", de], ["en", en]]) {
+    if (HASHTAG.test(t)) return f(s + " enthält Hashtags (in Discord ohne Wirkung)");
+    if (/@(?:everyone|here)\b|<@|<#\d/i.test(t)) return f(s + " enthält eine Erwähnung (@everyone, @here, Person, Rolle oder Kanal)");
+    if (!SPIEL_LINK.test(t)) return f(s + " ohne Link zum Spiel (https://spiel.skaldenfeld.com)");
+  }
+  const text = de + DISCORD_TRENNER + en;
+  if (text.length > NACHRICHT_MAX) return f("Texte zusammen zu lang: " + text.length + " von höchstens " + NACHRICHT_MAX + " Zeichen (mit Trenner)");
+  return { discord: { de, en, text } };
+}
+// Welche Dateien gehen nach Discord mit? Höchstens MAX_BILDER Bilder und EIN Clip (der erste, der unter die Dateigrenze passt; so kann ein Paket
+// zusätzlich eine kleinere Fassung mitbringen). „weggelassen“ nennt den Rest mit Grund, damit die Vorschau es sagen kann.
+export function discordDateien(paket, grenze = WEBHOOK_DATEI_MAX) {
+  const bilder = [], weggelassen = []; let clip = null;
+  const weg = (d, grund) => weggelassen.push({ name: d.name, art: d.art, groesse: d.groesse, grund });
+  for (const d of paket.dateien) {
+    if (d.art !== "bild" && d.art !== "clip") continue;   // Vorschau- und Titelbilder gehören nicht in den Beitrag
+    if (d.groesse > grenze) weg(d, "zu groß");
+    else if (d.art === "clip") { if (clip) weg(d, "nur ein Clip je Beitrag"); else clip = d.name; }
+    else if (bilder.length >= MAX_BILDER) weg(d, "höchstens " + MAX_BILDER + " Bilder");
+    else bilder.push(d.name);
+  }
+  return { bilder, clip, weggelassen, grenze };
 }
 
 const GEMELDET = new Set();
@@ -157,7 +209,7 @@ export function socialAnsicht(A, ordner, { admin = false } = {}) {
   const liste = pakete.map((p) => {
     const st = ist(stand[p.id]) ? stand[p.id] : {};
     const kanaele = kanaeleFuer(p);   // je Paket: alte Pakete ohne YouTube-Teil kennen nur Instagram
-    return { ...p, kanaele, stand: Object.fromEntries(KANAELE.filter((k) => ist(st[k])).map((k) => [k, { zeit: String(st[k].zeit || ""), von: String(st[k].von || "") }])), status: paketStatus(st, kanaele) };
+    return { ...p, ...(admin && p.discord ? { discordVorschau: discordDateien(p) } : {}), kanaele, stand: Object.fromEntries(KANAELE.filter((k) => ist(st[k])).map((k) => [k, { zeit: String(st[k].zeit || ""), von: String(st[k].von || "") }])), status: paketStatus(st, kanaele) };
   });
   const r = { pakete: liste, neu: liste.filter((p) => p.status === "neu").length, kanaele: AKTIVE_KANAELE.slice() };
   if (admin) { r.uebersprungen = uebersprungen; r.muse = museStatus(A); }
@@ -166,15 +218,39 @@ export function socialAnsicht(A, ordner, { admin = false } = {}) {
 
 // ---------- Gepostet-Stand ----------
 export function gepostetSetzen(A, ordner, b, von, jetzt = Date.now()) {
-  if (!ist(b) || typeof b.id !== "string" || !KANAELE.includes(b.kanal) || typeof b.gepostet !== "boolean") return { ok: false, code: 400, grund: "id, kanal (tiktok|instagram|youtube) und gepostet (true|false) nötig" };
+  if (!ist(b) || typeof b.id !== "string" || !KANAELE.includes(b.kanal) || typeof b.gepostet !== "boolean") return { ok: false, code: 400, grund: "id, kanal (tiktok|instagram|youtube|discord) und gepostet (true|false) nötig" };
   const paket = paketeLesen(ordner).pakete.find((p) => p.id === b.id);
   if (!paket) return { ok: false, code: 404, grund: "Paket nicht gefunden" };
   if (b.kanal === "youtube" && !paket.youtube) return { ok: false, code: 400, grund: "Dieses Paket hat keinen YouTube-Teil" };
+  if (b.kanal === "discord" && !paket.discord) return { ok: false, code: 400, grund: "Dieses Paket hat keinen Discord-Text" };
   const stand = A.socialStand(), e = ist(stand[b.id]) ? stand[b.id] : {};
   if (b.gepostet) e[b.kanal] = { zeit: new Date(jetzt).toISOString(), von: String(von).slice(0, 60) }; else delete e[b.kanal];
   if (Object.keys(e).length) stand[b.id] = e; else delete stand[b.id];
   A.socialStandSchreiben(stand);
   return { ok: true };
+}
+
+// ---------- Auf Discord posten (nur Admin, nur von Hand) ----------
+// b = { id, nochmals? }. Schon gepostet (egal ob gesendet oder abgehakt) → 409, außer mit nochmals: true. Nach Erfolg: Haken gesetzt, Verlauf ergänzt.
+// Der Aufrufer (server/admin.js) sorgt dafür, dass nie zwei Sendungen gleichzeitig laufen.
+export async function socialDiscordPosten(A, ordner, b, von, { sende: sendeFn, jetzt = Date.now() } = {}) {
+  if (!ist(b) || typeof b.id !== "string" || (b.nochmals !== undefined && typeof b.nochmals !== "boolean")) return { ok: false, code: 400, grund: "id nötig, nochmals nur true oder false" };
+  const paket = paketeLesen(ordner).pakete.find((p) => p.id === b.id);
+  if (!paket) return { ok: false, code: 404, grund: "Paket nicht gefunden" };
+  if (!paket.discord) return { ok: false, code: 400, grund: "Dieses Paket hat keinen Discord-Text" };
+  const alt = A.socialStand()[paket.id], schon = ist(alt) && ist(alt.discord);
+  if (schon && b.nochmals !== true) return { ok: false, code: 409, grund: "Dieses Paket ist auf Discord schon gepostet" };
+  if (!A.discordWebhookGesetzt()) return { ok: false, code: 400, grund: "Kein Webhook hinterlegt" };
+  const wahl = discordDateien(paket), dateien = [];
+  try {
+    for (const name of [...wahl.bilder, ...(wahl.clip ? [wahl.clip] : [])]) dateien.push({ name, typ: TYPEN[name.split(".").pop()], daten: await readFile(join(ordner, paket.id, name)) });
+  } catch { return { ok: false, code: 500, grund: "Eine Datei des Pakets ist nicht lesbar – es wurde nichts gesendet" }; }
+  const r = await beitragPosten(A, { paket: paket.id, titel: paket.titel, text: paket.discord.text, dateien, von, nochmals: schon, jetzt, ...(sendeFn ? { sende: sendeFn } : {}) });
+  if (!r.ok) return { ok: false, code: 502, grund: r.grund, retryAfter: r.retryAfter };
+  const stand = A.socialStand();   // frisch lesen: während des Sendens könnte jemand einen anderen Haken gesetzt haben
+  stand[paket.id] = { ...(ist(stand[paket.id]) ? stand[paket.id] : {}), discord: { zeit: new Date(jetzt).toISOString(), von: String(von).slice(0, 60) } };
+  A.socialStandSchreiben(stand);
+  return { ok: true, titel: paket.titel, dateien: dateien.map((d) => d.name) };
 }
 
 // ---------- Zugang für Muse (Schlüssel nur als SHA-256 gespeichert) ----------
@@ -245,11 +321,12 @@ export async function zipBauen(paket, ordner) {
   if (paket.youtube) {   // YouTube-Short: Titel, Beschreibung, Schlagwörter, Kommentar als Textdatei je Sprache (der Short selbst liegt schon als Clip im ZIP)
     const y = paket.youtube;
     for (const sp of ["de", "en"]) {
-      const t = [(y.art === "video" ? "Video-Datei (normales Video, kein Short): " : "Short-Datei: ") + y.datei, ...(y.vorschaubild ? ["Vorschaubild: " + y.vorschaubild] : []), "", "TITEL", y.titel[sp], "", "BESCHREIBUNG", y.beschreibung[sp], "", "SCHLAGWÖRTER", y.tags.join(", ")];
+      const t = [(y.art === "video" ? "Video-Datei (normales Video, kein Short): " : "Short-Datei: ") + y.datei, ...(y.titelbild ? ["Titelbild: " + y.titelbild] : y.vorschaubild ? ["Vorschaubild: " + y.vorschaubild] : []), "", "TITEL", y.titel[sp], "", "BESCHREIBUNG", y.beschreibung[sp], "", "SCHLAGWÖRTER", y.tags.join(", ")];
       if (y.kommentar && y.kommentar[sp]) t.push("", "ANGEPINNTER KOMMENTAR (Vorschlag)", y.kommentar[sp]);
       eintraege.push({ name: "youtube-" + sp + ".txt", daten: Buffer.from(t.join("\n") + "\n", "utf8") });
     }
   }
+  if (paket.discord) eintraege.push({ name: "discord.txt", daten: Buffer.from(paket.discord.text + "\n", "utf8") });   // fertig zum Einfügen: Deutsch, dann Englisch
   return zipAusEintraegen(eintraege, Date.parse(paket.zeit));
 }
 
@@ -318,7 +395,7 @@ h1{font-family:Georgia,serif;color:var(--gold);font-size:28px;margin:0 0 4px}.un
 .knopf{background:var(--flaeche2);border:1px solid var(--linie);color:var(--text);border-radius:9px;padding:7px 12px;font:700 13.5px system-ui,sans-serif;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-block;min-height:36px}
 .knopf.gold{background:var(--gold);color:#1a0f05;border-color:var(--gold)}
 .aktionen{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
-.haken{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;border:1px solid var(--linie);border-radius:9px;padding:6px 10px;min-height:36px}
+.haken{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;border:1px solid var(--linie);border-radius:9px;padding:6px 10px;min-height:44px}
 .haken.ok{border-color:rgba(111,191,115,.55);color:var(--gut)}.haken input{accent-color:var(--gut);width:18px;height:18px}
 .fehler{color:var(--schlecht);font-weight:700}
 .fenster{position:fixed;inset:0;background:rgba(0,0,0,.85);display:grid;place-items:center;z-index:5;padding:12px}
@@ -326,6 +403,8 @@ h1{font-family:Georgia,serif;color:var(--gold);font-size:28px;margin:0 0 4px}.un
 .fenster .knopf{position:absolute;top:max(10px,env(safe-area-inset-top,0px));right:10px}
 .yt{margin-top:12px;border:1px solid var(--linie);border-radius:12px;padding:8px 12px 12px;background:var(--flaeche2)}
 .yt>summary{cursor:pointer;font-weight:800;min-height:36px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.yt>summary .dim{color:var(--dim);font-weight:500;font-size:13px}
+.tb{display:block;width:auto;max-width:100%;max-height:260px;border-radius:10px;border:1px solid var(--linie);margin-top:10px}.yt .unter{margin:6px 0 0}
+.dc .knopf,.dc>summary,.yt .aktionen .knopf{min-height:44px}.yt .aktionen .knopf{display:inline-flex;align-items:center}.dc .text{background:#2b2d31}
 .yt .k .dim{font-weight:500;text-transform:none;letter-spacing:0}
 @media (max-width:700px){.texte{grid-template-columns:minmax(0,1fr)}}
 </style></head><body><main>
@@ -340,15 +419,18 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){retur
 function url(w,p){var q="k="+encodeURIComponent(K);for(var n in p)q+="&"+n+"="+encodeURIComponent(p[n]);return "/api/social"+w+"?"+q}
 function zeit(z){var d=new Date(z);return isNaN(d)?"":d.toLocaleString("de-AT",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"})}
 function tag(z){var d=new Date(z);return isNaN(d)?"":d.toLocaleDateString("de-AT",{day:"numeric",month:"numeric"})}
-var D=null,KA={tiktok:"TikTok",instagram:"Instagram",youtube:"▶️ YouTube"};
+var D=null,KA={tiktok:"TikTok",instagram:"Instagram",youtube:"▶️ YouTube",discord:"💬 Discord"};
 function ytFeld(p,name,feld,o,zaehler){var h='<div class="texte">';[["de","Deutsch","Kopieren"],["en","English","Copy"]].forEach(function(s){var t=o[s[0]]||"";h+='<div class="text"><div class="k">'+name+" "+s[1]+(zaehler?' <span class="dim">'+t.length+"/"+zaehler+"</span>":"")+' <button type="button" class="knopf" data-kop="yt:'+feld+":"+s[0]+'" data-p="'+esc(p.id)+'">'+s[2]+"</button></div><p>"+esc(t)+"</p></div>"});return h+"</div>"}
 function ytBlock(p){var y=p.youtube;if(!y)return "";var vi=y.art==="video",W=vi?"Video":"Short";var vd=p.dateien.filter(function(d){return d.name===y.datei})[0]||{};
- return '<details class="yt" open><summary>▶️ YouTube-'+W+' <span class="dim">· '+(vd.dauer_s?Math.round(vd.dauer_s)+" s · ":"")+esc(y.datei)+"</span></summary>"+(vi?'<p class="unter">Als normales Video hochladen (Querformat, kein Short)'+(y.vorschaubild?' und das Vorschaubild dazu setzen':'')+'.</p>':'')+
- '<div class="aktionen"><button type="button" class="knopf" data-clip="'+esc(y.datei)+'" data-p="'+esc(p.id)+'">▶ '+W+' ansehen</button><a class="knopf" href="'+url("/datei",{id:p.id,name:y.datei,dl:"1"})+'" download>⬇ '+W+' herunterladen</a>'+(y.vorschaubild?'<a class="knopf" href="'+url("/datei",{id:p.id,name:y.vorschaubild,dl:"1"})+'" download>⬇ Vorschaubild</a>':'')+'</div>'+
+ return '<details class="yt" open><summary>▶️ YouTube-'+W+' <span class="dim">· '+(vd.dauer_s?Math.round(vd.dauer_s)+" s · ":"")+esc(y.datei)+"</span></summary>"+(vi?'<p class="unter">Als normales Video hochladen (Querformat, kein Short)'+(y.titelbild?' und das Titelbild dazu setzen':y.vorschaubild?' und das Vorschaubild dazu setzen':'')+'.</p>':'')+
+ '<div class="aktionen"><button type="button" class="knopf" data-clip="'+esc(y.datei)+'" data-p="'+esc(p.id)+'">▶ '+W+' ansehen</button><a class="knopf" href="'+url("/datei",{id:p.id,name:y.datei,dl:"1"})+'" download>⬇ '+W+' herunterladen</a>'+(y.titelbild?'<a class="knopf" href="'+url("/datei",{id:p.id,name:y.titelbild,dl:"1"})+'" download>⬇ Titelbild</a>':y.vorschaubild?'<a class="knopf" href="'+url("/datei",{id:p.id,name:y.vorschaubild,dl:"1"})+'" download>⬇ Vorschaubild</a>':'')+'</div>'+
+ (y.titelbild?'<img class="tb" alt="Titelbild für YouTube" src="'+url("/datei",{id:p.id,name:y.titelbild})+'">'+(vi?"":'<p class="unter">Eigenes Titelbild hochladen geht nur, wenn YouTube es für den Kanal anbietet, sonst ein Einzelbild aus dem Video wählen.</p>'):"")+
  ytFeld(p,"Titel","titel",y.titel,100)+ytFeld(p,"Beschreibung","beschreibung",y.beschreibung)+
  '<div class="texte"><div class="text"><div class="k">Schlagwörter <button type="button" class="knopf" data-kop="yt:tags" data-p="'+esc(p.id)+'">Kopieren</button></div><p>'+esc(y.tags.join(", "))+"</p></div></div>"+
  (y.kommentar?ytFeld(p,"Angepinnter Kommentar","kommentar",y.kommentar):"")+"</details>"}
-function kopWert(p,k){var t=k.split(":");if(t[0]!=="yt")return p.texte[k];if(t[1]==="tags")return p.youtube.tags.join(", ");return(p.youtube[t[1]]||{})[t[2]]||""}
+function dcBlock(p){var d=p.discord;if(!d)return "";var h='<details class="yt dc" open><summary>💬 Discord <span class="dim">· Deutsch und Englisch in einer Nachricht · '+d.text.length+' von 2000 Zeichen</span></summary><div class="aktionen"><button type="button" class="knopf" data-kop="dc:text" data-p="'+esc(p.id)+'">Ganze Nachricht kopieren</button></div><div class="texte">';
+ [["de","Deutsch","Kopieren"],["en","English","Copy"]].forEach(function(s){h+='<div class="text"><div class="k">'+s[1]+' <button type="button" class="knopf" data-kop="dc:'+s[0]+'" data-p="'+esc(p.id)+'">'+s[2]+"</button></div><p>"+esc(d[s[0]])+"</p></div>"});return h+"</div></details>"}
+function kopWert(p,k){var t=k.split(":");if(t[0]==="dc")return(p.discord||{})[t[1]]||"";if(t[0]!=="yt")return p.texte[k];if(t[1]==="tags")return p.youtube.tags.join(", ");return(p.youtube[t[1]]||{})[t[2]]||""}
 function laden(){fetch(url("",{}),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){D=d;zeigen()},function(){$("liste").innerHTML='<p class="fehler">Konnte nicht geladen werden. Ist der Link noch gültig?</p>'})}
 function zeigen(){var h="";D.pakete.forEach(function(p){
  var vor={};p.dateien.forEach(function(d){if(d.art==="vorschau"&&d.zu)vor[d.zu]=d.name});
@@ -356,7 +438,7 @@ function zeigen(){var h="";D.pakete.forEach(function(p){
  var ka=p.kanaele||D.kanaele||["instagram"];
  var st=p.status,mk=st==="neu"?'<span class="marke neu">neu</span>':st==="halb"?'<span class="marke halb">'+ka.filter(function(k){return p.stand[k]}).length+" von "+ka.length+"</span>":'<span class="marke fertig">gepostet</span>';
  h+='<div class="paket'+(st==="neu"?" neu":"")+'"><div class="pk">'+mk+"<b>"+esc(p.titel)+'</b><span class="dim">· '+(p.anlass==="release"?"Release"+(p.version?" v"+esc(p.version):""):p.anlass==="post"?"Beitrag":"Rangliste")+" · "+esc(tag(p.zeit))+"</span></div>"+(m?'<div class="medien">'+m+"</div>":"")+
- '<div class="texte"><div class="text"><div class="k">Deutsch <button type="button" class="knopf" data-kop="de" data-p="'+esc(p.id)+'">Kopieren</button></div><p>'+esc(p.texte.de)+'</p></div><div class="text"><div class="k">English <button type="button" class="knopf" data-kop="en" data-p="'+esc(p.id)+'">Copy</button></div><p>'+esc(p.texte.en)+"</p></div></div>"+ytBlock(p)+
+ '<div class="texte"><div class="text"><div class="k">Deutsch <button type="button" class="knopf" data-kop="de" data-p="'+esc(p.id)+'">Kopieren</button></div><p>'+esc(p.texte.de)+'</p></div><div class="text"><div class="k">English <button type="button" class="knopf" data-kop="en" data-p="'+esc(p.id)+'">Copy</button></div><p>'+esc(p.texte.en)+"</p></div></div>"+ytBlock(p)+dcBlock(p)+
  '<div class="aktionen"><a class="knopf gold" href="'+url("/zip",{id:p.id})+'" download>⬇ Paket herunterladen (ZIP)</a>';
  ka.forEach(function(k){var s=p.stand[k];h+='<label class="haken'+(s?" ok":"")+'"><input type="checkbox" data-k="'+k+'" data-p="'+esc(p.id)+'"'+(s?" checked":"")+"> "+KA[k]+" gepostet"+(s?" · "+esc(zeit(s.zeit)):"")+"</label>"});
  h+="</div></div>"});
@@ -437,5 +519,7 @@ export function socialHandler(A, opts = {}) {
     }
     return nicht(res);
   }
-  return { admin, muse };
+  // Senden nach Discord: eigener Aufruf statt Weg in admin(), weil Sende-Funktion und Sperre bei den Discord-Wegen in server/admin.js liegen
+  const discordPosten = (b, von, sendeFn) => socialDiscordPosten(A, ordner, b, von, { sende: sendeFn, jetzt: jetzt() });
+  return { admin, muse, discordPosten, ansicht: () => socialAnsicht(A, ordner, { admin: true }) };
 }

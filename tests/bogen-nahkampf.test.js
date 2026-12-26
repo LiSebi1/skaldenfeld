@@ -131,3 +131,15 @@ test("Axtkrieger bekommt kein 'nah'-Feld", () => {
   
   wahr(!("nah" in krieger), "Axtkrieger hat kein 'nah'-Feld");
 });
+
+// Gemeldet 26.12.2026: „die Speerträger stechen extrem schnell zu“ – die Figur stach alle 0,8 s, getroffen wird alle 1,4 s
+const { angriffPhase } = await import("../src/darstellung/einheitengrafik.js");
+test("Stich, Hieb und Schuss laufen im Takt der Logik: genau eine Bewegung je Treffer, der Treffer liegt an der richtigen Stelle", () => {
+  for (const [art, ph] of [["speer", 0.52], ["bogen", 0.7], ["doppelaxt", 0.65], ["axt", 0.65]]) {
+    wahr(Math.abs(angriffPhase(art, 0, 1) - ph) < 0.001 && Math.abs(angriffPhase(art, 0, 0) - ph) < 0.001, art + ": Treffer bei " + ph);
+    let runden = 0, weg = 0, vor = angriffPhase(art, 0, 0); for (let i = 1; i <= 200; i++) { const p = angriffPhase(art, i * 7, i / 200); if (p < vor) runden++; weg += (p - vor + 1) % 1; vor = p; }
+    gleich(runden, 1, art + ": eine Runde je Treffer"); wahr(Math.abs(weg - 1) < 0.01, art + ": kein Sprung");
+  }
+  gleich([angriffPhase("speer", 700), angriffPhase("speer", 1400)], [0.5, 0], "ohne Logik (Vorschau): im normalen Takt des Speerträgers");
+  gleich(JSON.parse(readFileSync(new URL("../src/daten/einheiten.json", import.meta.url), "utf8")).einheiten.speertraeger.takt, 1.4);
+});

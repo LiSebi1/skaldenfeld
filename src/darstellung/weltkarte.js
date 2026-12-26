@@ -51,12 +51,36 @@ export function weltGelaende(welt) { return GELAENDE_CACHE.get(welt) || (GELAEND
 // gerade Kurve quer über das Meer und endete im Nichts. Jetzt: Landweg (A* nur über Land) – ist der nächste Akt offen,
 // bis zu seinem ersten Ort; liegt er im Nebel, verblassend Richtung seiner Mitte.
 // Ergebnis je Übergang: { von, nach, punkte: [{x,y}] (Weltkacheln), nebel, fertig }
-export function landweg(gel, von, nach) {
+// Meldung 26.12.2026: Der Weg vom Eisriesen Richtung Akt 3 lief genau auf dem gelben Weg 9 → 10 und mitten durch Schild 9. Darum
+// meidet er jetzt die anderen Orte samt Namensschild und die Wege zwischen ihnen (meide = { orte: [{x,y}], strecken: [[a, b]] }).
+const ORT_ABSTAND = 8, WEG_ABSTAND = 5;
+export function meideKosten(meide, x, y, von) {
+  let k = 0;
+  for (const o of meide.orte) for (const v of [0, 3]) k = Math.max(k, (ORT_ABSTAND - Math.hypot(x - o.x - v, y - o.y - v)) * 2);   // +3/+3 = am Schirm darunter: das Namensschild
+  for (const [a, c] of meide.strecken) k = Math.max(k, (WEG_ABSTAND - abstandStrecke(x, y, a.x, a.y, c.x, c.y).d) * 2);
+  return Math.max(0, k) * klammer((Math.hypot(x - von.x, y - von.y) - 1) / 4, 0.25, 1);   // direkt am Start geht es nicht anders
+}
+// Billigster Weg über das Gitter (8 Richtungen, keine Ecken über gesperrte Kacheln), kosten(i) ≥ 0 kommt je Kachel dazu
+function wegMitKosten(W, H, frei, a, b, kosten) {
+  const s0 = Math.floor(a.y) * W + Math.floor(a.x), ziel = Math.floor(b.y) * W + Math.floor(b.x), dist = new Float64Array(W * H).fill(Infinity), her = new Int32Array(W * H).fill(-1), eimer = [[s0]];
+  dist[s0] = 0;   // Eimer-Warteschlange (Zehntel-Schritte) statt Haufen: kurz und schnell genug für eine Weltkarte
+  for (let e = 0; e < eimer.length; e++) for (const i of eimer[e] || []) {
+    if (Math.round(dist[i] * 10) !== e) continue;
+    if (i === ziel) { const l = []; for (let k = ziel; k >= 0; k = her[k]) l.push({ x: (k % W) + 0.5, y: ((k / W) | 0) + 0.5 }); return l.reverse(); }
+    const x = i % W, y = (i / W) | 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const nx = x + dx, ny = y + dy; if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= W || ny >= H || !frei(nx, ny) || (dx && dy && (!frei(nx, y) || !frei(x, ny)))) continue;
+      const j = ny * W + nx, d = dist[i] + Math.hypot(dx, dy) * (1 + kosten(nx + 0.5, ny + 0.5)); if (d < dist[j] - 1e-9) { dist[j] = d; her[j] = i; const q = Math.round(d * 10); (eimer[q] ||= []).push(j); }
+    }
+  }
+  return null;
+}
+export function landweg(gel, von, nach, meide = null) {
   const { W, H, f } = gel, land = (x, y) => f[y * W + x] >= LAND && !gel.sperre?.[y * W + x];   // Gebirgsriegel ist unpassierbar
-  const cache = (gel._wege ||= new Map()), key = von.x + "," + von.y + ">" + nach.x + "," + nach.y;
+  const cache = (gel._wege ||= new Map()), key = von.x + "," + von.y + ">" + nach.x + "," + nach.y + (meide ? "|" + meide.orte.map((o) => o.x + "," + o.y).join(";") : "");
   if (cache.has(key)) return cache.get(key);
   const a = naechsteBegehbare(W, H, land, von.x, von.y, 6), b = naechsteBegehbare(W, H, land, nach.x, nach.y, 8);
-  const pfad = a && b ? findePfadGitter(W, H, land, a, b, W * H) : null;
+  const pfad = !a || !b ? null : meide ? wegMitKosten(W, H, land, a, b, (x, y) => meideKosten(meide, x, y, von))?.slice(1) || null : findePfadGitter(W, H, land, a, b, W * H);
   let out = null;
   if (pfad) {   // ausdünnen (jede 3. Kachelmitte), damit die Kurve weich wird – Anfang und Ende bleiben
     const roh = [a, ...pfad];
@@ -133,7 +157,12 @@ export function aktUebergaenge(welt, gel, stand) {
     const see = welt.akte.find((q) => q.id === n.id)?.anreise === "see";
     const A = { x: last.x, y: last.y }, Z = { x: ziel.x, y: ziel.y };
     let abschnitte = see ? seeweg(gel, A, Z) : null;
-    if (!abschnitte) { const p = landweg(gel, A, Z); abschnitte = p ? [{ art: "land", punkte: p }] : null; }
+    const nah = [...sa, ...(nebel ? [] : sn)], meide = { orte: nah.filter((s) => s !== last && s !== sn[0]).map((s) => ({ x: s.x, y: s.y })), strecken: [sa, nebel ? [] : sn].flatMap((l) => l.slice(1).map((s, k) => [l[k], s])) };
+    if (!abschnitte) {
+      let p = landweg(gel, A, Z);
+      if (p && p.some((q) => meide.orte.some((o) => Math.hypot(q.x - o.x, q.y - o.y) < ORT_ABSTAND / 2))) p = landweg(gel, A, Z, meide) || p;   // nur ausweichen, wenn er sonst durch einen Ort liefe
+      abschnitte = p ? [{ art: "land", punkte: p }] : null;
+    }
     if (!abschnitte) continue;
     const punkte = abschnitte.flatMap((t, k) => (k ? t.punkte.slice(1) : t.punkte));
     out.push({ von: a.id, nach: n.id, punkte, abschnitte, nebel, fertig: last.zustand === "fertig" && !nebel && sn[0].zustand !== "gesperrt" });

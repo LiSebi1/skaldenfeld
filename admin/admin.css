@@ -474,7 +474,7 @@ p.pf-fehler { margin: 0 0 12px; }
 .so-tags { color: var(--frost); }
 .so-aktionen { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
 .so-aktionen a.knopf { text-decoration: none; display: inline-flex; align-items: center; min-height: 40px; }
-.so-haken { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; border: 1px solid var(--linie); border-radius: 9px; padding: 6px 10px; min-height: 40px; }
+.so-haken { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; border: 1px solid var(--linie); border-radius: 9px; padding: 6px 10px; min-height: 44px; }
 .so-haken.ok { border-color: rgba(111, 191, 115, .55); color: var(--gut); }
 .so-haken input { accent-color: var(--gut); width: 18px; height: 18px; }
 .so-fenster { position: fixed; inset: 0; background: rgba(0, 0, 0, .85); display: grid; place-items: center; z-index: 30; padding: 12px; }
@@ -549,6 +549,19 @@ details[open] > summary .ka-pfeil { transform: rotate(90deg); }
 .so-yt > summary { cursor: pointer; font-weight: 800; min-height: 40px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .so-yt > summary .dim { font-weight: 500; font-size: 13px; }
 .so-yt .so-text { background: var(--grund); }
+.so-titelbild { display: block; width: auto; max-width: 100%; max-height: 260px; border-radius: 10px; border: 1px solid var(--linie); margin-top: 10px; }
+.so-tb-hinweis { margin: 6px 0 0; }
+.so-dc .knopf, .so-dc > summary, .so-yt .so-aktionen .knopf { min-height: 44px; }
+.so-dc .dc-vorschau { margin-top: 10px; }
+.so-dc .dc-vorschau p { margin: 6px 0 0; }
+.so-dc .dc-vorschau .pf-fehler { color: #f0a090; }
+.so-dc .so-bild { width: 96px; }
+.so-dc .so-clip { width: 72px; padding: 0; }
+.so-dc .so-clip::after { font-size: 22px; }
+.so-dc-hinweis { margin: 6px 0 0; min-height: 1.4em; }
+.knopf.so-frage { background: #c0432f; border-color: #c0432f; color: #fff; }
+.knopf.so-frage:hover { background: #d0523c; }
+.knopf:disabled { opacity: .55; cursor: default; }
 .so-zaehler { font-style: normal; font-weight: 500; text-transform: none; letter-spacing: 0; }
 .so-zaehler.zu { color: var(--schlecht, #f08a76); }
 .ka-titel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

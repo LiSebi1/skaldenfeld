@@ -16,7 +16,7 @@
 //   social-status-schluessel.json  { hash, an, erstellt }   Schlüssel für den Social-Status von Muse: NUR SHA-256, Rechte 0600 (server/social-status.js)
 //   social-status.json   Tagesstand Instagram von Muse; Namen/Texte 90 Tage, Followerzahl 2 Jahre (server/social-status.js)
 //   extern.json          { schluessel, an, erstellt }   Schlüssel für „Melden von außen“ (Muse/Discord), siehe server/extern.js
-//   social-stand.json    { "<paket-id>": { tiktok: { zeit, von }, instagram: { zeit, von } } }   Gepostet-Stand der Social-Pakete (server/social.js)
+//   social-stand.json    { "<paket-id>": { tiktok: { zeit, von }, instagram: { zeit, von }, youtube: …, discord: … } }   Gepostet-Stand der Social-Pakete (server/social.js)
 //   social-muse.json     { hash, an, erstellt }   Zugang für Muse zur Social-Seite: nur die SHA-256-Prüfsumme, nie der Schlüssel selbst
 //   nutzung.json         { name: { geraete: { art: n }, tage: { JJJJ-MM-TT: n }, zuletzt, letzteArt, zuletztJe: { art: ms },
 //                          sitz: [ { b: Beginn, e: letztes Lebenszeichen, a: Geräteart, s: [[von, bis], …] } ] } }
@@ -1086,6 +1086,16 @@ export function adminHandler(kontoAbl, A, opts = {}) {
       if (weg === "spieler/test") return ergebnis(testKontoSetzen(kontoAbl, b.name, !!b.test)), true;
       if (weg === "spieler/alpha") return ergebnis(alphaSetzen(kontoAbl, b.name, !!b.alpha)), true;
       if (weg === "spieler/schenken") return ergebnis(geschenkSetzen(kontoAbl, b.name, b.bis === null ? null : b.bis, b.grund, admin)), true;
+      if (weg === "social/discord" && opts.social) {   // Social-Paket über den Webhook posten: nur hier (angemeldeter Admin), nur auf Knopfdruck, kein Zeitplan
+        if (dcLaeuft) return antw(res, 429, { fehler: "Es läuft schon ein Versand – bitte kurz warten." }), true;
+        dcLaeuft = true;
+        try {
+          const wh = A.discordWebhookLesen(), r = await opts.social.discordPosten(b, admin, dcSende);
+          if (r.ok) { aufgabeLaufStumm(A, "discord", true, "Beitrag „" + r.titel + "“ gepostet (von Hand, " + admin + ")"); return antw(res, 200, { ok: true, dateien: r.dateien, ...opts.social.ansicht() }), true; }
+          if (r.code === 502) aufgabeLaufStumm(A, "discord", false, "Beitrag: " + discordFehler(r, wh));
+          return antw(res, r.code, { fehler: discordFehler(r, wh), ...(r.retryAfter ? { retryAfter: r.retryAfter } : {}) }), true;
+        } finally { dcLaeuft = false; }
+      }
       if (weg.startsWith("social/") && opts.social) { if (await opts.social.admin(req, res, weg, admin, b, KOPF)) return true; }   // Social-Pakete (server/social.js)
       if (weg === "social-status/schluessel") return antw(res, 200, statusSchluesselErzeugen(A)), true;   // Klartext nur in dieser Antwort; der alte ist sofort ungültig
       if (weg === "social-status/schluessel/aus") return antw(res, 200, statusSchluesselAus(A)), true;

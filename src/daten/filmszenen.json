@@ -141,7 +141,7 @@
         "schritte": [
           {"kamera": {"echt": "bestie", "zoom": 3.4, "dauer": 1.8}, "ab": 0},
           {"figuren": {"art": "jarl", "anzahl": 1, "von": {"echt": "jarl"}, "nach": {"echt": "jarl"}, "dauer": 0.1}, "ab": 0},
-          {"beben": {"dauer": 7.0, "staerke": 0.6}, "ab": 0.3},
+          {"beben": {"dauer": 3.4, "staerke": 0.35}, "ab": 0.3},
           {"licht": {"dauer": 3.4, "staerke": 0.8}, "ab": 0.4},
           {"sprechblase": {"wer": "jarl", "text": "Das Siegel bricht! Die Urglut lebt.", "text_en": "The seal breaks! The Primal Ember lives.", "dauer": 5.0, "stimme": null}, "ab": 0.3},
           {"figuren": {"art": "fjordbestie", "anzahl": 1, "von": {"echt": "bestie"}, "nach": {"echt": "bestie"}, "dauer": 0.1, "streuung": 0, "blick": "rechts", "groesse": 3.0, "auftauchen": 5.0, "bruellen": 1.6}, "ab": 2.2},

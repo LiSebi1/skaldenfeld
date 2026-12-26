@@ -23,8 +23,9 @@ import { zeigeKriegsrat } from "./kriegsrat.js";
 import { fundeTakt } from "../logik/funde.js";
 import { hafenFelder } from "../logik/hafen.js";
 import { zeigeSpielstaende } from "./spielstandfenster.js";
-import { laden as platzLaden, platzSchluessel, PLAETZE as SPEICHERPLAETZE } from "../logik/spielstaende.js";
-import { zeigeAufstieg } from "./aufstieg.js";
+import { laden as platzLaden, alleSchluessel as platzSchluesselAlle } from "../logik/spielstaende.js";
+import { zeigeAufstieg, bild as aufstiegBild } from "./aufstieg.js";
+import { zeigeRangfeier } from "./rangfeier.js";
 import { zeigeRegeln } from "./regelfenster.js";
 import { regelnNeu, regelnGelesen } from "../logik/freiregeln.js";
 import { aufstiegStarten, aufstiegLaden, aufstiegTakt, bereiteFelder, feld as aufstiegFeld, fehlt as aufstiegFehlt, rang as aufstiegRang, rangName, zwischenziele, feldFuerBedingung, woGibtEs, zielText as aufstiegZielText } from "../logik/aufstieg.js";
@@ -249,7 +250,7 @@ async function start() {
         doerferTrennen(speicher);
         zeigeKriegsrat({ kamp, onZurueck: () => zeigeStart(), gemeistert: (id) => anzahlGemeistert(kamp, id),
           gespeichert: (id, bauen) => { try { const z = JSON.parse(speicher.lies(speicherName({ karte: id, bauen })) || "null"); return z ? { platz: 0, vorrat: "normal", bauen: "offen", ...(z.frei || {}) } : null; } catch (_) { return null; } },
-          staende: { sp: speicher, onLaden: (nr) => { const l = platzLaden(speicher, nr); if (!l) return false; speicher.setze(speicherName({ karte: l.karte, ...l.frei }), l.stand); allesHochladen(); weiter({ karte: l.karte, frei: { karte: l.karte, ...l.frei, modus: "friedlich" } }); return true; } },
+          staende: { sp: speicher, onLaden: (karte, nr) => { const l = platzLaden(speicher, karte, nr); if (!l) return false; speicher.setze(speicherName({ karte: l.karte, ...l.frei }), l.stand); allesHochladen(); weiter({ karte: l.karte, frei: { karte: l.karte, ...l.frei, modus: "friedlich" } }); return true; } },
           onStart: (a, neu) => { if (neu) speicher.loesche(speicherName(a)); allesHochladen(); weiter({ karte: a.karte, frei: a }); } });
         document.body.dataset.status = "kriegsrat";
       };
@@ -262,7 +263,7 @@ async function start() {
           onEinfuehrung: () => { speicher.loesche(EF.SPEICHER); weiter({ einfuehrung: true }); } });   // Wiederholen: startet immer neu
         document.body.dataset.status = "startseite";
       };
-      abgleichBeiRueckkehr([KAMPAGNE_SPEICHER, ...MI.alleMissionen(K).map((m) => missionSpeicher(m.id)), ...alleSpeicherNamen(), ...Array.from({ length: SPEICHERPLAETZE }, (_, i) => platzSchluessel(i + 1))]);
+      abgleichBeiRueckkehr([KAMPAGNE_SPEICHER, ...MI.alleMissionen(K).map((m) => missionSpeicher(m.id)), ...alleSpeicherNamen(), ...platzSchluesselAlle()]);
       const vEl = document.getElementById("version"); if (vEl) vEl.textContent = "v" + VERSION;
       document.body.dataset.version = VERSION;
       // Nach dem Laden/Anmelden zuerst der Startbildschirm; Direktlinks (?ansicht=kampagne, Bot, Mitschauen) gehen wie bisher zur Karte
@@ -478,8 +479,8 @@ async function start() {
       const istKnapp = knapp.has(id) && !istVoll;   // Schmelze wartet auf diese Zutat
       setzeChip(c, "rc" + (rolle.get(id) || "") + (istVoll ? " voll" : "") + (istKnapp ? " knapp" : "") + (hunger ? " hunger" : ""), rn(id) + " " + zahl(n) + (begrenzt && kap ? "/" + zahl(kap) : "") + (istVoll ? tr(" – Lager voll", " – storage full") : "") + (istKnapp ? tr(" – wird sofort verbraucht, die Schmelze wartet auf Nachschub", " – used up at once, the smelter is waiting for more") : ""),
         zahl(n) + (begrenzt && kap && !kompakt ? "/" + zahl(kap) : ""),
-        hunger ? "hunger" : id === "silber" ? "" : "b:" + (bil[id] || 0),
-        () => (hunger ? [el("span", { class: "neg" }, "Hunger!")] : id === "silber" ? [] : [bilanzText(bil[id] || 0)]), zahl(n));
+        hunger ? "hunger:" + (bil[id] || 0) : id === "silber" ? "" : "b:" + (bil[id] || 0),
+        () => (hunger ? [el("span", { class: "neg" }, kompakt ? "Hunger!" : "Hunger! "), ...(kompakt ? [] : [bilanzText(bil[id] || 0)])] : id === "silber" ? [] : [bilanzText(bil[id] || 0)]), zahl(n));
       return c.root;
     });
     const wurzel = new Map(ids.map((id, i) => [id, chipRoots[i]]));
@@ -1257,7 +1258,7 @@ async function start() {
           zeilen.push(el("div", { class: "zeile" }, el("span", {}, tr("Restvorrat im Gebiet", "Remaining stock in territory")), dyn("b", {}, zahl(pr.rest) + " " + rn(pr.quelle))));
         }
         if (W.lagerVoll(zustand, D, pr.ertrag)) zeilen.push(el("div", { class: "warn kl" }, tr("Lager für " + rn(pr.ertrag) + " voll – Produktion ruht.", rn(pr.ertrag) + " storage full – production idle.")));
-        if (zustand.hunger) zeilen.push(el("div", { class: "warn kl" }, tr("Hunger: nur halbe Leistung.", "Hunger: half output only.")));
+        if (zustand.hunger && !(freiWahl && pr.ertrag === "nahrung")) zeilen.push(el("div", { class: "warn kl" }, tr("Hunger: nur halbe Leistung.", "Hunger: half output only.")));
       } else if (pr && pr.erschoepft) {
         zeilen.push(el("div", { class: "warn" }, tr("⚠ Vorrat erschöpft – hier gibt es nichts mehr zu holen (wächst langsam nach).", "⚠ Stock depleted – nothing left to gather here (slowly regrows).")));
       } else if (i.bau) {
@@ -1806,12 +1807,12 @@ async function start() {
     return l.length ? " " + was + (bedingung.merkmal === "hafen" ? tr(" gibt es in: ", " are in: ") : tr(" gibt es in: ", " is found in: ")) + l.map((x) => gname(karte.gebiete.find((g) => g.id === x.id)) + (x.eigen ? tr(" (deins)", " (yours)") : "")).join(", ") + "." : "";
   }
   function aufstiegOeffnen(wahl) {
-    const vorTempo = tempoFaktor; setzeTempo(0);
+    const vorTempo = tempoFaktor, weiter = () => { if (vorTempo > 0 && tempoFaktor === 0) setzeTempo(vorTempo); }; let feier = 0; setzeTempo(0);   // feier: eben erreichter Rang
     aufstiegTakt(zustand, karte);
     zeigeAufstieg({ z: zustand, karte, ware: rn, ort: ortText, wahl: typeof wahl === "string" ? wahl : null,
-      onFrei: (id, neuerRang) => { ui("ziel"); if (neuerRang) toast(tr("⬆️ Rang ", "⬆️ Rank ") + neuerRang + ": " + rangName(neuerRang), false, true, null); bauSig = ""; nachAktion(); aufstiegAnzeige(); meisterAnzeige(); },
+      onFrei: (id, neuerRang) => { if (neuerRang) { feier = neuerRang; spurEintrag("ereignis", "Rang " + neuerRang + " erreicht"); } else ui("ziel"); bauSig = ""; nachAktion(); aufstiegAnzeige(); meisterAnzeige(); },
       onMerk: () => { speichere(); meisterAnzeige(); },
-      onZu: () => { if (vorTempo > 0 && tempoFaktor === 0) setzeTempo(vorTempo); aufstiegAnzeige(); } });
+      onZu: () => { aufstiegAnzeige(); if (feier) zeigeRangfeier({ rang: feier, bild: aufstiegBild, onEnde: weiter }); else weiter(); } });   // während der Feier steht das Spiel
   }
   for (const k of aufstiegKnoepfe) if (k) k.onclick = () => aufstiegOeffnen();
   aufstiegAnzeige();
@@ -2251,11 +2252,11 @@ async function start() {
     const k = el("button", { id: "b-staende", class: "neu", type: "button", "aria-label": tr("Speichern und Laden", "Save and load"), title: tr("Speichern und Laden", "Save and load") }, "💾", el("span", { class: "lang" }, tr(" Speichern", " Save")));
     k.onclick = () => {
       const vorTempo = tempoFaktor; setzeTempo(0);
-      zeigeSpielstaende({ sp: speicher, aktuell: { stand: () => { speichere(); return W.speichern(zustand); }, name: gname(karte) },
+      zeigeSpielstaende({ sp: speicher, karte: karte.id, aktuell: { stand: () => { speichere(); return W.speichern(zustand); }, name: gname(karte) },
         ladeFrage: (p) => speicherName(p) !== SPEICHER && speicher.lies(speicherName(p)) ? tr("Ersetzt dein Dorf dort. Laden?", "Replaces your village there. Load?") : tr("Jetziges Spiel verlassen?", "Leave current game?"),
         onZu: () => { if (vorTempo > 0 && tempoFaktor === 0) setzeTempo(vorTempo); },
-        onLaden: (nr) => {
-          const l = platzLaden(speicher, nr); if (!l) return;
+        onLaden: (kid, nr) => {
+          const l = platzLaden(speicher, kid, nr); if (!l) return;
           setzeTempo(0); efBeendet = true;   // ab hier nichts mehr vom jetzigen Spiel speichern
           speicher.setze(speicherName({ karte: l.karte, ...l.frei }), l.stand); allesHochladen();
           history.replaceState(null, "", freiAdresse({ karte: l.karte, ...l.frei })); merkeAdresse(); neuLaden();

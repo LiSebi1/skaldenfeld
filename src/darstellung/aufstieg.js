@@ -1,10 +1,12 @@
 // Freies Spiel: Fenster „Aufstieg“ – der Freischalt-Baum (Entwurf freigegeben von Sebastian am 25.12.2026).
+// Am Handy zeigt aufstieghandy.js den Baum „Rang für Rang“; Rahmen, Fußleiste und Freischalten sind für alle Geräte gleich und stehen hier.
 // Nur Darstellung; Regeln in ../logik/aufstieg.js, Felder und Ränge in ../logik/aufstiegdaten.js. Beliebig viele Ränge: der Baum rollt seitlich.
 import { t, tx } from "../sprache.js";
 import { zeichneGebaeude } from "./gebaeudegrafik.js";
 import { zeichneEinheit } from "./einheitengrafik.js";
 import { FELDER, RAENGE } from "../logik/aufstiegdaten.js";
 import { feld, fortschritt, rang, rangName, zustand as feldZustand, zielText, freischalten, bereiteFelder, merken, gemerkt, wegZu, MERK_MAX } from "../logik/aufstieg.js";
+import { HANDY, HANDY_CSS, handyBaum } from "./aufstieghandy.js";
 
 function el(tag, attr = {}, ...kinder) {
   const e = document.createElement(tag);
@@ -71,7 +73,7 @@ const CSS = `
 
 // Bild eines Felds aus den Zeichnungen des Spiels, auf den sichtbaren Teil zugeschnitten (einmal je Feld; jedes Mal ein frisches Canvas, siehe WebKit)
 const bilder = new Map();
-function bild(f) {
+export function bild(f) {
   if (bilder.has(f.id)) return bilder.get(f.id);
   const G = 420, c = document.createElement("canvas"); c.width = c.height = G; const x = c.getContext("2d");
   if (f.bild.gebaeude) { x.scale(2.6, 2.6); zeichneGebaeude(x, f.bild.gebaeude[0], f.bild.gebaeude[1], 81, 112, { t: 900, anim: true, aktiv: true, ohneBoden: true }); }
@@ -91,22 +93,31 @@ function zielKurz(b, ware) {
 // o: { z, karte, ware(id) → Name, ort(bedingung) → Text, wo es das gibt, onFrei(id, neuerRang), onMerk(), onZu(), wahl? (Feld, das zuerst gewählt ist) }
 export function zeigeAufstieg({ z, karte, ware, ort = () => "", onFrei, onMerk, onZu, wahl = null }) {
   document.getElementById("aufstieg")?.remove();
-  if (!document.getElementById("aufstieg-css")) document.head.append(el("style", { id: "aufstieg-css" }, CSS));
+  if (!document.getElementById("aufstieg-css")) document.head.append(el("style", { id: "aufstieg-css" }, CSS + HANDY_CSS));
   const frei = () => z.aufstieg.frei, status = (id) => feldZustand(id, z, karte), vorher = document.activeElement;
   if (!feld(wahl)) wahl = bereiteFelder(z, karte)[0] || FELDER.find((f) => status(f.id) === "offen")?.id || FELDER[0].id;
   let neu = null, hinweis = "";
   const zahl = el("span"), baum = el("div", { class: "af-baum" }), rolle = el("div", { class: "af-rolle" }, baum), fuss = el("div", { class: "af-fussin", "aria-live": "polite" });
-  const zuKnopf = el("button", { type: "button", class: "af-zu", onclick: () => zu() }, "← " + t("Zum Dorf", "To the village"));
+  const zuKnopf = el("button", { type: "button", class: "af-zu", "aria-label": t("Zum Dorf", "To the village"), onclick: () => zu() });
   const wurzel = el("section", { id: "aufstieg", role: "dialog", "aria-modal": "true", "aria-label": t("Aufstieg", "Rise") }, el("div", { class: "af-kopf" }, zuKnopf, el("h1", {}, t("Aufstieg", "Rise")), zahl), rolle, el("div", { class: "af-fuss" }, fuss));
+  const amHandy = matchMedia(HANDY);   // Rang für Rang, siehe aufstieghandy.js
   const farben = (r) => { const [m, m2] = (RAENGE[r - 1] || RAENGE[RAENGE.length - 1]).farben; return `--m:${m};--m2:${m2};--m3:${m2}6b`; };
   const hoechster = Math.max(...FELDER.map((f) => f.rang)), zeilen = Math.max(...FELDER.map((f) => f.ort[1]));
   baum.style.gridTemplateColumns = `repeat(${hoechster},minmax(280px,1fr))`; if (hoechster > 4) baum.style.minWidth = hoechster * 280 + "px";
+  const handy = handyBaum({ el, z, karte, bild, status, farben, hoechster, zielKurz: (b) => zielKurz(b, ware), waehle: (id) => { wahl = id; zeichne(); } });
+  wurzel.insertBefore(handy.reiter, rolle); wurzel.insertBefore(handy.seiten, rolle);
   const vorFehlt = (f) => f.braucht.filter((v) => !frei().includes(v)).map((v) => tx(feld(v), "name"));
 
   function zeichne() {
     const R = rang(frei()), n = bereiteFelder(z, karte).length;
     zahl.replaceChildren(el("b", {}, t("Rang ", "Rank ") + R), " · " + rangName(R) + " · ", el("b", {}, frei().length + ""), t(" von " + FELDER.length + " Feldern frei", " of " + FELDER.length + " fields unlocked"), n ? " · " : "", n ? el("b", {}, n + t(" bereit", " ready")) : "");
     const weg = new Set((z.aufstieg.merk || []).flatMap((id) => wegZu(id, frei())));   // Felder auf dem Weg zu den gemerkten Zielen
+    const klein = amHandy.matches; wurzel.classList.toggle("handy", klein); wurzel.classList.toggle("quer", klein && innerWidth > innerHeight); zahl.className = klein ? "ah-zahl" : ""; zuKnopf.textContent = klein ? "←" : "← " + t("Zum Dorf", "To the village");
+    if (klein) {
+      zahl.replaceChildren(el("b", {}, frei().length + ""), t(" von " + FELDER.length + " frei", " of " + FELDER.length + " unlocked"), n ? " · " : "", n ? el("b", { class: "b" }, n + t(" bereit", " ready")) : "");
+      baum.replaceChildren(); zeichneFuss(); handy.zeichne({ wahl, neu, weg }); neu = null; return;   // erst die Fußleiste: ihre Höhe bestimmt, wo die Pfeile liegen
+    }
+    handy.leer();
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("aria-hidden", "true");
     baum.replaceChildren(svg, ...Array.from({ length: hoechster }, (_, i) => i + 1).map((r) => el("div", { class: "af-rang" + (r > R ? " zu" : ""), style: farben(r) },
       el("h2", {}, el("i", {}, String(r)), rangName(r), r > R ? el("small", {}, t("noch zu", "locked")) : null),
@@ -129,7 +140,7 @@ export function zeigeAufstieg({ z, karte, ware, ort = () => "", onFrei, onMerk, 
       : (s === "gesperrt" ? (f.rang > R ? t("Erst ab Rang ", "Only from rank ") + f.rang + punkt : t("Vorher nötig: ", "Needed first: ") + vor.join(", ") + punkt) : "")
         + t("Ziel: ", "Goal: ") + zielText(f.bedingung, ware) + (s === "offen" && f.bedingung.art !== "merkmal" ? t(` (${p.ist} von ${p.soll})`, ` (${p.ist} of ${p.soll})`) : "") + ".";
     const m = gemerkt(z, wahl), n = wegZu(wahl, frei()).length;
-    fuss.replaceChildren(el("img", { alt: "", src: bild(f) }), el("div", { class: "af-wort" }, el("h3", {}, tx(f, "name")), el("p", {}, tx(f, "nutzen")), el("p", {}, zeile, s !== "frei" && s !== "bereit" ? ort(f.bedingung) : "", hinweis ? el("b", { class: "af-hinweis" }, " " + hinweis) : null)),
+    fuss.replaceChildren(...[el("img", { alt: "", src: bild(f) }), el("div", { class: "af-wort" }, el("h3", {}, tx(f, "name")), el("p", {}, tx(f, "nutzen")), el("p", {}, zeile, s !== "frei" && s !== "bereit" ? ort(f.bedingung) : "", hinweis ? el("b", { class: "af-hinweis" }, " " + hinweis) : null)),
       s === "frei" || s === "bereit" ? null : el("button", { type: "button", class: "af-ziel", id: "af-ziel", "aria-pressed": String(m), onclick: () => {
         const r = merken(z, wahl);
         hinweis = r.ok ? "" : t("Höchstens " + MERK_MAX + " Ziele – entferne zuerst eines.", "At most " + MERK_MAX + " goals – remove one first.");
@@ -137,13 +148,14 @@ export function zeigeAufstieg({ z, karte, ware, ort = () => "", onFrei, onMerk, 
       } }, m ? t("🎯 Ziel entfernen", "🎯 Remove goal") : t("🎯 Als Ziel setzen", "🎯 Set as goal"), !m && n > 1 ? el("small", {}, n + t(" Felder bis dorthin", " fields to get there")) : null),
       el("button", { type: "button", class: "af-los", id: "af-los", disabled: s !== "bereit", onclick: () => {
         const r = freischalten(z, karte, wahl); if (!r.ok) return;
-        const id = wahl; neu = id; wahl = bereiteFelder(z, karte)[0] || id; zeichne(); onFrei?.(id, r.neuerRang);
+        const id = wahl; neu = id; const l = bereiteFelder(z, karte); wahl = (amHandy.matches && l.find((x) => feld(x).rang === feld(id).rang)) || l[0] || id; zeichne(); onFrei?.(id, r.neuerRang);
+        if (r.neuerRang) return zu();   // neuer Rang: Baum zu, damit man bei der Feier das Dorf sieht (Wunsch Sebastian 26.12.2026)
         (document.querySelector("#af-los:not(:disabled)") || zuKnopf).focus({ preventScroll: true });
-      } }, s === "frei" ? t("Frei", "Unlocked") : t("Freischalten", "Unlock")));
+      } }, s === "frei" ? t("Frei", "Unlocked") : t("Freischalten", "Unlock"))].filter(Boolean));   // ohne den Filter stand „null“ in der Leiste
   }
   // Linien zwischen den Feldern (nur in der breiten Ansicht); liegt ein Feld dazwischen, läuft die Linie durch die Lücke darunter
   function linien(svg) {
-    if (!baum.isConnected || getComputedStyle(svg).display === "none") return;
+    if (!svg || !baum.isConnected || getComputedStyle(svg).display === "none") return;
     const w = baum.getBoundingClientRect(), kasten = (id) => { const r = baum.querySelector(`[data-feld="${id}"]`).getBoundingClientRect(); return { l: r.left - w.left, r: r.right - w.left, o: r.top - w.top, u: r.bottom - w.top, x: (r.left + r.right) / 2 - w.left, y: (r.top + r.bottom) / 2 - w.top }; };
     const sp = (f) => (f.rang - 1) * 2 + f.ort[0], belegt = (s, y) => FELDER.some((f) => sp(f) === s && f.ort[1] === y), S = 9, V0 = 16, unten = [], oben = [];   // S = Platz für die Spitze, V0 = Versatz, damit sich Linien nicht decken
     for (const f of FELDER) for (const v of f.braucht) {
@@ -171,6 +183,6 @@ export function zeigeAufstieg({ z, karte, ware, ort = () => "", onFrei, onMerk, 
   document.body.append(wurzel); zeichne();
   window.addEventListener("resize", groesse); document.addEventListener("keydown", taste, true); document.addEventListener("keyup", taste2, true);
   baum.querySelector(`[data-feld="${wahl}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  zuKnopf.focus({ preventScroll: true }); document.fonts?.ready?.then(() => { if (wurzel.isConnected) linien(baum.querySelector("svg")); });
+  zuKnopf.focus({ preventScroll: true }); document.fonts?.ready?.then(() => { if (!wurzel.isConnected) return; linien(baum.querySelector("svg")); if (amHandy.matches) handy.pfeile(); });
   return wurzel;
 }

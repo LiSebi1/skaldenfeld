@@ -117,7 +117,7 @@ export function stufenFuer({ folge, erz, haefen, ruhm }, zufall) {
       ];
       kosten = { ...optionen[Math.floor(zufall() * 3)] };
     } else if (istLetzte) {
-      kosten.nahrung = 100 + 10 * L;
+      kosten.nahrung = 60 + 5 * L;
       if (hatErz) {
         if (L >= 12) {
           kosten.stahl = 10;
@@ -159,7 +159,7 @@ export function stufenFuer({ folge, erz, haefen, ruhm }, zufall) {
     } else if (istLetzte) {
       braucht = [
         { art: "gebaeude", typ: "langhaus", stufe: 3, n: 1 },
-        { art: "krieger", n: Math.round(1.7 * L) },
+        { art: "krieger", n: Math.round(1.35 * L) },
         { art: "gebiete", n: L }
       ];
       if (ruhm > 0) {

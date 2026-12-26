@@ -5,7 +5,7 @@ import { zeichneEinheit } from "./einheitengrafik.js";
 import { neueAuswahl, auswahlPruefen } from "../logik/freiesspiel.js";
 import { kartenListe, kartenName, waehleKarte, waehlePlatz, waehleVorrat, waehleBauen, satz, texte } from "../logik/kriegsrat.js";
 import { zeigeSpielstaende } from "./spielstandfenster.js";
-import { liste as staendeListe } from "../logik/spielstaende.js";
+import { gespeicherteKarten } from "../logik/spielstaende.js";
 import { menueKopf } from "./menuekopf.js";
 import { zeigeRegeln } from "./regelfenster.js";
 import { regelnNeu, regelnGelesen } from "../logik/freiregeln.js";
@@ -143,7 +143,7 @@ function maleJarl(cv, zeit, kopf) {
   zeichneEinheit(c, 0, 0, { typ: "jarl", pose: "stehen", blick: "rechts", t: zeit, seite: "spieler", ausruestung: 0, ohneBoden: true });
 }
 
-// opts: { kamp, gemeistert(kartenId) → Zahl, gespeichert(kartenId, bauen) → { platz, vorrat, bauen }|null (gespeichertes Dorf), auswahl? (Startwert), onStart(auswahl, neu), onZurueck(), staende?: { sp, onLaden(nr) } (Knopf „Laden“) }
+// opts: { kamp, gemeistert(kartenId) → Zahl, gespeichert(kartenId, bauen) → { platz, vorrat, bauen }|null (gespeichertes Dorf), auswahl? (Startwert), onStart(auswahl, neu), onZurueck(), staende?: { sp, onLaden(karte, nr) } (Knopf „Laden“) }
 export function zeigeKriegsrat(opts) {
   if (!document.getElementById("kriegsrat-css")) { const st = el("style", { id: "kriegsrat-css" }); st.textContent = CSS; document.head.append(st); }
   document.getElementById("kriegsrat")?.remove();
@@ -164,12 +164,12 @@ export function zeigeKriegsrat(opts) {
   const kartenBox = el("div", { class: "kr-karten" }), vorratBox = el("div", { class: "kr-seg", role: "group", "aria-label": T.vorrat }), bauBox = el("div", { class: "kr-seg", role: "group", "aria-label": T.bauen }), bauWort = el("p", { class: "kr-hin kr-bau" });
   const wort = el("p", { "aria-live": "polite" }), los = el("button", { type: "button", class: "kr-los", id: "kr-los" }), neu = el("button", { type: "button", class: "kr-neu", id: "kr-neu" });
   const schnell = [[T.ruhe, true], [t("1 gegen 1", "1 vs 1")], [t("2 gegen 1", "2 vs 1")], [t("Alle gegen dich", "All against you")]].map(([x, an]) => el("span", { class: an ? "an" : null }, x, an ? null : el("i", {}, T.bald)));
-  // Gespeicherte Spiele (sechs Plätze): lädt direkt ins Spiel; steht auf der Karte schon ein Dorf, wird vorher gefragt
-  const ladenKnopf = opts.staende ? el("button", { type: "button", class: "kr-zurueck", id: "kr-laden", onclick: () => zeigeSpielstaende({ sp: opts.staende.sp, onLaden: (nr) => zu(() => opts.staende.onLaden(nr)), onZu: ladenPruefen,
+  // Gespeicherte Spiele (sechs Plätze je Karte, die gewählte Karte zuerst): lädt direkt ins Spiel; steht auf der Karte schon ein Dorf, wird vorher gefragt
+  const ladenKnopf = opts.staende ? el("button", { type: "button", class: "kr-zurueck", id: "kr-laden", onclick: () => zeigeSpielstaende({ sp: opts.staende.sp, karte: a.karte, onLaden: (karte, nr) => zu(() => opts.staende.onLaden(karte, nr)), onZu: ladenPruefen,
     ladeFrage: (p) => (opts.gespeichert?.(p.karte, p.bauen) ? t("Ersetzt dein Dorf dort. Laden?", "Replaces your village there. Load?") : null) }) }, t("💾 Laden", "💾 Load")) : null;
   // ❓ Regeln: geht nie von selbst auf; ein Punkt zeigt, dass man sie noch nicht gelesen hat
   const regelKnopf = el("button", { type: "button", class: "kr-zurueck kr-regeln" + (regelnNeu() ? " neu" : ""), id: "kr-regeln", onclick: () => { regelnGelesen(); regelKnopf.classList.remove("neu"); zeigeRegeln(); } }, "❓ " + t("Regeln", "Rules"));
-  function ladenPruefen() { if (ladenKnopf) ladenKnopf.hidden = !staendeListe(opts.staende.sp).some((p) => !p.leer); }
+  function ladenPruefen() { if (ladenKnopf) ladenKnopf.hidden = !gespeicherteKarten(opts.staende.sp).length; }
   ladenPruefen();
   const wurzel = el("section", { id: "kriegsrat", "aria-label": T.titel },
     el("div", { class: "kr-rolle" }, el("div", { class: "kr-huelle" },

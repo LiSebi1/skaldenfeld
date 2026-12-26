@@ -246,3 +246,14 @@ test("Fjorde schneiden nur ins Land: im offenen Meer keine Rinne entlang der Fjo
   wahr(gemessen >= 20, "genug Messpunkte im offenen Meer: " + gemessen);
   wahr(groesste < 0.3, "keine Rinne: " + groesste.toFixed(2) + " (natürliche Unebenheit ohne Fjord ≈ 0,37; vorher 1,15)");
 });
+
+// Meldung 26.12.2026: Der weiße Weg vom Eisriesen in den Nebel lag auf dem gelben Weg 9 → 10 und lief durch Schild 9
+test("Weg zum nächsten Akt läuft nicht durch andere Orte und nicht auf den Wegen dazwischen; Akt 1 → 2 bleibt wie er war", () => {
+  const gel = weltGelaende(K.welt), alle = alleMissionen(K), S = K.welt.stationen, w = weltStand(K, kamp(Object.fromEntries(alle.map((m) => [m.id, { sterne: 3, ruhm: 80 }])))), u = aktUebergaenge(K.welt, gel, w);
+  const strecke = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, k = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy))); return Math.hypot(p.x - a.x - dx * k, p.y - a.y - dy * k); };
+  const n = u.find((x) => x.von === "akt2"), start = n.punkte[0]; gleich([start.x, start.y], [S.m10_eisriese.x, S.m10_eisriese.y]);
+  const orte = w.stationen.filter((s) => s.id !== "m10_eisriese");
+  for (const p of n.punkte) for (const o of orte) wahr(Math.hypot(p.x - o.x, p.y - o.y) >= 6, "zu nah an " + o.id + " bei " + p.x + "/" + p.y);
+  for (const p of n.punkte.filter((q) => Math.hypot(q.x - start.x, q.y - start.y) > 6)) wahr(strecke(p, S.m9_silber, S.m10_eisriese) >= 3, "auf dem gelben Weg bei " + p.x + "/" + p.y);
+  gleich(u.find((x) => x.von === "akt1").punkte.map((p) => Math.round(p.x) + "," + Math.round(p.y)).slice(0, 4), ["99,129", "102,126", "105,123", "108,120"]);
+});

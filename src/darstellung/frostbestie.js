@@ -172,7 +172,7 @@ export function zeichneAuftauchen(ctx, sx, sy, h, p, o = {}) {
   const c = ctx, k = h / 100, t = o.t || 0, ly = sy - LOCH_VERSATZ * k, S = (a, b) => klammer((p - a) / (b - a));
   zeichneLoch(c, sx, ly, h, S(0, 0.26), "grund", t);
   const zug = 0.52 * weich(S(0.46, 0.62)) + 0.48 * weich(S(0.68, 0.84)), tief = 118 * (1 - zug), vor = weich(S(0.86, 1)) * LOCH_VERSATZ;
-  const zittern = S(0.46, 0.5) * (1 - S(0.8, 0.86)) * Math.sin(t / 28) * 0.9;
+  const zittern = weich(S(0.46, 0.54)) * (1 - weich(S(0.78, 0.86))) * Math.sin(t / 260) * 0.8;   // schweres, langsames Stemmen (früher schnelles Zittern: „zu wackelig“, 26.12.2026)
   const haende = [[-60, 0.3, 1], [60, 0.38, -1]];
   c.save(); c.translate(sx, ly); c.scale(k, k); c.lineJoin = "round";
   if (p > 0.28) {

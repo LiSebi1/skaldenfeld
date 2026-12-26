@@ -19,6 +19,10 @@ export const FARBE = 0xE8B04A;
 export const MAX_BILDER = 4;
 export const MAX_BILD_BYTES = 8 * 1024 * 1024;
 export const ZEITLIMIT_MS = 15000;
+// Dateigrenze für Webhooks: gilt je Datei, nicht für die ganze Nachricht. Laut Discord-Doku („Uploading Files“ und Änderungsliste vom 3. September 2026)
+// 20 MiB für alle, auch für Webhooks; Server mit Boost dürfen mehr. Vorher waren es 10 MiB. Ändert Discord das wieder, nur diese Zahl anpassen.
+export const WEBHOOK_DATEI_MAX = 20 * 1024 * 1024;
+export const NACHRICHT_MAX = 2000;   // Zeichen im Text einer Nachricht (content)
 export const STANDARD_UHRZEIT = "18:00";
 const BILD_TYPEN = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif" };
 const GESAMT_MAX = 6000, BESCHREIBUNG_MAX = 4096, TITEL_MAX = 256, EMBEDS_MAX = 10;
@@ -227,6 +231,7 @@ export const KARTE_MAX_ANHAENGE = 3;   // Tageskarte + höchstens 2 weitere Bild
 //   { zeit, art: "tag", ok: false, fehler, versuche, zuletzt }      mehrere Fehlversuche desselben Tages = ein Eintrag
 //   { zeit, art: "tag", ok: null, uebersprungen: true }              „nichts Neues“, höchstens einmal je Tag
 //   { zeit, art: "woche", ok, kw, woche, text | fehler, versuche, zuletzt }
+//   { zeit, art: "social", ok, paket, titel, von, text, dateien: [..], nochmals? | fehler, versuche, zuletzt }   Beitrag aus einem Social-Paket (von Hand)
 // Testnachrichten gehören nicht hinein (sie laufen gar nicht durch discordPosten).
 export const VERLAUF_MAX = 60;
 export const VERLAUF_TEXT_MAX = 1500;
@@ -239,7 +244,7 @@ const verlaufTag = (iso) => { const ms = Date.parse(iso); return Number.isFinite
 // Reine Funktion: liefert die neue Liste (ändert die alte nicht)
 export function verlaufNeu(liste, eintrag) {
   const alt = Array.isArray(liste) ? liste.slice() : [], tag = verlaufTag(eintrag.zeit);
-  const gleiche = (e) => e && e.art === eintrag.art && verlaufTag(e.zeit) === tag && (eintrag.art !== "woche" || e.woche === eintrag.woche);
+  const gleiche = (e) => e && e.art === eintrag.art && verlaufTag(e.zeit) === tag && (eintrag.art !== "woche" || e.woche === eintrag.woche) && (eintrag.art !== "social" || e.paket === eintrag.paket);
   if (eintrag.ok === false) {
     const i = alt.findIndex((e) => gleiche(e) && e.ok === false);
     if (i >= 0) { alt[i] = { ...alt[i], fehler: eintrag.fehler, versuche: (Number(alt[i].versuche) || 1) + 1, zuletzt: eintrag.zeit }; return alt; }
@@ -411,4 +416,25 @@ export async function wochenpostTakt(A, { quelle, jetzt = () => Date.now(), send
   const r = await wochenpostPosten(A, { quelle, jetzt: t, sende });
   if (beiLauf) { try { if (!r.ok) beiLauf(false, "Wochenpost: " + r.grund); else if (r.gepostet) beiLauf(true, "Wochenpost KW " + r.kw + " gepostet"); } catch { /* Protokoll darf den Planer nie stören */ } }
   return { aktion: r.ok ? (r.gepostet ? "gepostet" : "keine-teilnehmer") : "fehler", ...r };
+}
+
+// ---------- Beitrag aus einem Social-Paket (nur von Hand im Admin, nie im Planer) ----------
+// Sendet Text und Dateien ([{ name, typ, daten }]) und ergänzt den Verlauf. Wirft nie. „letzterFehler“ bleibt unberührt: das ist der Stand der
+// Tages-Zusammenfassung. Zeitlimit unter den üblichen 60 s eines vorgeschalteten Webservers, damit der Admin immer eine Antwort bekommt.
+// Ergebnis: { ok: true } | { ok: false, grund, retryAfter }
+export const BEITRAG_ZEITLIMIT_MS = 50000;
+export async function beitragPosten(A, { paket, titel, text, dateien = [], von = "", nochmals = false, jetzt = Date.now(), sende = senden }) {
+  const url = A.discordWebhookLesen();
+  if (!url) return { ok: false, grund: "Kein Webhook hinterlegt" };
+  let r;
+  try { r = await sende(url, { content: text, allowed_mentions: { parse: [] } }, dateien, { zeitlimit: BEITRAG_ZEITLIMIT_MS }); } catch (e) { r = { ok: false, grund: e && e.message }; }
+  const eintrag = { zeit: new Date(jetzt).toISOString(), art: "social", paket, titel, von: String(von).slice(0, 60) };
+  if (r && r.ok) {
+    A.discordSchreiben(mitVerlauf(A.discord(), { ...eintrag, ok: true, text: textKurz(text, NACHRICHT_MAX), dateien: dateien.map((d) => d.name), ...(nochmals ? { nochmals: true } : {}) }));
+    return { ok: true };
+  }
+  // Ohne Antwort von Discord (Zeitlimit, Abbruch) ist offen, ob der Beitrag angekommen ist
+  const grund = sauber((r && r.grund) || "Unbekannter Fehler", url) + (r && r.status ? "" : " – bitte zuerst in Discord nachsehen, ob der Beitrag schon da ist");
+  A.discordSchreiben(mitVerlauf(A.discord(), { ...eintrag, ok: false, fehler: fehlerVerlauf(grund) }));
+  return { ok: false, grund, retryAfter: (r && r.retryAfter) || 0 };
 }

@@ -1,11 +1,12 @@
 // Freies Spiel „Aufstieg“ (Wunsch Sebastian 25.12.2026): Freischalt-Baum mit beliebig vielen Rängen. Nur Daten – Regeln in aufstieg.js.
 // Ein neuer Rang = eine Zeile in RAENGE + seine Felder + genau ein Feld mit „aufstieg: <Rang>“ im Rang davor. Die Nummer ist der Rang, der Name nur Zugabe.
 // Feld: gibt = {typ: Stufe}, bedingung = Ziel (kostet nichts), ort = [Spalte 1–2, Zeile 1–5] im Rang, bild = Gebäude [typ, stufe] oder Einheit [typ, ausruestung].
+// farben = [mittel, dunkel]; feier (freiwillig) = Farben der Rang-Feier, fehlt es, wird aus farben abgeleitet (rangfeier.js).
 export const RAENGE = [
   { id: 1, name: "Siedlung", name_en: "Settlement", farben: ["#a87b4c", "#5b3f26"] },
-  { id: 2, name: "Dorf", name_en: "Village", farben: ["#d98a4a", "#6d3a18"] },
-  { id: 3, name: "Festung", name_en: "Fortress", farben: ["#aab4bd", "#4a5259"] },
-  { id: 4, name: "Stadt", name_en: "Town", farben: ["#8cc4ee", "#2b5378"] }
+  { id: 2, name: "Dorf", name_en: "Village", farben: ["#d98a4a", "#6d3a18"], feier: { hell: "#ffc894", tuch: "#a34a1c", funken: ["#ff8a2c", "#ff5a26", "#ffc23c", "#ff9d3c"] } },
+  { id: 3, name: "Festung", name_en: "Fortress", farben: ["#aab4bd", "#4a5259"], feier: { hell: "#f2f7fb", tuch: "#5a6772", funken: ["#cfe6ff", "#8fb4d8", "#ffc23c", "#eef6ff"] } },
+  { id: 4, name: "Stadt", name_en: "Town", farben: ["#8cc4ee", "#2b5378"], feier: { hell: "#d6eeff", tuch: "#24609a", funken: ["#4fb4ff", "#7ff0e0", "#ffc23c", "#3a86ff"] } }
 ];
 export const START = { langhaus: 1, haus: 1, holzfaeller: 1, jaeger: 1, fischer: 1, steinmetz: 1, lager: 1 };
 export const FELDER = [
@@ -20,7 +21,7 @@ export const FELDER = [
 
   { id: "bergbau", rang: 2, name: "Bergbau", name_en: "Mining", braucht: [], gibt: { mine: 1 }, bedingung: { art: "merkmal", merkmal: "erz" }, ort: [1, 3], bild: { gebaeude: ["mine", 1] },
     nutzen: "Mine für Kupfererz, Zinnerz und Eisenerz", nutzen_en: "Mine for copper, tin and iron ore" },
-  { id: "bronze", rang: 2, name: "Bronze schmelzen", name_en: "Smelt Bronze", braucht: ["bergbau"], gibt: { schmelze: 1 }, bedingung: { art: "lager", ware: "kupfererz", n: 15 }, ort: [2, 3], bild: { gebaeude: ["schmelze", 1] },
+  { id: "bronze", rang: 2, name: "Bronze schmelzen", name_en: "Smelt Bronze", braucht: ["bergbau"], gibt: { schmelze: 1 }, bedingung: { art: "lager", ware: "kupfererz", n: 8 }, ort: [2, 3], bild: { gebaeude: ["schmelze", 1] },
     nutzen: "Schmelze: aus Kupfererz und Zinnerz wird Bronze", nutzen_en: "Smelter: copper ore and tin ore become bronze" },
   { id: "bronzewaffen", rang: 2, name: "Bronzewaffen", name_en: "Bronze Weapons", braucht: ["bronze"], gibt: { schmiede: 1 }, bedingung: { art: "lager", ware: "bronze", n: 10 }, ort: [1, 2], bild: { gebaeude: ["schmiede", 1] },
     nutzen: "Schmiede mit Waffen und Rüstung aus Bronze", nutzen_en: "Smithy with bronze weapons and armour" },
@@ -52,12 +53,19 @@ export const FELDER = [
     nutzen: "Wohnhaus, Lager, Höfe und Sammelhütten bis Stufe 3", nutzen_en: "House, Storehouse, farms and gathering huts up to level 3" },
   { id: "kohle", rang: 4, name: "Köhlerei", name_en: "Charcoal Kiln", braucht: [], gibt: { koehlerei: 3 }, bedingung: { art: "gebaeude", typ: "holzfaeller", stufe: 2, n: 2 }, ort: [1, 3], bild: { gebaeude: ["koehlerei", 3] },
     nutzen: "Köhlerei: aus Holz wird Kohle", nutzen_en: "Charcoal Kiln: wood becomes charcoal" },
-  { id: "stahl", rang: 4, name: "Stahl schmelzen", name_en: "Smelt Steel", braucht: ["kohle"], gibt: { schmelze: 3 }, bedingung: { art: "lager", ware: "kohle", n: 15 }, ort: [2, 3], bild: { gebaeude: ["schmelze", 3] },
+  { id: "stahl", rang: 4, name: "Stahl schmelzen", name_en: "Smelt Steel", braucht: ["kohle"], gibt: { schmelze: 3 }, bedingung: { art: "lager", ware: "kohle", n: 8 }, ort: [2, 3], bild: { gebaeude: ["schmelze", 3] },
     nutzen: "Schmelze Stufe 3 macht Stahl", nutzen_en: "Smelter level 3 makes steel" },
-  { id: "stahlwaffen", rang: 4, name: "Stahlwaffen", name_en: "Steel Weapons", braucht: ["stahl"], gibt: { schmiede: 3 }, bedingung: { art: "lager", ware: "stahl", n: 10 }, ort: [2, 2], bild: { einheit: ["jarl", 3] },
+  { id: "stahlwaffen", rang: 4, name: "Stahlwaffen", name_en: "Steel Weapons", braucht: ["stahl"], gibt: { schmiede: 3 }, bedingung: { art: "lager", ware: "stahl", n: 5 }, ort: [2, 2], bild: { einheit: ["jarl", 3] },
     nutzen: "Schmiede Stufe 3 mit Stahl-Ausrüstung", nutzen_en: "Smithy level 3 with steel gear" },
   { id: "berserker", rang: 4, name: "Berserker", name_en: "Berserkers", braucht: ["speer"], gibt: { kriegerhalle: 3, berserker: 1 }, bedingung: { art: "krieger", n: 12 }, ort: [1, 4], bild: { einheit: ["berserker", 0] },
     nutzen: "Kriegerhalle Stufe 3 mit Berserkern", nutzen_en: "Warrior Hall level 3 with Berserkers" },
   { id: "fernhandel", rang: 4, name: "Fernhandel", name_en: "Long-Distance Trade", braucht: ["stahl", "soeldner"], gibt: { handelsposten: 3 }, bedingung: { art: "gebiete", n: 6 }, ort: [1, 2], bild: { gebaeude: ["handelsposten", 3] },
     nutzen: "Handelsposten Stufe 3: Kohle handeln, Bogenschützen anheuern", nutzen_en: "Trading Post level 3: trade charcoal, hire Archers" }
 ];
+// Platz im Baum am Handy: [Spalte 1–5 in halben Feldern, Zeile]. Freiwillig – ohne Eintrag sucht aufstieglage.js einen Platz unter dem Vorgänger.
+export const HANDY_ORT = {
+  ackerbau: [1, 1], steinbau: [3, 1], krieger: [5, 1], grosses_langhaus: [2, 2],
+  bergbau: [1, 1], bronze: [1, 2], bronzewaffen: [1, 3], weite_felder: [1, 4], handel: [3, 3], bogen: [5, 1], turm: [5, 2],
+  stollen: [1, 1], eisen: [1, 2], eisenwaffen: [1, 3], grosse_halle: [1, 4], soeldner: [3, 3], speer: [5, 1], hoher_turm: [5, 2],
+  kohle: [1, 1], stahl: [1, 2], stahlwaffen: [1, 3], fernhandel: [3, 3], meister: [3, 1], berserker: [5, 1]
+};

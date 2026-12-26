@@ -382,7 +382,16 @@ function berserkerHarnisch(c) {
 }
 
 // ------------------------------------------------------------------ Mensch (Jarl, Krieger, Speerträger, Berserker, Bogenschütze, Gegner)
-function mensch(c, D, pose, t) {
+// Angriff im echten Takt (gemeldet 26.12.2026: „die Speerträger stechen extrem schnell zu“): Die Bewegung lief bisher als eigene Schleife
+// (Speer alle 0,8 s), getroffen wird aber nur alle 1,4 s. schlag 0..1 = Anteil des Angriffstakts seit dem letzten Treffer (1 = jetzt trifft er).
+// TREFFER_PH = Stelle der Bewegung, an der die Waffe trifft bzw. der Pfeil losfliegt. Ohne schlag (Vorschau, Filmszene) läuft die Schleife im
+// normalen Takt der Einheit.
+const TREFFER_PH = { bogen: 0.7, speer: 0.52, doppelaxt: 0.65, sonst: 0.65 }, SCHLEIFE_MS = { bogen: 1300, speer: 1400, doppelaxt: 900, sonst: 1200 };
+export function angriffPhase(art, t, schlag = null) {
+  const a = TREFFER_PH[art] ? art : "sonst";
+  return schlag == null ? (t % SCHLEIFE_MS[a]) / SCHLEIFE_MS[a] : (Math.max(0, Math.min(1, schlag)) * 0.9999 + TREFFER_PH[a]) % 1;
+}
+function mensch(c, D, pose, t, schlag = null) {
   c.scale(D.s, D.s);
   c.lineCap = "round"; c.lineJoin = "round";
   const tot = pose === "tot";
@@ -392,19 +401,19 @@ function mensch(c, D, pose, t) {
     fuss = s * 2.2; l0 = Math.max(0, Math.cos(w)); l1 = Math.max(0, -Math.cos(w));
     bob = -(1 - Math.abs(s)) * 0.55; armSw = s; a = -0.95;
   } else if (pose === "angriff") {
-    if (D.bogen) { ph = (t % 1100) / 1100; bz = ph < 0.6 ? ph / 0.6 : ph < 0.7 ? 1 : 0; }
+    if (D.bogen) { ph = angriffPhase("bogen", t, schlag); bz = ph < 0.6 ? ph / 0.6 : ph < 0.7 ? 1 : 0; }
     else if (D.waffe === "speer") {   // Stoß: ausholen (Hand zurück), vorstoßen, zurückziehen
-      ph = (t % 800) / 800;
+      ph = angriffPhase("speer", t, schlag);
       stoss = ph < 0.4 ? -ph / 0.4 : ph < 0.52 ? -1 + (ph - 0.4) / 0.12 * 2 : ph < 0.68 ? 1 : 1 - (ph - 0.68) / 0.32;
       lunge = stoss > 0.2 ? 1.6 : 0;
     } else if (D.waffe === "doppelaxt") {   // wildes Schwingen: beide Äxte im Wechsel
-      ph = (t % 560) / 560;
+      ph = angriffPhase("doppelaxt", t, schlag);
       const atk = (p) => p < 0.5 ? -2.3 + (p / 0.5) * 0.5 : p < 0.65 ? -1.8 + ((p - 0.5) / 0.15) * 2.6 : 0.8 - ((p - 0.65) / 0.35) * 3.1;
       a = atk(ph); a2 = atk((ph + 0.5) % 1);
       lunge = (ph > 0.45 && ph < 0.75) || ((ph + 0.5) % 1 > 0.45 && (ph + 0.5) % 1 < 0.75) ? 1.3 : 0;
     }
     else {
-      ph = (t % 650) / 650;
+      ph = angriffPhase("sonst", t, schlag);
       a = ph < 0.5 ? -2.3 + (ph / 0.5) * 0.5 : ph < 0.65 ? -1.8 + ((ph - 0.5) / 0.15) * 2.6 : 0.8 - ((ph - 0.65) / 0.35) * 3.1;
       lunge = ph > 0.45 && ph < 0.75 ? 1.3 : 0;
     }
@@ -725,7 +734,7 @@ export function zeichneEinheit(ctx, sx, sy, o = {}) {
   try {
     if (typ === "frostkriecher") frostkriecher(c, pose, t);
     else if (typ === "hoehlenwicht") hoehlenwicht(c, pose, t);
-    else mensch(c, o.nah && pose === "angriff" && MENSCH[typ].bogen ? { ...MENSCH[typ], ...NAH } : MENSCH[typ], pose, t);
+    else mensch(c, o.nah && pose === "angriff" && MENSCH[typ].bogen ? { ...MENSCH[typ], ...NAH } : MENSCH[typ], pose, t, o.schlag ?? null);
   } finally { _fl = 0; _M = null; _stufe = 0; _Z = null; }
   c.restore();
 }

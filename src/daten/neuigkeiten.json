@@ -2,6 +2,29 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.195",
+      "datum": "2026-12-26",
+      "uhrzeit": "12:22",
+      "titel": "Feier beim Rangaufstieg",
+      "titel_en": "Celebrate your new rank",
+      "neu": [
+        "Freies Spiel: Steigst du einen Rang auf, wird dein neuer Schild geschmiedet, mit Raketen über dem Dorf.",
+        "Freies Spiel: Der Baum am Handy ist neu, mit einer Seite je Rang.",
+        "Freies Spiel: Jede Karte hat jetzt ihre eigenen sechs Speicherplätze.",
+        "Freies Spiel: Hunger ist keine Falle mehr, und auf die letzten Gebiete wartest du kürzer.",
+        "Behoben: Deine Krieger schlagen jetzt genau dann zu, wenn sie auch treffen.",
+        "Behoben: Der Weg nach dem Eisriesen führt auf der Kampagnenkarte um die Missionen herum."
+      ],
+      "neu_en": [
+        "Free play: when you reach a new rank, your new shield is forged, with rockets above your village.",
+        "Free play: the tree on phones is new, with one page per rank.",
+        "Free play: every map now has its own six save slots.",
+        "Free play: hunger is no longer a trap, and you wait less for the last territories.",
+        "Fixed: your warriors now strike exactly when they hit.",
+        "Fixed: on the campaign map, the path after the Ice Giant now leads around the missions."
+      ]
+    },
+    {
       "version": "0.7.194",
       "datum": "2026-12-26",
       "uhrzeit": "11:33",

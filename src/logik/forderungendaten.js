@@ -22,7 +22,7 @@ export const STUFEN = {
     { kosten: N(80), braucht: [krieger(4), gebiete(4)] },
     { kosten: { stein: 100 }, braucht: [haus("kriegerhalle", 2), krieger(8)] },
     { kosten: N(100, { bronze: 10 }), braucht: [haus("schmiede"), bewohner(24)] },
-    { kosten: N(180, { eisen: 15 }), braucht: [haus("langhaus", 3), krieger(12), gebiete(8), ruhm(200)] }
+    { kosten: N(120, { eisen: 15 }), braucht: [haus("langhaus", 3), krieger(12), gebiete(8), ruhm(200)] }
   ],
   vierwinde: [
     { kosten: N(40), braucht: [] },
@@ -35,8 +35,8 @@ export const STUFEN = {
     { kosten: { stein: 80, bronze: 10 }, braucht: [haus("schmelze"), gebiete(6)] },
     { kosten: N(120, { bronze: 12 }), braucht: [haus("schmiede"), krieger(12)] },
     { kosten: { silber: 100 }, braucht: [haus("handelsposten"), bewohner(28)] },
-    { kosten: N(150, { eisen: 15 }), braucht: [haus("kriegerhalle", 3), krieger(16)] },
-    { kosten: N(200, { stahl: 10 }), braucht: [haus("langhaus", 3), krieger(20), gebiete(12), ruhm(400)] }
+    { kosten: N(150, { eisen: 15 }), braucht: [haus("kriegerhalle", 3), krieger(14)] },
+    { kosten: N(120, { stahl: 10 }), braucht: [haus("langhaus", 3), krieger(16), gebiete(12), ruhm(400)] }
   ]
 };
 export const FOLGE = {

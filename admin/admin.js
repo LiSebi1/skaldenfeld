@@ -872,7 +872,7 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
 
   // ---------- Social (Pakete für TikTok/Instagram, Zugang für Muse; server/social.js) ----------
   var SO = { d: null, link: null, sig: "", fehler: "" };
-  var SO_KANAL = { tiktok: "TikTok", instagram: "Instagram", youtube: "▶️ YouTube" };
+  var SO_KANAL = { tiktok: "TikTok", instagram: "Instagram", youtube: "▶️ YouTube", discord: "💬 Discord" };
   function soZeit(iso, mitUhr) {
     var d = new Date(iso); if (isNaN(d.getTime())) return "";
     var t = d.getDate() + "." + (d.getMonth() + 1) + ".";
@@ -947,7 +947,8 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   function kanaeleKopf() {
     var p = PF.e, e = DC.e, d = SO.d;
     kaChip("ka-chip-pf", p ? (p.passwortGesetzt ? "✉️ Postfach verbunden" : "✉️ Postfach · Passwort fehlt") : "✉️ Postfach …", !p || !p.passwortGesetzt);
-    kaChip("ka-chip-dc", e ? (!e.webhookGesetzt ? "Discord · kein Webhook" : e.an ? "Discord · täglich " + e.uhrzeit : "Discord · aus") : "Discord …", !e || !e.webhookGesetzt || !e.an);
+    var dco = d ? d.pakete.filter(function (x) { return x.discord && !x.stand.discord; }).length : 0;   // nur Pakete mit Discord-Text zählen
+    kaChip("ka-chip-dc", (e ? (!e.webhookGesetzt ? "Discord · kein Webhook" : e.an ? "Discord · täglich " + e.uhrzeit : "Discord · aus") : "Discord …") + (dco ? " · " + dco + " offen" : ""), !e || !e.webhookGesetzt || !e.an || dco > 0);
     var offen = d ? d.pakete.filter(function (x) { return (x.kanaele || ["instagram"]).indexOf("instagram") >= 0 && !x.stand.instagram; }).length : -1;
     var ig = ssNeuester("instagram"), fol = ig ? " · " + ssZahl(ig.follower) + " Follower" : "";
     kaChip("ka-chip-ig", offen < 0 ? "Instagram …" + fol : (offen ? "Instagram · " + offen + " offen" : "Instagram · alles gepostet") + fol, offen !== 0);
@@ -985,13 +986,72 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     var h = '<details class="so-yt" data-k="yt-' + esc(p.id) + '" open><summary>▶️ YouTube-' + W + ' <span class="dim">· ' + (c.dauer_s ? Math.round(c.dauer_s) + " s · " : "") + esc(y.datei) + "</span></summary>";
     h += '<div class="so-aktionen"><button type="button" class="knopf" data-a="so-clip" data-id="' + esc(p.id) + '" data-name="' + esc(y.datei) + '">▶ ' + W + ' ansehen</button>' +
       '<a class="knopf" href="' + esc(soDatei(p.id, y.datei)) + '&dl=1" download="' + esc(y.datei) + '">⬇ ' + W + ' herunterladen</a>' +
-      (y.vorschaubild ? '<a class="knopf" href="' + esc(soDatei(p.id, y.vorschaubild)) + '&dl=1" download="' + esc(y.vorschaubild) + '">⬇ Vorschaubild</a>' : "") + "</div>";
+      (y.titelbild ? '<a class="knopf" href="' + esc(soDatei(p.id, y.titelbild)) + '&dl=1" download="' + esc(y.titelbild) + '">⬇ Titelbild</a>' : y.vorschaubild ? '<a class="knopf" href="' + esc(soDatei(p.id, y.vorschaubild)) + '&dl=1" download="' + esc(y.vorschaubild) + '">⬇ Vorschaubild</a>' : "") + "</div>";
+    if (y.titelbild) h += '<img class="so-titelbild" alt="Titelbild für YouTube" src="' + esc(soDatei(p.id, y.titelbild)) + '">' +
+      (vi ? "" : '<p class="klein so-tb-hinweis">Eigenes Titelbild hochladen geht nur, wenn YouTube es für den Kanal anbietet, sonst ein Einzelbild aus dem Video wählen.</p>');
     h += soYtFeld(p, "Titel", "titel", y.titel, 100) + soYtFeld(p, "Beschreibung", "beschreibung", y.beschreibung);
     h += '<div class="so-texte"><div class="so-text"><div class="so-k"><span>Schlagwörter</span><button type="button" class="knopf" data-a="so-yt-kopieren" data-id="' + esc(p.id) + '" data-feld="tags">Kopieren</button></div><p>' + esc(y.tags.join(", ")) + "</p></div></div>";
     if (y.kommentar) h += soYtFeld(p, "Angepinnter Kommentar", "kommentar", y.kommentar);
     return h + "</details>";
   }
-  function soLabel(p) { return !p.youtube ? "" : p.youtube.art === "video" ? "▶️ YouTube" : "Instagram + ▶️"; }   // ein langes Video geht nur auf YouTube
+  // Discord-Teil eines Pakets: Vorschau wie in Discord, Kopieren, „Auf Discord posten“ (Rückfrage im Knopf). Gesendet wird nur auf Knopfdruck.
+  var SD = { frage: "", seit: 0, uhr: 0, laeuft: "", nochmals: false };   // nochmals: steht beim ersten Tipp fest – kommt der Haken erst danach (Muse), lehnt der Server ab (409)
+  var SD_FRAGE_MS = 8000, SD_DOPPELTIPP_MS = 600;
+  function soMb(n) { return (num(n) / 1048576).toFixed(1).replace(".", ","); }
+  function soDcText(s) { return dcText(s).replace(/&lt;(https:\/\/[^\s<>&]+)&gt;/g, "$1"); }   // <Adresse> = Link ohne Vorschaukasten, Discord zeigt die Klammern nicht
+  function soDcSenden(p) {
+    var s = p.stand.discord, e = DC.e, laeuft = SD.laeuft === p.id, frage = SD.frage === p.id, bereit = e && e.webhookGesetzt;
+    var text = laeuft ? "Wird gesendet …" : frage ? (SD.nochmals ? "Wirklich nochmals posten?" : "Wirklich in " + (e && e.kanal || "Discord") + " posten?") : s ? "Nochmals auf Discord posten" : "Auf Discord posten";
+    var h = '<div class="so-aktionen"><button type="button" class="knopf ' + (frage ? "so-frage" : s ? "" : "haupt") + '" data-a="so-dc-posten" data-id="' + esc(p.id) + '"' + (!bereit || SD.laeuft ? " disabled" : "") + ">" + esc(text) + "</button>" +
+      (frage && !laeuft ? '<button type="button" class="knopf" data-a="so-dc-nein" data-id="' + esc(p.id) + '">Abbrechen</button>' : "") + "</div>";
+    var hin = !e ? "" : !bereit ? "Kein Webhook hinterlegt – unten bei „Zugänge & Zeiten“ eintragen." : frage ? "Geht sofort nach außen. Zum Senden noch einmal tippen." : s ? "Schon auf Discord: " + soZeit(s.zeit) + (s.von ? " (" + s.von + ")" : "") + "." : "";
+    return h + '<p class="klein so-dc-hinweis" aria-live="polite">' + esc(hin) + "</p>";
+  }
+  function soDiscord(p) {
+    var v = p.discordVorschau || { bilder: [], weggelassen: [] }, groesse = {}, vor = {};
+    p.dateien.forEach(function (x) { groesse[x.name] = x.groesse; if (x.art === "vorschau" && x.zu) vor[x.zu] = x.name; });
+    var h = '<details class="so-yt so-dc" data-k="dc-' + esc(p.id) + '" open><summary>💬 Discord <span class="dim">· ' + p.discord.text.length + " von 2000 Zeichen</span></summary>";
+    h += '<div class="so-aktionen">' + [["text", "Ganze Nachricht kopieren"], ["de", "Nur Deutsch"], ["en", "Nur English"]].map(function (k) {
+      return '<button type="button" class="knopf" data-a="so-dc-kopieren" data-id="' + esc(p.id) + '" data-feld="' + k[0] + '">' + k[1] + "</button>";
+    }).join("") + "</div>";
+    h += '<div class="dc-vorschau"><div class="dc-text">' + soDcText(p.discord.text) + "</div>";
+    if (v.bilder.length || v.clip) h += '<div class="so-medien">' + v.bilder.map(function (n) { return '<div class="so-bild" role="img" aria-label="' + esc(n) + '" style="background-image:url(\'' + esc(soDatei(p.id, n)) + '\')"></div>'; }).join("") +
+      (v.clip ? '<button type="button" class="so-clip" data-a="so-clip" data-id="' + esc(p.id) + '" data-name="' + esc(v.clip) + '" aria-label="Clip abspielen"' + (vor[v.clip] ? ' style="background-image:url(\'' + esc(soDatei(p.id, vor[v.clip])) + '\')"' : "") + "></button>" : "") + "</div>";
+    h += '<p class="klein">Geht mit: ' + esc([v.bilder.length ? v.bilder.length + (v.bilder.length === 1 ? " Bild" : " Bilder") : "", v.clip ? "Clip " + v.clip + " (" + soMb(groesse[v.clip]) + " MB)" : ""].filter(Boolean).join(" und ") || "nur der Text") + ".</p>";
+    (v.weggelassen || []).forEach(function (x) {
+      h += '<p class="klein pf-fehler">' + esc(x.name) + " geht nicht mit: " + esc(x.grund) + (x.grund === "zu groß" ? " (" + soMb(x.groesse) + " MB, Discord erlaubt " + soMb(v.grenze).replace(",0", "") + " MB je Datei)" : "") + ".</p>";
+    });
+    return h + '</div><div data-dc-senden="' + esc(p.id) + '">' + soDcSenden(p) + "</div></details>";
+  }
+  function soPaketVon(id) { return SO.d && SO.d.pakete.filter(function (x) { return x.id === id; })[0]; }
+  // Nur den Senden-Bereich neu zeichnen (der Rest der Seite bleibt, Vorschaubilder laden nicht neu); „fokus“ hält die Tastatur auf dem Knopf
+  function soDcNeu(fokus) {
+    document.querySelectorAll("[data-dc-senden]").forEach(function (b) {
+      var p = soPaketVon(b.dataset.dcSenden); if (!p || !p.discord) return;
+      b.innerHTML = soDcSenden(p);
+      if (fokus === p.id) { var k = b.querySelector("button"); if (k) k.focus(); }
+    });
+  }
+  function soDcNein(id) { clearTimeout(SD.uhr); SD.frage = ""; soDcNeu(id); }
+  function soDcPosten(id) {
+    var p = soPaketVon(id); if (!p || SD.laeuft) return;
+    if (SD.frage !== id) {   // erster Tipp: nachfragen; nach 8 s ohne Antwort wieder zurück
+      clearTimeout(SD.uhr); SD.frage = id; SD.nochmals = !!p.stand.discord; SD.seit = Date.now(); SD.uhr = setTimeout(function () { SD.frage = ""; soDcNeu(); }, SD_FRAGE_MS);
+      soDcNeu(id); return;
+    }
+    if (Date.now() - SD.seit < SD_DOPPELTIPP_MS) return;   // Doppeltipp ist keine Bestätigung
+    clearTimeout(SD.uhr); SD.frage = ""; SD.laeuft = id; soDcNeu();
+    api("social/discord", SD.nochmals ? { id: id, nochmals: true } : { id: id }).then(function (r) {
+      SD.laeuft = "";
+      if (r.ok) { SO.d = r.daten; SO.sig = ""; hinweis("Auf Discord gepostet"); } else if (r.status !== 401) hinweis(fehlerText(r), true);
+      soDcNeu(); socialZeigen(); ladeDiscord();   // Verlauf (auch Fehler) nachladen
+      if (!r.ok) ladeSocial();
+    });
+  }
+  function soLabel(p) {   // auf welche Kanäle das Paket geht; ein langes Video nicht auf Instagram
+    var l = p.youtube && p.youtube.art === "video" ? "▶️ YouTube" : p.youtube ? "Instagram + ▶️" : p.discord ? "Instagram" : "";
+    return p.discord ? l + " + 💬" : l;
+  }
   function soYtWert(p, feld, sp) { var y = p && p.youtube; if (!y) return ""; return feld === "tags" ? y.tags.join(", ") : ((y[feld] || {})[sp] || ""); }
   // Social-Paket: Medien, (Texte), ZIP, Haken. Gleiche Knöpfe und data-a wie bisher (so-clip, so-text-kopieren, so-haken).
   function soPaket(p, d, mitTexte) {
@@ -1005,8 +1065,9 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
     if (mitTexte) h += '<div class="so-texte"><div class="so-text"><div class="so-k">Deutsch <button type="button" class="knopf" data-a="so-text-kopieren" data-id="' + esc(p.id) + '" data-sp="de">Kopieren</button></div><p>' + soText(p.texte.de) + '</p></div>' +
       '<div class="so-text"><div class="so-k">English <button type="button" class="knopf" data-a="so-text-kopieren" data-id="' + esc(p.id) + '" data-sp="en">Copy</button></div><p>' + soText(p.texte.en) + "</p></div></div>";
     if (p.youtube) h += soYoutube(p);
+    if (p.discord) h += soDiscord(p);
     h += '<div class="so-aktionen"><a class="knopf haupt" href="' + BASE + "social/zip?id=" + encodeURIComponent(p.id) + '" download="skaldenfeld-' + esc(p.id) + '.zip">⬇ Paket (ZIP)</a>';
-    (p.kanaele || d.kanaele || ["instagram"]).forEach(function (k) {   // nur aktive Kanäle dieses Pakets (TikTok vorerst aus; YouTube nur mit YouTube-Teil)
+    (p.kanaele || d.kanaele || ["instagram"]).forEach(function (k) {   // nur aktive Kanäle dieses Pakets (TikTok vorerst aus; YouTube nur mit YouTube-Teil, Discord nur mit Discord-Text)
       var s = p.stand[k];
       h += '<label class="so-haken' + (s ? " ok" : "") + '"><input type="checkbox" data-a="so-haken" data-id="' + esc(p.id) + '" data-kanal="' + k + '"' + (s ? " checked" : "") + "> " + SO_KANAL[k] + " gepostet" + (s ? " · " + esc(soZeit(s.zeit)) + (s.von && s.von !== D.ich ? " (" + esc(s.von) + ")" : "") : "") + "</label>";
     });
@@ -1060,23 +1121,25 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
   }
   // Vergangene Discord-Posts (Verlauf aus discord.json)
   function kaVerlaufZeile(x) {
-    var woche = x.art === "woche", titel = woche ? "Wochenpost Rangliste" : "Tageszusammenfassung", schluessel = "v-" + x.art + "-" + x.zeit, h, sub = "", st, kl = "";
+    var woche = x.art === "woche", beitrag = x.art === "social", titel = beitrag ? x.titel || "Beitrag" : woche ? "Wochenpost Rangliste" : "Tageszusammenfassung", schluessel = "v-" + x.art + "-" + x.zeit, h, sub = "", st, kl = "";
     if (x.uebersprungen) {
       return kaZeile(schluessel, "dc", titel, "· nichts Neues", "– " + soZeit(x.zeit, false) + " übersprungen", "", '<p class="klein" style="margin:0">An diesem Tag gab es nichts Neues, daher wurde nichts gepostet.</p>', true);
     }
     if (x.ok === false) {
       var n = num(x.versuche) || 1;
-      sub = "· " + (woche ? "KW " + x.kw : "Fehler") + (n > 1 ? " · " + n + " Versuche" : "");
+      sub = "· " + (beitrag ? "Beitrag" : woche ? "KW " + x.kw : "Fehler") + (n > 1 ? " · " + n + " Versuche" : "");
       h = '<div class="ka-post dc-vorschau"><p class="pf-fehler" style="margin:0 0 6px">' + esc(x.fehler || "Unbekannter Fehler") + '</p><div class="klein">' + (n > 1 ? n + " Versuche, der letzte " + esc(soZeit(x.zuletzt || x.zeit)) + "." : "Gesendet wurde nichts.") + "</div></div>";
       return kaZeile(schluessel, "dc", titel, sub, "✗ " + soZeit(x.zeit, false) + " Fehler", "fehler", h, true);
     }
     var tag = kaTagKarte(x.karte), karte = !woche && tag;
-    if (woche) sub = "· KW " + x.kw;
+    if (beitrag) sub = "· Beitrag" + (x.nochmals ? " (nochmals)" : "");
+    else if (woche) sub = "· KW " + x.kw;
     else { var vs = x.versionen || []; sub = "· " + (vs.length > 1 ? "v" + vs[vs.length - 1] + " – v" + vs[0] + " · " + vs.length + " Versionen" : vs.length ? "v" + vs[0] : "gepostet"); }
     h = karte ? '<div class="ka-karte"><img alt="Tageskarte ' + esc(tag) + '" src="' + BASE + "discord/karte?tag=" + encodeURIComponent(tag) + '"></div>' : "";
-    h += '<div class="ka-post dc-vorschau"><div class="dc-text">' + (woche ? dcWochenText(x.text) : dcText(x.text)) + "</div>";
+    h += '<div class="ka-post dc-vorschau"><div class="dc-text">' + (woche ? dcWochenText(x.text) : beitrag ? soDcText(x.text) : dcText(x.text)) + "</div>";
+    if (beitrag && x.dateien && x.dateien.length) h += '<p class="klein dc-bilder">Anhänge (' + x.dateien.length + "): " + esc(x.dateien.join(", ")) + "</p>";
     if (karte && x.titel && x.titel.length) h += '<ul class="ka-titelliste">' + (x.versionen || []).map(function (v, i) { return "<li>v" + esc(v) + (x.titel[i] ? " · " + esc(x.titel[i]) : "") + "</li>"; }).join("") + "</ul>";
-    h += '<div class="klein">Gesendet ' + esc(soZeit(x.zeit)) + "</div></div>";
+    h += '<div class="klein">Gesendet ' + esc(soZeit(x.zeit)) + (beitrag && x.von ? " von " + esc(x.von) : "") + "</div></div>";
     return kaZeile(schluessel, "dc", titel, sub, "✓ " + soZeit(x.zeit), "ok", h, !karte);
   }
   function kaPaketZeit(p) {
@@ -1719,6 +1782,9 @@ if (!/(^|\.)skaldenfeld\.com$/.test(location.hostname)) document.title += " – 
       case "so-haken": soHaken(el); break;
       case "so-clip": soClip(d.id, d.name); break;
       case "so-video-zu": soVideoZu(); break;
+      case "so-dc-posten": soDcPosten(d.id); break;
+      case "so-dc-nein": soDcNein(d.id); break;
+      case "so-dc-kopieren": { var dp = soPaketVon(d.id); if (dp && dp.discord) kopieren(dp.discord[d.feld] || "", d.feld === "text" ? "Nachricht kopiert (Deutsch + English)" : "Kopiert (" + (d.feld === "en" ? "English" : "Deutsch") + ")"); break; }
       case "so-yt-kopieren": { var yp = SO.d && SO.d.pakete.filter(function (x) { return x.id === d.id; })[0]; if (yp) kopieren(soYtWert(yp, d.feld, d.sp), d.feld === "tags" ? "Schlagwörter kopiert" : "Kopiert (" + (d.sp === "en" ? "English" : "Deutsch") + ")"); break; }
       case "so-text-kopieren": { var sp = SO.d && SO.d.pakete.filter(function (x) { return x.id === d.id; })[0]; if (sp) kopieren(sp.texte[d.sp] || "", d.sp === "en" ? "Text kopiert (English)" : "Text kopiert (Deutsch)"); break; }
       case "ka-filter": KA.filter = d.f; reiterAn("ka-filter", d.f); KA.mehr = false; kanaeleZeigen(); break;

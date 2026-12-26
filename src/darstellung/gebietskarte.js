@@ -1238,6 +1238,10 @@ export class GebietskarteAnsicht {
           if (u.pose === "angriff") schlag = Math.max(0, Math.min(1, 1 - (u.cd || 0) / takt));
         }
         if (bestie && u.pose === "angriff") schlag = Math.max(0, Math.min(1, 1 - (u.cd || 0) / (E?.einheiten?.fjordbestie?.takt || 1.5)));   // Hieb im Takt der Logik
+        if (!riese && !bestie && u.pose === "angriff") {   // Menschen: Stich, Hieb und Schuss im Takt der Logik statt als eigene Schleife
+          const ud = E?.einheiten?.[u.typ], tk = (u.nah && ud?.nah?.takt) || ud?.takt;
+          if (tk) schlag = Math.max(0, Math.min(1, 1 - (u.cd || 0) / (tk * (u.wut && ud.wut ? 1 - (ud.wut.takt || 0) : 1))));
+        }
         if (u.rolle === "landwehr") this._landwehr(ctx, it.mx, it.my, u, ta, gt);
         else zeichneEinheit(ctx, it.mx, it.my, { typ: u.typ, pose: u.pose, blick: riese ? u.blick : gw.blick, t: riese ? this._echtT : ta, getroffen: gt, seite: u.seite, ausruestung: ausruestungsStufe({ armee: this.armee }, u.typ),
           lauf: bestie ? this._bestien.schritt(u.id, it.mx, it.my, BESTIE_HOEHE, this._echtT) : null, nah: !!u.nah, wut: !!(max && u.lp / max < 0.5), riesenWut, eispanzer: !!(u.eispanzer && u.eispanzer.bis > this.armee.zeit), gang, schlag, takt });   // wut/eispanzer: nur Boss Hrafnkel (Akt 2) wertet es aus
