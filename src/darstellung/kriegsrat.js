@@ -63,7 +63,7 @@ const CSS = `
 #kriegsrat .kr-friede svg{display:block;margin:0 auto;filter:drop-shadow(0 8px 16px rgba(0,0,0,.6))}
 #kriegsrat .kr-friede h2{font-size:28px;line-height:1.05;margin-top:6px;text-shadow:0 3px 14px #000,0 0 4px #000}
 #kriegsrat .kr-friede p{margin:2px 0 0;font-weight:800;font-size:13px;color:#f5e5c2;text-shadow:0 1px 6px #000,0 0 3px #000}
-#kriegsrat .kr-unten{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:12px 20px;margin-top:14px;align-items:start}
+#kriegsrat .kr-unten{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:12px 28px;margin-top:14px;align-items:start}
 #kriegsrat h3{font-size:20px;color:var(--gold);line-height:1.1;margin-bottom:5px}
 #kriegsrat .kr-karten{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:640px}
 #kriegsrat .kr-karten button{position:relative;padding:0;overflow:hidden;border-radius:11px;border:2px solid var(--rand);background:#1f1915;display:flex;flex-direction:column;min-width:0;text-align:center}
@@ -81,7 +81,8 @@ const CSS = `
 #kriegsrat .kr-seg button i{display:block;font:800 11px/1.1 'Nunito',sans-serif;color:var(--eis)}
 #kriegsrat .kr-karten small.kr-meister{color:var(--gold);padding-bottom:6px}
 #kriegsrat .kr-karten small.kr-noch{color:var(--dim);font-weight:700;opacity:.8}
-#kriegsrat .kr-hin.kr-bau{margin:6px 0 14px}
+#kriegsrat .kr-wahl{display:grid;gap:12px 20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));align-items:start}#kriegsrat .kr-block{min-width:0}
+#kriegsrat .kr-hin.kr-bau{margin:8px 0 0}
 #kriegsrat .kr-hin{margin:8px 0 0;font-size:13px;font-weight:700;color:var(--dim)}
 #kriegsrat .kr-fuss{flex:none;background:linear-gradient(180deg,rgba(36,28,22,.98),rgba(16,12,11,.99));border-top:2px solid rgba(233,192,90,.55);box-shadow:0 -10px 30px rgba(0,0,0,.55);padding:8px max(16px,var(--sar)) calc(8px + var(--sab)) max(16px,var(--sal))}
 #kriegsrat .kr-fussin{max-width:1248px;margin:0 auto;display:flex;align-items:center;gap:8px 14px}
@@ -174,16 +175,21 @@ export function zeigeKriegsrat(opts) {
     el("div", { class: "kr-rolle" }, el("div", { class: "kr-huelle" },
       menueKopf({ titel: T.titel, unter: t("Karte und Startplatz wählen", "Choose a map and start spot"), onStart: () => zu(opts.onZurueck), rechts: [regelKnopf, ladenKnopf, el("div", { class: "kr-schnell" }, schnell)] }),
       el("div", { class: "kr-rahmen" }, tisch),
-      el("div", { class: "kr-unten" }, el("div", {}, el("h3", {}, T.karte), kartenBox), el("div", {}, el("h3", {}, T.bauen), bauBox, bauWort, el("h3", {}, T.vorrat), vorratBox, el("p", { class: "kr-hin" }, T.gegnerBald))))),
+      el("div", { class: "kr-unten" }, el("div", {}, el("h3", {}, T.karte), kartenBox), el("div", { class: "kr-wahl" }, el("div", { class: "kr-block" }, el("h3", {}, T.bauen), bauBox, bauWort), el("div", { class: "kr-block" }, el("h3", {}, T.vorrat), vorratBox, el("p", { class: "kr-hin" }, T.gegnerBald)))))),
     el("div", { class: "kr-fuss" }, el("div", { class: "kr-fussin" }, el("div", { class: "kr-wort" }, wort, el("p", {}, T.ruhm)), neu, los)));
 
   let siegel = [], kopfCv = null;
   function setze(e, x, y, w, h) { e.style.left = x + "px"; e.style.top = y + "px"; if (w != null) { e.style.width = w + "px"; e.style.height = h + "px"; } }
+  // So hoch darf der Tisch sein, damit darunter nichts hinter der Fußleiste verschwindet (iPad quer, gemeldet 26.12.2026): sichtbarer Bereich minus alles außer dem Tisch
+  function freieHoehe() {
+    const rolle = wurzel.querySelector(".kr-rolle"), st = getComputedStyle(rolle), rest = rolle.firstElementChild.offsetHeight - tisch.offsetHeight;
+    return Math.floor(rolle.clientHeight - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom) - rest);
+  }
   function baueTisch() {
     const W = tisch.clientWidth; if (!W) return;
     const schmal = W < 660, breit = W >= 920, pad = schmal ? 4 : 7; let H, F, L, R;
     if (breit) {   // Jarl links, Karte in der Mitte, Frieden rechts
-      H = Math.max(420, Math.min(580, window.innerHeight - 400)); const seite = Math.max(232, Math.min(280, W * 0.21)); let w = W - 2 * seite - 20, h = (w - 2 * pad) / SEITEN + 2 * pad;
+      H = Math.max(300, Math.min(580, freieHoehe())); const seite = Math.max(232, Math.min(280, W * 0.21)); let w = W - 2 * seite - 20, h = (w - 2 * pad) / SEITEN + 2 * pad;
       if (h > H - 36) { h = H - 36; w = (h - 2 * pad) * SEITEN + 2 * pad; }
       F = { x: (W - w) / 2, y: (H - h) / 2, w, h }; const sw = F.x - 16; L = { x: 8, y: 12, w: sw, h: H - 24 }; R = { x: W - 8 - sw, y: 12, w: sw, h: H - 24 };
     } else {   // Handy/Tablet: Karte oben (dort wird gewählt), darunter Jarl und Frieden

@@ -216,6 +216,18 @@ test("Kai-Hafen: im Hafenmarkt eigener Steg am Kai (mit Schiff und Arbeitern), g
   wahr(sh.arbeiter.some((x) => x.zumKai) && sh.arbeiter.some((x) => !x.zumKai), "dort Arbeiter für Händler und Kai");
 });
 
+test("Hafenarbeiter gehen am Kran vorbei und nicht ineinander (Meldung 26.12.2026)", () => {
+  let kraene = 0;
+  for (const { gid, A } of geladen) for (const an of [A[gid], A[gid].kai].filter(Boolean)) an.arbeiter.forEach((arb, i) => {
+    for (let t = 0; t < 120; t += 0.1) {
+      const z = arbeiterZustand(an, i, t);
+      if (an.kran) { kraene++; wahr(Math.hypot(z.x - an.kran.x - 0.5, z.y - an.kran.y - 0.5) > 0.3, gid + ": Arbeiter " + i + " im Kran bei t=" + t.toFixed(1)); }
+    }
+    for (const b of an.arbeiter.slice(i + 1)) wahr(Math.hypot(arb.weg[0].x - b.weg[0].x, arb.weg[0].y - b.weg[0].y) > 0.05 || arb.zumKai !== b.zumKai || an.staende.length < 2, gid + ": gleiche Spur auf dem Steg");
+  });
+  wahr(kraene > 0);
+  wahr(readFileSync(new URL("../src/darstellung/gebietskarte.js", import.meta.url), "utf8").includes("my: my - hoch"), "Füße auf Deckhöhe");
+});
 test("Hafenarbeiter: laden nur bei angelegtem Schiff, tragen dabei Kisten/Säcke, laufen auf Land/Steg und springen nie", () => {
   for (const { K, gid, A } of geladen) {
     for (const an of [A[gid], A[gid].kai].filter(Boolean)) {

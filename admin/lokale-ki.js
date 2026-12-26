@@ -14,13 +14,15 @@
   function wann(ms) { var d = new Date(ms), h = new Date(jetzt()), u = d.toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" }); return d.toDateString() === h.toDateString() ? u : d.toLocaleDateString("de-AT", { day: "numeric", month: "numeric" }) + " " + u; }
   function setze(el, html) { if (el.kiAlt !== html) { el.innerHTML = html; el.kiAlt = html; } }   // nur bei Änderung neu malen
 
+  // Belegt von gesamt; große Festplatten in TB
+  function menge(b, g) { return g >= 1000 ? wert(typeof b === "number" ? b / 1000 : b, komma) + " von " + komma(g / 1000) + " TB" : wert(b, komma) + " von " + Math.round(g) + " GB"; }
   function karte(k) {
     if (k.fehler) return '<div class="ki-karte"><span>' + esc(k.name) + '</span><span class="schlecht">' + esc(k.fehler) + "</span></div>";
     var t = wert(k.temperatur, function (x) { return Math.round(x) + " °C"; });
     var p = typeof k.last === "number" ? Math.round(k.last) : 0;
     return '<div class="ki-karte' + (k.benutzt ? "" : " aus") + '"><span>' + esc(k.name) + "</span><span>" +
-      (k.benutzt ? wert(k.last, Math.round) + " % · " + wert(k.belegt, komma) + " von " + wert(k.gesamt, Math.round) + " GB · " + t : "nicht benutzt · " + t) +
-      '</span><div class="ki-balken"><i style="width:' + (k.benutzt ? p : 0) + '%"></i></div></div>';
+      (!k.benutzt ? "nicht benutzt · " + t : [wert(k.last, Math.round) + " %", typeof k.gesamt === "number" ? menge(k.belegt, k.gesamt) : "", typeof k.temperatur === "number" ? t : ""].filter(Boolean).join(" · ")) +
+      '</span><div class="ki-balken' + (/^(Festplatte|Arbeitsspeicher)/.test(k.name) && p >= 90 ? " voll" : "") + '"><i style="width:' + (k.benutzt ? p : 0) + '%"></i></div></div>';
   }
   function rechner(r, alt) {
     var z = alt ? "aus" : r.zustand, wort = alt ? "keine Daten" : z === "aus" ? "antwortet nicht" : r.id === "pc" ? "an" : z;

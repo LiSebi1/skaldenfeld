@@ -77,8 +77,8 @@ export function kiPruefen(b, jetzt) {
         if (kName === null) return { ok: false, grund: "Kartenname muss ein Text sein." };
 
         const last = grenze(k.last, 0, 100);
-        const belegt = grenze(k.belegt, 0, 1000);
-        const gesamt = grenze(k.gesamt, 0, 1000);
+        const belegt = grenze(k.belegt, 0, 1e6);
+        const gesamt = grenze(k.gesamt, 0, 1e6);
         const temperatur = grenze(k.temperatur, -20, 150);
         const benutzt = typeof k.benutzt === "boolean" ? k.benutzt : false;
         const fehler = sauberenText(k.fehler, KI_GRENZEN.text);

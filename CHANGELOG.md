@@ -4,6 +4,27 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.193 — 26.12.2026
+Freies Spiel: Auf dem iPad ist wieder alles zu sehen, die Zielliste klappt von selbst zu.
+
+### Hinzugefügt
+- **Zielliste „Karte meistern“:** klappt nach 12 Sekunden von selbst zu, auch nach dem Aufklappen. Erreichst du ein Ziel, geht sie am großen Bildschirm kurz auf.
+- **Kriegsrat:** „Bauen“ und „Startvorräte“ stehen auf breiten Bildschirmen nebeneinander.
+- **Vorrat im Gebiet:** Bei Holz steht jetzt „wächst nach“, bei Nahrung „erneuert sich“ statt einer Zahl. Stein und Erz zeigen weiter, wie viel noch da ist.
+
+### Bugs
+- **Eisen war nicht zu sehen:** Im Freien Spiel fehlten an neun Stellen sichtbare Vorkommen, meist Eisen (zum Beispiel im Westbruch). Jetzt liegt auf jeder Karte für jeden Rohstoff eine Gruppe Brocken, auch in laufenden Dörfern. Die Kampagnen-Karten sind unverändert.
+- **Kriegsrat am iPad abgeschnitten:** Im Querformat verdeckte die Fußleiste den unteren Teil der Karten und der Startvorräte. Der Kartentisch nimmt jetzt nur noch den Platz, der wirklich frei ist.
+- **Hafenarbeiter versanken im Steg:** Zeigte der Steg nach hinten, steckten sie an jedem Übergang bis zur Hüfte in den Brettern und liefen durch den Kran. Jetzt gehen sie auf den Planken und am Kran vorbei, auf allen Karten.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`).
+- Browser (Chromium) in 14 Größen, darunter fünf iPads im Querformat: Am iPad ist nichts mehr verdeckt. Hafenarbeiter an zwei Stegen in Einzelbildern geprüft.
+- Nicht selbst geprüft: echtes iPad.
+
+### Danke
+- Sebastian
+
 ## 0.7.192 — 26.12.2026
 Freies Spiel: Die Regeln sind jetzt im Spiel erklärt.
 

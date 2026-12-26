@@ -697,15 +697,18 @@ async function start() {
     const bonusRoh = Object.keys(g.bonus || {}).filter((k) => !["text", "ruhm", "handel", "hafen"].includes(k));   // Hafen-Bonus gilt immer
     const bonusZeigen = !!g.bonus?.text && (bonusRoh.length ? bonusRoh.some((k) => nutzbar.has(k))
       : !/erz|stein|eisen|kupfer|zinn|bronze/i.test(g.bonus.text) || Object.keys(g.ressourcen).some((id) => nutzbar.has(id) && /erz|stein/.test(id)));
+    // Holz und Nahrung gehen nie ganz aus: statt einer Zahl steht da, dass sie wiederkommen (Hinweis Sebastian 26.12.2026)
+    const kommtWieder = (id) => (D.regeln.nachwachsend || []).includes(id), wiederText = (id) => (id === "holz" ? tr("wächst nach", "grows back") : tr("erneuert sich", "renews itself"));
+    const knapp = (id, n) => eigen && (zustand.vorrat[g.id]?.[id] ?? n) < n * 0.1;
     teile.push(mitKlasse("kh", abschnitt(eigen ? tr("Vorrat im Gebiet", "Stock in territory") : tr("Ressourcen", "Resources"), rs.length
       ? rs.map(([id, n]) => el("div", { class: "zeile" }, el("span", {}, res(id).icon + " " + rn(id)),
-        eigen ? dyn("b", {}, zahl(Math.floor(zustand.vorrat[g.id]?.[id] ?? n))) : el("b", {}, zahl(n))))
+        kommtWieder(id) ? dyn("span", { class: "dim" }, (knapp(id, n) ? tr("gerade knapp, ", "scarce right now, ") : "") + wiederText(id)) : eigen ? dyn("b", {}, zahl(Math.floor(zustand.vorrat[g.id]?.[id] ?? n))) : el("b", {}, zahl(n))))
       : el("span", { class: "dim" }, tr("keine", "none")))));
     if (bonusZeigen) teile.push(mitKlasse("kh", abschnitt("Bonus", el("span", {}, tx(g.bonus, "text")))));
     if (!eigen) teile.push(mitKlasse("kh", abschnitt(tr("Bauplätze", "Building plots"), el("div", { class: "zeile" }, el("span", {}, tr("frei / gesamt", "free / total")), el("b", {}, frei + " / " + gesamt)))));
     // Handy: Vorräte, Bonus und freie Bauplätze als kleine Felder in einer Zeile (die Abschnitte oben sind dort ausgeblendet)
     teile.push(mitKlasse("nh p-chips", el("div", { class: "abs" },
-      ...rs.map(([id, n]) => el("span", { class: "pc", title: rn(id) }, res(id).icon + " ", eigen ? dyn("b", {}, zahl(Math.floor(zustand.vorrat[g.id]?.[id] ?? n))) : el("b", {}, zahl(n)))),
+      ...rs.map(([id, n]) => el("span", { class: "pc", title: rn(id) + (kommtWieder(id) ? ": " + wiederText(id) : "") }, res(id).icon + " ", kommtWieder(id) ? "↻" : eigen ? dyn("b", {}, zahl(Math.floor(zustand.vorrat[g.id]?.[id] ?? n))) : el("b", {}, zahl(n)))),
       bonusZeigen ? el("span", { class: "pc bonus" }, tx(g.bonus, "text")) : null,
       !eigen ? el("span", { class: "pc", title: tr("freie Bauplätze", "free building plots") }, "🧱 " + frei + " / " + gesamt + tr(" frei", " free")) : null)));
     teile.push(el("button", { class: "knopf sek", type: "button", onclick: () => ansicht.hinzoomen(g.id) }, tr("🔍 Hinzoomen", "🔍 Zoom in")));
@@ -1810,7 +1813,10 @@ async function start() {
   for (const k of aufstiegKnoepfe) if (k) k.onclick = () => aufstiegOeffnen();
   aufstiegAnzeige();
   // ----- Karte meistern (Wunsch Sebastian 25.12.2026): Zielliste im Freien Spiel; geschafft zählt sie im Kriegsrat mit -----
-  let meisterRest = 0, meisterSig = "", meisterZu = kleinesGeraet.matches;
+  let meisterRest = 0, meisterSig = "", meisterZu = kleinesGeraet.matches, meisterUhr = 0, meisterStand = -1;
+  // Die Zielliste klappt von selbst wieder zu (Wunsch Sebastian 26.12.2026): zu Beginn und nach jedem Aufklappen; erreicht man ein Ziel, geht sie am großen Bildschirm kurz auf
+  const MEISTER_OFFEN_MS = 12000;
+  function meisterZuklappen() { clearTimeout(meisterUhr); if (!meisterZu) meisterUhr = setTimeout(() => { meisterZu = true; meisterSig = ""; meisterAnzeige(); }, MEISTER_OFFEN_MS); }
   const meisterBox = document.getElementById("frei-ziele"), meisterChip = document.getElementById("b-frei-ziele");
   function meisterSchritt(sek) {
     if ((meisterRest += sek) < 1) return;
@@ -1830,6 +1836,8 @@ async function start() {
     if (!an) { meisterBox.hidden = true; if (meisterChip) meisterChip.hidden = true; return; }
     const ziele = meisterZiele(zustand, karte), k = meisterKurz(zustand, karte), g = naechstesGebiet(), fertig = !!zustand.frei?.gemeistert;
     const zwischen = zwischenziele(zustand, karte), fn = (id) => tx(aufstiegFeld(id), "name");   // im Baum gesetzte Ziele
+    if (meisterStand >= 0 && k.erfuellt > meisterStand && meisterZu && !kleinesGeraet.matches && !fertig) { meisterZu = false; meisterZuklappen(); }
+    meisterStand = k.erfuellt;
     const sig = JSON.stringify([meisterZu, ziele.map((x) => [x.ist, x.soll]), g?.id, fertig, zwischen]);
     if (sig === meisterSig) return;
     meisterSig = sig; meisterBox.hidden = false; meisterBox.classList.toggle("zu", meisterZu);
@@ -1847,10 +1855,11 @@ async function start() {
     const g = !meisterZu && e?.target?.closest?.(".fz-naechstes") ? naechstesGebiet() : null;   // Tipp auf „Nächstes Gebiet“ führt hin
     const zf = !meisterZu && e?.target?.closest?.(".fz-ziel"); if (zf) { aufstiegOeffnen(zf.dataset.feld); return; }   // Zwischenziel: Baum öffnen
     if (g) { ansicht.waehle({ typ: "gebiet", id: g.id }); ansicht.hinzoomen(g.id); if (!kleinesGeraet.matches) return; }
-    meisterZu = !meisterZu; meisterSig = ""; meisterAnzeige();
+    meisterZu = !meisterZu; meisterSig = ""; meisterAnzeige(); meisterZuklappen();
   };
   if (meisterBox) meisterBox.onclick = meisterUmschalten;
   if (meisterChip) meisterChip.onclick = () => meisterUmschalten();
+  if (freiWahl) meisterZuklappen();
   function meisterFenster(anzahl) {
     const vorTempo = tempoFaktor; setzeTempo(0);
     const zu = () => { document.removeEventListener("keydown", taste, true); box.remove(); if (vorTempo > 0 && tempoFaktor === 0) setzeTempo(vorTempo); };

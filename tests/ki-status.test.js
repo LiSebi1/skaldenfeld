@@ -141,13 +141,13 @@ test("Steuerzeichen entfernt", () => {
 test("Zahlen begrenzt", () => {
   const b = gueltigeMeldung();
   b.rechner[0].gruppen[0].karten[0].last = 150;
-  b.rechner[0].gruppen[0].karten[0].belegt = 2000;
+  b.rechner[0].gruppen[0].karten[0].belegt = 2000000;
   b.rechner[0].gruppen[0].karten[0].temperatur = 200;
   const res = kiPruefen(b, JETZT);
   wahr(res.ok, "Meldung sollte gültig sein");
   const k = res.stand.rechner[0].gruppen[0].karten[0];
   gleich(k.last, null, "last null wenn > 100");
-  gleich(k.belegt, null, "belegt null wenn > 1000");
+  gleich(k.belegt, null, "belegt null wenn > 1 Million (Festplatten haben mehr als 1000 GB)");
   gleich(k.temperatur, null, "temperatur null wenn > 150");
 });
 

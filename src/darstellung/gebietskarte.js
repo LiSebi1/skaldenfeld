@@ -1404,7 +1404,7 @@ export class GebietskarteAnsicht {
       const ax = a.steg.richtung.dx !== 0 ? 0 : 1, n = a.steg.kacheln.length;
       a.steg.kacheln.forEach((k, i) => {
         const [mx, my] = iso(k.x + 0.5, k.y + 0.5);
-        if (innen(mx, my)) items.push({ y: my - 1, x: mx, a: 10, mx, my, ax, rolle: i === 0 ? "wurzel" : i === n - 1 ? "ende" : "mitte", stil });
+        if (innen(mx, my)) items.push({ y: my - 2, x: mx, a: 10, mx, my, ax, rolle: i === 0 ? "wurzel" : i === n - 1 ? "ende" : "mitte", stil });
       });
       for (const s of a.staende) {
         const [mx, my] = iso(s.x + 0.5, s.y + 0.5);
@@ -1440,7 +1440,14 @@ export class GebietskarteAnsicht {
         const [mx, my] = iso(w.x, w.y);
         if (!innen(mx, my)) return;
         const dx = Math.cos(w.blick), dy = Math.sin(w.blick);
-        items.push({ y: my + 2, x: mx, a: 15, mx, my, pose: w.pose, traegt: w.traegt, blick: dx - dy >= 0 ? "rechts" : "links", hinten: dx + dy < -1e-6,
+        // Auf dem Steg: Füße auf den Planken (Deckhöhe) und immer vor dem nächsten Brett gezeichnet – sonst versinkt der Arbeiter darin (Meldung 26.12.2026)
+        let sy = my + 2, hoch = 0;
+        a.steg.kacheln.forEach((k, j) => {
+          const ex = Math.abs(k.x + 0.5 - w.x), ey = Math.abs(k.y + 0.5 - w.y);
+          if (ex < 1.05 && ey < 1.05) sy = Math.max(sy, iso(k.x + 0.5, k.y + 0.5)[1] - 1.5);
+          if (ex <= 0.5 && ey <= 0.5) hoch = j ? 3.4 : 1.2;
+        });
+        items.push({ y: sy, x: mx, a: 15, mx, my: my - hoch, pose: w.pose, traegt: w.traegt, blick: dx - dy >= 0 ? "rechts" : "links", hinten: dx + dy < -1e-6,
           kleid: [0, 1, 2, 4, 5, 6][(gid.length + i + (A.zumKai ? 3 : 0)) % 6], clan: A.zumKai ? (stil === "raben" ? "raben" : null) : "haendler", id: (tag ? 40 : 0) + i });
         bewegt = true;
       });

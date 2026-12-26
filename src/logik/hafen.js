@@ -12,6 +12,7 @@
 import { BODEN, hash2 } from "./gebietskarte.js";
 
 export const LIEGEZEIT = 20;     // Sekunden am Steg (Zeit zum Ent- und Beladen durch die Hafenarbeiter)
+const STEG_VERSATZ = 0.1, KRAN_ABSTAND = 0.44;   // Hafenarbeiter: seitlicher Versatz auf dem Steg bzw. am Kran (Kacheln)
 const ARB_TEMPO = 1.1;           // Hafenarbeiter: Kacheln je Sekunde
 const ARB_PAUSE = 1.2;           // Sekunden zum Aufnehmen/Absetzen einer Last
 export const WENDEZEIT = 3;      // Sekunden Wende auf See
@@ -346,7 +347,10 @@ export function hafenAnlage(karte, themen) {
     ziele2.forEach((zz, i) => {
       const land2 = zz && landWeg(zz);
       if (!land2) return;
-      const weg = [{ x: ende.x + 0.5, y: ende.y + 0.5 }, ...land2];
+      // Auf dem Steg geht jeder leicht versetzt (sonst laufen zwei ineinander), am Kran vorbei statt durch das Fundament (Meldung 26.12.2026)
+      const qx = -d[1], qy = d[0], n1 = land2[1] || { x: zz.x + 0.5, y: zz.y + 0.5 }, seite = Math.sign((n1.x - land2[0].x) * qx + (n1.y - land2[0].y) * qy || (zz.x + 0.5 - land2[0].x) * qx + (zz.y + 0.5 - land2[0].y) * qy) || (i % 2 ? 1 : -1);
+      const neben = (p, q) => ({ x: p.x + qx * seite * q, y: p.y + qy * seite * q }), erst = pier[0], hat = fertigerKran && fertigerKran.x === wx && fertigerKran.y === wy;
+      const weg = [neben({ x: ende.x + 0.5, y: ende.y + 0.5 }, STEG_VERSATZ), neben({ x: erst.x + 0.5, y: erst.y + 0.5 }, STEG_VERSATZ), neben(land2[0], hat ? KRAN_ABSTAND : STEG_VERSATZ), ...land2.slice(1)];
       arbeiter.push({ nr: arbeiter.length, weg, laenge: laenge(weg.map((p) => [p.x, p.y])), versatz: i * 2.4, hin: i % 2 ? "sack" : "kiste", zurueck: i % 2 ? "kiste" : "sack", zumKai: zz === kai });
     });
     return {

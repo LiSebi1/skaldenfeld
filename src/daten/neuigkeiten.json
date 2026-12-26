@@ -2,6 +2,25 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.193",
+      "datum": "2026-12-26",
+      "uhrzeit": "11:00",
+      "titel": "Freies Spiel am iPad",
+      "titel_en": "Free play on iPad",
+      "neu": [
+        "Behoben: Im Freien Spiel war Eisen auf der Karte oft nicht zu sehen.",
+        "Behoben: Am iPad war im Freien Spiel der untere Teil der Auswahl verdeckt.",
+        "Die Zielliste „Karte meistern“ klappt nach kurzer Zeit von selbst zu.",
+        "Behoben: Hafenarbeiter versinken nicht mehr im Steg."
+      ],
+      "neu_en": [
+        "Fixed: in free play, iron was often not visible on the map.",
+        "Fixed: on iPad, the lower part of the free play selection was covered.",
+        "The “Master the map” goal list now folds up by itself after a short while.",
+        "Fixed: dock workers no longer sink into the pier."
+      ]
+    },
+    {
       "version": "0.7.192",
       "datum": "2026-12-26",
       "uhrzeit": "09:37",

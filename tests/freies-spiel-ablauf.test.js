@@ -1,5 +1,5 @@
 // Freies Spiel im Ganzen: Bilder und Startplätze des Kriegsrats passen zu den Karten, jeder Startplatz ist spielbar und bleibt friedlich.
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { test, gleich, wahr } from "./pruef.js";
 import { KARTEN, VORRAETE, karteVorbereiten, speicherName } from "../src/logik/freiesspiel.js";
 import { PLAETZE } from "../src/darstellung/kriegsrat.js";
@@ -64,4 +64,18 @@ test("Einbau: Startkarte öffnet den Kriegsrat, er ist auf dem Startbildschirm s
   const h = lies("src/darstellung/heerfahrt.js"), html = lies("heerfahrt.html");
   wahr(h.includes("onFrei: zeigeFrei") && h.includes('"#kampagne, #startseite, #kriegsrat,') && h.includes("!freiWahl && MI.zuletztSetzen("));
   wahr(/body\.auf-kampagne > \*:not\(\.kampagne\):not\(#startseite\):not\(#kriegsrat\)/.test(html), "sonst blendet die Seite den Kriegsrat aus");
+});
+test("Kriegsrat: der Tisch richtet sich nach dem freien Platz (iPad-Fehler vom 26.12.2026), die Zielliste klappt von selbst zu", () => {
+  const k = lies("src/darstellung/kriegsrat.js"), h = lies("src/darstellung/heerfahrt.js");
+  wahr(k.includes("freieHoehe()") && !k.includes("window.innerHeight - 400"), "feste Höhe wäre auf dem iPad zu groß");
+  wahr(h.includes("MEISTER_OFFEN_MS") && h.includes("if (freiWahl) meisterZuklappen();"));
+});
+test("Jeder Rohstoff ist auf der Karte zu sehen: auf ALLEN Karten liegt für Stein und jedes Erz eine Gruppe Brocken (Meldung 26.12.2026: kein Eisen im Westbruch)", () => {
+  for (const f of readdirSync(new URL("../src/daten/karten", import.meta.url))) {
+    const k = erzeugeKarte(j("karten/" + f), T), plaetze = new Set(k.gebiete.flatMap((g) => g.bauplaetze.map((p) => p.x + "," + p.y)));
+    for (const g of k.gebiete) for (const r of ["stein", "kupfererz", "zinnerz", "eisenerz", "gluterz"]) if (g.ressourcen[r] > 0) {
+      const b = k.deko.filter((d) => d.vorkommen === r && k.gebietVon[d.y * k.breite + d.x] === g.index);
+      wahr(b.length >= 2, f + " " + g.id + ": " + r + " hat " + b.length + " Brocken"); wahr(b.every((d) => !plaetze.has(d.x + "," + d.y)), f + " " + g.id + ": Brocken auf Bauplatz");
+    }
+  }
 });

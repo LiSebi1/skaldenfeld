@@ -24,3 +24,4 @@
 .ki-code,.ki-auftrag{margin:0;padding:12px 14px;border-top:1px solid #332a22;max-height:320px;overflow:auto;font:12.5px/1.5 ui-monospace,Consolas,monospace;color:#d9e6ee;background:#0b0908}.ki-code{white-space:pre}.ki-auftrag{white-space:pre-wrap;overflow-wrap:anywhere;border-radius:0 0 12px 12px}
 @media(max-width:760px){#ansicht-lokale-ki:not([hidden]){display:flex;flex-direction:column}.ki .kopf{order:-3}.ki-warnung{order:-2}.ki-jetzt{order:-1}.ki-rechner{grid-template-columns:minmax(0,1fr)}.ki-zahlen{grid-template-columns:1fr 1fr}.ki-liste li{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}.ki-liste li>:nth-child(2),.ki-liste li>:nth-child(3){grid-row:2;opacity:.75;font-size:.88rem}.ki-liste li>:nth-child(3){grid-column:2;text-align:right}.ki-liste li>:nth-child(5){display:none}.ki-chat{height:200px}}
 @media(prefers-reduced-motion:reduce){.ki-punkt.arbeitet{animation:none}}
+.ki-balken.voll i{background:#e08a5a}

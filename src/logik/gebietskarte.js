@@ -353,6 +353,31 @@ export function erzeugeKarte(def, themenDaten) {
     }
   }
 
+  // 7b) Kein Platz mit vollem Abstand gefunden (kleine Gebiete mit viel Stein und mehreren Erzen)? Dann eine Gruppe enger daneben – sonst stünde
+  //     z. B. „250 Eisenerz“ da und nichts wäre zu sehen (Meldung 26.12.2026, Westbruch). Karten, auf denen alles Platz hatte, bleiben unverändert.
+  const VK_ENG = [...VK_BODEN, "moor"], RING = [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
+  const vkFrei = (g, x, y) => x > 0 && y > 0 && x < W - 1 && y < H - 1 && gebietVon[I(x, y)] === g.index && !belegt[I(x, y)] && VK_ENG.includes(BODEN[boden[I(x, y)]]) && !deko[dekoAn.get(I(x, y))]?.vorkommen;
+  for (const g of gebiete) for (const id of Object.keys(g.ressourcen)) {
+    const vk = VORKOMMEN[id];
+    if (!vk || !(g.ressourcen[id] > 0) || g.vorkommen.some((v) => v.rohstoff === id)) continue;
+    let best = null, bw = -Infinity;
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+      if (!vkFrei(g, x, y)) continue;
+      const platz = RING.filter(([dx, dy]) => vkFrei(g, x + dx, y + dy)).length; if (platz < 3) continue;
+      const nah = Math.min(4, ...g.vorkommen.map((v) => Math.hypot(v.x - x, v.y - y)));
+      const w = Math.min(platz, 6) * 1.5 + nah * 1.2 + (innen(x, y, g.index) ? 1 : 0) + hash2(saat + 331, x, y);
+      if (w > bw) { bw = w; best = { x, y }; }
+    }
+    if (!best) continue;
+    g.vorkommen.push({ rohstoff: id, x: best.x, y: best.y });
+    for (const [dx, dy] of RING.filter(([dx, dy]) => vkFrei(g, best.x + dx, best.y + dy)).slice(0, 5)) {
+      const x = best.x + dx, y = best.y + dy;
+      if (vk.art === "erz" && !["fels", "erde"].includes(BODEN[boden[I(x, y)]])) boden[I(x, y)] = BODEN.indexOf("fels");
+      if (vk.art === "felsen" && ["wald", "moor"].includes(BODEN[boden[I(x, y)]])) boden[I(x, y)] = BODEN.indexOf("erde");
+      setzeDeko({ x, y, art: vk.art, ...(vk.erz ? { erz: vk.erz } : {}), vorkommen: id });
+    }
+  }
+
   // 8) Zugänge: Jeder Bauplatz (dort stehen auch die Lager der Wächter) muss vom übrigen Land aus begehbar sein.
   //    Fels/Glut kann ihn einschließen (Erzbrocken machen ihre Kachel zu Fels). Dann wird der kürzeste Weg durch
   //    Fels/Glut zur großen Landmasse freigeschlagen (diese Kacheln werden Erde). Wasser bleibt Wasser.
