@@ -11,6 +11,9 @@
 //  Frostwesen Eishöhle/Eishütte/Eiszacke, Höhlenwicht Felshöhle; ein ruhender (gesperrter) Rabenclan ein fertiges Dorf.
 //  Wer das Gebiet erobert, zerstört die Bauten – die Bauplätze werden frei.
 //
+//  Freies Spiel „1 gegen 1“: gegner.js schaltet über cfg zusätzliche Fähigkeiten ein (stufen_ertrag, wohnen_je_stufe, besetzen_kosten, max_gebiete,
+//  naechstes_zuerst, land_zuerst, heer_vor_sparen, verteidigen, rueckzug_anteil, vorsicht, ungeduld_s, nur_heer_zaehlt, kai_frei). Ohne diese Felder (Kampagne, Herausforderung) rechnet alles wie immer.
+//
 // Zustand: z.ki = { zeit, bebaut {gid: [...]}, raben {...}, frost {...}, uebernahmen [gid] }  (Eroberungs-Zähler: z.eroberung, siehe armee.js)
 // kiTakt liefert Ereignisse für Anzeige/Meldungen.
 
@@ -178,12 +181,12 @@ function raben(karte, z, D, E, themen, s, ev) {
   for (const g of meine) {
     for (const [id, n] of Object.entries(cfg.grund_je_gebiet)) add(id, n * s);
     if (z.eroberung?.[g.id]) continue;   // Eroberung läuft: die Bürger dort arbeiten nicht
-    ki.bebaut[g.id].forEach((b) => { if (b && !b.bau) for (const [id, n] of Object.entries(cfg.je_gebaeude[b.typ] || {})) add(id, n * s); });
+    ki.bebaut[g.id].forEach((b) => { if (b && !b.bau) for (const [id, n] of Object.entries(cfg.je_gebaeude[b.typ] || {})) add(id, n * s * stufenMal(cfg, b)); });
   }
   // Baustellen schreiten voran
   for (const g of meine) if (!z.eroberung?.[g.id]) ki.bebaut[g.id].forEach((b) => { if (b?.bau) { b.bau.rest -= s; if (b.bau.rest <= 0) b.bau = null; } });
   // Wachstum
-  const cap = 4 + meine.reduce((n, g) => n + ki.bebaut[g.id].filter((b) => b && !b.bau && (b.typ === "haus" || b.typ === "langhaus")).length * 3, 0);
+  const cap = 4 + meine.reduce((n, g) => n + ki.bebaut[g.id].filter((b) => b && !b.bau && (b.typ === "haus" || b.typ === "langhaus")).length * 3 + wohnMehr(cfg, ki.bebaut[g.id]), 0);
   r.wachstum += s;
   if (r.wachstum >= cfg.wachstum_s) { r.wachstum = 0; if (r.bev < cap && r.lager.nahrung >= 10) { r.bev++; r.lager.nahrung -= 10; } }
   // Ausbildung
@@ -206,12 +209,20 @@ function raben(karte, z, D, E, themen, s, ev) {
   if (r.entscheidung > 0) return;
   r.entscheidung = cfg.entscheidung_s;
   r.spart = false;
-  for (let i = 0; i < (r.cfg.bauten_je_entscheidung || 1); i++) if (!bauen(karte, z, D, r, meine, ev)) break;
+  if (cfg.verteidigen && !r.feldzug) verteidigen(karte, z, E, themen, r, meine, ev);
+  // land_zuerst: Ist ein neues Gebiet fällig, spart er darauf, statt weiterzubauen (sein Heer füllt er trotzdem auf)
+  const landFaellig = cfg.land_zuerst && !r.feldzug && ki.zeit >= cfg.erweitern_ab_s && ki.zeit >= (r.naechsteErweiterung || 0) && erweiternFaellig(karte, z, r);
+  if (landFaellig) { erweitern(karte, z, D, E, themen, r, ev); r.spart = true; }
+  else for (let i = 0; i < (r.cfg.bauten_je_entscheidung || 1); i++) if (!bauen(karte, z, D, r, meine, ev)) break;
   // Wartet ein Bau aufs Geld und steht schon ein einsatzfähiges Heer, erst sparen statt weiter ausbilden
-  if (!r.spart || heer(z).length < r.cfg.min_heer_angriff) rekrutieren(karte, z, E, r);
-  if (!r.feldzug && z.ki.zeit >= r.cfg.erweitern_ab_s && z.ki.zeit >= (r.naechsteErweiterung || 0)) erweitern(karte, z, D, E, themen, r, ev);
+  if (!r.spart || heer(z).length < (r.cfg.heer_vor_sparen ?? r.cfg.min_heer_angriff)) rekrutieren(karte, z, E, r);
+  if (!landFaellig && !r.feldzug && z.ki.zeit >= r.cfg.erweitern_ab_s && z.ki.zeit >= (r.naechsteErweiterung || 0)) erweitern(karte, z, D, E, themen, r, ev);
   if (!r.feldzug) angreifen(karte, z, E, themen, r, ev);
 }
+
+// Ausgebaute Gebäude (nur mit cfg.stufen_ertrag bzw. cfg.wohnen_je_stufe): mehr Ertrag, mehr Wohnraum
+const stufenMal = (cfg, b) => 1 + (cfg.stufen_ertrag || 0) * ((b.stufe || 1) - 1);
+const wohnMehr = (cfg, liste) => (cfg.wohnen_je_stufe ? liste.reduce((n, b) => n + (b && !b.bau && (b.typ === "haus" || b.typ === "langhaus") ? cfg.wohnen_je_stufe * ((b.stufe || 1) - 1) : 0), 0) : 0);
 
 function kiGebaeude(karte, z, typ) {
   const out = [];
@@ -230,7 +241,7 @@ function bauen(karte, z, D, r, meine, ev) {
     // freier Platz in einem eigenen Gebiet, das zum Gebäude passt
     let platz = null;
     for (const g of meine) {
-      const nr = z.ki.bebaut[g.id].findIndex((b, i) => !b && passtHin(karte, z, D, g, i, typ) > 0);
+      const nr = z.ki.bebaut[g.id].findIndex((b, i) => !b && !(r.cfg.kai_frei && g.bauplaetze[i].kai) && passtHin(karte, z, D, g, i, typ) > 0);
       if (nr >= 0) { platz = { gid: g.id, nr }; break; }
     }
     if (!platz) continue;
@@ -240,6 +251,7 @@ function bauen(karte, z, D, r, meine, ev) {
 }
 
 // Passt ein Gebäude auf diesen Bauplatz? 0 = nein, sonst Güte (Standort zählt mit)
+export function bauPlatzPasst(karte, z, D, g, nr, typ) { return g.bauplaetze[nr].kai ? 0 : passtHin(karte, z, D, g, nr, typ); }   // für die Startgebäude (gegner.js)
 function passtHin(karte, z, D, g, nr, typ) {
   const d = D.gebaeude[typ];
   if (!d) return 0;
@@ -265,11 +277,11 @@ const FREI_BAU = ["holzfaeller", "steinmetz", "jaeger", "hof", "fischer", "getre
 const ERTRAG_KI = { holzfaeller: "holz", steinmetz: "stein" };
 function freiBauen(karte, z, D, r, meine, ev) {
   const frei = [];
-  for (const g of meine) z.ki.bebaut[g.id].forEach((b, nr) => { if (!b) frei.push({ g, nr }); });
+  for (const g of meine) z.ki.bebaut[g.id].forEach((b, nr) => { if (!b && !(r.cfg.kai_frei && g.bauplaetze[nr].kai)) frei.push({ g, nr }); });
   if (!frei.length) return false;
   const anzahl = {};
   for (const g of meine) for (const b of z.ki.bebaut[g.id]) if (b) anzahl[b.typ] = (anzahl[b.typ] || 0) + 1;
-  const cap = 4 + (anzahl.haus || 0) * 3 + (anzahl.langhaus || 0) * 3;
+  const cap = 4 + (anzahl.haus || 0) * 3 + (anzahl.langhaus || 0) * 3 + meine.reduce((n, g) => n + wohnMehr(r.cfg, z.ki.bebaut[g.id]), 0);
   const produktion = FREI_BAU.reduce((n, t) => n + (anzahl[t] || 0), 0);
   // Wohnraum knapp: Wohnhaus, möglichst am Stammsitz – aber höchstens 1 Haus je 2 Produktionsgebäude (+1),
   // sonst wächst nur das Heer (die KI bildet Krieger im Verhältnis zur Bevölkerung aus)
@@ -295,7 +307,7 @@ function freiBauen(karte, z, D, r, meine, ev) {
 
 function rekrutieren(karte, z, E, r) {
   if (!kiGebaeude(karte, z, "kriegerhalle").length) return;
-  const soldaten = rabenEinheiten(z).filter((u) => u.rolle === "heer" || u.rolle === "garnison").length + r.ausbildung.length;
+  const soldaten = rabenEinheiten(z).filter((u) => u.rolle === "heer" || (u.rolle === "garnison" && !r.cfg.nur_heer_zaehlt)).length + r.ausbildung.length;
   const kosten = einheitDef(E, "gegner_krieger").kosten || { holz: 20, nahrung: 10 };
   if (soldaten >= Math.min(r.cfg.max_krieger || Infinity, Math.max(2, Math.floor(r.bev * 1.2))) || r.ausbildung.length >= 2) return;
   if (!Object.entries(kosten).every(([id, n]) => (r.lager[id] || 0) >= n)) return;
@@ -314,17 +326,21 @@ export function grenzErreichbar(karte, z, themen, u, gid) {
 }
 const erreichbar = (karte, z, themen, h, gid) => grenzErreichbar(karte, z, themen, h[0], gid);
 
+// Gibt es ein neutrales Nachbargebiet, und darf er noch eines nehmen?
+const erweiternFaellig = (karte, z, r) => !(r.cfg.max_gebiete && kiGebiete(karte, z).length >= r.cfg.max_gebiete) && karte.gebiete.some((g) => z.besitz[g.id] === "neutral" && nachbarnMitBesitz(karte, z, g.id, "gegner").length);
 // Neutrale Nachbargebiete besetzen (Güter) oder erobern (Wächter mit dem Heer)
 function erweitern(karte, z, D, E, themen, r, ev) {
+  if (r.cfg.max_gebiete && kiGebiete(karte, z).length >= r.cfg.max_gebiete) return;
   const kandidaten = [];
   for (const g of karte.gebiete) {
     if (z.besitz[g.id] !== "neutral" || !nachbarnMitBesitz(karte, z, g.id, "gegner").length) continue;
     const e = g.eroberung;
-    if (e?.art === "besetzen") kandidaten.push({ g, art: "besetzen", kosten: e.kosten || {} });
+    if (e?.art === "besetzen") kandidaten.push({ g, art: "besetzen", kosten: r.cfg.besetzen_kosten || e.kosten || {} });
     // im Pakt (Heerfahrt 2) erobert er keine Lager der Frostwesen
     else if (e?.art === "waechter" && !z.ki.frost.cfg?.pakt_raben) kandidaten.push({ g, art: "waechter", staerke: staerke(E, verteidiger(z, g.id)) });
   }
-  kandidaten.sort((a, b) => (a.art === "besetzen" ? 0 : 1) - (b.art === "besetzen" ? 0 : 1) || a.g.index - b.g.index);
+  const weit = (k) => (r.cfg.naechstes_zuerst ? dist(gebietMitte(karte, k.g.id), gebietMitte(karte, r.heim)) : 0);
+  kandidaten.sort((a, b) => (a.art === "besetzen" ? 0 : 1) - (b.art === "besetzen" ? 0 : 1) || weit(a) - weit(b) || a.g.index - b.g.index);
   for (const k of kandidaten) {
     if (k.art === "besetzen") {
       if (!Object.entries(k.kosten).every(([id, n]) => (r.lager[id] || 0) >= n)) continue;
@@ -342,6 +358,22 @@ function erweitern(karte, z, D, E, themen, r, ev) {
   }
 }
 
+// Freies Spiel: Steht deine Armee in seinem Land, rückt das Heer dorthin aus – am Stammsitz immer, sonst nur, wenn es Aussicht hat
+function verteidigen(karte, z, E, themen, r, meine, ev) {
+  const h = heer(z); if (h.length < 2) return;
+  let best = null;
+  for (const g of meine) {
+    const da = einheitenIm(karte, z, g.id, (u) => u.seite === "spieler"); if (!da.length) continue;
+    const s = staerke(E, da), daheim = g.id === r.heim;
+    if (!daheim && staerke(E, h) < s * 0.8) continue;
+    if (!best || daheim) best = { g };
+  }
+  if (!best) return;
+  r.feldzug = { art: "verteidigung", gid: best.g.id, start: z.ki.zeit };
+  befehlFuer(karte, z, E, themen, h, { art: "gebiet", gid: best.g.id });
+  ev.push({ art: "kiFeldzug", clan: "raben", gid: best.g.id, ziel: "verteidigung" });
+}
+
 // Angriff auf ein Grenzgebiet des Spielers (nicht das Langhaus-Gebiet)
 function angreifen(karte, z, E, themen, r, ev) {
   if (z.ki.zeit < r.naechsterAngriff) return;
@@ -355,7 +387,10 @@ function angreifen(karte, z, E, themen, r, ev) {
     if (!best || abwehr < best.abwehr) best = { g, abwehr };
   }
   if (!best || staerke(E, h) < best.abwehr * 1.2 + 1) return;
-  r.feldzug = { art: "angriff", gid: best.g.id, start: z.ki.zeit };
+  // vorsicht: Er rechnet damit, dass ein Teil deiner übrigen Armee zu Hilfe kommt
+  // – außer er wartet schon zu lange (ungeduld_s)
+  if (r.cfg.vorsicht && z.ki.zeit < r.naechsterAngriff + (r.cfg.ungeduld_s || 0) && staerke(E, h) < staerke(E, lebend(z).filter((u) => u.seite === "spieler" && u.lp > 0 && u.rolle !== "landwehr" && !istTurm(u))) * r.cfg.vorsicht) return;
+  r.feldzug = { art: "angriff", gid: best.g.id, start: z.ki.zeit, n: h.length };
   befehlFuer(karte, z, E, themen, h, { art: "gebiet", gid: best.g.id });
   ev.push({ art: "kiAngriff", clan: "raben", gid: best.g.id, name: best.g.name });
 }
@@ -366,18 +401,22 @@ function feldzugTakt(karte, z, E, themen, ev) {
   const h = heer(z);
   const ende = (grund) => {
     r.feldzug = null;
-    if (grund !== "gewonnen") r.naechsterAngriff = z.ki.zeit + r.cfg.angriff_pause_s;
+    if (grund !== "gewonnen" && f.art !== "verteidigung") r.naechsterAngriff = z.ki.zeit + r.cfg.angriff_pause_s;
     const heim = gebietMitte(karte, r.heim);
     if (h.length) befehlFuer(karte, z, E, themen, h, { art: "gehen", x: heim.x, y: heim.y });
     ev.push({ art: "kiRueckzug", clan: "raben", gid: f.gid, grund });
   };
   if (h.length < 2 && f.art === "angriff") return ende("geschlagen");
+  if (r.cfg.rueckzug_anteil && f.art === "angriff" && h.length < (f.n || 0) * r.cfg.rueckzug_anteil && !z.eroberung?.[f.gid]) return ende("geschlagen");
   if (!h.length) return ende("geschlagen");
   if (z.ki.zeit - f.start > 180) return ende("abgebrochen");
   if (f.art === "waechter") {
     if (z.besitz[f.gid] === "gegner") { r.feldzug = null; const heim = gebietMitte(karte, r.heim); befehlFuer(karte, z, E, themen, heer(z), { art: "gehen", x: heim.x, y: heim.y }); return; }
     if (z.besitz[f.gid] !== "neutral") return ende("vorbei");
     // Lager geräumt: das Heer bleibt im Gebiet stehen, bis der Eroberungs-Zähler (30 s, armee.js) voll ist
+  } else if (f.art === "verteidigung") {
+    if (z.besitz[f.gid] !== "gegner") ende("vorbei");
+    else if (!einheitenIm(karte, z, f.gid, (u) => u.seite === "spieler").length) ende("gewonnen");
   } else if (f.art === "angriff") {
     if (z.besitz[f.gid] === "gegner") { r.feldzug = null; r.naechsterAngriff = z.ki.zeit + r.cfg.angriff_pause_s; const heim = gebietMitte(karte, r.heim); befehlFuer(karte, z, E, themen, heer(z), { art: "gehen", x: heim.x, y: heim.y }); }
     else if (z.besitz[f.gid] !== "spieler") ende("vorbei");
@@ -407,6 +446,7 @@ function uebernehmen(karte, z, E, themen, gid, ev, art) {
 function uebernahmen(karte, z, D, E, themen, ev) {
   const ki = z.ki, liste = ki.uebernahmen || [];
   ki.uebernahmen = [];
+  if (z.gegner && ki.raben.besiegt) return;   // Freies Spiel: besiegt ist besiegt
   for (const gid of liste) {
     const g = gebietNachId(karte, gid);
     if (!g || z.besitz[gid] === "gegner") continue;

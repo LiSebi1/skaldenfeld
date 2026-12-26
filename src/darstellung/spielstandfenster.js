@@ -1,5 +1,6 @@
 // Freies Spiel: Fenster „Speichern und Laden“ (Wunsch Sebastian 25.12.2026) – im Spiel über 💾, im Kriegsrat zum Laden.
 // Nur Darstellung; Plätze, Prüfung und Texte der Zusammenfassung stehen in ../logik/spielstaende.js.
+import { anfuehrer, staerkeName } from "../logik/gegnerwahl.js";
 import { t } from "../sprache.js";
 import { liste, gespeicherteKarten, speichern, loeschen, zeitText } from "../logik/spielstaende.js";
 
@@ -58,7 +59,7 @@ export function zeigeSpielstaende({ sp, karte = null, aktuell = null, ladeFrage 
     offen = null;
     const zeile = (p) => el("li", { class: p.leer ? "leer" : null },
       el("div", { class: "sl-text" }, el("b", {}, p.leer ? t("Platz " + p.nr + ": leer", "Slot " + p.nr + ": empty") : p.name),
-        p.leer ? null : el("small", {}, [p.bauen === "aufstieg" ? t("Aufstieg", "Rise") : null, zeitText(p.spielzeit), p.siedler + " " + t("Siedler", "settlers"), p.gebiete + " " + (p.gebiete === 1 ? t("Gebiet", "territory") : t("Gebiete", "territories")),
+        p.leer ? null : el("small", {}, [p.bauen === "aufstieg" ? t("Aufstieg", "Rise") : null, p.gegner ? t("gegen ", "vs ") + anfuehrer(p.gegner.fraktion) + " (" + staerkeName(p.gegner.tempo) + ")" : null, zeitText(p.spielzeit), p.siedler + " " + t("Siedler", "settlers"), p.gebiete + " " + (p.gebiete === 1 ? t("Gebiet", "territory") : t("Gebiete", "territories")),
           new Date(p.zeit).toLocaleString(t("de-AT", "en-GB"), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })].filter(Boolean).join(" · "))),
       el("div", { class: "sl-knoepfe" },
         aktuell ? knopf(t("Speichern", "Save"), p.leer ? null : t("Überschreiben?", "Overwrite?"), () => {

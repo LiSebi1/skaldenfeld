@@ -4,6 +4,29 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.196 — 26.12.2026
+Freies Spiel: „1 gegen 1“ gegen Hrafnkel und den Rabenclan.
+
+### Hinzugefügt
+- **1 gegen 1:** Im Kriegsrat wählst du den Startplatz deines Gegners und seine Stärke: Leicht, Mittel oder Hart. Der Rabenclan baut, wächst in vier Rängen, besetzt Gebiete und greift dich an.
+- **Stärke:** Er greift frühestens nach etwa 17, 12 oder 9 Minuten an. „Hart“ ist sehr schwer, darauf weist die Auswahl hin.
+- **Karte meistern:** Gegen einen Gegner gehört sein Sieg dazu. Die Zielliste zeigt seinen Rang, seine Gebiete und ob er angreift.
+- **Eigene Dörfer:** Spiele gegen einen Gegner werden getrennt vom friedlichen Dorf gespeichert.
+- **Handy quer:** Der ganze Kartentisch passt ins Bild. Zielliste und Meldungen liegen nicht mehr hinter den Knöpfen.
+- **„⌂ Start“** ist am Handy größer und leichter zu treffen.
+
+### Bugs
+- **Text:** „1 Gebiete besitzen“ heißt jetzt „1 Gebiet besitzen“.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`), 43 neue. Ein neuer Test prüft alle Spieldateien auf fehlende Importe.
+- Kampagne, Wochen-Herausforderung und friedliches Spiel rechnen genau wie vorher.
+- Browser (Chromium und WebKit): sechs ganze Partien auf Zwillingsufer am Handy, Tablet und PC, die Zeit war großteils vorgespult.
+- Nicht selbst geprüft: echte Geräte, ganze Partien im Browser auf Dreibund-Tal und Vierwinde.
+
+### Danke
+- Sebastian
+
 ## 0.7.195 — 26.12.2026
 Freies Spiel: eine Feier beim Rangaufstieg, ein neuer Baum am Handy und eigene Speicherplätze je Karte.
 

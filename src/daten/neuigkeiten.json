@@ -2,6 +2,25 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.196",
+      "datum": "2026-12-26",
+      "uhrzeit": "17:44",
+      "titel": "1 gegen 1",
+      "titel_en": "1 vs 1",
+      "neu": [
+        "Freies Spiel: Tritt „1 gegen 1“ gegen Hrafnkel und den Rabenclan an. Du wählst seinen Startplatz und seine Stärke.",
+        "Der Rabenclan baut, wächst und greift dich an. Besiege ihn, um die Karte zu meistern.",
+        "Dein friedliches Dorf bleibt daneben erhalten.",
+        "Am Handy im Querformat passt der Kriegsrat jetzt ganz ins Bild."
+      ],
+      "neu_en": [
+        "Free play: face Hrafnkel and the Raven Clan “1 vs 1”. You choose their start spot and strength.",
+        "The Raven Clan builds, grows and attacks you. Defeat it to master the map.",
+        "Your peaceful village stays alongside.",
+        "On phones in landscape, the war council now fits the screen."
+      ]
+    },
+    {
       "version": "0.7.195",
       "datum": "2026-12-26",
       "uhrzeit": "12:22",

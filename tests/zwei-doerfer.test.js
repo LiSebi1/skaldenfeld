@@ -153,19 +153,21 @@ test("Zweiter Aufruf ändert nichts", () => {
 });
 
 // 9. alleSpeicherNamen
-test("alleSpeicherNamen hat 6 verschiedene Namen", () => {
+test("alleSpeicherNamen hat 12 verschiedene Namen", () => {
   const namen = alleSpeicherNamen();
   
-  wahr(namen.length === 6, "Muss 6 Namen haben");
+  wahr(namen.length === 12, "Muss 12 Namen haben");
   
   const unique = new Set(namen);
-  wahr(unique.size === 6, "Alle Namen müssen verschieden sein");
+  wahr(unique.size === 12, "Alle Namen müssen verschieden sein");
   
-  // Check order: for each card, 'offen' then 'aufstieg'
+  // Check order: je Karte offen, aufstieg, dann beide gegen einen Gegner
   const erwartete = [];
   for (const k of KARTEN) {
     erwartete.push("skaldenfeld-heerfahrt-" + k.id);
     erwartete.push("skaldenfeld-heerfahrt-" + k.id + "_aufstieg");
+    erwartete.push("skaldenfeld-heerfahrt-" + k.id + "_gegner");
+    erwartete.push("skaldenfeld-heerfahrt-" + k.id + "_aufstieg_gegner");
   }
   
   gleich(namen, erwartete, "Reihenfolge muss stimmen");

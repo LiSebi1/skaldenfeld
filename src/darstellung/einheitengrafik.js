@@ -692,7 +692,7 @@ function hoehlenwicht(c, pose, t) {
 // ------------------------------------------------------------------ Einstieg: eine Einheit
 // o: { typ, pose: stehen|gehen|angriff|tot, blick: links|rechts, t (ms), getroffen 0..1, seite: spieler|gegner,
 //      wut / eispanzer (nur gegner_hrafnkel: unter 50 % LP / Eispanzer aktiv),
-//      ausruestung: 0|1|2 (Schmiede: Bronze/Eisen – nur für deine Krieger, Bogenschützen und den Jarl) }
+//      ohneBanner: true (Hrafnkel ohne Rabenbanner: Kriegsrat), ausruestung: 0|1|2 (Schmiede: Bronze/Eisen – nur für deine Krieger, Bogenschützen und den Jarl) }
 export function zeichneEinheit(ctx, sx, sy, o = {}) {
   const c = ctx, t = o.t || 0, pose = o.pose || "stehen";
   let typ = o.typ;
@@ -734,7 +734,7 @@ export function zeichneEinheit(ctx, sx, sy, o = {}) {
   try {
     if (typ === "frostkriecher") frostkriecher(c, pose, t);
     else if (typ === "hoehlenwicht") hoehlenwicht(c, pose, t);
-    else mensch(c, o.nah && pose === "angriff" && MENSCH[typ].bogen ? { ...MENSCH[typ], ...NAH } : MENSCH[typ], pose, t, o.schlag ?? null);
+    else mensch(c, o.nah && pose === "angriff" && MENSCH[typ].bogen ? { ...MENSCH[typ], ...NAH } : o.ohneBanner ? { ...MENSCH[typ], banner: false } : MENSCH[typ], pose, t, o.schlag ?? null);
   } finally { _fl = 0; _M = null; _stufe = 0; _Z = null; }
   c.restore();
 }

@@ -1,5 +1,5 @@
 // Freies Spiel, Bildschirm „Kriegsrat“: Auswahl, Adresse und Texte (ohne Darstellung). Regeln der Karten stehen in freiesspiel.js.
-import { KARTEN, karteOffen, auswahlPruefen } from "./freiesspiel.js";
+import { KARTEN, karteOffen, auswahlPruefen, gegnerPruefen, GEGNER_ARTEN } from "./freiesspiel.js";
 import { t } from "../sprache.js";
 
 export const KARTENNAMEN = {
@@ -50,11 +50,7 @@ export function waehleKarte(auswahl, id, kamp) {
   if (platz >= karteDef.plaetze) {
     platz = 0;
   }
-  return {
-    ...geprueft,
-    karte: id,
-    platz
-  };
+  return mitGegner({ ...geprueft, karte: id, platz }, geprueft.gegner);
 }
 
 export function waehlePlatz(auswahl, platz, kamp) {
@@ -67,10 +63,29 @@ export function waehlePlatz(auswahl, platz, kamp) {
     neuerPlatz = platz;
   }
   
-  return {
-    ...geprueft,
-    platz: neuerPlatz
-  };
+  // Du setzt dich auf den Platz des Gegners: ihr tauscht
+  const g = geprueft.gegner;
+  return mitGegner({ ...geprueft, platz: neuerPlatz }, g && g.platz === neuerPlatz ? { ...g, platz: geprueft.platz } : g);
+}
+
+// Auswahl mit diesem Gegner; passt sein Platz nicht (andere Karte), bekommt er den ersten freien
+function mitGegner(a, g) {
+  let gegner = null;
+  if (g) {
+    const plaetze = KARTEN.find(k => k.id === a.karte).plaetze;
+    const platz = g.platz !== a.platz && g.platz < plaetze ? g.platz : a.platz === 0 ? 1 : 0;
+    gegner = gegnerPruefen({ ...g, platz }, a.karte, a.platz);
+  }
+  return { ...a, modus: gegner ? "gegner" : "friedlich", gegner };
+}
+
+// gegner: null = friedlich, sonst { platz, fraktion, tempo }; was fehlt, bleibt wie gewählt (am Anfang: erster freier Platz, erste Fraktion, „gleich“).
+// Ein ungültiger Wert (eigener Platz, unbekannte Fraktion) ändert nichts.
+export function waehleGegner(auswahl, gegner, kamp) {
+  const geprueft = auswahlPruefen(auswahl, kamp);
+  if (!gegner) return mitGegner(geprueft, null);
+  const neu = gegnerPruefen({ platz: geprueft.platz === 0 ? 1 : 0, fraktion: GEGNER_ARTEN[0], tempo: "gleich", ...geprueft.gegner, ...gegner }, geprueft.karte, geprueft.platz);
+  return neu ? mitGegner(geprueft, neu) : geprueft;
 }
 
 export function waehleVorrat(auswahl, vorrat, kamp) {
@@ -101,6 +116,7 @@ export function waehleBauen(auswahl, bauen, kamp) {
   };
 }
 
+// Satz im Fuß für das friedliche Spiel; mit Gegner: gegnerSatz() in gegnerwahl.js
 export function satz(auswahl) {
   const a = auswahl;   // ist schon geprüft; ohne Kampagnen-Stand fielen gesperrte Karten sonst auf die erste zurück
   const karteName = kartenName(a.karte);
@@ -139,6 +155,7 @@ export function adresse(auswahl) {
   if (a.bauen === "aufstieg") {
     str += "&bauen=aufstieg";
   }
+  if (a.gegner) str += "&gegner=" + a.gegner.fraktion + "-" + (a.gegner.platz + 1) + "-" + a.gegner.tempo;
   return str;
 }
 
@@ -173,12 +190,14 @@ export function ausAdresse(suche, kamp) {
     bauen = "offen";
   }
 
+  const g = /^([a-z]+)-(\d{1,2})-([a-z]+)$/.exec(params.get("gegner") || "");
+
   return auswahlPruefen({
     karte: karteId,
     platz,
     vorrat,
     bauen,
-    modus: "friedlich"
+    gegner: g ? { fraktion: g[1], platz: Number(g[2]) - 1, tempo: g[3] } : null
   }, kamp);
 }
 
@@ -207,7 +226,7 @@ export function texte() {
     offenU: t("Alle Gebäude und Krieger von Anfang an.", "All buildings and warriors from the start."),
     aufstiegU: t("Du beginnst klein und schaltest Rang für Rang frei.", "You start small and unlock rank by rank."),
     bald: t("bald", "soon"),
-    gegnerBald: t("Gegner und Verbündete kommen bald.", "Foes and allies are coming soon."),
+    verbuendeteBald: t("Verbündete kommen bald.", "Allies are coming soon."),
     zurueck: t("Zurück", "Back")
   };
 }

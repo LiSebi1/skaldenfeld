@@ -52,7 +52,7 @@ test("Speicherplätze: Server nimmt die Namen an, echter Spielstand kommt unver�
   const def = karteVorbereiten(j("karten/dreibund.json"), { karte: "dreibund", platz: 1, vorrat: "viel" }), karte = erzeugeKarte(def, T), z = W.neueWirtschaft(karte, def, D); z.frei = { platz: 1, vorrat: "viel" };
   const m = new Map(), sp = { lies: (k) => m.get(k) ?? null, setze: (k, v) => m.set(k, v), loesche: (k) => m.delete(k) };
   gleich(speichern(sp, 3, W.speichern(z), "Mein Dorf", 5).ok, true); const l = laden(sp, "dreibund", 3);
-  gleich(l.stand, W.speichern(z)); gleich(l.frei, { platz: 1, vorrat: "viel", bauen: "offen" }); wahr(W.laden(l.stand, karte), "lädt"); gleich(liste(sp, "dreibund")[2].gebiete, 1);
+  gleich(l.stand, W.speichern(z)); gleich(l.frei, { platz: 1, vorrat: "viel", bauen: "offen", gegner: null }); wahr(W.laden(l.stand, karte), "lädt"); gleich(liste(sp, "dreibund")[2].gebiete, 1);
   gleich(speichern({ ...sp, setze() {} }, 4, W.speichern(z), "x", 5).ok, false, "Browser-Speicher voll, Fehler verschluckt");
 });
 test("Speichern nur im Freien Spiel: Knopf 💾 nur dort, Fenster auch über dem Kriegsrat sichtbar", () => {
@@ -67,7 +67,7 @@ test("Einbau: Startkarte öffnet den Kriegsrat, er ist auf dem Startbildschirm s
 });
 test("Kriegsrat: der Tisch richtet sich nach dem freien Platz (iPad-Fehler vom 26.12.2026), die Zielliste klappt von selbst zu", () => {
   const k = lies("src/darstellung/kriegsrat.js"), h = lies("src/darstellung/heerfahrt.js");
-  wahr(k.includes("freieHoehe()") && !k.includes("window.innerHeight - 400"), "feste Höhe wäre auf dem iPad zu groß");
+  wahr(k.includes("Math.min(580, freieHoehe(niedrig))") && !k.includes("window.innerHeight - 400"), "feste Höhe wäre auf dem iPad zu groß");
   wahr(h.includes("MEISTER_OFFEN_MS") && h.includes("if (freiWahl) meisterZuklappen();"));
 });
 test("Jeder Rohstoff ist auf der Karte zu sehen: auf ALLEN Karten liegt für Stein und jedes Erz eine Gruppe Brocken (Meldung 26.12.2026: kein Eisen im Westbruch)", () => {

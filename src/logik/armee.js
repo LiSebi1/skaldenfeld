@@ -59,7 +59,9 @@ export function wirksameWerte(z, E, u) {
   const d = einheitDef(E, u.typ);
   const st = d && u.seite === "spieler" && (E.ausruestung?.fuer || []).includes(u.typ) ? ausruestungsStufe(z, u.typ) : 0;   // je Truppenart
   const b = st ? E.ausruestung?.stufen?.[st] : null;
-  const w = b ? { ...d, angriff: d.angriff + (b.angriff || 0), ruestung: (d.ruestung || 0) + (b.ruestung || 0), ausruestung: st } : d;
+  let w = b ? { ...d, angriff: d.angriff + (b.angriff || 0), ruestung: (d.ruestung || 0) + (b.ruestung || 0), ausruestung: st } : d;
+  // Gegner im Freien Spiel: kleiner Zuschlag je Rang (gegner.js)
+  const gk = z.gegner?.kampf; if (gk && u.clan === "raben") w = { ...w, angriff: w.angriff + gk.angriff, ruestung: (w.ruestung || 0) + gk.ruestung };
   // Wut (einheiten.json „wut“, z. B. Eisriese unter einem Drittel): mehr Angriff, solange u.wut gesetzt ist
   const wb = u.wut && d?.wut ? { ...w, angriff: w.angriff * (1 + (d.wut.angriff || 0)) } : w;
   // Boss-Eispanzer (Hrafnkel, Finale Akt 2): solange er hält, deutlich mehr Rüstung
@@ -878,7 +880,7 @@ function schritt(karte, z, D, E, themen, s, ev, opts = {}) {
     if (a.zeit - u.imKampf > R.kampfpause_s) {
       const gi = karte.gebietVon[Math.floor(u.y) * karte.breite + Math.floor(u.x)];
       const eigen = gi >= 0 && z.besitz[karte.gebiete[gi].id] === "spieler";
-      const rate = u.seite === "spieler" ? (eigen ? R.heilen_eigen_s : 0) : (u.wache && dist(u, lagerMitte(u)) <= R.leine ? R.heilen_wache_s : 0);
+      const rate = u.seite === "spieler" ? (eigen ? R.heilen_eigen_s : 0) : (u.wache && dist(u, lagerMitte(u)) <= R.leine) || (z.gegner && gi >= 0 && fraktion(u) === "raben" && z.besitz[karte.gebiete[gi].id] === "gegner") ? R.heilen_wache_s : 0;   // Freies Spiel: sein Heer erholt sich daheim
       if (rate) u.lp = Math.min(d.lp, u.lp + rate * s);
     }
     if (u.lp > lp0 && u.seite === "spieler") u.heiltBis = a.zeit + 0.7;   // nur Anzeige: „+“ über dem Lebensbalken
@@ -973,7 +975,7 @@ function eroberbar(karte, z, gid, F) {
     && g.nachbarn.some((nb) => fraktionsLand(karte, z, true).has(gebietNachId(karte, nb)?.index));
   if (F === "wild") return lh && b === "spieler";   // Frost-Überfall kann dein Langhaus-Gebiet überrennen (Niederlage)
   if (b === "gegner") return false;
-  if (lh) return b === "spieler";   // Rabenclan: auch dein Langhaus-Gebiet (Niederlage)
+  if (lh) return b === "spieler" && !z.gegner;   // Rabenclan: auch dein Langhaus-Gebiet (Niederlage) – im Freien Spiel nie
   if (b === "neutral" && !(e && e.art === "waechter")) return false;
   return g.nachbarn.some((nb) => z.besitz[nb] === "gegner");
 }

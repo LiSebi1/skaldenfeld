@@ -136,9 +136,9 @@ export function zeigeAufstieg({ z, karte, ware, ort = () => "", onFrei, onMerk, 
   }
   function zeichneFuss() {
     const f = feld(wahl), s = status(wahl), p = fortschritt(f.bedingung, z, karte), R = rang(frei()), vor = vorFehlt(f), punkt = ". ";
-    const zeile = s === "frei" ? t("Schon freigeschaltet.", "Already unlocked.") : s === "bereit" ? t("Ziel erreicht: ", "Goal reached: ") + zielText(f.bedingung, ware) + "."
+    const zeile = s === "frei" ? t("Schon freigeschaltet.", "Already unlocked.") : s === "bereit" ? t("Ziel erreicht: ", "Goal reached: ") + zielText(f.bedingung, ware, z) + "."
       : (s === "gesperrt" ? (f.rang > R ? t("Erst ab Rang ", "Only from rank ") + f.rang + punkt : t("Vorher nötig: ", "Needed first: ") + vor.join(", ") + punkt) : "")
-        + t("Ziel: ", "Goal: ") + zielText(f.bedingung, ware) + (s === "offen" && f.bedingung.art !== "merkmal" ? t(` (${p.ist} von ${p.soll})`, ` (${p.ist} of ${p.soll})`) : "") + ".";
+        + t("Ziel: ", "Goal: ") + zielText(f.bedingung, ware, z) + (s === "offen" && f.bedingung.art !== "merkmal" ? t(` (${p.ist} von ${p.soll})`, ` (${p.ist} of ${p.soll})`) : "") + ".";
     const m = gemerkt(z, wahl), n = wegZu(wahl, frei()).length;
     fuss.replaceChildren(...[el("img", { alt: "", src: bild(f) }), el("div", { class: "af-wort" }, el("h3", {}, tx(f, "name")), el("p", {}, tx(f, "nutzen")), el("p", {}, zeile, s !== "frei" && s !== "bereit" ? ort(f.bedingung) : "", hinweis ? el("b", { class: "af-hinweis" }, " " + hinweis) : null)),
       s === "frei" || s === "bereit" ? null : el("button", { type: "button", class: "af-ziel", id: "af-ziel", "aria-pressed": String(m), onclick: () => {

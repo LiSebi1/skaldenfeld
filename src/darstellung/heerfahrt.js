@@ -29,7 +29,8 @@ import { zeigeRangfeier } from "./rangfeier.js";
 import { zeigeRegeln } from "./regelfenster.js";
 import { regelnNeu, regelnGelesen } from "../logik/freiregeln.js";
 import { aufstiegStarten, aufstiegLaden, aufstiegTakt, bereiteFelder, feld as aufstiegFeld, fehlt as aufstiegFehlt, rang as aufstiegRang, rangName, zwischenziele, feldFuerBedingung, woGibtEs, zielText as aufstiegZielText } from "../logik/aufstieg.js";
-import { karteVorbereiten, gebietsPlan, speicherName, doerferTrennen, alleSpeicherNamen } from "../logik/freiesspiel.js";
+import { karteVorbereiten, gebietsPlan, gegnerPruefen, speicherName, doerferTrennen, alleSpeicherNamen } from "../logik/freiesspiel.js";
+import { gegnerAnlegen, gegnerTakt, gegnerInfo, gegnerZeilen, gegnerName as feindName } from "../logik/gegner.js";
 import { meisterZiele, dorfKennung, meistern, anzahlGemeistert, zielKurz as meisterKurz } from "../logik/meistern.js";
 import { adresse as freiAdresse, ausAdresse as freiAusAdresse } from "../logik/kriegsrat.js";
 import * as HF from "../logik/herausforderung.js";
@@ -249,8 +250,8 @@ async function start() {
         document.getElementById("startseite")?.remove();
         doerferTrennen(speicher);
         zeigeKriegsrat({ kamp, onZurueck: () => zeigeStart(), gemeistert: (id) => anzahlGemeistert(kamp, id),
-          gespeichert: (id, bauen) => { try { const z = JSON.parse(speicher.lies(speicherName({ karte: id, bauen })) || "null"); return z ? { platz: 0, vorrat: "normal", bauen: "offen", ...(z.frei || {}) } : null; } catch (_) { return null; } },
-          staende: { sp: speicher, onLaden: (karte, nr) => { const l = platzLaden(speicher, karte, nr); if (!l) return false; speicher.setze(speicherName({ karte: l.karte, ...l.frei }), l.stand); allesHochladen(); weiter({ karte: l.karte, frei: { karte: l.karte, ...l.frei, modus: "friedlich" } }); return true; } },
+          gespeichert: (id, bauen, gegner) => { try { const z = JSON.parse(speicher.lies(speicherName({ karte: id, bauen, gegner })) || "null"); return z ? { platz: 0, vorrat: "normal", bauen: "offen", gegner: null, ...(z.frei || {}) } : null; } catch (_) { return null; } },
+          staende: { sp: speicher, onLaden: (karte, nr) => { const l = platzLaden(speicher, karte, nr); if (!l) return false; speicher.setze(speicherName({ karte: l.karte, ...l.frei }), l.stand); allesHochladen(); weiter({ karte: l.karte, frei: { karte: l.karte, ...l.frei, modus: l.frei.gegner ? "gegner" : "friedlich" } }); return true; } },
           onStart: (a, neu) => { if (neu) speicher.loesche(speicherName(a)); allesHochladen(); weiter({ karte: a.karte, frei: a }); } });
         document.body.dataset.status = "kriegsrat";
       };
@@ -296,7 +297,7 @@ async function start() {
   if (missionId && (!mission || (!zuschauLauf && !MI.missionOffen(K, kamp, missionId)))) { location.replace("./?ansicht=kampagne"); return; }
   if (efModus) { /* Einführung: „zuletzt“ bleibt unberührt */ } else if (!zuschauLauf && !hfEintrag && !freiWahl && MI.zuletztSetzen(kamp, { mission: missionId, karte: kartenParam })) speichereKampagne(kamp);   // für die anderen Geräte   // für die anderen Geräte
   // Steht schon ein Dorf da, gilt sein Startplatz (danach richten sich die Anforderungen der Gebiete), nicht der aus der Adresse
-  if (freiWahl) try { const f = JSON.parse(speicher.lies(speicherName(freiWahl)) || "null")?.frei; if (f && Number.isInteger(f.platz)) freiWahl = { ...freiWahl, platz: f.platz, vorrat: f.vorrat || freiWahl.vorrat }; } catch (_) { /* unlesbar: neu */ }
+  if (freiWahl) try { const f = JSON.parse(speicher.lies(speicherName(freiWahl)) || "null")?.frei; if (f && Number.isInteger(f.platz)) freiWahl = { ...freiWahl, platz: f.platz, vorrat: f.vorrat || freiWahl.vorrat, gegner: freiWahl.gegner && (gegnerPruefen(f.gegner, freiWahl.karte, f.platz) || freiWahl.gegner) }; } catch (_) { /* unlesbar: neu */ }
   // Runde der Anforderungen: im Dorf gemerkt; ein neues Dorf bekommt nach jedem Meistern der Karte neue (Dörfer von vor v0.7.191: die ersten)
   if (freiWahl) { let f = null; try { f = JSON.parse(speicher.lies(speicherName(freiWahl)) || "null")?.frei || null; } catch (_) { /* unlesbar: neu */ } freiWahl = { ...freiWahl, runde: f ? f.runde || 0 : anzahlGemeistert(kamp, freiWahl.karte) }; }
   const kartenId = mission ? mission.karte : kartenParam;
@@ -321,7 +322,7 @@ async function start() {
   // Freies Spiel: Auswahl merken (damit der Kriegsrat zeigen kann, wo dein Dorf steht) und den Aufstieg anlegen bzw. auffrischen
   const freiAnlegen = () => {
     if (!freiWahl) return;
-    if (!zustand.frei) { zustand.frei = { platz: freiWahl.platz, vorrat: freiWahl.vorrat, bauen: freiWahl.bauen || "offen", runde: freiWahl.runde || 0 }; if (freiWahl.bauen === "aufstieg" && !(zustand.zeit > 0)) aufstiegStarten(zustand); }
+    if (!zustand.frei) { zustand.frei = { platz: freiWahl.platz, vorrat: freiWahl.vorrat, bauen: freiWahl.bauen || "offen", runde: freiWahl.runde || 0, ...(freiWahl.gegner ? { gegner: { ...freiWahl.gegner } } : {}) }; if (freiWahl.bauen === "aufstieg" && !(zustand.zeit > 0)) aufstiegStarten(zustand); }
     zustand.frei.bauen = zustand.aufstieg ? "aufstieg" : "offen";   // es zählt, wie das Dorf begonnen wurde
     zustand.frei.ruhm = kamp.clanRuhm || 0;   // manche Gebiete verlangen Clan-Ruhm aus der Kampagne
     dorfKennung(zustand);
@@ -331,6 +332,7 @@ async function start() {
   freiAnlegen();
   A.armeeAnlegen(karte, zustand, E, themen);   // auch für alte Spielstände ohne Armee
   KI.kiAnlegen(karte, zustand, D, E, themen, def);   // Gegner-KI (Etappe 4), ebenfalls für alte Spielstände
+  gegnerAnlegen(karte, zustand, D);   // Freies Spiel „1 gegen 1“: Rang und Startgebäude des Gegners
   if (mission) MI.missionAnlegen(karte, zustand, K, mission.id, kamp);   // Ziele, Ruhm (Etappe 5)
   // Einführung: Schlachtruf und Heilung stehen von Anfang an bereit (Schritt 11), die Einsatzbesprechung entfällt
   const efVorbereiten = () => { if (!efModus || !zustand.mission) return; zustand.mission.gesehen = true; zustand.mission.faehigkeiten = (K.faehigkeiten || []).map((f) => f.id); };
@@ -758,6 +760,7 @@ async function start() {
         el("div", { class: "zeile" }, el("span", {}, tr("Krieger (Heer / gesamt)", "Warriors (army / total)")), dyn("b", {}, r.heer + " / " + r.krieger)),
         el("div", { class: "zeile" }, el("span", {}, tr("Bevölkerung", "Population")), dyn("b", {}, String(r.bevoelkerung))),
         r.besiegt ? el("div", { class: "gut kl" }, tr("👑 Der Rabenclan ist besiegt.", "👑 The Raven Clan is defeated."))
+          : gegnerInfo(karte, zustand)?.angriffIn === null ? el("div", { class: "dim kl" }, tr("Er plant noch keinen Angriff.", "No attack planned yet."))
           : el("div", { class: "dim kl" }, tr("Nächster Angriff frühestens in ", "Next attack no sooner than "), dyn("b", {}, dauer(r.naechsterAngriffIn)))));
     }
     return out;
@@ -1713,7 +1716,9 @@ async function start() {
       else if (e.art === "kiBesetzt") { toast(tr("🏴 Rabenclan besetzt ", "🏴 The Raven Clan occupies ") + eN(e)); neuZeichnen = true; }
       else if (e.art === "kiErobert") { toast(tr("🏴 Rabenclan erobert ", "🏴 The Raven Clan conquers ") + eN(e)); neuZeichnen = true; }
       else if (e.art === "kiRueckzug") { if (e.grund === "geschlagen") toast(tr("Der Rabenclan zieht sich zurück", "The Raven Clan retreats")); }
-      else if (e.art === "kiBesiegt") { toast(tr("👑 Der Rabenclan ist besiegt!", "👑 The Raven Clan is defeated!"), false, true); neuZeichnen = true; }
+      else if (e.art === "gegnerRang") toast(tr("⚔️ " + feindName(zustand.gegner.fraktion).name + " wächst: jetzt Rang ", "⚔️ " + feindName(zustand.gegner.fraktion).name + " grows: now rank ") + e.rang + ", " + rangName(e.rang), true, true, zustand.ki.raben.heim);
+      else if (e.art === "gegnerBesiegt") { toast(tr("👑 Gegner besiegt: " + feindName(zustand.gegner.fraktion).name + ". Ab jetzt baust du hier in Ruhe weiter.", "👑 Foe defeated: " + feindName(zustand.gegner.fraktion).name + ". From now on you build here in peace."), false, true, null); neuZeichnen = true; }
+      else if (e.art === "kiBesiegt") { if (!zustand.gegner) toast(tr("👑 Der Rabenclan ist besiegt!", "👑 The Raven Clan is defeated!"), false, true); neuZeichnen = true; }
       else if ((e.art === "frostWarnung" || e.art === "frostAngriff") && e.opfer === "raben") { if (e.art === "frostAngriff") toast(tr("❄️ Frostkriecher ziehen gegen den Rabenclan – ", "❄️ Frost Crawlers march against the Raven Clan – ") + eZ(e)); }
       else if ((e.art === "gepluendert" || e.art === "ueberfallAbgewehrt" || e.art === "frostAbzug") && e.opfer === "raben") {
         if (e.art === "ueberfallAbgewehrt") toast(tr("❄️ Der Rabenclan hat die Frostkriecher zurückgeschlagen", "❄️ The Raven Clan has driven back the Frost Crawlers"));
@@ -1773,6 +1778,7 @@ async function start() {
     if (!(sek > 0)) return;
     const ev = A.armeeTakt(karte, zustand, D, E, themen, sek, { rekrutDa: bew ? (bew.rekrutDa ||= new Map()) : undefined });
     const kev = KI.kiTakt(karte, zustand, D, E, themen, sek);
+    if (freiWahl) kev.push(...gegnerTakt(karte, zustand, D, E, themen, sek));
     const alle = kev.length ? ev.concat(kev) : ev;
     armeeEreignisse(alle);
     if (freiWahl) { fundeSchritt(sek); aufstiegSchritt(sek); meisterSchritt(sek); }
@@ -1834,25 +1840,33 @@ async function start() {
     const folge = gebietsPlan(roh, freiWahl).folge, rang = (g) => { const i = folge.indexOf(g.id); return i < 0 ? 99 : i; };
     return karte.gebiete.filter((g) => zustand.besitz[g.id] === "neutral" && grenztAnEigenes(karte, zustand, g.id)).sort((a, b) => rang(a) - rang(b))[0] || null;
   }
+  // Freies Spiel „1 gegen 1“: wie es um den Gegner steht, oben in der Zielliste (auch zugeklappt; am Handy über 🏆). Ändert nur seinen Text, damit die Liste nicht dauernd neu entsteht
+  const feindStand = el("b"), feindAngriff = el("span"), feindBox = el("div", { class: "fz-gegner" }, feindStand, feindAngriff);
+  function feindAnzeige() {
+    const f = freiWahl ? gegnerZeilen(gegnerInfo(karte, zustand), gebName) : null; if (!f) return false;
+    if (feindStand.textContent !== "⚔️ " + f.stand) feindStand.textContent = "⚔️ " + f.stand;
+    if (feindAngriff.textContent !== f.angriff) feindAngriff.textContent = f.angriff;
+    feindBox.classList.toggle("warnt", f.greiftAn); return true;
+  }
   function meisterAnzeige() {
     if (!meisterBox) return;
     const an = !!freiWahl;
     if (!an) { meisterBox.hidden = true; if (meisterChip) meisterChip.hidden = true; return; }
-    const ziele = meisterZiele(zustand, karte), k = meisterKurz(zustand, karte), g = naechstesGebiet(), fertig = !!zustand.frei?.gemeistert;
+    const ziele = meisterZiele(zustand, karte), k = meisterKurz(zustand, karte), g = naechstesGebiet(), fertig = !!zustand.frei?.gemeistert, feindDa = feindAnzeige();
     const zwischen = zwischenziele(zustand, karte), fn = (id) => tx(aufstiegFeld(id), "name");   // im Baum gesetzte Ziele
     if (meisterStand >= 0 && k.erfuellt > meisterStand && meisterZu && !kleinesGeraet.matches && !fertig) { meisterZu = false; meisterZuklappen(); }
     meisterStand = k.erfuellt;
-    const sig = JSON.stringify([meisterZu, ziele.map((x) => [x.ist, x.soll]), g?.id, fertig, zwischen]);
+    const sig = JSON.stringify([meisterZu, ziele.map((x) => [x.ist, x.soll]), g?.id, fertig, zwischen, feindDa]);
     if (sig === meisterSig) return;
     meisterSig = sig; meisterBox.hidden = false; meisterBox.classList.toggle("zu", meisterZu);
     const kopf = fertig ? tr("🏆 Karte gemeistert", "🏆 Map mastered") : tr("🏆 Karte meistern ", "🏆 Master the map ") + k.erfuellt + "/" + k.gesamt;
     meisterBox.setAttribute("aria-expanded", String(!meisterZu));
     if (meisterChip) { meisterChip.hidden = false; meisterChip.textContent = "🏆 " + (fertig ? "✓" : k.erfuellt + "/" + k.gesamt); meisterChip.classList.toggle("auf", !meisterZu); meisterChip.setAttribute("aria-expanded", String(!meisterZu)); meisterChip.setAttribute("aria-label", kopf); }
-    meisterBox.replaceChildren(el("div", { class: "zk" }, el("span", {}, kopf), el("span", { class: "zp" }, meisterZu ? "▾" : "▴")),
-      ...(meisterZu ? [] : [el("ul", {}, ziele.map((x) => el("li", { class: x.erfuellt ? "ok" : null }, (x.erfuellt ? "✓ " : "• ") + x.text, x.erfuellt ? null : el("div", { class: "zfl" }, el("div", { class: "zf" }, el("span", { class: "zfz" }, x.ist + " / " + x.soll), el("span", { class: "zfb" }, el("i", { style: "width:" + Math.round((100 * x.ist) / x.soll) + "%" }))))))),
+    meisterBox.replaceChildren(el("div", { class: "zk" }, el("span", {}, kopf), el("span", { class: "zp" }, meisterZu ? "▾" : "▴")), ...(feindDa ? [feindBox] : []),
+      ...(meisterZu ? [] : [el("ul", {}, ziele.map((x) => el("li", { class: x.erfuellt ? "ok" : null }, (x.erfuellt ? "✓ " : "• ") + x.text, x.erfuellt || x.id === "gegner" ? null : el("div", { class: "zfl" }, el("div", { class: "zf" }, el("span", { class: "zfz" }, x.ist + " / " + x.soll), el("span", { class: "zfb" }, el("i", { style: "width:" + Math.round((100 * x.ist) / x.soll) + "%" }))))))),
         zwischen.length ? el("div", { class: "fz-zwischen" }, el("div", { class: "fz-titel" }, tr("🎯 Zwischenziele", "🎯 Interim goals")), zwischen.map((x) => el("div", { class: "fz-ziel" + (x.bereit ? " bereit" : ""), "data-feld": x.id },
           el("b", {}, fn(x.id)), el("span", { class: "dim" }, x.offen > 1 ? tr(" · noch " + x.offen + " Felder", " · " + x.offen + " fields left") : ""),
-          el("div", {}, x.bereit ? tr("Jetzt freischalten: ", "Unlock now: ") + fn(x.schritt) : (x.schritt !== x.id ? tr("Als Nächstes ", "Next ") + fn(x.schritt) + ": " : "") + aufstiegZielText(aufstiegFeld(x.schritt).bedingung, rn) + (x.soll > 1 ? " (" + x.ist + "/" + x.soll + ")" : ""))))) : null,
+          el("div", {}, x.bereit ? tr("Jetzt freischalten: ", "Unlock now: ") + fn(x.schritt) : (x.schritt !== x.id ? tr("Als Nächstes ", "Next ") + fn(x.schritt) + ": " : "") + aufstiegZielText(aufstiegFeld(x.schritt).bedingung, rn, zustand) + (x.soll > 1 ? " (" + x.ist + "/" + x.soll + ")" : ""))))) : null,
         g ? el("div", { class: "fz-naechstes" }, tr("Nächstes Gebiet: ", "Next territory: "), el("b", {}, gname(g))) : null].filter(Boolean)));
   }
   const meisterUmschalten = (e) => {
@@ -2079,6 +2093,7 @@ async function start() {
   function armeeNeu() {
     A.armeeAnlegen(karte, zustand, E, themen);
     KI.kiAnlegen(karte, zustand, D, E, themen, def);
+    gegnerAnlegen(karte, zustand, D);
     ansicht.setzeArmee?.(zustand.armee, E);
     endeBefehlsmodus();
   }
@@ -2369,7 +2384,7 @@ async function start() {
     tempo: (n) => setzeTempo(Number(n) || 0),
     vorspulen: (sek) => { W.takt(karte, zustand, D, sek); for (let r = sek; r > 1e-9; r -= 5) armeeSchritt(Math.min(5, r)); aktualisiere(true); },   // armeeSchritt rechnet die KI mit
     armee: () => zustand.armee, E,
-    ki: () => zustand.ki, kiInfo: () => KI.kiInfo(karte, zustand, E),
+    ki: () => zustand.ki, kiInfo: () => KI.kiInfo(karte, zustand, E), gegner: () => gegnerInfo(karte, zustand),
     befehl: (ids, ziel) => A.befehl(karte, zustand, E, themen, ids, ziel),
     ausbilden: (gid, nr, typ) => { const r = A.ausbilden(zustand, D, E, gid, nr, typ, themen); aktualisiere(true); return r; },
     schmieden: (gid, nr, stufe) => { const r = W.schmieden(zustand, D, gid, nr, stufe, themen); aktualisiere(true); return r; },

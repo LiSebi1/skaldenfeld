@@ -4,7 +4,7 @@
 // unter derselben Nummer weiter gelesen; beim Überschreiben oder Löschen des Platzes verschwindet der alte Eintrag.
 import { t } from "../sprache.js";
 import { kartenName } from "./kriegsrat.js";
-import { KARTEN } from "./freiesspiel.js";
+import { KARTEN, gegnerPruefen } from "./freiesspiel.js";
 
 export const PLAETZE = 6;
 
@@ -60,7 +60,8 @@ export function zusammenfassung(standText) {
       frei: {
         platz: frei.platz || 0,
         vorrat: frei.vorrat || "normal",
-        bauen: frei.bauen === "aufstieg" ? "aufstieg" : "offen"
+        bauen: frei.bauen === "aufstieg" ? "aufstieg" : "offen",
+        gegner: gegnerPruefen(frei.gegner, z.karte, frei.platz || 0)
       }
     };
   } catch (e) {
@@ -122,7 +123,8 @@ export function liste(sp, karte) {
       spielzeit: e.zusammen.spielzeit,
       siedler: e.zusammen.siedler,
       gebiete: e.zusammen.gebiete,
-      bauen: e.zusammen.frei.bauen
+      bauen: e.zusammen.frei.bauen,
+      gegner: e.zusammen.frei.gegner
     });
   }
   return ergebnis;

@@ -6,18 +6,20 @@ import { MERK_MAX } from "../src/logik/aufstieg.js";
 import { FELDER } from "../src/logik/aufstiegdaten.js";
 import { FUND_WARTEN_S } from "../src/logik/funde.js";
 import { PLAETZE } from "../src/logik/spielstaende.js";
+import { TEMPI } from "../src/logik/freiesspiel.js";
+import { RANG_MAX, ersterAngriffMin } from "../src/logik/gegner.js";
 
 console.log("Freies Spiel, Regeln (tests/freiregeln.test.js):");
 
-const erwarteteIds = ["ziel", "gebiete", "aufstieg", "meistern", "rohstoffe", "speichern"];
+const erwarteteIds = ["ziel", "gebiete", "gegner", "aufstieg", "meistern", "rohstoffe", "speichern"];
 const minuten = Math.floor(FUND_WARTEN_S / 60);
 
 function pruefeRegeln(sprache) {
   spracheFestlegen(sprache);
   const daten = regeln();
 
-  test(sprache + ": 6 Einträge vorhanden", () => {
-    wahr(daten.length === 6);
+  test(sprache + ": 7 Einträge vorhanden", () => {
+    wahr(daten.length === 7);
   });
 
   test(sprache + ": IDs in korrekter Reihenfolge", () => {
@@ -53,6 +55,12 @@ function pruefeRegeln(sprache) {
   test(sprache + ": MERK_MAX und Rangnamen in der richtigen Sprache", () => {
     const n = sprache === "en" ? "name_en" : "name"; wahr(aufstieg.punkte.some(p => p.includes(RAENGE[0][n]) && p.includes(RAENGE[RAENGE.length - 1][n])));
     wahr(aufstieg.punkte.some(p => p.includes(String(MERK_MAX))));
+  });
+
+  test(sprache + ": Gegner mit echten Zahlen, vier Dörfer je Karte, nichts von „ohne Gegner“", () => {
+    const g = daten.find(d => d.id === "gegner").punkte.join(" "), alles = daten.flatMap(d => d.punkte).join(" ");
+    for (const v of TEMPI) wahr(g.includes(String(ersterAngriffMin(v))), v); wahr(g.includes(String(RANG_MAX)));
+    wahr(/ 4 (Dörfer|villages)/.test(daten.find(d => d.id === "speichern").punkte.join(" "))); wahr(!/ohne Gegner|without enem|zwei Dörfer|two villages/i.test(alles));
   });
 
   const meistern = daten.find(d => d.id === "meistern");

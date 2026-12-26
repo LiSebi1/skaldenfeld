@@ -41,6 +41,11 @@ export function meisterZiele(z, karte) {
     });
   }
 
+  if (z.frei?.gegner) {
+    const weg = !!z.gegner?.besiegt;
+    ziele.push({ id: "gegner", text: t("Gegner besiegt", "Foe defeated"), ist: weg ? 1 : 0, soll: 1, erfuellt: weg });
+  }
+
   return ziele;
 }
 

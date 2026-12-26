@@ -10,8 +10,17 @@ export function feld(id) {
   return felderMap.get(id) || null;
 }
 
+// Freies Spiel gegen einen Gegner: Was ihm gehört, kannst du nicht ohne Kampf haben. Damit „n Gebiete besitzen“ nie zur Sackgasse wird, zählt sein Land
+// bei der verlangten Zahl nicht mit: für ein Gebiet alles, was er hat; für ein Feld im Aufstieg alles über seinen Stammsitz hinaus (Test: tests/gegner.test.js).
+export function angepasst(bedingung, z, fuerGebiet = false) {
+  if (bedingung?.art !== "gebiete" || bedingung.fest || !z?.frei?.gegner) return bedingung;
+  const weg = Object.values(z.besitz).filter((b) => b === "gegner").length - (fuerGebiet ? 0 : 1);
+  return weg > 0 ? { ...bedingung, n: Math.max(1, bedingung.n - weg), fest: true } : { ...bedingung, fest: true };
+}
+
 export function fortschritt(bedingung, z, karte) {
   if (!bedingung) return { ist: 0, soll: 1, erfuellt: false };
+  bedingung = angepasst(bedingung, z);
   const soll = bedingung.n || 1;
   let ist = 0;
 
@@ -252,8 +261,10 @@ export function woGibtEs(bedingung, z, karte) {
   return [...l.filter(eigen), ...l.filter((g) => !eigen(g))].map((g) => ({ id: g.id, eigen: eigen(g) }));
 }
 
-export function zielText(bedingung, warenName) {
+// z (freiwillig): dann steht bei „Gebiete besitzen“ die Zahl, die gegen einen Gegner wirklich gilt
+export function zielText(bedingung, warenName, z = null) {
   if (!bedingung) return t("Ziel", "Goal");
+  bedingung = angepasst(bedingung, z);
   const n = bedingung.n || 1;
 
   switch (bedingung.art) {
@@ -262,7 +273,7 @@ export function zielText(bedingung, warenName) {
     case "krieger":
       return t(`${n} Krieger haben`, `Have ${n} warriors`);
     case "gebiete":
-      return t(`${n} Gebiete besitzen`, `Own ${n} territories`);
+      return n === 1 ? t("1 Gebiet besitzen", "Own 1 territory") : t(`${n} Gebiete besitzen`, `Own ${n} territories`);   // 1 nur gegen einen Gegner (angepasst)
     case "lager":
       const name = warenName(bedingung.ware);
       return t(`${n} ${name} im Lager haben`, `Have ${n} ${name} in store`);

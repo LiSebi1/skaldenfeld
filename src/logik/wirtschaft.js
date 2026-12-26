@@ -14,7 +14,7 @@
 import { startZustand, gebietNachId, grenztAnEigenes } from "./gebietskarte.js";
 import { bonusFuer, eignung } from "./standort.js";
 import { t, tx, istEnglisch } from "../sprache.js";
-import { fortschritt, zielText } from "./aufstieg.js";
+import { fortschritt, zielText, angepasst } from "./aufstieg.js";
 
 export const ZUSTAND_VERSION = 1;
 
@@ -661,7 +661,8 @@ export function besetzenBraucht(karte, z, gid, namen) {
   const g = gebietNachId(karte, gid);
   if (!g) return [];
   const bedingungen = g.eroberung?.braucht || [];
-  return bedingungen.map(bedingung => {
+  return bedingungen.map(roh => {
+    const bedingung = angepasst(roh, z, true);
     const f = fortschritt(bedingung, z, karte);
     const text = zielText(bedingung, (id) => tx(namen?.ressourcen?.[id], "name") || id);
     return { bedingung, text, ist: f.ist, soll: f.soll, erfuellt: f.erfuellt };

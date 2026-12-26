@@ -286,6 +286,14 @@
   .ziele .zr{color:#ffe08a} .ziele .zp{margin-left:auto;color:var(--text-dim)}
   .ziele ul{margin:5px 0 0;padding:0;list-style:none}
   .ziele li{margin:3px 0;color:var(--text)} .ziele li.ok{color:#93d982;text-decoration:line-through;text-decoration-color:rgba(147,217,130,.5)}
+  .ziele .fz-gegner{display:flex;flex-direction:column;margin:4px 0 2px;font-size:12.5px;line-height:1.3} .ziele .fz-gegner b{color:#ffb3a3} .ziele .fz-gegner span{font-weight:700;color:var(--text-dim)} .ziele .fz-gegner.warnt span{color:#ff8a70}
+  @media (max-height:500px) and (min-width:600px){#frei-ziele .fz-gegner{flex-direction:row;gap:2px 14px;flex-wrap:wrap} #frei-ziele ul{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:3px}   /* Handy quer: nebeneinander, sonst liegt die Liste unter den Knöpfen */
+    #frei-ziele:not(.zu):not([hidden]){order:1;width:calc(100% - 56px);max-height:calc(100dvh - 232px - var(--sat) - var(--sab));overflow:auto;overscroll-behavior:contain;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px} #frei-ziele > *{grid-column:1/-1;min-width:0}
+    .kopfzeile:has(.warnungen:not(:empty)) #frei-ziele:not(.zu):not([hidden]){max-height:calc(100dvh - 274px - var(--sat) - var(--sab))}   /* Gefahren stehen über der Liste */
+    #frei-ziele li{display:flex;gap:7px;align-items:baseline;text-decoration-line:none} #frei-ziele li.ok{text-decoration-line:line-through} #frei-ziele .zfl{display:contents} #frei-ziele .zf{display:contents} #frei-ziele .zfb{display:none}
+    #frei-ziele .fz-gegner{grid-column:1} #frei-ziele .fz-naechstes{grid-column:2;grid-row:2;margin:4px 0 2px;padding:0;border:0} #frei-ziele:not(:has(.fz-gegner)) .fz-naechstes{grid-row:auto;grid-column:1/-1}
+    #frei-ziele .fz-zwischen{display:flex;flex-wrap:wrap;gap:0 14px;margin-top:3px;padding-top:4px} #frei-ziele .fz-titel{flex:0 0 100%;margin:0} #frei-ziele .fz-ziel{flex:1 1 190px;padding:1px 0 3px}
+    body:not(.info-offen) :is(#frei-ziele,#ziele):not(.zu):not([hidden]) ~ .toasts{position:absolute;z-index:2;top:0;right:0;width:max-content;max-width:max(220px,calc(100% - 420px));align-items:flex-end;text-align:left}}   /* Liste offen: Meldungen neben der Titelzeile statt hinter den Knöpfen unten links */
   .ziele .zfl{margin:4px 0 2px 18px;display:flex;flex-direction:column;gap:3px}
   .ziele .zf{display:grid;grid-template-columns:minmax(0,auto) minmax(40px,1fr) auto;gap:7px;align-items:center;font-size:12px;font-weight:700;text-decoration:none}
   .ziele .zfn{white-space:nowrap;color:var(--text-dim)} .ziele .zfz{white-space:nowrap;color:#ffe08a} .ziele .zf.voll .zfz{color:#93d982}
@@ -345,7 +353,7 @@
   .k-kopf img{border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.5)}
   .k-konto{margin-left:auto;align-self:flex-start;min-height:40px;padding:0 14px;font:800 14px 'Nunito',sans-serif;color:var(--gold);cursor:pointer;background:rgba(20,15,11,.7);border:2px solid var(--panel-edge);border-radius:12px;white-space:nowrap}
   .k-konto.an{color:#93d982;border-color:rgba(104,194,88,.5)}
-  .k-start{align-self:center;flex:none;min-height:40px;padding:0 12px;font:800 14px 'Nunito',sans-serif;color:var(--text-dim);cursor:pointer;background:rgba(20,15,11,.7);border:2px solid var(--panel-edge);border-radius:12px;white-space:nowrap} .k-start:hover,.k-start:focus-visible{color:var(--gold)}
+  .k-start{align-self:center;flex:none;min-width:44px;min-height:44px;padding:0 12px;font:800 14px 'Nunito',sans-serif;color:var(--text-dim);cursor:pointer;background:rgba(20,15,11,.7);border:2px solid var(--panel-edge);border-radius:12px;white-space:nowrap} .k-start:hover,.k-start:focus-visible{color:var(--gold)}
   .kampagne.welt .k-oben .k-start{pointer-events:auto}
   .m-kopf h1{font-size:34px !important;color:var(--gold) !important;letter-spacing:0} .m-kopf .k-unter{color:#c9bca4}   /* Freies Spiel, Rangliste: gleicher Kopf wie die Kampagnenkarte (menuekopf.js) */
   @media (max-width:599px){.m-kopf h1{font-size:26px !important}} @media (max-width:370px){.k-kopf.m-kopf .k-titel{display:block}.m-kopf .k-unter{display:none}}

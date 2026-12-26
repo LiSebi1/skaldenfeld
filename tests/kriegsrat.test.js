@@ -255,7 +255,7 @@ test("texte: Deutsche Sprache", () => {
   gleich(tx.ruhe, "In Ruhe bauen");
   gleich(tx.ruheU, "Kein Feind weit und breit");
   gleich(tx.bald, "bald");
-  gleich(tx.gegnerBald, "Gegner und Verbündete kommen bald.");
+  gleich(tx.verbuendeteBald, "Verbündete kommen bald.");
   gleich(tx.zurueck, "Zurück");
   spracheFestlegen("de");
 });
@@ -281,7 +281,7 @@ test("texte: Englische Sprache", () => {
   gleich(tx.ruhe, "Build in peace");
   gleich(tx.ruheU, "No foe far and wide");
   gleich(tx.bald, "soon");
-  gleich(tx.gegnerBald, "Foes and allies are coming soon.");
+  gleich(tx.verbuendeteBald, "Allies are coming soon.");
   gleich(tx.zurueck, "Back");
   spracheFestlegen("de");
 });
