@@ -9,11 +9,12 @@ const NOCHMAL_S = 10;   // gibt es gerade kein Ziel, erst nach dieser Zeit wiede
 const WASSER = BODEN.indexOf("wasser");
 const ABBAU = (rohstoff) => (rohstoff === "stein" ? "steinmetz" : "mine");
 
-// 4 bis 6 zusammenliegende freie Kacheln im Gebiet (Mittelpunkt zuerst) oder null
-export function findePlatz(karte, z, gid, nr) {
+// 4 bis 6 zusammenliegende freie Kacheln im Gebiet (Mittelpunkt zuerst) oder null. gesperrt: Felder, auf denen nichts entstehen darf (Hafen)
+export function findePlatz(karte, z, gid, nr, gesperrt = null) {
   const g = karte.gebiete.find((x) => x.id === gid);
   if (!g) return null;
-  const B = karte.breite, zu = new Set(karte.deko.map((d) => d.y * B + d.x));
+  const B = karte.breite, zu = new Set(gesperrt || []);
+  for (const d of karte.deko) zu.add(d.y * B + d.x);
   for (const f of z.funde?.liste || []) for (const b of f.brocken) zu.add(b.y * B + b.x);
   const frei = (x, y) => x > 0 && y > 0 && x < B - 1 && y < karte.hoehe - 1 && karte.gebietVon[y * B + x] === g.index && karte.boden[y * B + x] !== WASSER && !zu.has(y * B + x)
     && !g.bauplaetze.some((p) => Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) < 2);
@@ -29,11 +30,11 @@ export function findePlatz(karte, z, gid, nr) {
 }
 
 // Zielgebiet: zuerst eigene Gebiete, sonst neutrale; darunter lieber eines mit freiem Bauplatz oder passendem Gebäude
-export function zielGebiet(karte, z, vonGid, rohstoff, nr) {
+export function zielGebiet(karte, z, vonGid, rohstoff, nr, gesperrt = null) {
   for (const besitz of ["spieler", "neutral"]) {
     let best = null, wert = -1;
     for (const g of karte.gebiete) {
-      if (g.id === vonGid || z.besitz[g.id] !== besitz || (z.funde?.liste || []).some((f) => f.gid === g.id && f.rohstoff === rohstoff) || !findePlatz(karte, z, g.id, nr)) continue;
+      if (g.id === vonGid || z.besitz[g.id] !== besitz || (z.funde?.liste || []).some((f) => f.gid === g.id && f.rohstoff === rohstoff) || !findePlatz(karte, z, g.id, nr, gesperrt)) continue;
       const b = z.bebaut?.[g.id] || [], gut = b.some((x) => !x) || b.some((x) => x?.typ === ABBAU(rohstoff));
       const w = (gut ? 1 : 0) + hash2(karte.saat + 7001 + nr, g.index, rohstoff.length) * 0.999;
       if (w > wert) { wert = w; best = g.id; }
@@ -43,8 +44,8 @@ export function zielGebiet(karte, z, vonGid, rohstoff, nr) {
   return null;
 }
 
-function fundAnlegen(karte, z, gid, rohstoff, menge) {
-  const F = z.funde, l = findePlatz(karte, z, gid, F.nr);
+function fundAnlegen(karte, z, gid, rohstoff, menge, gesperrt) {
+  const F = z.funde, l = findePlatz(karte, z, gid, F.nr, gesperrt);
   let rest = menge;
   const brocken = l.map((p, i) => { const max = Math.floor(rest / (l.length - i)); rest -= max; return { ...p, max }; });
   F.liste.push({ gid, rohstoff, menge, brocken }); F.nr++;
@@ -53,7 +54,7 @@ function fundAnlegen(karte, z, gid, rohstoff, menge) {
 }
 
 // s Sekunden weiter; gibt { art: "fund", gid, rohstoff, menge, x, y } zurück, wenn etwas Neues auftaucht
-export function fundeTakt(karte, z, s) {
+export function fundeTakt(karte, z, s, gesperrt = null) {
   const F = (z.funde ||= { warten: {}, liste: [], nr: 0, mengen: {}, fort: {} }), aus = [];
   for (const g of karte.gebiete) for (const rohstoff of FUND_ROHSTOFFE) {
     const rest = z.vorrat[g.id]?.[rohstoff], k = g.id + "|" + rohstoff;
@@ -68,9 +69,9 @@ export function fundeTakt(karte, z, s) {
     }
     F.warten[k] += s;
     if (F.warten[k] < FUND_WARTEN_S) continue;
-    const ziel = zielGebiet(karte, z, g.id, rohstoff, F.nr);
+    const ziel = zielGebiet(karte, z, g.id, rohstoff, F.nr, gesperrt);
     if (!ziel) { F.warten[k] = FUND_WARTEN_S - NOCHMAL_S; continue; }
-    aus.push(fundAnlegen(karte, z, ziel, rohstoff, F.mengen[k]));
+    aus.push(fundAnlegen(karte, z, ziel, rohstoff, F.mengen[k], gesperrt));
     delete F.warten[k]; delete F.mengen[k];
     if (g.ressourcen?.[rohstoff] > 0) F.fort[k] = true; else z.vorrat[g.id][rohstoff] = null;   // fremder Rohstoff: Gebiet ist wieder wie vorher
   }

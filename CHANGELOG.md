@@ -4,6 +4,26 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.194 — 26.12.2026
+Jeder Verkauf zeigt seinen Hinweis; die Besucher-Statistik trennt eigene Geräte ab.
+
+### Hinzugefügt
+- **Admin, Statistik-Website:** Knopf „Das ist mein Gerät“. Markierte Geräte und Geräte mit angemeldetem Testkonto stehen in einem eigenen Kasten und zählen sonst nirgends mit. Der Merker liegt nur auf dem Gerät und lässt sich wieder aufheben. Frühere Besuche werden nicht umgebucht.
+- **Datenschutzerklärung (DE/EN):** nennt diesen Merker.
+
+### Bugs
+- **Handel:** Bei mehreren gleichen Verkäufen hintereinander kam nur ein Hinweis. Jetzt kommt er bei jedem Tipp, auch beim Kaufen, bei Söldnern, beim Schmied und beim Abriss.
+- **Gebäude hinter einem anderen antippen:** Stand etwas Hohes davor, zum Beispiel eine Turm-Baustelle vor der Getreidefarm, wählte fast jeder Tipp das vordere. Jetzt gewinnt das Gebäude, das dem Finger am nächsten ist. Noch ein Tipp auf dieselbe Stelle wählt das dahinter. Gilt auf allen Karten.
+- **Neue Vorkommen im Hafen:** Im Freien Spiel konnten Steine und Erz mitten zwischen Steg und Marktständen auftauchen. Diese Felder sind jetzt gesperrt. Schon vorhandene Vorkommen bleiben, wo sie sind.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`), sieben neue.
+- Browser (Chromium): fünf schnelle Verkäufe ergeben fünf Hinweise am iPhone, iPad und PC. Der Knopf „Das ist mein Gerät“ am iPhone und PC gesetzt, gezählt und wieder aufgehoben.
+- Nicht selbst geprüft: echte Geräte.
+
+### Danke
+- Sebastian
+
 ## 0.7.193 — 26.12.2026
 Freies Spiel: Auf dem iPad ist wieder alles zu sehen, die Zielliste klappt von selbst zu.
 

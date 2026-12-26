@@ -856,12 +856,11 @@ export class GebietskarteAnsicht {
   _tippe(sx, sy) {
     const k = this.kamera, w = schirmZuWelt(k, this.vw, this.vh, sx, sy), t = kachelAus(w.x, w.y);
     const g = gebietBei(this.karte, t.x, t.y);
-    if (!g) { if (this.auswahl) this.waehle(null); return; }
-    if (detailStufe(k) === "nah") {
-      // Gebäude ragen über ihr Bodenquadrat hinaus: der ganze sichtbare Umriss zählt (das vorderste gewinnt);
+    if (detailStufe(k) === "nah") {   // auch außerhalb der Gebiete: am Rand ragt ein Dach über die Karte hinaus
+      // Gebäude ragen über ihr Bodenquadrat hinaus: der ganze sichtbare Umriss zählt (das nächste gewinnt, noch ein Tipp nimmt das dahinter);
       // ein leerer Bauplatz wird über seine Kachel getroffen – liegt er weiter vorn, hat er Vorrang
       const kand = [];
-      const bp = this.sicht[g.index] !== "nebel" ? bauplatzBei(this.karte, t.x, t.y) : null;
+      const bp = g && this.sicht[g.index] !== "nebel" ? bauplatzBei(this.karte, t.x, t.y) : null;
       if (bp) { const [cx, cy] = iso(bp.platz.x + 0.5, bp.platz.y + 0.5); kand.push({ cx, cy: cy + 1e-3, typ: "_kachel", id: bp.gebiet.id, nr: bp.platz.nr, kachel: true, leer: !(this.zustand.bebaut[bp.gebiet.id]?.[bp.platz.nr] || this.zustand.ki?.bebaut?.[bp.gebiet.id]?.[bp.platz.nr]) }); }
       for (const q of this.karte.gebiete) {
         if (this.sicht[q.index] === "nebel") continue;
@@ -872,10 +871,10 @@ export class GebietskarteAnsicht {
           if (Math.abs(cx - w.x) < 40 && Math.abs(cy - w.y) < 80) kand.push({ cx, cy, typ: geb.typ, id: q.id, nr });
         });
       }
-      const wahl = trefferWahl(kand, w.x, w.y);
+      const wahl = trefferWahl(kand, w.x, w.y, this.auswahl?.typ === "bauplatz" ? this.auswahl : null);
       if (wahl) { this.waehle({ typ: "bauplatz", id: wahl.id, nr: wahl.nr }); return; }
     }
-    this.waehle({ typ: "gebiet", id: g.id });
+    if (g) this.waehle({ typ: "gebiet", id: g.id }); else if (this.auswahl) this.waehle(null);
   }
 
   // ---------- Zeichnen ----------

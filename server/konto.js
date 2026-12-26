@@ -515,7 +515,7 @@ export function apiHandler(ablage, opts = {}) {
         if (!r.ok) { rb.fehler(ip); return antwort(res, r.code, { fehler: r.grund, feld: r.feld }), true; }
         rb.erfolg(ip);
         // Besucher-Statistik (server/statistik.js): nur Quelle/Kampagne aus dem Tab mitzählen, nichts davon ins Konto
-        try { opts.beiRegistriert?.({ ip, ua: String(req.headers["user-agent"] || ""), quelle: typeof b.quelle === "string" ? b.quelle.slice(0, 60) : "", kampagne: typeof b.kampagne === "string" ? b.kampagne.slice(0, 60) : "" }); } catch { /* Statistik darf die Registrierung nie stören */ }
+        try { opts.beiRegistriert?.({ ip, ua: String(req.headers["user-agent"] || ""), quelle: typeof b.quelle === "string" ? b.quelle.slice(0, 60) : "", kampagne: typeof b.kampagne === "string" ? b.kampagne.slice(0, 60) : "", eigen: b.eigen === true }); } catch { /* Statistik darf die Registrierung nie stören */ }
         return antwort(res, 200, { name: r.name, anzeige: r.anzeige, alpha: true }, { "Set-Cookie": sitzungsCookie(sitzungStarten(ablage, r.name), { sicher: opts.sicher }) }), true;
       }
       if (url === "/api/abmelden" && req.method === "POST") {

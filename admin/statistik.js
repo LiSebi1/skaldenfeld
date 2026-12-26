@@ -172,6 +172,11 @@
       return '<div class="kachel' + (x[4] === "hervor" ? " st-hervor" : "") + '"><div class="was">' + x[0] + '</div><div class="wert">' + x[1] + '</div><div class="neben">' + x[2] + (x[2] ? " zum " + (z === 1 ? "Vortag (bis zur gleichen Uhrzeit)" : "Vorzeitraum") : x[3]) + (x[5] ? "<br>" + esc(x[5]) : "") + "</div></div>";
     }).join("");
 
+    var eg = R.eigene || { besucher: 0, aufrufe: 0, reg: 0, geraete: [] };
+    $("st-mein-zahl").innerHTML = eg.besucher ? "<b>" + zahl(eg.besucher) + "</b> " + (eg.besucher === 1 ? "Besuch" : "Besuche") + ", <b>" + zahl(eg.aufrufe) + "</b> " + (eg.aufrufe === 1 ? "Aufruf" : "Aufrufe") + " · " +
+      eg.geraete.map(function (x) { return esc(x.name === "andere" ? "Andere" : x.name) + (x.n > 1 ? " × " + zahl(x.n) : ""); }).join(", ") + (eg.reg ? " · " + zahl(eg.reg) + (eg.reg === 1 ? " Registrierung" : " Registrierungen") : "") + ' <span class="dim">(' + esc(zeitName) + ")</span>"
+      : '<span class="dim">Noch keine Besuche von deinen Geräten (' + esc(zeitName) + ").</span>";
+
     var leer = R.leer;
     $("st-leer").hidden = !leer;
     var wB = [], wR = [], lab = [], tB = [], tR = [];
@@ -309,6 +314,28 @@
     try { localStorage.setItem("skf-st-echt", zustand.echt ? "1" : "0"); } catch (x) { /* egal */ }
     tippWeg(); if (R) zeichneAlles();
   });
+
+  // „Das ist mein Gerät“: Der Merker gilt je Adresse. Darum geht der Knopf einmal reihum: Website → Spiel → zurück hierher (web/zaehler.js).
+  // Zurück kommt der Aufruf mit ?meingeraet=1 bzw. 0; hier wird der Stand nur für die Anzeige gemerkt.
+  var MEIN = "skf-st-mein-geraet", zuletzt = null;
+  try {
+    var mp = new URLSearchParams(location.search), mw = mp.get("meingeraet");
+    if (mw === "1" || mw === "0") {
+      zuletzt = mw; localStorage.setItem(MEIN, mw); mp["delete"]("meingeraet");
+      history.replaceState(history.state, "", location.pathname + (mp.toString() ? "?" + mp : "") + location.hash);
+    }
+  } catch (x) { /* ohne Speicher: Anzeige bleibt beim Standard */ }
+  function meinAnzeigen() {
+    var an = zuletzt === "1"; try { an = localStorage.getItem(MEIN) === "1"; } catch (x) { /* siehe oben */ }
+    var b = $("st-mein-knopf"); b.classList.toggle("an", an); b.textContent = an ? "✓ Dein Gerät – aufheben" : "📱 Das ist mein Gerät"; b.setAttribute("data-an", an ? "1" : "0");
+    $("st-mein-info").textContent = an ? "Dieses Gerät zählt ab jetzt getrennt. Frühere Besuche bleiben in den Zahlen oben."
+      : "Einmal auf jedem deiner Geräte und in jedem Browser drücken. In der App am Home-Bildschirm geht es von selbst, wenn du dort mit einem Testkonto angemeldet bist.";
+  }
+  $("st-mein-knopf").addEventListener("click", function () {
+    var neu = this.getAttribute("data-an") === "1" ? "0" : "1";
+    location.href = (/(^|\.)skaldenfeld\.com$/.test(location.hostname) ? "https://skaldenfeld.com/" : "/web/index.html") + "?meingeraet=" + neu;
+  });
+  meinAnzeigen();
 
   function slug(s) { return s.toLowerCase().trim().replace(/[äÄ]/g, "ae").replace(/[öÖ]/g, "oe").replace(/[üÜ]/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); }
   function linkBauen() {

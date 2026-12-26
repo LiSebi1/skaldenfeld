@@ -1,6 +1,7 @@
 import { test, gleich, wahr } from "./pruef.js";
 import { readFileSync } from "node:fs";
-import { fundeTakt, zielGebiet } from "../src/logik/funde.js";
+import { fundeTakt, zielGebiet, findePlatz } from "../src/logik/funde.js";
+import { hafenAnlage, hafenFelder } from "../src/logik/hafen.js";
 import { alleBrocken } from "../src/logik/vorkommen.js";
 import { karteVorbereiten, KARTEN } from "../src/logik/freiesspiel.js";
 import { erzeugeKarte } from "../src/logik/gebietskarte.js";
@@ -92,4 +93,19 @@ test("Echte Karten: Steinbruch leer → neuer Fels im Nachbarland, dort baubar u
         wahr(e && e.gid !== leer && e.rohstoff === "eisenerz", k.id); const nr = karte.gebiete.find((g) => g.id === e.gid).bauplaetze.findIndex((p, i) => !p.kai && !z.bebaut[e.gid][i]);
         gleich(W.kannBauen(karte, z, D, e.gid, nr, "mine", T).ok, true, k.id + ": Mine am neuen Ort"); wahr(alleBrocken(karte, z).some((b) => b.gid === e.gid && b.x === e.x && b.y === e.y && b.erz === "eisen" && b.rest > 0), "sichtbar");
     }
+});
+test("Echte Karten: neue Vorkommen entstehen nie im Hafen (Steg, Stände, Kran, Wege), auch ohne Platz dort bleibt jedes Hafen-Gebiet nutzbar", () => {
+    const j = (f) => JSON.parse(readFileSync(new URL("../src/daten/" + f, import.meta.url), "utf8")), T = j("gebietsthemen.json"); let ohne = 0, haefen = 0;
+    for (const k of KARTEN) {
+        const karte = erzeugeKarte(karteVorbereiten(j("karten/" + k.id + ".json"), { karte: k.id, platz: 0 }), T), H = hafenAnlage(karte, T), zu = hafenFelder(karte, T), z = { funde: { liste: [] } };
+        for (const gid of Object.keys(H)) {
+            haefen++; const h = H[gid], fest = new Set([...h.steg.kacheln, ...h.staende, h.kran, ...h.kram].filter(Boolean).map((o) => Math.floor(o.y) * karte.breite + Math.floor(o.x)));
+            for (let nr = 0; nr < 40; nr++) {
+                if (findePlatz(karte, z, gid, nr)?.some((b) => fest.has(b.y * karte.breite + b.x))) ohne++;
+                const l = findePlatz(karte, z, gid, nr, zu); wahr(l && l.length >= 4, k.id + "/" + gid + ": Platz neben dem Hafen");
+                for (const b of l) wahr(!fest.has(b.y * karte.breite + b.x), k.id + "/" + gid + " Nr. " + nr);
+            }
+        }
+    }
+    wahr(haefen >= 5 && ohne > 0, "Gegenprobe: ohne Sperre lägen Steine im Hafen (" + ohne + " von " + haefen * 40 + ")");
 });

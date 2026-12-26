@@ -2,6 +2,9 @@
    Wird auf der Landingpage (skaldenfeld.com) und im Spiel (spiel.skaldenfeld.com) geladen und meldet kleine Ereignisse an
    /api/zaehler (server/statistik.js). Gespeichert wird auf dem Gerät nur die Herkunft im sessionStorage (verschwindet mit dem Tab).
    Zählt nicht: Automaten (navigator.webdriver, Bot-Kennungen), den Zuschauer-Modus (?zuschauen=) und Admin-Seiten.
+   Eigene Geräte: ?meingeraet=1 (Knopf „Das ist mein Gerät“ im Admin, Statistik-Website) merkt sich NUR auf diesem Gerät im localStorage,
+   dass es dem Betreiber gehört; ebenso, wenn sich hier ein Testkonto anmeldet (src/darstellung/konto.js). Solche Geräte zählt der Server
+   getrennt. ?meingeraet=0 hebt es auf. Der Merker gilt je Adresse, darum geht es reihum: Website → Spiel → zurück in den Admin.
    Testschalter: ?zaehlen=test hebt die webdriver-Sperre auf – nur außerhalb von skaldenfeld.com (für Browser-Prüfungen). */
 (function () {
   "use strict";
@@ -28,6 +31,13 @@
   window.skaldenZaehlerLogik = Logik;
   window.skaldenZaehler = KEIN;
   window.skaldenHerkunft = function () { return { quelle: "", kampagne: "" }; };
+  // Merker „eigenes Gerät“ lesen bzw. setzen (darf ohne Speicher nie stören)
+  var EIGEN = "skf-eigenes-geraet";
+  function istEigen() { try { return localStorage.getItem(EIGEN) === "1"; } catch (e) { return false; } }
+  window.skaldenEigenesGeraet = function (an) {
+    try { if (an === true) localStorage.setItem(EIGEN, "1"); else if (an === false) localStorage.removeItem(EIGEN); } catch (e) { /* ohne Speicher */ }
+    return istEigen();
+  };
   try {
     var loc = location, host = loc.hostname.toLowerCase(), pfad = loc.pathname, such = loc.search;
     var echt = /(^|\.)skaldenfeld\.com$/.test(host);
@@ -35,6 +45,13 @@
     var ua = navigator.userAgent || "";
     var test = !echt && params.get("zaehlen") === "test";
     if (/^\/admin(\/|$)/.test(pfad)) return;
+    var mein = params.get("meingeraet");
+    if (mein === "1" || mein === "0") {   // nur feste Ziele, nichts davon zählt als Besuch
+      window.skaldenEigenesGeraet(mein === "1");
+      var vonWeb = /^(www\.)?skaldenfeld\.com$/.test(host) || (!echt && /^\/web(\/|$)/.test(pfad));
+      loc.replace((vonWeb ? (echt ? "https://spiel.skaldenfeld.com/" : "/") : (echt ? "https://admin.skaldenfeld.com/admin/" : "/admin/")) + "?meingeraet=" + mein + (vonWeb ? "" : "#statistik"));
+      return;
+    }
     if (params.has("zuschauen")) return;
     if (navigator.webdriver && !test) return;
     if (/bot\b|crawl|spider|slurp|headless|lighthouse|facebookexternalhit|preview|python-requests|curl\/|wget/i.test(ua)) return;
@@ -76,6 +93,7 @@
     var klasse = (window.innerWidth || 1024) < 600 ? "klein" : (window.innerWidth || 1024) < 1100 ? "mittel" : "gross";
     function senden(art, extra) {
       var d = { e: art, o: ort, s: pfad, q: her.q, k: her.k, ref: refHost, l: navigator.language || "", b: klasse, tp: navigator.maxTouchPoints | 0 };
+      if (istEigen()) d.eg = 1;   // eigenes Gerät: der Server zählt es getrennt
       if (extra) for (var n in extra) if (Object.prototype.hasOwnProperty.call(extra, n)) d[n] = extra[n];
       var text = JSON.stringify(d);   // als text/plain: einfache Anfrage ohne Vorabprüfung (CORS-„preflight“)
       // sendBeacon schickt immer Cookies mit (credentials: include) – bei fremder Adresse darum zuerst fetch ohne Credentials
@@ -86,7 +104,7 @@
       try { fetch(ZIEL, { method: "POST", body: text, headers: { "Content-Type": "text/plain;charset=UTF-8" }, keepalive: true, credentials: "omit" })["catch"](KEIN); } catch (e) { /* egal */ }
     }
     window.skaldenZaehler = senden;
-    window.skaldenHerkunft = function () { return { quelle: her.q, kampagne: her.k }; };
+    window.skaldenHerkunft = function () { var h = { quelle: her.q, kampagne: her.k }; if (istEigen()) h.eigen = true; return h; };
 
     // Landingpage: „Jetzt spielen“-Links bekommen die Herkunft als ?von= mit (sessionStorage gilt nur je Adresse – sie kommt sonst nicht ins Spiel)
     function istSpielLink(a) { return a && a.href && hostVon(a.href) === "spiel.skaldenfeld.com"; }

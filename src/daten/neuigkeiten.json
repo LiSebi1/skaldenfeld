@@ -2,6 +2,23 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.194",
+      "datum": "2026-12-26",
+      "uhrzeit": "11:33",
+      "titel": "Hinweise beim Handel",
+      "titel_en": "Trade notices",
+      "neu": [
+        "Behoben: Verkaufst du schnell hintereinander, zeigt das Spiel jetzt jeden Verkauf an.",
+        "Behoben: Gebäude, die hinter einem anderen stehen, lassen sich jetzt gut antippen. Noch ein Tipp wählt das dahinter.",
+        "Behoben: Im Freien Spiel entstehen neue Vorkommen nicht mehr mitten im Hafen."
+      ],
+      "neu_en": [
+        "Fixed: when you sell several times in a row, the game now shows every sale.",
+        "Fixed: buildings standing behind another one can now be tapped easily. Tap again to select the one behind.",
+        "Fixed: in free play, new deposits no longer appear in the middle of the harbour."
+      ]
+    },
+    {
       "version": "0.7.193",
       "datum": "2026-12-26",
       "uhrzeit": "11:00",

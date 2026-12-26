@@ -156,6 +156,7 @@ export async function kontoStart() {
     const r = await fetch("/api/ich", { credentials: "same-origin", headers: { "X-Sprache": SPRACHE } });
     const j = r.ok ? await r.json() : null;
     name = j ? j.name : null; anzeigeName = j ? j.anzeige || j.name : null;
+    if (j && j.test) try { window.skaldenEigenesGeraet?.(true); } catch (_) { /* Statistik (web/zaehler.js) darf nie stören */ }   // Testkonto: Gerät zählt getrennt
   } catch (_) { name = null; }
   if (name) { await beanspruchen(); await abgleich(); pulsAn(); }
   return name;
@@ -222,7 +223,7 @@ export function kontoPflicht(host, search) {
 const HAT_KONTO = "skaldenfeld-hat-konto";   // dieses Gerät hatte schon einmal ein Konto → Reiter „Anmelden“ zuerst
 
 // Herkunft aus dem Tab (web/zaehler.js, sessionStorage) für die Besucher-Statistik: der Server zählt sie nur, er speichert sie nicht im Konto
-const herkunftFuerStatistik = () => { try { const h = window.skaldenHerkunft?.() || {}; return h.quelle || h.kampagne ? { quelle: h.quelle || "", kampagne: h.kampagne || "" } : {}; } catch (_) { return {}; } };
+const herkunftFuerStatistik = () => { try { const h = window.skaldenHerkunft?.() || {}; return { ...(h.quelle || h.kampagne ? { quelle: h.quelle || "", kampagne: h.kampagne || "" } : {}), ...(h.eigen ? { eigen: true } : {}) }; } catch (_) { return {}; } };
 
 // ---------- Unsichtbares Rechenrätsel (gegen Bots) ----------
 // Beim Öffnen des Registrierfensters holt das Spiel eine Aufgabe vom Server und rechnet sie im Hintergrund (ca. 0,5–1,5 s auf

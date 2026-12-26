@@ -6,6 +6,8 @@
 //     Arbeitsspeicher und wechselt um Mitternacht (Europe/Vienna). Die Menge der Kennungen lebt nur bis Tagesende im Speicher.
 //   - Auf die Platte kommen nur Tages-Zusammenfassungen (<Datenordner>/statistik/JJJJ-MM-TT.json): Zähler je Seite, Quelle,
 //     Kampagne, Gerät, Land, Stunde und Trichterschritt. KEINE IP, KEIN User-Agent, keine Kennungen.
+//   - Eigene Geräte des Betreibers und Testkonten (Ereignis mit eg: 1, siehe web/zaehler.js) zählen NUR im getrennten Block „eigene“,
+//     in keiner anderen Zahl.
 //   - Tagesdateien werden nach 25 Monaten gelöscht (täglich aufräumen).
 //   - Admin: GET /admin/api/statistik (server/admin.js ruft auswertung() auf), Beschreibung in server/ADMIN-API.md.
 //
@@ -122,7 +124,9 @@ function origin(req) {   // Same-Origin oder erlaubter fremder Origin? → { ok,
 // ---------- Tagesdaten ----------
 const leerBereich = () => ({ besucher: 0, aufrufe: 0, seiten: {}, geraete: {}, laender: {}, bildschirme: {}, quellen: {}, kampagnen: {}, stdB: z24(), stdA: z24() });
 const leerEcht = () => ({ echt: 0, echtSeiten: {}, echtGeraete: {}, echtLaender: {}, echtQuellen: {}, tiefe: { 25: 0, 50: 0, 75: 0, 100: 0 }, dauer: { u10: 0, u30: 0, u120: 0, ue120: 0 }, klicksEcht: 0, klicksLaender: {} });
-const leerTag = (tag) => ({ v: 1, tag, web: { ...leerBereich(), ...leerEcht() }, spiel: leerBereich(), alle: leerBereich(), klicks: 0, stdK: z24(), reg: 0, stdR: z24(), regQuellen: {}, regKampagnen: {},
+const leerEigen = () => ({ besucher: 0, aufrufe: 0, geraete: {} });
+const leerEigene = () => ({ web: leerEigen(), spiel: leerEigen(), alle: leerEigen(), reg: 0 });
+const leerTag = (tag) => ({ v: 1, tag, eigene: leerEigene(), web: { ...leerBereich(), ...leerEcht() }, spiel: leerBereich(), alle: leerBereich(), klicks: 0, stdK: z24(), reg: 0, stdR: z24(), regQuellen: {}, regKampagnen: {},
   trichter: { jetzt_spielen: 0, reg_fenster: 0, registriert: 0, mission_start: 0, mission_sieg: 0 } });
 const zahlOk = (v) => (Number.isFinite(v) && v >= 0 ? v : 0);
 function zuTag(roh, tag) {   // Datei einlesen: fehlende/kaputte Teile mit Standardwerten auffüllen
@@ -143,6 +147,8 @@ function zuTag(roh, tag) {   // Datei einlesen: fehlende/kaputte Teile mit Stand
     for (const s of ["u10", "u30", "u120", "ue120"]) t.web.dauer[s] = zahlOk(Number(da[s]));
     t.web.klicksEcht = zahlOk(Number(q.klicksEcht)); t.web.klicksLaender = dict(q.klicksLaender);
   }
+  for (const b of ["web", "spiel", "alle"]) { const q = (r.eigene && r.eigene[b]) || {}; t.eigene[b] = { besucher: zahlOk(Number(q.besucher)), aufrufe: zahlOk(Number(q.aufrufe)), geraete: dict(q.geraete) }; }   // alte Dateien ohne „eigene“ → 0
+  t.eigene.reg = zahlOk(Number(r.eigene && r.eigene.reg));
   t.klicks = zahlOk(Number(r.klicks)); t.stdK = reihe(r.stdK); t.reg = zahlOk(Number(r.reg)); t.stdR = reihe(r.stdR);
   t.regQuellen = dictQ(r.regQuellen); t.regKampagnen = dictQ(r.regKampagnen);
   for (const s of TRICHTER_SCHRITTE) t.trichter[s] = zahlOk(Number(r.trichter && r.trichter[s]));
@@ -183,7 +189,7 @@ export function statistikAblage(verzeichnis, { jetzt = () => Date.now(), autoSpe
     heute = lies(w.tag) || leerTag(w.tag);   // nach einem Neustart am selben Tag: gespeicherte Zahlen weiterführen
     salz = randomBytes(24).toString("hex");
     // aktiv = Kennungen echter Besucher; aktivSeite/tiefe/dauer/klickEcht verhindern Doppelzählung (alles nur im Arbeitsspeicher, bis Mitternacht)
-    ids = { alle: new Map(), web: new Set(), spiel: new Set(), aktiv: new Set(), aktivSeite: new Set(), tiefe: new Set(), dauer: new Set(), klickEcht: new Set(), schritt: Object.fromEntries(TRICHTER_SCHRITTE.map((s) => [s, new Set()])) };
+    ids = { alle: new Map(), web: new Set(), spiel: new Set(), aktiv: new Set(), aktivSeite: new Set(), tiefe: new Set(), dauer: new Set(), klickEcht: new Set(), eigen: { web: new Set(), spiel: new Set(), alle: new Set() }, schritt: Object.fromEntries(TRICHTER_SCHRITTE.map((s) => [s, new Set()])) };
     live.clear(); schmutzig = false;
     return w;
   }
@@ -218,6 +224,15 @@ export function statistikAblage(verzeichnis, { jetzt = () => Date.now(), autoSpe
         if (e.e === "dauer" && !(typeof e.d === "number" && Number.isFinite(e.d) && e.d >= 0 && e.d <= MAX_DAUER)) return { ok: false, code: 400, grund: "Ungültige Dauer" };
       }
       const w = tagWechsel(t), id = kennung(String(ip || "?"), String(ua || ""));
+      if (e.eg === 1) {   // eigenes Gerät: nur im Block „eigene“ zählen, sonst nirgends
+        const g = geraetVon(ua, Number(e.tp) || 0);
+        for (const b of [ort, "alle"]) {
+          if (!ids.eigen[b].has(id)) { ids.eigen[b].add(id); heute.eigene[b].besucher++; mehr(heute.eigene[b].geraete, g); }
+          if (e.e === "seite") heute.eigene[b].aufrufe++;
+        }
+        vormerken();
+        return { ok: true, gezaehlt: true, eigen: true };
+      }
       const ctx = { geraet: geraetVon(ua, Number(e.tp) || 0), land: landVon(e.l), bildschirm: ["klein", "mittel", "gross"].includes(e.b) ? e.b : "unbekannt",
         quelle: quelleErmitteln({ quelle: e.q, ref: e.ref, ua }), kampagne: slug(e.k) };
       const neu = !ids[ort].has(id);
@@ -251,8 +266,10 @@ export function statistikAblage(verzeichnis, { jetzt = () => Date.now(), autoSpe
       return { ok: true, gezaehlt: true };
     },
     // Erfolgreiche Registrierung (aus /api/registrieren): Quelle/Kampagne vom Client, sonst die, die dieser Besucher heute hatte
-    registriert({ ip, ua, quelle, kampagne }) {
-      const t = jetzt(), w = tagWechsel(t), id = kennung(String(ip || "?"), String(ua || ""));
+    registriert({ ip, ua, quelle, kampagne, eigen }) {
+      const t = jetzt(), w = tagWechsel(t);
+      if (eigen === true) { heute.eigene.reg++; vormerken(); return; }   // vom eigenen Gerät aus angelegt: kein neuer Alpha-Tester
+      const id = kennung(String(ip || "?"), String(ua || ""));
       const bekannt = ids.alle.get(id) || {};
       const q = slug(quelle) ? schoenQuelle(quelle) : (bekannt.q || "direkt"), k = slug(kampagne) || (slug(quelle) ? "" : bekannt.k || "");
       heute.reg++; heute.stdR[w.stunde]++; mehr(heute.regQuellen, q); if (k) mehr(heute.regKampagnen, k + "|" + q);
@@ -345,11 +362,19 @@ export function statistikAblage(verzeichnis, { jetzt = () => Date.now(), autoSpe
         for (const [f, q] of [["geraete", wb.echtGeraete], ["laender", wb.echtLaender], ["quellen", wb.echtQuellen], ["klicksLaender", wb.klicksLaender]]) for (const [k, v] of Object.entries(q)) eV[f][k] = (eV[f][k] || 0) + v;
       }
       echt.seiten = liste(eV.seiten); echt.geraete = liste(eV.geraete); echt.laender = liste(eV.laender); echt.quellen = liste(eV.quellen); echt.klicksLaender = liste(eV.klicksLaender);
+      // Eigene Geräte (getrennt gezählt): Besuche je Tag und Gerät einmal, Aufrufe, Registrierungen
+      const eigene = { besucher: 0, aufrufe: 0, reg: 0 }, egG = {};
+      for (const tag of jetztTage) {
+        const d = api.tagDaten(tag); if (!d) continue;
+        const x = d.eigene[bk]; eigene.besucher += x.besucher; eigene.aufrufe += x.aufrufe; eigene.reg += d.eigene.reg;
+        for (const [k, v] of Object.entries(x.geraete)) egG[k] = (egG[k] || 0) + v;
+      }
+      eigene.geraete = liste(egG);
       const aktuell = summe(jetztTage), vor = z === 1 ? summe(vorTage, w.stunde) : summe(vorTage);
       const hatDaten = (tag) => { const d = api.tagDaten(tag); return !!d && (d.alle.besucher > 0 || d.reg > 0 || d.web.aufrufe > 0 || d.spiel.aufrufe > 0); };
       const leer = !jetztTage.some(hatDaten) && !vorTage.some(hatDaten);
       return { stand: t, heute: w.tag, stunde: w.stunde, tage: z, bereich, live: api.liveZahlen(), liveDetail: api.liveDetail(), von: jetztTage[0], bis: w.tag, vorVon: vorTage[0], vorBis: vorTage[vorTage.length - 1],
-        vorName: z === 1 ? "gestern bis zur gleichen Uhrzeit" : "Vorzeitraum", leer, aktuell, vor, echt, reihe, trichter: tri, herkunft, kampagnen,
+        vorName: z === 1 ? "gestern bis zur gleichen Uhrzeit" : "Vorzeitraum", leer, aktuell, vor, echt, eigene, reihe, trichter: tri, herkunft, kampagnen,
         geraete: liste(verteil("geraete")), laender: liste(verteil("laender")), seiten: liste(seiten) };
     },
   };

@@ -362,6 +362,19 @@ export function hafenAnlage(karte, themen) {
   }
 }
 
+// Felder (y * Breite + x), auf denen im Hafen etwas steht oder jemand geht: Steg, Stände, Kran, Kisten und die Wege der Arbeiter.
+// Dort darf nichts Neues entstehen (neue Vorkommen, funde.js). Stände und Kran ragen über ihr Feld hinaus: ein Feld Abstand.
+export function hafenFelder(karte, themen) {
+  const aus = new Set(), dazu = (x, y, r = 0) => { for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) aus.add((Math.floor(y) + b) * karte.breite + Math.floor(x) + a); };
+  for (const h of Object.values(hafenAnlage(karte, themen))) for (const a of h.kai ? [h, h.kai] : [h]) {
+    for (const k of a.steg.kacheln) dazu(k.x, k.y);
+    for (const s of [...a.staende, a.kran]) if (s) dazu(s.x, s.y, 1);
+    for (const k of a.kram || []) dazu(k.x, k.y);
+    for (const m of a.arbeiter) for (const p of m.weg) dazu(p.x, p.y);
+  }
+  return aus;
+}
+
 // ---------- Hafenarbeiter ----------
 // Lage eines Arbeiters zur Zeit t: Hat ein Schiff dieses Stegs angelegt, trägt er in ganzen Runden Last vom Stegende an
 // Land (hin) und zurück (z. B. Kisten ausladen, Säcke einladen). Ohne Schiff arbeitet er trotzdem (Meldung 16.12.2026):

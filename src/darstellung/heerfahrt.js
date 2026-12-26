@@ -21,6 +21,7 @@ import { speicher, kontoStart, abgleich, allesHochladen, angemeldet, zeigeAnmeld
 import { zeigeStartseite } from "./startseite.js";
 import { zeigeKriegsrat } from "./kriegsrat.js";
 import { fundeTakt } from "../logik/funde.js";
+import { hafenFelder } from "../logik/hafen.js";
 import { zeigeSpielstaende } from "./spielstandfenster.js";
 import { laden as platzLaden, platzSchluessel, PLAETZE as SPEICHERPLAETZE } from "../logik/spielstaende.js";
 import { zeigeAufstieg } from "./aufstieg.js";
@@ -370,8 +371,9 @@ async function start() {
   const toastBox = document.getElementById("toasts");
   // ziel (Gebiets-ID): Meldung antippen → die Karte fährt dorthin. Ohne Angabe: Ort des gerade gemeldeten Ereignisses.
   let toastOrt = null;
-  function toast(text, warn, lang, ziel = toastOrt) {
-    for (const t of toastBox.children) if (t.dataset.text === text) return;
+  // immer: Bestätigung einer eigenen Handlung (Verkauf, Söldner …) – kommt bei jedem Tipp, auch wenn derselbe Text noch zu sehen ist
+  function toast(text, warn, lang, ziel = toastOrt, immer = false) {
+    if (!immer) for (const t of toastBox.children) if (t.dataset.text === text) return;
     spurEintrag("ereignis", (warn ? "Warnung: " : "") + text);
     // Handy: höchstens 2 Meldungen gleichzeitig (sonst verdecken sie die Karte), Desktop 3.
     // Wichtige (lang) Meldungen bleiben – zuerst fliegen die älteren unwichtigen raus.
@@ -945,7 +947,7 @@ async function start() {
         const r = W.handeln(zustand, D, g.id, p.nr, id, art, themen, karte);
         if (!r.ok) { toast(r.grund, true); aktualisiere(true); return; }
         const warenText = (o) => Object.entries(o).map(([w, n]) => n + " " + res(w).icon + " " + rn(w)).join(" + ");
-        toast("⚖️ " + (art === "verkauf" ? tr("Verkauft: ", "Sold: ") : tr("Gekauft: ", "Bought: ")) + warenText(art === "verkauf" ? r.kosten : r.erhalt) + (art === "verkauf" ? " → +" + warenText(r.erhalt) : tr(" für ", " for ") + warenText(r.kosten)));
+        toast("⚖️ " + (art === "verkauf" ? tr("Verkauft: ", "Sold: ") : tr("Gekauft: ", "Bought: ")) + warenText(art === "verkauf" ? r.kosten : r.erhalt) + (art === "verkauf" ? " → +" + warenText(r.erhalt) : tr(" für ", " for ") + warenText(r.kosten)), false, false, undefined, true);
         nachAktion();
       } }, text);
     };
@@ -985,7 +987,7 @@ async function start() {
     if (!r.ok) { toast(r.grund, true); aktualisiere(true); return; }
     const st = W.soeldnerStand(zustand, D);
     toast(tr("🗡 Ein Söldner (" + (E.einheiten[typ]?.name || typ) + ") steht vor dem Handelsposten bereit" + (st.frei ? " – noch " + st.frei + " frei" : " – jetzt sind " + st.max + " im Dienst"),
-      "🗡 A mercenary (" + (tx(E.einheiten[typ], "name") || typ) + ") is ready outside the Trading Post" + (st.frei ? " – " + st.frei + " more free" : " – now " + st.max + " in service")), false, true);
+      "🗡 A mercenary (" + (tx(E.einheiten[typ], "name") || typ) + ") is ready outside the Trading Post" + (st.frei ? " – " + st.frei + " more free" : " – now " + st.max + " in service")), false, true, undefined, true);
     ansicht.setzeArmee?.(zustand.armee, E);
     nachAktion();
   }
@@ -1090,7 +1092,7 @@ async function start() {
   function schmiedeAuftrag(g, p, stufe, typ) {
     const r = W.schmieden(zustand, D, g.id, p.nr, stufe, themen, typ);
     if (!r.ok) { toast(r.grund, true); aktualisiere(true); return; }
-    toast(tr("⚒️ Der Schmied macht sich an die Arbeit", "⚒️ The smith gets to work"));
+    toast(tr("⚒️ Der Schmied macht sich an die Arbeit", "⚒️ The smith gets to work"), false, false, undefined, true);
     nachAktion();
   }
 
@@ -1296,11 +1298,11 @@ async function start() {
           const r = W.abreissen(zustand, D, g.id, p.nr);
           if (!r.ok) { toast(r.grund, true); return; }
           if (r.gestartet) {   // fertiges Gebäude: Abrissarbeiter kommt; Meldung „abgerissen“ folgt beim Abschluss
-            toast(tr("Abriss begonnen – ein Siedler kommt", "Demolition started – a settler is coming"));
+            toast(tr("Abriss begonnen – ein Siedler kommt", "Demolition started – a settler is coming"), false, false, undefined, true);
             if (!aufHandyZumPlatz(g, p)) nachAktion();
             return;
           }
-          toast((tx(typDef(gb.typ), "name") || i.name) + tr(" abgerissen", " demolished"));   // Baustelle: sofort weg
+          toast((tx(typDef(gb.typ), "name") || i.name) + tr(" abgerissen", " demolished"), false, false, undefined, true);   // Baustelle: sofort weg
           nachAktion();
         } }, wirklich ? tr("Wirklich abreißen? Nochmal tippen", "Really demolish? Tap again") : tr("Abreißen", "Demolish"))));
     }
@@ -1757,10 +1759,11 @@ async function start() {
     if (neuZeichnen) setTimeout(() => { ansicht.setzeZustand(zustand); aktualisiere(true); speichere(); }, 0);
   }
   // Freies Spiel: Ist Stein oder Erz irgendwo aufgebraucht, taucht anderswo ein neues Vorkommen auf (alle 2 s prüfen genügt)
-  let fundRest = 0;
+  let fundRest = 0, hafenGesperrt = null;   // neue Vorkommen nie im Hafen (Steg, Stände, Kran, Wege)
   function fundeSchritt(sek) {
     fundRest += sek; if (fundRest < 2) return;
-    const neu = fundeTakt(karte, zustand, fundRest); fundRest = 0;
+    if (!hafenGesperrt) try { hafenGesperrt = hafenFelder(karte, themen); } catch (_) { hafenGesperrt = new Set(); }
+    const neu = fundeTakt(karte, zustand, fundRest, hafenGesperrt); fundRest = 0;
     for (const f of neu) toast(tr("⛏️ Neues Vorkommen: " + rn(f.rohstoff) + " in " + gname(karte.gebiete.find((g) => g.id === f.gid)), "⛏️ New deposit: " + rn(f.rohstoff) + " in " + gname(karte.gebiete.find((g) => g.id === f.gid))), false, true, f.gid);
     if (neu.length) setTimeout(() => { ansicht.setzeZustand(zustand); aktualisiere(true); speichere(); }, 0);
   }

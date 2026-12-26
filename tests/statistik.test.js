@@ -170,11 +170,12 @@ server.close();
 
 // ---------- Zähl-Skript im Nachbau des Browsers ----------
 const zaehlerQuelle = readFileSync(new URL("../web/zaehler.js", import.meta.url), "utf8");
-function browser({ host = "skaldenfeld.com", pfad = "/", search = "", ua = UA_IPHONE, webdriver = false, referrer = "", links = [], speicher = {} } = {}) {
-  const gesendet = [], klicks = [], ersetzt = [];
+function browser({ host = "skaldenfeld.com", pfad = "/", search = "", ua = UA_IPHONE, webdriver = false, referrer = "", links = [], speicher = {}, lokal = {} } = {}) {
+  const gesendet = [], klicks = [], ersetzt = [], ziele = [];
   const sb = {
     navigator: { userAgent: ua, webdriver, language: "de-AT", maxTouchPoints: 5, sendBeacon: (u, t) => { gesendet.push({ via: "beacon", u, t, d: JSON.parse(t) }); return true; } },
-    location: { hostname: host, pathname: pfad, search, hash: "" },
+    location: { hostname: host, pathname: pfad, search, hash: "", replace: (u) => ziele.push(u) },
+    localStorage: { getItem: (k) => (k in lokal ? lokal[k] : null), setItem: (k, v) => { lokal[k] = String(v); }, removeItem: (k) => { delete lokal[k]; } },
     document: { referrer, hidden: false, readyState: "complete", querySelectorAll: () => links, addEventListener: (n, f) => { if (n === "click") klicks.push(f); } },
     sessionStorage: { getItem: (k) => (k in speicher ? speicher[k] : null), setItem: (k, v) => { speicher[k] = String(v); } },
     history: { state: null, replaceState: (s, t, u) => ersetzt.push(u) },
@@ -183,7 +184,7 @@ function browser({ host = "skaldenfeld.com", pfad = "/", search = "", ua = UA_IP
   };
   sb.window = sb; sb.window.innerWidth = 390;
   vm.createContext(sb); vm.runInContext(zaehlerQuelle, sb);
-  return { gesendet, klicks, ersetzt, speicher, sb };
+  return { gesendet, klicks, ersetzt, speicher, lokal, ziele, sb };
 }
 const bLand = browser({ search: "?utm_source=TikTok&utm_campaign=Alpha-Start", links: [{ href: "https://spiel.skaldenfeld.com" }, { href: "/web/agb.html" }] });
 const bLandKlick = (() => { const l = { href: "https://spiel.skaldenfeld.com" }, b = browser({ search: "?utm_source=tiktok", links: [l] }); b.klicks[0]({ target: { closest: () => l } }); return { b, l }; })();
@@ -433,4 +434,42 @@ test("Zähl-Skript: kein Zählen bei webdriver, Bot-Kennung, Zuschauer-Modus und
 test("Zähl-Skript: Testschalter ?zaehlen=test erlaubt das Zählen trotz webdriver – nur am Testserver", () => {
   gleich(bWdTest.gesendet.length, 1); gleich(bWdTest.gesendet[0].d.o, "web"); gleich(bWdTest.gesendet[0].u, "/api/zaehler");
   gleich(bTest.gesendet[0].d.o, "spiel");
+});
+
+// ---------- Eigene Geräte (Knopf „Das ist mein Gerät“) ----------
+test("Eigenes Gerät: der Knopf geht reihum Website → Spiel → Admin, merkt sich je Adresse und zählt dabei nichts", () => {
+  const w = browser({ search: "?meingeraet=1" }), s = browser({ host: "spiel.skaldenfeld.com", search: "?meingeraet=1" });
+  gleich([w.ziele, s.ziele], [["https://spiel.skaldenfeld.com/?meingeraet=1"], ["https://admin.skaldenfeld.com/admin/?meingeraet=1#statistik"]]);
+  gleich([w.lokal, s.lokal, w.gesendet.length + s.gesendet.length], [{ "skf-eigenes-geraet": "1" }, { "skf-eigenes-geraet": "1" }, 0]);
+  const aus = browser({ search: "?meingeraet=0", lokal: w.lokal });
+  gleich([aus.lokal, aus.ziele, aus.gesendet.length], [{}, ["https://spiel.skaldenfeld.com/?meingeraet=0"], 0]);
+  const quatsch = browser({ search: "?meingeraet=https://boese.example" });
+  gleich([quatsch.ziele, quatsch.lokal, quatsch.gesendet.length], [[], {}, 1], "nur 1 und 0 gelten, sonst normaler Besuch");
+});
+test("Eigenes Gerät: alle Ereignisse tragen eg: 1, fremde Geräte nie", () => {
+  const b = browser({ host: "spiel.skaldenfeld.com", lokal: { "skf-eigenes-geraet": "1" } });
+  b.sb.window.skaldenZaehler("reg_fenster");
+  gleich(b.gesendet.map((x) => x.d.eg), [1, 1]); gleich(b.sb.window.skaldenHerkunft().eigen, true);
+  const f = browser({ host: "spiel.skaldenfeld.com" }); gleich("eg" in f.gesendet[0].d, false); gleich("eigen" in f.sb.window.skaldenHerkunft(), false);
+  f.sb.window.skaldenEigenesGeraet(true); f.sb.window.skaldenZaehler("online"); gleich(f.gesendet[1].d.eg, 1, "Testkonto angemeldet: ab da getrennt");
+});
+test("Eigenes Gerät: zählt nur im Block „eigene“ – nicht bei Besuchern, Trichter, Registrierungen und „gerade online“", () => {
+  const o = mkdtempSync(join(tmpdir(), "skf-stat-eigen-")), s = statistikAblage(o, { jetzt: () => zeit, autoSpeichern: false });
+  const z = (ua, e) => s.zaehlen({ ip: "1.2.3.4", ua, e });
+  z(UA_IPHONE, seite({ eg: 1 })); z(UA_IPHONE, seite({ eg: 1 })); z(UA_IPHONE, { e: "seite", o: "spiel", eg: 1 }); z(UA_IPHONE, { e: "jetzt_spielen", o: "web", eg: 1 }); z(UA_IPHONE, { e: "aktiv", o: "web", s: "/", eg: 1 });
+  s.registriert({ ip: "1.2.3.4", ua: UA_IPHONE, eigen: true });
+  z(UA_WIN, seite());
+  const pruefe = (a, wo) => {
+    gleich(a.eigene, { besucher: 1, aufrufe: 3, reg: 1, geraete: [{ name: "iPhone", n: 1 }] }, wo);
+    gleich([a.aktuell.besucher, a.aktuell.aufrufe, a.aktuell.klicks, a.aktuell.reg, a.aktuell.echt, a.trichter.besucher, a.trichter.jetzt_spielen, a.trichter.registriert], [1, 1, 0, 0, 0, 1, 0, 0], wo);
+    gleich(a.geraete, [{ name: "Windows", n: 1 }], wo);
+  };
+  const a = s.auswertung({ tage: 1 }); pruefe(a, "laufend"); gleich(a.live, { web: 1, spiel: 0 });
+  gleich(s.auswertung({ tage: 1, bereich: "web" }).eigene.aufrufe, 2); gleich(s.auswertung({ tage: 1, bereich: "spiel" }).eigene.aufrufe, 1);
+  s.flush(); pruefe(statistikAblage(o, { jetzt: () => zeit, autoSpeichern: false }).auswertung({ tage: 1 }), "nach Neustart aus der Datei");
+  z(UA_ANDROID, seite({ eg: "1" })); gleich(s.auswertung({ tage: 1 }).eigene.besucher, 1, "nur die Zahl 1 gilt");
+});
+test("Eigenes Gerät: alte Tagesdateien ohne den Block zählen als 0", () => {
+  gleich(leerWoche.eigene, { besucher: 0, aufrufe: 0, reg: 0, geraete: [] });
+  gleich(altStat.auswertung({ tage: 7 }).eigene, { besucher: 0, aufrufe: 0, reg: 0, geraete: [] });
 });

@@ -32,3 +32,16 @@ test("Leerer Bauplatz hinter einem Haus ist antippbar (Fehler vom 25.12.2026: No
   gleich(gebaeudeUnter([haus], 97, 175)?.nr, 0, "der Umriss des Hauses reicht bis über den Platz");
   gleich([trefferWahl([haus, platz(true)], 97, 175).nr, trefferWahl([haus, platz(false)], 97, 175).nr, trefferWahl([haus], 100, 200).nr], [4, 0, 0]);
 });
+
+test("Getreidefarm hinter einer Turm-Baustelle ist antippbar (Fehler vom 26.12.2026), der Turm auch", () => {
+  const farm = { cx: 100, cy: 100, typ: "getreidefarm", id: "g", nr: 1 }, turm = { cx: 125, cy: 135, typ: "wachturm", id: "g", nr: 2 }, k = [farm, turm];
+  for (const [x, y] of [[100, 80], [110, 85], [112, 78], [90, 95], [80, 80]]) gleich(trefferWahl(k, x, y).nr, 1, "Farm bei " + x + "/" + y);
+  for (const [x, y] of [[125, 135], [125, 100], [135, 85], [120, 118]]) gleich(trefferWahl(k, x, y).nr, 2, "Turm bei " + x + "/" + y);
+});
+test("Noch ein Tipp auf dieselbe Stelle wählt das Gebäude dahinter und dann wieder das erste; liegt dort nur eines, bleibt es", () => {
+  const farm = { cx: 100, cy: 100, typ: "getreidefarm", id: "g", nr: 1 }, turm = { cx: 125, cy: 135, typ: "wachturm", id: "g", nr: 2 }, k = [farm, turm];
+  gleich([trefferWahl(k, 110, 85).nr, trefferWahl(k, 110, 85, { id: "g", nr: 1 }).nr, trefferWahl(k, 110, 85, { id: "g", nr: 2 }).nr], [1, 2, 1]);
+  gleich(trefferWahl(k, 80, 80, { id: "g", nr: 1 }).nr, 1); gleich(trefferWahl(k, 110, 85, { id: "anderes", nr: 1 }).nr, 1, "andere Auswahl: das nächste");
+  const platz = { cx: 100, cy: 100 + 1e-3, kachel: true, leer: false, id: "g", nr: 1 }; gleich(trefferWahl([farm, platz], 100, 98, { id: "g", nr: 1 }).nr, 1, "Kachel und Haus sind dasselbe");
+  const leer = { cx: 100, cy: 76, kachel: true, leer: true, id: "g", nr: 9 }; gleich([trefferWahl([farm, leer], 100, 78).nr, trefferWahl([farm, leer], 100, 78, { id: "g", nr: 9 }).nr], [9, 1]);
+});

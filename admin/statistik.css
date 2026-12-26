@@ -14,6 +14,13 @@
 .st-tabelle.st-tabelle-schmal th, .st-tabelle.st-tabelle-schmal td { padding-left: 6px; padding-right: 6px; }
 .st-tabelle td.st-echt { color: var(--gut); font-weight: 800; }
 .st-kacheln .kachel { min-width: 0; }
+.st-mein { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 14px; }
+.st-mein-text { flex: 1 1 260px; min-width: 0; }
+.st-mein h2 { margin: 0 0 4px; }
+.st-mein p { margin: 0; }
+.st-mein .st-hinweis-klein { flex: 1 1 100%; }
+.st-mein .knopf { min-height: 44px; }
+.st-mein .knopf.an { border-color: rgba(111,191,115,.55); color: var(--gut); }
 .st-raster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
 .st-delta { font-weight: 800; font-variant-numeric: tabular-nums; }
 .st-delta.auf { color: var(--gut); }
