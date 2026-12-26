@@ -568,7 +568,7 @@ export class GebietskarteAnsicht {
         const H = kt.hoehe, pr = this.praegung?.[k];
         const offen = (nx, ny) => nx >= 0 && ny >= 0 && nx < W && ny < H && (kt.gebietVon[ny * W + nx] < 0 || BODEN[kt.boden[ny * W + nx]] !== "fels");
         zeichneFelsKachel(g, { mx: px, my: py + HH, hw: HW, hh: HH, offen: { nw: offen(x - 1, y), no: offen(x, y - 1), so: offen(x + 1, y), sw: offen(x, y + 1) },
-          h1: hash2(saat + 31, x, y), h2: hash2(saat + 32, x, y), h3: hash2(saat + 33, x, y), kalt: pr === "frost", raben: istRaben(pr), reif: pr === "rabenfrost", fein });
+          h1: hash2(saat + 31, x, y), h2: hash2(saat + 32, x, y), h3: hash2(saat + 33, x, y), kalt: pr === "frost" || (!pr && kt.gebiete[k].thema === "frost"), raben: istRaben(pr), reif: pr === "rabenfrost", fein });
       } else if (fein && sicht !== "nebel") this._bodenDetail(g, BODEN[b], x, y, px, py + HH, k < 0, k >= 0 ? this.praegung?.[k] : null);
     }
     if (fein) {
@@ -663,7 +663,7 @@ export class GebietskarteAnsicht {
       zeichneBaum(g, cx, cy, { art: d.art, variante: r, variante2: r2, boden: bn, stil: pr === "frost" ? "frost" : pr === "rabenfrost" ? "kahlfrost" : "kahl" });
       return;
     }
-    if (pr === "frost") bn = "schnee";   // Felsen/Tannen kalt
+    if (pr === "frost" || (!pr && bn === "fels" && this.karte.gebiete[this.karte.gebietVon[d.y * this.karte.breite + d.x]]?.thema === "frost")) bn = "schnee";   // Felsen/Tannen kalt; Erz im Schneegebiet liegt auf Fels und ist trotzdem verschneit (Schneekamm)
     if (d.art === "erz" && this._nutzbar && !this._nutzbar.has(d.erz + "erz")) d = { ...d, art: "felsen" };   // Erz hier (noch) nicht abbaubar
     const s = (0.85 + r * 0.3) * skala;
     g.save(); g.translate(cx, cy); g.scale(s, s);

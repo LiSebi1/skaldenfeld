@@ -59,3 +59,30 @@ test("Einbau: Knopf nur im Freien Spiel mit Aufstieg, Neustart legt den Baum neu
   wahr(html.includes('id="b-aufstieg"') && html.includes('id="aufstieg-knopf"'));
   wahr(h.includes("const an = !!(freiWahl && zustand.aufstieg)") && /zustand = neuerStand\(\);\r?\n    freiAnlegen\(\);/.test(h));
 });
+test("Bauplatz und Gebiet nennen, was noch gesperrt ist: Kai → Handelsposten, Bedingungen → passendes Feld (Wunsch 25.12.2026)", () => {
+  const { karte, z } = start("dreibund", 0), kai = karte.gebiete.find((g) => g.id === "seeweide").bauplaetze.find((p) => p.kai).nr, typen = (gid, nr) => W.bauNochGesperrt(karte, z, D, gid, nr, T).map((o) => o.typ);
+  z.besitz.seeweide = "spieler"; gleich(typen("seeweide", kai), [], "alles offen: nichts gesperrt");
+  AF.aufstiegStarten(z); const vor = JSON.stringify(z);
+  gleich(typen("seeweide", kai), ["handelsposten"]); gleich(AF.fehlt("handelsposten", 1).id, "handel");
+  const wald = typen("nordhain", 1); wahr(wald.includes("kriegerhalle") && !wald.includes("haus") && !wald.includes("handelsposten") && !wald.includes("mine"), wald.join());
+  gleich(JSON.stringify(z), vor, "Zustand bleibt unverändert");
+  const f = (b) => AF.feldFuerBedingung(b, z)?.id || null;
+  gleich([f({ art: "krieger", n: 4 }), f({ art: "gebaeude", typ: "steinmetz", stufe: 1, n: 1 }), f({ art: "gebaeude", typ: "steinmetz", stufe: 2, n: 1 }), f({ art: "gebaeude", typ: "wachturm", stufe: 1, n: 1 }), f({ art: "bewohner", n: 8 })], ["krieger", null, "steinbau", "turm", null]);
+  delete z.aufstieg; gleich(f({ art: "gebaeude", typ: "wachturm", stufe: 1, n: 1 }), null);
+});
+test("Wo gibt es Erz und Häfen? Eigene Gebiete zuerst, leere Vorkommen fallen weg", () => {
+  const { karte, z } = start("dreibund", 0), ids = (b) => AF.woGibtEs(b, z, karte)?.map((x) => x.id + (x.eigen ? "*" : "")).sort(), erz = { art: "merkmal", merkmal: "erz" };
+  gleich(ids(erz), ["erzhang", "moorsenke", "schneekamm", "steinfeld"]); z.besitz.steinfeld = "spieler"; gleich(AF.woGibtEs(erz, z, karte)[0], { id: "steinfeld", eigen: true });
+  z.vorrat.moorsenke.kupfererz = 0; gleich(ids({ art: "lager", ware: "kupfererz", n: 15 }), ["erzhang", "schneekamm", "steinfeld*"]);
+  gleich(ids({ art: "merkmal", merkmal: "hafen" }), ["moorsenke", "seeweide", "uferweide"]); gleich([AF.woGibtEs({ art: "bewohner", n: 8 }, z, karte), AF.woGibtEs({ art: "lager", ware: "bronze", n: 10 }, z, karte)], [null, null]);
+});
+test("Erz ist im Aufstieg von Anfang an sichtbar, auch wenn die Mine noch gesperrt ist; in Missionen bleibt es wie bisher", () => {
+  const { z } = start("dreibund", 0); AF.aufstiegStarten(z); const da = W.nutzbareRohstoffe(z, D);
+  wahr(["kupfererz", "zinnerz", "eisenerz", "stein"].every((r) => da.has(r)), [...da].join()); wahr(!da.has("bronze"), "Barren erst mit der Schmelze");
+  delete z.aufstieg; wahr(!W.nutzbareRohstoffe(z, D).has("kupfererz"), "ohne Mine und ohne Aufstieg: gewöhnliche Felsen");
+});
+test("Nachwachsen kann nur Holz: Metall wird hergestellt, Stein und Erz werden abgebaut", () => {
+  const n = (id) => T.ressourcen[id].name, s = (...ids) => W.ohneZuwachsText(ids, n);
+  gleich([s("holz"), s("eisen"), s("kupfererz", "zinnerz"), s("nahrung"), s("stein", "bronze")], ["Holz wächst gerade nicht nach", "Eisen wird gerade nicht hergestellt", "Kupfererz und Zinnerz werden gerade nicht abgebaut", "Nahrung kommt gerade nicht dazu", "Bronze wird gerade nicht hergestellt, Stein wird gerade nicht abgebaut"]);
+  for (const id of Object.keys(T.ressourcen)) wahr(id === "holz" || !/wächst/.test(s(id)), id);
+});

@@ -88,8 +88,8 @@ function zielKurz(b, ware) {
     : b.art === "gebaeude" ? (b.typ === "mine" ? t("Minen", "mines") : t("Hütten", "huts")) : b.merkmal === "erz" ? t("Gebiet mit Erz", "Territory with ore") : t("Gebiet mit Hafen", "Territory with harbour");
 }
 
-// o: { z, karte, ware(id) → Name, onFrei(id, neuerRang), onMerk(), onZu(), wahl? (Feld, das zuerst gewählt ist) }
-export function zeigeAufstieg({ z, karte, ware, onFrei, onMerk, onZu, wahl = null }) {
+// o: { z, karte, ware(id) → Name, ort(bedingung) → Text, wo es das gibt, onFrei(id, neuerRang), onMerk(), onZu(), wahl? (Feld, das zuerst gewählt ist) }
+export function zeigeAufstieg({ z, karte, ware, ort = () => "", onFrei, onMerk, onZu, wahl = null }) {
   document.getElementById("aufstieg")?.remove();
   if (!document.getElementById("aufstieg-css")) document.head.append(el("style", { id: "aufstieg-css" }, CSS));
   const frei = () => z.aufstieg.frei, status = (id) => feldZustand(id, z, karte), vorher = document.activeElement;
@@ -129,7 +129,7 @@ export function zeigeAufstieg({ z, karte, ware, onFrei, onMerk, onZu, wahl = nul
       : (s === "gesperrt" ? (f.rang > R ? t("Erst ab Rang ", "Only from rank ") + f.rang + punkt : t("Vorher nötig: ", "Needed first: ") + vor.join(", ") + punkt) : "")
         + t("Ziel: ", "Goal: ") + zielText(f.bedingung, ware) + (s === "offen" && f.bedingung.art !== "merkmal" ? t(` (${p.ist} von ${p.soll})`, ` (${p.ist} of ${p.soll})`) : "") + ".";
     const m = gemerkt(z, wahl), n = wegZu(wahl, frei()).length;
-    fuss.replaceChildren(el("img", { alt: "", src: bild(f) }), el("div", { class: "af-wort" }, el("h3", {}, tx(f, "name")), el("p", {}, tx(f, "nutzen")), el("p", {}, zeile, hinweis ? el("b", { class: "af-hinweis" }, " " + hinweis) : null)),
+    fuss.replaceChildren(el("img", { alt: "", src: bild(f) }), el("div", { class: "af-wort" }, el("h3", {}, tx(f, "name")), el("p", {}, tx(f, "nutzen")), el("p", {}, zeile, s !== "frei" && s !== "bereit" ? ort(f.bedingung) : "", hinweis ? el("b", { class: "af-hinweis" }, " " + hinweis) : null)),
       s === "frei" || s === "bereit" ? null : el("button", { type: "button", class: "af-ziel", id: "af-ziel", "aria-pressed": String(m), onclick: () => {
         const r = merken(z, wahl);
         hinweis = r.ok ? "" : t("Höchstens " + MERK_MAX + " Ziele – entferne zuerst eines.", "At most " + MERK_MAX + " goals – remove one first.");

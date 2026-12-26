@@ -88,6 +88,7 @@ await import("./aufstieg-auswahl.test.js");
 await import("./aufstieg-ablauf.test.js");
 await import("./zwischenziele.test.js");
 await import("./forderungen.test.js");
+await import("./forderungenrunde.test.js");
 await import("./meistern.test.js");
 await import("./zwei-doerfer.test.js");
 await import("./freies-spiel-ablauf.test.js");

@@ -2,6 +2,27 @@
   "_hinweis": "Update-Verlauf für Spieler (im Spiel unter „📜 Neuigkeiten“). Neueste Version zuerst. Nur, was Spieler merken – nichts Technisches (Server, Admin, Tests). Bei jedem Release mitpflegen. Englische Felder (titel_en, neu_en, verbessert_en, behoben_en – gleich lange Listen) bei jedem Release mitpflegen. Optional je Eintrag: \"bilder\": [\"web/bilder/neu/<datei>.jpg\"] (Pfad ab Projektordner, nur unter web/, jpg/png/webp/gif bis 8 MB) – die tägliche Discord-Zusammenfassung hängt höchstens 4 Bilder an; im Spiel selbst werden sie nicht angezeigt.",
   "versionen": [
     {
+      "version": "0.7.191",
+      "datum": "2026-12-26",
+      "uhrzeit": "00:20",
+      "titel": "Neue Bedingungen nach dem Meistern",
+      "titel_en": "New conditions after mastering",
+      "neu": [
+        "Hast du im Freien Spiel eine Karte gemeistert, haben die Gebiete beim nächsten Dorf dort neue Bedingungen. Bis dahin bleiben sie gleich.",
+        "Im Aufstieg zeigt der Bauplatz auch, was hier noch gesperrt ist. Ein Tipp führt direkt zum Feld im Baum.",
+        "Fehlt dir Erz oder ein Hafen, nennt das Spiel jetzt die Gebiete, in denen es das gibt.",
+        "Behoben: Im Aufstieg sahen Erzbrocken wie normale Steine aus, solange die Mine gesperrt war. Der Schneekamm hat jetzt auch Kupfer und Zinn.",
+        "Freies Spiel und Rangliste haben oben denselben Kopf wie die Kampagne: Mit „⌂ Start“ kommst du überall zurück."
+      ],
+      "neu_en": [
+        "Once you have mastered a map in free play, the territories have new conditions for your next village there. Until then they stay the same.",
+        "In Rise, a building plot also shows what is still locked there. One tap takes you to the field in the tree.",
+        "If you are missing ore or a harbour, the game now names the territories that have it.",
+        "Fixed: in Rise, ore rocks looked like ordinary stones while the mine was locked. Snow Ridge now also has copper and tin.",
+        "Free play and the leaderboard now have the same header as the campaign: “⌂ Start” takes you back everywhere."
+      ]
+    },
+    {
       "version": "0.7.190",
       "datum": "2026-12-25",
       "uhrzeit": "23:45",

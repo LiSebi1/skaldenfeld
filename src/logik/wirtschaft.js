@@ -62,6 +62,7 @@ export function nutzbareRohstoffe(z, D) {
   const s = new Set(["holz", "nahrung", "silber"]);
   for (const [typ, d] of Object.entries(D.gebaeude || {})) {
     const max = maxStufe(z, D, typ);
+    if (z.aufstieg) for (const id of d.rohstoff || []) s.add(id);   // Aufstieg: alles lässt sich noch freischalten – Erz muss man suchen können, bevor die Mine frei ist
     if (max < 1) continue;
     for (const id of d.rohstoff || []) s.add(id);
     if (d.ertrag_umgebung) s.add(d.ertrag_umgebung);
@@ -94,6 +95,13 @@ export function lagerPlatzFuer(z, D, id) { return istBegrenzt(D, id) ? Math.max(
 // (Zuwachs ≤ 0), oder { sek: null, zuKlein: [ids] } wenn das Lager für die Menge nicht reicht.
 // kosten (optional): dann zählt die GENAUE Restmenge kosten − Lager (das Lager füllt sich stetig, fehlt ist aufgerundet) –
 // so zählt die Anzeige sekündlich herunter.
+// Satz für Waren, von denen gerade nichts dazukommt. „Nachwachsen“ kann nur Holz (Hinweis Sebastian 25.12.2026: „Eisen wächst nicht nach“ war falsch)
+export function ohneZuwachsText(ids, name) {
+  const art = (id) => (id === "holz" ? 0 : ["bronze", "eisen", "stahl", "kohle"].includes(id) ? 1 : id === "stein" || id.endsWith("erz") ? 2 : 3);
+  const satz = [[t("wächst gerade nicht nach", "is not growing back right now")], [t("wird gerade nicht hergestellt", "is not being made right now"), t("werden gerade nicht hergestellt", "are not being made right now")],
+    [t("wird gerade nicht abgebaut", "is not being mined right now"), t("werden gerade nicht abgebaut", "are not being mined right now")], [t("kommt gerade nicht dazu", "is not coming in right now"), t("kommen gerade nicht dazu", "are not coming in right now")]];
+  return [0, 1, 2, 3].map((a) => ids.filter((id) => art(id) === a)).map((l, a) => (l.length ? l.map(name).join(t(" und ", " and ")) + " " + satz[a][l.length > 1 ? 1 : 0] : "")).filter(Boolean).join(", ");
+}
 export function wartezeit(z, D, fehlt, bilanz, kosten) {
   if (kosten) fehlt = Object.fromEntries(Object.keys(fehlt || {}).map((id) => [id, id in kosten ? Math.max(0, kosten[id] - (z.lager[id] || 0)) : fehlt[id]]));
   const ids = Object.keys(fehlt || {}).filter((id) => fehlt[id] > 1e-9);
@@ -313,6 +321,12 @@ export function bauOptionen(karte, z, D, gid, nr, namen) {
 // Was das Bau-Menü eines Bauplatzes zeigt (Wunsch 15.12.2026): nur, was hier wirklich geht – kein Langhaus, nichts
 // noch nicht Freigeschaltetes, keine einmaligen Gebäude, die schon stehen, nichts, was zu Gebiet/Platz nicht passt
 // (Fischer ohne Wasser, Mine ohne Erz, Steinbruch ohne Stein, Hof nur auf Weideland …). Bleibt drin, wenn nur Rohstoffe fehlen.
+// Was hier hinpasst, aber noch nicht freigeschaltet ist (Aufstieg im Freien Spiel): geprüft, als wäre alles offen
+export function bauNochGesperrt(karte, z, D, gid, nr, namen) {
+  const gesperrt = Object.keys(D.gebaeude).filter((typ) => typ !== "langhaus" && maxStufe(z, D, typ) < 1); if (!gesperrt.length) return [];
+  const offen = { ...z, freigeschaltet: { ...z.freigeschaltet, ...Object.fromEntries(gesperrt.map((typ) => [typ, 1])) } };
+  return bauMenueOptionen(karte, offen, D, gid, nr, namen).filter((o) => gesperrt.includes(o.typ));
+}
 export function bauMenueOptionen(karte, z, D, gid, nr, namen) {
   return bauOptionen(karte, z, D, gid, nr, namen).filter((o) => o.typ !== "langhaus" && !o.gesperrt && !o.einmal && !o.ort);
 }

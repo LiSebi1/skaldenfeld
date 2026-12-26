@@ -234,6 +234,24 @@ export function gebaeudeText(typ, stufe, n) {
   return stufe > 1 ? satz(h[1] + " auf Stufe " + stufe, "the " + h[4] + " at level " + stufe) : satz(h[0], h[3]);
 }
 
+// Welches Feld muss erst frei sein, damit eine Bedingung überhaupt erfüllbar ist? null = nichts im Weg (oder „Alles offen“)
+export function feldFuerBedingung(bedingung, z) {
+  if (!z.aufstieg) return null;
+  const [typ, stufe] = bedingung.art === "gebaeude" ? [bedingung.typ, bedingung.stufe || 1] : bedingung.art === "krieger" ? ["kriegerhalle", 1] : [null, 0];
+  return typ && (z.freigeschaltet?.[typ] || 0) < stufe ? fehlt(typ, stufe) : null;
+}
+
+// Welche Gebiete haben, was eine Bedingung braucht (Erz, Hafen)? Eigene zuerst. null = Ort spielt keine Rolle
+const ERZE = ["kupfererz", "zinnerz", "eisenerz"];
+export function woGibtEs(bedingung, z, karte) {
+  const erze = bedingung.art === "merkmal" && bedingung.merkmal === "erz" ? ERZE : bedingung.art === "gebaeude" && bedingung.typ === "mine" ? ERZE : bedingung.art !== "lager" ? null
+    : ERZE.includes(bedingung.ware) ? [bedingung.ware] : null;
+  const passt = erze ? (g) => erze.some((r) => (z.vorrat?.[g.id]?.[r] ?? g.ressourcen?.[r] ?? 0) > 0) : bedingung.merkmal === "hafen" ? (g) => g.bauplaetze.some((p) => p.kai) : null;
+  if (!passt) return null;
+  const l = karte.gebiete.filter(passt), eigen = (g) => z.besitz[g.id] === "spieler";
+  return [...l.filter(eigen), ...l.filter((g) => !eigen(g))].map((g) => ({ id: g.id, eigen: eigen(g) }));
+}
+
 export function zielText(bedingung, warenName) {
   if (!bedingung) return t("Ziel", "Goal");
   const n = bedingung.n || 1;

@@ -2,6 +2,7 @@
 // Server-API (server/rangliste.js). Reine Anzeige – Wertung, Plausibilität und Zeit stehen in ../logik/herausforderung.js bzw. am Server.
 // Der Server liefert Herausforderung + Tabelle in GET /api/rangliste; Texte kommen zweisprachig (titel/titel_en …) und werden mit tx() gelesen.
 
+import { menueKopf } from "./menuekopf.js";
 import { t, tx, SPRACHE } from "../sprache.js";
 import { wertText, restZerlegt } from "../logik/herausforderung.js";
 import { LAENDER } from "../logik/laender.js";
@@ -203,19 +204,20 @@ export async function zeigeLandWahl() {
 const CSS = `
 #rl-fenster{--holz:#161311;--holz2:#221b17;--holz3:#31261f;--dim:#b3a58d;--gold:#e6bc52;--glut2:#ffb35c;--frost:#8fd3f4;--gut:#7ccf6f;--rot:#f08a76;
   position:fixed;inset:0;z-index:60;overflow:auto;overflow-x:hidden;isolation:isolate;color:#f0e7d6;font:15px/1.45 'Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;
-  padding:calc(24px + var(--sat,0px)) max(16px,var(--sar,0px)) calc(40px + var(--sab,0px)) max(16px,var(--sal,0px))}
+  padding:calc(12px + var(--sat,0px)) calc(14px + var(--sar,0px)) calc(40px + var(--sab,0px)) calc(14px + var(--sal,0px))}
 #rl-fenster *{box-sizing:border-box}
 #rl-fenster::before{content:"";position:fixed;inset:0;z-index:-2;background:#0b1626 url(web/bilder/szene-fjord-poster.webp) center 35%/cover}
 #rl-fenster::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(11,9,8,.72)}
 #rl-fenster .rl-box{max-width:760px;margin:0 auto;background:linear-gradient(180deg,rgba(40,31,25,.97),rgba(22,18,15,.97));border:1px solid rgba(230,188,82,.35);border-radius:20px;box-shadow:0 30px 80px rgba(0,0,0,.6);overflow:hidden}
 #rl-fenster .rl-kopf{height:150px;background:#0b1626 center 40%/cover;position:relative}
 #rl-fenster .rl-kopf::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(22,18,15,0) 30%,rgba(30,23,19,1))}
-#rl-fenster .rl-marken{position:absolute;left:14px;right:60px;top:12px;z-index:1;display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between}
+#rl-fenster .rl-marken{position:absolute;left:14px;right:14px;top:12px;z-index:1;display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between}
 #rl-fenster .rl-woche{font-size:12px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;background:rgba(11,9,8,.75);border:1px solid rgba(230,188,82,.4);color:var(--gold);border-radius:999px;padding:4px 11px}
 #rl-fenster .rl-frist{font-size:12.5px;font-weight:800;background:rgba(11,9,8,.75);border-radius:999px;padding:4px 11px;color:var(--frost)}
 #rl-fenster .rl-zu{position:absolute;right:12px;top:10px;z-index:2;width:38px;height:38px;border-radius:50%;border:1px solid rgba(240,231,214,.25);background:rgba(11,9,8,.75);color:#f0e7d6;font-size:18px;cursor:pointer;padding:0}
 #rl-fenster .rl-inh{padding:0 20px 20px;margin-top:-34px;position:relative;z-index:1}
-#rl-fenster h1{font:700 clamp(32px,5vw,44px)/1 'Grenze Gotisch',Georgia,serif;margin:0 0 6px;color:#f0e7d6}
+#rl-fenster .m-kopf{margin-bottom:14px}
+#rl-fenster .rl-box h1{font:700 clamp(32px,5vw,44px)/1 'Grenze Gotisch',Georgia,serif;margin:0 0 6px;color:#f0e7d6}
 #rl-fenster .rl-regel{color:var(--dim);font-weight:700;margin:0 0 12px;max-width:42em}
 #rl-fenster .rl-wertung{display:inline-flex;gap:8px;align-items:center;background:rgba(240,135,44,.12);border:1px solid rgba(240,135,44,.4);color:var(--glut2);border-radius:10px;padding:6px 11px;font-weight:900;font-size:14px;margin-bottom:14px}
 #rl-fenster .rl-zeile2{display:flex;gap:12px;align-items:stretch;flex-wrap:wrap;margin-bottom:16px}
@@ -312,14 +314,14 @@ export function zeigeRangliste(opts) {
   const rl = opts.rl;
   let ab = () => {};
   const zu = () => { ab(); wurzel.remove(); opts.onZu?.(); };
-  const schliess = el("button", { type: "button", class: "rl-zu", "aria-label": t("Schließen", "Close"), onclick: zu }, "✕");
+  const kopf = menueKopf({ titel: t("Rangliste", "Leaderboard"), unter: t("Wochen-Herausforderung", "Weekly challenge"), onStart: zu });
   let inhalt;
   if (!rl || rl.zustand === "keine" || rl.zustand === "startet") {
     const text = !rl ? t("Die Rangliste ist gerade nicht erreichbar. Versuch es gleich noch einmal.", "The leaderboard is not reachable right now. Please try again in a moment.")
       : rl.zustand === "startet" ? t("Die nächste Herausforderung startet am Montag um 00:00 Uhr (Wiener Zeit). Dann könnt ihr euch eine Woche lang um den ersten Platz streiten.", "The next challenge starts on Monday at 00:00 (Vienna time). Then you have a week to fight for first place.")
       : t("Gerade läuft keine Herausforderung – bald geht es weiter.", "No challenge is running right now – back soon.");
     inhalt = el("div", { class: "rl-box" },
-      el("div", { class: "rl-kopf", style: "background-image:" + kopfBild(rl || {}) }, el("div", { class: "rl-marken" }, el("span", { class: "rl-woche" }, t("🏆 Wochen-Rangliste", "🏆 Weekly leaderboard"))), schliess),
+      el("div", { class: "rl-kopf", style: "background-image:" + kopfBild(rl || {}) }, el("div", { class: "rl-marken" }, el("span", { class: "rl-woche" }, t("🏆 Wochen-Rangliste", "🏆 Weekly leaderboard")))),
       el("div", { class: "rl-inh" }, el("h1", {}, rl && rl.zustand === "startet" ? t("Startet Montag", "Starts Monday") : t("Wochen-Rangliste", "Weekly leaderboard")), el("p", { class: "rl-regel" }, text),
         vorwocheFuss(rl)));
   } else {
@@ -345,7 +347,7 @@ export function zeigeRangliste(opts) {
     inhalt = el("div", { class: "rl-box" },
       el("div", { class: "rl-kopf", style: "background-image:" + kopfBild(rl) },
         el("div", { class: "rl-marken" }, el("span", { class: "rl-woche" }, el("span", { class: "rl-lang" }, t("🏆 Wochen-Herausforderung · ", "🏆 Weekly challenge · ")), el("span", { class: "rl-kurz" }, "🏆 "), t("KW " + kw, "Week " + kw)),
-          el("span", { class: "rl-frist" }, t("endet So 23:59 · ", "ends Sun 23:59 · ") + restText(rl.restMs))), schliess),
+          el("span", { class: "rl-frist" }, t("endet So 23:59 · ", "ends Sun 23:59 · ") + restText(rl.restMs)))),
       el("div", { class: "rl-inh" },
         el("h1", {}, tx(rl, "titel")), el("p", { class: "rl-regel" }, tx(rl, "regel")),
         el("div", { class: "rl-wertung" }, wertungText(w)),
@@ -359,7 +361,7 @@ export function zeigeRangliste(opts) {
         zeilen.length ? el("table", {}, el("tbody", {}, zeilen)) : el("div", { class: "rl-leer" }, t("Noch niemand dabei – sei der Erste!", "Nobody yet – be the first!")),
         vorwocheFuss(rl)));
   }
-  const wurzel = el("div", { id: "rl-fenster", role: "dialog", "aria-modal": "true", "aria-label": t("Wochen-Rangliste", "Weekly leaderboard") }, inhalt);
+  const wurzel = el("div", { id: "rl-fenster", role: "dialog", "aria-modal": "true", "aria-label": t("Wochen-Rangliste", "Weekly leaderboard") }, kopf, inhalt);
   ab = schliessbar(wurzel, zu);
   document.body.appendChild(wurzel);
   wurzel.scrollTop = 0;

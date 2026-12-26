@@ -24,9 +24,8 @@ import { fundeTakt } from "../logik/funde.js";
 import { zeigeSpielstaende } from "./spielstandfenster.js";
 import { laden as platzLaden, platzSchluessel, PLAETZE as SPEICHERPLAETZE } from "../logik/spielstaende.js";
 import { zeigeAufstieg } from "./aufstieg.js";
-import { aufstiegStarten, aufstiegLaden, aufstiegTakt, bereiteFelder, feld as aufstiegFeld, fehlt as aufstiegFehlt, rang as aufstiegRang, rangName, zwischenziele, zielText as aufstiegZielText } from "../logik/aufstieg.js";
-import { karteVorbereiten, speicherName, doerferTrennen, alleSpeicherNamen } from "../logik/freiesspiel.js";
-import { FOLGE } from "../logik/forderungendaten.js";
+import { aufstiegStarten, aufstiegLaden, aufstiegTakt, bereiteFelder, feld as aufstiegFeld, fehlt as aufstiegFehlt, rang as aufstiegRang, rangName, zwischenziele, feldFuerBedingung, woGibtEs, zielText as aufstiegZielText } from "../logik/aufstieg.js";
+import { karteVorbereiten, gebietsPlan, speicherName, doerferTrennen, alleSpeicherNamen } from "../logik/freiesspiel.js";
 import { meisterZiele, dorfKennung, meistern, anzahlGemeistert, zielKurz as meisterKurz } from "../logik/meistern.js";
 import { adresse as freiAdresse, ausAdresse as freiAusAdresse } from "../logik/kriegsrat.js";
 import * as HF from "../logik/herausforderung.js";
@@ -294,6 +293,8 @@ async function start() {
   if (efModus) { /* Einführung: „zuletzt“ bleibt unberührt */ } else if (!zuschauLauf && !hfEintrag && !freiWahl && MI.zuletztSetzen(kamp, { mission: missionId, karte: kartenParam })) speichereKampagne(kamp);   // für die anderen Geräte   // für die anderen Geräte
   // Steht schon ein Dorf da, gilt sein Startplatz (danach richten sich die Anforderungen der Gebiete), nicht der aus der Adresse
   if (freiWahl) try { const f = JSON.parse(speicher.lies(speicherName(freiWahl)) || "null")?.frei; if (f && Number.isInteger(f.platz)) freiWahl = { ...freiWahl, platz: f.platz, vorrat: f.vorrat || freiWahl.vorrat }; } catch (_) { /* unlesbar: neu */ }
+  // Runde der Anforderungen: im Dorf gemerkt; ein neues Dorf bekommt nach jedem Meistern der Karte neue (Dörfer von vor v0.7.191: die ersten)
+  if (freiWahl) { let f = null; try { f = JSON.parse(speicher.lies(speicherName(freiWahl)) || "null")?.frei || null; } catch (_) { /* unlesbar: neu */ } freiWahl = { ...freiWahl, runde: f ? f.runde || 0 : anzahlGemeistert(kamp, freiWahl.karte) }; }
   const kartenId = mission ? mission.karte : kartenParam;
   const roh = await lade("src/daten/karten/" + kartenId + ".json");
   const def = mission ? MI.missionsKarte(K, mission.id, roh) : freiWahl ? karteVorbereiten(roh, freiWahl) : roh;
@@ -316,10 +317,11 @@ async function start() {
   // Freies Spiel: Auswahl merken (damit der Kriegsrat zeigen kann, wo dein Dorf steht) und den Aufstieg anlegen bzw. auffrischen
   const freiAnlegen = () => {
     if (!freiWahl) return;
-    if (!zustand.frei) { zustand.frei = { platz: freiWahl.platz, vorrat: freiWahl.vorrat, bauen: freiWahl.bauen || "offen" }; if (freiWahl.bauen === "aufstieg" && !(zustand.zeit > 0)) aufstiegStarten(zustand); }
+    if (!zustand.frei) { zustand.frei = { platz: freiWahl.platz, vorrat: freiWahl.vorrat, bauen: freiWahl.bauen || "offen", runde: freiWahl.runde || 0 }; if (freiWahl.bauen === "aufstieg" && !(zustand.zeit > 0)) aufstiegStarten(zustand); }
     zustand.frei.bauen = zustand.aufstieg ? "aufstieg" : "offen";   // es zählt, wie das Dorf begonnen wurde
     zustand.frei.ruhm = kamp.clanRuhm || 0;   // manche Gebiete verlangen Clan-Ruhm aus der Kampagne
     dorfKennung(zustand);
+    for (const g of karte.gebiete) for (const [r, n] of Object.entries(g.ressourcen || {})) if (zustand.vorrat[g.id] && zustand.vorrat[g.id][r] === undefined) zustand.vorrat[g.id][r] = n;   // später ergänzte Vorkommen (Schneekamm) auch in laufenden Dörfern
     aufstiegLaden(zustand);
   };
   freiAnlegen();
@@ -557,7 +559,7 @@ async function start() {
     const w = W.wartezeit(zustand, D, fehlt, bilanzJetzt(), kosten);
     const namen = (ids) => ids.map((id) => rn(id)).join(tr(" und ", " and "));
     const text = w.sek != null ? tr("⏳ in ca. ", "⏳ in approx. ") + dauer(Math.max(1, w.sek))
-      : w.zuKlein ? tr("⏳ Lager zu klein für ", "⏳ Storage too small for ") + namen(w.zuKlein) : "⏳ " + namen(w.ohne) + tr(" wächst gerade nicht nach", " is not growing back right now");
+      : w.zuKlein ? tr("⏳ Lager zu klein für ", "⏳ Storage too small for ") + namen(w.zuKlein) : "⏳ " + W.ohneZuwachsText(w.ohne, rn);
     return dyn("span", { class: "warte" + (w.sek == null ? " nie" : ""), title: tr("Geschätzt aus dem aktuellen Zuwachs", "Estimated from the current growth") }, text);
   }
   const waehlePlatz = (gid, nr) => { ansicht.waehle({ typ: "bauplatz", id: gid, nr }); ansicht.zoomZuPlatz(gid, nr); };
@@ -652,6 +654,7 @@ async function start() {
         const noetig = W.besetzenBraucht(karte, zustand, g.id, themen);   // Freies Spiel: jedes Gebiet hat eigene Bedingungen (Krieger, Gebäude, Gebiete …)
         teile.push(mitKlasse("p-besetzen", abschnitt(tr("Besetzen", "Occupy"),
           noetig.length ? el("ul", { class: "fordern" }, noetig.map((x) => el("li", { class: x.erfuellt ? "ok" : null }, el("span", {}, (x.erfuellt ? "✓ " : "✗ ") + x.text), x.erfuellt || x.soll < 2 ? null : dyn("b", {}, x.ist + " / " + x.soll)))) : null,
+          ...noetig.filter((x) => !x.erfuellt).map((x) => feldFuerBedingung(x.bedingung, zustand)).filter((f, i, l) => f && l.indexOf(f) === i).map((f) => zumFeld(f, tr("🔒 Dafür noch nicht freigeschaltet", "🔒 Not unlocked for this yet"))),
           noetig.length ? el("div", { class: "dim kl" }, tr("Kosten:", "Cost:")) : null, chipsVon(e.kosten, p.fehlt),
           el("button", { class: "knopf", type: "button", "data-bot": "besetzen", disabled: !p.ok, onclick: () => besetze(g) }, tr("Besetzen", "Occupy"), kostenText ? el("span", { class: "nh" }, " · " + kostenText) : null),
           p.ok || (p.braucht && p.braucht.some((x) => !x.erfuellt)) ? null : dyn("div", { class: "warn kl" }, p.grund))));
@@ -832,7 +835,19 @@ async function start() {
     const kai = p.kai ? el("div", { class: "kl hafen-bonus" }, tr("⚓ Kai am Wasser – nur für den Handelsposten. Nur hier gilt der Hafen-Bonus (50 % mehr Silber beim Verkauf, 25 % billiger beim Kauf).", "⚓ Quay by the water – for the Trading Post only. Only here the harbour bonus applies (50% more silver when selling, 25% cheaper when buying).")) : null;
     return [kopf(p.kai ? "⚓" : "🧱", p.kai ? tr("Kai (Bauplatz " + (p.nr + 1) + ")", "Quay (building plot " + (p.nr + 1) + ")") : tr("Bauplatz Nr. " + (p.nr + 1), "Building plot no. " + (p.nr + 1)), "in " + gname(g), g),
       el("div", { class: "inhalt" }, mitKlasse("kh", zurueck(g)), kai, mitKlasse("kh", abschnitt(tr("Was soll hier entstehen?", "What should be built here?"))), ...karten,
-        karten.length ? null : el("div", { class: "dim kl" }, tr("Hier passt gerade nichts – alles Einmalige steht schon, und für den Rest fehlt im Gebiet das Nötige.", "Nothing fits here right now – all one-off buildings are already built, and the territory lacks what the rest needs.")))];
+        ...gesperrteBauten(g, p),
+        freiWahl && !p.kai && W.maxStufe(zustand, D, "mine") >= 1 && !["kupfererz", "zinnerz", "eisenerz"].some((r) => zustand.vorrat[g.id]?.[r] > 0) ? el("div", { class: "dim kl ohne-erz" }, tr("⛏️ Für eine Mine fehlt hier Erz.", "⛏️ There is no ore for a mine here."), ortText({ art: "merkmal", merkmal: "erz" })) : null,
+        karten.length || (zustand.aufstieg && W.bauNochGesperrt(karte, zustand, D, g.id, p.nr, themen).length) ? null : el("div", { class: "dim kl" }, tr("Hier passt gerade nichts – alles Einmalige steht schon, und für den Rest fehlt im Gebiet das Nötige.", "Nothing fits here right now – all one-off buildings are already built, and the territory lacks what the rest needs.")))];
+  }
+
+  // Aufstieg: Gebäude, die hier passen, aber noch gesperrt sind – ein Tipp führt zum Feld im Baum (Wunsch Sebastian 25.12.2026)
+  function zumFeld(f, text) {
+    return el("button", { type: "button", class: "zum-feld", "data-feld-knopf": f.id, onclick: () => aufstiegOeffnen(f.id) }, el("span", {}, text), el("b", {}, tr("⬆ Zum Baum: ", "⬆ To the tree: ") + tx(f, "name")));
+  }
+  function gesperrteBauten(g, p) {
+    if (!zustand.aufstieg) return [];
+    const l = W.bauNochGesperrt(karte, zustand, D, g.id, p.nr, themen).map((o) => [o, aufstiegFehlt(o.typ, 1)]).filter(([, f]) => f);
+    return l.length ? [abschnitt(tr("Noch nicht freigeschaltet", "Not unlocked yet"), ...l.map(([o, f]) => zumFeld(f, "🔒 " + o.icon + " " + (tx(typDef(o.typ), "name") || o.name))))] : [];
   }
 
   // Handy (Info-Fenster als Bottom-Sheet, Umschaltpunkt 900 px wie im CSS): Fenster schließen wie ✕ und
@@ -1776,10 +1791,16 @@ async function start() {
     aufstiegKnoepfe[0]?.replaceChildren(el("span", {}, tr("⬆ Rang ", "⬆ Rank ") + R + " · " + rangName(R)), n ? el("b", {}, n + tr(" bereit", " ready")) : "");
     aufstiegKnoepfe[1]?.replaceChildren("⬆ " + R, n ? el("b", {}, String(n)) : "");
   }
+  // „Erz gibt es in: Moorsenke (deins), Steinfeld“ (Frage Sebastian 25.12.2026: wo bekomme ich Kupfer, Zinn und Eisen?)
+  function ortText(bedingung) {
+    const l = woGibtEs(bedingung, zustand, karte); if (!l) return "";
+    const was = bedingung.merkmal === "hafen" ? tr("Häfen", "Harbours") : bedingung.art === "lager" ? rn(bedingung.ware) : tr("Erz", "Ore");
+    return l.length ? " " + was + (bedingung.merkmal === "hafen" ? tr(" gibt es in: ", " are in: ") : tr(" gibt es in: ", " is found in: ")) + l.map((x) => gname(karte.gebiete.find((g) => g.id === x.id)) + (x.eigen ? tr(" (deins)", " (yours)") : "")).join(", ") + "." : "";
+  }
   function aufstiegOeffnen(wahl) {
     const vorTempo = tempoFaktor; setzeTempo(0);
     aufstiegTakt(zustand, karte);
-    zeigeAufstieg({ z: zustand, karte, ware: rn, wahl: typeof wahl === "string" ? wahl : null,
+    zeigeAufstieg({ z: zustand, karte, ware: rn, ort: ortText, wahl: typeof wahl === "string" ? wahl : null,
       onFrei: (id, neuerRang) => { ui("ziel"); if (neuerRang) toast(tr("⬆️ Rang ", "⬆️ Rank ") + neuerRang + ": " + rangName(neuerRang), false, true, null); bauSig = ""; nachAktion(); aufstiegAnzeige(); meisterAnzeige(); },
       onMerk: () => { speichere(); meisterAnzeige(); },
       onZu: () => { if (vorTempo > 0 && tempoFaktor === 0) setzeTempo(vorTempo); aufstiegAnzeige(); } });
@@ -1798,7 +1819,7 @@ async function start() {
   }
   // Leichtestes Gebiet, das an dein Land grenzt: das nächste Ziel auf dem Weg
   function naechstesGebiet() {
-    const folge = FOLGE[karte.id]?.[zustand.frei?.platz || 0] || [], rang = (g) => { const i = folge.indexOf(g.id); return i < 0 ? 99 : i; };
+    const folge = gebietsPlan(roh, freiWahl).folge, rang = (g) => { const i = folge.indexOf(g.id); return i < 0 ? 99 : i; };
     return karte.gebiete.filter((g) => zustand.besitz[g.id] === "neutral" && grenztAnEigenes(karte, zustand, g.id)).sort((a, b) => rang(a) - rang(b))[0] || null;
   }
   function meisterAnzeige() {
@@ -1834,7 +1855,7 @@ async function start() {
     const taste = (e) => { if (e.key === "Escape") { e.stopPropagation(); zu(); } };
     const box = el("div", { id: "meister-fenster", class: "k-overlay sieg", role: "dialog", "aria-modal": "true", "aria-label": tr("Karte gemeistert", "Map mastered") },
       el("div", { class: "k-fenster", style: "text-align:center" }, el("div", { style: "font-size:52px;line-height:1.1" }, "🏆"), el("h2", { style: "margin:6px 0;font:800 30px/1.1 'Grenze Gotisch',Georgia,serif;color:var(--gold)" }, gname(karte) + tr(" gemeistert!", " mastered!")),
-        el("p", { style: "margin:0 0 14px;font-weight:700" }, tr("Das ganze Land gehört dir. Diese Karte hast du jetzt ", "The whole land is yours. You have now mastered this map ") + anzahl + tr("× gemeistert. Du kannst hier in Ruhe weiterbauen.", "×. You can keep building here in peace.")),
+        el("p", { style: "margin:0 0 14px;font-weight:700" }, tr("Das ganze Land gehört dir. Diese Karte hast du jetzt ", "The whole land is yours. You have now mastered this map ") + anzahl + tr("× gemeistert. Du kannst hier in Ruhe weiterbauen. Beginnst du auf dieser Karte ein neues Dorf, haben die Gebiete neue Bedingungen.", "×. You can keep building here in peace. If you start a new village on this map, the territories will have new conditions.")),
         el("button", { class: "k-knopf", type: "button", onclick: zu }, tr("Weiterbauen", "Keep building"))));
     document.body.append(box); document.addEventListener("keydown", taste, true); box.querySelector("button").focus();
   }
@@ -2072,6 +2093,8 @@ async function start() {
   const neuKnopf = document.getElementById("b-neu");
   let neuT = 0;
   function neustart() {
+    // Karte inzwischen gemeistert: das nächste Dorf hat neue Anforderungen, dafür wird die Karte neu vorbereitet
+    if (freiWahl && anzahlGemeistert(kamp, karte.id) !== (freiWahl.runde || 0)) { setzeTempo(0); efBeendet = true; speicher.loesche(SPEICHER); allesHochladen(); merkeAdresse(); neuLaden(); return; }
     zustand = neuerStand();
     freiAnlegen();
     armeeNeu?.();

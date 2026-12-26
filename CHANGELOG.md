@@ -4,6 +4,32 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.191 — 26.12.2026
+Freies Spiel: Nach dem Meistern einer Karte hat das nächste Dorf dort neue Bedingungen.
+
+### Hinzugefügt
+- **Neue Bedingungen nach dem Meistern:** Hast du eine Karte gemeistert, verlangen die Gebiete beim nächsten Dorf etwas anderes, und auch die Reihenfolge von leicht bis schwer ändert sich. Bis zum nächsten Meistern bleiben die Bedingungen gleich, auch wenn du neu beginnst.
+- Laufende Dörfer behalten ihre Bedingungen.
+- **Aufstieg, gesperrte Gebäude am Bauplatz:** Im Bau-Menü stehen jetzt auch Gebäude, die hier passen, aber noch nicht freigeschaltet sind. Ein Tipp führt zum passenden Feld im Baum. Dasselbe gilt für Bedingungen eines Gebiets, die noch gesperrt sind.
+- **Wo gibt es Erz?** Der Baum und das Bau-Menü nennen die Gebiete mit Erz oder Hafen, eigene zuerst.
+
+### Geändert
+- **Dreibund-Tal, Schneekamm:** hat jetzt auch Kupfererz und Zinnerz, auch in laufenden Dörfern.
+- **Gleicher Kopf in allen Menüs:** Freies Spiel und Rangliste haben jetzt oben Logo, „⌂ Start“ und Titel wie die Kampagne. So kommst du überall auf dieselbe Weise zurück.
+- **Schneegebiete:** Erz und Felsboden sind dort jetzt auch verschneit, auf allen Karten.
+
+### Bugs
+- **Erz war im „Aufstieg“ unsichtbar:** Solange die Mine gesperrt war, sahen Erzbrocken aus wie gewöhnliche Steine und fehlten in der Liste der Rohstoffe. Jetzt sind sie von Anfang an zu sehen.
+- **Falscher Text:** „Eisen wächst gerade nicht nach“ gab es auch in der Kampagne. Nachwachsen kann nur Holz; Metall wird jetzt „nicht hergestellt“, Stein und Erz werden „nicht abgebaut“.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`), darunter: 40 verschiedene Runden auf jedem der neun Startplätze lassen sich mit und ohne „Aufstieg“ ganz erobern.
+- Browser (Chromium): neu beginnen ohne Meistern, meistern und danach neu beginnen, im Spiel und über den Kriegsrat.
+- Nicht selbst geprüft: echtes iPad/iPhone und ein ganzes Spiel ohne Hilfen.
+
+### Danke
+- Sebastian
+
 ## 0.7.190 — 25.12.2026
 Freies Spiel: jedes Gebiet hat eigene Bedingungen, Karten lassen sich meistern, eigene Zwischenziele. Dazu ein Fehler beim Antippen von Bauplätzen behoben.
 

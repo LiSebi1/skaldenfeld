@@ -56,3 +56,11 @@ export const FOLGE = {
     ["westhain", "suedweide", "wolfsfels", "glutkamm", "nordwind", "suedwind", "ostmoor", "adlerfels", "ostwind", "nordweide", "eiszinne", "gipfel"]
   ]
 };
+// Für die Runden nach dem Meistern: welches Gebiet grenzt an welches, wo ist ein Hafen (Test vergleicht mit den echten Karten)
+export const NACHBARN = {
+  zwillingsufer: { westufer: ["westwiese", "westbruch", "furtwest"], ostufer: ["ostwiese", "ostbruch", "furtost"], westwiese: ["westufer", "furtwest"], ostwiese: ["ostufer", "furtost"], westbruch: ["westufer", "furtwest"], ostbruch: ["ostufer", "furtost"], furtwest: ["westufer", "westwiese", "westbruch", "furtost"], furtost: ["ostufer", "ostwiese", "ostbruch", "furtwest"] },
+  dreibund: { nordhain: ["schneekamm", "seeweide", "moorsenke"], osthain: ["schneekamm", "erzhang", "steinfeld", "uferweide"], suedhain: ["seeweide", "erzhang", "moorsenke", "uferweide"], schneekamm: ["nordhain", "osthain", "steinfeld", "uferweide"], seeweide: ["nordhain", "suedhain", "moorsenke"], erzhang: ["osthain", "suedhain", "uferweide"], moorsenke: ["nordhain", "suedhain", "seeweide"], steinfeld: ["osthain", "schneekamm"], uferweide: ["osthain", "suedhain", "schneekamm", "erzhang"] },
+  vierwinde: { nordwind: ["gipfel", "eiszinne", "wolfsfels", "nordweide", "westhain"], ostwind: ["eiszinne", "adlerfels", "nordweide", "ostmoor"], suedwind: ["gipfel", "glutkamm", "adlerfels", "suedweide", "ostmoor"], westwind: ["gipfel", "glutkamm", "wolfsfels", "suedweide", "westhain"], gipfel: ["nordwind", "suedwind", "westwind", "eiszinne", "glutkamm", "adlerfels", "wolfsfels"], eiszinne: ["nordwind", "ostwind", "gipfel", "nordweide"], glutkamm: ["suedwind", "westwind", "gipfel", "suedweide"], adlerfels: ["ostwind", "suedwind", "gipfel", "ostmoor"], wolfsfels: ["nordwind", "westwind", "gipfel", "westhain"], nordweide: ["nordwind", "ostwind", "eiszinne"], suedweide: ["suedwind", "westwind", "glutkamm"], ostmoor: ["ostwind", "suedwind", "adlerfels"], westhain: ["nordwind", "westwind", "wolfsfels"] }
+};
+export const HAEFEN = { zwillingsufer: ["westwiese", "ostwiese"], dreibund: ["seeweide", "moorsenke", "uferweide"], vierwinde: ["nordweide", "suedweide", "ostmoor", "westhain"] };
+export const RUHM = { zwillingsufer: 0, dreibund: 200, vierwinde: 400 };

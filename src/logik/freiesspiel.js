@@ -1,5 +1,6 @@
 // Freies Spiel (Wunsch Sebastian 25.12.2026, Bildschirm „Kriegsrat“): eigene Karten, Auswahl und Vorbereitung. Etappe 1: friedlich („In Ruhe bauen“).
-import { STUFEN, FOLGE } from "./forderungendaten.js";
+import { STUFEN, FOLGE, NACHBARN, HAEFEN, RUHM } from "./forderungendaten.js";
+import { rundenPlan } from "./forderungenrunde.js";
 export const KARTEN = [
   { id: "zwillingsufer", plaetze: 2, ab: null },
   { id: "dreibund", plaetze: 3, ab: "m5_gluttal" },
@@ -141,18 +142,25 @@ const BESETZEN = { art: "besetzen", kosten: { nahrung: 40 } };   // friedlich: j
 
 // Kartendaten für ein freies Spiel (Kopie; die Originaldaten bleiben unverändert): Startplatz, Vorräte, friedlich (keine Wächter, keine KI), kein Ruhm.
 // def.startplaetze = Gebiets-ids in der Reihenfolge der Platznummern. Das Langhaus steht auf dem ersten Bauplatz des Startgebiets.
+// Reihenfolge und Anforderungen der Gebiete: Runde 0 fest, nach jedem Meistern der Karte eine neue Mischung (a.runde, im Dorf gemerkt)
+export function gebietsPlan(def, a) {
+  const karte = a?.karte, folgen = FOLGE[karte]; if (!folgen) return { folge: [], stufen: [] };
+  const platz = folgen[a.platz] ? a.platz : 0, runde = Number.isInteger(a.runde) && a.runde > 0 ? a.runde : 0;
+  if (!runde) return { folge: folgen[platz], stufen: STUFEN[karte] };
+  const erz = def.gebiete.filter((g) => ["kupfererz", "zinnerz", "eisenerz"].every((r) => g.ressourcen?.[r] > 0)).map((g) => g.id);
+  return rundenPlan({ karte, platz, runde, start: def.startplaetze[platz], nachbarn: NACHBARN[karte], erz, haefen: HAEFEN[karte], ruhm: RUHM[karte] });
+}
 export function karteVorbereiten(def, a) {
   const k = JSON.parse(JSON.stringify(def)), plaetze = k.startplaetze || [], faktor = VORRAETE[a?.vorrat] || 1;
   const start = plaetze[a?.platz] || plaetze[0] || k.gebiete.find((g) => g.besitz === "spieler").id;
-  const folge = FOLGE[a?.karte]?.[a?.platz] || FOLGE[a?.karte]?.[0] || [];
+  const plan = gebietsPlan(k, a);
   for (const g of k.gebiete) {
     g.besitz = g.id === start ? "spieler" : "neutral";
     if (g.id === start) {
       g.eroberung = null;
     } else {
-      const pos = folge.indexOf(g.id);
-      if (pos >= 0 && STUFEN[a?.karte] && STUFEN[a?.karte][pos]) {
-        const stufe = STUFEN[a?.karte][pos];
+      const stufe = plan.stufen[plan.folge.indexOf(g.id)];
+      if (stufe) {
         g.eroberung = JSON.parse(JSON.stringify({ art: "besetzen", kosten: stufe.kosten, braucht: stufe.braucht || [] }));
       } else {
         g.eroberung = { ...BESETZEN, kosten: { ...(g.eroberung?.art === "besetzen" && g.eroberung.kosten || BESETZEN.kosten) } };

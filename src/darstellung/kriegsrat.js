@@ -6,6 +6,7 @@ import { neueAuswahl, auswahlPruefen } from "../logik/freiesspiel.js";
 import { kartenListe, kartenName, waehleKarte, waehlePlatz, waehleVorrat, waehleBauen, satz, texte } from "../logik/kriegsrat.js";
 import { zeigeSpielstaende } from "./spielstandfenster.js";
 import { liste as staendeListe } from "../logik/spielstaende.js";
+import { menueKopf } from "./menuekopf.js";
 import { gemeistertText } from "../logik/meistern.js";
 import { t } from "../sprache.js";
 
@@ -23,11 +24,11 @@ const CSS = `
 #kriegsrat button{font:inherit;color:inherit;cursor:pointer;margin:0;-webkit-tap-highlight-color:transparent}
 #kriegsrat button:focus-visible{outline:3px solid var(--eis);outline-offset:2px}
 #kriegsrat h1,#kriegsrat h2,#kriegsrat h3{font-family:'Grenze Gotisch',Georgia,serif;margin:0;letter-spacing:.015em}
-#kriegsrat .kr-rolle{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:calc(10px + var(--sat)) max(16px,var(--sar)) 14px max(16px,var(--sal))}
+#kriegsrat .kr-rolle{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:calc(12px + var(--sat)) calc(14px + var(--sar)) 14px calc(14px + var(--sal))}
 #kriegsrat .kr-huelle{max-width:1248px;margin:0 auto}
-#kriegsrat .kr-kopf{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;margin-bottom:10px}
+#kriegsrat .m-kopf .k-start{font:800 14px 'Nunito',sans-serif;color:var(--text-dim)}#kriegsrat .m-kopf h1{line-height:1}
+#kriegsrat .m-kopf{flex-wrap:wrap;gap:8px 14px;margin-bottom:10px}
 #kriegsrat .kr-zurueck{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--rand);background:rgba(22,19,17,.7);font-weight:800}
-#kriegsrat h1{font-size:32px;color:var(--gold);line-height:1;text-shadow:0 2px 10px #000}
 #kriegsrat .kr-schnell{display:flex;gap:6px;flex:1 1 320px;min-width:0;justify-content:flex-end}
 #kriegsrat .kr-schnell span{min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 16px;border-radius:999px;border:1px solid rgba(233,192,90,.3);background:linear-gradient(180deg,#342a22,#211b18);font-weight:800;line-height:1.1;text-align:center;color:var(--dim)}
 #kriegsrat .kr-schnell span.an{background:linear-gradient(180deg,#f2cf6a,#cf9127);color:#2a1606;border-color:#ffe39a}
@@ -89,7 +90,7 @@ const CSS = `
 #kriegsrat .kr-neu.frage{border-color:#ff9b84;background:#63190f}
 @media (max-width:999px){#kriegsrat .kr-unten{grid-template-columns:minmax(0,1fr)}#kriegsrat .kr-karten{max-width:none}}
 @media (max-width:699px){
-  #kriegsrat .kr-kopf{margin-bottom:8px;gap:8px}#kriegsrat h1{font-size:26px}#kriegsrat .kr-zurueck{padding:0 12px}
+  #kriegsrat .m-kopf{margin-bottom:8px;gap:8px 10px}#kriegsrat .kr-zurueck{padding:0 12px}
   #kriegsrat .kr-schnell{flex:1 1 100%;display:grid;grid-template-columns:1.3fr 1fr 1fr 1.2fr;gap:4px}#kriegsrat .kr-schnell span{padding:2px 4px;font-size:12px;border-radius:12px}#kriegsrat .kr-schnell i{font-size:9px}
   #kriegsrat .kr-siegel{width:50px;height:50px}#kriegsrat .kr-rund{font-size:9px}
   #kriegsrat .kr-feld{padding:4px}#kriegsrat .kr-feld::after{inset:4px}#kriegsrat figcaption{left:7px;top:7px;font-size:15px;padding:2px 7px 3px}#kriegsrat figcaption small{display:none}
@@ -166,7 +167,7 @@ export function zeigeKriegsrat(opts) {
   ladenPruefen();
   const wurzel = el("section", { id: "kriegsrat", "aria-label": T.titel },
     el("div", { class: "kr-rolle" }, el("div", { class: "kr-huelle" },
-      el("div", { class: "kr-kopf" }, el("button", { type: "button", class: "kr-zurueck", onclick: () => zu(opts.onZurueck) }, "← " + T.zurueck), el("h1", {}, T.titel), ladenKnopf, el("div", { class: "kr-schnell" }, schnell)),
+      menueKopf({ titel: T.titel, unter: t("Karte und Startplatz wählen", "Choose a map and start spot"), onStart: () => zu(opts.onZurueck), rechts: [ladenKnopf, el("div", { class: "kr-schnell" }, schnell)] }),
       el("div", { class: "kr-rahmen" }, tisch),
       el("div", { class: "kr-unten" }, el("div", {}, el("h3", {}, T.karte), kartenBox), el("div", {}, el("h3", {}, T.bauen), bauBox, bauWort, el("h3", {}, T.vorrat), vorratBox, el("p", { class: "kr-hin" }, T.gegnerBald))))),
     el("div", { class: "kr-fuss" }, el("div", { class: "kr-fussin" }, el("div", { class: "kr-wort" }, wort, el("p", {}, T.ruhm)), neu, los)));

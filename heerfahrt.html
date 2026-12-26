@@ -277,6 +277,7 @@
   .ziele[hidden]{display:none}
   .fz-zwischen{margin-top:7px;padding-top:7px;border-top:1px solid rgba(255,255,255,.1)} .fz-titel{font-weight:800;color:#8fd3f4;margin-bottom:3px} .fz-ziel{padding:5px 0;font-weight:700} .fz-ziel b{color:#ffe08a;text-decoration:underline;text-underline-offset:3px} .fz-ziel.bereit div{color:#93d982}
   .fz-naechstes{margin-top:7px;padding-top:7px;border-top:1px solid rgba(255,255,255,.1);font-weight:700;color:var(--text-dim)} .fz-naechstes b{color:#ffe08a;text-decoration:underline;text-underline-offset:3px}
+  .zum-feld{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 10px;width:100%;min-height:46px;margin:6px 0;padding:6px 12px;text-align:left;cursor:pointer;color:var(--text);font:700 14px 'Nunito',sans-serif;background:#1c2a33;border:1px solid #5fa9cf;border-radius:10px} .zum-feld b{color:#8fd3f4}
   .fordern{margin:0 0 8px;padding:0;list-style:none} .fordern li{display:flex;justify-content:space-between;gap:10px;margin:4px 0;font-weight:700;color:#ffb3a1} .fordern li.ok{color:#93d982} .fordern b{white-space:nowrap}
   .aufstieg-knopf{font-weight:800;color:var(--gold);min-height:40px} .aufstieg-knopf b,.p-aufstieg b{margin-left:8px;padding:2px 9px;border-radius:9px;background:#e9c05a;color:#2a1606;font-weight:900} .p-aufstieg b{margin-left:5px;padding:1px 6px}
   .aufstieg-knopf.bereit,.p-aufstieg.bereit{border-color:#ffe08a;box-shadow:0 0 0 1px #ffe08a,0 0 14px rgba(255,200,80,.45)}
@@ -345,6 +346,8 @@
   .k-konto.an{color:#93d982;border-color:rgba(104,194,88,.5)}
   .k-start{align-self:center;flex:none;min-height:40px;padding:0 12px;font:800 14px 'Nunito',sans-serif;color:var(--text-dim);cursor:pointer;background:rgba(20,15,11,.7);border:2px solid var(--panel-edge);border-radius:12px;white-space:nowrap} .k-start:hover,.k-start:focus-visible{color:var(--gold)}
   .kampagne.welt .k-oben .k-start{pointer-events:auto}
+  .m-kopf h1{font-size:34px !important;color:var(--gold) !important;letter-spacing:0} .m-kopf .k-unter{color:#c9bca4}   /* Freies Spiel, Rangliste: gleicher Kopf wie die Kampagnenkarte (menuekopf.js) */
+  @media (max-width:599px){.m-kopf h1{font-size:26px !important}} @media (max-width:370px){.k-kopf.m-kopf .k-titel{display:block}.m-kopf .k-unter{display:none}}
   @media (max-width:430px){.k-kopf .k-start .lang{display:none} .k-kopf .k-start{padding:0 12px;font-size:18px} .k-kopf:has(.k-start) > img{display:none}}   /* Handy: ⌂ ersetzt das Logo (spart Platz für den Titel) */
   .k-anmeldung{max-width:380px;display:flex;flex-direction:column;gap:10px}
   .k-anmeldung h2{margin:0;font:700 28px/1.1 'Grenze Gotisch',serif;color:var(--gold)}

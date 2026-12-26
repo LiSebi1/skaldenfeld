@@ -6,10 +6,10 @@ import { erzeugeKarte, grenztAnEigenes } from "../src/logik/gebietskarte.js";
 import * as W from "../src/logik/wirtschaft.js";
 import { fortschritt, zielText, freiAus, rang } from "../src/logik/aufstieg.js";
 import { FELDER } from "../src/logik/aufstiegdaten.js";
-import { STUFEN, FOLGE } from "../src/logik/forderungendaten.js";
-import { KARTEN, karteVorbereiten } from "../src/logik/freiesspiel.js";
+import { STUFEN, FOLGE, NACHBARN, HAEFEN, RUHM } from "../src/logik/forderungendaten.js";
+import { KARTEN, karteVorbereiten, gebietsPlan } from "../src/logik/freiesspiel.js";
 const j = (p) => JSON.parse(readFileSync(new URL("../src/daten/" + p, import.meta.url), "utf8")), D = j("gebaeude.json"), T = j("gebietsthemen.json"), K = j("kampagne.json");
-const start = (id, platz) => { const def = karteVorbereiten(j("karten/" + id + ".json"), { karte: id, platz, vorrat: "normal" }), karte = erzeugeKarte(def, T); return { def, karte, z: W.neueWirtschaft(karte, def, D) }; };
+const start = (id, platz, runde = 0) => { const def = karteVorbereiten(j("karten/" + id + ".json"), { karte: id, platz, vorrat: "normal", runde }), karte = erzeugeKarte(def, T); return { def, karte, z: W.neueWirtschaft(karte, def, D) }; };
 const jeder = (fn) => { for (const k of KARTEN) for (let p = 0; p < k.plaetze; p++) fn(k, p, k.id + " Platz " + (p + 1)); };
 console.log("Freies Spiel, Anforderungen der Gebiete (tests/forderungen.test.js):");
 
@@ -73,4 +73,26 @@ test("Texte: Gebäudenamen wie in den Spieldaten, deutsch und englisch", () => {
   for (const [typ, d] of Object.entries(D.gebaeude)) { const b = { art: "gebaeude", typ, stufe: 2, n: 1 }; gleich(de(b), d.name + " auf Stufe 2 haben"); gleich(en(b), "Have the " + d.name_en + " at level 2"); }
   gleich([de({ art: "gebaeude", typ: "haus", stufe: 2, n: 3 }), de({ art: "gebaeude", typ: "schmiede", stufe: 1, n: 1 }), en({ art: "gebaeude", typ: "schmiede", stufe: 1, n: 1 })], ["3 Wohnhäuser auf Stufe 2 haben", "Eine Schmiede haben", "Have a Smithy"]);
   gleich([de({ art: "ruhm", n: 200 }), en({ art: "ruhm", n: 200 })], ["200 Clan-Ruhm haben (aus der Kampagne)", "Have 200 Clan Renown (from the campaign)"]);
+});
+test("Runden: Nachbarn, Häfen und Clan-Ruhm in den Daten passen zu den echten Karten", () => {
+  for (const k of KARTEN) {
+    const { karte } = start(k.id, 0);
+    for (const g of karte.gebiete) gleich(karte.gebiete.filter((h) => h !== g && grenztAnEigenes(karte, { besitz: { [g.id]: "spieler" } }, h.id)).map((h) => h.id).sort(), [...NACHBARN[k.id][g.id]].sort(), k.id + ": " + g.id);
+    gleich(karte.gebiete.filter((g) => g.bauplaetze.some((b) => b.kai)).map((g) => g.id).sort(), [...HAEFEN[k.id]].sort(), k.id);
+    gleich(STUFEN[k.id].flatMap((s) => s.braucht).find((b) => b.art === "ruhm")?.n || 0, RUHM[k.id], k.id);
+  }
+});
+test("Nach dem Meistern neue Anforderungen: 40 Runden auf jedem Startplatz ohne Sackgasse, mit und ohne „Aufstieg“", () => jeder((k, p, wo) => {
+  const gesehen = new Set();
+  for (let r = 0; r <= 40; r++) {
+    const a = start(k.id, p, r), b = start(k.id, p, r); gesehen.add(JSON.stringify(a.karte.gebiete.map((g) => g.eroberung)));
+    gleich(JSON.stringify(b.karte.gebiete.map((g) => g.eroberung)), JSON.stringify(a.karte.gebiete.map((g) => g.eroberung)), wo + ": gleiche Runde, gleiche Anforderungen");
+    gleich(durchspielen(a.karte, a.z, false).offen, [], wo + " Runde " + r + " offen"); gleich(durchspielen(b.karte, b.z, true), { offen: [], felder: FELDER.length }, wo + " Runde " + r + " Aufstieg");
+  }
+  gleich(gesehen.size, 41, wo + ": jede Runde anders");
+}));
+test("Runde fehlt oder ist Unsinn: die ersten Anforderungen", () => {
+  const def = j("karten/dreibund.json"), eins = JSON.stringify(gebietsPlan(def, { karte: "dreibund", platz: 1 }));
+  for (const runde of [0, -1, 1.5, "3", null]) gleich(JSON.stringify(gebietsPlan(def, { karte: "dreibund", platz: 1, runde })), eins);
+  wahr(JSON.stringify(gebietsPlan(def, { karte: "dreibund", platz: 1, runde: 1 })) !== eins); gleich(gebietsPlan(def, null), { folge: [], stufen: [] });
 });
