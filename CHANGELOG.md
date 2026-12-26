@@ -4,6 +4,25 @@ Versionen nach `MAJOR.MINOR.PATCH`: 0.x bis zum ersten öffentlichen Release, Mi
 Patch = Korrekturen, 1.0 nur nach Absprache. Jede Version hat ein Git-Tag `vX.Y.Z`.
 Neueste Version oben. Spielseite: `heerfahrt.html` (Version steht im Titel).
 
+## 0.7.192 — 26.12.2026
+Freies Spiel: Die Regeln sind jetzt im Spiel erklärt.
+
+### Hinzugefügt
+- **Freies Spiel, „❓ Regeln“:** Ein Fenster erklärt auf sechs kurzen Karten, worum es geht: Gebiete holen, Aufstieg, Karte meistern, Holz/Stein/Erz und Speichern. Der Knopf steht im Kriegsrat und im Spiel (am Handy im ⋯-Menü).
+- Das Fenster öffnet sich nie von selbst. Ein kleiner Punkt am Knopf zeigt, dass man es noch nicht gelesen hat. Solange es offen ist, steht das Spiel still.
+- Die Zahlen darin kommen direkt aus dem Spiel und bleiben so immer richtig.
+
+### Bugs
+Keine.
+
+### Getestet
+- Alle Tests grün (`node tests/lauf.js`), Texte auf Deutsch und Englisch.
+- Browser (Chromium) in vier Größen (PC, iPad, Handy hoch und quer): öffnen, schließen, Pause, Punkt am Knopf.
+- Nicht selbst geprüft: echtes iPad/iPhone.
+
+### Danke
+- Sebastian
+
 ## 0.7.191 — 26.12.2026
 Freies Spiel: Nach dem Meistern einer Karte hat das nächste Dorf dort neue Bedingungen.
 

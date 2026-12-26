@@ -24,6 +24,8 @@ import { fundeTakt } from "../logik/funde.js";
 import { zeigeSpielstaende } from "./spielstandfenster.js";
 import { laden as platzLaden, platzSchluessel, PLAETZE as SPEICHERPLAETZE } from "../logik/spielstaende.js";
 import { zeigeAufstieg } from "./aufstieg.js";
+import { zeigeRegeln } from "./regelfenster.js";
+import { regelnNeu, regelnGelesen } from "../logik/freiregeln.js";
 import { aufstiegStarten, aufstiegLaden, aufstiegTakt, bereiteFelder, feld as aufstiegFeld, fehlt as aufstiegFehlt, rang as aufstiegRang, rangName, zwischenziele, feldFuerBedingung, woGibtEs, zielText as aufstiegZielText } from "../logik/aufstieg.js";
 import { karteVorbereiten, gebietsPlan, speicherName, doerferTrennen, alleSpeicherNamen } from "../logik/freiesspiel.js";
 import { meisterZiele, dorfKennung, meistern, anzahlGemeistert, zielKurz as meisterKurz } from "../logik/meistern.js";
@@ -2248,6 +2250,13 @@ async function start() {
         } });
     };
     document.getElementById("b-neu")?.before(k);
+    // ❓ Regeln des Freien Spiels (Wunsch Sebastian 26.12.2026): nur auf Tipp, ein Punkt zeigt „noch nicht gelesen“
+    const r = el("button", { id: "b-regeln", class: "neu" + (regelnNeu() ? " punkt" : ""), type: "button", "aria-label": tr("Regeln", "Rules"), title: tr("Regeln des Freien Spiels", "Rules of free play") }, "❓", el("span", { class: "lang" }, tr(" Regeln", " Rules")));
+    r.onclick = () => {
+      const vorTempo = tempoFaktor; setzeTempo(0); regelnGelesen(); r.classList.remove("punkt"); document.getElementById("b-mehr")?.classList.remove("punkt");
+      zeigeRegeln({ onZu: () => { if (vorTempo > 0 && tempoFaktor === 0) setzeTempo(vorTempo); } });
+    };
+    k.before(r); if (regelnNeu()) document.getElementById("b-mehr")?.classList.add("punkt");
   }
 
   // ---------- Handy: ⋯-Menü in der Titelzeile ----------
@@ -2261,13 +2270,14 @@ async function start() {
       { k: document.querySelector(".titel .vollbild-knopf"), name: "vollbild" },
       { k: document.querySelector(".titel .ton-knopf"), name: "ton" },
       { k: document.getElementById("b-bot"), name: "bot" },
+      { k: document.getElementById("b-regeln"), name: "regeln" },
       { k: document.getElementById("b-staende"), name: "staende" },
       { k: document.getElementById("b-app"), name: "app" },
       { k: neuKnopf, name: "neu" },
     ].filter((x) => x.k && !x.k.hidden);
     const beschriftung = (x) => {
-      const sym = { ton: x.k.textContent.trim() || "🔊", bot: "🤖", app: "📲", neu: "↻", staende: "💾" };
-      const text = { vollbild: x.k.title || tr("Vollbild", "Fullscreen"), ton: tr("Ton", "Sound"), bot: tr("Zuschau-Bot", "Spectator bot"), app: tr("App installieren", "Install app"), staende: tr("Speichern und Laden", "Save and load"), neu: neuKnopf.classList.contains("sicher") ? tr("Sicher? Nochmal tippen", "Sure? Tap again") : tr("Mission neu starten", "Restart mission") }[x.name];
+      const sym = { ton: x.k.textContent.trim() || "🔊", bot: "🤖", app: "📲", neu: "↻", staende: "💾", regeln: "❓" };
+      const text = { vollbild: x.k.title || tr("Vollbild", "Fullscreen"), ton: tr("Ton", "Sound"), bot: tr("Zuschau-Bot", "Spectator bot"), app: tr("App installieren", "Install app"), staende: tr("Speichern und Laden", "Save and load"), regeln: tr("Regeln", "Rules"), neu: neuKnopf.classList.contains("sicher") ? tr("Sicher? Nochmal tippen", "Sure? Tap again") : tr("Mission neu starten", "Restart mission") }[x.name];
       const ic = x.name === "vollbild" ? (x.k.querySelector("svg")?.cloneNode(true) || "⛶") : sym[x.name];
       return [el("span", { class: "me-ic" }, ic), el("span", { class: "me-tx" }, text)];
     };

@@ -7,6 +7,8 @@ import { kartenListe, kartenName, waehleKarte, waehlePlatz, waehleVorrat, waehle
 import { zeigeSpielstaende } from "./spielstandfenster.js";
 import { liste as staendeListe } from "../logik/spielstaende.js";
 import { menueKopf } from "./menuekopf.js";
+import { zeigeRegeln } from "./regelfenster.js";
+import { regelnNeu, regelnGelesen } from "../logik/freiregeln.js";
 import { gemeistertText } from "../logik/meistern.js";
 import { t } from "../sprache.js";
 
@@ -28,6 +30,7 @@ const CSS = `
 #kriegsrat .kr-huelle{max-width:1248px;margin:0 auto}
 #kriegsrat .m-kopf .k-start{font:800 14px 'Nunito',sans-serif;color:var(--text-dim)}#kriegsrat .m-kopf h1{line-height:1}
 #kriegsrat .m-kopf{flex-wrap:wrap;gap:8px 14px;margin-bottom:10px}
+#kriegsrat .kr-regeln{position:relative}#kriegsrat .kr-regeln.neu::after{content:"";position:absolute;right:3px;top:3px;width:11px;height:11px;border-radius:50%;background:#ff9a3c;border:2px solid #1a1411}
 #kriegsrat .kr-zurueck{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--rand);background:rgba(22,19,17,.7);font-weight:800}
 #kriegsrat .kr-schnell{display:flex;gap:6px;flex:1 1 320px;min-width:0;justify-content:flex-end}
 #kriegsrat .kr-schnell span{min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 16px;border-radius:999px;border:1px solid rgba(233,192,90,.3);background:linear-gradient(180deg,#342a22,#211b18);font-weight:800;line-height:1.1;text-align:center;color:var(--dim)}
@@ -163,11 +166,13 @@ export function zeigeKriegsrat(opts) {
   // Gespeicherte Spiele (sechs Plätze): lädt direkt ins Spiel; steht auf der Karte schon ein Dorf, wird vorher gefragt
   const ladenKnopf = opts.staende ? el("button", { type: "button", class: "kr-zurueck", id: "kr-laden", onclick: () => zeigeSpielstaende({ sp: opts.staende.sp, onLaden: (nr) => zu(() => opts.staende.onLaden(nr)), onZu: ladenPruefen,
     ladeFrage: (p) => (opts.gespeichert?.(p.karte, p.bauen) ? t("Ersetzt dein Dorf dort. Laden?", "Replaces your village there. Load?") : null) }) }, t("💾 Laden", "💾 Load")) : null;
+  // ❓ Regeln: geht nie von selbst auf; ein Punkt zeigt, dass man sie noch nicht gelesen hat
+  const regelKnopf = el("button", { type: "button", class: "kr-zurueck kr-regeln" + (regelnNeu() ? " neu" : ""), id: "kr-regeln", onclick: () => { regelnGelesen(); regelKnopf.classList.remove("neu"); zeigeRegeln(); } }, "❓ " + t("Regeln", "Rules"));
   function ladenPruefen() { if (ladenKnopf) ladenKnopf.hidden = !staendeListe(opts.staende.sp).some((p) => !p.leer); }
   ladenPruefen();
   const wurzel = el("section", { id: "kriegsrat", "aria-label": T.titel },
     el("div", { class: "kr-rolle" }, el("div", { class: "kr-huelle" },
-      menueKopf({ titel: T.titel, unter: t("Karte und Startplatz wählen", "Choose a map and start spot"), onStart: () => zu(opts.onZurueck), rechts: [ladenKnopf, el("div", { class: "kr-schnell" }, schnell)] }),
+      menueKopf({ titel: T.titel, unter: t("Karte und Startplatz wählen", "Choose a map and start spot"), onStart: () => zu(opts.onZurueck), rechts: [regelKnopf, ladenKnopf, el("div", { class: "kr-schnell" }, schnell)] }),
       el("div", { class: "kr-rahmen" }, tisch),
       el("div", { class: "kr-unten" }, el("div", {}, el("h3", {}, T.karte), kartenBox), el("div", {}, el("h3", {}, T.bauen), bauBox, bauWort, el("h3", {}, T.vorrat), vorratBox, el("p", { class: "kr-hin" }, T.gegnerBald))))),
     el("div", { class: "kr-fuss" }, el("div", { class: "kr-fussin" }, el("div", { class: "kr-wort" }, wort, el("p", {}, T.ruhm)), neu, los)));
@@ -232,7 +237,7 @@ export function zeigeKriegsrat(opts) {
   let letzt = 0, lauf = 0, warte = 0;
   const takt = (z) => { if (!wurzel.isConnected) { abbau(); return; } lauf = requestAnimationFrame(takt); if (ruhig?.matches || z - letzt < 40 || document.hidden) return; letzt = z; bildMalen(z); };
   const groesse = () => { clearTimeout(warte); warte = setTimeout(() => { if (wurzel.isConnected) render(); }, 80); };
-  const taste = (e) => { if (document.getElementById("sl-fenster")) return; if (e.key === "Escape") { if (frage) { frage = false; render(); } else zu(opts.onZurueck); } };
+  const taste = (e) => { if (document.getElementById("sl-fenster") || document.getElementById("regel-fenster")) return; if (e.key === "Escape") { if (frage) { frage = false; render(); } else zu(opts.onZurueck); } };
   function abbau() { cancelAnimationFrame(lauf); clearTimeout(warte); window.removeEventListener("resize", groesse); document.removeEventListener("keydown", taste); }
   function zu(danach) { abbau(); wurzel.remove(); danach?.(); }
   document.body.append(wurzel);

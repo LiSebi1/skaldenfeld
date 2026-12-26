@@ -91,6 +91,7 @@ await import("./forderungen.test.js");
 await import("./forderungenrunde.test.js");
 await import("./meistern.test.js");
 await import("./zwei-doerfer.test.js");
+await import("./freiregeln.test.js");
 await import("./freies-spiel-ablauf.test.js");
 await import("./rangliste.test.js");
 await import("./rangliste-spiel.test.js");

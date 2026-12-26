@@ -278,6 +278,7 @@
   .fz-zwischen{margin-top:7px;padding-top:7px;border-top:1px solid rgba(255,255,255,.1)} .fz-titel{font-weight:800;color:#8fd3f4;margin-bottom:3px} .fz-ziel{padding:5px 0;font-weight:700} .fz-ziel b{color:#ffe08a;text-decoration:underline;text-underline-offset:3px} .fz-ziel.bereit div{color:#93d982}
   .fz-naechstes{margin-top:7px;padding-top:7px;border-top:1px solid rgba(255,255,255,.1);font-weight:700;color:var(--text-dim)} .fz-naechstes b{color:#ffe08a;text-decoration:underline;text-underline-offset:3px}
   .zum-feld{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 10px;width:100%;min-height:46px;margin:6px 0;padding:6px 12px;text-align:left;cursor:pointer;color:var(--text);font:700 14px 'Nunito',sans-serif;background:#1c2a33;border:1px solid #5fa9cf;border-radius:10px} .zum-feld b{color:#8fd3f4}
+  #b-regeln.punkt::after,#b-mehr.punkt::after{content:"";display:inline-block;width:8px;height:8px;margin-left:4px;border-radius:50%;background:#ff9a3c;vertical-align:top}
   .fordern{margin:0 0 8px;padding:0;list-style:none} .fordern li{display:flex;justify-content:space-between;gap:10px;margin:4px 0;font-weight:700;color:#ffb3a1} .fordern li.ok{color:#93d982} .fordern b{white-space:nowrap}
   .aufstieg-knopf{font-weight:800;color:var(--gold);min-height:40px} .aufstieg-knopf b,.p-aufstieg b{margin-left:8px;padding:2px 9px;border-radius:9px;background:#e9c05a;color:#2a1606;font-weight:900} .p-aufstieg b{margin-left:5px;padding:1px 6px}
   .aufstieg-knopf.bereit,.p-aufstieg.bereit{border-color:#ffe08a;box-shadow:0 0 0 1px #ffe08a,0 0 14px rgba(255,200,80,.45)}
@@ -315,7 +316,7 @@
   @keyframes schneefall{from{background-position:0 0,0 0,0 0,0 0,0 0}to{background-position:30px 200px,-20px 200px,15px 200px,-10px 200px,25px 200px}}
 
   /* ---------- Kampagnenkarte, Einsatzbesprechung, Abschluss ---------- */
-  body.auf-kampagne > *:not(.kampagne):not(#startseite):not(#kriegsrat):not(#sl-fenster):not(.app-einladung):not(.app-pfeil):not(.film):not(#fehler):not(#anmeldung):not(#rl-fenster):not(#gw-fenster):not(#lw-fenster):not(#ueberholt):not(#ton-feld):not(#melder-dialog):not(#versionshinweis):not(#schnee-jul){display:none !important}
+  body.auf-kampagne > *:not(.kampagne):not(#startseite):not(#kriegsrat):not(#sl-fenster):not(#regel-fenster):not(.app-einladung):not(.app-pfeil):not(.film):not(#fehler):not(#anmeldung):not(#rl-fenster):not(#gw-fenster):not(#lw-fenster):not(#ueberholt):not(#ton-feld):not(#melder-dialog):not(#versionshinweis):not(#schnee-jul){display:none !important}
   /* Ton: Knopf (🔊/🔇) und Einstellungsfeld */
   .k-kopf .k-ton{margin-left:8px;min-width:44px;padding:0 10px;font-size:18px}
   .k-kopf > .k-ton:nth-child(3){margin-left:auto}
@@ -671,7 +672,7 @@
     .titel .ic{display:none}
     .titel h1{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .titel .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .titel .vollbild-knopf,.titel .ton-knopf,#b-bot,#b-neu,#b-app,#b-staende{position:absolute !important;right:6px;bottom:0;width:1px !important;height:1px !important;min-width:0 !important;
+    .titel .vollbild-knopf,.titel .ton-knopf,#b-bot,#b-neu,#b-app,#b-staende,#b-regeln{position:absolute !important;right:6px;bottom:0;width:1px !important;height:1px !important;min-width:0 !important;
       margin:0 !important;padding:0 !important;border:0 !important;opacity:0;overflow:hidden;pointer-events:none !important}
     .p-ziele:not([hidden]){display:block;flex:none;min-height:34px;padding:0 8px;border-radius:9px;border:1.5px solid rgba(230,188,82,.55);background:rgba(0,0,0,.25);
       color:var(--gold);font:800 12.5px 'Nunito',sans-serif;white-space:nowrap;cursor:pointer}
